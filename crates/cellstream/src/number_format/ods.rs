@@ -15,7 +15,7 @@ use crate::{Error, ErrorKind, Result};
 /// [`crate::ErrorKind::InvalidValue`] for a malformed format, or one outside
 /// the subset that ods can hold.
 pub(crate) fn data_style(format: &str, name: &str) -> Result<String> {
-    super::validate(format)?;
+    super::check_writable(format)?;
     sections_style(format, name, false).map_err(|reason| {
         Error::new(
             ErrorKind::InvalidValue,
@@ -33,7 +33,7 @@ pub(crate) fn data_style(format: &str, name: &str) -> Result<String> {
 ///
 /// [`crate::ErrorKind::InvalidValue`] for a malformed format.
 pub(crate) fn approximate_style(format: &str, name: &str) -> Result<Option<String>> {
-    super::validate(format)?;
+    super::check_writable(format)?;
     Ok(sections_style(format, name, true).ok())
 }
 
@@ -78,6 +78,14 @@ fn sections_style(
             let mut tokens = super::tokenize(section)?;
             if approximate {
                 drop_unknown(&mut tokens);
+            }
+            // Outside a fraction a digit is text.
+            if !tokens.contains(&Token::Slash) {
+                for token in &mut tokens {
+                    if let Token::Digit(c) = *token {
+                        *token = Token::Literal(c.to_string());
+                    }
+                }
             }
             in_subset(&tokens)?;
             Ok(tokens)
@@ -384,7 +392,7 @@ fn push_number_text(out: &mut String, text: &mut String) {
 /// [MS-LCID] from `tokens`, keeping the currency symbol.
 fn drop_unknown(tokens: &mut Vec<Token>) {
     tokens.retain(|token| !matches!(token, Token::Color(color) if rgb(color).is_none()));
-    for token in tokens {
+    for token in tokens.iter_mut() {
         if let Token::Locale(locale) = token
             && language_of(locale).is_err()
         {
@@ -395,6 +403,7 @@ fn drop_unknown(tokens: &mut Vec<Token>) {
             locale.truncate(symbol);
         }
     }
+    tokens.retain(|token| !matches!(token, Token::Locale(locale) if locale.is_empty()));
 }
 
 /// Why the tokens of a section are outside the subset that ods holds, at
@@ -415,13 +424,36 @@ fn in_subset(tokens: &[Token]) -> std::result::Result<(), String> {
             Token::DbNum => {
                 return Err("[DBNum] is outside the subset that ods holds".into());
             }
+            Token::Calendar(..) => {
+                return Err("eras, other calendars and `aaa` are outside what ods holds".into());
+            }
             Token::Color(color) if rgb(color).is_none() => {
                 return Err(format!("[{color}] is outside the subset that ods holds"));
+            }
+            // What Excel keeps of a language it does not know.
+            Token::Locale(locale) if locale.is_empty() => {
+                return Err("[$] has no language".into());
             }
             Token::Locale(locale) => {
                 language_of(locale)?;
             }
             _ => {}
+        }
+    }
+    let has = |f: fn(&Token) -> bool| tokens.iter().any(f);
+    if !date && !has(|t| *t == Token::At) {
+        let dots = tokens.iter().filter(|t| **t == Token::Dot).count();
+        if dots > 1 {
+            return Err("ods has room for one decimal separator".into());
+        }
+        if has(|t| *t == Token::General) {
+            if has(|t| *t == Token::Comma) {
+                return Err("General with a comma has no ods form".into());
+            }
+        } else if (dots > 0 || has(|t| *t == Token::Comma))
+            && !has(|t| matches!(t, Token::Placeholder(_)))
+        {
+            return Err("a separator without a digit has no ods form".into());
         }
     }
     Ok(())
@@ -460,6 +492,9 @@ fn shown(token: &Token) -> std::result::Result<&str, String> {
     match token {
         Token::Percent => Ok("%"),
         Token::Slash => Ok("/"),
+        // Outside a number: in a date or a text.
+        Token::Dot => Ok("."),
+        Token::Comma => Ok(","),
         Token::Literal(text) => Ok(text),
         Token::Color(_) | Token::Condition { .. } | Token::Locale(_) => Ok(""),
         _ => Err(format!("{token:?} has no place there in ods")),
@@ -504,6 +539,13 @@ fn push_fraction(
     };
     if !before.iter().all(spaces) || after.iter().any(|p| matches!(p, Token::Literal(_))) {
         return Err("a fraction has text among its digits".into());
+    }
+    if before.iter().any(|p| matches!(p, Token::Digit(_)))
+        || after
+            .iter()
+            .any(|p| !matches!(p, Token::Digit(_) | Token::Placeholder(_)))
+    {
+        return Err("a fraction has a part with no place in ods".into());
     }
     // A fixed denominator starts with 1 to 9; its zeros are digits.
     let fixed = after.iter().any(|p| matches!(p, Token::Digit(_)));

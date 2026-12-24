@@ -1,11 +1,11 @@
 //! Validation of Number Format strings in Excel syntax, and the dates and
 //! times they show when reading.
 //!
-//! The grammar is the ABNF of [MS-XLS] 2.4.126 Format, which xlsx shares
-//! ([ECMA-376] Part 1 18.8.31). That ABNF leaves out the characters that
-//! ECMA-376 18.8.31 lets appear without quotes (`$ - + / ( ) : ! ^ & ' ~ { }
-//! < > =` and the space), so the built-in formats such as `# ?/?` would not
-//! parse: they are accepted here as literals, like quoted text.
+//! The grammar starts from the ABNF of [MS-XLS] 2.4.126 Format, which xlsx
+//! shares ([ECMA-376] Part 1 18.8.31), and accepts what Excel 16.0.20625
+//! opens (spec §5.3.1, #183, #67): codes in any case and in runs of any
+//! length, and as literals, like quoted text, the characters that are no
+//! code.
 
 pub(crate) mod from_ods;
 mod lcids;
@@ -72,7 +72,7 @@ pub(crate) fn for_writing(format: &str) -> Result<Option<u16>> {
             format!("number format is longer than {MAX_LEN} characters"),
         ));
     }
-    validate(format)?;
+    check_writable(format)?;
     // Only for xls and xlsx: Excel reads an ods with such a condition.
     if let Some(number) = split_sections(format)
         .into_iter()
@@ -94,6 +94,72 @@ pub(crate) fn for_writing(format: &str) -> Result<Option<u16>> {
     Ok(LOCALE_INDEPENDENT_FORMATS
         .into_iter()
         .find(|&id| built_in_format(id) == format))
+}
+
+/// What every writer asks of a Number Format: [`validate`], and no date in
+/// the codes of the Italian interface (`gg/mm/aaaa`), which Excel opens and
+/// shows as `/02/giovedì`. The readers ask [`validate`] only.
+///
+/// # Errors
+///
+/// [`ErrorKind::InvalidValue`] naming the problem.
+pub(crate) fn check_writable(format: &str) -> Result<()> {
+    validate(format)?;
+    let italian = split_sections(format)
+        .into_iter()
+        .flatten()
+        .filter_map(|section| tokenize(section).ok())
+        .any(|tokens| is_italian_date(&tokens));
+    if italian {
+        return Err(Error::new(
+            ErrorKind::InvalidValue,
+            format!(
+                "number format {format:?} is a date in Italian codes, which Excel does not show as one: write it as dd/mm/yyyy"
+            ),
+        ));
+    }
+    Ok(())
+}
+
+/// Whether `tokens` have a day `g` or `gg`, a month `m` or `mm` and a year
+/// `aa` or `aaaa` in a row, in any order, with only separators between. The
+/// East Asian `ggge` and `aaaa` alone are not.
+fn is_italian_date(tokens: &[Token]) -> bool {
+    let mut parts: Vec<(char, usize)> = Vec::new();
+    let mut separated = true;
+    for token in tokens {
+        let part = match token {
+            Token::Calendar(c @ ('g' | 'a'), len) => (*c, *len),
+            Token::DateTime('m', len) => ('m', *len),
+            // `aa` is no code: two letters.
+            Token::Literal(text) if text.eq_ignore_ascii_case("a") => ('a', 1),
+            Token::Literal(text) if text.chars().any(char::is_alphanumeric) => {
+                parts.push(('?', 0));
+                continue;
+            }
+            Token::Literal(_) | Token::Slash | Token::Dot | Token::Comma => {
+                separated = true;
+                continue;
+            }
+            _ => ('?', 0),
+        };
+        match parts.last_mut() {
+            Some(('a', len)) if !separated && part == ('a', 1) => *len += 1,
+            _ => parts.push(part),
+        }
+        separated = false;
+    }
+    parts.windows(3).any(|three| {
+        ['g', 'm', 'a'].iter().all(|&unit| {
+            three.iter().any(|&(c, len)| {
+                c == unit
+                    && match unit {
+                        'a' => len == 2 || len >= 3,
+                        _ => len <= 2,
+                    }
+            })
+        })
+    })
 }
 
 /// Checks that `format` is a well-formed Number Format.
@@ -140,11 +206,15 @@ enum Token {
     Percent,
     /// `E+` or `E-`, with its sign.
     Exponent(char),
-    /// `1` to `9`, only in a fraction denominator.
+    /// `1` to `9`: part of a fraction, otherwise shown as it is.
     Digit(char),
     Slash,
-    /// A run of `y`, `m`, `d`, `h` or `s`: the unit and its length.
+    /// A run of `y`, `m`, `d`, `h` or `s`: the unit and the length Excel
+    /// gives it (`yyy` is `yyyy`, `hhh` is `hh`).
     DateTime(char, usize),
+    /// The codes of other calendars and languages: the eras `e` and `g`, the
+    /// Buddhist year `b`, `B1` and `B2`, the day names `aaa` and `aaaa`.
+    Calendar(char, usize),
     /// `AM/PM`, or `A/P` in any case (`short`).
     AmPm {
         short: bool,
@@ -178,6 +248,16 @@ enum Kind {
     Text,
 }
 
+/// The characters beyond ASCII that Excel refuses without quotes or `\`:
+/// from U+00A1 to U+024F and from U+1E00 to U+1EFF, the letters it takes for
+/// a variant of one of its codes, such as `é`, `ñ` and `ý`. The other blocks
+/// are not measured, and are accepted.
+const REFUSED: &str = "\
+ÈÉÊËÐÑÝèéêëðñýÿĎďĐđĒēĔĕĖėĘęĚěĜĝĞğĠġĢģĤĥĦħŃńŅņŇňŉŚśŜŝŞşŠšŶŷŸƀƁƂƃƄ\
+ƅƊƋƌƍƎƏƓƔƜƝƞƧƨƩƪƳƴǝǤǥǦǧǴǵǸǹȄȅȆȇȘșȞȟȠȨȩȲȳȿɃɆɇɎɏḂḃḄḅḆḇḊḋḌḍḎḏḐḑḒḓḔḕ\
+ḖḗḘḙḚḛḜḝḠḡḢḣḤḥḦḧḨḩḪḫḾḿṀṁṂṃṄṅṆṇṈṉṊṋṠṡṢṣṤṥṦṧṨṩẎẏẖẙẸẹẺẻẼẽẾếỀềỂểỄễỆệ\
+ỲỳỴỵỶỷỸỹỾỿ";
+
 struct Section {
     kind: Kind,
     condition: bool,
@@ -206,11 +286,7 @@ fn check(format: &str) -> std::result::Result<(), String> {
                 i + 1
             ));
         }
-        let condition_allowed = match count {
-            1 => section.kind == Kind::General,
-            2 => true,
-            _ => i < 2,
-        };
+        let condition_allowed = count <= 2 || i < 2;
         if section.condition && !condition_allowed {
             return Err(format!("section {} cannot have a condition", i + 1));
         }
@@ -309,11 +385,7 @@ fn tokenize(section: &str) -> std::result::Result<Vec<Token>, String> {
         };
         let (token, len) = match c {
             '"' => {
-                // LITERAL-STRING: at least one character between the quotes.
                 let len = hidden()?;
-                if len == 2 {
-                    return Err("a quoted text is empty".into());
-                }
                 (Token::Literal(rest[1..len - 1].iter().collect()), len)
             }
             '\\' | '*' | '_' => {
@@ -334,13 +406,30 @@ fn tokenize(section: &str) -> std::result::Result<Vec<Token>, String> {
                 Some(&sign @ ('+' | '-')) => (Token::Exponent(sign), 2),
                 _ => return Err("E must be followed by + or -".into()),
             },
-            'G' if starts_with(rest, "General", char::eq) => (Token::General, 7),
-            'A' if starts_with(rest, "AM/PM", char::eq) => (Token::AmPm { short: false }, 5),
-            // INTL-AMPM: "A/P" is a quoted ABNF string, so any case.
-            'A' | 'a'
-                if rest.len() >= 3 && rest[1] == '/' && rest[2].eq_ignore_ascii_case(&'P') =>
-            {
+            'G' | 'g' if starts_with(rest, "General", char::eq_ignore_ascii_case) => {
+                (Token::General, 7)
+            }
+            'A' | 'a' if starts_with(rest, "AM/PM", char::eq_ignore_ascii_case) => {
+                (Token::AmPm { short: false }, 5)
+            }
+            'A' | 'a' if starts_with(rest, "A/P", char::eq_ignore_ascii_case) => {
                 (Token::AmPm { short: true }, 3)
+            }
+            'A' | 'a' => match run(rest) {
+                len @ 3.. => (Token::Calendar('a', len.min(4)), len),
+                _ => (Token::Literal(c.to_string()), 1),
+            },
+            // The Gregorian and the Hijri calendar, only at the start.
+            'B' | 'b' if i == 0 && matches!(rest.get(1), Some('1' | '2')) => {
+                (Token::Calendar('b', 2), 2)
+            }
+            // Excel refuses a section that ends with a single `B`.
+            'B' if rest.len() == 1 && chars.get(i.wrapping_sub(1)) != Some(&'B') => {
+                return Err("'B' must be quoted or escaped".into());
+            }
+            'B' | 'b' | 'e' | 'G' | 'g' => {
+                let len = run(rest);
+                (Token::Calendar(c.to_ascii_lowercase(), len), len)
             }
             '0' | '#' | '?' => (Token::Placeholder(c), 1),
             '1'..='9' => (Token::Digit(c), 1),
@@ -349,28 +438,40 @@ fn tokenize(section: &str) -> std::result::Result<Vec<Token>, String> {
             '%' => (Token::Percent, 1),
             '/' => (Token::Slash, 1),
             '@' => (Token::At, 1),
-            'y' | 'm' | 'd' | 'h' | 's' => {
-                let len = rest.iter().take_while(|&&r| r == c).count();
-                let allowed = match c {
-                    'y' => len == 2 || len == 4,
-                    'm' => len <= 5,
-                    'd' => len <= 4,
-                    _ => len <= 2,
+            'Y' | 'y' | 'M' | 'm' | 'D' | 'd' | 'H' | 'h' | 'S' | 's' => {
+                let unit = c.to_ascii_lowercase();
+                let len = run(rest);
+                let shown = match unit {
+                    'y' if len <= 2 => 2,
+                    'y' => 4,
+                    'm' if len == 5 => 5,
+                    'm' | 'd' => len.min(4),
+                    _ => len.min(2),
                 };
-                if !allowed {
-                    return Err(format!("{len} {c:?} in a row is not a date or time part"));
-                }
-                (Token::DateTime(c, len), len)
+                (Token::DateTime(unit, shown), len)
             }
-            // ECMA-376 18.8.31: shown as they are, without quotes.
-            '$' | '-' | '+' | '(' | ')' | ':' | '!' | '^' | '&' | '\'' | '~' | '{' | '}' | '<'
-            | '>' | '=' | ' ' => (Token::Literal(c.to_string()), 1),
-            other => return Err(format!("{other:?} must be quoted or escaped")),
+            // The others are shown as they are, but `n` and the variants of
+            // a code, and the controls XML cannot hold.
+            'n' | 'N' => return Err(format!("{c:?} must be quoted or escaped")),
+            other
+                if REFUSED.contains(other)
+                    || (other < ' ' && !matches!(other, '\t' | '\n' | '\r')) =>
+            {
+                return Err(format!("{other:?} must be quoted or escaped"));
+            }
+            other => (Token::Literal(other.to_string()), 1),
         };
         tokens.push(token);
         i += len;
     }
     Ok(tokens)
+}
+
+/// The length of the run of the first letter of `rest`, in any case.
+fn run(rest: &[char]) -> usize {
+    rest.iter()
+        .take_while(|c| c.eq_ignore_ascii_case(&rest[0]))
+        .count()
 }
 
 /// Whether `chars` starts with `text`, each character compared with `eq`.
@@ -380,26 +481,27 @@ fn starts_with(chars: &[char], text: &str, eq: fn(&char, &char) -> bool) -> bool
 
 /// The token of a `[...]` part: colour, condition, locale or absolute time.
 fn bracket(inside: &str) -> std::result::Result<Token, String> {
-    if COLORS.iter().any(|&(name, _)| name == inside) {
-        return Ok(Token::Color(inside.into()));
+    // Excel opens a colour in any case, with spaces after it, and `[Color 3]`.
+    let trimmed = inside.trim_end_matches(' ');
+    if let Some(&(name, _)) = COLORS
+        .iter()
+        .find(|(name, _)| name.eq_ignore_ascii_case(trimmed))
+    {
+        return Ok(Token::Color(name.into()));
     }
-    if let Some(n) = inside.strip_prefix("Color") {
-        // NFPart1To56: 1 to 56 without leading zeros.
-        let valid = !n.starts_with('0')
-            && n.parse::<u8>().is_ok_and(|n| (1..=56).contains(&n))
-            && n.chars().all(|c| c.is_ascii_digit());
-        return if valid {
-            Ok(Token::Color(inside.into()))
-        } else {
-            Err(format!("[{inside}] is not a colour from Color1 to Color56"))
+    if let Some((word, n)) = trimmed.split_at_checked(5)
+        && word.eq_ignore_ascii_case("Color")
+    {
+        let n = n.trim_start_matches(' ');
+        return match n.parse::<u8>() {
+            Ok(number @ 1..=56) if n.bytes().all(|b| b.is_ascii_digit()) => {
+                Ok(Token::Color(format!("Color{number}")))
+            }
+            _ => Err(format!("[{inside}] is not a colour from Color1 to Color56")),
         };
     }
     if let Some(locale) = inside.strip_prefix('$') {
-        return if locale.is_empty() {
-            Err("[$] has no locale".into())
-        } else {
-            Ok(Token::Locale(locale.into()))
-        };
+        return Ok(Token::Locale(locale.into()));
     }
     // Not in the ABNF of [MS-XLS] 2.4.126; Excel opens them (#810).
     if let Some((name, n)) = inside.split_at_checked(5)
@@ -408,11 +510,11 @@ fn bracket(inside: &str) -> std::result::Result<Token, String> {
     {
         return Ok(Token::DbNum);
     }
-    if let Some(first) = inside.chars().next()
+    if let Some(first) = inside.chars().next().map(|c| c.to_ascii_lowercase())
         && matches!(first, 'h' | 'm' | 's')
-        && inside.chars().all(|c| c == first)
+        && inside.chars().all(|c| c.eq_ignore_ascii_case(&first))
     {
-        return Ok(Token::Elapsed(first, inside.chars().count()));
+        return Ok(Token::Elapsed(first, inside.len().min(2)));
     }
     let condition = OPERATORS
         .into_iter()
@@ -476,7 +578,6 @@ fn classify(tokens: &[Token]) -> std::result::Result<Section, String> {
     let mut condition = false;
     let mut locale = false;
     let mut db_num = false;
-    let mut started = false;
     let mut content = Vec::new();
     for token in tokens {
         match token {
@@ -485,36 +586,40 @@ fn classify(tokens: &[Token]) -> std::result::Result<Section, String> {
             Token::Locale(_) => locale = true,
             Token::DbNum if db_num => return Err("a section has two [DBNum]".into()),
             Token::DbNum => db_num = true,
-            Token::Color(_) | Token::Condition { .. } if started => {
-                return Err("a colour or a condition comes after the content".into());
-            }
-            Token::Color(_) if color || condition => {
-                return Err("a section has two colours, or a colour after a condition".into());
-            }
+            // Excel moves a colour or a condition found anywhere to the front.
+            Token::Color(_) if color => return Err("a section has two colours".into()),
             Token::Color(_) => color = true,
             Token::Condition { .. } if condition => {
                 return Err("a section has two conditions".into());
             }
             Token::Condition { .. } => condition = true,
-            other => {
-                started = true;
-                content.push(other.clone());
-            }
+            other => content.push(other.clone()),
         }
     }
     let has = |f: fn(&Token) -> bool| content.iter().any(f);
     let kind = if content.is_empty() {
         Kind::Empty
     } else if has(|t| *t == Token::At) {
-        if has(|t| !matches!(t, Token::At | Token::AmPm { .. } | Token::Slash)) {
+        if has(|t| {
+            !matches!(
+                t,
+                Token::At | Token::AmPm { .. } | Token::Slash | Token::Comma
+            )
+        }) {
             return Err("@ is mixed with number or date parts".into());
         }
         Kind::Text
-    } else if has(|t| matches!(t, Token::DateTime(..) | Token::Elapsed(..))) {
+    } else if has(|t| {
+        matches!(
+            t,
+            Token::DateTime(..) | Token::Elapsed(..) | Token::Calendar(..)
+        )
+    }) {
         check_date_time(&content)?;
         Kind::DateTime
     } else if has(|t| *t == Token::General) {
-        if content.iter().any(|t| *t != Token::General) || content.len() > 1 {
+        let others = |t: &&Token| !matches!(t, Token::AmPm { .. } | Token::Comma | Token::Percent);
+        if content.iter().filter(others).count() > 1 {
             return Err("General is mixed with other parts".into());
         }
         Kind::General
@@ -528,40 +633,38 @@ fn classify(tokens: &[Token]) -> std::result::Result<Section, String> {
     Ok(Section { kind, condition })
 }
 
-/// `NFDateTime` with an optional General: no number parts but the
-/// sub-seconds (`.0` to `.000`), at most one absolute time, never next to
-/// the plain token of the same unit.
+/// `NFDateTime` with an optional General: no number parts but dots, commas
+/// and the sub-seconds (up to `.000`), and at most one absolute time.
 fn check_date_time(content: &[Token]) -> std::result::Result<(), String> {
-    let mut absolute = None;
+    let mut absolute = false;
     let mut i = 0;
     while i < content.len() {
         match &content[i] {
-            Token::DateTime(..) | Token::AmPm { .. } | Token::Slash | Token::General => {}
-            Token::Elapsed(unit, _) => {
-                if absolute.replace(*unit).is_some() {
+            Token::DateTime(..)
+            | Token::Calendar(..)
+            | Token::AmPm { .. }
+            | Token::Slash
+            | Token::Comma
+            | Token::General => {}
+            Token::Elapsed(..) => {
+                if absolute {
                     return Err("a date or time has two absolute times".into());
                 }
+                absolute = true;
             }
             Token::Dot => {
                 let zeros = content[i + 1..]
                     .iter()
                     .take_while(|t| **t == Token::Placeholder('0'))
                     .count();
-                if !(1..=3).contains(&zeros) {
-                    return Err("fractions of a second take 1 to 3 zeros".into());
+                if zeros > 3 {
+                    return Err("fractions of a second take up to 3 zeros".into());
                 }
                 i += zeros;
             }
             other => return Err(format!("{other:?} does not belong in a date or time")),
         }
         i += 1;
-    }
-    if let Some(unit) = absolute
-        && content
-            .iter()
-            .any(|t| matches!(t, Token::DateTime(plain, _) if *plain == unit))
-    {
-        return Err("an absolute time is next to the plain one of the same unit".into());
     }
     Ok(())
 }
@@ -573,38 +676,33 @@ fn check_fraction(content: &[Token]) -> std::result::Result<(), String> {
     if after.contains(&Token::Slash) {
         return Err("a fraction has two slashes".into());
     }
-    if !matches!(before.last(), Some(Token::Placeholder(_))) {
+    let digit = |t: &Token| matches!(t, Token::Placeholder(_) | Token::Digit(_));
+    if !before.last().is_some_and(digit) {
         return Err("a fraction needs a numerator before the slash".into());
     }
-    if before
-        .iter()
-        .any(|t| !matches!(t, Token::Placeholder(_) | Token::Comma))
-    {
+    if before.iter().any(|t| !digit(t) && *t != Token::Comma) {
         return Err("only digit placeholders can come before a fraction".into());
     }
-    let denominator = after
-        .iter()
-        .take_while(|t| matches!(t, Token::Placeholder(_) | Token::Digit(_)))
-        .count();
-    if denominator == 0 {
+    if !after.first().is_some_and(digit) {
         return Err("a fraction needs a denominator after the slash".into());
     }
-    if after[denominator..]
+    if after
         .iter()
-        .any(|t| !matches!(t, Token::AmPm { .. }))
+        .any(|t| !digit(t) && !matches!(t, Token::AmPm { .. } | Token::Comma | Token::Percent))
     {
-        return Err("only AM/PM can follow a fraction".into());
+        return Err("a fraction has a part that cannot follow it".into());
     }
     Ok(())
 }
 
-/// `NFNumber`: placeholders, separators and percent signs, with at most one
-/// exponent followed by placeholders.
+/// `NFNumber`: placeholders, digits, separators and percent signs, with at
+/// most one exponent, between placeholders or digits.
 fn check_number(content: &[Token]) -> std::result::Result<(), String> {
     let mut exponent = None;
     for (i, token) in content.iter().enumerate() {
         match token {
             Token::Placeholder(_)
+            | Token::Digit(_)
             | Token::Dot
             | Token::Comma
             | Token::Percent
@@ -617,11 +715,11 @@ fn check_number(content: &[Token]) -> std::result::Result<(), String> {
             other => return Err(format!("{other:?} does not belong in a number")),
         }
     }
-    if !content.iter().any(|t| matches!(t, Token::Placeholder(_))) {
-        return Err("a number needs a digit placeholder".into());
-    }
     if let Some(i) = exponent {
-        let around = |part: &[Token]| part.iter().any(|t| matches!(t, Token::Placeholder(_)));
+        let around = |part: &[Token]| {
+            part.iter()
+                .any(|t| matches!(t, Token::Placeholder(_) | Token::Digit(_)))
+        };
         if !around(&content[..i]) || !around(&content[i + 1..]) {
             return Err("an exponent needs digit placeholders on both sides".into());
         }
@@ -1062,12 +1160,11 @@ mod tests {
     // theirs.
     #[test]
     fn a_p_ignores_case() {
-        for format in ["a/p h", "A/p h", "a/P h"] {
+        for format in ["a/p h", "A/p h", "a/P h", "am/pm h", "YYYY", "general"] {
             valid(format);
         }
-        for format in ["am/pm h", "YYYY", "0.00e+00", "general"] {
-            invalid(format);
-        }
+        // `e` is the year of an era, which a number cannot hold.
+        invalid("0.00e+00");
     }
 
     // Formats outside the ABNF of [MS-XLS] 2.4.126.
@@ -1084,28 +1181,17 @@ mod tests {
             "[=]0",
             "[>=abc]0",
             "[h]:mm:[s]",
-            "[h]:hh",
             "@;0",
             "0;@;0",
             "0;0;[<1]0",
-            "[>1]0",
             "0.00E",
             "0.00E5",
             "0\\",
             "0*",
             "0_",
-            "yyy",
-            "dddddd",
-            "mmmmmm",
-            "hhh",
-            "sss",
             "0 @",
             "[$-410][$-409]0",
             "[Red][Blue]0",
-            "0[Red]",
-            "Generall",
-            "q",
-            "\"\"0",
         ] {
             invalid(format);
         }
