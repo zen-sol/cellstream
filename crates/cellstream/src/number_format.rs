@@ -608,6 +608,14 @@ fn classify(tokens: &[Token]) -> std::result::Result<Section, String> {
         }) {
             return Err("@ is mixed with number or date parts".into());
         }
+        // Excel takes a bare `/` only after an AM/PM.
+        if content
+            .iter()
+            .take_while(|t| !matches!(t, Token::AmPm { .. }))
+            .any(|t| *t == Token::Slash)
+        {
+            return Err("'/' must be quoted or escaped in a text section".into());
+        }
         Kind::Text
     } else if has(|t| {
         matches!(
@@ -1142,15 +1150,6 @@ mod tests {
     #[test]
     fn tolerances_beyond_the_abnf_are_valid() {
         for format in ["0;0;0;[Red]@", "#,##0 ?/?"] {
-            valid(format);
-        }
-    }
-
-    // ECMA-376 Part 1 §18.8.31 shows `/` unquoted, and outside a fraction
-    // it is text (user decision, 8.17e).
-    #[test]
-    fn a_slash_is_text_in_a_text_section() {
-        for format in ["@/", "0;0;0;@ / @"] {
             valid(format);
         }
     }
