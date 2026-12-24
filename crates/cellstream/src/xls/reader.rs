@@ -2561,11 +2561,76 @@ mod tests {
     #[test]
     fn excel_styles_match_their_xlsx() {
         for name in ["styles", "theme-colors"] {
-            xls_matches_xlsx(name);
+            xls_matches_xlsx(name, None);
         }
     }
 
-    fn xls_matches_xlsx(name: &str) {
+    // Spec §9.2 (#792 10.6a, 10.6b): the rules of `XFCRC` and of an empty
+    // `Theme`, one case per file of `xf-ext/` (`scripts/xf_ext_probes.py`),
+    // give the colours of what Excel desktop resaved as xlsx. B1 is the fill
+    // of XFExt (`123457`) or of the palette, E1 a theme colour.
+    #[test]
+    fn excel_xf_ext_workbook_rules_match_excel() {
+        let (exact, palette) = (Color::rgb(0x12, 0x34, 0x57), Color::rgb(0, 0x33, 0x66));
+        let current = Color::rgb(0x44, 0xB3, 0xE1);
+        let office_2007 = Color::rgb(0x95, 0xB3, 0xD7);
+        let ignored = Color::rgb(0x33, 0xCC, 0xCC);
+        for (name, b1, e1) in [
+            ("crc", palette, ignored),
+            ("count", palette, ignored),
+            ("no-crc", palette, ignored),
+            ("ext-first", palette, current),
+            ("two-crc-bad-first", exact, current),
+            ("two-crc-bad-last", exact, current),
+            ("theme-124226", exact, office_2007),
+            ("theme-123820", exact, office_2007),
+        ] {
+            let name = format!("xf-ext/{name}");
+            xls_matches_xlsx(&name, Some(GRADIENT));
+            let fills = fills_of_row(&format!("{name}.xls"), 0);
+            assert_eq!((fills[1], fills[4]), (Some(b1), Some(e1)), "{name}");
+        }
+    }
+
+    /// B6 of the `xf-ext` fixtures: a gradient, that only `XFExt` tells. It
+    /// stays the solid colour of the XF, while the xlsx has no fill.
+    const GRADIENT: (u32, u16) = (5, 1);
+
+    // Spec §9.2 (#792 10.6b): the rules of one Cell, in `xf-ext/cells.xls`:
+    // of two XFExt of an XF the last value of a property wins, and an
+    // automatic colour is absent.
+    #[test]
+    fn excel_xf_ext_cell_rules_match_excel() {
+        xls_matches_xlsx("xf-ext/cells", Some(GRADIENT));
+        let b = |row| fills_of_row("xf-ext/cells.xls", row)[1];
+        assert_eq!(
+            [b(1), b(2), b(3), b(4), b(5)],
+            [
+                Some(Color::rgb(0, 0xFF, 0)),
+                Some(Color::rgb(0x12, 0x34, 0x59)),
+                None,
+                None,
+                Some(Color::rgb(0xFF, 0, 0)),
+            ]
+        );
+    }
+
+    /// The fill of each Cell of row `at` (from 0) of the fixture `name`.
+    fn fills_of_row(name: &str, at: u32) -> Vec<Option<Color>> {
+        let mut reader = Reader::open(fixture(name), ReadOptions::default()).unwrap();
+        reader.select_sheet(0).unwrap();
+        let mut styles = Vec::new();
+        while let Some(row) = reader.next_row().unwrap() {
+            if row.index() == at {
+                styles.extend(row.cells().map(|(_, cell)| cell.style()));
+            }
+        }
+        styles.iter().map(|&id| reader.style(id).fill).collect()
+    }
+
+    /// Every Cell of `name`.xls but `except` has the Style it has in
+    /// `name`.xlsx.
+    fn xls_matches_xlsx(name: &str, except: Option<(u32, u16)>) {
         let mut xls =
             Reader::open(fixture(&format!("{name}.xls")), ReadOptions::default()).unwrap();
         let mut xlsx =
@@ -2591,7 +2656,7 @@ mod tests {
         let differ: Vec<_> = from_xls
             .iter()
             .zip(&from_xlsx)
-            .filter(|(a, b)| a != b)
+            .filter(|(a, b)| a != b && Some((a.0, a.1)) != except)
             .collect();
         assert!(differ.is_empty(), "{differ:#?}");
         assert_eq!(from_xls.len(), from_xlsx.len());
