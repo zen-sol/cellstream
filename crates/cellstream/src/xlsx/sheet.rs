@@ -274,6 +274,18 @@ impl<R: Read + Seek> SheetReader<R> {
                                 })?,
                                 None => 0,
                             };
+                            // Not searched in vain: it costs every Cell of a
+                            // large Sheet.
+                            let (value_metadata, cell_metadata) = if strings.cell_metadata.exists()
+                            {
+                                let block = |name: &str| -> Result<Option<u32>> {
+                                    let text = element.attribute(None, name)?;
+                                    Ok(text.and_then(|text| text.trim().parse().ok()))
+                                };
+                                (block("vm")?, block("cm")?)
+                            } else {
+                                (None, None)
+                            };
                             cell = Some(CellState {
                                 column,
                                 style,
@@ -287,12 +299,8 @@ impl<R: Read + Seek> SheetReader<R> {
                                 has_v: false,
                                 has_is: false,
                                 group: Group::Own,
-                                value_metadata: element
-                                    .attribute(None, "vm")?
-                                    .and_then(|vm| vm.trim().parse().ok()),
-                                cell_metadata: element
-                                    .attribute(None, "cm")?
-                                    .and_then(|cm| cm.trim().parse().ok()),
+                                value_metadata,
+                                cell_metadata,
                                 array: None,
                             });
                             self.text.clear();

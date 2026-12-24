@@ -1349,6 +1349,12 @@ fn open_cell(
         }),
         None => None,
     };
+    // Only a Formula has an array: each search costs every Cell of a large
+    // Sheet.
+    let matrix = match formula {
+        Some(_) => matrix(element)?,
+        None => None,
+    };
     Ok(CellState {
         depth,
         run: ColumnRun { column, repeat },
@@ -1366,7 +1372,7 @@ fn open_cell(
             .is_some_and(|kind| kind == "error"),
         style,
         formula,
-        matrix: matrix(element)?,
+        matrix,
     })
 }
 

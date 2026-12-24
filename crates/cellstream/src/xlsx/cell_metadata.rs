@@ -49,6 +49,12 @@ impl CellMetadata {
         }
     }
 
+    /// Whether the Workbook has a Metadata part: without it the `vm` and the
+    /// `cm` of a Cell lead nowhere.
+    pub(super) fn exists(&self) -> bool {
+        self.parts.metadata.is_some()
+    }
+
     /// Whether `cm` leads to the dynamic array properties of [MS-XLSX]
     /// 2.6.176 with `fDynamic` (spec §5.2), loading the Metadata part the
     /// first time; a part that is missing or broken leads nowhere.
