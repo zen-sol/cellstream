@@ -12,16 +12,18 @@
 #   scripts/check                  every check, in the order of the CI
 #   scripts/check core|php         the half of one Linux job of ci.yml: php
 #                                  is the Binding and bench/, core the rest
-#   scripts/check test [ARGS...]   fmt and clippy as in the CI, then
-#                                  only `cargo test -q ARGS` (default
-#                                  `-p cellstream`), for the TDD loop
-#                                  and before the commit of a box of a
-#                                  group: the pedantic lints show up
-#                                  while the code is written
+#   scripts/check test [ARGS...]   fmt and clippy as in the CI, the
+#                                  generated files and the copied
+#                                  constants, then only `cargo test -q
+#                                  ARGS` (default `-p cellstream`), for
+#                                  the TDD loop and before the commit of a
+#                                  box of a group: the pedantic lints show
+#                                  up while the code is written
 #   scripts/check --linux          every check in WSL2, at the end of a phase
 #
 # Prints one line per passing step; on a failure, only the lines that
-# matter (errors, warnings, panics, assertions, test results).
+# matter (errors, warnings, panics, assertions, test results), and the path
+# of the whole log, target/check-fail.log.
 #
 # When every check passes with corpus/files there, the tree of the working
 # directory (untracked files included) is saved in .git/check-ok:
@@ -66,33 +68,14 @@ if [ "${1:-}" = --linux ]; then
     "$(git rev-parse HEAD)" "$(pwd -W)/corpus/files"
 fi
 
-if [ "${1:-}" = test ]; then
-  shift
-  [ $# -eq 0 ] && set -- -p cellstream
-  if ! cargo fmt --all --check >/dev/null 2>&1; then
-    echo "FAIL fmt (cargo fmt --all)"
-    exit 1
-  fi
-  if ! lints=$(cargo clippy -q "${rust[@]}" --all-targets --locked -- -D warnings 2>&1); then
-    echo "FAIL clippy"
-    grep -E "$relevant" <<<"$lints" | head -60
-    exit 1
-  fi
-  cargo test -q "$@" 2>&1 | grep -E "$relevant"
-  exit "${PIPESTATUS[0]}"
-fi
-
-part=${1:-all}
-case $part in
-all | core | php) ;;
-*)
-  echo "usage: scripts/check [core | php | test [ARGS...] | --linux]" >&2
-  exit 2
-  ;;
-esac
-
 log=$(mktemp)
 trap 'rm -f "$log"' EXIT
+
+# The whole log of a red step, for a failure that does not happen again.
+keep_log() {
+  mkdir -p target && cp "$log" target/check-fail.log &&
+    echo "whole log: $PWD/target/check-fail.log"
+}
 
 step() {
   local name=$1
@@ -109,9 +92,34 @@ step() {
     fi
     # No second look at a runner: there the end of the log too.
     [ -z "${CI:-}" ] || tail -100 "$log"
+    keep_log
     exit 1
   fi
 }
+
+py=$(command -v python || command -v python3)
+
+if [ "${1:-}" = test ]; then
+  shift
+  [ $# -eq 0 ] && set -- -p cellstream
+  step fmt cargo fmt --all --check
+  step clippy cargo clippy -q "${rust[@]}" --all-targets --locked -- -D warnings
+  step generated "$py" -I scripts/generate.py --check
+  step consts "$py" -I scripts/duplicate_consts.py
+  cargo test -q "$@" 2>&1 | tee "$log" | grep -E "$relevant"
+  status=${PIPESTATUS[0]}
+  [ "$status" -eq 0 ] || keep_log
+  exit "$status"
+fi
+
+part=${1:-all}
+case $part in
+all | core | php) ;;
+*)
+  echo "usage: scripts/check [core | php | test [ARGS...] | --linux]" >&2
+  exit 2
+  ;;
+esac
 
 # The copies cargo package puts in the .crate (§13).
 same_licenses() {
@@ -140,7 +148,6 @@ core_checks() {
   step doc env RUSTDOCFLAGS="-D warnings" cargo doc -q "${rust[@]}" --no-deps
   step hooks bash .claude/hooks/rs-edits-via-edit.test.sh
   step hooks-bench bash .claude/hooks/bench-vendor.test.sh
-  py=$(command -v python || command -v python3)
   step generated "$py" -I scripts/generate.py --check
   step licenses same_licenses
   step consts "$py" -I scripts/duplicate_consts.py

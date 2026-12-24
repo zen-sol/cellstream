@@ -14,8 +14,15 @@ COMMENTS = [
 ]
 
 assert [c["createdAt"] for c in handoffs(COMMENTS, "8.17h rivista")] == ["1", "4"]
-assert [c["createdAt"] for c in handoffs(COMMENTS, "8.17h R59")] == []
+assert [c["createdAt"] for c in handoffs(COMMENTS, "8.17h R59")] == ["2"]
 assert [c["createdAt"] for c in handoffs(COMMENTS, "8.17h R59 fatta")] == ["2"]
+assert [c["createdAt"] for c in handoffs(COMMENTS, "8.17h")] == []  # not a box name
+BOXES = [
+    {"body": "**10.9 R5 fatta**", "createdAt": "1"},
+    {"body": "**10.9 R5, seguito fatto**", "createdAt": "2"},
+    {"body": "**10.9 R50 fatta**", "createdAt": "3"},
+]
+assert [c["createdAt"] for c in handoffs(BOXES, "10.9 R5")] == ["1", "2"]
 QUESTIONS = """## 8.18 R11
 Domanda: `--delete` o `--delete-after`?
 Branch: `gruppo/8.18-r11`
