@@ -1928,14 +1928,14 @@ mod tests {
     // [MS-XLS] 2.5.198.77 PtgNameX to an XTI of the add-in SupBook: the
     // function of its ExternName, called with PtgFuncVar 0x00FF
     // (formula-names.xls: EDATE as `DATA.MESE` from an Italian Excel). Spec
-    // §9.2 (user decision 4.31g): the name of the file, with the prefix rule
-    // of xls; a name the parser does not read gives `None`.
+    // §9.2 (user decision, #241): the localized name in English, with the
+    // prefix rule of xls; a name the parser does not read gives `None`.
     #[test]
     fn add_in_functions_called_by_name() {
         let one = int(1);
         let call = |index: u32| tokens(&[&name_x(2, index), &one, &func_var(2, 0x00FF)]);
         for (rgce, text) in [
-            (call(1), "=DATA.MESE(1)"),
+            (call(1), "=EDATE(1)"),
             (call(2), "=EDATE(1)"),
             (call(3), "=_xlfn.NEWFN(1)"),
         ] {
@@ -2308,10 +2308,7 @@ mod tests {
                     let Some((id, text)) = shown.get(address.as_str()) else {
                         continue;
                     };
-                    // The file has the Italian name of the Analysis ToolPak
-                    // function (spec §9.2, user decision 4.31g).
-                    let expected = text.replace("EDATE(", "DATA.MESE(");
-                    assert_eq!(cell.formula().as_deref(), Some(expected.as_str()), "{id}");
+                    assert_eq!(cell.formula().as_deref(), Some(text.as_str()), "{id}");
                     checked += 1;
                 }
             }
@@ -2350,10 +2347,10 @@ mod tests {
         (17, "fn-iferror", Some("=IFERROR(1/0,2)")),
         (18, "fn-concat", Some("=CONCAT(\"a\",\"b\")")),
         (19, "fn-xlookup", Some("=XLOOKUP(2,data!A1:A3,data!B1:B3)")),
-        // Analysis ToolPak: the names of the file, Italian here (spec §9.2,
-        // user decision 4.31g).
-        (20, "fn-edate", Some("=DATA.MESE(data!A1,1)")),
-        (21, "fn-networkdays", Some("=GIORNI.LAVORATIVI.TOT(1,10)")),
+        // Analysis ToolPak: Italian in the file, read in English (spec §9.2,
+        // user decision, #241).
+        (20, "fn-edate", Some("=EDATE(data!A1,1)")),
+        (21, "fn-networkdays", Some("=NETWORKDAYS(1,10)")),
         (22, "fn-unknown", Some("=MYFUNC(1)")),
         (23, "fn-unknown-two", Some("=MYFUNC(2)+OTHERFUNC()")),
         // Another Workbook (spec §5.2).

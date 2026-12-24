@@ -5,6 +5,7 @@
 //! [`finish`](Writer::finish): the Globals Substream comes first but is
 //! complete only at the end (spec §9.2).
 
+mod add_in_names;
 mod cell;
 mod cell_order;
 pub(crate) mod container;

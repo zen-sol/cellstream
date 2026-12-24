@@ -5,6 +5,7 @@
 
 use std::io::Read;
 
+use super::add_in_names::english;
 use super::record::kind;
 use super::records::Records;
 use super::strings::{HIGH_BYTE, extend_units};
@@ -159,7 +160,7 @@ impl LinkTable {
                 let mut head = [0; 8];
                 let name = if records.fill_across(&mut head)? {
                     characters(records, head[6], head[7])?
-                        .map(|units| String::from_utf16_lossy(&units))
+                        .map(|units| english(String::from_utf16_lossy(&units)))
                 } else {
                     None
                 };
@@ -482,7 +483,7 @@ pub(in crate::xls) mod tests {
             1 << 20,
         )
         .unwrap();
-        assert_eq!(links.add_in_function(2, 1), Some("DATA.MESE"));
+        assert_eq!(links.add_in_function(2, 1), Some("EDATE"));
         assert_eq!(links.add_in_function(2, 2), None);
         assert_eq!(links.add_in_function(2, 3), Some("NETWORKDAYS"));
         assert_eq!(links.add_in_function(2, 4), None);
