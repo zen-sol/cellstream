@@ -868,7 +868,12 @@ fn written_formulas_fit_in_8192_characters() {
     // `4E17` is written `400000000000000000`: 8,188 characters and the tail.
     let grown = |tail: &str| format!("=4E17{}+{tail}", "+4E17".repeat(430));
     assert_eq!(kind(super::xlsx_text(&grown("111"))), Ok(()));
-    assert_eq!(kind(super::ods_text(&grown("111"))), Ok(()));
+    // In ods Excel keeps one character less: 8,191.
+    assert_eq!(kind(super::ods_text(&grown("11"))), Ok(()));
+    assert_eq!(
+        kind(super::ods_text(&grown("111"))),
+        Err(ErrorKind::LimitExceeded)
+    );
     let too_long = Err(ErrorKind::LimitExceeded);
     assert_eq!(kind(super::xlsx_text(&grown("1111"))), too_long);
     assert_eq!(kind(super::ods_text(&grown("1111"))), too_long);

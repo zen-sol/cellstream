@@ -112,13 +112,20 @@ pub(crate) const MAX_FORMULA_UNITS: usize = 8_192;
 const MAX_TEXT_CONSTANT_UNITS: usize = 255;
 const MAX_ARGUMENTS: usize = 255;
 
-/// `LimitExceeded` for `body`, a Formula after its `=`, longer than
-/// [`MAX_FORMULA_UNITS`].
-fn check_length(body: &str) -> Result<()> {
-    if body.encode_utf16().count() > MAX_FORMULA_UNITS {
+/// The most Excel keeps in an ods: it drops a Formula of 8,192 (spec §5.2).
+const MAX_ODS_FORMULA_UNITS: usize = MAX_FORMULA_UNITS - 1;
+
+/// `LimitExceeded` for `body`, a Formula after its `=`, longer than `max`
+/// UTF-16 code units.
+fn check_length(body: &str, max: usize) -> Result<()> {
+    if body.encode_utf16().count() > max {
         return Err(Error::new(
             ErrorKind::LimitExceeded,
-            "formula longer than the 8,192 characters of Excel",
+            format!(
+                "formula longer than the {},{:03} characters of Excel",
+                max / 1000,
+                max % 1000
+            ),
         ));
     }
     Ok(())
@@ -136,7 +143,7 @@ pub(crate) fn xlsx_text(text: &str) -> Result<WrittenFormula> {
     let formula = parse(text)?;
     let text = emit::xlsx(&formula);
     // Spec §5.2 (#807): Excel does not open a File with a longer `<f>`.
-    check_length(&text)?;
+    check_length(&text, MAX_FORMULA_UNITS)?;
     Ok(WrittenFormula {
         text,
         sheets: cited_sheets(&formula),
@@ -153,7 +160,7 @@ pub(crate) fn xlsx_text(text: &str) -> Result<WrittenFormula> {
 /// `#GETTING_DATA`, which OpenFormula does not have (ODF 1.4 Part 4 §5.12;
 /// spec §9.3, user decision 6.18), and for `#`, `@` and an immediate call
 /// (spec §5.2); [`ErrorKind::LimitExceeded`] also if the canonical text is
-/// longer than 8,192 characters.
+/// longer than 8,191 characters.
 pub(crate) fn ods_text(text: &str) -> Result<WrittenFormula> {
     let formula = parse(text)?;
     let getting_data = |constant: &Constant| {
@@ -187,7 +194,10 @@ pub(crate) fn ods_text(text: &str) -> Result<WrittenFormula> {
     // Spec §5.2 (#807): Excel drops a Formula it shows longer than this,
     // which OpenFormula, with its brackets, is not.
     let canonical = emit::canonical(&formula);
-    check_length(canonical.strip_prefix('=').unwrap_or(&canonical))?;
+    check_length(
+        canonical.strip_prefix('=').unwrap_or(&canonical),
+        MAX_ODS_FORMULA_UNITS,
+    )?;
     Ok(WrittenFormula {
         text: emit::ods(&formula),
         sheets: cited_sheets(&formula),
@@ -217,7 +227,7 @@ fn has_parameters(formula: &Formula) -> bool {
 pub(crate) fn parse(text: &str) -> Result<Formula> {
     // Spec §5.2: checked before parsing, so the tree never grows with a
     // longer text, whatever the File Format.
-    check_length(text.strip_prefix('=').unwrap_or(text))?;
+    check_length(text.strip_prefix('=').unwrap_or(text), MAX_FORMULA_UNITS)?;
     let mut formula = parser::parse(text)?;
     // User decision (#575 575.4): `_xlfn.SINGLE` and `_xlfn.ANCHORARRAY` as
     // reading gives them, so they read back as parsed.
