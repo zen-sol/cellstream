@@ -1,0 +1,101 @@
+﻿{
+    "generatedAt":  "2026-12-24T13:37:13Z",
+    "excelVersion":  "16.0",
+    "excelBuild":  20625,
+    "uiLanguage":  1040,
+    "decimalSep":  ",",
+    "listSep":  ";",
+    "standardFont":  "Aptos Narrow 11",
+    "dpi":  96,
+    "columnWidths":  [
+
+                     ],
+    "notes":  [
+
+              ],
+    "optionalParameters":  {
+                               "typed":  {
+                                             "=LAMBDA(a,[ b ],a)(1)":  "refused",
+                                             "=LAMBDA([a],b,a)(1,2)":  "refused",
+                                             "=LAMBDA(a, [b] ,a)(1)":  "accepted: =LAMBDA(a,[b],a)(1) = 1",
+                                             "=LAMBDA([b])":  "refused",
+                                             "=LET([x],1,x)":  "refused",
+                                             "=LAMBDA([1],1)(1)":  "refused",
+                                             "=LAMBDA([A1],1)(1)":  "accepted: =LAMBDA([A1],1)(1) = 1",
+                                             "=LAMBDA([a.b],1)(1)":  "refused",
+                                             "=LAMBDA([sum],sum)(1)":  "accepted: =LAMBDA([sum],sum)(1) = 1",
+                                             "=LAMBDA(a,A1:[b],1)(1)":  "refused",
+                                             "=LAMBDA(_xlop.b,1)(1)":  "refused",
+                                             "=LAMBDA(xlop.b,1)(1)":  "refused",
+                                             "=LAMBDA([_xlop.b],1)(1)":  "refused",
+                                             "=LAMBDA([xlop.b],1)(1)":  "refused",
+                                             "=LAMBDA([_xlpm.b],1)(1)":  "refused",
+                                             "=LAMBDA([xlpm.b],1)(1)":  "refused",
+                                             "=LAMBDA([b],_xlop.b)(1)":  "accepted: =LAMBDA([b],_xlop.b)(1) = #NOME?",
+                                             "=LAMBDA([b],xlop.b)(1)":  "accepted: =LAMBDA([b],xlop.b)(1) = #NOME?",
+                                             "=LAMBDA([b],_xlpm.b)(1)":  "accepted: =LAMBDA([b],_xlpm.b)(1) = #NOME?",
+                                             "=LAMBDA(b,_xlop.b)(1)":  "accepted: =LAMBDA(b,_xlop.b)(1) = #NOME?",
+                                             "=LET(_xlop.x,1,_xlop.x)":  "refused",
+                                             "=LAMBDA(a.b,1)(1)":  "refused",
+                                             "=LAMBDA(A1,1)(1)":  "accepted: =LAMBDA(A1,1)(1) = 1",
+                                             "=LET(xlop.x,1,xlop.x)":  "refused",
+                                             "=_xlop.x":  "accepted: =_xlop.x = #NOME?"
+                                         },
+                               "opened":  {
+                                              "_xlfn.LAMBDA(_xlpm.a,_xlop.b,_xlpm.a)(1)":  "HasFormula True: =LAMBDA(a,[b],a)(1) = 1",
+                                              "_xlfn.LAMBDA(_xlop.a,_xlpm.b,_xlpm.a)(1,2)":  "not opened",
+                                              "_xlfn.LAMBDA(_xlpm.a,_XLOP.b,_xlpm.b)(1,2)":  "HasFormula True: =LAMBDA(a,[b],b)(1,2) = 2",
+                                              "_xlfn.LAMBDA(_xlpm.a,xlop.b,_xlpm.b)(1,2)":  "not opened",
+                                              "_xlfn.LAMBDA(_xlpm.a,xlop.b,xlpm.b)(1,2)":  "not opened",
+                                              "_xlfn.LAMBDA(_xlpm.a,_xlop.b,_xlop.b)(1,2)":  "HasFormula True: =LAMBDA(a,[b],_xlop.b)(1,2) = #NOME?",
+                                              "_xlfn.LAMBDA(_xlpm.a,_xlop.b,b)(1,2)":  "HasFormula True: =LAMBDA(a,[b],b)(1,2) = #NOME?",
+                                              "_xlfn.LAMBDA(_xlpm.a,[b],_xlpm.b)(1,2)":  "not opened",
+                                              "_xlfn.LAMBDA(_xlpm.a,_xlpm._xlop.b,_xlpm._xlop.b)(1,2)":  "HasFormula True: =LAMBDA(a,_xlop.b,_xlop.b)(1,2) = 2",
+                                              "_xlfn.LAMBDA(_xlpm.a, _xlop.b ,_xlpm.b)(1,2)":  "HasFormula True: =LAMBDA(a,[b],b)(1,2) = 2",
+                                              "_xlfn.LAMBDA(_xlpm.a,_xlop._xlpm.b,1)(1,2)":  "HasFormula True: =LAMBDA(a,[_xlpm.b],1)(1,2) = 1",
+                                              "_xlfn.LAMBDA(_xlop.8,1)(1)":  "not opened",
+                                              "_xlfn.LAMBDA(_xlop.a.b,1)(1)":  "HasFormula True: =LAMBDA([a.b],1)(1) = 1",
+                                              "_xlfn.LAMBDA(_xlpm.a.b,1)(1)":  "HasFormula True: =LAMBDA(a.b,1)(1) = 1",
+                                              "_xlfn.LAMBDA(_xlop.A1,1)(1)":  "HasFormula True: =LAMBDA([A1],1)(1) = 1",
+                                              "_xlfn.LAMBDA(_xlpm.A1,1)(1)":  "HasFormula True: =LAMBDA(A1,1)(1) = 1",
+                                              "_xlfn.LAMBDA(_xlop._xlop.b,1)(1)":  "HasFormula True: =LAMBDA([_xlop.b],1)(1) = 1",
+                                              "_xlfn.LET(_xlop.x,1,_xlpm.x)":  "not opened",
+                                              "_xlfn.LET(_xlpm._xlop.x,1,_xlpm._xlop.x)":  "HasFormula True: =LET(_xlop.x,1,_xlop.x) = 1"
+                                          },
+                               "cells":  {
+                                             "C1":  "HasFormula True, Formula \u0027=LAMBDA(a,[b],IF(ISOMITTED(b),a,a+b))(5)\u0027, Formula2 \u0027=LAMBDA(a,[b],IF(ISOMITTED(b),a,a+b))(5)\u0027, Text \u00275\u0027",
+                                             "C2":  "HasFormula True, Formula \u0027=LAMBDA(a,[b],IF(ISOMITTED(b),a,a+b))(5,3)\u0027, Formula2 \u0027=LAMBDA(a,[b],IF(ISOMITTED(b),a,a+b))(5,3)\u0027, Text \u00278\u0027",
+                                             "C3":  "HasFormula True, Formula \u0027=LAMBDA([a],[b],1)()\u0027, Formula2 \u0027=LAMBDA([a],[b],1)()\u0027, Text \u00271\u0027",
+                                             "C4":  "HasFormula True, Formula \u0027=LET(f,LAMBDA(x,[y],IF(ISOMITTED(y),x,y)),f(1)+f(1,2))\u0027, Formula2 \u0027=LET(f,LAMBDA(x,[y],IF(ISOMITTED(y),x,y)),f(1)+f(1,2))\u0027, Text \u00273\u0027",
+                                             "C5":  "HasFormula True, Formula \u0027=SUM(MAP(B1:B3,LAMBDA(x,[y],x*2)))\u0027, Formula2 \u0027=SUM(MAP(B1:B3,LAMBDA(x,[y],x*2)))\u0027, Text \u002712\u0027",
+                                             "C6":  "HasFormula True, Formula \u0027=LAMBDA([f],IF(ISOMITTED(f),1,f(2)))(LAMBDA(x,[y],x+1))\u0027, Formula2 \u0027=LAMBDA([f],IF(ISOMITTED(f),1,f(2)))(LAMBDA(x,[y],x+1))\u0027, Text \u00273\u0027"
+                                         },
+                               "reopened xls":  {
+                                                    "C1":  "HasFormula True, Formula \u0027=#VALUE!\u0027, Formula2 \u0027=#VALUE!\u0027, Text \u00275\u0027",
+                                                    "C2":  "HasFormula True, Formula \u0027=#VALUE!\u0027, Formula2 \u0027=#VALUE!\u0027, Text \u00278\u0027",
+                                                    "C3":  "HasFormula True, Formula \u0027=#VALUE!\u0027, Formula2 \u0027=#VALUE!\u0027, Text \u00271\u0027",
+                                                    "C4":  "HasFormula True, Formula \u0027=#VALUE!\u0027, Formula2 \u0027=#VALUE!\u0027, Text \u00273\u0027",
+                                                    "C5":  "HasFormula True, Formula \u0027=#VALUE!\u0027, Formula2 \u0027=#VALUE!\u0027, Text \u002712\u0027",
+                                                    "C6":  "HasFormula True, Formula \u0027=#VALUE!\u0027, Formula2 \u0027=#VALUE!\u0027, Text \u00273\u0027"
+                                                },
+                               "reopened ods":  {
+                                                    "C1":  "HasFormula False, Formula \u00275\u0027, Formula2 \u00275\u0027, Text \u00275\u0027",
+                                                    "C2":  "HasFormula False, Formula \u00278\u0027, Formula2 \u00278\u0027, Text \u00278\u0027",
+                                                    "C3":  "HasFormula False, Formula \u00271\u0027, Formula2 \u00271\u0027, Text \u00271\u0027",
+                                                    "C4":  "HasFormula False, Formula \u00273\u0027, Formula2 \u00273\u0027, Text \u00273\u0027",
+                                                    "C5":  "HasFormula True, Formula \u0027=SUM(MAP(B1:B3,LAMBDA(x,[y],x*2)))\u0027, Formula2 \u0027=SUM(MAP(B1:B3,LAMBDA(x,[y],x*2)))\u0027, Text \u002712\u0027",
+                                                    "C6":  "HasFormula False, Formula \u00273\u0027, Formula2 \u00273\u0027, Text \u00273\u0027"
+                                                },
+                               "written":  {
+                                               "C1":  "HasFormula True, Formula \u0027=LAMBDA(a,[b],IF(ISOMITTED(b),a,a+b))(5)\u0027, Formula2 \u0027=@LAMBDA(a,[b],IF(ISOMITTED(b),a,@a+@b))(5)\u0027, Text \u00275\u0027",
+                                               "C2":  "HasFormula True, Formula \u0027=LAMBDA(a,[b],IF(ISOMITTED(b),a,a+b))(5,3)\u0027, Formula2 \u0027=@LAMBDA(a,[b],IF(ISOMITTED(b),a,@a+@b))(5,3)\u0027, Text \u00278\u0027",
+                                               "C3":  "HasFormula True, Formula \u0027=LAMBDA([a],[b],1)()\u0027, Formula2 \u0027=@LAMBDA([a],[b],1)()\u0027, Text \u00271\u0027",
+                                               "C4":  "HasFormula True, Formula \u0027=LET(f,LAMBDA(x,[y],IF(ISOMITTED(y),x,y)),f(1)+f(1,2))\u0027, Formula2 \u0027=LET(f,LAMBDA(x,[y],IF(ISOMITTED(y),x,y)),@f(1)+@f(1,2))\u0027, Text \u00273\u0027",
+                                               "C5":  "HasFormula True, Formula \u0027=SUM(MAP(B1:B3,LAMBDA(x,[y],x*2)))\u0027, Formula2 \u0027=SUM(MAP(B1:B3,LAMBDA(x,[y],@x*2)))\u0027, Text \u002712\u0027",
+                                               "C6":  "HasFormula True, Formula \u0027=LAMBDA([f],IF(ISOMITTED(f),1,f(2)))(LAMBDA(x,[y],x+1))\u0027, Formula2 \u0027=@LAMBDA([f],IF(ISOMITTED(f),1,f(2)))(LAMBDA(x,[y],@x+1))\u0027, Text \u00273\u0027"
+                                           }
+                           },
+    "failed":  [
+
+               ]
+}

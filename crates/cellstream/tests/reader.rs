@@ -1739,6 +1739,28 @@ fn immediate_calls_as_excel_saves_them() {
     }
 }
 
+// Spec §5.2 (#616): the optional parameters of `LAMBDA`, typed into Excel and
+// saved as xlsx, xls and ods, and the xlsx of cellstream (README of the
+// fixtures). In xls Excel loses every one, in ods it keeps only `MAP`.
+#[test]
+fn optional_parameters_as_excel_saves_them() {
+    for (name, kept) in [
+        ("optional-parameters.xlsx", 1..=6),
+        ("optional-parameters-written.xlsx", 1..=6),
+        ("optional-parameters.ods", 5..=5),
+    ] {
+        let calls = immediate_calls(name);
+        assert_eq!(calls.len(), 6, "{name}");
+        for (row, call) in (1..).zip(calls) {
+            let formula = kept.contains(&row).then_some(call.0);
+            assert_eq!(call.2, formula, "{name} row {row}");
+        }
+    }
+    for call in immediate_calls("optional-parameters.xls") {
+        assert_eq!(call.2.as_deref(), Some("=#VALUE!"), "{}", call.0);
+    }
+}
+
 // Spec §9.1: every xlsx fixture saved by Excel desktop reads to the end,
 // all its Sheets, without error; the encrypted one gives `Encrypted`. The
 // only Formulas that cannot be translated are those spec §5.2 sends to

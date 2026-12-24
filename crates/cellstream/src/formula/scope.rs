@@ -9,6 +9,10 @@ use super::strip_prefix_ignore_case;
 /// with the `xlpm.` of [MS-XLSX] 2.2.2 `parameter-name` (spec §9.1, #790).
 pub(super) const PREFIX: &str = "_xlpm.";
 
+/// The prefix of an optional parameter where `LAMBDA` declares it; in the
+/// body it takes [`PREFIX`] (spec §5.2, #616).
+pub(super) const OPTIONAL_PREFIX: &str = "_xlop.";
+
 /// The prefixes of a parameter in a file: [`PREFIX`], and `xlpm.` of the
 /// grammar (spec §5.2).
 const PREFIXES: [&str; 2] = [PREFIX, "xlpm."];

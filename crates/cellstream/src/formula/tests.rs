@@ -494,8 +494,9 @@ fn expression_text() -> impl Strategy<Value = String> {
                     .prop_map(|args| format!("XLOOKUP({})", args.join(",")))
             ),
             operand(
-                (inner.clone(), inner)
-                    .prop_map(|(body, argument)| format!("LAMBDA(nm_x,{body})({argument})"))
+                (inner.clone(), inner).prop_map(|(body, argument)| format!(
+                    "LAMBDA(nm_x, [nm_y],{body})({argument})"
+                ))
             ),
         ]
     })
@@ -1634,6 +1635,91 @@ fn xlsx_immediate_calls() {
     ] {
         assert_xlsx_round_trip(text, xlsx, text);
     }
+}
+
+// Spec §5.2 (#616): an optional parameter of LAMBDA is `[b]`, and in xlsx
+// `_xlop.` where it is declared and `_xlpm.` in the body, as Excel saves it
+// (`optional-parameters.xlsx`).
+#[test]
+fn xlsx_optional_parameters() {
+    for (text, xlsx) in [
+        (
+            "=LAMBDA(a,[b],IF(ISOMITTED(b),a,a+B))(5)",
+            "_xlfn.LAMBDA(_xlpm.a,_xlop.b,IF(_xlfn.ISOMITTED(_xlpm.b),_xlpm.a,_xlpm.a+_xlpm.B))(5)",
+        ),
+        ("=LAMBDA([a],[b],1)()", "_xlfn.LAMBDA(_xlop.a,_xlop.b,1)()"),
+        (
+            "=LAMBDA(a, [b] ,b)(1)",
+            "_xlfn.LAMBDA(_xlpm.a, _xlop.b ,_xlpm.b)(1)",
+        ),
+        (
+            "=LAMBDA([f],f(2))(LAMBDA([y],1))",
+            "_xlfn.LAMBDA(_xlop.f,_xlpm.f(2))(_xlfn.LAMBDA(_xlop.y,1))",
+        ),
+        // `_xlop.` in the body is part of the name, as Excel shows it.
+        (
+            "=LAMBDA([b],_xlop.b)(1)",
+            "_xlfn.LAMBDA(_xlop.b,_xlop.b)(1)",
+        ),
+    ] {
+        assert_xlsx_round_trip(text, xlsx, text);
+    }
+    assert_eq!(
+        from_xlsx("_xlfn.LAMBDA(_XLOP.b,_xlpm.b)").as_deref(),
+        Some("=LAMBDA([b],b)")
+    );
+}
+
+// Spec §5.2 (#616): what Excel does not take typed, and does not open in a
+// File (`generation-log-optional-parameters.json`).
+#[test]
+fn what_is_no_optional_parameter() {
+    for text in [
+        "=LAMBDA(a,[ b ],a)(1)",
+        "=LAMBDA([a],b,a)(1,2)",
+        "=LAMBDA([b])",
+        "=LAMBDA([1],1)(1)",
+        "=LAMBDA(a,A1:[b],1)(1)",
+        "=LET([x],1,x)",
+        "=SUM([b],1)",
+        "=[b]",
+        "=LAMBDA([_xlpm.b],1)(1)",
+        "=LAMBDA([xlpm.b],1)(1)",
+        "=LAMBDA([b],_xlpm.b)(1)",
+    ] {
+        assert_eq!(
+            super::xlsx_text(text).map(|_| ()).map_err(|e| e.kind()),
+            Err(ErrorKind::InvalidValue),
+            "{text}"
+        );
+    }
+    for f in [
+        "_xlfn.LAMBDA(_xlop.a,_xlpm.b,_xlpm.a)(1,2)",
+        "_xlfn.LAMBDA(_xlpm.a,[b],_xlpm.b)(1,2)",
+        "_xlfn.LAMBDA(_xlop.8,1)(1)",
+    ] {
+        assert_eq!(from_xlsx(f), None, "{f}");
+    }
+}
+
+// Spec §5.2 (#616): ods reads `_xlop.` as xlsx, as Excel writes it inside
+// `MAP`, and does not write it: Excel drops the other Formulas.
+#[test]
+fn ods_optional_parameters() {
+    assert_eq!(
+        from_ods("=COM.MICROSOFT.LAMBDA(_xlpm.x;_xlop.y;_xlpm.x*_xlpm.y)"),
+        "=LAMBDA(x,[y],x*y)"
+    );
+    assert_eq!(
+        from_ods("=_xlfn.lambda(_xlop.y;_xlfn.isomitted(_xlpm.y))"),
+        "=LAMBDA([y],ISOMITTED(y))"
+    );
+    assert_eq!(
+        super::ods_text("=SUM(MAP(B1:B3,LAMBDA(x,[y],x*2)))")
+            .map(|_| ())
+            .map_err(|e| e.kind()),
+        Err(ErrorKind::InvalidValue)
+    );
 }
 
 // Spec §5.2 (#203): what Excel does not call, and a space before the `(`.

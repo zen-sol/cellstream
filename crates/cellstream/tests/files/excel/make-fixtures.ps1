@@ -3094,6 +3094,94 @@ function Build-ImmediateCalls {
     $log['immediateCalls'] = $result
 }
 
+# --- optional-parameters (#827 11.1e, #616) ---------------------------------
+# The optional parameters of LAMBDA, typed in and saved as xlsx, xls and ods, in
+# the columns of immediate-calls; then the xlsx that cellstream writes from that
+# one, opened by Excel. The log has the forms that Excel takes or refuses typed,
+# and those that it opens in a File, one xlsx saved by Excel patched for each.
+function Build-OptionalParameters {
+    $wb = New-Book
+    $ws = $wb.Worksheets.Item(1); $ws.Name = 'calls'
+    for ($i = 1; $i -le 3; $i++) { Set-Value $ws.Cells.Item($i, 2) ($i) }
+    $result = [ordered]@{ typed = [ordered]@{}; opened = [ordered]@{} }
+    $probes = @(
+        '=LAMBDA(a,[ b ],a)(1)', '=LAMBDA([a],b,a)(1,2)', '=LAMBDA(a, [b] ,a)(1)', '=LAMBDA([b])', '=LET([x],1,x)',
+        '=LAMBDA([1],1)(1)', '=LAMBDA([A1],1)(1)', '=LAMBDA([a.b],1)(1)', '=LAMBDA([sum],sum)(1)', '=LAMBDA(a,A1:[b],1)(1)',
+        '=LAMBDA(_xlop.b,1)(1)', '=LAMBDA(xlop.b,1)(1)', '=LAMBDA([_xlop.b],1)(1)', '=LAMBDA([xlop.b],1)(1)',
+        '=LAMBDA([_xlpm.b],1)(1)', '=LAMBDA([xlpm.b],1)(1)', '=LAMBDA([b],_xlop.b)(1)', '=LAMBDA([b],xlop.b)(1)',
+        '=LAMBDA([b],_xlpm.b)(1)', '=LAMBDA(b,_xlop.b)(1)', '=LET(_xlop.x,1,_xlop.x)', '=LAMBDA(a.b,1)(1)', '=LAMBDA(A1,1)(1)', '=LET(xlop.x,1,xlop.x)', '=_xlop.x'
+    )
+    foreach ($formula in $probes) {
+        try {
+            $ws.Range('E1').Formula2 = $formula
+            $result.typed[$formula] = "accepted: $($ws.Range('E1').Formula2) = $($ws.Range('E1').Text)"
+        } catch { $result.typed[$formula] = 'refused' }
+        [void]$ws.Range('E1').ClearContents()
+    }
+    $log['optionalParameters'] = $result
+
+    $accepted = @(
+        '=LAMBDA(a,[b],IF(ISOMITTED(b),a,a+b))(5)', '=LAMBDA(a,[b],IF(ISOMITTED(b),a,a+b))(5,3)', '=LAMBDA([a],[b],1)()',
+        '=LET(f,LAMBDA(x,[y],IF(ISOMITTED(y),x,y)),f(1)+f(1,2))', '=SUM(MAP(B1:B3,LAMBDA(x,[y],x*2)))',
+        '=LAMBDA([f],IF(ISOMITTED(f),1,f(2)))(LAMBDA(x,[y],x+1))'
+    )
+    $row = 0
+    foreach ($formula in $accepted) {
+        $row++
+        $ws.Cells.Item($row, 1).Formula = "'" + $formula
+        $ws.Cells.Item($row, 3).Formula2 = $formula
+    }
+    $cells = @(1..$accepted.Count | ForEach-Object { "C$_" })
+    $result['cells'] = Get-CellReport $ws $cells
+    Save-All $wb 'optional-parameters' @('xlsx', 'ods', 'xls')
+    $wb.Close($false)
+    foreach ($extension in 'xls', 'ods') {
+        $wb = $xl.Workbooks.Open((Join-Path $Out "optional-parameters.$extension"), 0, $true)
+        $result["reopened $extension"] = Get-CellReport $wb.Worksheets.Item('calls') $cells
+        $wb.Close($false)
+    }
+
+    $temp = Join-Path $env:TEMP 'cellstream-optional-parameters'
+    if (Test-Path $temp) { Remove-Item $temp -Recurse -Force }
+    [void](New-Item -ItemType Directory -Path $temp)
+    $base = Join-Path $temp 'base.xlsx'; $case = Join-Path $temp 'case.xlsx'
+    $wb = New-Book; $wb.Worksheets.Item(1).Range('A1').Formula2 = '=LAMBDA(a,[b],a)(1)'
+    $wb.SaveAs($base, $xlOpenXMLWorkbook); $wb.Close($false)
+    $part = 'xl/worksheets/sheet1.xml'
+    $saved = '_xlfn.LAMBDA(_xlpm.a,_xlop.b,_xlpm.a)(1)'
+    $xml = Get-ZipText $base $part
+    if (-not $xml.Contains($saved)) { throw "optional-parameters: no $saved in the base" }
+    foreach ($text in $saved, '_xlfn.LAMBDA(_xlop.a,_xlpm.b,_xlpm.a)(1,2)', '_xlfn.LAMBDA(_xlpm.a,_XLOP.b,_xlpm.b)(1,2)',
+        '_xlfn.LAMBDA(_xlpm.a,xlop.b,_xlpm.b)(1,2)', '_xlfn.LAMBDA(_xlpm.a,xlop.b,xlpm.b)(1,2)', '_xlfn.LAMBDA(_xlpm.a,_xlop.b,_xlop.b)(1,2)',
+        '_xlfn.LAMBDA(_xlpm.a,_xlop.b,b)(1,2)', '_xlfn.LAMBDA(_xlpm.a,[b],_xlpm.b)(1,2)', '_xlfn.LAMBDA(_xlpm.a,_xlpm._xlop.b,_xlpm._xlop.b)(1,2)',
+        '_xlfn.LAMBDA(_xlpm.a, _xlop.b ,_xlpm.b)(1,2)', '_xlfn.LAMBDA(_xlpm.a,_xlop._xlpm.b,1)(1,2)',
+        '_xlfn.LAMBDA(_xlop.8,1)(1)', '_xlfn.LAMBDA(_xlop.a.b,1)(1)', '_xlfn.LAMBDA(_xlpm.a.b,1)(1)', '_xlfn.LAMBDA(_xlop.A1,1)(1)', '_xlfn.LAMBDA(_xlpm.A1,1)(1)', '_xlfn.LAMBDA(_xlop._xlop.b,1)(1)', '_xlfn.LET(_xlop.x,1,_xlpm.x)', '_xlfn.LET(_xlpm._xlop.x,1,_xlpm._xlop.x)') {
+        Copy-Item $base $case -Force
+        Set-ZipText $case $part $xml.Replace($saved, $text)
+        try {
+            $wb = $xl.Workbooks.Open($case, 0, $true)
+            $xl.CalculateFull()
+            $cell = $wb.Worksheets.Item(1).Range('A1')
+            $result.opened[$text] = "HasFormula $($cell.HasFormula): $($cell.Formula2) = $($cell.Text)"
+            $wb.Close($false)
+        } catch { $result.opened[$text] = 'not opened' }
+    }
+    Remove-Item $temp -Recurse -Force
+
+    # cellstream writes it back; Excel recalculates.
+    $written = Join-Path $Out 'optional-parameters-written.xlsx'
+    $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\..\..')).Path
+    Push-Location $repo
+    try {
+        & cargo run --quiet --release --example immediate_calls -- (Join-Path $Out 'optional-parameters.xlsx') $written
+        if ($LASTEXITCODE -ne 0) { throw "cargo run --example immediate_calls failed ($LASTEXITCODE)" }
+    } finally { Pop-Location }
+    $wb = $xl.Workbooks.Open($written, 0, $true)
+    $xl.CalculateFull()
+    $result['written'] = Get-CellReport $wb.Worksheets.Item('calls') $cells
+    $wb.Close($false)
+}
+
 # --- xf-ext (#792 10.9 R17) ------------------------------------------------
 # The rules of XFCRC, XFExt and an empty Theme (spec §9.2). Excel saves a
 # workbook of exact colours, scripts/xf_ext_probes.py changes its records, one
@@ -3232,6 +3320,7 @@ if ($Only -contains 'corpus-probes') { $builders['corpus-probes'] = ${function:B
 if ($Only -contains 'ods-checklist') { $builders['ods-checklist'] = ${function:Build-OdsChecklist} }
 if ($Only -contains 'xlpm-probes') { $builders['xlpm-probes'] = ${function:Build-XlpmProbes} }
 if ($Only -contains 'spill-probes') { $builders['spill-probes'] = ${function:Build-SpillProbes} }
+if ($Only -contains 'optional-parameters') { $builders['optional-parameters'] = ${function:Build-OptionalParameters} }
 # Not part of a full run: it opens some thousand files.
 if ($Only -contains 'argument-counts') { $builders['argument-counts'] = ${function:Build-ArgumentCounts} }
 if ($Only -contains 'argument-counts-ods') { $builders['argument-counts-ods'] = ${function:Build-ArgumentCountsOds} }

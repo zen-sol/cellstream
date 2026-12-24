@@ -214,6 +214,11 @@ pub(crate) fn ods_text(text: &str) -> Result<WrittenFormula> {
             ErrorKind::InvalidValue,
             "`#` and `@` cannot be written to ods",
         )),
+        // Spec §5.2 (#616): Excel drops most Formulas with one.
+        OperandKind::OptionalParameter(_) => Err(Error::new(
+            ErrorKind::InvalidValue,
+            "an optional parameter of LAMBDA cannot be written to ods",
+        )),
         // Spec §5.2 (#203).
         OperandKind::ImmediateCall(_) => Err(Error::new(
             ErrorKind::InvalidValue,
@@ -348,12 +353,15 @@ pub(crate) fn from_xlsx(text: &str, shift: Shift) -> Option<String> {
 }
 
 /// The Formula of `text`, the text of a file with `=`; `None` outside the
-/// grammar of the file, which has `_xlfn.ANCHORARRAY` and `_xlfn.SINGLE`
-/// where the Canonical Formula Syntax has `#` and `@` (spec §5.2).
+/// grammar of the file, which has `_xlfn.ANCHORARRAY`, `_xlfn.SINGLE` and
+/// `_xlop.b` where the Canonical Formula Syntax has `#`, `@` and `[b]` (spec
+/// §5.2).
 fn parse_file_text(text: &str) -> Option<Formula> {
     let formula = parser::parse(text).ok()?;
     walk(&formula.expr, &mut |kind| match kind {
-        OperandKind::Spill(_) | OperandKind::Single(_) => Err(()),
+        OperandKind::Spill(_) | OperandKind::Single(_) | OperandKind::OptionalParameter(_) => {
+            Err(())
+        }
         _ => Ok(()),
     })
     .ok()?;
@@ -540,13 +548,17 @@ const LONG_TEXT: &str = "_xlfn._LONGTEXT";
 
 /// Rewrites what a file holds as Excel shows it (spec §5.2):
 /// `_xlfn._LONGTEXT("…")` as its constant, `#` and `@`, the parameters of
-/// `LET` and `LAMBDA` without `xlpm.` or `_xlpm.` in their scope (#575 X1).
-/// `None` if a parameter is not a name once its prefix is off (X4).
+/// `LET` and `LAMBDA` without `xlpm.` or `_xlpm.` in their scope (#575 X1),
+/// `_xlop.b` as `[b]` (#616). `None` if a parameter is not a name once its
+/// prefix is off (X4), or follows an optional one.
 fn as_read(expr: &mut Expr) -> Option<()> {
     walk_mut(expr, &mut |operand| {
         operand_as_read(operand);
-        Some(())
-    });
+        match &mut operand.kind {
+            OperandKind::Call(call) => optional_parameters_as_read(call),
+            _ => Some(()),
+        }
+    })?;
     to_spills_and_singles(expr);
     walk_names(
         expr,
@@ -568,6 +580,55 @@ fn as_read(expr: &mut Expr) -> Option<()> {
         },
     )
     .ok()
+}
+
+/// The operands where `call`, if it calls `LAMBDA`, declares its parameters.
+fn lambda_parameters(call: &mut Call) -> impl Iterator<Item = &mut OperandKind> {
+    let body = call.args.len().saturating_sub(1);
+    let count = if call.name == "LAMBDA" { body } else { 0 };
+    call.args
+        .iter_mut()
+        .take(count)
+        .filter_map(|argument| match argument {
+            Argument::Expr(Expr::Operand(operand)) => Some(&mut operand.kind),
+            _ => None,
+        })
+}
+
+/// The parameters `call` declares with `_xlop.` as optional ones (spec §5.2,
+/// #616).
+fn optional_parameters_as_read(call: &mut Call) -> Option<()> {
+    for kind in lambda_parameters(call) {
+        if let OperandKind::Name(Name {
+            scope: Scope::Workbook,
+            text,
+        }) = kind
+            && let Some(bare) = strip_prefix_ignore_case(text, scope::OPTIONAL_PREFIX)
+        {
+            // `[_xlpm.b]` could not be written back.
+            if !is_name(bare) || scope::without_prefix(bare).is_some() {
+                return None;
+            }
+            *kind = OperandKind::OptionalParameter(bare.to_owned());
+        }
+    }
+    optional_parameters_last(call).then_some(())
+}
+
+/// Whether no parameter `call` declares follows an optional one: Excel does
+/// not take it (spec §5.2, #616).
+fn optional_parameters_last(call: &Call) -> bool {
+    let optional = |argument: &Argument| {
+        matches!(
+            argument,
+            Argument::Expr(Expr::Operand(ast::Operand {
+                kind: OperandKind::OptionalParameter(_),
+                ..
+            }))
+        )
+    };
+    let parameters = call.args.split_last().map_or(&[][..], |(_, rest)| rest);
+    parameters.iter().skip_while(|a| !optional(a)).all(optional)
 }
 
 /// What a name of the Workbook or a called name is to the scope of the
@@ -633,7 +694,8 @@ fn walk_names_kind<E>(
         | OperandKind::Constant(_)
         | OperandKind::Array(_)
         | OperandKind::Reference(_)
-        | OperandKind::StructuredReference(_) => Ok(()),
+        | OperandKind::StructuredReference(_)
+        | OperandKind::OptionalParameter(_) => Ok(()),
     }
 }
 
@@ -651,11 +713,12 @@ fn walk_names_arguments<E>(
         if let Argument::Expr(inner) = argument {
             match inner {
                 Expr::Operand(ast::Operand {
-                    kind: OperandKind::Name(name),
+                    kind:
+                        OperandKind::Name(Name { text, .. }) | OperandKind::OptionalParameter(text),
                     ..
                 }) if scope.declares(i) => {
-                    visit(&mut name.text, Role::Declares, parameters)?;
-                    let bare = scope::without_prefix(&name.text).unwrap_or(&name.text);
+                    visit(text, Role::Declares, parameters)?;
+                    let bare = scope::without_prefix(text).unwrap_or(text);
                     declared = Some(bare.to_owned());
                 }
                 _ => walk_names(inner, parameters, visit)?,
@@ -974,7 +1037,8 @@ fn walk_kind<E>(
         | OperandKind::Array(_)
         | OperandKind::Reference(_)
         | OperandKind::Name(_)
-        | OperandKind::StructuredReference(_) => Ok(()),
+        | OperandKind::StructuredReference(_)
+        | OperandKind::OptionalParameter(_) => Ok(()),
     }
 }
 
@@ -1033,6 +1097,7 @@ fn inner_exprs_mut(mut kind: &mut OperandKind) -> impl Iterator<Item = &mut Expr
         | OperandKind::Reference(_)
         | OperandKind::Name(_)
         | OperandKind::StructuredReference(_)
+        | OperandKind::OptionalParameter(_)
         | OperandKind::Spill(_) => (None, None, None),
     };
     one.into_iter().chain(
