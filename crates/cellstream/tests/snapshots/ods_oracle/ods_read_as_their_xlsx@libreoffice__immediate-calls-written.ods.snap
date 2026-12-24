@@ -1,0 +1,59 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/libreoffice/immediate-calls-written.ods
+---
+[formula]
+0!C1 Some("=LAMBDA(x,x)(1)") → None
+0!C2 Some("=(LAMBDA(x,x))(1)") → None
+0!C3 Some("=LET(f,LAMBDA(x,x),f)(1)") → None
+0!C4 Some("=IF(TRUE,LAMBDA(x,x),1)(1)") → None
+0!C5 Some("=INDEX(B1:B2,1)(1)") → None
+0!C6 Some("=LAMBDA(1)()") → None
+0!C7 Some("=LAMBDA(x,x)( 1 )") → None
+0!C8 Some("=LET(f,LAMBDA(x,LAMBDA(y,x+y)),f(1)(2))") → None
+0!C9 Some("=g(1)(2)") → None
+0!C10 Some("=myUdf(1)(1)") → None
+0!C11 Some("=B1(1)") → None
+0!C12 Some("=(B1)(1)") → None
+0!C13 Some("=B1:B2(1)") → None
+0!C14 Some("=B:B(1)") → None
+0!C15 Some("=(B1,B2)(1)") → None
+0!C16 Some("='S1'!B1(1)") → None
+0!C18 Some("=#REF!(1)") → None
+0!C19 Some("=B1#(1)#") → None
+0!C20 Some("=LAMBDA(x,LAMBDA(y,x+y))(1)(2)") → None
+0!C21 Some("=SUM(LAMBDA(x,B1:B2)(1):B3)") → None
+0!C22 Some("=SUM((LAMBDA(x,B1)(1),B2))") → None
+0!C23 Some("=SUM(LAMBDA(x,B1:B2)(1) B2:B3)") → None
+0!C24 Some("=LAMBDA(x,B1)(1)#") → None
+0!C25 Some("=LAMBDA(x,x)(1)%") → None
+0!C26 Some("=LAMBDA(x,x)(1)") → None
+[value]
+0!C1 Number(99.0) → Error(Other("Err:509"))
+0!C2 Number(99.0) → Error(Other("Err:509"))
+0!C3 Number(99.0) → Error(Other("Err:509"))
+0!C4 Number(99.0) → Error(Other("Err:509"))
+0!C5 Number(99.0) → Error(Other("Err:509"))
+0!C6 Number(99.0) → Error(Other("Err:509"))
+0!C7 Number(99.0) → Error(Other("Err:509"))
+0!C8 Number(99.0) → Error(Other("Err:509"))
+0!C9 Number(99.0) → Error(Other("Err:509"))
+0!C10 Number(99.0) → Error(Other("Err:509"))
+0!C11 Number(99.0) → Error(Other("Err:509"))
+0!C12 Number(99.0) → Error(Other("Err:509"))
+0!C13 Number(99.0) → Error(Other("Err:509"))
+0!C14 Number(99.0) → Error(Other("Err:509"))
+0!C15 Number(99.0) → Error(Other("Err:509"))
+0!C16 Number(99.0) → Error(Other("Err:509"))
+0!C19 Number(99.0) → Error(Other("Err:508"))
+0!C20 Number(99.0) → Error(Other("Err:509"))
+0!C21 Number(99.0) → Error(Other("Err:508"))
+0!C22 Number(99.0) → Error(Other("Err:508"))
+0!C23 Number(99.0) → Error(Other("Err:508"))
+0!C24 Number(99.0) → Error(Other("Err:508"))
+0!C25 Number(99.0) → Error(Other("Err:509"))
+0!C26 Number(99.0) → Error(Other("Err:509"))
+0!C28 Number(99.0) → Error(Other("Err:509"))
+[width]
+0!A:XFD - → 63
+1!A:XFD - → 63

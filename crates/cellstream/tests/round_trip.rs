@@ -83,6 +83,33 @@ fn an_empty_cell_with_a_default_style_reads_like_no_cell() {
     }
 }
 
+// Spec §5.2 (#203): what Excel refuses to call, no Writer writes.
+#[test]
+fn what_excel_cannot_call_at_once_is_refused() {
+    for format in FORMATS {
+        for formula in [
+            "=SUM(1)(1)",
+            "=ABS(1)(1)",
+            "=LOG10(1)(1)",
+            "='S1'!SUM(1)",
+            "=1(1)",
+            "=\"a\"(1)",
+            "={1,2}(1)",
+            "=LAMBDA(x,x) (1)",
+        ] {
+            let mut writer = Writer::create(Vec::new(), format, WriteOptions::default()).unwrap();
+            writer.start_sheet("S1", &[]).unwrap();
+            let input = CellInput::new(Value::Empty).with_formula(formula);
+            let error = writer.add_row(0, [(0, input)], None).unwrap_err();
+            assert_eq!(
+                error.kind(),
+                ErrorKind::InvalidValue,
+                "{format:?} {formula}"
+            );
+        }
+    }
+}
+
 // Spec §9.3, §12: a Bool in a Formula reads back as the call `TRUE()`
 // through ods, whichever of the pair it is, and xlsx and xls keep the
 // call.
