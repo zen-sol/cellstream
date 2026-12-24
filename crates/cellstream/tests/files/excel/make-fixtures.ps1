@@ -986,6 +986,64 @@ function Build-ArrayKinds {
     }
 }
 
+# --- written-arrays (#792 10.9 R19) -----------------------------------------
+# The array formulas and the merged ranges that cellstream writes, with 99 as
+# every Cached Result (the `written_arrays` example), opened, recalculated and
+# saved again by Excel, each in its own format. The log has what Excel shows.
+function Build-WrittenArrays {
+    $temp = Join-Path $env:TEMP 'cellstream-written-arrays'
+    if (Test-Path $temp) { Remove-Item $temp -Recurse -Force }
+    [void](New-Item -ItemType Directory -Path $temp)
+    $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\..\..')).Path
+    Push-Location $repo
+    try {
+        & cargo run --quiet --release --example written_arrays -- $temp
+        if ($LASTEXITCODE -ne 0) { throw "cargo run --example written_arrays failed ($LASTEXITCODE)" }
+    } finally { Pop-Location }
+    $result = [ordered]@{}
+    $formats = [ordered]@{ xlsx = $xlOpenXMLWorkbook; xls = $xlExcel8; ods = $xlOpenDocumentSpreadsheet }
+    foreach ($extension in $formats.Keys) {
+        $before = @(Get-ChildItem $env:TEMP -Filter 'error*.xml' | ForEach-Object Name)
+        $wb = $xl.Workbooks.Open((Join-Path $temp "written-arrays.$extension"))
+        $wb.RemovePersonalInformation = $true
+        $xl.CalculateFull()
+        $report = [ordered]@{
+            repairLogs = @(Get-ChildItem $env:TEMP -Filter 'error*.xml' | Where-Object { $before -notcontains $_.Name } | ForEach-Object Name)
+            arrays = Get-ArrayReport $wb.Worksheets.Item('arrays') 'C1', 'E1', 'G1', 'I1', 'M1'
+        }
+        Save-As $wb "written-arrays-resaved.$extension" $formats[$extension]
+        $wb.Close($false)
+        $result[$extension] = $report
+    }
+
+    # Merged ranges over arrays, which the Writers refuse (spec §5.2): the
+    # script writes them, with the parts of cellstream. E1:E3 and D3:E4, a
+    # classic array of one Cell in G1:G2, a dynamic one in I1:I2.
+    $sum = 'SUM(A1:A3)'
+    $rows = "<row r=`"1`"><c r=`"A1`"><v>3</v></c><c r=`"E1`"><f t=`"array`" ref=`"E1:E3`">A1:A3*2</f></c>" +
+        "<c r=`"G1`"><f t=`"array`" ref=`"G1`">$sum</f></c><c r=`"I1`" cm=`"1`"><f t=`"array`" ref=`"I1`">A1:A3*2</f></c></row>" +
+        '<row r="2"><c r="A2"><v>1</v></c></row><row r="3"><c r="A3"><v>2</v></c></row>'
+    $merges = '<mergeCells count="3"><mergeCell ref="D3:E4"/><mergeCell ref="G1:G2"/><mergeCell ref="I1:I2"/></mergeCells>'
+    $merged = Join-Path $temp 'merged.xlsx'
+    Write-CellstreamLikeXlsx $merged $rows (Get-ZipText (Join-Path $Out 'array-kinds.xlsx') 'xl/metadata.xml') -after $merges
+    $before = @(Get-ChildItem $env:TEMP -Filter 'error*.xml' | ForEach-Object Name)
+    $wb = $xl.Workbooks.Open($merged)
+    $wb.RemovePersonalInformation = $true
+    $xl.CalculateFull()
+    $result['merged'] = [ordered]@{
+        repairLogs = @(Get-ChildItem $env:TEMP -Filter 'error*.xml' | Where-Object { $before -notcontains $_.Name } | ForEach-Object Name)
+        arrays = Get-ArrayReport $wb.Worksheets.Item(1) 'D1', 'E1', 'G1', 'I1'
+    }
+    Save-As $wb 'merged-arrays-resaved.xlsx' $xlOpenXMLWorkbook
+    $wb.Close($false)
+    $log['writtenArrays'] = $result
+    Remove-Item $temp -Recurse -Force
+    foreach ($f in 'written-arrays-resaved.xlsx', 'written-arrays-resaved.ods') {
+        $personal = @(Find-InOds (Join-Path $Out $f) $env:USERNAME)
+        if ($personal.Count -gt 0) { Write-Warning "written-arrays: '$env:USERNAME' in $f ($($personal -join ', '))" }
+    }
+}
+
 # --- array-classes (#176, 10.7e) -------------------------------------------
 # The Ptg classes Excel writes in the rgce of an `Array` record: one classic
 # (CSE) array formula of one Cell per row of `probes` (A the label, B the
@@ -2914,6 +2972,7 @@ $builders = [ordered]@{
     'formula-spaces' = ${function:Build-FormulaSpaces}; 'text-sections' = ${function:Build-TextSections}
     'immediate-calls' = ${function:Build-ImmediateCalls}; 'limits' = ${function:Build-Limits}
     'xf-ext' = ${function:Build-XfExt}; 'underline' = ${function:Build-Underline}
+    'written-arrays' = ${function:Build-WrittenArrays}
 }
 # Not part of a full run: it needs cargo, and it saves files that cellstream
 # wrote (README of the fixtures, phase 6 checklist).

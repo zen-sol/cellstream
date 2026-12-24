@@ -17,9 +17,9 @@ use std::fmt::Write as _;
 use std::path::Path;
 
 use cellstream::{
-    BorderStyle, Borders, CellInput, CellRange, Color, Date, DateTime, DocumentProperties,
-    Duration, ErrorValue, HAlign, ReadOptions, Style, Timestamp, Underline, VAlign, Value,
-    WriteOptions, create_path, open_path,
+    ArrayKind, BorderStyle, Borders, CellInput, CellRange, Color, Date, DateTime,
+    DocumentProperties, Duration, ErrorValue, HAlign, ReadOptions, Style, Timestamp, Underline,
+    VAlign, Value, WriteOptions, create_path, open_path,
 };
 
 #[path = "common/cells.rs"]
@@ -439,9 +439,16 @@ fn libreoffice_reads_what_the_writer_wrote() {
     write_styles(&mut writer);
     write_formats(&mut writer);
     write_layout(&mut writer);
+    write_arrays(&mut writer);
     writer.finish().unwrap();
     soffice.convert("xlsx:Calc Office Open XML", &ods, &dir);
     insta::assert_snapshot!(differences(&facts(&ods), &facts(&dir.join("written.xlsx"))));
+    // The array Formulas keep their ranges; `LibreOffice` recalculates them
+    // (the Values in the snapshot).
+    assert_eq!(
+        array_ranges(&dir.join("written.xlsx"), "Arrays"),
+        ["C1", "E1:E3", "G1:G3", "I1:K1", "M1"].map(|range| range.parse().unwrap())
+    );
     // Every Sheet in a csv of its own, `written-<Sheet>.csv`, with the
     // Values as shown.
     soffice.convert(
@@ -451,6 +458,57 @@ fn libreoffice_reads_what_the_writer_wrote() {
     );
     let shown = std::fs::read_to_string(dir.join("written-Formats.csv")).unwrap();
     insta::assert_snapshot!("formats_as_shown", shown);
+}
+
+/// The ranges of the array Formulas of the Sheet `sheet`.
+fn array_ranges(path: &Path, sheet: &str) -> Vec<CellRange> {
+    let mut reader = open_path(path, ReadOptions::default()).unwrap();
+    reader.select_sheet(sheet).unwrap();
+    let mut ranges = Vec::new();
+    while let Some(row) = reader.next_row().unwrap() {
+        ranges.extend(row.cells().filter_map(|(_, cell)| cell.array_range()));
+    }
+    ranges
+}
+
+/// The Sheet `Arrays` of the oracle: array Formulas of each kind and range,
+/// every Cached Result the wrong 99 (as the example `written_arrays`, which
+/// Excel recalculates).
+fn write_arrays(writer: &mut cellstream::Writer<std::fs::File>) {
+    use ArrayKind::{Classic, Dynamic};
+    writer.start_sheet("Arrays", &[]).unwrap();
+    let array = |formula, kind, range: &str| {
+        CellInput::new(99.0)
+            .with_formula(formula)
+            .with_array_kind(kind)
+            .with_array_range(range.parse().unwrap())
+    };
+    let cached = || CellInput::new(99.0);
+    writer
+        .add_row(
+            0,
+            [
+                (0, CellInput::new(3.0)),
+                (2, array("=SUM(A1:A3*A1:A3)", Classic, "C1")),
+                (4, array("=A1:A3*2", Classic, "E1:E3")),
+                (6, array("=A1:A3*3", Dynamic, "G1:G3")),
+                (8, array("=TRANSPOSE(A1:A3)", Classic, "I1:K1")),
+                (9, cached()),
+                (10, cached()),
+                (12, array("=A1:A3*2", Dynamic, "M1")),
+            ],
+            None,
+        )
+        .unwrap();
+    for (row, value) in [(1, 1.0), (2, 2.0)] {
+        writer
+            .add_row(
+                row,
+                [(0, CellInput::new(value)), (4, cached()), (6, cached())],
+                None,
+            )
+            .unwrap();
+    }
 }
 
 /// The Sheet `Styles` of the oracle: one Cell for each attribute of a

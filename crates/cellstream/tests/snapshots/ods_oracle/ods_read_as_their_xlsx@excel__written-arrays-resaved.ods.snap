@@ -1,0 +1,9 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/excel/written-arrays-resaved.ods
+---
+[value]
+0!M2 Number(2.0) → -
+0!M3 Number(4.0) → -
+[width]
+0!A:XFD - → 64
