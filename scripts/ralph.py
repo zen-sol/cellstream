@@ -444,7 +444,9 @@ def detach():
     """Starts this loop again, without --detach, as a process of its own."""
     args = [sys.executable, *(arg for arg in sys.argv if arg != "--detach")]
     if os.name == "nt":
-        flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
+        # A hidden console, which every child inherits: with DETACHED_PROCESS there
+        # is none, and each child would open a window of its own.
+        flags = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
         options = {"creationflags": flags}
     else:
         options = {"start_new_session": True}
