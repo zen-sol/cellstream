@@ -6,6 +6,17 @@ use encoding_rs::EncoderResult;
 use super::Encoding;
 use crate::error::{Error, ErrorKind, Result};
 
+/// The encodings whose WHATWG encoder replaces a character with another (`¥`
+/// with `\` in `Shift_JIS`), the only ones to read back: a test finds them on
+/// every character of every encoding (spec §9.4, #684).
+const REPLACING: [&encoding_rs::Encoding; 5] = [
+    encoding_rs::EUC_JP,
+    encoding_rs::GB18030,
+    encoding_rs::GBK,
+    encoding_rs::ISO_2022_JP,
+    encoding_rs::SHIFT_JIS,
+];
+
 /// The bytes of a csv output, one piece of text at a time.
 #[derive(Clone)]
 pub(crate) struct Encoder {
@@ -59,23 +70,14 @@ impl Encoder {
     }
 
     /// The bytes of the text that [`encode`](Self::encode) reads back from
-    /// the bytes of `text` at most: only a WHATWG encoding other than UTF-8
-    /// and UTF-16 reads them back (spec §9.4, §10.1).
+    /// the bytes of `text` at most: only an encoding of [`REPLACING`] reads
+    /// them back (spec §9.4, §10.1).
     pub(crate) fn reread_len(&self, text: &str) -> usize {
         match self.encoding {
-            Encoding::Whatwg(encoding)
-                if ![
-                    encoding_rs::UTF_8,
-                    encoding_rs::UTF_16LE,
-                    encoding_rs::UTF_16BE,
-                ]
-                .contains(&encoding) =>
-            {
-                encoding
-                    .new_decoder_without_bom_handling()
-                    .max_utf8_buffer_length_without_replacement(self.max_len(text))
-                    .unwrap_or(usize::MAX)
-            }
+            Encoding::Whatwg(encoding) if REPLACING.contains(&encoding) => encoding
+                .new_decoder_without_bom_handling()
+                .max_utf8_buffer_length_without_replacement(self.max_len(text))
+                .unwrap_or(usize::MAX),
             _ => 0,
         }
     }
@@ -182,8 +184,10 @@ impl Encoder {
                 }
             }
         }
-        // Spec §9.4 (5.9): some encoders replace a character with another
-        // (¥ with \ in Shift_JIS), so the bytes must decode back to the text.
+        if !REPLACING.contains(&encoding) {
+            return Ok(());
+        }
+        // Spec §9.4 (5.9): the bytes must decode back to the text.
         let decoded = encoding
             .decode_without_bom_handling_and_without_replacement(&out[start..])
             .unwrap_or_default();
@@ -289,6 +293,9 @@ mod tests {
             ('−', "euc-jp"),
             ('−', "iso-2022-jp"),
             ('ｱ', "iso-2022-jp"),
+            // Private use, read back as U+FE10 since GB 18030-2022.
+            ('\u{E78D}', "gbk"),
+            ('\u{E78D}', "gb18030"),
         ] {
             let error = encode(&format!("a{character}b"), label).unwrap_err();
             assert_eq!(error.kind(), ErrorKind::InvalidValue, "{character} {label}");
@@ -297,6 +304,68 @@ mod tests {
         }
         // In ISO-2022-JP ¥ and ‾ are in JIS X 0201 Roman and read back.
         assert!(encode("¥‾", "iso-2022-jp").is_ok());
+    }
+
+    /// Every encoding of WHATWG but the replacement one, which has no label
+    /// of ours, and UTF-8 and UTF-16, which hold every character.
+    #[rustfmt::skip]
+    const LEGACY: [&encoding_rs::Encoding; 36] = {
+        use encoding_rs::*;
+        [
+            BIG5, EUC_JP, EUC_KR, GB18030, GBK, IBM866, ISO_2022_JP, ISO_8859_2, ISO_8859_3,
+            ISO_8859_4, ISO_8859_5, ISO_8859_6, ISO_8859_7, ISO_8859_8, ISO_8859_8_I, ISO_8859_10,
+            ISO_8859_13, ISO_8859_14, ISO_8859_15, ISO_8859_16, KOI8_R, KOI8_U, MACINTOSH,
+            SHIFT_JIS, WINDOWS_874, WINDOWS_1250, WINDOWS_1251, WINDOWS_1252, WINDOWS_1253,
+            WINDOWS_1254, WINDOWS_1255, WINDOWS_1256, WINDOWS_1257, WINDOWS_1258, X_MAC_CYRILLIC,
+            X_USER_DEFINED,
+        ]
+    };
+
+    // Spec §9.4 (#684): the bytes are read back only in the encodings that
+    // replace a character with another, found on every character of every
+    // encoding. One character at a time is enough: only the encoder of
+    // ISO-2022-JP, which is read back, has a state, and bytes that decode
+    // whole to a character leave the decoder as at the start.
+    #[test]
+    fn only_an_encoding_that_replaces_characters_is_read_back() {
+        let mut replacing = Vec::new();
+        let mut read_back = Vec::new();
+        for encoding in LEGACY {
+            let mut ours = Encoder::new(Encoding::Whatwg(encoding), false);
+            let mut kept = String::new();
+            let mut replaced = String::new();
+            let mut bytes = [0; 16];
+            for character in '\0'..=char::MAX {
+                let mut utf_8 = [0; 4];
+                let text = &*character.encode_utf8(&mut utf_8);
+                let (result, _, written) = encoding
+                    .new_encoder()
+                    .encode_from_utf8_without_replacement(text, &mut bytes, true);
+                if result != EncoderResult::InputEmpty {
+                    continue;
+                }
+                let decoded =
+                    encoding.decode_without_bom_handling_and_without_replacement(&bytes[..written]);
+                if decoded.as_deref() == Some(text) {
+                    kept.push(character);
+                } else {
+                    replaced.push(character);
+                    assert!(ours.check(text).is_err(), "{character:?} {encoding:?}");
+                }
+            }
+            // All the others, one after the other, read back the same.
+            let mut out = Vec::new();
+            ours.encode(&kept, &mut out).unwrap();
+            let decoded = encoding.decode_without_bom_handling_and_without_replacement(&out);
+            assert!(decoded.as_deref() == Some(&*kept), "{encoding:?}");
+            if !replaced.is_empty() {
+                replacing.push(encoding.name());
+            }
+            if ours.reread_len("a") > 0 {
+                read_back.push(encoding.name());
+            }
+        }
+        assert_eq!(read_back, replacing);
     }
 
     // Spec §9.4: UTF-16 is ours, as the WHATWG encoder of UTF-16 writes
