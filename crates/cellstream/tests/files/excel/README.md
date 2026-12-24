@@ -709,7 +709,7 @@ Generata il 2026-12-24 con `-Only immediate-calls`. Excel salva tutto in `C:\cel
 
 - Il log conferma le 8 forme rifiutate, con `Range.Formula2`. `='S1'!g(1)`, con `g` nome del Workbook, è salvata `[0]!g(1)` in xlsx (cellstream la rilegge `=g(1)`).
 - `-written` si apre senza riparazione e si ricalcola: nessun 99 resta. Le due chiamate di `g`, che la copia di cellstream non ha, danno `#NAME?`.
-- **xls**: Excel, riaprendolo, mostra ancora il testo delle chiamate di un riferimento (`B1(1)`, `(B1)(1)`, `B1:B2(1)`, `B:B(1)`, `(B1,B2)(1)`, `'S1'!B1(1)`, `INDEX(B1:B2,1)(1)`, `myUdf(1)(1)`, `#REF!(1)`, `B1#(1)#`); cellstream non le traduce. Tutte le altre, `LET` comprese, sono `=#VALUE!`.
+- **xls**: Excel, riaprendolo, mostra ancora il testo delle chiamate di un riferimento (`B1(1)`, `(B1)(1)`, `B1:B2(1)`, `B:B(1)`, `(B1,B2)(1)`, `'S1'!B1(1)`, `INDEX(B1:B2,1)(1)`, `myUdf(1)(1)`, `#REF!(1)`, `B1#(1)#`); cellstream non le traduce ([#818](https://github.com/zen-sol/cellstream/issues/818)). Tutte le altre, `LET` comprese, sono `=#VALUE!`.
 - **ods**: Excel non scrive la Formula delle chiamate immediate, né di `LET(area,LAMBDA(x,y,x*y),area(3,4))`, che chiama un parametro; scrive le altre `LET` e `LAMBDA`. LibreOffice, aprendo l'xlsx, dà `Err:509` o `Err:508` alle chiamate immediate.
 - **`{TRUE();1}` in ods**: l'ods di `=SUM({TRUE,1})` con `{TRUE();1}` al posto di `{TRUE;1}`, che Excel apre senza la Formula (`HasFormula` falso, resta il valore) e LibreOffice 26.8.3.1 mostra `Err:539`.
 
