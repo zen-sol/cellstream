@@ -74,7 +74,7 @@ done
 Il test `libreoffice_reads_what_the_writer_wrote` (`tests/ods_oracle.rs`), solo con `CELLSTREAM_SOFFICE`, scrive un ods con `ods::Writer`, lo fa aprire a LibreOffice con un profilo proprio in `target/tmp/ods-oracle/` (en-US, ricalcolo di ogni ods all'apertura, `ODFRecalcMode` 0), lo converte in xlsx e mette nello snapshot le differenze fra i fatti dell'ods e dell'xlsx, entrambi letti da cellstream. Le Formule si scrivono con un Cached Result sbagliato, così la differenza mostra il risultato di LibreOffice. Con LibreOffice 26.8.3.1 su Windows (2026-12-23):
 
 ```sh
-CELLSTREAM_SOFFICE="C:/Program Files/LibreOffice/program/soffice.exe" cargo test -p cellstream --test ods_oracle libreoffice_reads
+CELLSTREAM_SOFFICE="C:/Program Files/LibreOffice/program/soffice.exe" cargo test -p cellstream --test all ods_oracle::libreoffice_reads
 ```
 
 - **Formule**: LibreOffice le ricalcola tutte e dà il risultato atteso (riferimenti a un altro Sheet, array, intersezione, unione, colonne intere, risultato String, vuoto, errore, data); le rilegge con lo stesso testo. Un Bool concatenato diventa `0` (`FALSE&"-"`, dove Excel dà `FALSE-`) e un confronto dà un Number con il formato `"TRUE";"TRUE";"FALSE"`: semantica di LibreOffice, non del writer.

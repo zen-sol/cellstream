@@ -9,7 +9,7 @@ use std::error::Error;
 use std::fmt::Write;
 use std::path::Path;
 
-use crate::files::fixture;
+use super::files::fixture;
 
 pub(crate) type Result<T = ()> = std::result::Result<T, Box<dyn Error>>;
 
@@ -20,7 +20,7 @@ pub(crate) type Checked = (&'static str, fn(&Path) -> Result, fn(&mut [String]))
 /// Every line of the dump of the Workbook at `path`.
 fn dump(path: &Path) -> cellstream::Result<Vec<String>> {
     let mut lines = Vec::new();
-    crate::dump::dump(path, cellstream::ReadOptions::default(), |line| {
+    super::dump::dump(path, cellstream::ReadOptions::default(), |line| {
         lines.push(line);
     })?;
     Ok(lines)

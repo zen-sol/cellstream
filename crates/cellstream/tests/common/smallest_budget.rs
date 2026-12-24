@@ -7,8 +7,8 @@ use std::thread;
 
 use cellstream::{ErrorKind, MIN_MEMORY_BUDGET, ReadOptions};
 
-use crate::dump::dump;
-use crate::options::read_options;
+use super::dump::dump;
+use super::options::read_options;
 
 /// The hash of each fact of a Workbook, and the kind of the error that
 /// stopped them, if any. Hashes, not texts: those of 16 files at a time took

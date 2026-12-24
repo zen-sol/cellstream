@@ -41,8 +41,13 @@ undocumented_unsafe_blocks = "deny"
 # and the XML parser make it take two minutes; with these levels about
 # twenty seconds, at the cost of a slower rebuild (user decision,
 # 2026-11-24).
+# Of the debug info only the lines, which the backtraces need: whole, it is
+# more than half of target/ and of the caches of the CI. For a debugger:
+# CARGO_PROFILE_DEV_DEBUG=full.
 [profile.dev]
 opt-level = 1
+debug = "line-tables-only"
 
 [profile.dev.package."*"]
 opt-level = 2
+debug = false

@@ -1,0 +1,65 @@
+//! The integration tests as one binary: each one on its own compiled the
+//! Readers and the Writers again, and took most of the time of the CI and
+//! of the space of `target/`. One file of them: `cargo test --test all
+//! xls::`. `memory.rs` and `budget_ceiling.rs` stay binaries of their own,
+//! since they count what the whole process allocates.
+#![expect(
+    clippy::duplicate_mod,
+    reason = "each file names the helpers of common/ it uses"
+)]
+
+mod array_formulas;
+mod bench_generator;
+mod budget;
+mod corpus;
+mod csv;
+mod csv_excel;
+mod csv_options;
+mod csv_round_trip;
+mod formula_errors;
+mod io_errors;
+mod model;
+#[path = "ods_checklist.rs"]
+mod ods_checklist_excel;
+mod ods_oracle;
+mod ods_reader;
+mod ods_writer;
+mod reader;
+#[path = "round_trip.rs"]
+mod round_trips;
+mod spool;
+mod temp_dir;
+mod xls;
+#[path = "xls_checklist.rs"]
+mod xls_checklist_excel;
+mod xlsx;
+#[path = "xlsx_checklist.rs"]
+mod xlsx_checklist_excel;
+
+/// With `autotests = false` a file that is neither here nor a `[[test]]` of
+/// `Cargo.toml` would never run.
+#[test]
+fn every_test_file_runs() {
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
+    let listed = concat!(include_str!("all.rs"), include_str!("../Cargo.toml"));
+    let mut files = 0;
+    for entry in std::fs::read_dir(folder).expect("the folder of the tests") {
+        let name = entry.expect("a file of the tests").file_name();
+        let name = name.to_string_lossy();
+        let Some(module) = name.strip_suffix(".rs") else {
+            continue;
+        };
+        files += 1;
+        let named = [
+            format!("\nmod {module};"),
+            format!("\n#[path = \"{name}\"]"),
+            format!("\npath = \"tests/{name}\""),
+        ];
+        let listed = listed.replace('\r', "");
+        assert!(
+            named.iter().any(|line| listed.contains(line)),
+            "tests/{name} is not in tests/all.rs"
+        );
+    }
+    assert!(files > 20, "{files}");
+}
