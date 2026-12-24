@@ -1,0 +1,4 @@
+{"library":"cellstream","version":"0.2.0","format":"xls","dataset":"L","operation":"read","rss_net":null,"median":0.655105249,"repetitions":[0.650154273,0.655874054,0.656312864,0.655105249,0.653481632],"temp":2096154}
+{"library":"cellstream","version":"0.2.0","format":"xls","dataset":"pool-L","operation":"read","rss_net":null,"median":0.393797672,"repetitions":[0.391848312,0.3949171,0.393797672,0.397422822,0.390959165],"temp":0}
+{"library":"cellstream","version":"0.2.0","format":"xls","dataset":"styled-L","operation":"read","rss_net":null,"median":0.613200608,"repetitions":[0.615799904,0.613939504,0.613200608,0.611724166,0.611148936],"temp":2752544}
+{"library":"cellstream","version":"0.2.0","format":"xls","dataset":"sheets","operation":"read","rss_net":null,"median":9.96670214,"repetitions":[9.933249527,9.96670214,9.976580991,9.919042365,10.001521269],"temp":52512579}
