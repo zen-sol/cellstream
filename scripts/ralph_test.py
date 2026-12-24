@@ -3,12 +3,14 @@ lock, and the notifications it would send."""
 
 import json
 import os
+import subprocess
 import sys
 import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ralph import (  # noqa: E402
     boxes_done,
+    cap_memory,
     five_hour_limit,
     lock,
     merged_into_main,
@@ -140,4 +142,16 @@ assert status_lines(False, "", "", "")[:3] == [
     "last: (no ralph: line in .ralph/ralph.log)",
     "next: (no .ralph/next.md)",
 ]
+# The cap holds for a child of the capped process, and lets a smaller one be.
+if os.name == "nt":
+    grandchild = "import sys; bytearray(int(sys.argv[1]) << 20)"
+    child = (
+        "import subprocess, sys; input(); print([subprocess.run([sys.executable, '-c',"
+        f" {grandchild!r}, size], stderr=subprocess.DEVNULL).returncode for size in ('50', '600')])"
+    )
+    process = subprocess.Popen(
+        [sys.executable, "-c", child], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
+    )
+    cap_memory(process, 300 << 20)
+    assert process.communicate("\n")[0].strip() == "[0, 1]"
 print("ok")

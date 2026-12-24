@@ -40,6 +40,9 @@ def workbook_stream(data):
     def chain(at):
         parts = []
         while at != END_OF_CHAIN:
+            # A chain longer than the FAT has a cycle (a damaged file).
+            if len(parts) > len(fat):
+                raise SystemExit("a cycle in the FAT")
             parts.append(sector(at))
             at = fat[at]
         return b"".join(parts)
