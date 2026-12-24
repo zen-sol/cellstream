@@ -736,14 +736,33 @@ fn to_spills_and_singles(expr: &mut Expr) {
             to_spills_and_singles(first);
             let mut left: &Expr = first;
             for (op, right) in rest.iter_mut() {
-                let mut spilled = right.clone();
-                to_spills_and_singles(&mut spilled);
-                if !(*op == ast::InfixOp::Range && joins(left, &spilled)) {
-                    *right = spilled;
+                // A copy of every operand, kept while its inner ones are
+                // rewritten, would cost the Formula once for each level of
+                // nesting (#821).
+                let kept = (*op == ast::InfixOp::Range && may_spill(right)).then(|| right.clone());
+                to_spills_and_singles(right);
+                if let Some(kept) = kept
+                    && joins(left, right)
+                {
+                    *right = kept;
                 }
                 left = right;
             }
         }
+    }
+}
+
+/// Whether [`to_spills_and_singles`] can leave `expr` a `#` or the immediate
+/// call of one, the only operands [`joins`] looks at.
+fn may_spill(expr: &Expr) -> bool {
+    let Expr::Operand(operand) = expr else {
+        return false;
+    };
+    match &operand.kind {
+        OperandKind::Spill(_) => true,
+        OperandKind::Call(call) => call.name.eq_ignore_ascii_case(ANCHOR_ARRAY),
+        OperandKind::ImmediateCall(immediate) => may_spill(&immediate.called),
+        _ => false,
     }
 }
 

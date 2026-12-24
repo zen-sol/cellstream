@@ -9,6 +9,9 @@
     reason = "the helpers of a test crate: a failure is a failing test"
 )]
 
+use std::fs::File;
+use std::io::Seek;
+
 use cellstream::{
     CellInput, DEFAULT_MEMORY_BUDGET, ErrorKind, Format, MIN_MEMORY_BUDGET, Value, WriteOptions,
     Writer,
@@ -132,6 +135,49 @@ fn the_writer_holds_what_the_budget_accounts() {
         );
         assert!(peak <= budget + FIXED, "{decimal_separator}: {peak} bytes");
     }
+    // #821: a Formula nested on the right of its operators costs its
+    // length, not its length for each of its 35 levels. Excel takes in xls
+    // 40 operands pending at once and 1,800 bytes of tokens.
+    let budget = MIN_MEMORY_BUDGET;
+    for (format, terms) in [
+        (Format::Xls, 380),
+        (Format::Xlsx, 1_800),
+        (Format::Ods, 1_800),
+    ] {
+        let nested = format!(
+            "={}1{}{}",
+            "1+(".repeat(35),
+            "+1".repeat(terms),
+            ")".repeat(35)
+        );
+        let mut file = tempfile::tempfile().unwrap();
+        let written = peak(|| write_formula(&file, format, budget, &nested));
+        assert!(written <= budget + FIXED, "{format:?}: {written} bytes");
+        file.rewind().unwrap();
+        let mut read = None;
+        let peak = peak(|| read = read_formula(&file, budget));
+        assert_eq!(read.as_ref(), Some(&nested), "{format:?}");
+        assert!(peak <= budget + FIXED, "{format:?}: {peak} bytes");
+    }
+}
+
+/// Writes one Cell with `formula` with a budget of `budget`.
+fn write_formula(file: &File, format: Format, budget: usize, formula: &str) {
+    let options = WriteOptions::default().memory_budget(budget);
+    let mut writer = Writer::create(file, format, options).unwrap();
+    writer.start_sheet("Data", &[]).unwrap();
+    let cell = CellInput::new(Value::Number(1.0)).with_formula(formula);
+    writer.add_row(0, [(0, cell)], None).unwrap();
+    writer.finish().unwrap();
+}
+
+/// The Formula of the first Cell of `file`, read with a budget of `budget`.
+fn read_formula(file: &File, budget: usize) -> Option<String> {
+    let options = cellstream::ReadOptions::default().memory_budget(budget);
+    let mut reader = cellstream::Reader::open(file, options).unwrap();
+    reader.select_sheet(0).unwrap();
+    let row = reader.next_row().unwrap()?;
+    row.get(0)?.formula().map(std::borrow::Cow::into_owned)
 }
 
 /// Reads a csv of one `field` with Type Inference and `decimal_separator`
