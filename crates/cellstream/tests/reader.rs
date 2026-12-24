@@ -352,9 +352,7 @@ fn the_writers_keep_the_limits_of_excel() {
         let mut reader = open_path(path, ReadOptions::default()).unwrap();
         let (_, formula) = formula_at(&mut reader, 0, 0).unwrap();
         let result = written(format, Some(&formula.unwrap()), None);
-        // Excel drops a Formula of 8,192 characters from an ods, which the
-        // Writer takes: a question for the user (.ralph/domande.md).
-        let kept = files[name]["hasFormula"] == true || name == "formula-8192.ods";
+        let kept = files[name]["hasFormula"] == true;
         assert_eq!(result.is_ok(), kept, "{name}: {result:?}");
     }
 

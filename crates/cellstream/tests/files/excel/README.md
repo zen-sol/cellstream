@@ -718,7 +718,7 @@ Generata il 2026-12-24 con `-Only immediate-calls`. Excel salva tutto in `C:\cel
 Generati il 2026-12-24 con `-Only limits`.
 
 - `<f>` di 8.192 caratteri si apre, di 8.193 no: i prefissi `_xlfn.` contano; 8.192 caratteri che con `_x005F_` sono di più si aprono.
-- In ods Excel apre il file e tiene la Formula fino a 8.191 caratteri dopo l'`=`; a 8.192 la toglie. Il Writer ne accetta 8.192: domanda aperta.
+- In ods Excel apre il file e tiene la Formula fino a 8.191 caratteri dopo l'`=`; a 8.192 la toglie. Il Writer ne accetta 8.191.
 - Una condizione fuori da `excel_holds` fa rifiutare l'intero xlsx e, in xls, toglie il formato (`General`): i 17 numeri coincidono con la regola.
 - Con `<mergeCells>` prima di `<sheetData>` Excel non apre il file.
 - `CONCAT` con 31 argomenti si digita e si salva in xls, ma Excel lo riapre come `=#VALUE!`, come lo legge cellstream; con 30 (31 `cparams`) resta.
