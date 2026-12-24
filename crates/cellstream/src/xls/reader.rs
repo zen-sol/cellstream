@@ -2555,12 +2555,13 @@ mod tests {
         );
     }
 
-    // Spec §5.3, §9.2: `styles` and `theme-colors` saved by Excel desktop as
-    // xls and as xlsx give the same Style on every Cell, the colours too:
-    // XFExt holds the exact ones, with the theme of the Theme record.
+    // Spec §5.3, §9.2: `styles`, `theme-colors` and `underline` saved by Excel
+    // desktop as xls and as xlsx give the same Style on every Cell, the
+    // colours too: XFExt holds the exact ones, with the theme of the Theme
+    // record.
     #[test]
     fn excel_styles_match_their_xlsx() {
-        for name in ["styles", "theme-colors"] {
+        for name in ["styles", "theme-colors", "underline"] {
             xls_matches_xlsx(name, None);
         }
     }

@@ -1,0 +1,11 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/excel/underline.ods
+---
+[font.underline]
+0!A3 Some(SingleAccounting) → Some(Single)
+0!B3 Some(SingleAccounting) → Some(Single)
+0!A4 Some(DoubleAccounting) → Some(Double)
+0!B4 Some(DoubleAccounting) → Some(Double)
+[width]
+0!A:XFD - → 64

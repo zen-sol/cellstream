@@ -542,6 +542,22 @@ function Build-Styles {
     $wb.Close($false)
 }
 
+# --- underline (#792 10.9 R18) ---------------------------------------------
+# The four underlines of Excel (spec §5.3), each on a String and on a Number.
+function Build-Underline {
+    $wb = New-Book; $ws = $wb.Worksheets.Item(1); $ws.Name = 'underline'
+    $underlines = [ordered]@{ 'single' = 2; 'double' = -4119; 'single accounting' = 4; 'double accounting' = 5 }
+    $r = 0
+    foreach ($k in $underlines.Keys) {
+        $r++
+        Set-Value $ws.Cells.Item($r, 1) ($k)
+        Set-Value $ws.Cells.Item($r, 2) (12.5)
+        foreach ($column in 1, 2) { $ws.Cells.Item($r, $column).Font.Underline = $underlines[$k] }
+    }
+    Save-All $wb 'underline' @('xlsx', 'ods', 'xls')
+    $wb.Close($false)
+}
+
 # --- merged ----------------------------------------------------------------
 function Build-Merged {
     $wb = New-Book; $ws = $wb.Worksheets.Item(1); $ws.Name = 'merged'
@@ -2897,7 +2913,7 @@ $builders = [ordered]@{
     'repeated-cells' = ${function:Build-RepeatedCells}; 'ods-probes' = ${function:Build-OdsProbes}
     'formula-spaces' = ${function:Build-FormulaSpaces}; 'text-sections' = ${function:Build-TextSections}
     'immediate-calls' = ${function:Build-ImmediateCalls}; 'limits' = ${function:Build-Limits}
-    'xf-ext' = ${function:Build-XfExt}
+    'xf-ext' = ${function:Build-XfExt}; 'underline' = ${function:Build-Underline}
 }
 # Not part of a full run: it needs cargo, and it saves files that cellstream
 # wrote (README of the fixtures, phase 6 checklist).
