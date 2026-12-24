@@ -10,6 +10,7 @@ macro_rules! media_type {
 }
 
 mod columns;
+mod error_codes;
 pub(crate) mod length;
 mod meta;
 mod parents;

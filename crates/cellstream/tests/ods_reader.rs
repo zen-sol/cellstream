@@ -1122,6 +1122,60 @@ fn error_cells_are_error_values() {
     assert_eq!(error_cell(bare, "#NAME?"), error(ErrorValue::Name));
 }
 
+// Spec §9.3 (#800): a code of the interface language of LibreOffice is its
+// Error Value, and only where the Cell is an error. The file is LibreOffice
+// 26.8.3.1 in German converting one constant per row.
+#[test]
+fn the_localized_error_codes_of_libreoffice_read() {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/files/libreoffice/written/localized-errors-de.ods"
+    );
+    let file = std::io::Cursor::new(std::fs::read(path).unwrap());
+    let mut reader = ods::Reader::open(file, ReadOptions::default()).unwrap();
+    reader.select_sheet(0).unwrap();
+    let rows = self::rows(&mut reader).unwrap();
+    let expected = [
+        ErrorValue::Num, // =10^1000, shown #ZAHL!
+        ErrorValue::Num,
+        ErrorValue::Null,
+        ErrorValue::Na,  // #NV
+        ErrorValue::Ref, // #BEZUG!
+        ErrorValue::Name,
+        ErrorValue::Value, // #WERT!
+        ErrorValue::Div0,
+        ErrorValue::Spill, // #ÜBERLAUF!
+    ];
+    for (row, expected) in rows.iter().zip(&expected) {
+        let cell = row.get(0).unwrap();
+        assert_eq!(cell.value(), Value::Error(expected.clone()));
+        // The constants have no Formula, as those of Excel.
+        assert_eq!(cell.formula().is_some(), row.index() == 0);
+    }
+
+    let error = |value: ErrorValue| format!("{:?}", Value::Error(value));
+    let calcext = r#"xmlns:calcext="urn:org:documentfoundation:names:experimental:calc:xmlns:calcext:1.0" office:value-type="string" calcext:value-type="error" office:string-value="""#;
+    for (shown, value) in [
+        ("#VALORE!", ErrorValue::Value),
+        ("#RÉF\u{a0}!", ErrorValue::Ref),
+        ("#NOM ?", ErrorValue::Name),
+        ("#¡DIV/0!", ErrorValue::Div0),
+        ("#ЧИСЛО!", ErrorValue::Num),
+        ("#BOŞ!", ErrorValue::Null),
+    ] {
+        assert_eq!(error_cell(calcext, shown), error(value), "{shown}");
+    }
+    // The errors of LibreOffice alone are localized and stay as written.
+    assert_eq!(
+        error_cell(calcext, "Fehler:509"),
+        error(ErrorValue::Other("Fehler:509".to_owned()))
+    );
+    assert_eq!(
+        error_cell(r#"office:value-type="string""#, "#WERT!"),
+        format!("{:?}", Value::String("#WERT!"))
+    );
+}
+
 // Spec §9.3 (user decision in #792 10.2f): a Formula that is only the
 // constant of the Error Value of its Cell is that constant.
 #[test]
