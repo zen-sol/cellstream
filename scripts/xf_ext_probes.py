@@ -188,6 +188,9 @@ def cells(found):
         # Rows 4 and 5: automatic, as xclrType 0 and 4.
         replace(3, column, color(0))
         replace(4, column, color(4))
+    # B2 has the first Font, that of Normal: Excel ignores the font colour
+    # of its XFExt.
+    add_after(1, 1, FONT, green)
 
 
 CASES = {
