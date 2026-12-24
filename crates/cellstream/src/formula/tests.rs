@@ -557,18 +557,7 @@ fn xlsx_refuses_the_argument_counts_excel_does_not_open() {
 #[test]
 fn ods_refuses_the_argument_counts_excel_drops() {
     let verdicts = include_str!("../../tests/files/excel/argument-counts-ods.txt");
-    // Excel drops these too, but 255 is a number it takes: open question
-    // (#827 11.1a R1), written as before.
-    let verdicts = verdicts
-        .lines()
-        .filter(|line| {
-            !["MODE ", "STDEV ", "STDEVP ", "VAR ", "VARP "]
-                .iter()
-                .any(|f| line.starts_with(f) && line.ends_with(" 255 no"))
-        })
-        .collect::<Vec<_>>()
-        .join("\n");
-    assert_argument_counts(&verdicts, super::ods_text, 2106);
+    assert_argument_counts(verdicts, super::ods_text, 2111);
 }
 
 fn assert_argument_counts(
@@ -588,6 +577,12 @@ fn assert_argument_counts(
             .map(|error| error.kind());
         let expected = match verdict {
             "yes" => None,
+            // A number these take, and ods does not hold (spec §5.2).
+            "no" if count == "255"
+                && ["MODE", "STDEV", "STDEVP", "VAR", "VARP"].contains(&name) =>
+            {
+                Some(ErrorKind::LimitExceeded)
+            }
             "no" => Some(ErrorKind::InvalidValue),
             _ => panic!("{line:?}"),
         };
