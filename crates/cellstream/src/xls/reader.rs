@@ -2038,6 +2038,26 @@ mod tests {
         );
     }
 
+    // Spec §9.2 (#122): an `Array` that goes on in a `Continue`, as Excel
+    // saves long array constants, is read whole.
+    #[test]
+    fn an_array_record_goes_on_in_continue() {
+        // `{5;5}`: PtgArray, then its PtgExtraArray.
+        let mut data = vec![0x40, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0];
+        for _ in 0..2 {
+            data.push(0x01);
+            data.extend(5.0_f64.to_le_bytes());
+        }
+        let (first, rest) = data.split_at(20);
+        let sheet = [
+            formula(0, 0, 5.0_f64.to_le_bytes(), 5, &exp(0, 0)),
+            array([0, 0], [0, 0], 8, first),
+            (kind::CONTINUE, rest.to_vec()),
+        ];
+        let rows = rows_of(book(&globals_with_bold_xf(), &sheet)).unwrap();
+        assert_eq!(rows[0].get(0).unwrap().formula(), Some("={5;5}"));
+    }
+
     // Spec §5.2, §9.2 (user decision, #792 10.7c): an `Array` whose `ref`
     // does not start at the Cell of its Formula still gives the text, with
     // neither kind nor range.

@@ -12,8 +12,8 @@ use std::io::{Cursor, Read};
 
 use cellstream::{
     ArrayKind, BorderStyle, Borders, CellInput, CellRange, Color, Date, DateTime,
-    DocumentProperties, Duration, ErrorKind, ErrorValue, Format, HAlign, Style, StyleFidelity,
-    Timestamp, Value, WriteOptions, Writer,
+    DocumentProperties, Duration, ErrorKind, ErrorValue, Format, HAlign, ReadOptions, Reader,
+    Style, StyleFidelity, Timestamp, Value, WriteOptions, Writer,
 };
 
 #[path = "common/cells.rs"]
@@ -782,6 +782,60 @@ fn an_array_formula_fills_its_range() {
     }
 }
 
+// Spec §9.2 (#122): the array constants of a `Formula` go on in `Continue`
+// records and read back; those of an array Formula must fit its `Array`
+// record, as Excel opens no other: 910 numbers are 8,219 bytes, 911 too many.
+#[test]
+fn long_array_constants() {
+    let sum = |n: usize| format!("=SUM({{{}}})", vec!["1"; n].join(";"));
+    let strings = vec![format!("\"{}\"", "\u{20ac}".repeat(200)); 39].join(",");
+    let index = format!("=INDEX({{{strings}}},1)");
+    let text = "\u{20ac}".repeat(200);
+    let (long, fits, too_long) = (sum(3_000), sum(910), sum(911));
+    let array = |formula| {
+        CellInput::new(1.0)
+            .with_formula(formula)
+            .with_array_kind(ArrayKind::Classic)
+    };
+    let mut w = writer();
+    w.start_sheet("S", &[]).unwrap();
+    for refused in [&too_long, &index] {
+        let error = w.add_row(0, [(0, array(refused))], None).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::LimitExceeded, "{error}");
+    }
+    w.add_row(
+        0,
+        [
+            (0, CellInput::new(3_000.0).with_formula(&long)),
+            (1, CellInput::new(Value::String(&text)).with_formula(&index)),
+            (2, array(&fits)),
+        ],
+        None,
+    )
+    .unwrap();
+    let file = w.finish().unwrap();
+    let mut reader = Reader::open(Cursor::new(file), ReadOptions::default()).unwrap();
+    reader.select_sheet(0).unwrap();
+    let row = reader.next_row().unwrap().unwrap();
+    let read: Vec<_> = row
+        .cells()
+        .map(|(_, cell)| {
+            let formula = cell.formula().map(std::borrow::Cow::into_owned);
+            (formula.unwrap(), format!("{:?}", cell.value()))
+        })
+        .collect();
+    let number = |value| format!("{:?}", Value::Number(value));
+    let string = format!("{:?}", Value::String(&text));
+    assert_eq!(
+        read,
+        [
+            (long, number(3_000.0)),
+            (index, string),
+            (fits, number(1.0)),
+        ]
+    );
+}
+
 // Spec §5.2, §9.2: without a range the array is the Cell alone; a range
 // still open when the Sheet ends is filled then, with its String results in
 // a `String` record.
@@ -854,7 +908,7 @@ fn formula_errors_are_recoverable() {
     let kind = |r: cellstream::Result<()>| r.unwrap_err().kind();
     // Spec §9.2: Formulas outside the grammar or that xls cannot hold, and
     // the limits of [MS-XLS] 2.5.198.104.
-    for text in ["=1+", "=XLOOKUP(1,A1:A2,B1:B2)", "=Total", "={1,2}"] {
+    for text in ["=1+", "=XLOOKUP(1,A1:A2,B1:B2)", "=Total"] {
         assert_eq!(
             kind(w.add_row(0, formula(text, Value::Empty), None)),
             ErrorKind::InvalidValue,

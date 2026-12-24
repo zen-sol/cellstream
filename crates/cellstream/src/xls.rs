@@ -514,13 +514,15 @@ impl<W: Write> Writer<W> {
             let fill = self.registry.get(style).is_some_and(|style| {
                 matches!(style.h_align, Some(HAlign::Fill | HAlign::CenterContinuous))
             });
-            let formula = |result, rgce, always_calc| {
+            let formula = |result, rgce, extra, units, always_calc| {
                 formula_records(FormulaCell {
                     row: row16,
                     column,
                     xf,
                     result,
                     rgce,
+                    extra,
+                    units,
                     fill,
                     always_calc,
                 })
@@ -530,19 +532,24 @@ impl<W: Write> Writer<W> {
                 // and the `Array` with its Formula after it.
                 (Prepared::Formula(compiled, result, Some(range)), _) => {
                     let exp = ptg_exp(row16, column);
-                    let mut records = formula(result, &exp, compiled.volatile)?;
-                    let array = array_record(range, &compiled.rgce, compiled.volatile)?;
+                    let mut records = formula(result, &exp, &[], &[], compiled.volatile)?;
+                    let array =
+                        array_record(range, &compiled.rgce, &compiled.extra, compiled.volatile)?;
                     records.insert(1, array);
                     records
                 }
-                (Prepared::Formula(compiled, result, None), _) => {
-                    formula(result, &compiled.rgce, compiled.volatile)?
-                }
+                (Prepared::Formula(compiled, result, None), _) => formula(
+                    result,
+                    &compiled.rgce,
+                    &compiled.extra,
+                    &compiled.units,
+                    compiled.volatile,
+                )?,
                 // Spec §5.2: a Value in the range of an array is the result
                 // of its Cell.
                 (cell, Some((first_row, first_column))) => {
                     let exp = ptg_exp(fit(first_row, "rw")?, first_column);
-                    formula(cell.cached_result(), &exp, false)?
+                    formula(cell.cached_result(), &exp, &[], &[], false)?
                 }
                 (Prepared::Empty, None) => {
                     vec![Record::new(kind::BLANK).u16(row16).u16(column).u16(xf)]

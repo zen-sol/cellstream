@@ -84,8 +84,13 @@ def hexa(raw):
 def main(path):
     sys.stdout.reconfigure(newline="\n")
     stream = workbook_stream(open(path, "rb").read())
-    after_string = False
+    after_string = after_ptgs = False
     for kind, body in records(stream):
+        if kind == 0x003C and after_ptgs:
+            # An RgbExtra that goes on past its record.
+            print(f"  Continue {hexa(body)}")
+            continue
+        after_ptgs = kind in (0x0006, 0x0221)
         if kind == 0x01AE:
             print("SupBook", hexa(body))
         elif kind == 0x0017:

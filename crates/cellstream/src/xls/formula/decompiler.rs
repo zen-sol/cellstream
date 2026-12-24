@@ -5,6 +5,7 @@
 use super::compiler::{COLUMNS, ROWS};
 use super::ftab;
 use super::ptg;
+use super::ptg::{SER_BOOL, SER_ERR, SER_NUM, SER_STR};
 use super::ptg::{SPACE_BEFORE as BEFORE, SPACE_CLOSE as CLOSE, SPACE_OPEN as OPEN};
 use crate::ErrorValue;
 use crate::formula::ast::{
@@ -892,14 +893,6 @@ const MEM_FUNC_LENGTH: usize = 2;
 /// The bytes after the first of 2.5.198.32 `PtgArray`, all unused.
 const ARRAY_LENGTH: usize = 7;
 
-/// The first byte of the [MS-XLS] 2.5.198.112 `SerAr` types:
-/// 2.5.198.116 `SerNum`, 2.5.198.117 `SerStr`, 2.5.198.113 `SerBool` and
-/// 2.5.198.114 `SerErr`.
-const SER_NUM: u8 = 0x01;
-const SER_STR: u8 = 0x02;
-const SER_BOOL: u8 = 0x04;
-const SER_ERR: u8 = 0x10;
-
 /// The defined name `text`, after the `sheet` of a local name if given.
 /// Whether the parser reads it back is checked at the end: a function
 /// called by name is not a name to the parser.
@@ -949,7 +942,7 @@ fn number(value: f64) -> Option<Item> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::compiler::tests::{DEPARTURES, PROBES};
+    use super::super::compiler::tests::{DEPARTURES, PROBES, array_constant_probes};
     use super::super::tests::{dumped, excel, extra};
     use super::*;
     use crate::MIN_MEMORY_BUDGET;
@@ -2104,6 +2097,23 @@ mod tests {
         assert_eq!(value("result-empty-string"), "");
         assert_eq!(value("result-bool"), "Bool(true)");
         assert_eq!(value("result-error"), "Error(Na)");
+    }
+
+    // Spec §9.2 (#122): the array constants of array-constants.xls read
+    // back, those that go on in Continue records too.
+    #[test]
+    fn array_constants_of_excel_read_back() {
+        let (mut expected, arrays) = array_constant_probes();
+        expected.extend(arrays.map(String::from));
+        // What xls cannot hold, which Excel saved as `#VALUE!`.
+        for row in [33, 38, 50] {
+            expected[row] = "=#VALUE!".into();
+        }
+        let cells = column_c("array-constants.xls", "probes");
+        assert_eq!(cells.len(), expected.len());
+        for ((row, _, formula), expected) in cells.iter().zip(&expected) {
+            assert_eq!(formula.as_deref(), Some(expected.as_str()), "r{row}");
+        }
     }
 
     // Spec §5.2: the bytes Excel wrote in formula-probes.xls ([#106]) read

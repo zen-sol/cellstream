@@ -36,6 +36,13 @@ pub(super) const NAME: u8 = 0x03;
 pub(super) const NAME_X: u8 = 0x19;
 /// 2.5.198.32 `PtgArray`, without its class.
 pub(super) const ARRAY: u8 = 0x00;
+/// The first byte of the [MS-XLS] 2.5.198.112 `SerAr` types:
+/// 2.5.198.116 `SerNum`, 2.5.198.117 `SerStr`, 2.5.198.113 `SerBool` and
+/// 2.5.198.114 `SerErr`.
+pub(super) const SER_NUM: u8 = 0x01;
+pub(super) const SER_STR: u8 = 0x02;
+pub(super) const SER_BOOL: u8 = 0x04;
+pub(super) const SER_ERR: u8 = 0x10;
 /// 2.5.198.70 `PtgMemArea`, without its class.
 pub(super) const MEM_AREA: u8 = 0x06;
 /// 2.5.198.73 `PtgMemNoMem`, without its class.
