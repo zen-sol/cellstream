@@ -543,6 +543,44 @@ proptest! {
 
 // ---- the xlsx text (spec §9.1) ----
 
+// Spec §5.2 (#113): xlsx refuses exactly the numbers of arguments with which
+// Excel does not open the File (`make-fixtures.ps1 -Only argument-counts`).
+#[test]
+fn xlsx_refuses_the_argument_counts_excel_does_not_open() {
+    let verdicts = include_str!("../../tests/files/excel/argument-counts.txt");
+    let mut wrong = Vec::new();
+    let mut checked = 0;
+    for line in verdicts.lines() {
+        let [name, _, count, verdict] = line.split(' ').collect::<Vec<_>>()[..] else {
+            panic!("{line:?}");
+        };
+        let args = vec!["D1"; count.parse().unwrap()].join(",");
+        let kind = super::xlsx_text(&format!("={name}({args})"))
+            .err()
+            .map(|error| error.kind());
+        let expected = match verdict {
+            "yes" => None,
+            "no" => Some(ErrorKind::InvalidValue),
+            _ => panic!("{line:?}"),
+        };
+        if kind != expected {
+            wrong.push(format!("{line} -> {kind:?}"));
+        }
+        checked += 1;
+    }
+    assert!(wrong.is_empty(), "{}: {wrong:#?}", wrong.len());
+    assert_eq!(checked, 2100);
+}
+
+// Spec §5.2 (#113): an unknown function passes, and so does one that Excel
+// does not let type in a Cell.
+#[test]
+fn xlsx_takes_any_number_of_arguments_of_functions_not_in_the_table() {
+    for text in ["=PIPPO(1,2)", "=EVALUATE(1,2,3)", "=_xlfn.NEWFN()"] {
+        assert!(super::xlsx_text(text).is_ok(), "{text}");
+    }
+}
+
 fn xlsx(text: &str) -> String {
     match parse(text) {
         Ok(formula) => super::emit::xlsx(&formula),

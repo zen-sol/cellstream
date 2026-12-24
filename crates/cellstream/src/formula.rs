@@ -131,16 +131,40 @@ fn check_length(body: &str, max: usize) -> Result<()> {
     Ok(())
 }
 
+/// `InvalidValue` for a call of `name` with `count` arguments where Excel
+/// would not open the File (spec §5.2, #113).
+fn check_argument_count(name: &str, count: usize) -> Result<()> {
+    let Ok(index) = functions::ARGUMENTS.binary_search_by(|(known, ..)| (*known).cmp(name)) else {
+        return Ok(());
+    };
+    let Some(&(_, fewest, most, step)) = functions::ARGUMENTS.get(index) else {
+        return Ok(());
+    };
+    let (fewest, most, step) = (usize::from(fewest), usize::from(most), usize::from(step));
+    if (fewest..=most).contains(&count) && (count - fewest).is_multiple_of(step) {
+        return Ok(());
+    }
+    Err(Error::new(
+        ErrorKind::InvalidValue,
+        format!("{name} does not take {count} arguments: Excel does not open such a file"),
+    ))
+}
+
 /// The text of `<f>` and the Sheets cited by `text`, a Formula in
 /// Canonical Formula Syntax
 /// (spec §5.2, §9.1).
 ///
 /// # Errors
 ///
-/// As [`parse`]; [`ErrorKind::LimitExceeded`] also if the text of `<f>` is
-/// longer than 8,192 characters.
+/// As [`parse`]; [`ErrorKind::InvalidValue`] also for a number of arguments
+/// with which Excel does not open the File; [`ErrorKind::LimitExceeded`]
+/// also if the text of `<f>` is longer than 8,192 characters.
 pub(crate) fn xlsx_text(text: &str) -> Result<WrittenFormula> {
     let formula = parse(text)?;
+    walk(&formula.expr, &mut |kind| match kind {
+        OperandKind::Call(call) => check_argument_count(&call.name, call.args.len()),
+        _ => Ok(()),
+    })?;
     let text = emit::xlsx(&formula);
     // Spec §5.2 (#807): Excel does not open a File with a longer `<f>`.
     check_length(&text, MAX_FORMULA_UNITS)?;

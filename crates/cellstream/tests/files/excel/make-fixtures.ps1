@@ -3039,6 +3039,48 @@ function Build-XfExt {
     Remove-Item $temp -Recurse -Force
 }
 
+# --- argument-counts (#827 11.1a, #113) -------------------------------------
+# Whether Excel opens a File whose Formula calls a function with a number of
+# arguments, each `D1`: every line of argument-counts.txt is `NAME TEXT COUNT
+# VERDICT`, TEXT being the name with the prefix of the file. An xlsx saved by
+# Excel is patched for each line, and the verdict is rewritten: `yes` or `no`.
+function Build-ArgumentCounts {
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $temp = Join-Path $env:TEMP 'cellstream-argument-counts'
+    if (Test-Path $temp) { Remove-Item $temp -Recurse -Force }
+    [void](New-Item -ItemType Directory -Path $temp)
+    $base = Join-Path $temp 'base.xlsx'
+    $wb = New-Book; $wb.Worksheets.Item(1).Range('A1').Formula = '=ABS(D1)'
+    $wb.SaveAs($base, $xlOpenXMLWorkbook); $wb.Close($false)
+    $list = Join-Path $Out 'argument-counts.txt'
+    $case = Join-Path $temp 'case.xlsx'
+    $lines = foreach ($line in [IO.File]::ReadAllLines($list)) {
+        $name, $text, $count, $null = $line.Split(' ')
+        Copy-Item $base $case -Force
+        $zip = [IO.Compression.ZipFile]::Open($case, 'Update')
+        try {
+            $entry = $zip.GetEntry('xl/worksheets/sheet1.xml')
+            $reader = New-Object IO.StreamReader($entry.Open())
+            $xml = $reader.ReadToEnd(); $reader.Dispose()
+            if (-not $xml.Contains('<f>ABS(D1)</f>')) { throw 'argument-counts: no <f>ABS(D1)</f> in the base' }
+            $call = "$text($((@('D1') * [int]$count) -join ','))"
+            $entry.Delete()
+            $writer = New-Object IO.StreamWriter($zip.CreateEntry('xl/worksheets/sheet1.xml').Open())
+            try { $writer.Write($xml.Replace('<f>ABS(D1)</f>', "<f>$call</f>")) } finally { $writer.Dispose() }
+        } finally { $zip.Dispose() }
+        $verdict = 'no'
+        try {
+            $wb = $xl.Workbooks.Open($case, 0, $true)
+            # A repair that drops the Formula counts as a refusal.
+            if ($wb.Worksheets.Item(1).Range('A1').HasFormula) { $verdict = 'yes' }
+            $wb.Close($false)
+        } catch { }
+        "$name $text $count $verdict"
+    }
+    [IO.File]::WriteAllText($list, (($lines -join "`n") + "`n"))
+    Remove-Item $temp -Recurse -Force
+}
+
 # --- main ------------------------------------------------------------------
 $builders = [ordered]@{
     'values' = ${function:Build-Values}; 'dates-1904' = ${function:Build-Dates1904}; 'formulas' = ${function:Build-Formulas}; 'formula-probes' = ${function:Build-FormulaProbes}
@@ -3067,6 +3109,8 @@ if ($Only -contains 'corpus-probes') { $builders['corpus-probes'] = ${function:B
 if ($Only -contains 'ods-checklist') { $builders['ods-checklist'] = ${function:Build-OdsChecklist} }
 if ($Only -contains 'xlpm-probes') { $builders['xlpm-probes'] = ${function:Build-XlpmProbes} }
 if ($Only -contains 'spill-probes') { $builders['spill-probes'] = ${function:Build-SpillProbes} }
+# Not part of a full run: it opens some thousand files.
+if ($Only -contains 'argument-counts') { $builders['argument-counts'] = ${function:Build-ArgumentCounts} }
 # A fixture that fails does not stop the others: its error and line go to
 # the log and to the screen, its open workbooks are closed, and the script
 # ends with exit code 1, so that one run shows every problem (#311).
