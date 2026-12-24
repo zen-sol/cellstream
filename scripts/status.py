@@ -18,7 +18,8 @@ names it on a `Branch:` line: that work waits for an answer. The queue is
 printed as it is.
 
 With --handoff TITLE it prints only the comments that start with
-**TITLE**, such as the handoff of an earlier sub-part a prompt cites. With
+**TITLE**, such as the handoff of an earlier sub-part a prompt cites; the
+name of a box, such as "10.9 R5", finds **10.9 R5 fatta** too. With
 --box SUBPART it prints only that box, whole, with the lines nested under
 it: the decisions of the user are there.
 """
@@ -47,8 +48,12 @@ def section(title, lines):
 
 
 def handoffs(comments, title):
-    """The comments whose body starts with **title**."""
-    return [c for c in comments if c["body"].startswith(f"**{title}**")]
+    """The comments whose body starts with **title**, or, when `title` is the
+    name of a box, with **title fatta or **title, seguito."""
+    return [
+        c for c in comments
+        if c["body"].startswith((f"**{title}**", f"**{title} fatta", f"**{title}, "))
+    ]
 
 
 def open_boxes(body, width=200):
