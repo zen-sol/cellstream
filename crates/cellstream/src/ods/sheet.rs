@@ -4,6 +4,7 @@
 use std::io::{BufReader, Read, Seek};
 
 use super::columns::{ColumnStyles, Width};
+use super::error_codes::error_value;
 use super::styles::CellStyles;
 use super::{CALCEXT_NS, CONTENT, OF_NS, OFFICE_NS, TABLE_NS, TEXT_NS, corrupt};
 use crate::grid::{MAX_COLUMN, MAX_ROW};
@@ -14,8 +15,7 @@ use crate::serial::{DateKind, DateSystem, serial_value};
 use crate::xml_reader::{Element, XmlEvent, XmlReader, xsd_boolean};
 use crate::zip_source::{ZipEntry, ZipSource};
 use crate::{
-    ArrayKind, CellRange, ColumnWidths, DateTime, Duration, ErrorValue, Location, Result, Style,
-    StyleId, Value,
+    ArrayKind, CellRange, ColumnWidths, DateTime, Duration, Location, Result, Style, StyleId, Value,
 };
 use crate::{iso8601, number_format};
 
@@ -993,7 +993,7 @@ fn cell_value<'a>(state: &'a CellState, text: &'a str) -> Result<Value<'a>> {
     // none (my choice in 6.12).
     if state.kind.as_deref() == Some("error") || state.calc_error {
         let code = state.string.as_deref().filter(|code| !code.is_empty());
-        return Ok(Value::Error(ErrorValue::from_code(code.unwrap_or(text))));
+        return Ok(Value::Error(error_value(code.unwrap_or(text))));
     }
     Ok(match state.kind.as_deref() {
         Some("float" | "percentage" | "currency") => {

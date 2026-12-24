@@ -121,10 +121,6 @@ Data that can be lost or misread today, one line per open issue of the [Fase 10]
 - [#812](https://github.com/zen-sol/cellstream/issues/812): the Writer does not write `XFExt`, so a color outside the 56-color palette, such as an exact one read from an xls, is approximated with `Approximate` and refused with `Strict`.
 - [#241](https://github.com/zen-sol/cellstream/issues/241): Analysis ToolPak functions saved by a non-English Excel keep their localized name (`DATA.MESE` for `EDATE`).
 
-### ods
-
-- [#800](https://github.com/zen-sol/cellstream/issues/800): Error Values written by a localized LibreOffice (`#NOME?`) are read as `Other`.
-
 ### All formats
 
 - [#55](https://github.com/zen-sol/cellstream/issues/55): in Rust, a `StyleId` of another Writer silently gives the wrong Style.

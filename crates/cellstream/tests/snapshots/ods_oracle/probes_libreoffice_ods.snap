@@ -193,15 +193,15 @@ source: crates/cellstream/tests/ods_oracle.rs
 0!String("border 2.49pt double no color"): String("x") | borders.left Some(Border { style: Double, color: Some(Color { r: 0, g: 0, b: 0 }) })
 0!String("error #NULL!"): Error(Null)
 0!String("error #DIV/0!"): Error(Div0)
-0!String("error #VALUE!"): Error(Other("#VALORE!")) | formula Some("=#VALUE!")
-0!String("error #REF!"): Error(Other("#RIF!")) | formula Some("=#REF!")
-0!String("error #NAME?"): Error(Other("#NOME?")) | formula Some("=#NAME?")
+0!String("error #VALUE!"): Error(Value)
+0!String("error #REF!"): Error(Ref)
+0!String("error #NAME?"): Error(Name)
 0!String("error #NUM!"): Error(Num)
-0!String("error #N/A"): Error(Other("#N/D")) | formula Some("=#N/A")
+0!String("error #N/A"): Error(Na)
 0!String("error #N/A without a formula"): -
-0!String("error formula NA()"): Error(Other("#N/D")) | formula Some("=NA()")
+0!String("error formula NA()"): Error(Na) | formula Some("=NA()")
 0!String("error formula 1/0"): Error(Div0) | formula Some("=1/0")
-0!String("error formula (#N/A)"): Error(Other("#N/D")) | formula Some("=(#N/A)")
+0!String("error formula (#N/A)"): Error(Na) | formula Some("=(#N/A)")
 1!A: String("visible") width 85
 1!B: String("collapse, no style") width 0
 1!C: String("visible") width 85
