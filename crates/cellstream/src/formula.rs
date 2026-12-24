@@ -131,8 +131,13 @@ fn check_length(body: &str, max: usize) -> Result<()> {
     Ok(())
 }
 
+/// Where Excel keeps in an ods a call it does not open in an xlsx: name,
+/// fewest and most arguments (spec §5.2, #113, `argument-counts-ods.txt`).
+const ODS_ARGUMENTS: &[(&str, usize, usize)] = &[("BETA.DIST", 0, 254), ("IF", 1, 3)];
+
 /// `InvalidValue` for a call of `name` with `count` arguments where Excel
-/// would not open the File (spec §5.2, #113).
+/// would not open the xlsx File, or in ods would drop the Formula (spec §5.2,
+/// #113).
 fn check_argument_count(name: &str, count: usize) -> Result<()> {
     let Ok(index) = functions::ARGUMENTS.binary_search_by(|(known, ..)| (*known).cmp(name)) else {
         return Ok(());
@@ -146,7 +151,7 @@ fn check_argument_count(name: &str, count: usize) -> Result<()> {
     }
     Err(Error::new(
         ErrorKind::InvalidValue,
-        format!("{name} does not take {count} arguments: Excel does not open such a file"),
+        format!("{name} does not take {count} arguments: Excel would lose the Formula"),
     ))
 }
 
@@ -180,7 +185,8 @@ pub(crate) fn xlsx_text(text: &str) -> Result<WrittenFormula> {
 ///
 /// # Errors
 ///
-/// As [`parse`]; [`ErrorKind::InvalidValue`] for the constant
+/// As [`parse`]; [`ErrorKind::InvalidValue`] also for a number of arguments
+/// with which Excel drops the Formula, for the constant
 /// `#GETTING_DATA`, which OpenFormula does not have (ODF 1.4 Part 4 §5.12;
 /// spec §9.3, user decision 6.18), and for `#`, `@` and an immediate call
 /// (spec §5.2); [`ErrorKind::LimitExceeded`] also if the canonical text is
@@ -213,6 +219,14 @@ pub(crate) fn ods_text(text: &str) -> Result<WrittenFormula> {
             ErrorKind::InvalidValue,
             "an immediate call such as LAMBDA(x,x)(1) cannot be written to ods",
         )),
+        // Spec §5.2 (#113).
+        OperandKind::Call(call)
+            if !ODS_ARGUMENTS.iter().any(|(name, fewest, most)| {
+                *name == call.name && (*fewest..=*most).contains(&call.args.len())
+            }) =>
+        {
+            check_argument_count(&call.name, call.args.len())
+        }
         _ => Ok(()),
     })?;
     // Spec §5.2 (#807): Excel drops a Formula it shows longer than this,
