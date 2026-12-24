@@ -28,6 +28,10 @@ session's events go to .ralph/log/. --model picks the model of the sessions
 that judge or design: see `model_for`. --weekly-limit is the LIMIT of the
 weekly window alone.
 
+On Windows a session and all it starts share MEMORY_CAP: past it their
+allocations fail, instead of freezing the PC. What runs in WSL, and an Excel
+that COM opens, are not children of the session and stay out of it.
+
 One loop at a time: a second one exits while .ralph/ralph.lock is locked.
 --detach starts the loop as a process of its own, with its output in
 .ralph/ralph.log, since a background command of Claude Code dies after
@@ -61,6 +65,7 @@ LOCK = STATE / "ralph.lock"
 QUESTIONS = STATE / "domande.md"
 DONE = STATE / "fatte.txt"  # written by scripts/tick.py
 WINDOWS = ("five_hour", "seven_day")
+MEMORY_CAP = 12 << 30  # bytes, of a session and all its children
 # The last `rate_limit_info` seen, from the probe or a session, for the notifications.
 LAST_USAGE = {}
 # Why the loop stopped: the ntfy tag and the text, with no name of the project.
@@ -143,6 +148,52 @@ def lock(path):
         file.close()
         return None
     return file
+
+
+def cap_memory(process, limit):
+    """Caps at `limit` bytes the memory that `process` and the children it
+    starts from now on commit together, with a Windows job object.
+    shortcut: Windows only, a cgroup when the loop runs elsewhere."""
+    if os.name != "nt":
+        return
+    import ctypes
+    from ctypes import wintypes
+
+    class ExtendedLimits(ctypes.Structure):  # JOBOBJECT_EXTENDED_LIMIT_INFORMATION
+        _fields_ = [
+            ("times", ctypes.c_int64 * 2),
+            ("flags", wintypes.DWORD),
+            ("working_set", ctypes.c_size_t * 2),
+            ("active_processes", wintypes.DWORD),
+            ("affinity", ctypes.c_size_t),
+            ("classes", wintypes.DWORD * 2),
+            ("io", ctypes.c_uint64 * 6),
+            ("process_memory", ctypes.c_size_t),
+            ("job_memory", ctypes.c_size_t),
+            ("peaks", ctypes.c_size_t * 2),
+        ]
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CreateJobObjectW.restype = wintypes.HANDLE
+    kernel32.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
+    kernel32.SetInformationJobObject.argtypes = [
+        wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD
+    ]
+    kernel32.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    limits = ExtendedLimits(flags=0x200, job_memory=limit)  # JOB_OBJECT_LIMIT_JOB_MEMORY
+    job = kernel32.CreateJobObjectW(None, None)
+    done = (
+        job
+        and kernel32.SetInformationJobObject(job, 9, ctypes.byref(limits), ctypes.sizeof(limits))
+        and kernel32.AssignProcessToJobObject(job, int(process._handle))
+    )
+    error = ctypes.get_last_error()
+    if job:
+        kernel32.CloseHandle(job)  # the job lives as long as its processes
+    if not done:
+        process.kill()
+        raise ctypes.WinError(error)
 
 
 def stop_kind(prompt):
@@ -329,6 +380,7 @@ def session(prompt, number, model=None):
             encoding="utf8",
             cwd=ROOT,
         )
+        cap_memory(process, MEMORY_CAP)
         ok = False
         limited = False
         for line in process.stdout:
