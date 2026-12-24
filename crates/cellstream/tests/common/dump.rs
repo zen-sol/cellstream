@@ -1,6 +1,7 @@
 //! A text dump of everything the Reader gives of a Workbook, one line per
 //! fact, shared by the checklist and the corpus tests (spec §12).
 
+use std::collections::HashMap;
 use std::io::{Read, Seek};
 use std::path::Path;
 
@@ -41,6 +42,9 @@ pub(crate) fn dump_reader<R: Read + Seek>(
     ));
     line(format!("property created {:?}", p.created));
     line(format!("property modified {:?}", p.modified));
+    // The text of each Style, made once: that of every Cell was most of the
+    // time of the corpus tests.
+    let mut styles = HashMap::new();
     for (at, (name, visibility, kind)) in sheets.iter().enumerate() {
         // The kind only when it is not a worksheet (spec §6).
         if *kind == cellstream::SheetKind::Worksheet {
@@ -89,9 +93,11 @@ pub(crate) fn dump_reader<R: Read + Seek>(
                     .collect()
             };
             for (row, column, value, style, formula) in cells {
-                let style = reader.style(style);
+                let style = styles
+                    .entry(style)
+                    .or_insert_with(|| format!("{:?}", reader.style(style)));
                 line(format!(
-                    "cell {at} {row} {column} {value} {formula:?} {style:?}"
+                    "cell {at} {row} {column} {value} {formula:?} {style}"
                 ));
             }
         }

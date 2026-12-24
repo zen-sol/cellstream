@@ -10,6 +10,8 @@ repository.workspace = true
 readme = "../../README.md"
 # The fixtures and the tools stay in git, out of the published package.
 exclude = ["tests/", "examples/"]
+# tests/all.rs says why the tests are one binary, and checks this list.
+autotests = false
 
 [dependencies]
 crc32fast = "1"
@@ -33,6 +35,18 @@ sha2 = "0.11"
 stats_alloc = "0.1"
 # The oracle of the ZIP tests (spec §4.6).
 zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
+
+[[test]]
+name = "all"
+path = "tests/all.rs"
+
+[[test]]
+name = "budget_ceiling"
+path = "tests/budget_ceiling.rs"
+
+[[test]]
+name = "memory"
+path = "tests/memory.rs"
 
 # §11 from Rust: the Core alone, on the datasets of bench/ (spec §11).
 [[bench]]

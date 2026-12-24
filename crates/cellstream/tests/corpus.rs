@@ -6,6 +6,7 @@
 use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
+use std::sync::LazyLock;
 
 use sha2::{Digest, Sha256};
 
@@ -18,6 +19,10 @@ mod files;
 mod options;
 #[path = "common/parallel.rs"]
 mod parallel;
+#[path = "common/smallest_budget.rs"]
+mod smallest_budget;
+
+use smallest_budget::Facts;
 
 /// The Cells shown in a snapshot (user decision: whole dumps weigh 282 MB).
 const SHOWN_CELLS: usize = 200;
@@ -27,8 +32,8 @@ const SHOWN_CELLS: usize = 200;
 /// of their text, then the error, if any. Each distinct Style is written
 /// once, as `style N …` before the first Cell that has it, and the Cells
 /// name it `sN`: still by value, N counts the Styles in the order of the
-/// dump.
-fn snapshot(path: &Path) -> String {
+/// dump. With it, the facts of the same read.
+fn snapshot(path: &Path) -> (String, Facts) {
     let mut text = String::new();
     let (mut cells, mut rest_lines, mut rest_cells) = (0, 0, 0);
     let mut rest = Sha256::new();
@@ -45,7 +50,9 @@ fn snapshot(path: &Path) -> String {
         });
         push(format!("{} s{n}", &line[..at]));
     };
+    let mut facts = Facts::default();
     let result = dump::dump(path, options::read_options(path), |line| {
+        facts.push(&line);
         lines(line, &mut |line| {
             let is_cell = line.starts_with("cell ");
             if cells < SHOWN_CELLS || (rest_lines == 0 && !is_cell) {
@@ -72,8 +79,67 @@ fn snapshot(path: &Path) -> String {
     }
     if let Err(error) = result {
         let _ = writeln!(text, "error {:?}: {error}", error.kind());
+        facts.error = Some(error.kind());
     }
-    text
+    (text, facts)
+}
+
+/// A file of the corpus, its [`snapshot`], and whether the smallest budget
+/// reads it to the end: see [`smallest_budget::reads_the_same`].
+type Read = (PathBuf, String, Result<bool, String>);
+
+/// Every file of the corpus, read once for the two tests; none without
+/// `corpus/files/`.
+static CORPUS: LazyLock<Vec<Read>> = LazyLock::new(|| {
+    let paths = files::files(&corpus_dir(), &["xlsx", "xlsm", "xls", "ods", "csv"]);
+    let read = parallel::map(&paths, |path| {
+        smallest_budget::reads_the_same(path, || snapshot(path))
+    });
+    let read = paths.into_iter().zip(read);
+    read.map(|(path, (text, same))| (path, text, same))
+        .collect()
+});
+
+fn corpus_dir() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/files")
+}
+
+// Spec §10.1, §12: the second pass with the smallest Memory Budget, as in
+// `budget.rs`. The files that stop are listed, so that a new one is a case
+// to look at.
+#[test]
+fn the_corpus_reads_the_same_with_the_smallest_budget() {
+    if CORPUS.is_empty() {
+        return;
+    }
+    let mut stopped = Vec::new();
+    let mut differ = Vec::new();
+    for (path, _, same) in CORPUS.iter() {
+        match same {
+            Ok(true) => {}
+            Ok(false) => {
+                let path = path.strip_prefix(corpus_dir()).unwrap_or(path);
+                stopped.push(path.to_string_lossy().replace('\\', "/"));
+            }
+            Err(error) => differ.push(error),
+        }
+    }
+    assert!(differ.is_empty(), "{differ:#?}");
+    assert_eq!(
+        stopped,
+        [
+            // A Cell repeated past the grid fills the 16,384 columns of its
+            // row before it is Corrupt (spec §9.0).
+            "calamine/tests/dos_protection.ods",
+            "phpspreadsheet/tests/data/Reader/Ods/BadRepeatCol.ods",
+            // A row with Cells up to column LCC: the row buffer, doubling,
+            // asks for 576 KiB more.
+            "poi/test-data/spreadsheet/53105.xlsx",
+            "poi/test-data/spreadsheet/CVLKRA-KYC_Download_File_Structure_V3.1.xlsx",
+            // 3563 Styles.
+            "poi/test-data/spreadsheet/styles-3563.xls",
+        ]
+    );
 }
 
 #[test]
@@ -86,13 +152,9 @@ fn the_corpus_reads_as_its_snapshots() {
     settings.set_allow_empty_glob(true);
     // The dumps first, on every core; the glob, one file at a time, only
     // compares them and names the snapshots as before.
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/files");
-    let paths = files::files(&dir, &["xlsx", "xlsm", "xls", "ods", "csv"]);
-    let dumped = parallel::map(&paths, snapshot);
-    let mut snapshots: HashMap<PathBuf, String> = paths
+    let snapshots: HashMap<PathBuf, &String> = CORPUS
         .iter()
-        .zip(dumped)
-        .filter_map(|(path, text)| Some((path.canonicalize().ok()?, text)))
+        .filter_map(|(path, text, _)| Some((path.canonicalize().ok()?, text)))
         .collect();
     settings.bind(|| {
         insta::glob!(
@@ -102,8 +164,8 @@ fn the_corpus_reads_as_its_snapshots() {
                 let text = path
                     .canonicalize()
                     .ok()
-                    .and_then(|path| snapshots.remove(&path))
-                    .unwrap_or_else(|| snapshot(path));
+                    .and_then(|path| snapshots.get(&path).map(ToString::to_string))
+                    .unwrap_or_else(|| snapshot(path).0);
                 insta::assert_snapshot!(text);
             }
         );

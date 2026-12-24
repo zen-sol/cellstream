@@ -7,9 +7,16 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 
 /// `read` of each of `paths`, in the order of `paths`. Each thread takes
-/// the next path when it is done, since the big files are not spread
-/// evenly. A panic in `read` is the panic of the test.
+/// the next path when it is done, the biggest file first: one of the last
+/// would leave the other cores idle. A panic in `read` is the panic of the
+/// test.
 pub(crate) fn map<T: Send>(paths: &[PathBuf], read: impl Fn(&Path) -> T + Sync) -> Vec<T> {
+    let mut by_size: Vec<_> = paths
+        .iter()
+        .enumerate()
+        .map(|(at, path)| (path.metadata().map_or(0, |file| file.len()), at, path))
+        .collect();
+    by_size.sort_unstable_by_key(|&(size, ..)| std::cmp::Reverse(size));
     let next = AtomicUsize::new(0);
     let threads = thread::available_parallelism().map_or(1, usize::from);
     let mut done: Vec<(usize, T)> = thread::scope(|scope| {
@@ -18,8 +25,8 @@ pub(crate) fn map<T: Send>(paths: &[PathBuf], read: impl Fn(&Path) -> T + Sync) 
                 scope.spawn(|| {
                     let mut done = Vec::new();
                     loop {
-                        let at = next.fetch_add(1, Ordering::Relaxed);
-                        let Some(path) = paths.get(at) else {
+                        let turn = next.fetch_add(1, Ordering::Relaxed);
+                        let Some(&(_, at, path)) = by_size.get(turn) else {
                             return done;
                         };
                         done.push((at, read(path)));
