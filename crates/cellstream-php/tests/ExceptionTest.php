@@ -46,11 +46,12 @@ final class ExceptionTest extends TestCase
      * @param class-string<\Exception> $parent
      */
     #[DataProvider('classes')]
-    public function testEachKindHasAFinalClassUnderItsSplParent(string $class, string $parent): void
+    public function testEachKindHasAClassUnderItsSplParent(string $class, string $parent): void
     {
         $reflection = new \ReflectionClass($class);
 
-        self::assertTrue($reflection->isFinal());
+        // InvalidFormula extends InvalidValue (#114).
+        self::assertSame($class !== InvalidValue::class, $reflection->isFinal());
         self::assertSame($parent, get_parent_class($class));
         self::assertTrue($reflection->implementsInterface(Exception::class));
     }

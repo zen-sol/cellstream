@@ -60,6 +60,23 @@ enum ArrayKind
     case Classic;
 }
 
+/** Why the text of a Formula cannot be written: the reason of an `InvalidFormula`. */
+enum FormulaErrorReason
+{
+    /** The text is outside the syntax of Formulas. */
+    case Syntax;
+    /** The target File Format does not have the function. */
+    case UnavailableFunction;
+    /** The function does not take this number of arguments. */
+    case ArgumentCount;
+    /** A reference to another Workbook, a table or, in xls, a defined name. */
+    case UnsupportedReference;
+    /** The Workbook has no Sheet with the name cited. */
+    case MissingSheet;
+    /** The target File Format cannot hold another element, such as `#` or `@` in xls and ods. */
+    case Unsupported;
+}
+
 /**
  * What the Writer does with a Style the target File Format cannot represent:
  * write the closest one it can, or throw `InvalidValue`.
@@ -187,10 +204,54 @@ final class LimitExceeded extends \DomainException implements Exception
     public function __construct(string $message = "", int $code = 0, ?\Throwable $previous = null) {}
 }
 
-/** The target File Format cannot represent a value. The call has no effect. */
-final class InvalidValue extends \DomainException implements Exception
+/**
+ * The target File Format cannot represent a value. The call has no effect. Not
+ * `final`, for `InvalidFormula`: a class of PHP that extends it must call the
+ * parent constructor.
+ */
+class InvalidValue extends \DomainException implements Exception
 {
     public function __construct(string $message = "", int $code = 0, ?\Throwable $previous = null) {}
+
+    // Repeated from the interface: without them a tool such as PHPStan takes
+    // a class that extends this one for an abstract one.
+    public function getSheet(): ?string {}
+
+    public function getRow(): ?int {}
+
+    public function getRowIndex(): ?int {}
+
+    public function getColumn(): ?int {}
+
+    public function getColumnIndex(): ?int {}
+
+    public function getPart(): ?string {}
+
+    public function getOffset(): ?int {}
+
+    public function getCsvLine(): ?int {}
+
+    public function getCsvLineIndex(): ?int {}
+}
+
+/**
+ * The text of a Formula cannot be written, for a reason and at a position in
+ * it. The call has no effect, but for a missing Sheet, which `Writer::close()`
+ * finds. A limit of a Formula is a `LimitExceeded`. Its own getters too are
+ * `null` in an exception built by PHP.
+ */
+final class InvalidFormula extends InvalidValue implements Exception
+{
+    public function __construct(string $message = "", int $code = 0, ?\Throwable $previous = null) {}
+
+    /** Why the Formula was refused. */
+    public function getReason(): ?FormulaErrorReason {}
+
+    /** The character of the Formula, from 1: the `=` is 1. It counts characters as `mb_substr()` does in UTF-8, not bytes. */
+    public function getPosition(): ?int {}
+
+    /** The character of the Formula, from 0: the `=` is 0. */
+    public function getPositionIndex(): ?int {}
 }
 
 /** A structure that cannot spill to disk outgrew the Memory Budget; the object is unusable afterwards. */

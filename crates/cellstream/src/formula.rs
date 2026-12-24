@@ -16,12 +16,13 @@ mod tests;
 pub(crate) use parser::{MAX_NESTING, can_call, is_name};
 
 use self::ast::{
-    Area, Argument, Call, Constant, Expr, Formula, Name, OperandKind, Reference, Scope, Sheets,
+    Area, Argument, At, Call, Constant, Expr, Formula, Name, OperandKind, Reference, Scope, Sheets,
 };
 use self::scope::{Arguments, Parameters};
+use crate::cited_sheets::CitedSheet;
 use crate::grid::{MAX_COLUMN, MAX_ROW};
 use crate::row::Shift;
-use crate::{Error, ErrorKind, ErrorValue, Result};
+use crate::{Error, ErrorKind, ErrorValue, FormulaErrorReason, Result};
 use std::convert::Infallible;
 
 /// The prefix a file gives a future function ([MS-XLSX] 2.2.3).
@@ -126,7 +127,8 @@ fn check_length(body: &str, max: usize) -> Result<()> {
                 max / 1000,
                 max % 1000
             ),
-        ));
+        )
+        .in_formula(None));
     }
     Ok(())
 }
@@ -149,8 +151,8 @@ fn check_argument_count(name: &str, count: usize) -> Result<()> {
     if (fewest..=most).contains(&count) && (count - fewest).is_multiple_of(step) {
         return Ok(());
     }
-    Err(Error::new(
-        ErrorKind::InvalidValue,
+    Err(Error::invalid_formula(
+        FormulaErrorReason::ArgumentCount,
         format!("{name} does not take {count} arguments: Excel would lose the Formula"),
     ))
 }
@@ -166,16 +168,16 @@ fn check_argument_count(name: &str, count: usize) -> Result<()> {
 /// also if the text of `<f>` is longer than 8,192 characters.
 pub(crate) fn xlsx_text(text: &str) -> Result<WrittenFormula> {
     let formula = parse(text)?;
-    walk(&formula.expr, &mut |kind| match kind {
+    check(text, &formula, |kind| match kind {
         OperandKind::Call(call) => check_argument_count(&call.name, call.args.len()),
         _ => Ok(()),
     })?;
-    let text = emit::xlsx(&formula);
+    let written = emit::xlsx(&formula);
     // Spec §5.2 (#807): Excel does not open a File with a longer `<f>`.
-    check_length(&text, MAX_FORMULA_UNITS)?;
+    check_length(&written, MAX_FORMULA_UNITS)?;
     Ok(WrittenFormula {
-        text,
-        sheets: cited_sheets(&formula),
+        text: written,
+        sheets: cited_sheets(text, &formula),
         has_parameters: has_parameters(&formula),
     })
 }
@@ -203,7 +205,7 @@ pub(crate) fn ods_text(text: &str) -> Result<WrittenFormula> {
             Ok(())
         }
     };
-    walk(&formula.expr, &mut |kind| match kind {
+    check(text, &formula, |kind| match kind {
         // Spec §5.2 (#575 Q3): ods has no `_xlfn._LONGTEXT`.
         OperandKind::Constant(constant) => {
             getting_data(constant).and_then(|()| refuse_long_text(constant))
@@ -243,7 +245,7 @@ pub(crate) fn ods_text(text: &str) -> Result<WrittenFormula> {
     )?;
     Ok(WrittenFormula {
         text: emit::ods(&formula),
-        sheets: cited_sheets(&formula),
+        sheets: cited_sheets(text, &formula),
         has_parameters: has_parameters(&formula),
     })
 }
@@ -280,13 +282,13 @@ pub(crate) fn parse(text: &str) -> Result<Formula> {
         long_text_as_constant(operand);
         Some(())
     });
-    check_common(&formula)?;
+    check_common(text, &formula)?;
     // #575 X2, X3: what would not read back as written (spec §5.2).
     walk_names(
         &mut formula.expr,
         &mut Parameters::default(),
-        &mut |text, role, parameters| {
-            let Some(bare) = scope::without_prefix(text) else {
+        &mut |at, name, role, parameters| {
+            let Some(bare) = scope::without_prefix(name) else {
                 return Ok(());
             };
             let message = match role {
@@ -297,19 +299,19 @@ pub(crate) fn parse(text: &str) -> Result<Formula> {
                     "xlpm. before a parameter in its scope would read back as the parameter"
                 }
             };
-            Err(Error::new(
-                ErrorKind::InvalidValue,
-                format!("{text}: {message}"),
-            ))
+            Err(
+                Error::invalid_formula(FormulaErrorReason::Syntax, format!("{name}: {message}"))
+                    .in_formula(Some(at.character(text))),
+            )
         },
     )?;
-    walk(&formula.expr, &mut |kind| match kind {
-        kind if is_external(kind) => Err(Error::new(
-            ErrorKind::InvalidValue,
+    check(text, &formula, |kind| match kind {
+        kind if is_external(kind) => Err(Error::invalid_formula(
+            FormulaErrorReason::UnsupportedReference,
             "a formula cannot refer to another Workbook: the Workbook has no external links",
         )),
-        OperandKind::StructuredReference(_) => Err(Error::new(
-            ErrorKind::InvalidValue,
+        OperandKind::StructuredReference(_) => Err(Error::invalid_formula(
+            FormulaErrorReason::UnsupportedReference,
             "a formula cannot hold a structured reference: the Workbook has no tables",
         )),
         _ => Ok(()),
@@ -472,6 +474,7 @@ fn reads_back(sheets: &Sheets) -> bool {
     let text = emit::canonical(&Formula {
         expr: Expr::Operand(ast::Operand {
             before: String::new(),
+            at: At::default(),
             kind: OperandKind::Reference(Reference {
                 sheets: Some(sheets.clone()),
                 area: Area::Cell(a1),
@@ -563,7 +566,7 @@ fn as_read(expr: &mut Expr) -> Option<()> {
     walk_names(
         expr,
         &mut Parameters::default(),
-        &mut |text, role, parameters| {
+        &mut |_, text, role, parameters| {
             let Some(bare) = scope::without_prefix(text) else {
                 return Ok(());
             };
@@ -644,16 +647,16 @@ enum Role {
 }
 
 /// Calls `visit` on the text of every name of the Workbook and of every
-/// called name of `expr`, with its role and the parameters in scope there
-/// (spec §9.1); a declared parameter enters the scope as `visit` leaves it,
-/// without prefix.
+/// called name of `expr`, with where its operand starts, its role and the
+/// parameters in scope there (spec §9.1); a declared parameter enters the
+/// scope as `visit` leaves it, without prefix.
 fn walk_names<E>(
     expr: &mut Expr,
     parameters: &mut Parameters,
-    visit: &mut impl FnMut(&mut String, Role, &Parameters) -> std::result::Result<(), E>,
+    visit: &mut impl FnMut(At, &mut String, Role, &Parameters) -> std::result::Result<(), E>,
 ) -> std::result::Result<(), E> {
     match expr {
-        Expr::Operand(operand) => walk_names_kind(&mut operand.kind, parameters, visit),
+        Expr::Operand(operand) => walk_names_kind(operand.at, &mut operand.kind, parameters, visit),
         Expr::Prefix { expr, .. } | Expr::Percent { expr, .. } => {
             walk_names(expr, parameters, visit)
         }
@@ -665,22 +668,23 @@ fn walk_names<E>(
     }
 }
 
-/// [`walk_names`] from an operand.
+/// [`walk_names`] from an operand, which starts at `at`.
 fn walk_names_kind<E>(
+    at: At,
     kind: &mut OperandKind,
     parameters: &mut Parameters,
-    visit: &mut impl FnMut(&mut String, Role, &Parameters) -> std::result::Result<(), E>,
+    visit: &mut impl FnMut(At, &mut String, Role, &Parameters) -> std::result::Result<(), E>,
 ) -> std::result::Result<(), E> {
     match kind {
         OperandKind::Name(name) if name.scope == Scope::Workbook => {
-            visit(&mut name.text, Role::Name, parameters)
+            visit(at, &mut name.text, Role::Name, parameters)
         }
         OperandKind::Paren(inner) | OperandKind::Single(inner) => {
             walk_names(inner, parameters, visit)
         }
-        OperandKind::Spill(inner) => walk_names_kind(inner, parameters, visit),
+        OperandKind::Spill(inner) => walk_names_kind(at, inner, parameters, visit),
         OperandKind::Call(call) => {
-            visit(&mut call.name, Role::Call, parameters)?;
+            visit(at, &mut call.name, Role::Call, parameters)?;
             walk_names_arguments(&call.name, &mut call.args, parameters, visit)
         }
         OperandKind::ImmediateCall(immediate) => {
@@ -705,7 +709,7 @@ fn walk_names_arguments<E>(
     name: &str,
     args: &mut [Argument],
     parameters: &mut Parameters,
-    visit: &mut impl FnMut(&mut String, Role, &Parameters) -> std::result::Result<(), E>,
+    visit: &mut impl FnMut(At, &mut String, Role, &Parameters) -> std::result::Result<(), E>,
 ) -> std::result::Result<(), E> {
     let mut scope = Arguments::new(name, args.len(), parameters);
     for (i, argument) in args.iter_mut().enumerate() {
@@ -713,11 +717,12 @@ fn walk_names_arguments<E>(
         if let Argument::Expr(inner) = argument {
             match inner {
                 Expr::Operand(ast::Operand {
+                    at,
                     kind:
                         OperandKind::Name(Name { text, .. }) | OperandKind::OptionalParameter(text),
                     ..
                 }) if scope.declares(i) => {
-                    visit(text, Role::Declares, parameters)?;
+                    visit(*at, text, Role::Declares, parameters)?;
                     let bare = scope::without_prefix(text).unwrap_or(text);
                     declared = Some(bare.to_owned());
                 }
@@ -814,6 +819,7 @@ fn spill_or_single(call: &Call) -> Option<OperandKind> {
     } else {
         Expr::Operand(ast::Operand {
             before: String::new(),
+            at: At::default(),
             kind: OperandKind::Paren(Box::new(argument)),
             after: String::new(),
         })
@@ -914,7 +920,7 @@ pub(crate) struct WrittenFormula {
     pub(crate) text: String,
     /// The Sheets it cites, possibly repeated, to check at `finish` (spec
     /// §5.2).
-    pub(crate) sheets: Vec<String>,
+    pub(crate) sheets: Vec<CitedSheet>,
     /// Whether it calls `LET` or `LAMBDA`, which xlsx declares (spec §9.1).
     pub(crate) has_parameters: bool,
 }
@@ -924,21 +930,25 @@ impl WrittenFormula {
     pub(crate) fn bytes(&self) -> usize {
         self.text
             .capacity()
-            .saturating_add(crate::memory::strings_bytes(&self.sheets))
+            .saturating_add(crate::cited_sheets::bytes(&self.sheets))
     }
 }
 
-/// The names of the Sheets of this Workbook that `formula` cites: both ends
-/// of a 3D reference, and the Sheet of a Sheet-scoped name.
-pub(crate) fn cited_sheets(formula: &Formula) -> Vec<String> {
+/// The Sheets of this Workbook that `formula`, parsed from `text`, cites:
+/// both ends of a 3D reference, and the Sheet of a Sheet-scoped name.
+pub(crate) fn cited_sheets(text: &str, formula: &Formula) -> Vec<CitedSheet> {
     let mut sheets = Vec::new();
-    let mut add = |prefix: &Sheets| {
+    let mut add = |at: At, prefix: &Sheets| {
         if prefix.workbook.is_none() {
-            sheets.push(prefix.first.clone());
-            sheets.extend(prefix.last.clone());
+            let position = at.character(text);
+            let names = std::iter::once(&prefix.first).chain(&prefix.last);
+            sheets.extend(names.map(|name| CitedSheet {
+                name: name.clone(),
+                position,
+            }));
         }
     };
-    let Ok(()) = walk(&formula.expr, &mut |kind| {
+    let Ok(()) = walk_at(&formula.expr, &mut |at, kind| {
         match kind {
             OperandKind::Reference(Reference {
                 sheets: Some(prefix),
@@ -947,7 +957,7 @@ pub(crate) fn cited_sheets(formula: &Formula) -> Vec<String> {
             | OperandKind::Name(Name {
                 scope: Scope::Sheet(prefix),
                 ..
-            }) => add(prefix),
+            }) => add(at, prefix),
             _ => {}
         }
         Ok::<_, Infallible>(())
@@ -958,8 +968,8 @@ pub(crate) fn cited_sheets(formula: &Formula) -> Vec<String> {
 /// The limits every File Format shares (spec §5.2): text constants of at
 /// most 255 characters in an array constant, which cannot hold
 /// `_xlfn._LONGTEXT` (#575 575.5).
-fn check_common(formula: &Formula) -> Result<()> {
-    walk(&formula.expr, &mut |kind| match kind {
+fn check_common(text: &str, formula: &Formula) -> Result<()> {
+    check(text, formula, |kind| match kind {
         OperandKind::Array(rows) => rows.iter().flatten().try_for_each(refuse_long_text),
         // User decision (#523 8.17 R23): 255 as Excel's limits page, not the
         // 254 of the [MS-XLSX] grammar.
@@ -998,6 +1008,14 @@ fn is_long_text(text: &str) -> bool {
     text.encode_utf16().count() > MAX_TEXT_CONSTANT_UNITS
 }
 
+/// [`walk`] over `formula`, parsed from `text`, with a `visit` that refuses
+/// an operand: the error gets the position of that operand (spec §8.1).
+fn check(text: &str, formula: &Formula, visit: impl Fn(&OperandKind) -> Result<()>) -> Result<()> {
+    walk_at(&formula.expr, &mut |at, kind| {
+        visit(kind).map_err(|error| error.in_formula(Some(at.character(text))))
+    })
+}
+
 /// Calls `visit` on every operand of `expr`, depth first, also inside `@`
 /// and `#`; stops at the first error. A visit that cannot fail returns
 /// `Ok::<_, Infallible>`.
@@ -1005,29 +1023,39 @@ pub(crate) fn walk<E>(
     expr: &Expr,
     visit: &mut impl FnMut(&OperandKind) -> std::result::Result<(), E>,
 ) -> std::result::Result<(), E> {
+    walk_at(expr, &mut |_, kind| visit(kind))
+}
+
+/// [`walk`] that also tells `visit` where the operand starts.
+fn walk_at<E>(
+    expr: &Expr,
+    visit: &mut impl FnMut(At, &OperandKind) -> std::result::Result<(), E>,
+) -> std::result::Result<(), E> {
     match expr {
-        Expr::Operand(operand) => walk_kind(&operand.kind, visit),
-        Expr::Prefix { expr, .. } | Expr::Percent { expr, .. } => walk(expr, visit),
+        Expr::Operand(operand) => walk_kind(operand.at, &operand.kind, visit),
+        Expr::Prefix { expr, .. } | Expr::Percent { expr, .. } => walk_at(expr, visit),
         Expr::Infix { first, rest } => {
-            walk(first, visit)?;
+            walk_at(first, visit)?;
             rest.iter()
-                .try_for_each(|(_, operand)| walk(operand, visit))
+                .try_for_each(|(_, operand)| walk_at(operand, visit))
         }
     }
 }
 
-/// [`walk`] from an operand: `kind`, then the operands inside it.
+/// [`walk_at`] from an operand, which starts at `at`: `kind`, then the
+/// operands inside it.
 fn walk_kind<E>(
+    at: At,
     kind: &OperandKind,
-    visit: &mut impl FnMut(&OperandKind) -> std::result::Result<(), E>,
+    visit: &mut impl FnMut(At, &OperandKind) -> std::result::Result<(), E>,
 ) -> std::result::Result<(), E> {
-    visit(kind)?;
+    visit(at, kind)?;
     match kind {
-        OperandKind::Paren(inner) | OperandKind::Single(inner) => walk(inner, visit),
-        OperandKind::Spill(inner) => walk_kind(inner, visit),
+        OperandKind::Paren(inner) | OperandKind::Single(inner) => walk_at(inner, visit),
+        OperandKind::Spill(inner) => walk_kind(at, inner, visit),
         OperandKind::Call(call) => walk_arguments(&call.args, visit),
         OperandKind::ImmediateCall(immediate) => {
-            walk(&immediate.called, visit)?;
+            walk_at(&immediate.called, visit)?;
             immediate
                 .calls
                 .iter()
@@ -1042,13 +1070,13 @@ fn walk_kind<E>(
     }
 }
 
-/// [`walk`] of the arguments of a call.
+/// [`walk_at`] of the arguments of a call.
 fn walk_arguments<E>(
     args: &[Argument],
-    visit: &mut impl FnMut(&OperandKind) -> std::result::Result<(), E>,
+    visit: &mut impl FnMut(At, &OperandKind) -> std::result::Result<(), E>,
 ) -> std::result::Result<(), E> {
     args.iter().try_for_each(|argument| match argument {
-        Argument::Expr(inner) => walk(inner, visit),
+        Argument::Expr(inner) => walk_at(inner, visit),
         Argument::Empty(_) => Ok(()),
     })
 }

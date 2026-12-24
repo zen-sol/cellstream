@@ -1184,12 +1184,4 @@ final class WriterTest extends TestCase
 
         return $this->writer->addSheet('S');
     }
-
-    private static function temporary(string $extension): string
-    {
-        $path = self::temporaryPath(".$extension");
-        register_shutdown_function(static fn() => @unlink($path));
-
-        return $path;
-    }
 }

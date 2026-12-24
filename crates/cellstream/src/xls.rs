@@ -404,19 +404,14 @@ impl<W: Write> Writer<W> {
                 }
                 XfLookup::Unknown => return Err(Error::unknown_style().with_location(at)),
             }
-            if let Prepared::Formula(compiled, ..) = &cell {
-                self.cells_charge
-                    .add(&mut self.budget, compiled.bytes())
-                    .map_err(|e| e.with_location(at))?;
-            }
             let cell = PreparedCell {
                 column,
                 style,
                 date_format,
                 cell,
             };
-            self.prepared_charge
-                .push(&mut prepared, cell, &mut self.budget)?;
+            self.keep(&mut prepared, cell)
+                .map_err(|e| e.with_location(at))?;
         }
         // Two Styles can share an XF: count the distinct new XFs.
         let mut new_xfs: Vec<[u8; 20]> = pending.iter().map(|p| p.data).collect();
@@ -443,6 +438,19 @@ impl<W: Write> Writer<W> {
             cells: prepared,
             new_date_xfs: pending,
         })
+    }
+
+    /// Adds `cell` to `prepared`, the row buffer, counted in the Memory
+    /// Budget with the heap bytes of its Formula.
+    fn keep<'a>(
+        &mut self,
+        prepared: &mut Vec<PreparedCell<'a>>,
+        cell: PreparedCell<'a>,
+    ) -> Result<()> {
+        if let Prepared::Formula(compiled, ..) = &cell.cell {
+            self.cells_charge.add(&mut self.budget, compiled.bytes())?;
+        }
+        self.prepared_charge.push(prepared, cell, &mut self.budget)
     }
 
     /// The record content of `input`, at `at`, and, for a date, its default

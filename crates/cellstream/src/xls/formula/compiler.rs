@@ -5,6 +5,7 @@
 use super::ptg::{SER_BOOL, SER_ERR, SER_NUM, SER_STR};
 use super::ptg::{SPACE_BEFORE as BEFORE, SPACE_CLOSE as CLOSE, SPACE_OPEN as OPEN};
 use super::{Param, function, ptg};
+use crate::cited_sheets::CitedSheet;
 use crate::error::fit;
 use crate::formula::ast::{
     Area, Argument, Call, CellRef, Column, Constant, Expr, InfixOp, Operand, OperandKind, PrefixOp,
@@ -16,7 +17,7 @@ use crate::memory::MemoryBudget;
 use crate::xls::cell::{ARRAY_HEAD, error_code, number};
 use crate::xls::links::Links;
 use crate::xls::record::{Chars, MAX_DATA, xl_unicode_string};
-use crate::{Error, ErrorKind, ErrorValue, Result};
+use crate::{Error, ErrorKind, ErrorValue, FormulaErrorReason, Result};
 use std::convert::Infallible;
 
 /// The class of a Ptg that has one ([MS-XLS] 2.5.198.44 `PtgDataType`).
@@ -114,7 +115,7 @@ pub(in crate::xls) struct Compiled {
     pub(in crate::xls) units: Vec<(usize, usize)>,
     /// The Sheets it cites, possibly repeated, to check at `finish` (spec
     /// §5.2).
-    pub(in crate::xls) sheets: Vec<String>,
+    pub(in crate::xls) sheets: Vec<CitedSheet>,
     /// Whether it calls a volatile function, for `fAlwaysCalc` (spec §9.2).
     pub(in crate::xls) volatile: bool,
 }
@@ -130,7 +131,7 @@ impl Compiled {
                     .capacity()
                     .saturating_mul(size_of::<(usize, usize)>()),
             )
-            .saturating_add(crate::memory::strings_bytes(&self.sheets))
+            .saturating_add(crate::cited_sheets::bytes(&self.sheets))
     }
 }
 
@@ -166,13 +167,14 @@ pub(in crate::xls) fn compile(
         return Err(Error::new(
             ErrorKind::LimitExceeded,
             "formula keeps more than the 40 operands xls allows pending at once",
-        ));
+        )
+        .in_formula(None));
     }
     // Spec §9.2 (user decision 10.8c): if the Formula is too large with its
     // spaces, it is written without them.
-    let mut tokens = assemble(&formula.expr, links, budget, true, holder)?;
+    let mut tokens = assemble((text, &formula.expr), links, budget, true, holder)?;
     if tokens.weight > MAX_WEIGHTED_SIZE {
-        tokens = assemble(&formula.expr, links, budget, false, holder)?;
+        tokens = assemble((text, &formula.expr), links, budget, false, holder)?;
     }
     let Tokens {
         rgce,
@@ -185,20 +187,22 @@ pub(in crate::xls) fn compile(
         return Err(Error::new(
             ErrorKind::LimitExceeded,
             format!("formula of {weight} weighted bytes, beyond the 1,800 of xls"),
-        ));
+        )
+        .in_formula(None));
     }
     // Spec §9.2: an `Array` cannot go on in a `Continue`.
     if holder == Holder::Array && ARRAY_HEAD + rgce.len() + extra.len() > MAX_DATA {
         return Err(Error::new(
             ErrorKind::LimitExceeded,
             "the array constants of an array formula do not fit the 8,224 bytes of its record in xls",
-        ));
+        )
+        .in_formula(None));
     }
     Ok(Compiled {
         rgce,
         extra,
         units,
-        sheets: cited_sheets(&formula),
+        sheets: cited_sheets(text, &formula),
         volatile,
     })
 }
@@ -212,15 +216,17 @@ struct Tokens {
     weight: usize,
 }
 
-/// The Ptgs of `expr`, with or without the `PtgAttrSpace` of its whitespace.
+/// The Ptgs of `expr`, parsed from `text`, with or without the
+/// `PtgAttrSpace` of its whitespace.
 fn assemble<'a>(
-    expr: &'a Expr,
+    (text, expr): (&'a str, &'a Expr),
     links: &'a mut Links,
     budget: &'a mut MemoryBudget,
     spaces: bool,
     holder: Holder,
 ) -> Result<Tokens> {
     let mut compiler = Compiler {
+        text,
         holder,
         rgce: Vec::new(),
         extra: Vec::new(),
@@ -264,11 +270,12 @@ fn assemble<'a>(
 }
 
 /// The reference `A1 : B2` with whitespace around the `:`, which Excel takes
-/// as the area `A1:B2`, and the whitespace before and after it (spec §9.2).
+/// as the area `A1:B2`, with its first operand and the whitespace after it
+/// (spec §9.2).
 fn spaced_area<'a>(
     first: &'a Expr,
     rest: &'a [(InfixOp, Expr)],
-) -> Option<(Reference, &'a Space, &'a Space)> {
+) -> Option<(Reference, &'a Operand, &'a Space)> {
     let [(InfixOp::Range, Expr::Operand(last))] = rest else {
         return None;
     };
@@ -290,7 +297,7 @@ fn spaced_area<'a>(
                 sheets: sheets.clone(),
                 area: Area::Cells(*from, *to),
             };
-            Some((area, &first.before, &last.after))
+            Some((area, first, &last.after))
         }
         _ => None,
     }
@@ -301,6 +308,8 @@ fn spaced_area<'a>(
     reason = "independent facts about the place of the operand being compiled"
 )]
 struct Compiler<'a> {
+    /// The text of the Formula, for the position of an error.
+    text: &'a str,
     /// In an `Array` a value in the position of a reference is an array, and
     /// so are the condition of IF and the index of CHOOSE (spec §9.2).
     holder: Holder,
@@ -448,9 +457,10 @@ impl<'a> Compiler<'a> {
         rest: &'a [(InfixOp, Expr)],
         class: Class,
     ) -> Result<()> {
-        if let Some((area, before, after)) = spaced_area(first, rest) {
-            self.space(BEFORE, before);
-            self.reference(&area, class)?;
+        if let Some((area, first, after)) = spaced_area(first, rest) {
+            self.space(BEFORE, &first.before);
+            self.reference(&area, class)
+                .map_err(|error| error.in_formula(Some(first.at.character(self.text))))?;
             self.closing(after);
             return Ok(());
         }
@@ -497,9 +507,16 @@ impl<'a> Compiler<'a> {
         Ok(())
     }
 
-    /// An operand with its whitespace: before its Ptg, or before the `(` of
-    /// a parenthesis and the name of a function, which follow what is inside.
+    /// An operand with its whitespace. An error gets its position, unless
+    /// it has that of an operand inside (spec §8.1).
     fn operand(&mut self, operand: &'a Operand, class: Class) -> Result<()> {
+        self.operand_tokens(operand, class)
+            .map_err(|error| error.in_formula(Some(operand.at.character(self.text))))
+    }
+
+    /// The whitespace goes before the Ptg, or before the `(` of a
+    /// parenthesis and the name of a function, which follow what is inside.
+    fn operand_tokens(&mut self, operand: &'a Operand, class: Class) -> Result<()> {
         match &operand.kind {
             // Spec §9.2: a PtgParen for every parenthesis, as Excel writes.
             OperandKind::Paren(inner) => {
@@ -531,15 +548,15 @@ impl<'a> Compiler<'a> {
             }
             OperandKind::Constant(constant) => self.constant(constant),
             OperandKind::Array(rows) => self.array(rows, class),
-            OperandKind::Name(name) => Err(Error::new(
-                ErrorKind::InvalidValue,
+            OperandKind::Name(name) => Err(Error::invalid_formula(
+                FormulaErrorReason::UnsupportedReference,
                 format!(
                     "a formula in xls cannot use the name {}: the Workbook has no defined names",
                     name.text
                 ),
             )),
-            OperandKind::StructuredReference(_) => Err(Error::new(
-                ErrorKind::InvalidValue,
+            OperandKind::StructuredReference(_) => Err(Error::invalid_formula(
+                FormulaErrorReason::UnsupportedReference,
                 "a formula cannot hold a structured reference: the Workbook has no tables",
             )),
             OperandKind::Reference(reference) => self.reference(reference, class),
@@ -750,8 +767,8 @@ impl<'a> Compiler<'a> {
         }
         // Spec §9.2: the functions of Ftab that ECMA-376-1 defines.
         let Some(function) = function(&call.name) else {
-            return Err(Error::new(
-                ErrorKind::InvalidValue,
+            return Err(Error::invalid_formula(
+                FormulaErrorReason::UnavailableFunction,
                 format!("the function {} is not available in xls", call.name),
             ));
         };
@@ -1655,8 +1672,9 @@ pub(super) mod tests {
     #[test]
     fn cited_sheets_are_returned() {
         let compiled = compile_probe("=data!A1+'Altro foglio'!A1+data:S3!A1").unwrap();
-        assert_eq!(compiled.sheets, ["data", "Altro foglio", "data", "S3"]);
-        assert_eq!(compile_probe("=A1").unwrap().sheets, Vec::<String>::new());
+        let names: Vec<&str> = compiled.sheets.iter().map(|s| s.name.as_str()).collect();
+        assert_eq!(names, ["data", "Altro foglio", "data", "S3"]);
+        assert_eq!(compile_probe("=A1").unwrap().sheets, []);
     }
 
     // [MS-XLS] 2.5.198.66 PtgInt and 2.5.198.79 PtgNum, with the bytes of

@@ -291,14 +291,6 @@ pub(crate) fn recycled<T, U>(buffer: Vec<T>) -> Vec<U> {
     buffer.into_iter().filter_map(|_| None).collect()
 }
 
-/// The heap bytes of `strings`: the capacity of the list and of each String.
-pub(crate) fn strings_bytes(strings: &Vec<String>) -> usize {
-    strings.iter().map(String::capacity).fold(
-        strings.capacity().saturating_mul(size_of::<String>()),
-        usize::saturating_add,
-    )
-}
-
 /// The capacity for `need` elements: `capacity` if it is enough, otherwise
 /// double it, at least `need`.
 pub(crate) fn grown(capacity: usize, need: usize) -> usize {

@@ -18,6 +18,15 @@ trait Workbooks
         return sys_get_temp_dir() . '/cellstream-' . bin2hex(random_bytes(8)) . $suffix;
     }
 
+    /** A path for a file of the test, deleted at the end. */
+    private static function temporary(string $extension): string
+    {
+        $path = self::temporaryPath(".$extension");
+        register_shutdown_function(static fn() => @unlink($path));
+
+        return $path;
+    }
+
     private static function emptyDirectory(): string
     {
         $dir = self::temporaryPath();

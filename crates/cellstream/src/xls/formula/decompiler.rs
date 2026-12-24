@@ -9,8 +9,8 @@ use super::ptg::{SER_BOOL, SER_ERR, SER_NUM, SER_STR};
 use super::ptg::{SPACE_BEFORE as BEFORE, SPACE_CLOSE as CLOSE, SPACE_OPEN as OPEN};
 use crate::ErrorValue;
 use crate::formula::ast::{
-    Area, Argument, Call, CellRef, Column, Constant, Expr, Formula, ImmediateCall, InfixOp, Name,
-    Operand, OperandKind, PrefixOp, Reference, Row, Scope, Sheets,
+    Area, Argument, At, Call, CellRef, Column, Constant, Expr, Formula, ImmediateCall, InfixOp,
+    Name, Operand, OperandKind, PrefixOp, Reference, Row, Scope, Sheets,
 };
 use crate::formula::{
     FunctionPrefix, MAX_FORMULA_UNITS, MAX_NESTING, can_call, canonical_read, is_name,
@@ -977,6 +977,7 @@ fn reference(area: Area) -> Item {
 fn operand(kind: OperandKind) -> Expr {
     Expr::Operand(Operand {
         before: String::new(),
+        at: At::default(),
         kind,
         after: String::new(),
     })

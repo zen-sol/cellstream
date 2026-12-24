@@ -21,7 +21,7 @@ use std::sync::Arc;
 
 use crate::memory::{Charge, MemoryBudget};
 use crate::row::Translate;
-use crate::{CellRange, Error, ErrorKind, Result};
+use crate::{CellRange, Error, ErrorKind, FormulaErrorReason, Result};
 
 /// Compiles `text` for xls with no Sheets known yet, for `crate::fuzz`
 /// (spec §12).
@@ -295,15 +295,12 @@ impl Function {
         } else {
             format!("from {} to {max}", self.min)
         };
-        let kind = if count < usize::from(self.min) {
-            ErrorKind::InvalidValue
+        let message = format!("{} takes {range} arguments in xls, not {count}", self.name);
+        Err(if count < usize::from(self.min) {
+            Error::invalid_formula(FormulaErrorReason::ArgumentCount, message)
         } else {
-            ErrorKind::LimitExceeded
-        };
-        Err(Error::new(
-            kind,
-            format!("{} takes {range} arguments in xls, not {count}", self.name),
-        ))
+            Error::new(ErrorKind::LimitExceeded, message)
+        })
     }
 }
 

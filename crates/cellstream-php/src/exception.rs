@@ -1,9 +1,10 @@
 //! The exceptions of cellstream (§8.5): the marker interface
-//! `CellStream\Exception` and one `final` class for each `ErrorKind`.
+//! `CellStream\Exception`, one class for each `ErrorKind`, and
+//! `InvalidFormula` under `InvalidValue`; all `final` but the latter.
 
 use std::{io, ptr};
 
-use cellstream::{ErrorKind, Location};
+use cellstream::{ErrorKind, FormulaError, Location};
 use ext_php_rs::class::RegisteredClass;
 use ext_php_rs::convert::{FromZval, IntoZval};
 use ext_php_rs::ffi;
@@ -13,7 +14,17 @@ use ext_php_rs::types::{ZendCallable, ZendHashTable, ZendObject, Zval};
 use ext_php_rs::zend::{ClassEntry, ExecuteData, ExecutorGlobals, ce};
 
 use crate::coerce::Coerced;
+use crate::enums::FormulaErrorReason;
 use crate::values::Bytes;
+
+/// Where an error happened, for the getters: all absent in an exception
+/// built by PHP.
+#[derive(Default)]
+struct Place {
+    location: Location,
+    /// Of an `InvalidFormula` only.
+    formula: Option<FormulaError>,
+}
 
 /// The marker interface: where the error happened, with the conventions of
 /// §7.2 (a name with `Index` is 0-based, one without is a 1-based number).
@@ -60,6 +71,11 @@ fn logic_exception() -> &'static ClassEntry {
     spl("LogicException")
 }
 
+/// The parent of `InvalidFormula`, which [`register`] adds before it.
+fn invalid_value_class() -> &'static ClassEntry {
+    InvalidValue::get_metadata().ce()
+}
+
 /// The `?\Throwable $previous` argument of a constructor.
 struct Throwable<'a>(&'a Zval);
 
@@ -101,7 +117,7 @@ pub fn io(error: &io::Error) -> PhpException {
 }
 
 fn io_exception(error: &io::Error) -> PhpResult<Zval> {
-    new(ErrorKind::Io, Location::default(), &error.to_string(), None)
+    new(ErrorKind::Io, Place::default(), &error.to_string(), None)
 }
 
 /// An error that poisons an object outside the Core, such as a failed
@@ -175,7 +191,7 @@ pub fn type_error(message: impl Into<String>) -> PhpException {
 /// The exception of `kind`, without location, of an error the Binding
 /// catches itself.
 fn own(kind: ErrorKind, message: &str) -> PhpException {
-    thrown(new(kind, Location::default(), message, None))
+    thrown(new(kind, Place::default(), message, None))
 }
 
 /// The `InvalidUsage` of a misuse the Binding catches itself, such as a call
@@ -191,7 +207,7 @@ pub fn poisoned(error: &Poison) -> PhpException {
     thrown(error.exception().and_then(|previous| {
         new(
             ErrorKind::Usage,
-            Location::default(),
+            Place::default(),
             "the object is unusable after an earlier error",
             Some(&previous),
         )
@@ -226,7 +242,10 @@ fn exception(error: &cellstream::Error) -> PhpResult<Zval> {
         .transpose()?;
     new(
         error.kind(),
-        error.location().clone(),
+        Place {
+            location: error.location().clone(),
+            formula: error.formula().copied(),
+        },
         &error.to_string(),
         previous.as_ref(),
     )
@@ -234,21 +253,19 @@ fn exception(error: &cellstream::Error) -> PhpResult<Zval> {
 
 /// A thrown exception of the class of `kind`, filled at the running method
 /// of the extension.
-fn new(
-    kind: ErrorKind,
-    location: Location,
-    message: &str,
-    previous: Option<&Zval>,
-) -> PhpResult<Zval> {
+fn new(kind: ErrorKind, place: Place, message: &str, previous: Option<&Zval>) -> PhpResult<Zval> {
     let mut zval = match kind {
-        ErrorKind::Io => IoFailure { location }.into_zval(false),
-        ErrorKind::UnsupportedFormat => UnsupportedFormat { location }.into_zval(false),
-        ErrorKind::Encrypted => EncryptedWorkbook { location }.into_zval(false),
-        ErrorKind::Corrupt => CorruptWorkbook { location }.into_zval(false),
-        ErrorKind::LimitExceeded => LimitExceeded { location }.into_zval(false),
-        ErrorKind::InvalidValue => InvalidValue { location }.into_zval(false),
-        ErrorKind::MemoryBudgetExceeded => MemoryBudgetExceeded { location }.into_zval(false),
-        ErrorKind::Usage => InvalidUsage { location }.into_zval(false),
+        ErrorKind::Io => IoFailure { place }.into_zval(false),
+        ErrorKind::UnsupportedFormat => UnsupportedFormat { place }.into_zval(false),
+        ErrorKind::Encrypted => EncryptedWorkbook { place }.into_zval(false),
+        ErrorKind::Corrupt => CorruptWorkbook { place }.into_zval(false),
+        ErrorKind::LimitExceeded => LimitExceeded { place }.into_zval(false),
+        ErrorKind::InvalidValue if place.formula.is_some() => {
+            InvalidFormula { place }.into_zval(false)
+        }
+        ErrorKind::InvalidValue => InvalidValue { place }.into_zval(false),
+        ErrorKind::MemoryBudgetExceeded => MemoryBudgetExceeded { place }.into_zval(false),
+        ErrorKind::Usage => InvalidUsage { place }.into_zval(false),
         // A panic is a PHP `\Error` (§7.3), until the Binding learns it.
         _ => unreachable!("the Core has an ErrorKind without an exception class"),
     }?;
@@ -336,20 +353,26 @@ pub fn int(n: impl TryInto<i64>) -> i64 {
     n.try_into().unwrap_or(i64::MAX)
 }
 
-/// Declares the exception class `$class`, named `$name` in PHP, under the SPL
-/// class that `$parent` returns.
+/// Declares the exception class `$class`, named `$name` in PHP, under the
+/// class that `$parent` returns: `final` unless other `$flags` follow, with
+/// the methods `$method` besides those of the interface.
 macro_rules! exception {
-    ($class:ident, $name:tt, $parent:ident, $stub:tt) => {
+    ($class:ident, $name:tt, $parent:ident, $stub:tt $(, { $($method:tt)* })?) => {
+        exception!($class, $name, $parent, $stub, ClassFlags::Final $(, { $($method)* })?);
+    };
+    ($class:ident, $name:tt, $parent:ident, $stub:tt, $flags:expr $(, { $($method:tt)* })?) => {
         #[php_class]
         #[php(name = $name)]
         #[php(extends(ce = $parent, stub = $stub))]
-        #[php(flags = ClassFlags::Final)]
+        #[php(flags = $flags)]
         struct $class {
-            location: Location,
+            place: Place,
         }
 
         #[php_impl]
         impl $class {
+            $($($method)*)?
+
             #[php(defaults(message = "\"\"", code = 0))]
             fn __construct(
                 message: Coerced<Bytes>,
@@ -359,7 +382,7 @@ macro_rules! exception {
                 let Coerced(Bytes(message)) = message;
                 construct(&message, code.0, previous.map(|Throwable(zval)| zval))?;
                 Ok(Self {
-                    location: Location::default(),
+                    place: Place::default(),
                 })
             }
         }
@@ -367,39 +390,39 @@ macro_rules! exception {
         #[php_impl_interface]
         impl Exception for $class {
             fn get_sheet(&self) -> Option<String> {
-                self.location.sheet().map(str::to_owned)
+                self.place.location.sheet().map(str::to_owned)
             }
 
             fn get_row(&self) -> Option<i64> {
-                self.location.row().map(|row| i64::from(row) + 1)
+                self.place.location.row().map(|row| i64::from(row) + 1)
             }
 
             fn get_row_index(&self) -> Option<i64> {
-                self.location.row().map(i64::from)
+                self.place.location.row().map(i64::from)
             }
 
             fn get_column(&self) -> Option<i64> {
-                self.location.column().map(|column| i64::from(column) + 1)
+                self.place.location.column().map(|column| i64::from(column) + 1)
             }
 
             fn get_column_index(&self) -> Option<i64> {
-                self.location.column().map(i64::from)
+                self.place.location.column().map(i64::from)
             }
 
             fn get_part(&self) -> Option<String> {
-                self.location.part().map(str::to_owned)
+                self.place.location.part().map(str::to_owned)
             }
 
             fn get_offset(&self) -> Option<i64> {
-                self.location.offset().map(int)
+                self.place.location.offset().map(int)
             }
 
             fn get_csv_line(&self) -> Option<i64> {
-                self.location.line().map(|line| int(line).saturating_add(1))
+                self.place.location.line().map(|line| int(line).saturating_add(1))
             }
 
             fn get_csv_line_index(&self) -> Option<i64> {
-                self.location.line().map(int)
+                self.place.location.line().map(int)
             }
         }
     };
@@ -439,7 +462,27 @@ exception!(
     InvalidValue,
     "CellStream\\InvalidValue",
     domain_exception,
-    "\\DomainException"
+    "\\DomainException",
+    ClassFlags::empty()
+);
+exception!(
+    InvalidFormula,
+    "CellStream\\InvalidFormula",
+    invalid_value_class,
+    "\\CellStream\\InvalidValue",
+    {
+        fn get_reason(&self) -> Option<FormulaErrorReason> {
+            self.place.formula.map(|formula| formula.reason().into())
+        }
+
+        fn get_position(&self) -> Option<i64> {
+            self.get_position_index().map(|position| position + 1)
+        }
+
+        fn get_position_index(&self) -> Option<i64> {
+            self.place.formula?.position().map(i64::from)
+        }
+    }
 );
 exception!(
     MemoryBudgetExceeded,
@@ -464,6 +507,7 @@ pub fn register(module: ModuleBuilder) -> ModuleBuilder {
         .class::<CorruptWorkbook>()
         .class::<LimitExceeded>()
         .class::<InvalidValue>()
+        .class::<InvalidFormula>()
         .class::<MemoryBudgetExceeded>()
         .class::<InvalidUsage>()
 }

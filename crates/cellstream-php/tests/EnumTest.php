@@ -7,6 +7,7 @@ namespace CellStream\Tests;
 use CellStream\ArrayKind;
 use CellStream\BorderStyle;
 use CellStream\Format;
+use CellStream\FormulaErrorReason;
 use CellStream\HAlign;
 use CellStream\SheetKind;
 use CellStream\SheetVisibility;
@@ -32,6 +33,9 @@ final class EnumTest extends TestCase
         yield 'SheetVisibility' => [SheetVisibility::class, ['Visible', 'Hidden', 'VeryHidden']];
         yield 'SheetKind' => [SheetKind::class, ['Worksheet', 'Chartsheet', 'DialogSheet', 'MacroSheet', 'VbModule']];
         yield 'ArrayKind' => [ArrayKind::class, ['Dynamic', 'Classic']];
+        yield 'FormulaErrorReason' => [FormulaErrorReason::class, [
+            'Syntax', 'UnavailableFunction', 'ArgumentCount', 'UnsupportedReference', 'MissingSheet', 'Unsupported',
+        ]];
         yield 'StyleFidelity' => [StyleFidelity::class, ['Approximate', 'Strict']];
         yield 'Underline' => [Underline::class, ['Single', 'Double', 'SingleAccounting', 'DoubleAccounting']];
         yield 'BorderStyle' => [BorderStyle::class, [

@@ -618,9 +618,10 @@ impl<W: Write> Writer<W> {
             {
                 self.cells_charge
                     .add(&mut self.budget, cell.bytes())
-                    .map_err(|e| e.with_location(at))?;
+                    .map_err(|e| e.with_location(at.clone()))?;
                 self.prepared_charge
-                    .push(&mut prepared, (column, name, cell), &mut self.budget)?;
+                    .push(&mut prepared, (column, name, cell), &mut self.budget)
+                    .map_err(|e| e.with_location(at))?;
             }
         }
         // Spec §5.2: the Sheets the Formulas cite, checked at `finish`.
@@ -1491,7 +1492,8 @@ mod tests {
         writer.cell_styles.capacity() * size_of::<CellStyle>()
             + cells
             + writer.data_styles.capacity()
-            + crate::memory::strings_bytes(&writer.fonts)
+            + writer.fonts.capacity() * size_of::<String>()
+            + writer.fonts.iter().map(String::capacity).sum::<usize>()
     }
 
     // Spec §10: the tables of the Styles count their allocated capacity
