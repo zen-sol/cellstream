@@ -4,7 +4,8 @@ name: Rerun
 # never a job that is really red (§13, #757 24.21), and opens an issue for a run
 # that stays red: the emails of Actions cannot tell the two apart, so the
 # maintainer keeps them off. A job can run again only when its whole run has
-# ended. The CI of a PR is left out: scripts/merge waits for it.
+# ended. The CI of a PR is left out: scripts/merge waits for it. A later green
+# run of the same workflow closes the issue.
 on:
   workflow_run:
     workflows: [CI, Nightly, Tag, Published, Release]
@@ -61,3 +62,23 @@ jobs:
           else
             gh issue create --title "$title" --assignee ElLelero --body-file body.md
           fi
+
+  close:
+    runs-on: ubuntu-24.04
+    # The nightly and the CI only on main: a trial on a branch says nothing.
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      (github.event.workflow_run.head_branch == 'main' ||
+      contains(fromJSON('["Tag", "Published"]'), github.event.workflow_run.name)) &&
+      (github.event.workflow_run.name != 'CI' || github.event.workflow_run.event == 'push')
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TITLE: "Run rossa: ${{ github.event.workflow_run.name }}"
+      URL: ${{ github.event.workflow_run.html_url }}
+    steps:
+      - run: |
+          gh issue list --state open --author app/github-actions --limit 100 --json number,title             --jq '.[] | select(.title == env.TITLE).number' |
+            while read -r issue; do
+              gh issue close "$issue" --comment "Di nuovo verde: $URL"
+            done
