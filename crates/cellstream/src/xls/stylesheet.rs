@@ -341,7 +341,10 @@ impl StyleRecords {
         style.font.italic = Some(font.italic);
         style.font.underline = font.underline;
         style.font.strikethrough = Some(font.strikethrough);
-        style.font.color = colored(exact.font, self.color(font.icv));
+        // Spec §9.2: with `ifnt` 0, the Font of Normal, Excel ignores the
+        // font colour of XFExt.
+        let exact_font = exact.font.filter(|_| u16_at(xf, 0) != 0);
+        style.font.color = colored(exact_font, self.color(font.icv));
         // [MS-XLS] 2.4.353: fLocked, fHidden.
         style.locked = Some(xf[4] & LOCKED != 0);
         style.hidden = Some(xf[4] & HIDDEN != 0);

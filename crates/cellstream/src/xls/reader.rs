@@ -993,6 +993,8 @@ mod tests {
     /// left border in 0x0A (red).
     fn coloured_xf() -> [u8; 20] {
         xf(|xf| {
+            // Not the Font of Normal, whose colour XFExt cannot change.
+            xf[0] = 1;
             set_bits(xf, 10, 0, 1);
             set_bits(xf, 10, 16, 0x0A);
             set_bits(xf, 14, 26, 1);
@@ -1083,6 +1085,16 @@ mod tests {
         assert_eq!(colours_of(&globals), [EXACT, white, EXACT]);
         let reader = Reader::open(workbook(&globals), ReadOptions::default()).unwrap();
         assert_eq!(style_of(&reader, 16).borders.top, None);
+        // With the first Font, that of Normal, the font colour of the XFExt
+        // does not count, as in Excel.
+        let mut normal = default_fonts();
+        normal.extend(default_xfs());
+        let mut xf = coloured_xf();
+        xf[0] = 0;
+        normal.push((kind::XF, xf.to_vec()));
+        normal.push(xf_crc(&normal));
+        normal.push(xf_ext(16, &[(0x04, rgb()), (0x0D, rgb())]));
+        assert_eq!(colours_of(&normal), [EXACT, RED, None]);
         for (value, expected) in [
             (full_color(0, 0, 0), None),
             (full_color(4, 0, 0), None),
