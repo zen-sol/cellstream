@@ -1,6 +1,7 @@
 //! The rows of one Sheet of an ods, read from `content.xml` (ODF 1.4 Part 3
 //! §9.1; spec §9.0, §9.3).
 
+use std::borrow::Cow;
 use std::io::{BufReader, Read, Seek};
 
 use super::columns::{ColumnStyles, Width};
@@ -12,7 +13,7 @@ use crate::memory::{Charge, MemoryBudget};
 use crate::reader::WidthRange;
 use crate::row::{FormulaSource, RowBuffer};
 use crate::serial::{DateKind, DateSystem, serial_value};
-use crate::xml_reader::{Element, XmlEvent, XmlReader, xsd_boolean};
+use crate::xml_reader::{Attribute, Element, XmlEvent, XmlReader, xsd_boolean};
 use crate::zip_source::{ZipEntry, ZipSource};
 use crate::{
     ArrayKind, CellRange, ColumnWidths, DateTime, Duration, Location, Result, Style, StyleId, Value,
@@ -394,7 +395,9 @@ impl<R: Read + Seek> SheetReader<R> {
                         return Ok(());
                     }
                     if element.is(TABLE_NS, "table-column") {
-                        let repeat = repeated(&element, "number-columns-repeated", at.clone())?;
+                        let name = "number-columns-repeated";
+                        let repeat = element.attribute(Some(TABLE_NS), name)?;
+                        let repeat = repeated(repeat, name, at.clone())?;
                         let style = default_style(&element, styles)?;
                         let width = column_width(&element, columns, at)?;
                         self.add_width(width, repeat, budget)?;
@@ -1213,15 +1216,15 @@ fn place(sheet: &str, row: u64, column: Option<u64>) -> Location {
     }
 }
 
-/// The repetition `name` of `element` (ODF 1.4 Part 3 §19.679, §19.681), 1
-/// without it.
+/// The repetition `text` of the attribute `name` (ODF 1.4 Part 3 §19.679,
+/// §19.681), 1 without it.
 ///
 /// # Errors
 ///
 /// [`ErrorKind::Corrupt`] at `at` if it is not a positive integer (§18.2;
 /// spec §9.0, user decision in 6.12).
-fn repeated(element: &Element<'_>, name: &str, at: Location) -> Result<u64> {
-    let Some(text) = element.attribute(Some(TABLE_NS), name)? else {
+fn repeated(text: Option<Cow<'_, str>>, name: &str, at: Location) -> Result<u64> {
+    let Some(text) = text else {
         return Ok(1);
     };
     text.trim()
@@ -1238,23 +1241,14 @@ fn repeated(element: &Element<'_>, name: &str, at: Location) -> Result<u64> {
 /// [`ErrorKind::Corrupt`] for attributes that are not well formed or a
 /// repetition that is not a positive integer.
 fn row_start(element: &Element<'_>, styles: &CellStyles, at: Location) -> Result<RowStart> {
-    let style = default_style(element, styles)?;
-    let repeat = repeated(element, "number-rows-repeated", at)?;
+    let [style, repeat] = element.attributes([
+        (Some(TABLE_NS), "default-cell-style-name"),
+        (Some(TABLE_NS), "number-rows-repeated"),
+    ])?;
+    let style = element.value(style.as_ref())?.map(|name| styles.id(&name));
+    let repeat = element.value(repeat.as_ref())?;
+    let repeat = repeated(repeat, "number-rows-repeated", at)?;
     Ok(RowStart { style, repeat })
-}
-
-/// The columns and rows that the `table:table-cell` `element` spans, at
-/// `at` (ODF 1.4 Part 3 §19.680, §19.682), or `None` for one Cell (spec
-/// §9.3, Q10).
-///
-/// # Errors
-///
-/// [`ErrorKind::Corrupt`] for attributes that are not well formed or a
-/// span that is not a positive integer, like a repetition (spec §9.3).
-fn cell_span(element: &Element<'_>, at: Location) -> Result<Option<(u64, u64)>> {
-    let columns = repeated(element, "number-columns-spanned", at.clone())?;
-    let rows = repeated(element, "number-rows-spanned", at)?;
-    Ok((columns > 1 || rows > 1).then_some((columns, rows)))
 }
 
 /// The width in pixels of the `table:table-column` `element` (spec §9.3,
@@ -1319,30 +1313,61 @@ fn open_cell(
             .map_err(|error| error.with_location(place.clone()))?;
         Ok(text.to_owned())
     };
-    let mut owned = |name: &str, namespace: &str| -> Result<Option<String>> {
+    let [
+        repeat,
+        columns,
+        rows,
+        style,
+        kind,
+        value,
+        boolean,
+        string,
+        date,
+        time,
+        formula,
+        calc_kind,
+    ] = element.attributes([
+        (Some(TABLE_NS), "number-columns-repeated"),
+        (Some(TABLE_NS), "number-columns-spanned"),
+        (Some(TABLE_NS), "number-rows-spanned"),
+        (Some(TABLE_NS), "style-name"),
+        (Some(OFFICE_NS), "value-type"),
+        (Some(OFFICE_NS), "value"),
+        (Some(OFFICE_NS), "boolean-value"),
+        (Some(OFFICE_NS), "string-value"),
+        (Some(OFFICE_NS), "date-value"),
+        (Some(OFFICE_NS), "time-value"),
+        (Some(TABLE_NS), "formula"),
+        (Some(CALCEXT_NS), "value-type"),
+    ])?;
+    let mut owned = |attribute: Option<Attribute<'_>>| -> Result<Option<String>> {
         element
-            .attribute(Some(namespace), name)?
+            .value(attribute.as_ref())?
             .map(|text| copy(&text))
             .transpose()
     };
-    let repeat = repeated(element, "number-columns-repeated", at.clone())?;
-    // Spec §9.3 (Q10): a covered Cell spans nothing.
+    let repeat = element.value(repeat.as_ref())?;
+    let repeat = repeated(repeat, "number-columns-repeated", at.clone())?;
+    // The columns and rows spanned (ODF 1.4 Part 3 §19.680, §19.682), none
+    // for one Cell. Spec §9.3 (Q10): a covered Cell spans nothing.
     let span = if element.is(TABLE_NS, "table-cell") {
-        cell_span(element, at)?
+        let columns = element.value(columns.as_ref())?;
+        let columns = repeated(columns, "number-columns-spanned", at.clone())?;
+        let rows = element.value(rows.as_ref())?;
+        let rows = repeated(rows, "number-rows-spanned", at)?;
+        (columns > 1 || rows > 1).then_some((columns, rows))
     } else {
         None
     };
     // §19.730 table:style-name.
-    let style = element
-        .attribute(Some(TABLE_NS), "style-name")?
-        .map(|name| styles.id(&name));
-    let kind = owned("value-type", OFFICE_NS)?;
-    let value = owned("value", OFFICE_NS)?;
-    let boolean = owned("boolean-value", OFFICE_NS)?;
-    let string = owned("string-value", OFFICE_NS)?;
-    let date = owned("date-value", OFFICE_NS)?;
-    let time = owned("time-value", OFFICE_NS)?;
-    let formula = match element.attribute(Some(TABLE_NS), "formula")? {
+    let style = element.value(style.as_ref())?.map(|name| styles.id(&name));
+    let kind = owned(kind)?;
+    let value = owned(value)?;
+    let boolean = owned(boolean)?;
+    let string = owned(string)?;
+    let date = owned(date)?;
+    let time = owned(time)?;
+    let formula = match element.value(formula.as_ref())? {
         Some(formula) => Some(match open_formula(element, &formula) {
             Some(text) => CellFormula::Open(copy(text)?),
             None => CellFormula::Other,
@@ -1368,7 +1393,7 @@ fn open_cell(
         // The calcext:value-type of LibreOffice, outside ODF (spec §9.3,
         // Q8).
         calc_error: element
-            .attribute(Some(CALCEXT_NS), "value-type")?
+            .value(calc_kind.as_ref())?
             .is_some_and(|kind| kind == "error"),
         style,
         formula,

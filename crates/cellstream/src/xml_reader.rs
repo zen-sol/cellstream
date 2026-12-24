@@ -11,7 +11,7 @@ use std::io::{self, BufRead, Read};
 
 use quick_xml::NsReader;
 use quick_xml::encoding::DecodingReader;
-use quick_xml::events::attributes::Attribute;
+pub(crate) use quick_xml::events::attributes::Attribute;
 use quick_xml::events::{BytesRef, BytesStart, Event};
 use quick_xml::name::{NamespaceResolver, PrefixDeclaration, QName, ResolveResult};
 
@@ -238,6 +238,10 @@ fn settle(charge: &mut Charge, budget: &mut MemoryBudget, bytes: usize, part: &s
 /// prefix and URI, plus 32 for the entry of each binding. The same walk as
 /// `NamespaceResolver::push`, which keeps repeated declarations too.
 fn declarations(start: &BytesStart<'_>) -> usize {
+    // Almost no element has one, and the walk costs every Cell.
+    if !start.contains("xmlns") {
+        return 0;
+    }
     start
         .attributes()
         .with_checks(false)
@@ -314,16 +318,61 @@ impl Element<'_> {
         namespace: Option<&str>,
         local: &str,
     ) -> Result<Option<Cow<'_, str>>> {
+        let [found] = self.attributes([(namespace, local)])?;
+        self.value(found.as_ref())
+    }
+
+    /// The attributes `wanted`, each a namespace and a local name, in one
+    /// walk that stops at the last one found: for an element that repeats
+    /// for every Cell, where one [`Element::attribute`] each costs a walk
+    /// each. [`Element::value`] gives their values.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Corrupt`] as [`Element::attribute`].
+    pub(crate) fn attributes<const N: usize>(
+        &self,
+        wanted: [(Option<&str>, &str); N],
+    ) -> Result<[Option<Attribute<'_>>; N]> {
+        let mut found = [const { None }; N];
+        let mut missing = N;
         for attribute in self.start.attributes() {
             let attribute = attribute.map_err(|error| self.corrupt(&error))?;
-            if self.attribute_is(&attribute, namespace, local)? {
-                let value = attribute
-                    .normalized_value(quick_xml::XmlVersion::Implicit1_0)
-                    .map_err(|error| self.corrupt(&error))?;
-                return Ok(Some(value));
+            let (resolved, name) = self.resolver.resolve_attribute(attribute.key);
+            if let ResolveResult::Unknown(prefix) = resolved {
+                return Err(self.corrupt(&format!("the prefix {prefix:?} is not declared")));
+            }
+            let slot = wanted
+                .iter()
+                .zip(&mut found)
+                .find(|((namespace, local), _)| {
+                    name.as_ref() == *local && in_namespace(&resolved, *namespace)
+                });
+            if let Some((_, slot @ None)) = slot {
+                *slot = Some(attribute);
+                missing -= 1;
+                if missing == 0 {
+                    break;
+                }
             }
         }
-        Ok(None)
+        Ok(found)
+    }
+
+    /// The value of `attribute`, one of [`Element::attributes`], normalized
+    /// as XML 1.0 §3.3.3 says.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Corrupt`] for a reference that is not well formed.
+    pub(crate) fn value<'v>(
+        &self,
+        attribute: Option<&Attribute<'v>>,
+    ) -> Result<Option<Cow<'v, str>>> {
+        attribute
+            .map(|attribute| attribute.normalized_value(quick_xml::XmlVersion::Implicit1_0))
+            .transpose()
+            .map_err(|error| self.corrupt(&error))
     }
 
     /// Whether the prefix of `name`, a qualified name in the value of an
@@ -337,20 +386,6 @@ impl Element<'_> {
                 &self.resolver.resolve_prefix(prefix, false),
                 Some(namespace),
             )
-    }
-
-    fn attribute_is(
-        &self,
-        attribute: &Attribute<'_>,
-        namespace: Option<&str>,
-        local: &str,
-    ) -> Result<bool> {
-        match self.resolver.resolve_attribute(attribute.key) {
-            (ResolveResult::Unknown(prefix), _) => {
-                Err(self.corrupt(&format!("the prefix {prefix:?} is not declared")))
-            }
-            (resolved, name) => Ok(name.as_ref() == local && in_namespace(&resolved, namespace)),
-        }
     }
 
     fn corrupt(&self, error: &dyn std::fmt::Display) -> Error {
@@ -673,6 +708,44 @@ mod tests {
         let error = a.attribute(None, "c").unwrap_err();
         assert_eq!(error.kind(), ErrorKind::Corrupt);
         assert_eq!(error.location().part(), Some("xl/workbook.xml"));
+    }
+
+    // Several attributes in one walk give what `attribute` gives for each
+    // (#827 11.5a).
+    #[test]
+    fn attributes_asked_together_read_as_one_at_a_time() {
+        let read = |xml: &str| -> Result<Vec<Option<String>>> {
+            let mut budget = crate::memory::budget();
+            let mut reader = XmlReader::new(xml.as_bytes(), "xl/workbook.xml");
+            let XmlEvent::Start(element) = reader.next(&mut budget)? else {
+                panic!("no start");
+            };
+            element
+                .attributes([(None, "id"), (Some(MAIN), "id"), (None, "state")])?
+                .into_iter()
+                .map(|found| Ok(element.value(found.as_ref())?.map(Cow::into_owned)))
+                .collect()
+        };
+        let some = |text: &str| Some(text.to_owned());
+        // In the order asked; of two prefixes of one namespace, the first.
+        let xml = format!(
+            r#"<a xmlns:m="{MAIN}" xmlns:n="{MAIN}" n:id="1 &amp; 2" m:id="3" m:state="x" id="4"/>"#
+        );
+        assert_eq!(read(&xml).unwrap(), [some("4"), some("1 & 2"), None]);
+        assert_eq!(read("<a/>").unwrap(), [None, None, None]);
+
+        // What is not well formed is Corrupt up to the last one found.
+        let all = format!(r#"xmlns:m="{MAIN}" id="1" m:id="2" state="3""#);
+        for broken in ["x:b=\"1\"", "c=\"1\" c=\"2\"", "c=1"] {
+            let error = read(&format!("<a {broken} {all}/>")).unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::Corrupt, "{broken}");
+            assert_eq!(error.location().part(), Some("xl/workbook.xml"));
+            assert_eq!(
+                read(&format!("<a {all} {broken}/>")).unwrap(),
+                [some("1"), some("2"), some("3")],
+                "{broken}"
+            );
+        }
     }
 
     // XML 1.0 §2.11, §3.3.3, §4.6: line ends become `\n`, attribute values
