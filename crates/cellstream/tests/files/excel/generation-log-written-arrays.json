@@ -1,0 +1,68 @@
+﻿{
+    "generatedAt":  "2026-12-24T00:40:58Z",
+    "excelVersion":  "16.0",
+    "excelBuild":  20625,
+    "uiLanguage":  1040,
+    "decimalSep":  ",",
+    "listSep":  ";",
+    "standardFont":  "Aptos Narrow 11",
+    "dpi":  96,
+    "columnWidths":  [
+
+                     ],
+    "notes":  [
+
+              ],
+    "writtenArrays":  {
+                          "xlsx":  {
+                                       "repairLogs":  [
+
+                                                      ],
+                                       "arrays":  {
+                                                      "C1":  "Formula2 \u0027=SUM(A1:A3*A1:A3)\u0027, array C1, texts 14,,",
+                                                      "E1":  "Formula2 \u0027=A1:A3*2\u0027, array E1:E3, texts 6,2,4",
+                                                      "G1":  "Formula2 \u0027=A1:A3*3\u0027, spill G1:G3, texts 9,3,6",
+                                                      "I1":  "Formula2 \u0027=TRANSPOSE(A1:A3)\u0027, array I1:K1, texts 3,,",
+                                                      "M1":  "Formula2 \u0027=A1:A3*2\u0027, spill M1:M3, texts 6,2,4"
+                                                  }
+                                   },
+                          "xls":  {
+                                      "repairLogs":  [
+
+                                                     ],
+                                      "arrays":  {
+                                                     "C1":  "Formula2 \u0027=SUM(A1:A3*A1:A3)\u0027, array C1, texts 14,,",
+                                                     "E1":  "Formula2 \u0027=A1:A3*2\u0027, array E1:E3, texts 6,2,4",
+                                                     "G1":  "Formula2 \u0027=A1:A3*3\u0027, array G1:G3, texts 9,3,6",
+                                                     "I1":  "Formula2 \u0027=TRANSPOSE(A1:A3)\u0027, array I1:K1, texts 3,,",
+                                                     "M1":  "Formula2 \u0027=A1:A3*2\u0027, array M1, texts 6,,"
+                                                 }
+                                  },
+                          "ods":  {
+                                      "repairLogs":  [
+
+                                                     ],
+                                      "arrays":  {
+                                                     "C1":  "Formula2 \u0027=SUM(A1:A3*A1:A3)\u0027, array C1, texts 14,,",
+                                                     "E1":  "Formula2 \u0027=A1:A3*2\u0027, array E1:E3, texts 6,2,4",
+                                                     "G1":  "Formula2 \u0027=A1:A3*3\u0027, array G1:G3, texts 9,3,6",
+                                                     "I1":  "Formula2 \u0027=TRANSPOSE(A1:A3)\u0027, array I1:K1, texts 3,,",
+                                                     "M1":  "Formula2 \u0027=A1:A3*2\u0027, array M1, texts 6,,"
+                                                 }
+                                  },
+                          "merged":  {
+                                         "repairLogs":  [
+
+                                                        ],
+                                         "arrays":  {
+                                                        "D1":  "Formula2 \u0027\u0027, single, texts ,,",
+                                                        "E1":  "Formula2 \u0027=A1:A3*2\u0027, array D1:E4, texts 6,2,4",
+                                                        "G1":  "Formula2 \u0027=SUM(A1:A3)\u0027, array G1:G2, texts 6,,",
+                                                        "I1":  "Formula2 \u0027=A1:A3*2\u0027, single, texts ########,,"
+                                                    }
+                                     }
+                      },
+    "failed":  [
+
+               ]
+}

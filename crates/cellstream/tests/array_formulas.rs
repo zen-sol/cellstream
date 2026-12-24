@@ -197,6 +197,102 @@ fn a_written_array_formula_is_read_back() {
     }
 }
 
+// Spec §5.2 (10.9): the shapes of `<f>` of `array-kinds-written.xlsx`, which
+// Excel opens (README of the fixtures): without `t="array"` no kind.
+#[test]
+fn each_shape_of_an_xlsx_array_formula_is_read() {
+    use ArrayKind::{Classic, Dynamic};
+    assert_eq!(
+        arrays_of("array-kinds-written.xlsx"),
+        [
+            (0, 4, Dynamic, range("E1")),
+            (0, 6, Dynamic, range("G1:G3")),
+            (0, 8, Classic, range("I1:I3")),
+            (0, 10, Classic, range("K1")),
+        ]
+    );
+}
+
+/// The Values of rows 1 to 3 of the columns `columns` of the first Sheet of
+/// the fixture `name`.
+fn values_of(name: &str, columns: &[u16]) -> Vec<Vec<String>> {
+    let path = format!("{}/tests/files/excel/{name}", env!("CARGO_MANIFEST_DIR"));
+    let file = std::fs::File::open(path).unwrap();
+    let mut reader = Reader::open(file, ReadOptions::default()).unwrap();
+    reader.select_sheet(0).unwrap();
+    let mut found = vec![vec![String::new(); 3]; columns.len()];
+    while let Some(row) = reader.next_row().unwrap() {
+        for (column, cell) in row.cells() {
+            if let Some(at) = columns.iter().position(|&c| c == column) {
+                found[at][row.index() as usize] = format!("{:?}", cell.value());
+            }
+        }
+    }
+    found
+}
+
+// Spec §5.2 (10.9): the array Formulas that cellstream writes, each Cached
+// Result 99 (example `written_arrays`), after Excel recalculates and saves
+// them again. A dynamic array without a range spills in xlsx and stays in its
+// Cell in xls and ods.
+#[test]
+fn excel_recalculates_the_written_array_formulas() {
+    use ArrayKind::{Classic, Dynamic};
+    for (name, dynamic, last) in [
+        ("written-arrays-resaved.xlsx", Dynamic, "M1:M3"),
+        ("written-arrays-resaved.xls", Classic, "M1"),
+        ("written-arrays-resaved.ods", Classic, "M1"),
+    ] {
+        assert_eq!(
+            arrays_of(name),
+            [
+                (0, 2, Classic, range("C1")),
+                (0, 4, Classic, range("E1:E3")),
+                (0, 6, dynamic, range("G1:G3")),
+                (0, 8, Classic, range("I1:K1")),
+                (0, 12, dynamic, range(last)),
+            ],
+            "{name}"
+        );
+        let numbers = |values: [u8; 3]| values.map(|n| format!("Number({n}.0)")).to_vec();
+        assert_eq!(
+            values_of(name, &[4, 6]),
+            [numbers([6, 2, 4]), numbers([9, 3, 6])],
+            "{name}"
+        );
+        let row_1: Vec<String> = values_of(name, &[2, 8, 9, 10, 12])
+            .into_iter()
+            .map(|column| column[0].clone())
+            .collect();
+        assert_eq!(
+            row_1,
+            [14, 3, 1, 2, 6].map(|n| format!("Number({n}.0)")),
+            "{name}"
+        );
+    }
+}
+
+// Spec §5.2 (10.9): a merged range over an array, which the Writers refuse
+// (the script writes these). Excel shows the classic arrays widened to the
+// merged range (`generation-log-written-arrays.json`) but saves the ranges it
+// read; the dynamic one does not spill and is saved as `#SPILL!`.
+#[test]
+fn a_merged_range_over_an_array_keeps_the_ranges_excel_read() {
+    use ArrayKind::{Classic, Dynamic};
+    assert_eq!(
+        arrays_of("merged-arrays-resaved.xlsx"),
+        [
+            (0, 4, Classic, range("E1:E3")),
+            (0, 6, Classic, range("G1")),
+            (0, 8, Dynamic, range("I1")),
+        ]
+    );
+    assert_eq!(
+        values_of("merged-arrays-resaved.xlsx", &[8])[0][0],
+        "Error(Spill)"
+    );
+}
+
 /// A Writer whose Sheet has the classic array `=SUM(A1:A3)` in B2:C3, its
 /// first row (row 1) written.
 fn writer_with_an_array(format: Format) -> Writer<Vec<u8>> {

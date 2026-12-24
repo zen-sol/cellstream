@@ -60,6 +60,17 @@ expression: "differences(&facts(&ods), &facts(&dir.join(\"written.xlsx\")))"
 3!B15 DateTime(DateTime { date: Date { year: 2024, month: 2, day: 29 }, hour: 13, minute: 5, second: 9, microsecond: 0 }) → DateTime(DateTime { date: Date { year: 2024, month: 2, day: 29 }, hour: 13, minute: 5, second: 9, microsecond: 4 })
 3!B18 Number(45351.54524305555) → Duration(Duration { micros: 3918373509000004 })
 3!B22 Bool(true) → Number(1.0)
+5!C1 Number(99.0) → Number(14.0)
+5!E1 Number(99.0) → Number(6.0)
+5!G1 Number(99.0) → Number(9.0)
+5!I1 Number(99.0) → Number(3.0)
+5!J1 Number(99.0) → Number(1.0)
+5!K1 Number(99.0) → Number(2.0)
+5!M1 Number(99.0) → Number(6.0)
+5!E2 Number(99.0) → Number(2.0)
+5!G2 Number(99.0) → Number(3.0)
+5!E3 Number(99.0) → Number(4.0)
+5!G3 Number(99.0) → Number(6.0)
 [width]
 4!A 145 → 137
 4!D 355 → 336
