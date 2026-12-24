@@ -11,9 +11,9 @@
 #
 #   scripts/check                  every check, in the order of the CI
 #   scripts/check core|php         the half of one Linux job of ci.yml: php
-#                                  is the Binding, bench/, the benches of
-#                                  the Core and the fuzz targets, so that
-#                                  the two last alike; core the rest
+#                                  is the Binding, bench/ and the fuzz
+#                                  targets, so that the two last alike;
+#                                  core the rest
 #   scripts/check test [ARGS...]   fmt and clippy as in the CI, the
 #                                  generated files and the copied
 #                                  constants, then only `cargo test -q
@@ -146,6 +146,8 @@ core_checks() {
   step clippy cargo clippy -q "${rust[@]}" --all-targets --locked -- -D warnings
   step test-build cargo test -q "${rust[@]}" --locked --no-run
   step test cargo test -q "${rust[@]}" --locked
+  # Each bench of §11 once in release: it writes and reads back every dataset.
+  step bench-core cargo bench -q -p cellstream --bench core --locked -- --test
   step doc env RUSTDOCFLAGS="-D warnings" cargo doc -q "${rust[@]}" --no-deps
   step hooks bash .claude/hooks/rs-edits-via-edit.test.sh
   step hooks-bench bash .claude/hooks/bench-vendor.test.sh
@@ -168,8 +170,6 @@ core_checks() {
 }
 
 php_checks() {
-  # Each bench of §11 once in release: it writes and reads back every dataset.
-  step bench-core cargo bench -q -p cellstream --bench core --locked -- --test
   # The fuzz targets build against the Core (spec §12).
   if changed crates/cellstream/ Cargo.toml Cargo.lock fuzz/ scripts/fuzz scripts/wsl.sh; then
     step fuzz scripts/fuzz build
