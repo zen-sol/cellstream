@@ -2822,6 +2822,63 @@ function Build-ImmediateCalls {
     $log['immediateCalls'] = $result
 }
 
+# --- xf-ext (#792 10.9 R17) ------------------------------------------------
+# The rules of XFCRC, XFExt and an empty Theme (spec §9.2). Excel saves a
+# workbook of exact colours, scripts/xf_ext_probes.py changes its records, one
+# xls per rule of the workbook and `cells` for those of a Cell, and Excel opens
+# each and saves it as xlsx: the colours it shows.
+function Build-XfExt {
+    $dir = Join-Path $Out 'xf-ext'
+    if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
+    [void](New-Item -ItemType Directory -Path $dir)
+    $temp = Join-Path $env:TEMP 'cellstream-xf-ext'
+    if (Test-Path $temp) { Remove-Item $temp -Recurse -Force }
+    [void](New-Item -ItemType Directory -Path $temp)
+
+    $wb = New-Book; $ws = $wb.Worksheets.Item(1); $ws.Name = 'xf-ext'
+    $wb.CheckCompatibility = $false
+    $labels = 'control', 'two XFExt, same property', 'two XFExt, another property', 'automatic, type 0', 'automatic, type 4', 'gradient'
+    for ($r = 1; $r -le $labels.Count; $r++) {
+        Set-Value $ws.Cells.Item($r, 1) ($labels[$r - 1])
+        # BGR, out of the palette: 123457 in row 1.
+        $rgb = 0x563412 + $r * 0x10000
+        Set-Value $ws.Cells.Item($r, 2) ('x')
+        if ($r -eq 6) {
+            $fill = $ws.Cells.Item($r, 2).Interior
+            $fill.Pattern = 4000
+            $fill.Gradient.ColorStops.Clear()
+            $fill.Gradient.ColorStops.Add(0).Color = 0x0000FF
+            $fill.Gradient.ColorStops.Add(1).Color = 0xFF0000
+            continue
+        }
+        $ws.Cells.Item($r, 2).Interior.Color = $rgb
+        # Row 3 has a font of its own in B too, not the one of Normal: Excel
+        # gives the colour of an XFExt only to such a font.
+        if ($r -eq 3) { $ws.Cells.Item($r, 2).Font.Color = $rgb }
+        Set-Value $ws.Cells.Item($r, 3) ('x')
+        $ws.Cells.Item($r, 3).Font.Color = $rgb
+        Set-Value $ws.Cells.Item($r, 4) ('x')
+        $border = $ws.Cells.Item($r, 4).Borders.Item($xlEdgeLeft)
+        $border.LineStyle = $xlContinuous; $border.Color = $rgb
+    }
+    Set-Value $ws.Range('E1') ('x')
+    $ws.Range('E1').Interior.ThemeColor = 5
+    $ws.Range('E1').Interior.TintAndShade = 0.4
+    $base = Join-Path $temp 'base.xls'
+    $wb.SaveAs($base, $xlExcel8)
+    $wb.Close($false)
+
+    & python -I (Join-Path $PSScriptRoot '..\..\..\..\..\scripts\xf_ext_probes.py') $base $dir
+    if ($LASTEXITCODE -ne 0) { throw "scripts/xf_ext_probes.py failed ($LASTEXITCODE)" }
+    foreach ($file in Get-ChildItem $dir -Filter *.xls) {
+        $wb = $xl.Workbooks.Open($file.FullName)
+        $wb.RemovePersonalInformation = $true
+        Save-As $wb "xf-ext\$($file.BaseName).xlsx" $xlOpenXMLWorkbook
+        $wb.Close($false)
+    }
+    Remove-Item $temp -Recurse -Force
+}
+
 # --- main ------------------------------------------------------------------
 $builders = [ordered]@{
     'values' = ${function:Build-Values}; 'dates-1904' = ${function:Build-Dates1904}; 'formulas' = ${function:Build-Formulas}; 'formula-probes' = ${function:Build-FormulaProbes}
@@ -2840,6 +2897,7 @@ $builders = [ordered]@{
     'repeated-cells' = ${function:Build-RepeatedCells}; 'ods-probes' = ${function:Build-OdsProbes}
     'formula-spaces' = ${function:Build-FormulaSpaces}; 'text-sections' = ${function:Build-TextSections}
     'immediate-calls' = ${function:Build-ImmediateCalls}; 'limits' = ${function:Build-Limits}
+    'xf-ext' = ${function:Build-XfExt}
 }
 # Not part of a full run: it needs cargo, and it saves files that cellstream
 # wrote (README of the fixtures, phase 6 checklist).

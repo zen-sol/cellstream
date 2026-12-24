@@ -77,6 +77,7 @@ Ogni cartella di lavoro si costruisce in xlsx e poi si salva negli altri formati
 | `array-kinds-written` | xlsx | Scritto dallo script con le parti di cellstream più `xl/metadata.xml` preso da `array-kinds.xlsx`: `SORT` in una `<f>` normale e in `t="array"`, con e senza `cm="1"`, con `ref` intero o di una Cell sola | Come Excel apre ogni forma |
 | `immediate-calls` | xlsx, ods, xls (`-written`, `-resaved`: solo xlsx) | Una chiamata immediata, `LET` o `LAMBDA` per riga del foglio `calls` (A il testo, B 1, 2, 3, C la Formula), col nome `g` e il foglio `S1`; `-written` è l'xlsx riscritto da cellstream con 99 in ogni Cached Result (esempio `immediate_calls`), `-resaved` la copia che Excel ne risalva; log in `generation-log-immediate-calls.json` | Le forme di #203 e #790 in ogni File Format ([#792](https://github.com/zen-sol/cellstream/issues/792) 10.9 R15; vedi sotto) |
 | `limits/` | xlsx, xls, ods | File scritti dallo script (`concat.xls` e `conditions.xls` salvati da Excel, il secondo coi Number Format cambiati nei byte) ai limiti dei Writer: `<f>` di 8.192 e 8.193 caratteri coi prefissi (`prefixed-`) e prima dell'escape (`escaped-`), ods con la Formula di 8.191–8.193, i numeri di condizione (`condition-`), `<mergeCells>` prima e dopo `<sheetData>` (`merge-`), `CONCAT` con 30 e 31 argomenti; ciò che Excel apre, in `limits` di `generation-log-limits.json` | Il Writer accetta e rifiuta ciò che dice il log ([#792](https://github.com/zen-sol/cellstream/issues/792) 10.9 R16; vedi sotto) |
+| `xf-ext/` | xls, xlsx | Un xls salvato da Excel coi record cambiati da `scripts/xf_ext_probes.py`, e l'xlsx che Excel ne risalva: `XFCRC` col crc (`crc`) o il conteggio (`count`) sbagliato, assente (`no-crc`), dopo l'`XFExt` di B1 (`ext-first`), due (`two-crc-bad-first`, `-last`); `Theme` vuoto con le versioni 124226 e 123820; in `cells` le righe 2–3 con un secondo `XFExt` dello stesso XF, 4–5 l'automatico, 6 una sfumatura | Gli stessi colori dall'xls e dall'xlsx (§9.2, [#792](https://github.com/zen-sol/cellstream/issues/792) 10.9 R17; vedi sotto) |
 
 ## Fatti ricavati dalle fixture
 
@@ -702,6 +703,13 @@ Generati il 2026-12-24 con `-Only limits`.
 - Una condizione fuori da `excel_holds` fa rifiutare l'intero xlsx e, in xls, toglie il formato (`General`): i 17 numeri coincidono con la regola.
 - Con `<mergeCells>` prima di `<sheetData>` Excel non apre il file.
 - `CONCAT` con 31 argomenti si digita e si salva in xls, ma Excel lo riapre come `=#VALUE!`, come lo legge cellstream; con 30 (31 `cparams`) resta.
+
+### `XFCRC`, `XFExt` e `Theme` (`xf-ext/`, #792 10.9 R17, Excel 16.0.20625)
+
+Generati il 2026-12-24 con `-Only xf-ext`.
+
+- Excel conferma le regole di §9.2: un `XFCRC` sbagliato, assente o dopo l'`XFExt` lascia il colore della palette, di due ne basta uno che torna, un secondo `XFExt` cambia solo le proprietà che ha, l'automatico è assente, di una sfumatura l'xlsx risalvato ha il `gradientFill`, che cellstream non legge, e l'xls la tinta unita dell'XF.
+- **Font di Normal**: il colore del font di `XFExt` vale solo se l'XF usa un record `Font` diverso dal primo; con `ifnt` 0 Excel lo ignora, cellstream lo applica. Domanda aperta.
 
 ### Fase 4: `rich-errors` e `theme-colors` (Excel 16.0.20625)
 
