@@ -17,9 +17,21 @@ pub(super) const OPTIONAL_PREFIX: &str = "_xlop.";
 /// grammar (spec §5.2).
 const PREFIXES: [&str; 2] = [PREFIX, "xlpm."];
 
+/// The same for [`OPTIONAL_PREFIX`].
+const OPTIONAL_PREFIXES: [&str; 2] = [OPTIONAL_PREFIX, "xlop."];
+
 /// `text` without the parameter prefix it starts with, in any case.
 pub(super) fn without_prefix(text: &str) -> Option<&str> {
-    PREFIXES
+    strip_any(text, PREFIXES)
+}
+
+/// `text` without the optional parameter prefix it starts with, in any case.
+pub(super) fn without_optional_prefix(text: &str) -> Option<&str> {
+    strip_any(text, OPTIONAL_PREFIXES)
+}
+
+fn strip_any<'a>(text: &'a str, prefixes: [&str; 2]) -> Option<&'a str> {
+    prefixes
         .iter()
         .find_map(|prefix| strip_prefix_ignore_case(text, prefix))
 }

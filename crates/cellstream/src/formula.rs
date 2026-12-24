@@ -305,16 +305,18 @@ pub(crate) fn parse(text: &str) -> Result<Formula> {
         &mut formula.expr,
         &mut Parameters::default(),
         &mut |at, name, role, parameters| {
-            let Some(bare) = scope::without_prefix(name) else {
-                return Ok(());
-            };
-            let message = match role {
-                Role::Declares => "a parameter of LET or LAMBDA cannot start with xlpm.",
-                Role::Name if !parameters.has_name(bare) => return Ok(()),
-                Role::Call if !parameters.has_call(bare) => return Ok(()),
-                Role::Name | Role::Call => {
+            let message = match (role, scope::without_prefix(name)) {
+                (Role::Declares, Some(_)) => "a parameter of LET or LAMBDA cannot start with xlpm.",
+                (Role::Declares, None) if scope::without_optional_prefix(name).is_some() => {
+                    "a parameter of LET or LAMBDA cannot start with xlop."
+                }
+                (Role::Name, Some(bare)) if parameters.has_name(bare) => {
                     "xlpm. before a parameter in its scope would read back as the parameter"
                 }
+                (Role::Call, Some(bare)) if parameters.has_call(bare) => {
+                    "xlpm. before a parameter in its scope would read back as the parameter"
+                }
+                _ => return Ok(()),
             };
             Err(
                 Error::invalid_formula(FormulaErrorReason::Syntax, format!("{name}: {message}"))
@@ -615,18 +617,21 @@ fn lambda_parameters(call: &mut Call) -> impl Iterator<Item = &mut OperandKind> 
         })
 }
 
-/// The parameters `call` declares with `_xlop.` as optional ones (spec §5.2,
-/// #616).
+/// The parameters `call` declares with `_xlop.` or `xlop.` as optional ones
+/// (spec §5.2, #616).
 fn optional_parameters_as_read(call: &mut Call) -> Option<()> {
     for kind in lambda_parameters(call) {
         if let OperandKind::Name(Name {
             scope: Scope::Workbook,
             text,
         }) = kind
-            && let Some(bare) = strip_prefix_ignore_case(text, scope::OPTIONAL_PREFIX)
+            && let Some(bare) = scope::without_optional_prefix(text)
         {
-            // `[_xlpm.b]` could not be written back.
-            if !is_name(bare) || scope::without_prefix(bare).is_some() {
+            // `[_xlpm.b]` and `[xlop.b]` could not be written back.
+            if !is_name(bare)
+                || scope::without_prefix(bare).is_some()
+                || scope::without_optional_prefix(bare).is_some()
+            {
                 return None;
             }
             *kind = OperandKind::OptionalParameter(bare.to_owned());

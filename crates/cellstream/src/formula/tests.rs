@@ -1679,6 +1679,11 @@ fn xlsx_optional_parameters() {
         from_xlsx("_xlfn.LAMBDA(_XLOP.b,_xlpm.b)").as_deref(),
         Some("=LAMBDA([b],b)")
     );
+    // `xlop.` of [MS-XLSX] 2.2.2 reads too; in the body it is part of the name.
+    assert_eq!(
+        from_xlsx("_xlfn.LAMBDA(XLOP.b,xlop.b)").as_deref(),
+        Some("=LAMBDA([b],xlop.b)")
+    );
 }
 
 // Spec §5.2 (#616): what Excel does not take typed, and does not open in a
@@ -1697,6 +1702,13 @@ fn what_is_no_optional_parameter() {
         "=LAMBDA([_xlpm.b],1)(1)",
         "=LAMBDA([xlpm.b],1)(1)",
         "=LAMBDA([b],_xlpm.b)(1)",
+        // Nor the `_xlop.` of the file, or `xlop.` (user decision, 11.1e R1).
+        "=LAMBDA(_xlop.b,1)(1)",
+        "=LAMBDA(XLOP.b,1)(1)",
+        "=LET(xlop.x,1,xlop.x)",
+        "=LET(_XLOP.x,1,2)",
+        "=LAMBDA([_xlop.b],1)(1)",
+        "=LAMBDA([xlop.b],1)(1)",
     ] {
         assert_eq!(
             super::xlsx_text(text).map(|_| ()).map_err(|e| e.kind()),
@@ -1708,6 +1720,7 @@ fn what_is_no_optional_parameter() {
         "_xlfn.LAMBDA(_xlop.a,_xlpm.b,_xlpm.a)(1,2)",
         "_xlfn.LAMBDA(_xlpm.a,[b],_xlpm.b)(1,2)",
         "_xlfn.LAMBDA(_xlop.8,1)(1)",
+        "_xlfn.LAMBDA(_xlop.xlop.b,1)(1)",
     ] {
         assert_eq!(from_xlsx(f), None, "{f}");
     }
