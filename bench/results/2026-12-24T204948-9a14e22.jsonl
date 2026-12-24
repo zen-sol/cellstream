@@ -1,0 +1,3 @@
+{"library":"cellstream","version":"0.2.0","format":"xls","dataset":"L","operation":"read","rss_net":null,"median":0.425803472,"repetitions":[0.427961636,0.4381,0.420526485,0.422462563,0.425803472],"temp":2096154}
+{"library":"cellstream","version":"0.2.0","format":"xls","dataset":"styled-L","operation":"read","rss_net":null,"median":0.323075203,"repetitions":[0.3230542,0.323075203,0.323619058,0.320189755,0.327646479],"temp":2752544}
+{"library":"cellstream","version":"0.2.0","format":"xlsx","dataset":"M","operation":"read","rss_net":null,"median":1.842500814,"repetitions":[1.73029456,1.877474475,1.870081685,1.842500814,1.8373281],"temp":5405409}

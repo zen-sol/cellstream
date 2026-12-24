@@ -2,9 +2,10 @@
 //! of xlsx and xls, read by index (spec §10.2).
 //!
 //! The first strings stay in RAM while the budget in use is within half of
-//! the Memory Budget and the store within 4 MiB; the next ones spill to two anonymous temporary files,
-//! the bytes of the strings and their end offsets as fixed-width `u64`, so a
-//! read costs a seek.
+//! the Memory Budget and the store within 4 MiB; the next ones spill to two
+//! anonymous temporary files, the bytes of the strings and their end offsets
+//! as fixed-width `u64`, each read through a small buffer, so a read out of
+//! order costs a seek per file and one in order almost none.
 
 use std::borrow::Cow;
 use std::io::{BufWriter, Read, Seek, SeekFrom, Write};
@@ -19,6 +20,9 @@ const ENTRY_OVERHEAD: usize = size_of::<usize>();
 
 /// The size of one end offset in the spilled index.
 const SPILLED_END: u64 = 8;
+
+/// The read buffer of each of the two spilled files.
+const READ_BUFFER: usize = 8 * 1024;
 
 /// The strings of a Shared Strings Table, in order.
 ///
@@ -44,15 +48,93 @@ pub(crate) struct StringStore {
 #[derive(Debug)]
 struct Spill {
     /// The bytes of the strings, one after the other.
-    text: BufWriter<TempFile>,
+    text: SpillFile,
     /// The end of each string in `text`, as `u64` little-endian.
-    ends: BufWriter<TempFile>,
+    ends: SpillFile,
     /// The bytes written to `text`.
     len: u64,
     /// The strings written.
     count: usize,
-    /// `false` after a read moved the files away from their end.
+}
+
+/// A temporary file appended to and read at any position, through a buffer
+/// that serves the next strings too: the Cells of a Sheet mostly ask for
+/// them in order (#551).
+#[derive(Debug)]
+struct SpillFile {
+    file: BufWriter<TempFile>,
+    /// `false` after a read moved the file away from its end.
     at_end: bool,
+    /// The bytes of the file from `buffer_start`, at most [`READ_BUFFER`].
+    /// The file only grows, so they are never stale.
+    buffer: Vec<u8>,
+    buffer_start: u64,
+}
+
+impl SpillFile {
+    /// Creates the temporary file in `temp_dir`.
+    fn new(temp_dir: &Path) -> Result<Self> {
+        Ok(Self {
+            file: BufWriter::new(temp_file(temp_dir)?),
+            at_end: true,
+            buffer: Vec::new(),
+            buffer_start: 0,
+        })
+    }
+
+    /// Writes `bytes` at the end of the file.
+    fn append(&mut self, bytes: &[u8]) -> std::io::Result<()> {
+        if !self.at_end {
+            self.file.seek(SeekFrom::End(0))?;
+            self.at_end = true;
+        }
+        self.file.write_all(bytes)
+    }
+
+    /// Fills `bytes` from `position`. The read buffer is accounted in
+    /// `budget` when it is first needed; what does not fit in it, or a
+    /// budget without room for it, reads straight from the file.
+    fn read_at(
+        &mut self,
+        position: u64,
+        bytes: &mut [u8],
+        budget: &mut MemoryBudget,
+    ) -> std::io::Result<()> {
+        if self.copy_buffered(position, bytes) {
+            return Ok(());
+        }
+        self.at_end = false;
+        // It also writes what `append` left in the write buffer.
+        self.file.seek(SeekFrom::Start(position))?;
+        let file = self.file.get_mut();
+        if bytes.len() > READ_BUFFER
+            || (self.buffer.capacity() == 0 && !budget.try_reserve(READ_BUFFER))
+        {
+            return file.read_exact(bytes);
+        }
+        self.buffer.clear();
+        self.buffer.reserve_exact(READ_BUFFER);
+        self.buffer_start = position;
+        file.take(READ_BUFFER as u64)
+            .read_to_end(&mut self.buffer)?;
+        if self.copy_buffered(position, bytes) {
+            Ok(())
+        } else {
+            Err(std::io::ErrorKind::UnexpectedEof.into())
+        }
+    }
+
+    /// Fills `bytes` from `position` if the read buffer holds them all.
+    fn copy_buffered(&self, position: u64, bytes: &mut [u8]) -> bool {
+        let found = position
+            .checked_sub(self.buffer_start)
+            .and_then(|start| usize::try_from(start).ok())
+            .and_then(|start| self.buffer.get(start..)?.get(..bytes.len()));
+        if let Some(found) = found {
+            bytes.copy_from_slice(found);
+        }
+        found.is_some()
+    }
 }
 
 impl StringStore {
@@ -180,11 +262,10 @@ impl Spill {
     /// Creates the two temporary files.
     fn new(temp_dir: &Path) -> Result<Self> {
         Ok(Self {
-            text: BufWriter::new(temp_file(temp_dir)?),
-            ends: BufWriter::new(temp_file(temp_dir)?),
+            text: SpillFile::new(temp_dir)?,
+            ends: SpillFile::new(temp_dir)?,
             len: 0,
             count: 0,
-            at_end: true,
         })
     }
 
@@ -196,16 +277,9 @@ impl Spill {
                 source,
             )
         };
-        if !self.at_end {
-            self.text.seek(SeekFrom::End(0)).map_err(failed)?;
-            self.ends.seek(SeekFrom::End(0)).map_err(failed)?;
-            self.at_end = true;
-        }
-        self.text.write_all(text.as_bytes()).map_err(failed)?;
+        self.text.append(text.as_bytes()).map_err(failed)?;
         self.len = self.len.saturating_add(text.len() as u64);
-        self.ends
-            .write_all(&self.len.to_le_bytes())
-            .map_err(failed)?;
+        self.ends.append(&self.len.to_le_bytes()).map_err(failed)?;
         self.count += 1;
         Ok(())
     }
@@ -233,18 +307,18 @@ impl Spill {
                 std::io::Error::from(std::io::ErrorKind::InvalidData),
             )
         };
-        self.at_end = false;
         // The end of the previous string is where this one starts.
         let mut start = [0; 8];
         let mut end = [0; 8];
-        let previous = index.checked_sub(1);
-        let position = previous.map_or(0, |previous| (previous as u64).saturating_mul(SPILLED_END));
-        self.ends.seek(SeekFrom::Start(position)).map_err(failed)?;
-        let file = self.ends.get_mut();
-        if previous.is_some() {
-            file.read_exact(&mut start).map_err(failed)?;
+        let position = (index as u64).saturating_mul(SPILLED_END);
+        if let Some(previous) = position.checked_sub(SPILLED_END) {
+            self.ends
+                .read_at(previous, &mut start, budget)
+                .map_err(failed)?;
         }
-        file.read_exact(&mut end).map_err(failed)?;
+        self.ends
+            .read_at(position, &mut end, budget)
+            .map_err(failed)?;
         let start = u64::from_le_bytes(start);
         let len = u64::from_le_bytes(end)
             .checked_sub(start)
@@ -257,8 +331,9 @@ impl Spill {
         bytes.clear();
         bytes.reserve_exact(len);
         bytes.resize(len, 0);
-        self.text.seek(SeekFrom::Start(start)).map_err(failed)?;
-        self.text.get_mut().read_exact(&mut bytes).map_err(failed)?;
+        self.text
+            .read_at(start, &mut bytes, budget)
+            .map_err(failed)?;
         *buffer = String::from_utf8(bytes).map_err(|_| inconsistent())?;
         Ok(())
     }
@@ -391,7 +466,8 @@ mod tests {
     }
 
     // Spec §10.1 (user decision, #296): a string read back from disk counts
-    // in the Memory Budget, in one buffer that the next read reuses.
+    // in the Memory Budget, in one buffer that the next read reuses, and so
+    // do the read buffers of the two files (#551).
     #[test]
     fn a_string_read_back_from_disk_counts_in_the_budget() {
         let dir = tempfile::tempdir().unwrap();
@@ -402,9 +478,57 @@ mod tests {
         }
         let used = budget.used();
         assert_eq!(store.get(999, &mut budget).unwrap(), long(999));
-        assert_eq!(budget.used(), used + 1000);
+        assert_eq!(budget.used(), used + 2 * READ_BUFFER + 1000);
         assert_eq!(store.get(998, &mut budget).unwrap(), long(998));
-        assert_eq!(budget.used(), used + 1000);
+        assert_eq!(budget.used(), used + 2 * READ_BUFFER + 1000);
+    }
+
+    // #551: the read buffers are an optimisation: without room for them the
+    // strings read back all the same.
+    #[test]
+    fn strings_read_back_without_room_for_the_read_buffers() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut budget = budget();
+        let mut store = StringStore::new(dir.path());
+        for i in 0..1000 {
+            store.push(&long(i), &mut budget).unwrap();
+        }
+        budget
+            .reserve(budget.limit() - budget.used() - 1000)
+            .unwrap();
+        for i in 0..1000 {
+            assert_eq!(store.get(i, &mut budget).unwrap(), long(i));
+        }
+        assert_eq!(budget.used(), budget.limit());
+    }
+
+    // #551: through the read buffers every string reads back the same, in
+    // whatever order: empty, shorter and longer than a buffer, across its
+    // end, and pushed after it was filled.
+    #[test]
+    fn strings_of_every_length_read_back_in_any_order() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut budget = budget();
+        let mut store = StringStore::new(dir.path());
+        for i in 0..600 {
+            store.push(&long(i), &mut budget).unwrap();
+        }
+        let lengths = [0_usize, 1, 7, 3000, 8191, 8192, 8193, 0, 20_000];
+        let text = |i: usize| format!("{i}é").repeat(lengths[i % 9].div_ceil(4));
+        for i in 0..1500 {
+            store.push(&text(i), &mut budget).unwrap();
+            // The last string pushed, while the files are being written.
+            if i % 100 == 0 {
+                let index = u32::try_from(600 + i).unwrap();
+                assert_eq!(store.get(index, &mut budget).unwrap(), text(i));
+            }
+        }
+        // 7 has no factor in common with 1500: every string, far apart.
+        let apart = (0..1500).map(|i| i * 7 % 1500);
+        for i in (0..1500).chain((0..1500).rev()).chain(apart) {
+            let index = u32::try_from(600 + i).unwrap();
+            assert_eq!(store.get(index, &mut budget).unwrap(), text(i), "{i}");
+        }
     }
 
     // Spec §10.2: once the store spills, the strings in RAM stay there and
