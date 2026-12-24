@@ -56,6 +56,125 @@ def prefix_of(entry):
             return variant, entry[len(prefix):]
 
 
+ABNF_TOKEN = re.compile(r'"[^"]*"|\d*\*\d*|\d+|[A-Za-z][\w.-]*|[()\[\]/]')
+UNBOUNDED = 10**6
+
+
+def argument_range(body):
+    """The fewest and the most arguments a `…-params` rule matches: each
+    `argument…` and `…expression` is one argument, anything quoted none."""
+    tokens = ABNF_TOKEN.findall(body)
+    at = 0
+
+    def take():
+        nonlocal at
+        at += 1
+        return tokens[at - 1]
+
+    def alternatives():
+        low, high = concatenation()
+        while at < len(tokens) and tokens[at] == "/":
+            take()
+            other = concatenation()
+            low, high = min(low, other[0]), max(high, other[1])
+        return low, high
+
+    def concatenation():
+        low = high = 0
+        while at < len(tokens) and tokens[at] not in (")", "]", "/"):
+            fewest = most = 1
+            repeat = re.fullmatch(r"(\d*)\*(\d*)", tokens[at])
+            if repeat:
+                take()
+                fewest = int(repeat[1] or 0)
+                most = int(repeat[2]) if repeat[2] else UNBOUNDED
+            elif tokens[at].isdigit():
+                fewest = most = int(take())
+            item = element()
+            low += fewest * item[0]
+            high += most * item[1]
+        return low, high
+
+    def element():
+        token = take()
+        if token in ("(", "["):
+            low, high = alternatives()
+            take()
+            return (low if token == "(" else 0), high
+        if token.startswith('"') or token in ("space", "emptyparams"):
+            return 0, 0
+        return 1, 1
+
+    return alternatives()
+
+
+# Excel differs from the grammar (spec §5.2, #113): name -> (fewest, most,
+# step), where `None` keeps the grammar's.
+EXCEL_ARGUMENTS = {
+    "AVERAGEIFS": (None, None, 2),
+    "CEILING.PRECISE": (1, None, 1),
+    "COUNTIFS": (None, None, 2),
+    "FILTER": (2, 3, 1),
+    "FLOOR.PRECISE": (1, None, 1),
+    "IF": (2, None, 1),
+    "IFS": (None, None, 2),
+    "MAP": (2, 255, 1),
+    "MAXIFS": (None, None, 2),
+    "MINIFS": (None, None, 2),
+    "QUERYSTRING": (0, None, 1),
+    "SHEET": (0, None, 1),
+    "SHEETS": (0, None, 1),
+    "SUMIFS": (None, None, 2),
+    "SWITCH": (3, None, 1),
+    "WEBSERVICE": (None, 1, 1),
+}
+
+# Any number of arguments passes: `LET` and `LAMBDA` are the parser's, the
+# others are in doubt or cannot be typed in Excel.
+ANY_ARGUMENTS = set(
+    "LAMBDA LET PY COPILOT PYTHON_STR PYTHON_TYPE PYTHON_TYPENAME _XLFN._LONGTEXT LONGTEXT "
+    "ABSREF ACTIVE.CELL CALL CALLER EVALUATE GET.DOCUMENT INPUT LAST.ERROR SCENARIO.GET "
+    "SELECTION SERIES TEXTREF VIEW.GET".split()
+)
+
+
+def argument_counts(text):
+    """Each function of the grammar with the numbers of arguments it takes:
+    from the fewest to the most, one every `step`."""
+    lines = text.split("\n")
+    rules = {}
+    name = None
+    for line in lines:
+        head = re.match(r"^\s*([A-Za-z][\w.-]*)\s*=(?!/)\s*(.*)$", line)
+        if head:
+            name = head[1]
+            if name.endswith("-params") or name == "emptyparams":
+                rules.setdefault(name, head[2])
+            else:
+                name = None
+        elif name and line.startswith(" ") and line.strip():
+            rules[name] += " " + line.strip()
+        elif line.strip():
+            name = None
+    calls = "\n".join(
+        line for line in lines if not line.startswith(("command-function-call", "macro-"))
+    )
+    # The last rule of a name wins: `IF` also has a worksheet one, narrower.
+    functions = dict(
+        re.findall(r'"([A-Z][A-Z0-9._]*)"\s+([a-z][a-z0-9._-]*-params|emptyparams)', calls)
+    )
+    counts = []
+    for function, params in sorted(functions.items()):
+        if function in ANY_ARGUMENTS or params not in rules:
+            continue
+        low, high = argument_range(rules[params])
+        fewest, most, step = EXCEL_ARGUMENTS.get(function, (None, None, 1))
+        low = low if fewest is None else fewest
+        high = min(high if most is None else most, 255)
+        counts.append((function, low, high, step))
+    return counts
+
+
 def main():
     revision = None
     with open(sys.argv[1], encoding="utf-8", errors="replace") as file:
@@ -117,6 +236,14 @@ def main():
         "[MS-XLSX] 2.2.2 `worksheet-only-function-list` without `_xlfn._xlws.`, sorted.",
         worksheet_only,
     ))
+    print()
+    print("/// The arguments Excel takes, from the `...-params` rules of [MS-XLSX] 2.2.2")
+    print("/// and Excel where it differs (spec 5.2, #113): name, fewest, most and step,")
+    print("/// sorted by name. A function not here takes any number.")
+    print("pub(super) const ARGUMENTS: &[(&str, u8, u8, u8)] = &[")
+    for function, low, high, step in argument_counts(text):
+        print(f'    ("{function}", {low}, {high}, {step}),')
+    print("];")
     print()
     print("/// [MS-XLSX] 2.2.3: each future function with the prefix a file gives it,")
     print("/// sorted by name.")
