@@ -9,12 +9,12 @@ use super::ptg::{SER_BOOL, SER_ERR, SER_NUM, SER_STR};
 use super::ptg::{SPACE_BEFORE as BEFORE, SPACE_CLOSE as CLOSE, SPACE_OPEN as OPEN};
 use crate::ErrorValue;
 use crate::formula::ast::{
-    Area, Argument, Call, CellRef, Column, Constant, Expr, Formula, InfixOp, Name, Operand,
-    OperandKind, PrefixOp, Reference, Row, Scope, Sheets,
+    Area, Argument, Call, CellRef, Column, Constant, Expr, Formula, ImmediateCall, InfixOp, Name,
+    Operand, OperandKind, PrefixOp, Reference, Row, Scope, Sheets,
 };
 use crate::formula::{
-    FunctionPrefix, MAX_FORMULA_UNITS, MAX_NESTING, canonical_read, is_name, sheet_prefix,
-    strip_prefix_ignore_case, walk, xls_function_name,
+    FunctionPrefix, MAX_FORMULA_UNITS, MAX_NESTING, can_call, canonical_read, is_name,
+    sheet_prefix, strip_prefix_ignore_case, walk, xls_function_name,
 };
 use crate::xls::cell::error_value;
 use crate::xls::link_table::LinkTable;
@@ -405,17 +405,7 @@ impl Stack {
     /// The call of `name` with the last `count` operands as arguments; a
     /// call is a level of nesting, as for the parser (spec §5.2).
     fn call(&mut self, name: &str, count: u8) -> Option<Item> {
-        let at = self.items.len().checked_sub(usize::from(count))?;
-        let mut args = Vec::with_capacity(usize::from(count));
-        let mut depth = 0;
-        for item in self.items.drain(at..) {
-            let (argument, nested) = match item {
-                Ok(item) => item.argument()?,
-                Err(space) => (Argument::Empty(space), 0),
-            };
-            args.push(argument);
-            depth = depth.max(nested);
-        }
+        let (args, depth) = self.arguments(count)?;
         let item = Item::new(operand(OperandKind::Call(Call {
             name: name.to_owned(),
             args,
@@ -428,10 +418,28 @@ impl Stack {
         .filter(|item| item.depth <= MAX_NESTING)
     }
 
+    /// The last `count` operands as the arguments of a call, with the levels
+    /// of nesting in them.
+    fn arguments(&mut self, count: u8) -> Option<(Vec<Argument>, u32)> {
+        let at = self.items.len().checked_sub(usize::from(count))?;
+        let mut args = Vec::with_capacity(usize::from(count));
+        let mut depth = 0;
+        for item in self.items.drain(at..) {
+            let (argument, nested) = match item {
+                Ok(item) => item.argument()?,
+                Err(space) => (Argument::Empty(space), 0),
+            };
+            args.push(argument);
+            depth = depth.max(nested);
+        }
+        Some((args, depth))
+    }
+
     /// The call of a function by name ([MS-XLS] 2.5.198.63 `PtgFuncVar`,
     /// `tab` 0x00FF): the first of the last `count` operands is the name,
     /// the others the arguments. The name keeps the form the parser gives
-    /// it (spec §5.2): a future function loses its prefix.
+    /// it (spec §5.2): a future function loses its prefix. A first operand
+    /// that is no name is what an immediate call calls.
     fn call_by_name(&mut self, count: u8) -> Option<Item> {
         let at = self.items.len().checked_sub(usize::from(count))?;
         let first = self
@@ -440,17 +448,15 @@ impl Stack {
             .as_ref()
             .ok()
             .filter(|item| item.prefix.is_empty())?;
-        let Expr::Operand(Operand {
-            before,
-            kind:
-                OperandKind::Name(Name {
-                    scope: Scope::Workbook,
-                    text,
-                }),
-            ..
-        }) = &first.expr
-        else {
+        let Expr::Operand(Operand { before, kind, .. }) = &first.expr else {
             return None;
+        };
+        let OperandKind::Name(Name {
+            scope: Scope::Workbook,
+            text,
+        }) = kind
+        else {
+            return self.immediate_call(at, count - 1);
         };
         let function = xls_function_name(text)?;
         let before = before.clone();
@@ -460,6 +466,48 @@ impl Stack {
             operand.before = before;
         }
         Some(call)
+    }
+
+    /// The call of the operand at `at` with the last `count` operands (#818):
+    /// one more call of an immediate call, of which a run adds no level of
+    /// nesting. `None` for a call of `LAMBDA` or `LET`, which Excel writes as
+    /// `=#VALUE!`.
+    fn immediate_call(&mut self, at: usize, count: u8) -> Option<Item> {
+        let (args, nested) = self.arguments(count)?;
+        let item = self.items.remove(at).ok()?;
+        let Expr::Operand(Operand { before, kind, .. }) = item.expr else {
+            return None;
+        };
+        let mut bare = &kind;
+        while let OperandKind::Paren(inner) = bare
+            && let Expr::Operand(operand) = &**inner
+        {
+            bare = &operand.kind;
+        }
+        let lambda = matches!(bare, OperandKind::Call(call) if matches!(call.name.as_str(), "LAMBDA" | "LET"));
+        if lambda || !can_call(&kind) {
+            return None;
+        }
+        let call = (args, String::new());
+        let immediate = match kind {
+            OperandKind::ImmediateCall(mut immediate) => {
+                immediate.calls.push(call);
+                immediate
+            }
+            kind => ImmediateCall {
+                called: Box::new(operand(kind)),
+                calls: vec![call],
+            },
+        };
+        let mut expr = operand(OperandKind::ImmediateCall(immediate));
+        if let Expr::Operand(operand) = &mut expr {
+            operand.before = before;
+        }
+        Some(Item {
+            depth: item.depth.max(nested + 1),
+            ..Item::new(expr)
+        })
+        .filter(|item| item.depth <= MAX_NESTING)
     }
 }
 
@@ -502,11 +550,14 @@ impl Item {
                         before = open;
                         inner.trailing_space().push_str(&close);
                     }
-                    OperandKind::Call(call) => match call.args.last_mut() {
-                        Some(Argument::Expr(last)) => last.trailing_space().push_str(&close),
-                        Some(Argument::Empty(space)) => space.push_str(&close),
-                        None => call.space = close,
-                    },
+                    OperandKind::Call(call) => {
+                        close_space(&mut call.args, &mut call.space, close);
+                    }
+                    OperandKind::ImmediateCall(immediate) => {
+                        if let Some((args, space)) = immediate.calls.last_mut() {
+                            close_space(args, space, close);
+                        }
+                    }
                     _ => {}
                 }
                 if operand.before.is_empty() {
@@ -591,6 +642,16 @@ impl Item {
             },
             ..item
         })
+    }
+}
+
+/// The spaces before the `)` of a call of `args`, `space` between its
+/// parentheses when it has none.
+fn close_space(args: &mut [Argument], space: &mut String, close: String) {
+    match args.last_mut() {
+        Some(Argument::Expr(last)) => last.trailing_space().push_str(&close),
+        Some(Argument::Empty(empty)) => empty.push_str(&close),
+        None => *space = close,
     }
 }
 
@@ -1812,6 +1873,11 @@ mod tests {
             ),
             // Out of the scope of a parameter the prefix stays (#575 X1).
             (call(&[&x, &one], 2), "=_xlpm.x(1)"),
+            // A name between parentheses is a reference, called (#818).
+            (
+                call(&[&tokens(&[&name(2), &[0x15]]), &one], 2),
+                "=(MYFUNC)(1)",
+            ),
         ] {
             assert_eq!(
                 decompile_names(&rgce, &names).as_deref(),
@@ -1830,10 +1896,31 @@ mod tests {
             call(&[&one, &one], 2),
             call(&[&one, &name(2)], 2),
             call(&[], 0),
-            call(&[&tokens(&[&name(2), &[0x15]]), &one], 2),
             call(&[&name(11), &one], 2),
         ] {
             assert_eq!(decompile_names(&rgce, &names), None, "{rgce:02X?}");
+        }
+    }
+
+    // Spec §5.2 (#818): with `tab` 0x00FF and no name first, the call of a
+    // reference, a run of them one node. Excel writes `=#VALUE!` for a call
+    // of `LAMBDA` or `LET`, which stays `None`.
+    #[test]
+    fn calls_of_a_reference() {
+        let names = [(0, "_xlfn.LAMBDA")];
+        let (one, a1) = (int(1), reference(0x20, 0, 0xC000));
+        let call = func_var(2, 0x00FF);
+        for (rgce, text) in [
+            (tokens(&[&a1, &one, &call]), Some("=A1(1)")),
+            (tokens(&[&a1, &one, &call, &one, &call]), Some("=A1(1)(1)")),
+            (tokens(&[&a1, &[0x13], &one, &call]), None),
+            (tokens(&[&name(1), &one, &call, &one, &call]), None),
+        ] {
+            assert_eq!(
+                decompile_names(&rgce, &names).as_deref(),
+                text,
+                "{rgce:02X?}"
+            );
         }
     }
 
@@ -2220,12 +2307,10 @@ mod tests {
                     let Some((id, text)) = shown.get(address.as_str()) else {
                         continue;
                     };
-                    // An immediate call, which xls cannot hold (spec §5.2).
-                    let expected = (*id != "intersect-paren-only").then_some(text.as_str());
                     // The file has the Italian name of the Analysis ToolPak
                     // function (spec §9.2, user decision 4.31g).
-                    let expected = expected.map(|text| text.replace("EDATE(", "DATA.MESE("));
-                    assert_eq!(cell.formula().as_deref(), expected.as_deref(), "{id}");
+                    let expected = text.replace("EDATE(", "DATA.MESE(");
+                    assert_eq!(cell.formula().as_deref(), Some(expected.as_str()), "{id}");
                     checked += 1;
                 }
             }

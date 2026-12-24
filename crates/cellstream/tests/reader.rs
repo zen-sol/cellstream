@@ -1615,9 +1615,7 @@ fn read_every_fixture(extension: &str) -> (usize, Vec<String>) {
 // all its Sheets, without error; the encrypted one gives `Encrypted`. The
 // only Formulas that cannot be translated are those spec §5.2 sends to
 // `None`: other Workbooks and a deleted Sheet (`formula-names.xls`), the
-// first Cells of data tables (`array-formulas.xls`), an immediate call
-// (`formula-spaces.xls`, and the calls of a reference of
-// `immediate-calls.xls`).
+// first Cells of data tables (`array-formulas.xls`).
 #[test]
 fn every_xls_fixture_reads_to_the_end() {
     let (count, shown) = read_every_fixture("xls");
@@ -1639,18 +1637,6 @@ fn every_xls_fixture_reads_to_the_end() {
             "formula-names.xls names 26 2",
             "formula-names.xls names 27 2",
             "formula-names.xls names 28 2",
-            // =SUM((J1:J2)(J2:J3)), an immediate call.
-            "formula-spaces.xls probes 96 2",
-            "immediate-calls.xls calls 10 2",
-            "immediate-calls.xls calls 11 2",
-            "immediate-calls.xls calls 12 2",
-            "immediate-calls.xls calls 13 2",
-            "immediate-calls.xls calls 14 2",
-            "immediate-calls.xls calls 15 2",
-            "immediate-calls.xls calls 17 2",
-            "immediate-calls.xls calls 18 2",
-            "immediate-calls.xls calls 4 2",
-            "immediate-calls.xls calls 9 2",
         ]
     );
 }
@@ -1728,12 +1714,20 @@ fn immediate_calls_as_excel_saves_them() {
         assert_eq!(after.3, value, "row {row}");
     }
 
-    // In xls Excel keeps the text of a call of a reference, which cellstream
-    // does not translate, and loses every other: `=#VALUE!`.
-    for (row, call) in (1..).zip(immediate_calls("immediate-calls.xls")) {
+    // In xls Excel keeps the text of a call of a reference (#818) and loses
+    // every other: `=#VALUE!`.
+    for (row, (call, text)) in (1..).zip(
+        immediate_calls("immediate-calls.xls")
+            .into_iter()
+            .zip(&expected),
+    ) {
         let reference = [5, 10, 11, 12, 13, 14, 15, 16, 18, 19].contains(&row);
-        let formula = (!reference).then(|| "=#VALUE!".to_owned());
-        assert_eq!((call.1, call.2), (true, formula), "row {row}");
+        let formula = if reference { text.as_str() } else { "=#VALUE!" };
+        assert_eq!(
+            (call.1, call.2.as_deref()),
+            (true, Some(formula)),
+            "row {row}"
+        );
     }
 
     // In ods it keeps only the `LET` and `LAMBDA` with no call of a
