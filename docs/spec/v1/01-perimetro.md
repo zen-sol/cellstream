@@ -27,4 +27,4 @@ In ogni File Format, dove il formato lo permette:
 
 ### Fuori dalla v1
 
-L'elenco completo, con il motivo, è nella sezione Out of scope della mappa, e ogni voce ha un'[issue `futuro`](https://github.com/zen-sol/cellstream/issues?q=is%3Aissue+label%3Afuturo). In breve: Editing, grafici e immagini, tabelle pivot, macro, motore di calcolo, file cifrati (riconosciuti e rifiutati), xlsb, fods, xlsx Strict, Rich Text, Style oltre il nucleo, proprietà personalizzate, binding per altri linguaggi.
+L'elenco completo, con il motivo, è nella sezione Out of scope della mappa, e ogni voce ha un'[issue `futuro`](https://github.com/zen-sol/cellstream/issues?q=is%3Aissue+label%3Afuturo). In breve: Editing, grafici e immagini, tabelle pivot, macro, motore di calcolo, file cifrati (riconosciuti e rifiutati), xlsb, fods, xlsx Strict, Rich Text, Style oltre il nucleo, proprietà personalizzate, binding per altri linguaggi. La Fase 11 (§15) ne porta alcune nelle versioni 0.x: xlsx Strict in lettura, rientro e bordi diagonali, proprietà personalizzate, poi file cifrati e Rich Text.

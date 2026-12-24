@@ -118,27 +118,26 @@ I dati che oggi si possono perdere o leggere male, una riga per ogni issue apert
 
 ### xls
 
-- [#68](https://github.com/zen-sol/cellstream/issues/68): oltre i 56 colori, il Writer sceglie il colore più vicino della palette per distanza in RGB, non con una metrica percettiva.
 - [#812](https://github.com/zen-sol/cellstream/issues/812): il Writer non scrive `XFExt`, quindi un colore fuori dalla palette a 56 colori, come uno esatto letto da un xls, si approssima con `Approximate` ed è rifiutato con `Strict`.
-- [#220](https://github.com/zen-sol/cellstream/issues/220): i dati fonetici (`ExtRst`) spezzati da un `Continue` si leggono come i format run, senza byte di flag; non verificato in Excel.
 - [#241](https://github.com/zen-sol/cellstream/issues/241): le funzioni dell'Analysis ToolPak salvate da un Excel non inglese tengono il nome tradotto (`DATA.MESE` per `EDATE`).
 
 ### ods
 
-- [#354](https://github.com/zen-sol/cellstream/issues/354): le funzioni `ORG.OPENOFFICE.*` e `ORG.LIBREOFFICE.*` restano come sono scritte, e danno `InvalidValue` scritte in xls.
-- [#387](https://github.com/zen-sol/cellstream/issues/387): le Formule `msoxl:`, scritte da Excel 2007 SP2, danno `formula()` None.
 - [#800](https://github.com/zen-sol/cellstream/issues/800): gli Error Value scritti da un LibreOffice localizzato (`#NOME?`) si leggono `Other`.
 
 ### Tutti i formati
 
 - [#55](https://github.com/zen-sol/cellstream/issues/55): in Rust, uno `StyleId` di un altro Writer dà in silenzio lo Style sbagliato.
-- [#173](https://github.com/zen-sol/cellstream/issues/173): le Formule annidate oltre 64 livelli danno `formula()` None.
 
 ### Per scelta
 
+- [#68](https://github.com/zen-sol/cellstream/issues/68): in xls, oltre i 56 colori, il Writer sceglie il colore più vicino della palette per distanza in RGB, non con una metrica percettiva.
 - [#74](https://github.com/zen-sol/cellstream/issues/74): una String vuota si scrive come Cell Empty, quindi si rilegge Empty: Excel la terrebbe come una Cell che sembra vuota ma per cui `ISBLANK` è falso.
+- [#105](https://github.com/zen-sol/cellstream/issues/105): in xls, le funzioni dell'Analysis ToolPak (`EDATE`, `NETWORKDAYS`) danno `InvalidValue` in scrittura: un xls ne tiene il nome nella lingua dell'Excel che l'ha salvato, quindi il file andrebbe bene solo per una lingua di Excel. In xlsx si scrivono.
+- [#173](https://github.com/zen-sol/cellstream/issues/173): le Formule annidate oltre 64 livelli danno `formula()` None.
 - [#174](https://github.com/zen-sol/cellstream/issues/174): le Formule che citano un altro Workbook danno `formula()` None, e se ne legge solo il valore: riscritte, Excel le ricalcolerebbe all'apertura e mostrerebbe `#REF!` al posto del valore quando l'altro file non si raggiunge.
 - [#214](https://github.com/zen-sol/cellstream/issues/214): in xlsx, un colore del tema con una tinta positiva può differire da quello di Excel di 1 o 2 per canale.
+- [#220](https://github.com/zen-sol/cellstream/issues/220): in xls, i dati fonetici (`ExtRst`) spezzati da un `Continue` si leggono come i format run, senza byte di flag; non verificato in Excel.
 - [#289](https://github.com/zen-sol/cellstream/issues/289): in xls, le Formule nel record Formula di BIFF4 (`0x0406`) si ignorano, e le loro Cell si leggono Empty.
 - [#306](https://github.com/zen-sol/cellstream/issues/306): nel Date System 1900, i seriali del giorno 0 e del giorno 60 restano Number anche con un'ora e un formato data.
 - [#307](https://github.com/zen-sol/cellstream/issues/307): in xlsx, i colori del tema diversi da `srgbClr` e `sysClr` si leggono assenti.
@@ -146,7 +145,9 @@ I dati che oggi si possono perdere o leggere male, una riga per ogni issue apert
 - [#350](https://github.com/zen-sol/cellstream/issues/350), [#353](https://github.com/zen-sol/cellstream/issues/353): in ods, in scrittura con `Approximate` un Number Format senza un data style equivalente perde la lingua o il colore, o diventa `General`; in lettura i data style con trimestre, settimana dell'anno, era o booleano non si traducono: una data diventa `m/d/yyyy`, il resto `General`.
 - [#351](https://github.com/zen-sol/cellstream/issues/351): in ods, il segnaposto `?` di un Number Format si scrive come `#`, e `_x` come uno spazio.
 - [#352](https://github.com/zen-sol/cellstream/issues/352): in ods, i bordi hair e dash-dot, e gli allineamenti giustificati o distribuiti, si approssimano (`InvalidValue` con `Strict`).
+- [#354](https://github.com/zen-sol/cellstream/issues/354): in ods, le funzioni `ORG.OPENOFFICE.*` e `ORG.LIBREOFFICE.*` restano come sono scritte, e danno `InvalidValue` scritte in xls.
 - [#356](https://github.com/zen-sol/cellstream/issues/356): in ods, i nomi di Sheet oltre 31 caratteri si scrivono, anche se Excel ne accetta al massimo 31.
+- [#387](https://github.com/zen-sol/cellstream/issues/387): in ods, le Formule `msoxl:`, scritte da Excel 2007 SP2, danno `formula()` None.
 - [#457](https://github.com/zen-sol/cellstream/issues/457): in ods, il testo di un `<text:list>` in una cella si scarta.
 - In ods, Excel apre come `#N/A` una Date o un DateTime prima del 1899-12-31, e mostra il 1899-12-31 come `00/01/1900`, anche se LibreOffice li legge: Excel non ha date prima del 1900.
 - [#601](https://github.com/zen-sol/cellstream/issues/601): i nomi degli Sheet si confrontano con la minuscola di ogni carattere, come in Excel salvo lettere rare: due nomi che differiscono solo per la maiuscola di una lettera cherokee, georgiana o fonetica collidono, anche se Excel li accetta entrambi; `Ε` e `ϵ`, e `Ι` e la iota U+1FBE, si accettano insieme, anche se per Excel sono lo stesso nome.
