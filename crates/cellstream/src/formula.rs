@@ -137,6 +137,10 @@ fn check_length(body: &str, max: usize) -> Result<()> {
 /// fewest and most arguments (spec §5.2, #113, `argument-counts-ods.txt`).
 const ODS_ARGUMENTS: &[(&str, usize, usize)] = &[("BETA.DIST", 0, 254), ("IF", 1, 3)];
 
+/// The functions that take 255 arguments, but not in ods: Excel drops the
+/// Formula (spec §5.2, user decision #827 11.1a R1).
+const ODS_254_ARGUMENTS: &[&str] = &["MODE", "STDEV", "STDEVP", "VAR", "VARP"];
+
 /// `InvalidValue` for a call of `name` with `count` arguments where Excel
 /// would not open the xlsx File, or in ods would drop the Formula (spec §5.2,
 /// #113).
@@ -192,7 +196,8 @@ pub(crate) fn xlsx_text(text: &str) -> Result<WrittenFormula> {
 /// `#GETTING_DATA`, which OpenFormula does not have (ODF 1.4 Part 4 §5.12;
 /// spec §9.3, user decision 6.18), and for `#`, `@` and an immediate call
 /// (spec §5.2); [`ErrorKind::LimitExceeded`] also if the canonical text is
-/// longer than 8,191 characters.
+/// longer than 8,191 characters, or for `MODE`, `STDEV`, `STDEVP`, `VAR` and
+/// `VARP` with 255 arguments.
 pub(crate) fn ods_text(text: &str) -> Result<WrittenFormula> {
     let formula = parse(text)?;
     let getting_data = |constant: &Constant| {
@@ -226,6 +231,18 @@ pub(crate) fn ods_text(text: &str) -> Result<WrittenFormula> {
             ErrorKind::InvalidValue,
             "an immediate call such as LAMBDA(x,x)(1) cannot be written to ods",
         )),
+        OperandKind::Call(call)
+            if call.args.len() == MAX_ARGUMENTS
+                && ODS_254_ARGUMENTS.contains(&call.name.as_str()) =>
+        {
+            Err(Error::new(
+                ErrorKind::LimitExceeded,
+                format!(
+                    "{} has more than the 254 arguments it takes in ods",
+                    call.name
+                ),
+            ))
+        }
         // Spec §5.2 (#113).
         OperandKind::Call(call)
             if !ODS_ARGUMENTS.iter().any(|(name, fewest, most)| {
