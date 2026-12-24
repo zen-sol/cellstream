@@ -60,6 +60,9 @@ pub(crate) enum OperandKind {
     Name(Name),
     /// A structured reference such as `Table1[Col]`, kept as written.
     StructuredReference(String),
+    /// `[b]` where `LAMBDA` declares the optional parameter `b`; `_xlop.b`
+    /// in xlsx (spec §5.2, #616).
+    OptionalParameter(String),
     Paren(Box<Expr>),
     Call(Call),
     /// `LAMBDA(x,x)(1)`: an immediate call (spec §5.2, #203).
@@ -284,7 +287,9 @@ impl OperandKind {
                 REFERENCE_FUNCTIONS.contains(&call.name.as_str())
                     || call.name.eq_ignore_ascii_case(super::ANCHOR_ARRAY)
             }
-            Self::Constant(_) | Self::Array(_) | Self::Single(_) => false,
+            Self::Constant(_) | Self::Array(_) | Self::OptionalParameter(_) | Self::Single(_) => {
+                false
+            }
         }
     }
 }
@@ -301,10 +306,11 @@ impl Expr {
     }
 
     /// The text of the expression where `LET` or `LAMBDA` declares a
-    /// parameter: a plain name.
+    /// parameter: a plain name, or an optional parameter.
     pub(crate) fn parameter_name(&self) -> Option<&str> {
         match self {
             Self::Operand(operand) => match &operand.kind {
+                OperandKind::OptionalParameter(name) => Some(name),
                 OperandKind::Name(name) if name.scope == Scope::Workbook => Some(&name.text),
                 _ => None,
             },

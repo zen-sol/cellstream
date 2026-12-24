@@ -1,0 +1,12 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/excel/optional-parameters.ods
+---
+[formula]
+0!C1 Some("=LAMBDA(a,[b],IF(ISOMITTED(b),a,a+b))(5)") → -
+0!C2 Some("=LAMBDA(a,[b],IF(ISOMITTED(b),a,a+b))(5,3)") → -
+0!C3 Some("=LAMBDA([a],[b],1)()") → -
+0!C4 Some("=LET(f,LAMBDA(x,[y],IF(ISOMITTED(y),x,y)),f(1)+f(1,2))") → -
+0!C6 Some("=LAMBDA([f],IF(ISOMITTED(f),1,f(2)))(LAMBDA(x,[y],x+1))") → -
+[width]
+0!A:XFD - → 64

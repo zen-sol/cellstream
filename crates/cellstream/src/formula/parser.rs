@@ -912,7 +912,18 @@ impl Parser<'_> {
     fn call(&mut self, name: String) -> Result<OperandKind> {
         let open = self.pos;
         let (args, space) = self.arguments()?;
-        let call = Call { name, args, space };
+        let mut call = Call { name, args, space };
+        // `[b]`, which alone reads as a structured reference (#616).
+        for kind in super::lambda_parameters(&mut call) {
+            if let OperandKind::StructuredReference(text) = kind
+                && let Some(name) = text
+                    .strip_prefix('[')
+                    .and_then(|text| text.strip_suffix(']'))
+                && is_name(name)
+            {
+                *kind = OperandKind::OptionalParameter(name.to_owned());
+            }
+        }
         self.check_parameters(&call, open)?;
         Ok(OperandKind::Call(call))
     }
@@ -952,7 +963,8 @@ impl Parser<'_> {
 
     /// [MS-XLSX] 2.2.2 `let-params` and `lambda-params`: `LET` takes 1 to
     /// 126 name and value pairs and a calculation, `LAMBDA` up to 252
-    /// parameters and a body; every parameter is a plain name.
+    /// parameters and a body; every parameter is a plain name, or in `LAMBDA`
+    /// an optional one, `[b]`, after all the others (spec §5.2, #616).
     fn check_parameters(&self, call: &Call, open: usize) -> Result<()> {
         let count = call.args.len();
         let shape = match call.name.as_str() {
@@ -964,7 +976,7 @@ impl Parser<'_> {
         let names = call.args.iter().enumerate().filter(|(i, _)| scope.declares(*i)).all(|(_, argument)| {
             matches!(argument, Argument::Expr(expr) if expr.parameter_name().is_some())
         });
-        if shape && names {
+        if shape && names && super::optional_parameters_last(call) {
             return Ok(());
         }
         Err(self.expected_at(
@@ -972,7 +984,7 @@ impl Parser<'_> {
             if call.name == "LET" {
                 "name and value pairs, then a calculation, as the arguments of LET"
             } else {
-                "names, then a body, as the arguments of LAMBDA"
+                "names, the optional ones last and as [name], then a body, as the arguments of LAMBDA"
             },
         ))
     }

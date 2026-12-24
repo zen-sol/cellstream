@@ -553,6 +553,11 @@ impl<'a> Compiler<'a> {
                 ErrorKind::InvalidValue,
                 "a formula in xls cannot hold `#` or `@`",
             )),
+            // `call` refuses LAMBDA, the only call that has one (#616).
+            OperandKind::OptionalParameter(_) => Err(Error::new(
+                ErrorKind::InvalidValue,
+                "a formula in xls cannot hold an optional parameter of LAMBDA",
+            )),
             // Spec §5.2 (#203): Excel itself loses it.
             OperandKind::ImmediateCall(_) => Err(Error::new(
                 ErrorKind::InvalidValue,
@@ -2359,6 +2364,10 @@ pub(super) mod tests {
             let error = rejects(text);
             assert_eq!(error.kind(), ErrorKind::InvalidValue, "{text}");
             assert!(error.to_string().contains("immediate call"), "{error}");
+        }
+        // Spec §5.2 (#616).
+        for text in ["=LAMBDA([y],1)", "=SUM(MAP(B1:B3,LAMBDA([y],1)))"] {
+            assert_eq!(rejects(text).kind(), ErrorKind::InvalidValue, "{text}");
         }
         // The common checks of spec §5.2.
         assert_eq!(

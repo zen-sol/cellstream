@@ -251,6 +251,15 @@ impl Emitter {
                 _ => dialect.name(&mut self.out, defined),
             },
             OperandKind::StructuredReference(text) => self.out.push_str(text),
+            // Ods refuses it before emitting (spec §5.2).
+            OperandKind::OptionalParameter(name) => {
+                if dialect == Dialect::Canonical {
+                    let _ = write!(self.out, "[{name}]");
+                } else {
+                    self.out.push_str(scope::OPTIONAL_PREFIX);
+                    self.out.push_str(name);
+                }
+            }
             OperandKind::Paren(inner) => {
                 self.out.push('(');
                 self.expr(inner);
