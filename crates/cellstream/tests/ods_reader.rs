@@ -1186,10 +1186,8 @@ fn the_rows_of_excel_and_libreoffice_read() {
     }
     assert!(cells > 10_000, "{cells}");
     // Spec §9.3: every Formula translates but the one past the 64 levels of
-    // the parser (§5.2), the immediate call `LAMBDA(x,x+1)(1)`, the unions
-    // with `E1#`, which LibreOffice writes `([.D1];_xlfn.anchorarray([.E1]))`,
-    // with a `;` where OpenFormula has `~`; and the references to another
-    // Workbook (#174).
+    // the parser (§5.2), the immediate call `LAMBDA(x,x+1)(1)` and the
+    // references to another Workbook (#174).
     assert!(formulas > 1_000, "{formulas}");
     untranslated.sort();
     assert_eq!(
@@ -1200,9 +1198,6 @@ fn the_rows_of_excel_and_libreoffice_read() {
             "external-links-resaved.ods 0 1",
             "external-links-resaved.ods 0 2",
             "ods-formulas.ods 49 2",
-            "spill-probes-excel-written.ods 2 1",
-            "spill-probes-typed.ods 2 1",
-            "spill-probes-written.ods 2 1",
         ]
     );
 }
