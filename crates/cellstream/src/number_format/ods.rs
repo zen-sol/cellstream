@@ -412,6 +412,9 @@ fn in_subset(tokens: &[Token]) -> std::result::Result<(), String> {
             Token::AmPm { short: false } if !date => {
                 return Err("AM/PM without a date or a time has no ods form".into());
             }
+            Token::DbNum => {
+                return Err("[DBNum] is outside the subset that ods holds".into());
+            }
             Token::Color(color) if rgb(color).is_none() => {
                 return Err(format!("[{color}] is outside the subset that ods holds"));
             }

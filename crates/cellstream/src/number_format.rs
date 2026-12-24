@@ -129,6 +129,8 @@ enum Token {
     },
     /// `[$symbol-LCID]`: the text after `$`, never empty.
     Locale(String),
+    /// `[DBNum1]` to `[DBNum4]`, in any case: East Asian digits.
+    DbNum,
     /// `[h]`, `[mm]`, `[ss]`...: an elapsed time, its unit and its length.
     Elapsed(char, usize),
     /// `0`, `#` or `?`.
@@ -399,6 +401,13 @@ fn bracket(inside: &str) -> std::result::Result<Token, String> {
             Ok(Token::Locale(locale.into()))
         };
     }
+    // Not in the ABNF of [MS-XLS] 2.4.126; Excel opens them (#810).
+    if let Some((name, n)) = inside.split_at_checked(5)
+        && name.eq_ignore_ascii_case("DBNum")
+        && matches!(n, "1" | "2" | "3" | "4")
+    {
+        return Ok(Token::DbNum);
+    }
     if let Some(first) = inside.chars().next()
         && matches!(first, 'h' | 'm' | 's')
         && inside.chars().all(|c| c == first)
@@ -466,6 +475,7 @@ fn classify(tokens: &[Token]) -> std::result::Result<Section, String> {
     let mut color = false;
     let mut condition = false;
     let mut locale = false;
+    let mut db_num = false;
     let mut started = false;
     let mut content = Vec::new();
     for token in tokens {
@@ -473,6 +483,8 @@ fn classify(tokens: &[Token]) -> std::result::Result<Section, String> {
             Token::Literal(_) | Token::Fill(_) => {}
             Token::Locale(_) if locale => return Err("a section has two locales".into()),
             Token::Locale(_) => locale = true,
+            Token::DbNum if db_num => return Err("a section has two [DBNum]".into()),
+            Token::DbNum => db_num = true,
             Token::Color(_) | Token::Condition { .. } if started => {
                 return Err("a colour or a condition comes after the content".into());
             }
@@ -804,6 +816,45 @@ mod tests {
         assert_eq!(for_writing("mm:ss.0").unwrap(), Some(47));
         assert_eq!(for_writing("mmss.0").unwrap(), None);
         assert_eq!(for_writing("0.000").unwrap(), None);
+    }
+
+    /// What Excel 16.0.20625 opens of `[DBNum]`, in xlsx and in xls: 1 to 4,
+    /// with any locale or none, anywhere in a section, once (spec §5.3, #810).
+    #[test]
+    fn for_writing_accepts_dbnum1_to_dbnum4() {
+        for format in [
+            "[DBNum1]0",
+            "[DBNum2][$-804]0",
+            "[DBNum3][$-409]0",
+            "[DBNum4][$-411]0",
+            "[$-804][DBNum1]0",
+            "[dbnum1]0",
+            "[DBNUM1]0",
+            "[DBNum1][Red]0",
+            "[Red][DBNum1]0",
+            "[>5][DBNum1]0;0",
+            "0[DBNum1]",
+            "[DBNum1]",
+            "[DBNum1]General",
+            "[DBNum1]@",
+            "[DBNum1]yyyy\"年\"m\"月\"",
+            "0;0;0;[DBNum1]@",
+        ] {
+            assert!(for_writing(format).is_ok(), "{format}");
+        }
+        for format in [
+            "[DBNum0]0",
+            "[DBNum5]0",
+            "[DBNum01]0",
+            "[DBNum]0",
+            "[DBNum1][DBNum2]0",
+        ] {
+            assert_eq!(
+                for_writing(format).unwrap_err().kind(),
+                ErrorKind::InvalidValue,
+                "{format}"
+            );
+        }
     }
 
     /// Excel 16.0.20625 refuses the whole xlsx, and drops the format of an

@@ -1111,7 +1111,15 @@ fn an_untranslatable_number_format_is_approximated_unless_strict() {
     let noon = DateTime::new(day, 12, 0, 0, 0).unwrap();
     let time = Duration::from_micros(3_600_000_000);
     // The format, the Value, then the format and the Value read back.
-    let cases: [(&str, Value<'_>, &str, Value<'_>); 11] = [
+    let cases: [(&str, Value<'_>, &str, Value<'_>); 13] = [
+        // `[DBNum1]` is neither a language nor a colour (#810).
+        (
+            "[DBNum1][$-804]0",
+            Value::Number(2.0),
+            "General",
+            Value::Number(2.0),
+        ),
+        ("[DBNum1]yyyy-mm-dd", day.into(), "m/d/yyyy", day.into()),
         ("mmmmm", day.into(), "m/d/yyyy", day.into()),
         ("mmmmm", noon.into(), "m/d/yyyy h:mm", noon.into()),
         ("h:mm A/P", time.into(), "[h]:mm:ss", time.into()),
@@ -1158,8 +1166,7 @@ fn an_untranslatable_number_format_is_approximated_unless_strict() {
         let cell = CellInput::new(value.clone()).with_style(id);
         writer.add_row(at, [(0, cell)], None).unwrap();
     }
-    // `[DBNum1]` is outside the grammar of every File Format.
-    for format in ["0;0;0;0;0", "\"open", "[DBNum1]0"] {
+    for format in ["0;0;0;0;0", "\"open", "[DBNum5]0"] {
         assert_eq!(
             writer.add_style(formatted(format)).unwrap_err().kind(),
             ErrorKind::InvalidValue,
