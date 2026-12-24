@@ -1,6 +1,6 @@
 [package]
 name = "cellstream"
-version = "0.1.2"
+version = "0.2.0"
 description = "Streaming read and write of csv, xls, xlsx and ods spreadsheets with low, constant memory"
 edition.workspace = true
 rust-version.workspace = true
