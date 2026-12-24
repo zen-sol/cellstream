@@ -9,8 +9,8 @@ mod files;
 
 use cellstream::{
     CellInput, CellRange, Color, CsvOptions, Date, DateTime, DocumentProperties, Duration,
-    ErrorKind, ErrorValue, Format, ReadOptions, Reader, SheetVisibility, Timestamp, Underline,
-    Value, WriteOptions, Writer, open_path,
+    ErrorKind, ErrorValue, Format, ReadOptions, Reader, SheetVisibility, Style, Timestamp,
+    Underline, Value, WriteOptions, Writer, open_path,
 };
 use files::{files, fixture};
 
@@ -307,6 +307,82 @@ fn excel_formula_limits_are_read() {
 // Spec §5.2: the Formulas of the phase 3 checklist resaved by Excel desktop
 // (`excel-11-formulas.xlsx`, Formula in B from row 2): all of them
 // translate, as Excel shows them.
+#[test]
+fn excel_merged_ranges_before_the_rows_are_read_though_excel_refuses_them() {
+    for name in ["limits/merge-before.xlsx", "limits/merge-after.xlsx"] {
+        let mut reader = open_path(fixture(name), ReadOptions::default()).unwrap();
+        reader.select_sheet(0).unwrap();
+        while reader.next_row().unwrap().is_some() {}
+        let merged = reader.merged_ranges().unwrap();
+        assert_eq!(merged, [CellRange::new(0, 0, 1, 1).unwrap()], "{name}");
+    }
+}
+
+// What Excel does with the files of `limits/`, which `make-fixtures.ps1`
+// writes (generation-log-limits.json, #792 10.9 R16): the writers take the
+// Formulas and the Number Formats that Excel keeps and refuse the others.
+#[test]
+fn the_writers_keep_the_limits_of_excel() {
+    let log = std::fs::read_to_string(fixture("generation-log-limits.json")).unwrap();
+    let log: serde_json::Value = serde_json::from_str(log.trim_start_matches('\u{feff}')).unwrap();
+    let files = &log["limits"];
+    let written = |format, formula: Option<&str>, number_format: Option<String>| {
+        let mut writer = Writer::create(Vec::new(), format, WriteOptions::default()).unwrap();
+        let mut style = Style::default();
+        style.number_format = number_format;
+        let style = writer.add_style(style)?;
+        writer.start_sheet("Probes", &[])?;
+        let mut input = CellInput::new(1.0).with_style(style);
+        if let Some(formula) = formula {
+            input = input.with_formula(formula);
+        }
+        writer.add_row(0, [(0, input)], None)
+    };
+
+    for (name, format) in [
+        ("prefixed-8192.xlsx", Format::Xlsx),
+        ("prefixed-8193.xlsx", Format::Xlsx),
+        ("escaped-8192.xlsx", Format::Xlsx),
+        ("escaped-8193.xlsx", Format::Xlsx),
+        ("formula-8191.ods", Format::Ods),
+        ("formula-8192.ods", Format::Ods),
+        ("formula-8193.ods", Format::Ods),
+    ] {
+        let path = fixture(&format!("limits/{name}"));
+        let mut reader = open_path(path, ReadOptions::default()).unwrap();
+        let (_, formula) = formula_at(&mut reader, 0, 0).unwrap();
+        let result = written(format, Some(&formula.unwrap()), None);
+        // Excel drops a Formula of 8,192 characters from an ods, which the
+        // Writer takes: a question for the user (.ralph/domande.md).
+        let kept = files[name]["hasFormula"] == true || name == "formula-8192.ods";
+        assert_eq!(result.is_ok(), kept, "{name}: {result:?}");
+    }
+
+    let in_xls = files["conditions.xls"]["formats"].as_object().unwrap();
+    assert_eq!(in_xls.len(), 17);
+    for i in 0..in_xls.len() {
+        let in_xlsx = &files[format!("condition-{i}.xlsx")];
+        let number = in_xlsx["number"].as_str().unwrap();
+        for (format, kept) in [
+            (Format::Xlsx, in_xlsx["opened"] == true),
+            (Format::Xls, in_xls[number] != "General"),
+        ] {
+            let result = written(format, None, Some(format!("[<={number}]0;0")));
+            assert_eq!(result.is_ok(), kept, "{format:?} {number}: {result:?}");
+        }
+    }
+
+    // In xls Excel takes 31 arguments of CONCAT and reopens them as
+    // `#VALUE!`; 30 and the name are its 31 `cparams`.
+    let mut reader = open_path(fixture("limits/concat.xls"), ReadOptions::default()).unwrap();
+    let thirty = (1..=30).map(|n: u32| n.to_string()).collect::<Vec<_>>();
+    let thirty = format!("=CONCAT({})", thirty.join(","));
+    let (_, read) = formula_at(&mut reader, 0, 0).unwrap();
+    assert_eq!(read, Some(thirty));
+    let (_, read) = formula_at(&mut reader, 1, 0).unwrap();
+    assert_eq!(read.as_deref(), Some("=#VALUE!"));
+}
+
 #[test]
 fn excel_formulas_are_read() {
     let mut reader = open_path(fixture("excel-11-formulas.xlsx"), ReadOptions::default()).unwrap();
@@ -984,7 +1060,7 @@ fn excel_xlsx_cell_styles_are_read() {
 fn excel_xlsx_rows_read_to_the_end() {
     let names: Vec<String> = files(&fixture(""), &["xlsx", "xlsm"])
         .iter()
-        .filter_map(|path| path.file_name())
+        .filter_map(|path| path.strip_prefix(fixture("")).ok())
         .map(|name| name.to_string_lossy().into_owned())
         .collect();
     assert!(names.len() > 20);
