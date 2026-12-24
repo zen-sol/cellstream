@@ -9,9 +9,10 @@
 
 use std::io::Write;
 
-use super::cell::{CachedResult, FormulaCell, formula_records, ptg_exp};
+use super::cell::{CachedResult, FormulaCell, formula_records, ptg_exp, rk_number};
 use super::container::{BIFF8, WORKSHEET};
 use super::record::{Record, kind};
+use super::rows::RK_REC;
 use super::stylesheet::{DEFAULT_XF, ICV_FOREGROUND};
 use crate::arrays::ArrayRanges;
 use crate::columns::{runs, width_256ths};
@@ -66,10 +67,75 @@ const SHEET_ESTIMATE: usize = 64;
 const COL_INFO_ESTIMATE: usize = 64;
 
 /// The records of a cell of a row, ready to write: the cell record, then
-/// those that follow it (the `String` of a Formula and its `Continue`).
+/// those that follow it (the `String` of a Formula and its `Continue`). A
+/// `MulRk` or `MulBlank` holds the cells up to `last_column`.
 pub(crate) struct CellRecord {
-    pub(crate) column: u16,
-    pub(crate) records: Vec<Record>,
+    column: u16,
+    last_column: u16,
+    records: Vec<Record>,
+}
+
+impl CellRecord {
+    /// The records of the cell at `column`.
+    pub(crate) fn new(column: u16, records: Vec<Record>) -> Self {
+        Self {
+            column,
+            last_column: column,
+            records,
+        }
+    }
+}
+
+/// Adds an empty cell to `cells`, those before it in the row: a `Blank` or
+/// part of a `MulBlank` ([MS-XLS] 2.4.20, 2.4.174).
+pub(crate) fn push_blank(cells: &mut Vec<CellRecord>, at: (u16, u16), xf: u16) {
+    let kinds = [kind::BLANK, kind::MUL_BLANK];
+    push_entry(cells, at, kinds, &xf.to_le_bytes());
+}
+
+/// Adds a Number checked by [`number`](super::cell::number) to `cells`,
+/// those before it in the row: an `RK` or part of a `MulRk` ([MS-XLS]
+/// 2.4.220, 2.4.175) if an `RkNumber` holds it, else a `Number` (2.4.180).
+pub(crate) fn push_number(cells: &mut Vec<CellRecord>, at: (u16, u16), xf: u16, value: f64) {
+    if let Some(rk) = rk_number(value) {
+        // [MS-XLS] 2.5.218 RkRec.
+        let mut entry = [0; RK_REC];
+        entry[..2].copy_from_slice(&xf.to_le_bytes());
+        entry[2..].copy_from_slice(&rk.to_le_bytes());
+        push_entry(cells, at, [kind::RK, kind::MUL_RK], &entry);
+    } else {
+        let (row, column) = at;
+        let record = Record::new(kind::NUMBER).u16(row).u16(column).u16(xf);
+        cells.push(CellRecord::new(column, vec![record.f64(value)]));
+    }
+}
+
+/// Adds the cell at `row` and `column` to `cells`: a record of type
+/// `single` with `entry`, its XF index and its value, or one more entry of
+/// the record of the cell beside it, which becomes a `many`.
+fn push_entry(
+    cells: &mut Vec<CellRecord>,
+    (row, column): (u16, u16),
+    [single, many]: [u16; 2],
+    entry: &[u8],
+) {
+    if let Some(beside) = cells.last_mut()
+        && beside.last_column + 1 == column
+        && let [record] = beside.records.as_mut_slice()
+        && (record.kind == single || record.kind == many)
+    {
+        if record.kind == many {
+            // The `colLast` of the entries so far.
+            record.data.truncate(record.data.len() - 2);
+        }
+        record.kind = many;
+        record.data.extend(entry);
+        record.data.extend(column.to_le_bytes());
+        beside.last_column = column;
+        return;
+    }
+    let record = Record::new(single).u16(row).u16(column).bytes(entry);
+    cells.push(CellRecord::new(column, vec![record]));
 }
 
 /// The current row block: up to 32 consecutive rows ([MS-XLS] 2.4.78).
@@ -383,7 +449,7 @@ impl Sheet {
                     fill: false,
                     always_calc: false,
                 })?;
-                cells.push(CellRecord { column, records });
+                cells.push(CellRecord::new(column, records));
             }
         }
         if cells.len() > given {
@@ -406,7 +472,7 @@ impl Sheet {
         let (Some(first), Some(last)) = (cells.first(), cells.last()) else {
             return Ok(());
         };
-        let (first, last) = (first.column, last.column);
+        let (first, last) = (first.column, last.last_column);
         if self.block.rows.is_empty() {
             self.block.number = row / BLOCK_ROWS;
         } else if row / BLOCK_ROWS != self.block.number {
@@ -658,10 +724,10 @@ mod tests {
     }
 
     fn cell(column: u16) -> CellRecord {
-        CellRecord {
+        CellRecord::new(
             column,
-            records: vec![Record::new(kind::BLANK).u16(0).u16(column).u16(DEFAULT_XF)],
-        }
+            vec![Record::new(kind::BLANK).u16(0).u16(column).u16(DEFAULT_XF)],
+        )
     }
 
     // [MS-XLS] 2.4.78: one DBCell per block of 32 rows, with the offsets of

@@ -8,6 +8,9 @@ use cellstream::{ReadOptions, Value, open_path};
 
 #[path = "common/checklist.rs"]
 mod checklist;
+#[path = "../examples/common/compact_records.rs"]
+#[expect(dead_code, reason = "the file is Excel's here, not written again")]
+mod compact_records;
 #[path = "common/dump.rs"]
 mod dump;
 #[path = "common/files.rs"]
@@ -30,10 +33,11 @@ use files::fixture;
 
 // [MS-CFB] 2.2, 2.5: `09-fat-109.xls` and `10-fat-110.xls`, written by
 // `write_rows` with the most rows of 20 numbers that fit in 109 FAT sectors
-// (the last in the header) and in 110 (with a DIFAT sector), resaved by
-// Excel desktop, read back as written: the Cell at row `r` and column `c`
-// holds `r * 20 + c`, with no row missing. Writing them again, with the
-// search of the example, is too slow for a test.
+// (the last in the header) and in 110 (with a DIFAT sector) when each was in
+// a `Number` record, resaved by Excel desktop, read back as written: the
+// Cell at row `r` and column `c` holds `r * 20 + c`, with no row missing.
+// Writing them again, with the search of the example, is too slow for a
+// test.
 #[test]
 fn fat_files_read_back_from_excel() {
     // The rows of each fixture, counted from its Cell records.
@@ -53,6 +57,53 @@ fn fat_files_read_back_from_excel() {
             count += 1;
         }
         assert_eq!(count, rows, "{name}");
+    }
+}
+
+// Spec §9.2: Excel desktop reads the `RK`, `MulRk` and `MulBlank` records of
+// cellstream (example `compact_records`) without repair, each Number with
+// the same bits and each Cell with its Style; its xlsx has every digit of
+// what it read.
+#[test]
+fn compact_records_read_back_from_excel() {
+    let log = fixture("generation-log-compact-records.json");
+    let log: serde_json::Value = serde_json::from_str(
+        std::fs::read_to_string(log)
+            .unwrap()
+            .trim_start_matches('\u{FEFF}'),
+    )
+    .unwrap();
+    assert_eq!(
+        log["compactRecords"]["repairLogs"],
+        serde_json::json!([]),
+        "{log}"
+    );
+    let numbers = compact_records::numbers();
+    for extension in ["xls", "xlsx"] {
+        let name = format!("compact-records-resaved.{extension}");
+        let mut excel = open_path(fixture(&name), ReadOptions::default()).unwrap();
+        for (sheet, expected) in [(0, numbers.len()), (1, 10)] {
+            excel.select_sheet(sheet).unwrap();
+            let mut cells = Vec::new();
+            while let Some(row) = excel.next_row().unwrap() {
+                let row_start = row.index() as usize * compact_records::COLUMNS;
+                cells.extend(row.cells().map(|(column, cell)| {
+                    let number = match cell.value() {
+                        Value::Number(n) => Some(n.to_bits()),
+                        Value::Empty => None,
+                        other => panic!("{name}: {other:?}"),
+                    };
+                    (row_start + usize::from(column), number, cell.style())
+                }));
+            }
+            assert_eq!(cells.len(), expected, "{name}");
+            for (i, (at, number, style)) in cells.into_iter().enumerate() {
+                let written = (sheet == 0).then(|| numbers[i].to_bits());
+                assert_eq!((at, number), (i, written), "{name}");
+                let fill = compact_records::FILLS[i % 2];
+                assert_eq!(excel.style(style).fill, Some(fill), "{name} {i}");
+            }
+        }
     }
 }
 

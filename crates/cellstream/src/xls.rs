@@ -43,7 +43,9 @@ use self::links::Links;
 pub use self::reader::Reader;
 pub(crate) use self::record::kind;
 use self::record::{Record, xl_unicode_string};
-use self::sheet::{CellRecord, GRID, MAX_COLUMN, MAX_ROW, Sheet, SheetSummary};
+use self::sheet::{
+    CellRecord, GRID, MAX_COLUMN, MAX_ROW, Sheet, SheetSummary, push_blank, push_number,
+};
 use self::sst::SharedStrings;
 use self::styles::{Styles, XfLookup};
 use self::stylesheet::DEFAULT_XF;
@@ -561,15 +563,13 @@ impl<W: Write> Writer<W> {
                     formula(cell.cached_result(), &exp, &[], &[], false)?
                 }
                 (Prepared::Empty, None) => {
-                    vec![Record::new(kind::BLANK).u16(row16).u16(column).u16(xf)]
+                    push_blank(&mut records, (row16, column), xf);
+                    continue;
                 }
-                (Prepared::Number(n), None) => vec![
-                    Record::new(kind::NUMBER)
-                        .u16(row16)
-                        .u16(column)
-                        .u16(xf)
-                        .f64(n),
-                ],
+                (Prepared::Number(n), None) => {
+                    push_number(&mut records, (row16, column), xf, n);
+                    continue;
+                }
                 (Prepared::String(text), None) => {
                     let index = self.strings.add(text, &mut self.budget)?;
                     vec![
@@ -589,10 +589,7 @@ impl<W: Write> Writer<W> {
                         .u8(u8::from(error)),
                 ],
             };
-            records.push(CellRecord {
-                column,
-                records: cell_records,
-            });
+            records.push(CellRecord::new(column, cell_records));
         }
         self.prepared = recycled(checked.cells);
         sheet.add_row(row, records, &mut self.body, &mut self.budget)

@@ -1156,6 +1156,32 @@ function Build-WrittenArrays {
     }
 }
 
+# --- compact-records (#66, #827 11.5d) --------------------------------------
+# The RK, MulRk and MulBlank records that cellstream writes (the
+# `compact_records` example), opened by Excel and saved again in xls and xlsx,
+# whose text has every digit of the numbers Excel read.
+function Build-CompactRecords {
+    $temp = Join-Path $env:TEMP 'cellstream-compact-records'
+    if (Test-Path $temp) { Remove-Item $temp -Recurse -Force }
+    [void](New-Item -ItemType Directory -Path $temp)
+    $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\..\..')).Path
+    Push-Location $repo
+    try {
+        & cargo run --quiet --release --example compact_records -- $temp
+        if ($LASTEXITCODE -ne 0) { throw "cargo run --example compact_records failed ($LASTEXITCODE)" }
+    } finally { Pop-Location }
+    $before = @(Get-ChildItem $env:TEMP -Filter 'error*.xml' | ForEach-Object Name)
+    $wb = $xl.Workbooks.Open((Join-Path $temp 'compact-records.xls'))
+    $wb.RemovePersonalInformation = $true
+    $log['compactRecords'] = [ordered]@{
+        repairLogs = @(Get-ChildItem $env:TEMP -Filter 'error*.xml' | Where-Object { $before -notcontains $_.Name } | ForEach-Object Name)
+    }
+    Save-As $wb 'compact-records-resaved.xls' $xlExcel8
+    Save-As $wb 'compact-records-resaved.xlsx' $xlOpenXMLWorkbook
+    $wb.Close($false)
+    Remove-Item $temp -Recurse -Force
+}
+
 # --- array-classes (#176, 10.7e) -------------------------------------------
 # The Ptg classes Excel writes in the rgce of an `Array` record: one classic
 # (CSE) array formula of one Cell per row of `probes` (A the label, B the
@@ -3312,6 +3338,7 @@ $builders = [ordered]@{
     'immediate-calls' = ${function:Build-ImmediateCalls}; 'limits' = ${function:Build-Limits}
     'xf-ext' = ${function:Build-XfExt}; 'underline' = ${function:Build-Underline}
     'written-arrays' = ${function:Build-WrittenArrays}; 'external-links' = ${function:Build-ExternalLinks}
+    'compact-records' = ${function:Build-CompactRecords}
 }
 # Not part of a full run: it needs the corpus (`cargo xtask corpus fetch`).
 if ($Only -contains 'corpus-probes') { $builders['corpus-probes'] = ${function:Build-CorpusProbes} }

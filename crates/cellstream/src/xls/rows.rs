@@ -11,7 +11,8 @@ use std::path::Path;
 use std::sync::Arc;
 
 use super::cell::{
-    BLANK_RESULT, BOOL_RESULT, ERROR_RESULT, NOT_A_NUMBER, STRING_RESULT, error_value,
+    BLANK_RESULT, BOOL_RESULT, ERROR_RESULT, NOT_A_NUMBER, RK_INT, RK_X100, STRING_RESULT,
+    error_value,
 };
 use super::cell_order::{CellSorter, cells_in_order, is_cell};
 use super::formula::{FormulaContext, FormulaMasters, MasterKind};
@@ -57,10 +58,6 @@ const SHR_FMLA_CCE: usize = 8;
 /// The offset of `cce` in an [MS-XLS] 2.4.4 `Array`: `ref`, the flags and
 /// four unused bytes.
 const ARRAY_CCE: usize = 12;
-/// The `fX100` bit of an [MS-XLS] 2.5.217 `RkNumber`: divided by 100.
-const RK_X100: u32 = 0x01;
-/// The `fInt` bit of an `RkNumber`: a signed 30-bit integer.
-const RK_INT: u32 = 0x02;
 
 /// What the rows need from the Globals Substream.
 pub(super) struct Context<'a> {
