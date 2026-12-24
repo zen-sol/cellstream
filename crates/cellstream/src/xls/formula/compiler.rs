@@ -2,6 +2,7 @@
 //! Syntax to the `Rgce` of a `CellParsedFormula` ([MS-XLS] 2.5.198.3), the
 //! Ptg tokens in reverse Polish order, in the form Excel writes.
 
+use super::ptg::{SER_BOOL, SER_ERR, SER_NUM, SER_STR};
 use super::ptg::{SPACE_BEFORE as BEFORE, SPACE_CLOSE as CLOSE, SPACE_OPEN as OPEN};
 use super::{Param, function, ptg};
 use crate::error::fit;
@@ -12,9 +13,9 @@ use crate::formula::ast::{
 use crate::formula::ast::{REFERENCE_FUNCTIONS, UNION};
 use crate::formula::{cited_sheets, parse, walk};
 use crate::memory::MemoryBudget;
-use crate::xls::cell::{error_code, number};
+use crate::xls::cell::{ARRAY_HEAD, error_code, number};
 use crate::xls::links::Links;
-use crate::xls::record::Chars;
+use crate::xls::record::{Chars, MAX_DATA, xl_unicode_string};
 use crate::{Error, ErrorKind, ErrorValue, Result};
 use std::convert::Infallible;
 
@@ -91,6 +92,10 @@ const MAX_WEIGHTED_SIZE: usize = 1_800;
 const MAX_FUNCTION_NESTING: usize = 8;
 const MAX_OPERANDS: usize = 40;
 
+/// The bytes of a `SerStr` of 255 wide characters: its type, `cch`, the
+/// flags and the characters.
+const LONGEST_SER_STR: usize = 1 + 2 + 1 + 2 * 255;
+
 /// The rows and columns of the xls grid ([MS-XLS] 2.5.198.84: a 16-bit row
 /// and an 8-bit column).
 pub(super) const ROWS: u32 = crate::xls::sheet::MAX_ROW + 1;
@@ -101,6 +106,12 @@ pub(super) const COLUMNS: u16 = 256;
 pub(in crate::xls) struct Compiled {
     /// The `rgce` of the `CellParsedFormula`.
     pub(in crate::xls) rgce: Vec<u8>,
+    /// The `RgbExtra` after it: a `PtgExtraArray` for each `PtgArray`.
+    pub(in crate::xls) extra: Vec<u8>,
+    /// For each header and value of `extra`, where it ends and the room a
+    /// record must have to take it: it goes on in a `Continue` only between
+    /// them.
+    pub(in crate::xls) units: Vec<(usize, usize)>,
     /// The Sheets it cites, possibly repeated, to check at `finish` (spec
     /// §5.2).
     pub(in crate::xls) sheets: Vec<String>,
@@ -113,6 +124,12 @@ impl Compiled {
     pub(in crate::xls) fn bytes(&self) -> usize {
         self.rgce
             .capacity()
+            .saturating_add(self.extra.capacity())
+            .saturating_add(
+                self.units
+                    .capacity()
+                    .saturating_mul(size_of::<(usize, usize)>()),
+            )
             .saturating_add(crate::memory::strings_bytes(&self.sheets))
     }
 }
@@ -134,9 +151,10 @@ pub(in crate::xls) enum Holder {
 ///
 /// The errors of [`parse`] and [`Links::xti`];
 /// [`ErrorKind::InvalidValue`] for what xls cannot hold (spec §9.2): a
-/// defined name, an array constant, a subnormal Number;
-/// [`ErrorKind::LimitExceeded`] for a reference beyond 65,536 × 256 and a
-/// text constant of more than 255 characters.
+/// defined name, a subnormal Number;
+/// [`ErrorKind::LimitExceeded`] for a reference beyond 65,536 × 256, an
+/// array constant of more than 256 columns and a text constant of more than
+/// 255 characters.
 pub(in crate::xls) fn compile(
     text: &str,
     links: &mut Links,
@@ -158,6 +176,8 @@ pub(in crate::xls) fn compile(
     }
     let Tokens {
         rgce,
+        extra,
+        units,
         volatile,
         weight,
     } = tokens;
@@ -167,8 +187,17 @@ pub(in crate::xls) fn compile(
             format!("formula of {weight} weighted bytes, beyond the 1,800 of xls"),
         ));
     }
+    // Spec §9.2: an `Array` cannot go on in a `Continue`.
+    if holder == Holder::Array && ARRAY_HEAD + rgce.len() + extra.len() > MAX_DATA {
+        return Err(Error::new(
+            ErrorKind::LimitExceeded,
+            "the array constants of an array formula do not fit the 8,224 bytes of its record in xls",
+        ));
+    }
     Ok(Compiled {
         rgce,
+        extra,
+        units,
         sheets: cited_sheets(&formula),
         volatile,
     })
@@ -177,6 +206,8 @@ pub(in crate::xls) fn compile(
 /// The Ptgs of a Formula and their weighted size.
 struct Tokens {
     rgce: Vec<u8>,
+    extra: Vec<u8>,
+    units: Vec<(usize, usize)>,
     volatile: bool,
     weight: usize,
 }
@@ -192,6 +223,9 @@ fn assemble<'a>(
     let mut compiler = Compiler {
         holder,
         rgce: Vec::new(),
+        extra: Vec::new(),
+        units: Vec::new(),
+        array_constants: false,
         links,
         budget,
         in_reference_expression: false,
@@ -204,6 +238,7 @@ fn assemble<'a>(
     // [MS-XLS] 2.5.198.3: the result of a cell formula is a value.
     compiler.expr(expr, Class::Value)?;
     let mut rgce = compiler.rgce;
+    let (extra, units) = (compiler.extra, compiler.units);
     let volatile = compiler.volatile;
     let mut weight = rgce.len() + compiler.extra_weight;
     // 2.5.198.104 `rgce`: a Formula with a volatile function starts with a
@@ -221,6 +256,8 @@ fn assemble<'a>(
     }
     Ok(Tokens {
         rgce,
+        extra,
+        units,
         volatile,
         weight,
     })
@@ -259,11 +296,23 @@ fn spaced_area<'a>(
     }
 }
 
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "independent facts about the place of the operand being compiled"
+)]
 struct Compiler<'a> {
     /// In an `Array` a value in the position of a reference is an array, and
     /// so are the condition of IF and the index of CHOOSE (spec §9.2).
     holder: Holder,
     rgce: Vec<u8>,
+    extra: Vec<u8>,
+    units: Vec<(usize, usize)>,
+    /// Whether an array constant here is of class array even where a value
+    /// is expected, as Excel writes it (array-constants.xls): under an
+    /// operator or a function in the position of a reference that cannot
+    /// return one, in the condition of IF, the index of CHOOSE and
+    /// TRANSPOSE.
+    array_constants: bool,
     links: &'a mut Links,
     budget: &'a mut MemoryBudget,
     /// Whether the compiler is inside the operands of `:`, `,` or the
@@ -324,6 +373,14 @@ impl<'a> Compiler<'a> {
 
     /// `expr`, in the position of an operand of class `class`.
     fn expr(&mut self, expr: &'a Expr, class: Class) -> Result<()> {
+        let outer = self.array_constants;
+        self.array_constants |= class == Class::Reference && !matches!(expr, Expr::Operand(_));
+        let result = self.tokens(expr, class);
+        self.array_constants = outer;
+        result
+    }
+
+    fn tokens(&mut self, expr: &'a Expr, class: Class) -> Result<()> {
         match expr {
             Expr::Operand(operand) => self.operand(operand, class),
             // [MS-XLS] 2.5.198.104 `unary-expression`: the operand, then the
@@ -473,10 +530,7 @@ impl<'a> Compiler<'a> {
                 Ok(())
             }
             OperandKind::Constant(constant) => self.constant(constant),
-            OperandKind::Array(_) => Err(Error::new(
-                ErrorKind::InvalidValue,
-                "a formula in xls cannot hold an array constant",
-            )),
+            OperandKind::Array(rows) => self.array(rows, class),
             OperandKind::Name(name) => Err(Error::new(
                 ErrorKind::InvalidValue,
                 format!(
@@ -505,6 +559,66 @@ impl<'a> Compiler<'a> {
                 "a formula in xls cannot hold an immediate call such as LAMBDA(x,x)(1)",
             )),
         }
+    }
+
+    /// [MS-XLS] 2.5.198.32 `PtgArray` and, in the `RgbExtra`, the
+    /// 2.5.198.59 `PtgExtraArray` with its values row by row. The seven
+    /// bytes of `PtgArray` are unused: the size, as Excel writes them.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::LimitExceeded`] beyond the 256 columns of xls, where
+    /// Excel writes `#VALUE!` instead.
+    fn array(&mut self, rows: &[Vec<Constant>], class: Class) -> Result<()> {
+        let columns = rows.first().map_or(0, Vec::len);
+        let columns = u8::try_from(columns.saturating_sub(1)).map_err(|_| {
+            Error::new(
+                ErrorKind::LimitExceeded,
+                "an array constant has more than the 256 columns of xls",
+            )
+        })?;
+        let last_row: u16 = fit(rows.len().saturating_sub(1), "rows of an array constant")?;
+        let class = match class {
+            Class::Value if !self.array_constants => Class::Value,
+            _ => Class::Array,
+        };
+        let [low, high] = last_row.to_le_bytes();
+        self.rgce
+            .extend([ptg::ARRAY | class.bits(), columns, low, high, high, 0, 0, 0]);
+        // ACTUAL_PTG_SIZE 15.
+        self.extra_weight += 7;
+        self.extra.extend([columns, low, high]);
+        self.units.push((self.extra.len(), 3));
+        for constant in rows.iter().flatten() {
+            let start = self.extra.len();
+            match constant {
+                Constant::Number(value) => {
+                    self.extra.push(SER_NUM);
+                    self.extra.extend(number(*value)?.to_le_bytes());
+                }
+                Constant::Text(text) => {
+                    self.extra.push(SER_STR);
+                    self.extra.extend(xl_unicode_string(text)?);
+                }
+                // `SerBool` and `SerErr`: the byte and seven unused.
+                Constant::Bool(value) => {
+                    self.extra
+                        .extend([SER_BOOL, u8::from(*value), 0, 0, 0, 0, 0, 0, 0]);
+                }
+                Constant::Error(value) => {
+                    let code = error_code(value)?;
+                    self.extra.extend([SER_ERR, code, 0, 0, 0, 0, 0, 0, 0]);
+                }
+            }
+            // Excel keeps for any string the room of the longest one, 255
+            // wide characters (array-constants.xls).
+            let room = match constant {
+                Constant::Text(_) => LONGEST_SER_STR,
+                _ => self.extra.len() - start,
+            };
+            self.units.push((self.extra.len(), room));
+        }
+        Ok(())
     }
 
     /// [MS-XLS] 2.5.198.84 `PtgRef`, 2.5.198.27 `PtgArea` and 2.5.198.86
@@ -617,6 +731,15 @@ impl<'a> Compiler<'a> {
     /// CHOOSE stay values in an array context (`array-ctx-if`,
     /// `array-ctx-choose-index`).
     fn function_call(&mut self, call: &'a Call, name: &Space, class: Class) -> Result<()> {
+        let outer = self.array_constants;
+        self.array_constants |=
+            class == Class::Reference && !REFERENCE_FUNCTIONS.contains(&call.name.as_str());
+        let result = self.arguments_and_function(call, name, class);
+        self.array_constants = outer;
+        result
+    }
+
+    fn arguments_and_function(&mut self, call: &'a Call, name: &Space, class: Class) -> Result<()> {
         if let Some(Argument::Expr(last)) = call.args.last() {
             self.close = Some(last.trailing());
         }
@@ -670,6 +793,8 @@ impl<'a> Compiler<'a> {
             }
             _ => {}
         }
+        // `function_call` restores it.
+        self.array_constants |= function.name == "TRANSPOSE";
         for (argument, &class) in call.args.iter().zip(&classes) {
             self.argument(argument, class)?;
         }
@@ -692,6 +817,14 @@ impl<'a> Compiler<'a> {
         // `iftab`, or `tab` with `fCeFunc` 0.
         self.rgce.extend(function.index.to_le_bytes());
         Ok(())
+    }
+
+    /// The condition of IF and the index of CHOOSE.
+    fn lazy_argument(&mut self, argument: &'a Argument, class: Class) -> Result<()> {
+        let outer = std::mem::replace(&mut self.array_constants, true);
+        let result = self.argument(argument, class);
+        self.array_constants = outer;
+        result
     }
 
     /// An argument of a function: an expression, or a `PtgMissArg`
@@ -726,7 +859,7 @@ impl<'a> Compiler<'a> {
             return Ok(());
         };
         let mut classes = classes.iter().copied();
-        self.argument(condition, classes.next().unwrap_or(Class::Value))?;
+        self.lazy_argument(condition, classes.next().unwrap_or(Class::Value))?;
         self.rgce.extend([ptg::ATTR, ptg::ATTR_IF, 0, 0]);
         let attr_if = self.rgce.len();
         let mut gotos = Vec::with_capacity(branches.len());
@@ -775,7 +908,7 @@ impl<'a> Compiler<'a> {
             return Ok(());
         };
         let mut classes = classes.iter().copied();
-        self.argument(index, classes.next().unwrap_or(Class::Value))?;
+        self.lazy_argument(index, classes.next().unwrap_or(Class::Value))?;
         // At most 29 choices: `cOffset` and the offsets fit in a u16.
         let count: u16 = fit(choices.len(), "cOffset")?;
         self.rgce.extend([ptg::ATTR, ptg::ATTR_CHOOSE]);
@@ -1113,6 +1246,8 @@ pub(super) mod tests {
         (43, "const-num", "=0.5"),
         (44, "const-bool", "=TRUE"),
         (45, "const-error", "=#N/A"),
+        (46, "const-array", "=SUM({1,2;3,4})"),
+        (47, "const-array-mixed", "=INDEX({1,\"a\";TRUE,#N/A},2,2)"),
         (48, "const-missing-arg", "=IF(data!A1,,1)"),
         (49, "space", "=SUM( data!A1 , data!A2 )"),
         (50, "sheet-quoted", "='Altro foglio'!A1"),
@@ -1356,11 +1491,8 @@ pub(super) mod tests {
 
     /// The probes of the dump that the compiler writes otherwise than
     /// Excel, on purpose (spec §9.2).
-    pub(in crate::xls::formula) const DEPARTURES: &[(usize, &str, &str)] = &[
-        (46, "const-array", "=SUM({1,2;3,4})"),
-        (47, "const-array-mixed", "=INDEX({1,\"a\";TRUE,#N/A},2,2)"),
-        (125, "mem-local-top", "=A1:A2 A2:A3"),
-    ];
+    pub(in crate::xls::formula) const DEPARTURES: &[(usize, &str, &str)] =
+        &[(125, "mem-local-top", "=A1:A2 A2:A3")];
 
     // Every probe of formula-probes.xls is either written as Excel writes it
     // or departs from it for a reason of spec §9.2 (sub-part 3.7l).
@@ -1375,22 +1507,14 @@ pub(super) mod tests {
         covered.sort_unstable();
         assert_eq!(covered, (0..count).collect::<Vec<_>>());
         for &(index, name, text) in DEPARTURES {
+            // PtgMemFunc instead of PtgMemArea (Q47, #142): the same
+            // subexpression, without the areas in RgbExtra.
             let saved = excel(index);
-            match name {
-                // Array constants are refused (#122).
-                "const-array" | "const-array-mixed" => {
-                    assert_eq!(rejects(text).kind(), ErrorKind::InvalidValue, "{name}");
-                }
-                // PtgMemFunc instead of PtgMemArea (Q47, #142): the same
-                // subexpression, without the areas in RgbExtra.
-                _ => {
-                    let ours = rgce(text);
-                    let value = ptg::CLASS_VALUE;
-                    assert_eq!(saved[0], ptg::MEM_AREA | value, "{name}: PtgMemArea");
-                    assert_eq!(ours[0], ptg::MEM_FUNC | value, "{name}: PtgMemFunc");
-                    assert_eq!(ours[1..], saved[5..], "{name}: cce and subexpression");
-                }
-            }
+            let ours = rgce(text);
+            let value = ptg::CLASS_VALUE;
+            assert_eq!(saved[0], ptg::MEM_AREA | value, "{name}: PtgMemArea");
+            assert_eq!(ours[0], ptg::MEM_FUNC | value, "{name}: PtgMemFunc");
+            assert_eq!(ours[1..], saved[5..], "{name}: cce and subexpression");
         }
     }
 
@@ -2002,12 +2126,220 @@ pub(super) mod tests {
         assert_eq!(rgce("=A1:INDEX(#REF!,1)")[0], 0x49);
     }
 
+    /// The Formulas of `Build-ArrayConstants` in make-fixtures.ps1, by their
+    /// row in array-constants.xls; the CSE ones come after those of the
+    /// Cells.
+    pub(in crate::xls::formula) fn array_constant_probes() -> (Vec<String>, [&'static str; 5]) {
+        let joined = |item: &str, n: usize, separator: &str| vec![item; n].join(separator);
+        let sum_of = |array: String| format!("=SUM({array})");
+        let ones = |n| sum_of(format!("{{{}}}", joined("1", n, ",")));
+        let column = |n| format!("{{{}}}", joined("1", n, ";"));
+        let weight = |n| format!("={}", joined("{1}", n, "+"));
+        let strings = |item: &str, n: usize| format!("{{{}}}", joined(item, n, ","));
+        let wide = format!("\"{}\"", "\u{20ac}".repeat(255));
+        let narrow = format!("\"{}\"", "a".repeat(255));
+        let mut probes: Vec<String> = [
+            "=SUM({1,2,3})",
+            "=SUM({1;2;3})",
+            "=SUM({1,2,3;4,5,6})",
+            "=COUNTA({FALSE,#DIV/0!,#REF!,#NULL!,#VALUE!,#NAME?,#NUM!,#N/A})",
+            "=COUNTA({\"a\",\"\"})",
+            "=COUNTA({\"\u{e8}\",\"\u{20ac}\"})",
+            // Typed with `+2`, which the grammar of §5.2 has not.
+            "=SUM({-1,2,1E+300})",
+            // Typed with spaces inside the braces too, which Excel drops.
+            "=SUM( {1,2;3,4} )",
+            "=SUM({1},{2,3},{\"a\"})",
+            "={1,2}",
+            "=-{1,2}",
+            "={1,2}%",
+            "={1,2}+1",
+            "=({1,2})",
+            "=SUM(({1,2}))",
+            "=SUM({1,2}*2)",
+            "=ABS({1,2})",
+            "=ABS(ABS({1,2}))",
+            "=ABS({1,2}+1)",
+            "=MATCH(1,{1,2},0)",
+            "=VLOOKUP(1,{1,2},2)",
+            "=LOOKUP(1,{1,2},{3,4})",
+            "=IF({1,0},1,2)",
+            "=IF(1,{1,2},{3,4})",
+            "=CHOOSE({1,2},3,4)",
+            "=CHOOSE(1,{1,2})",
+            "=SUMPRODUCT({1,2},{3,4})",
+            "=ROWS({1,2})",
+            "=INDEX({1,2},1)",
+            "=AND({1,2})",
+            "=SUM(MMULT({1,2},{3;4}))",
+            "=SUM(TRANSPOSE({1,2}))",
+        ]
+        .map(String::from)
+        .into();
+        probes.extend([ones(256), ones(257)]);
+        probes.extend([900, 920, 4_000].map(|n| sum_of(column(n))));
+        probes.extend([weight(112), weight(113)]);
+        probes.extend(
+            [
+                "=IF({1,0}+1,1,2)",
+                "=IF(({1,0}),1,2)",
+                "=IF(ABS({1,0}),1,2)",
+                "=SUM(TRANSPOSE({1,2}*2))",
+                "=SUM(ABS({1,2}))",
+                "=SUMPRODUCT(ABS({1,2}))",
+                "=MATCH({1,2},{1,2},0)",
+                "=ROUND({1.5,2},{0})",
+                "=INDEX({1,2},{1})",
+            ]
+            .map(String::from),
+        );
+        probes.extend([
+            format!("=COUNTA({})", strings(&wide, 31)),
+            format!("=INDEX({},1)", strings(&narrow, 31)),
+            format!("=COUNTA({})", strings("\"abc\"", 1_300)),
+            format!(
+                "=COUNTA({{{}}})",
+                joined("TRUE,#N/A,\"\u{20ac}xyz\",1", 400, ";")
+            ),
+            format!("=SUM({},{})", column(600), column(600)),
+        ]);
+        probes.extend(NESTED_PROBES.map(String::from));
+        let arrays = [
+            "={1,2}*2",
+            "=SUM({1,2}*A1)",
+            "=ABS({1,2})",
+            "=MATCH(1,{1,2},0)",
+            "=IF({1,0},1,2)",
+        ];
+        (probes, arrays)
+    }
+
+    /// The third series of `Build-ArrayConstants`: the class under other
+    /// calls.
+    const NESTED_PROBES: [&str; 20] = [
+        "=SUM(MATCH({1,2},{1,2},0))",
+        "=SUM(ROUND(ABS({1,2}),0))",
+        "=SUM(ABS({1,2})+1)",
+        "=ABS(SUM(ABS({1,2})))",
+        "=IF(1,ABS({1,2}))",
+        "=CHOOSE(1,ABS({1,2}))",
+        "=ABS(IF(1,{1,2}))",
+        "=ABS(INDEX({1,2},1))",
+        "=INDEX(A1:B2,ABS({1}))",
+        "=SUM(INDEX(A1:B2,ABS({1})))",
+        "=SUM((ABS({1,2})))",
+        "=IF({1,0},ABS({1,2}),ABS({3,4}))",
+        "=IF(ABS(ABS({1,0})+1),1,2)",
+        "=CHOOSE(ABS({1,2}),3,4)",
+        "=SUM(TRANSPOSE(ABS({1,2})))",
+        "=SUMPRODUCT(ABS(ABS({1,2})))",
+        "=SUMPRODUCT(SUM(ABS({1,2})))",
+        "=SUM(MMULT(ABS({1,2}),ABS({3;4})))",
+        "=SUM(IF(ABS({1,0}),ABS({2}),3))",
+        "=ABS(IF(ABS({1}),1,2))",
+    ];
+
+    /// For each Formula of array-constants.xls, the bytes after `cce` of its
+    /// records, from the dump.
+    fn saved_array_constants() -> Vec<Vec<Vec<u8>>> {
+        let dump = include_str!("../../../tests/files/excel/array-constants-dump.txt");
+        let mut saved: Vec<Vec<Vec<u8>>> = Vec::new();
+        let hex = |text: &str| crate::hex::bytes(text).unwrap_or_default();
+        for line in dump.lines() {
+            if let Some((_, fields)) = line.split_once(" rgce=") {
+                let (rgce, extra) = fields.split_once(" extra=").unwrap();
+                saved.push(vec![[hex(rgce), hex(extra)].concat()]);
+            } else if let Some(array) = line.strip_prefix("  Array ") {
+                // The Array record instead: ref, flags, unused and cce are
+                // 14 bytes.
+                *saved.last_mut().unwrap() = vec![hex(array)[14..].to_vec()];
+            } else if let Some(more) = line.strip_prefix("  Continue ") {
+                saved.last_mut().unwrap().push(hex(more));
+            }
+        }
+        // In r51 Excel leaves, in the unused bytes of each `SerBool` and
+        // `SerErr`, the end of the Number before it.
+        for record in &mut saved[51] {
+            for at in 0..record.len().saturating_sub(8) {
+                if matches!(record[at], 0x04 | 0x10)
+                    && record[at + 2..at + 9] == [0, 0, 0, 0, 0, 0xF0, 0x3F]
+                {
+                    record[at + 7..at + 9].fill(0);
+                }
+            }
+        }
+        saved
+    }
+
+    // Spec §9.2 (#122): the Ptgs, the RgbExtra and the Continue records of
+    // every array constant are those Excel writes.
+    #[test]
+    fn array_constants_are_written_as_excel_writes_them() {
+        let saved = saved_array_constants();
+        let (cells, arrays) = array_constant_probes();
+        assert_eq!(saved.len(), cells.len() + arrays.len());
+        let holders = cells
+            .iter()
+            .map(|text| (text.as_str(), Holder::Cell))
+            .chain(arrays.iter().map(|&text| (text, Holder::Array)));
+        for (row, ((text, holder), excel)) in holders.zip(saved).enumerate() {
+            let mut budget = crate::memory::budget();
+            let compiled = compile(text, &mut Links::default(), &mut budget, holder);
+            let Compiled {
+                mut rgce,
+                extra,
+                units,
+                ..
+            } = match compiled {
+                Ok(compiled) => compiled,
+                // Excel writes `#VALUE!` instead of what xls cannot hold:
+                // 257 columns, a weight of 1,807, 1,300 columns.
+                Err(error) => {
+                    assert!([33, 38, 50].contains(&row), "r{row}: {error}");
+                    assert_eq!(error.kind(), ErrorKind::LimitExceeded, "r{row}");
+                    assert_eq!(excel, [[0x1C, 0x0F]], "r{row}");
+                    continue;
+                }
+            };
+            // `SUM` under `SUMPRODUCT`: Excel writes its ABS of class array.
+            if row == 69 {
+                let abs = rgce.iter().position(|&byte| byte == 0x41).unwrap();
+                rgce[abs] = 0x61;
+            }
+            let records = if holder == Holder::Array {
+                let range = crate::CellRange::new(0, 0, 0, 0).unwrap();
+                crate::xls::cell::array_record(range, &rgce, &extra, false)
+                    .map(|record| vec![record])
+            } else {
+                crate::xls::cell::formula_records(crate::xls::cell::FormulaCell {
+                    row: 0,
+                    column: 0,
+                    xf: 0,
+                    result: crate::xls::cell::CachedResult::Number(0.0),
+                    rgce: &rgce,
+                    extra: &extra,
+                    units: &units,
+                    fill: false,
+                    always_calc: false,
+                })
+            }
+            .unwrap();
+            let head = if holder == Holder::Array { 14 } else { 22 };
+            let ours: Vec<&[u8]> = records
+                .iter()
+                .enumerate()
+                .map(|(n, record)| &record.data[if n == 0 { head } else { 0 }..])
+                .collect();
+            let lengths = |records: &[&[u8]]| records.iter().map(|r| r.len()).collect::<Vec<_>>();
+            let theirs: Vec<&[u8]> = excel.iter().map(Vec::as_slice).collect();
+            assert_eq!(lengths(&ours), lengths(&theirs), "r{row}: {text:.60}");
+            assert_eq!(ours, excel, "r{row}: {text:.60}");
+        }
+    }
+
     // Spec §9.2: what the xls compiler refuses, besides the common checks.
     #[test]
     fn refusals() {
-        let error = rejects("={1,2}");
-        assert_eq!(error.kind(), ErrorKind::InvalidValue);
-        assert!(error.to_string().contains("array constant"), "{error}");
         let error = rejects("=Total");
         assert_eq!(error.kind(), ErrorKind::InvalidValue);
         assert!(error.to_string().contains("name Total"), "{error}");

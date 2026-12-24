@@ -378,6 +378,8 @@ impl Sheet {
                     xf: DEFAULT_XF,
                     result: CachedResult::Empty,
                     rgce: &exp,
+                    extra: &[],
+                    units: &[],
                     fill: false,
                     always_calc: false,
                 })?;

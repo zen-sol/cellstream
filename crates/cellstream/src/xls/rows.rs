@@ -726,8 +726,7 @@ impl SheetRows {
     ) -> Result<Pending> {
         let mut head = [0; FORMULA_HEAD];
         let (row, column, xf) = self.read_cell(records, &mut head)?;
-        let mut rest = vec![0; records.left()];
-        records.read(&mut rest)?;
+        let mut rest = ptgs_data(records, budget)?;
         let cce = usize::from(u16::from_le_bytes([head[20], head[21]]));
         if cce > rest.len() {
             rest.clear();
@@ -771,8 +770,7 @@ impl SheetRows {
         records: &mut Records<R>,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
-        let mut ptgs = vec![0; records.left()];
-        records.read(&mut ptgs)?;
+        let mut ptgs = ptgs_data(records, budget)?;
         let Some((row, column)) = master else {
             return Ok(());
         };
@@ -984,6 +982,28 @@ impl SheetRows {
 /// The number of an [MS-XLS] 2.5.217 `RkNumber`: with `fInt` a signed
 /// 30-bit integer, otherwise the 30 high bits of an `f64`; divided by 100
 /// with `fX100`.
+/// What is left of the record of a Formula, a `ShrFmla` or an `Array`, with
+/// the `Continue` records after it, where the `RgbExtra` goes on (spec
+/// §9.2). The caller accounts the bytes it keeps.
+///
+/// # Errors
+///
+/// [`ErrorKind::MemoryBudgetExceeded`] if they do not fit; the errors of
+/// [`Records`].
+fn ptgs_data<R: Read>(records: &mut Records<R>, budget: &mut MemoryBudget) -> Result<Vec<u8>> {
+    let mut data = vec![0; records.left()];
+    records.read(&mut data)?;
+    let mut charge = Charge::default();
+    while records.next_fragment()? {
+        charge.add(budget, records.left())?;
+        let start = data.len();
+        data.resize(start + records.left(), 0);
+        records.read(&mut data[start..])?;
+    }
+    charge.clear(budget);
+    Ok(data)
+}
+
 fn rk_number(bytes: &[u8]) -> f64 {
     let rk = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
     let number = if rk & RK_INT != 0 {

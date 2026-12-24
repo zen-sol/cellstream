@@ -98,9 +98,12 @@ pub(crate) struct FormulaCell<'a> {
     pub(crate) column: u16,
     pub(crate) xf: u16,
     pub(crate) result: CachedResult<'a>,
-    /// The compiled Formula. No `RgbExtra` follows it: the compiler writes
-    /// no Ptg that needs one (spec §9.2).
+    /// The compiled Formula.
     pub(crate) rgce: &'a [u8],
+    /// Its `RgbExtra` and the units of it, as [`with_rgb_extra`] takes
+    /// them.
+    pub(crate) extra: &'a [u8],
+    pub(crate) units: &'a [(usize, usize)],
     /// Whether the cell format has a fill or center-across-selection
     /// alignment.
     pub(crate) fill: bool,
@@ -118,13 +121,19 @@ pub(crate) fn ptg_exp(row: u16, column: u16) -> [u8; 5] {
 
 /// [MS-XLS] 2.4.4 `Array`, after the `Formula` of the first Cell of `range`:
 /// `ref`, `fAlwaysCalc`, 4 unused bytes and the `ArrayParsedFormula`
-/// (2.5.198.1).
+/// (2.5.198.1), with its `RgbExtra`. It never goes on in a `Continue`:
+/// Excel does not open such a File, not even one it saved itself (spec §9.2).
 ///
 /// # Errors
 ///
 /// [`ErrorKind::LimitExceeded`] for a range or a Formula beyond its field,
 /// which the limits checked before prevent.
-pub(crate) fn array_record(range: CellRange, rgce: &[u8], always_calc: bool) -> Result<Record> {
+pub(crate) fn array_record(
+    range: CellRange,
+    rgce: &[u8],
+    extra: &[u8],
+    always_calc: bool,
+) -> Result<Record> {
     let flags = if always_calc { ALWAYS_CALC } else { 0 };
     Ok(Record::new(kind::ARRAY)
         .u16(fit(range.first_row(), "rwFirst")?)
@@ -134,7 +143,31 @@ pub(crate) fn array_record(range: CellRange, rgce: &[u8], always_calc: bool) -> 
         .u16(flags)
         .u32(0)
         .u16(fit(rgce.len(), "cce")?)
-        .bytes(rgce))
+        .bytes(rgce)
+        .bytes(extra))
+}
+
+/// The bytes of an [`array_record`] before its `rgce`.
+pub(crate) const ARRAY_HEAD: usize = 14;
+
+/// `record`, which ends with the `rgce` of a Formula, then its `RgbExtra`,
+/// going on in `Continue` records. As Excel (array-constants.xls), a record
+/// holds whole headers and values of the array constants: `units` gives, for
+/// each, where it ends in `extra` and the room a record must have to take
+/// it.
+fn with_rgb_extra(mut record: Record, extra: &[u8], units: &[(usize, usize)]) -> Vec<Record> {
+    let mut records = Vec::new();
+    let mut start = 0;
+    for &(end, room) in units {
+        // Excel keeps the record within 8,220 of the 8,224 it can hold.
+        if record.data.len() + room > MAX_DATA - 4 {
+            records.push(std::mem::replace(&mut record, Record::new(kind::CONTINUE)));
+        }
+        record = record.bytes(&extra[start..end]);
+        start = end;
+    }
+    records.push(record);
+    records
 }
 
 /// The records of a Cell with a Formula ([MS-XLS] 2.1.7.20.6 `FORMULA`):
@@ -152,6 +185,8 @@ pub(crate) fn formula_records(cell: FormulaCell<'_>) -> Result<Vec<Record>> {
         xf,
         result,
         rgce,
+        extra,
+        units,
         fill,
         always_calc,
     } = cell;
@@ -180,7 +215,7 @@ pub(crate) fn formula_records(cell: FormulaCell<'_>) -> Result<Vec<Record>> {
         .u32(0)
         .u16(cce)
         .bytes(rgce);
-    let mut records = vec![formula];
+    let mut records = with_rgb_extra(formula, extra, units);
     if let CachedResult::String(text) = result {
         records.extend(string_records(text)?);
     }
@@ -260,6 +295,8 @@ mod tests {
             xf: 0,
             result,
             rgce,
+            extra: &[],
+            units: &[],
             fill: false,
             always_calc: false,
         }

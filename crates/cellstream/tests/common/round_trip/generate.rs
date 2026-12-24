@@ -460,14 +460,11 @@ pub(super) type Piece = (String, String);
 /// text it reads back with: function names, references, booleans and error
 /// codes in uppercase, Numbers in their shortest form, the rest as written.
 /// Its references take the prefixes `prefixes`. In xls (§9.2) only the
-/// functions of BIFF8 with their number of arguments, no names nor arrays,
-/// and the text reads back with the ranges turned around.
+/// functions of BIFF8 with their number of arguments, no names, and the text
+/// reads back with the ranges turned around.
 fn formula(format: Formats, prefixes: Vec<Piece>) -> impl Strategy<Value = Formula> {
     let xls = format.has(Format::Xls);
-    let mut constants = vec!["\"a\"\"b\"", "\"\"", "\"some text\""];
-    if !xls {
-        constants.push("{1,2;3,4}");
-    }
+    let constants = vec!["\"a\"\"b\"", "\"\"", "\"some text\"", "{1,2;3,4}"];
     let constant =
         prop::sample::select(constants).prop_map(|text| (text.to_owned(), text.to_owned()));
     let names = prop::sample::select(vec!["my_name", "Rate", "_total", "Name.With.Dots"])

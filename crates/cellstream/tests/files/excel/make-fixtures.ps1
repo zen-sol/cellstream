@@ -481,6 +481,118 @@ function Build-FormulaProbes {
     $wb.Close($false)
 }
 
+# --- array constants in xls (#122) -----------------------------------------
+# The class of PtgArray and of the functions around it, the layout of
+# PtgExtraArray and the limits of Excel. Layout of formula-probes.
+function Build-ArrayConstants {
+    $wb = New-Book
+    $ws = $wb.Worksheets.Item(1); $ws.Name = 'probes'
+    $ones = { param($n) '{' + ((@('1') * $n) -join ',') + '}' }
+    $column = { param($n) '{' + ((@('1') * $n) -join ';') + '}' }
+    $sum = { param($n) '=' + ((@('{1}') * $n) -join '+') }
+    $probes = [ordered]@{
+        'row'           = '=SUM({1,2,3})'
+        'column'        = '=SUM({1;2;3})'
+        'rectangle'     = '=SUM({1,2,3;4,5,6})'
+        'types'         = '=COUNTA({FALSE,#DIV/0!,#REF!,#NULL!,#VALUE!,#NAME?,#NUM!,#N/A})'
+        'strings'       = '=COUNTA({"a",""})'
+        'strings-wide'  = '=COUNTA({"' + [char]0xE8 + '","' + [char]0x20AC + '"})'
+        'numbers'       = '=SUM({-1,+2,1E+300})'
+        'spaces'        = '=SUM( { 1 , 2 ; 3 , 4 } )'
+        'several'       = '=SUM({1},{2,3},{"a"})'
+        'root'          = '={1,2}'
+        'root-unary'    = '=-{1,2}'
+        'root-percent'  = '={1,2}%'
+        'root-op'       = '={1,2}+1'
+        'root-paren'    = '=({1,2})'
+        'sum-paren'     = '=SUM(({1,2}))'
+        'sum-op'        = '=SUM({1,2}*2)'
+        'val'           = '=ABS({1,2})'
+        'val-val'       = '=ABS(ABS({1,2}))'
+        'val-op'        = '=ABS({1,2}+1)'
+        'ref-val'       = '=MATCH(1,{1,2},0)'
+        'vlookup'       = '=VLOOKUP(1,{1,2},2)'
+        'lookup'        = '=LOOKUP(1,{1,2},{3,4})'
+        'if-condition'  = '=IF({1,0},1,2)'
+        'if-branch'     = '=IF(1,{1,2},{3,4})'
+        'choose-index'  = '=CHOOSE({1,2},3,4)'
+        'choose-value'  = '=CHOOSE(1,{1,2})'
+        'sumproduct'    = '=SUMPRODUCT({1,2},{3,4})'
+        'rows'          = '=ROWS({1,2})'
+        'index'         = '=INDEX({1,2},1)'
+        'and'           = '=AND({1,2})'
+        'mmult'         = '=SUM(MMULT({1,2},{3;4}))'
+        'transpose'     = '=SUM(TRANSPOSE({1,2}))'
+        'columns-256'   = '=SUM(' + (& $ones 256) + ')'
+        'columns-257'   = '=SUM(' + (& $ones 257) + ')'
+        'rows-900'      = '=SUM(' + (& $column 900) + ')'
+        'rows-920'      = '=SUM(' + (& $column 920) + ')'
+        'rows-4000'     = '=SUM(' + (& $column 4000) + ')'
+        'weight-112'    = & $sum 112
+        'weight-113'    = & $sum 113
+        # Second series: appended, so the rows above keep their index.
+        'if-condition-op'     = '=IF({1,0}+1,1,2)'
+        'if-condition-paren'  = '=IF(({1,0}),1,2)'
+        'if-condition-fn'     = '=IF(ABS({1,0}),1,2)'
+        'transpose-op'        = '=SUM(TRANSPOSE({1,2}*2))'
+        'sum-val'             = '=SUM(ABS({1,2}))'
+        'sumproduct-val'      = '=SUMPRODUCT(ABS({1,2}))'
+        'match-first'         = '=MATCH({1,2},{1,2},0)'
+        'round'               = '=ROUND({1.5,2},{0})'
+        'isect-arg'           = '=INDEX({1,2},{1})'
+        # Strings across the Continue records, and a String result after them.
+        'long-wide'           = '=COUNTA({' + ((@('"' + ([string][char]0x20AC * 255) + '"') * 31) -join ',') + '})'
+        'long-narrow'         = '=INDEX({' + ((@('"' + ('a' * 255) + '"') * 31) -join ',') + '},1)'
+        'long-short'          = '=COUNTA({' + ((@('"abc"') * 1300) -join ',') + '})'
+        'long-mixed'          = '=COUNTA({' + ((@('TRUE,#N/A,"' + [char]0x20AC + 'xyz",1') * 400) -join ';') + '})'
+        'two-long'            = '=SUM(' + (& $column 600) + ',' + (& $column 600) + ')'
+        # Third series: the class under other calls.
+        'sum-match'           = '=SUM(MATCH({1,2},{1,2},0))'
+        'sum-round'           = '=SUM(ROUND(ABS({1,2}),0))'
+        'sum-op-val'          = '=SUM(ABS({1,2})+1)'
+        'abs-sum-abs'         = '=ABS(SUM(ABS({1,2})))'
+        'if-branch-val'       = '=IF(1,ABS({1,2}))'
+        'choose-branch-val'   = '=CHOOSE(1,ABS({1,2}))'
+        'val-of-if'           = '=ABS(IF(1,{1,2}))'
+        'val-of-index'        = '=ABS(INDEX({1,2},1))'
+        'index-val'           = '=INDEX(A1:B2,ABS({1}))'
+        'sum-index-val'       = '=SUM(INDEX(A1:B2,ABS({1})))'
+        'sum-paren-val'       = '=SUM((ABS({1,2})))'
+        'if-cond-outer'       = '=IF({1,0},ABS({1,2}),ABS({3,4}))'
+        'if-cond-nested'      = '=IF(ABS(ABS({1,0})+1),1,2)'
+        'choose-index-val'    = '=CHOOSE(ABS({1,2}),3,4)'
+        'transpose-val'       = '=SUM(TRANSPOSE(ABS({1,2})))'
+        'sumproduct-nested'   = '=SUMPRODUCT(ABS(ABS({1,2})))'
+        'sumproduct-sum'      = '=SUMPRODUCT(SUM(ABS({1,2})))'
+        'takes-array-nested'  = '=SUM(MMULT(ABS({1,2}),ABS({3;4})))'
+        'if-in-sum'           = '=SUM(IF(ABS({1,0}),ABS({2}),3))'
+        'val-in-if-in-val'    = '=ABS(IF(ABS({1}),1,2))'
+    }
+    $arrays = [ordered]@{
+        'cse-root'  = '={1,2}*2'
+        'cse-sum'   = '=SUM({1,2}*A1)'
+        'cse-val'   = '=ABS({1,2})'
+        'cse-match' = '=MATCH(1,{1,2},0)'
+        'cse-if'    = '=IF({1,0},1,2)'
+        'cse-long'  = '=SUM(' + (& $column 950) + '*A1)'
+    }
+    $row = 1
+    foreach ($id in @($probes.Keys) + @($arrays.Keys)) {
+        $ws.Cells.Item($row, 1).Formula = "'$id"
+        try {
+            if ($arrays.Contains($id)) { Set-FormulaArray $ws.Cells.Item($row, 3) $arrays[$id] }
+            else { $ws.Cells.Item($row, 3).Formula = $probes[$id] }
+        } catch {
+            $log.notes += "array-constants: Excel refused $id"
+            Write-Warning "array-constants: Excel refused $id"
+        }
+        $row++
+    }
+    $xl.CalculateFull()
+    Save-All $wb 'array-constants' @('xls')
+    $wb.Close($false)
+}
+
 # --- styles ----------------------------------------------------------------
 function Build-Styles {
     $wb = New-Book; $ws = $wb.Worksheets.Item(1); $ws.Name = 'styles'
@@ -3090,6 +3202,7 @@ $builders = [ordered]@{
     'sst-rich-continue' = ${function:Build-SstRichContinue}; 'formula-names' = ${function:Build-FormulaNames}
     'shared-formulas' = ${function:Build-SharedFormulas}; 'array-formulas' = ${function:Build-ArrayFormulas}
     'array-kinds' = ${function:Build-ArrayKinds}; 'array-classes' = ${function:Build-ArrayClasses}
+    'array-constants' = ${function:Build-ArrayConstants}
     'csv-probes' = ${function:Build-CsvProbes}
     'function-names' = ${function:Build-FunctionNames}; 'number-formats' = ${function:Build-NumberFormats}
     'ods-formulas' = ${function:Build-OdsFormulas}; 'ods-reopened' = ${function:Build-OdsReopened}
