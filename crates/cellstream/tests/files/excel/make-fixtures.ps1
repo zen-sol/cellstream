@@ -2347,6 +2347,88 @@ function Build-EmptyString {
         $wb.Close($false)
     }
     $log['emptyString'] = $result
+    # Not saved by Excel and not rebuilt here (README): a LabelSst to an empty
+    # entry of the SST, with 7 and with 0 as the versions of the BOF.
+    $versions = [ordered]@{}
+    foreach ($f in 'empty-sst-bof7', 'empty-sst-bof0') {
+        try {
+            $wb = $xl.Workbooks.Open((Join-Path $Out "$f.xls"))
+            $xl.CalculateFull()
+            $ws = $wb.Worksheets.Item(1)
+            $versions[$f] = "ISBLANK(A1) $($ws.Range('B1').Value2), C1 '$($ws.Range('C1').Text)'"
+            $wb.Close($false)
+        } catch { $versions[$f] = "not opened: $($_.Exception.Message)" }
+    }
+    $log['emptySstEntry'] = $versions
+}
+
+# --- external-links (#792 10.7g, #174) --------------------------------------
+# References to a Workbook that cannot be reached: an xlsx with its
+# externalLink part, without and with the cache of the values of the other
+# Workbook. Excel opens both and saves the first one as xlsx, xls and ods.
+function Set-ZipText([string] $path, [string] $entryName, [string] $text) {
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $zip = [IO.Compression.ZipFile]::Open($path, 'Update')
+    try {
+        $entry = $zip.GetEntry($entryName)
+        if ($null -ne $entry) { $entry.Delete() }
+        $writer = New-Object IO.StreamWriter($zip.CreateEntry($entryName).Open(), (New-Object Text.UTF8Encoding($false)))
+        try { $writer.Write($text) } finally { $writer.Dispose() }
+    } finally { $zip.Dispose() }
+}
+
+function Build-ExternalLinks {
+    $decl = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    $main = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'
+    $rels = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'
+    $row = '<row r="1"><c r="A1"><f>[1]Dati!A1</f><v>42</v></c><c r="B1"><f>[1]Dati!A1+1</f><v>42</v></c><c r="C1"><f>[1]!Nome</f><v>42</v></c></row>'
+    $caches = [ordered]@{
+        'external-links'       = ''
+        'external-links-cache' = '<sheetDataSet><sheetData sheetId="0"><row r="1"><cell r="A1"><v>7</v></cell></row></sheetData></sheetDataSet>'
+    }
+    $result = [ordered]@{}
+    $ask = $xl.AskToUpdateLinks
+    $xl.AskToUpdateLinks = $false
+    foreach ($name in $caches.Keys) {
+        $path = Join-Path $Out "$name.xlsx"
+        if (Test-Path $path) { Remove-Item $path -Force }
+        Write-CellstreamLikeXlsx $path $row ''
+        Set-ZipText $path 'xl/workbook.xml' ((Get-ZipText $path 'xl/workbook.xml').Replace('</sheets>', '</sheets><externalReferences><externalReference r:id="rId5"/></externalReferences>'))
+        Set-ZipText $path 'xl/_rels/workbook.xml.rels' ((Get-ZipText $path 'xl/_rels/workbook.xml.rels').Replace('</Relationships>', "<Relationship Id=`"rId5`" Type=`"$rels/externalLink`" Target=`"externalLinks/externalLink1.xml`"/></Relationships>"))
+        Set-ZipText $path '[Content_Types].xml' ((Get-ZipText $path '[Content_Types].xml').Replace('</Types>', '<Override PartName="/xl/externalLinks/externalLink1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.externalLink+xml"/></Types>'))
+        Set-ZipText $path 'xl/externalLinks/externalLink1.xml' "$decl<externalLink xmlns=`"$main`"><externalBook xmlns:r=`"$rels`" r:id=`"rId1`"><sheetNames><sheetName val=`"Dati`"/></sheetNames>$($caches[$name])</externalBook></externalLink>"
+        Set-ZipText $path 'xl/externalLinks/_rels/externalLink1.xml.rels' "$decl<Relationships xmlns=`"http://schemas.openxmlformats.org/package/2006/relationships`"><Relationship Id=`"rId1`" Type=`"$rels/externalLinkPath`" Target=`"file:///C:/cartella/Altro%20file.xlsx`" TargetMode=`"External`"/></Relationships>"
+        $wb = $xl.Workbooks.Open($path, 0)
+        $result[$name] = Get-CellReport $wb.Worksheets.Item(1) @('A1', 'B1', 'C1')
+        if ($name -eq 'external-links') {
+            $wb.RemovePersonalInformation = $true
+            Save-All $wb 'external-links-resaved' @('xlsx', 'ods', 'xls')
+        }
+        $wb.Close($false)
+    }
+    $xl.AskToUpdateLinks = $ask
+    $log['externalLinks'] = $result
+}
+
+# --- corpus-probes (#792 10.3c, 10.3d) --------------------------------------
+# Two files of the corpus, so only in the log: Excel asks the password of one
+# and opens the other, whose ColInfo come after the data.
+function Build-CorpusProbes {
+    $corpus = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\..\..\corpus\files')).Path
+    $result = [ordered]@{}
+    $encrypted = Join-Path $corpus 'readxl\tests\testthat\sheets\encryptSHA512.xlsx'
+    if (-not (Test-Path $encrypted)) { throw "missing $encrypted (cargo xtask corpus fetch)" }
+    try {
+        $wb = $xl.Workbooks.Open($encrypted, 0, $true, $Missing, 'wrong')
+        $result['encryptSHA512.xlsx'] = 'opened with a wrong password'
+        $wb.Close($false)
+    } catch { $result['encryptSHA512.xlsx'] = "with a wrong password: $($_.Exception.Message)" }
+    $wb = $xl.Workbooks.Open((Join-Path $corpus 'poi\test-data\spreadsheet\53984.xls'), 0, $true)
+    $ws = $wb.Worksheets.Item(1)
+    $widths = @(1..8 | ForEach-Object { $ws.Columns.Item($_).ColumnWidth }) -join ' '
+    $result['53984.xls'] = "opened: $($wb.Worksheets.Count) sheet(s), used range $($ws.UsedRange.Address($false, $false)), widths of A:H $widths"
+    $wb.Close($false)
+    $log['corpusProbes'] = $result
 }
 
 # --- repeated-cells (#792 10.3d, #273) --------------------------------------
@@ -2374,7 +2456,10 @@ function Build-RepeatedCells {
         @('A12', $red, 'row 12'), @('A13', $yellow, 'row 13'),
         @('A14', $red, $null), @('A15', $green, 'between'), @('A16', $yellow, $null),
         @('A17', $red, $null), @('A18', $green, 'between'), @('A19', $yellow, 'late'),
-        @('A20', $red, 'early'), @('A21', $green, 'between'), @('A22', $yellow, 'late')
+        @('A20', $red, 'early'), @('A21', $green, 'between'), @('A22', $yellow, 'late'),
+        # A MulRk and a MulBlank, moved to A:C, whose second entry is taken.
+        @('B23', $yellow, 'taken'), @('D23', $red, 1), @('E23', $green, 2), @('F23', $blue, 3),
+        @('B24', $yellow, 'taken'), @('D24', $red, $null), @('E24', $green, $null), @('F24', $blue, $null)
     )
     foreach ($cell in $cells) {
         $range = $ws.Range($cell[0]); $range.Interior.Color = $cell[1]
@@ -2391,7 +2476,8 @@ function Build-RepeatedCells {
         @($mulBlank, 8, 2, 8, 0), @($mulRk, 9, 2, 9, 0),
         @($blank, 10, 2, 10, 0), @($blank, 10, 4, 10, 0),
         @($label, 11, 0, 12, 0), @($label, 12, 0, 11, 0),
-        @($blank, 15, 0, 13, 0), @($label, 18, 0, 16, 0), @($label, 21, 0, 19, 0)
+        @($blank, 15, 0, 13, 0), @($label, 18, 0, 16, 0), @($label, 21, 0, 19, 0),
+        @($mulRk, 22, 3, 22, 0), @($mulBlank, 23, 3, 23, 0)
     )
     $path = Join-Path $Out 'repeated-cells.xls'
     $bytes = [IO.File]::ReadAllBytes($path)
@@ -2419,7 +2505,7 @@ function Build-RepeatedCells {
     $ws = $wb.Worksheets.Item(1)
     $names = @{ $red = 'red'; $yellow = 'yellow'; $green = 'green'; $blue = 'blue' }
     $report = [ordered]@{}
-    foreach ($row in 1..22) {
+    foreach ($row in 1..24) {
         foreach ($column in 'A', 'B', 'C', 'D', 'E') {
             $cell = $ws.Range("$column$row")
             $color = $names[[int]$cell.Interior.Color]
@@ -2972,8 +3058,10 @@ $builders = [ordered]@{
     'formula-spaces' = ${function:Build-FormulaSpaces}; 'text-sections' = ${function:Build-TextSections}
     'immediate-calls' = ${function:Build-ImmediateCalls}; 'limits' = ${function:Build-Limits}
     'xf-ext' = ${function:Build-XfExt}; 'underline' = ${function:Build-Underline}
-    'written-arrays' = ${function:Build-WrittenArrays}
+    'written-arrays' = ${function:Build-WrittenArrays}; 'external-links' = ${function:Build-ExternalLinks}
 }
+# Not part of a full run: it needs the corpus (`cargo xtask corpus fetch`).
+if ($Only -contains 'corpus-probes') { $builders['corpus-probes'] = ${function:Build-CorpusProbes} }
 # Not part of a full run: it needs cargo, and it saves files that cellstream
 # wrote (README of the fixtures, phase 6 checklist).
 if ($Only -contains 'ods-checklist') { $builders['ods-checklist'] = ${function:Build-OdsChecklist} }

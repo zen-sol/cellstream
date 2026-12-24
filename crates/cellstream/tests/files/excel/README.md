@@ -67,6 +67,9 @@ Ogni cartella di lavoro si costruisce in xlsx e poi si salva negli altri formati
 | `reference-operators` | xlsx, ods, xls | Foglio `operators`: K1:K3 = 1, 10, 100; in A1:A4 un'unione e un'intersezione dentro SUM, con e senza parentesi; in A5 `={TRUE,0}`; log in `generation-log-reference-operators.json` | Precedenza fra unione e intersezione ([#366](https://github.com/zen-sol/cellstream/issues/366)) e Bool in una costante matrice ([#615](https://github.com/zen-sol/cellstream/issues/615)) |
 | `sheet-names` | xlsx | Foglio `names`, una prova per riga: in A e B due nomi di Sheet, in C se per Excel sono lo stesso nome (rifiuta il secondo in un Workbook che ha il primo); i nomi accettati restano come Sheet del file | Confronto dei nomi degli Sheet senza maiuscole ([#601](https://github.com/zen-sol/cellstream/issues/601), [#792](https://github.com/zen-sol/cellstream/issues/792) 10.4b) |
 | `empty-string` | xlsx, ods, xls | Foglio `empty`: in A1 una stringa vuota (il valore di `=""`, incollato), A2 vuota, in B1 e B2 `ISBLANK` di A1 e A2; log in `generation-log-empty-string.json` | Perché una String vuota si scrive come Cell Empty ([#74](https://github.com/zen-sol/cellstream/issues/74), [#792](https://github.com/zen-sol/cellstream/issues/792) 10.4d) |
+| `empty-sst-bof7`, `empty-sst-bof0` | xls | Non salvati da Excel e non rifatti dallo script: un xls di cellstream con in A1 un `LabelSst` verso una voce vuota della SST, `ISBLANK(A1)` in B1 e `x` in C1; in `empty-sst-bof0` i campi di versione dei due `BOF` sono a 0. Lo script li apre, log in `generation-log-empty-string.json` | La riparazione della Fase 1 ([#64](https://github.com/zen-sol/cellstream/issues/64)) |
+| `external-links` | xlsx; xlsx, xls, ods | `external-links.xlsx` e `external-links-cache.xlsx`, scritti dallo script: tre Formule verso un Workbook che non esiste, con la sua parte `externalLink`, senza e con la cache dei suoi valori; `external-links-resaved.{xlsx,xls,ods}`, il primo risalvato da Excel; log in `generation-log-external-links.json` | Riferimenti ad altri Workbook ([#174](https://github.com/zen-sol/cellstream/issues/174)) |
+| (`corpus-probes`) | — | Solo con `-Only corpus-probes`, con il corpus scaricato: Excel apre `encryptSHA512.xlsx` e `53984.xls`; log in `generation-log-corpus-probes.json` | [#792](https://github.com/zen-sol/cellstream/issues/792) 10.3c, 10.3d |
 | `repeated-cells` | xls, xlsx | Foglio `repeated`: un xls salvato da Excel in cui lo script cambia riga o colonna di alcuni record di Cell, per avere Cell ripetute (vuote, con un contenuto, Formule, `MulRk`, `MulBlank`) e due righe scambiate; l'xlsx è ciò che Excel ne risalva; log in `generation-log-repeated-cells.json` | Quale Cell resta fra due nello stesso posto ([#273](https://github.com/zen-sol/cellstream/issues/273)) |
 | `formula-spaces` | xls | Una prova per riga del foglio `probes`, come `formula-probes`: spazi e a capo in ogni posizione di una Formula (inizio e fine, operatori binari e unari, parentesi, chiamate, argomenti mancanti, `:`, intersezione, unione, matrici costanti, Formule volatili, funzioni nuove, dell'Analysis ToolPak e sconosciute), misti e fino a 600 di fila; nel foglio `special` una formula matrice e una riempita in giù, e il nome `Rate` con gli spazi; il dump è [`formula-spaces-dump.txt`](formula-spaces-dump.txt) | Come Excel scrive e mostra `PtgAttrSpace` ([#99](https://github.com/zen-sol/cellstream/issues/99), [#233](https://github.com/zen-sol/cellstream/issues/233)) |
 | `ods-probes` | xlsx, ods | Un ods scritto a mano da `scripts/ods_probes.py`, una forma per riga (A l'etichetta, B la Cell), aperto da Excel e risalvato: in `probes` date, durate, bordi (solo a sinistra) ed Error Value, in `columns` le colonne nascoste; Excel aggiunge `typed`, con le durate e gli `#N/A` digitati in Excel. LibreOffice apre lo stesso ods: vedi [`written/`](../libreoffice/README.md). Log in `generation-log-ods-probes.json` | Forme che il Writer ods scrive o scriverà ([#792](https://github.com/zen-sol/cellstream/issues/792) 10.2; vedi sotto) |
@@ -448,7 +451,7 @@ Generate il 2026-12-23 con `make-fixtures.ps1 -Only empty-string` ([#792](https:
 
 - **xlsx e xls**: Excel conserva la stringa vuota come voce della SST (`<si><t/></si>`; in xls un `LabelSst` verso una voce di 0 caratteri), e riaperto il file `ISBLANK(A1)` è ancora FALSE.
 - **ods**: scrive `office:value-type="string"` con `<text:p/>`, ma riaprendo il file la Cell è vuota (`ISBLANK(A1)` TRUE).
-- **La riparazione della Fase 1** (`02-values.xls`, [#64](https://github.com/zen-sol/cellstream/issues/64)) veniva dal BOF: un xls di cellstream con un `LabelSst` verso una voce vuota si apre con `verXLHigh` e `verLastXLSaved` = 7 e non si apre con 0, come la Formula `=""` della Fase 3.
+- **La riparazione della Fase 1** (`02-values.xls`, [#64](https://github.com/zen-sol/cellstream/issues/64)) veniva dal BOF: un xls di cellstream con un `LabelSst` verso una voce vuota si apre con `verXLHigh` e `verLastXLSaved` = 7 (`empty-sst-bof7.xls`) e non si apre con 0 (`empty-sst-bof0.xls`), come la Formula `=""` della Fase 3. Un xls di Excel coi campi di versione azzerati si apre lo stesso.
 
 ### Cell ripetute (`repeated-cells`, Excel 16.0.20625)
 
@@ -457,12 +460,24 @@ Generate il 2026-12-23 con `make-fixtures.ps1 -Only repeated-cells` ([#792](http
 - fra Cell vuote l'ultima (A1, A11, A14);
 - fra una vuota e una con un contenuto quella con il contenuto, prima o dopo (A2, A3, A17);
 - fra due con un contenuto la prima, anche se una è una Formula (A4–A8, A20);
-- un `MulBlank` su una Cell vuota la sostituisce (A9:C9); un `MulRk` la cui prima voce cade su una Cell con un contenuto si perde per intero: B10 e C10, che nessun altro record scrive, restano senza Cell. Una prova a parte dice che Excel si ferma alla prima voce che cade su un contenuto, anche per `MulBlank`: le voci prima restano, quelle dopo si perdono.
+- un `MulBlank` su una Cell vuota la sostituisce (A9:C9); un `MulRk` la cui prima voce cade su una Cell con un contenuto si perde per intero: B10 e C10, che nessun altro record scrive, restano senza Cell. Excel si ferma alla prima voce che cade su un contenuto, in un `MulRk` e in un `MulBlank`: le voci prima restano (A23, A24), quelle dopo si perdono (C23, C24).
 
 Una prova a parte, senza fixture (un xls salvato da Excel coi byte cambiati, 2026-12-23, [#792](https://github.com/zen-sol/cellstream/issues/792) 10.9 R3), sulle Formule condivise e matrice, dove cellstream non fa come Excel (spec §9.2):
 
 - con la master scartata perché il suo posto è già preso, Excel mostra `=#REF!` nelle Cell che puntano a lei e perde i loro valori; cellstream tiene i valori, con `formula()` `None`;
 - una Cell che nel file viene dopo la sua master e nella griglia prima, Excel la legge con la Formula; cellstream dà `None`.
+
+### Riferimenti ad altri Workbook (`external-links`, Excel 16.0.20625)
+
+Generate il 2026-12-24 con `make-fixtures.ps1 -Only external-links` ([#174](https://github.com/zen-sol/cellstream/issues/174), [#792](https://github.com/zen-sol/cellstream/issues/792) 10.7g). Il test è `a_reference_to_another_workbook_gives_its_value_only` in `tests/reader.rs`.
+
+- Excel apre l'xlsx senza rifiutarlo e **ricalcola all'apertura**: con il Workbook irraggiungibile mostra `#REF!` (`#NAME?` per il nome `[1]!Nome`) al posto del Cached Result, anche quando il file non ha cambiato nulla.
+- Con la cache dei valori esterni nella parte `externalLink` (`<sheetDataSet>`) mostra i valori della cache: 7 e 8. Il testo di una Formula non ha quella cache, quindi cellstream non può riscriverla: legge il valore e `formula()` è `None` (spec §5.2).
+
+### File del corpus (`corpus-probes`, Excel 16.0.20625)
+
+- `readxl/tests/testthat/sheets/encryptSHA512.xlsx`, con la FAT più lunga del file: Excel chiede la password (con una sbagliata risponde «La password fornita non è corretta»), e cellstream dà `Encrypted` (spec §9.2).
+- `poi/test-data/spreadsheet/53984.xls`, coi `ColInfo` dopo i dati e le Cell fuori ordine: Excel lo apre, un foglio, `A3:H211`, con le larghezze di quei `ColInfo`.
 
 ### Spazi delle Formule in xls (`formula-spaces`, Excel 16.0.20625)
 

@@ -1,0 +1,23 @@
+﻿{
+    "generatedAt":  "2026-12-24T00:48:19Z",
+    "excelVersion":  "16.0",
+    "excelBuild":  20625,
+    "uiLanguage":  1040,
+    "decimalSep":  ",",
+    "listSep":  ";",
+    "standardFont":  "Aptos Narrow 11",
+    "dpi":  96,
+    "columnWidths":  [
+
+                     ],
+    "notes":  [
+
+              ],
+    "corpusProbes":  {
+                         "encryptSHA512.xlsx":  "with a wrong password: La password fornita non è corretta. Verificare che il tasto BLOC MAIUSC non sia attivato e che le lettere maiuscole siano corrette.",
+                         "53984.xls":  "opened: 1 sheet(s), used range A3:H211, widths of A:H 39,29 11,29 11,29 13,29 11,29 19,29 17,29 17,29"
+                     },
+    "failed":  [
+
+               ]
+}

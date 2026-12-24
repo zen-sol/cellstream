@@ -889,6 +889,50 @@ fn an_empty_string_is_not_blank_in_excel() {
     }
 }
 
+// Spec §9.2 (#64): a LabelSst to an empty entry of the SST reads as an empty
+// String with any versions in the BOF; Excel desktop opens it with 7
+// (`empty-sst-bof7.xls`) and not with 0.
+#[test]
+fn an_empty_entry_of_the_sst_is_read_with_any_versions_of_the_bof() {
+    for name in ["empty-sst-bof7.xls", "empty-sst-bof0.xls"] {
+        let mut reader = open_path(fixture(name), ReadOptions::default()).unwrap();
+        reader.select_sheet(0).unwrap();
+        let row = reader.next_row().unwrap().unwrap();
+        assert_eq!(row.get(0).unwrap().value(), Value::String(""), "{name}");
+        assert_eq!(row.get(2).unwrap().value(), Value::String("x"), "{name}");
+    }
+}
+
+// Spec §5.2, §9 (#174): references to a Workbook that cannot be reached give
+// the Value the file holds and no Formula: a stale 42 as cellstream finds it,
+// and `#REF!` or `#NAME?` once Excel desktop has saved it
+// (`external-links-resaved`).
+#[test]
+fn a_reference_to_another_workbook_gives_its_value_only() {
+    let stale = [const { Value::Number(42.0) }; 3];
+    let resaved = [
+        Value::Error(ErrorValue::Ref),
+        Value::Error(ErrorValue::Ref),
+        Value::Error(ErrorValue::Name),
+    ];
+    for (name, values) in [
+        ("external-links.xlsx", &stale),
+        ("external-links-cache.xlsx", &stale),
+        ("external-links-resaved.xlsx", &resaved),
+        ("external-links-resaved.xls", &resaved),
+        ("external-links-resaved.ods", &resaved),
+    ] {
+        let mut reader = open_path(fixture(name), ReadOptions::default()).unwrap();
+        reader.select_sheet(0).unwrap();
+        let row = reader.next_row().unwrap().unwrap();
+        for (column, value) in values.iter().enumerate() {
+            let cell = row.get(u16::try_from(column).unwrap()).unwrap();
+            assert_eq!(&cell.value(), value, "{name} {column}");
+            assert_eq!(cell.formula(), None, "{name} {column}");
+        }
+    }
+}
+
 // Spec §5.3.1 (#631): in `text-sections.xlsx`, saved by Excel desktop, each
 // row has a Number Format in A and, in B, a Cell with it, General where Excel
 // refuses it: `@` is only in the last section. Every Writer accepts and
@@ -1587,6 +1631,10 @@ fn every_xls_fixture_reads_to_the_end() {
             "array-formulas.xls arrays 13 6",
             "array-formulas.xls arrays 2 6",
             "array-formulas.xls arrays 9 6",
+            // Another Workbook (#174).
+            "external-links-resaved.xls Probes 0 0",
+            "external-links-resaved.xls Probes 0 1",
+            "external-links-resaved.xls Probes 0 2",
             // ext-cell, ext-area, ext-name, gone-cell, gone-area.
             "formula-names.xls names 24 2",
             "formula-names.xls names 25 2",
@@ -1716,6 +1764,16 @@ fn every_xlsx_fixture_reads_to_the_end() {
             "array-formulas.xlsx arrays 2 6",
             "array-formulas.xlsx arrays 9 6",
             "excel-13-formula-65-levels.xlsx Formula 0 1",
+            // Another Workbook (#174).
+            "external-links-cache.xlsx Probes 0 0",
+            "external-links-cache.xlsx Probes 0 1",
+            "external-links-cache.xlsx Probes 0 2",
+            "external-links-resaved.xlsx Probes 0 0",
+            "external-links-resaved.xlsx Probes 0 1",
+            "external-links-resaved.xlsx Probes 0 2",
+            "external-links.xlsx Probes 0 0",
+            "external-links.xlsx Probes 0 1",
+            "external-links.xlsx Probes 0 2",
         ]
     );
 }
