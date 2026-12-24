@@ -144,6 +144,7 @@ core_checks() {
   step fmt cargo fmt --all --check
   step deny cargo deny --locked check
   step clippy cargo clippy -q "${rust[@]}" --all-targets --locked -- -D warnings
+  step test-build cargo test -q "${rust[@]}" --locked --no-run
   step test cargo test -q "${rust[@]}" --locked
   step doc env RUSTDOCFLAGS="-D warnings" cargo doc -q "${rust[@]}" --no-deps
   step hooks bash .claude/hooks/rs-edits-via-edit.test.sh
