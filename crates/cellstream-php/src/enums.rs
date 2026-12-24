@@ -9,6 +9,7 @@ pub fn register(module: ModuleBuilder) -> ModuleBuilder {
         .enumeration::<SheetVisibility>()
         .enumeration::<SheetKind>()
         .enumeration::<ArrayKind>()
+        .enumeration::<FormulaErrorReason>()
         .enumeration::<StyleFidelity>()
         .enumeration::<Underline>()
         .enumeration::<BorderStyle>()
@@ -45,6 +46,35 @@ pub enum SheetKind {
 pub enum ArrayKind {
     Dynamic,
     Classic,
+}
+
+/// Why the text of a Formula was refused (§8.5).
+#[php_enum]
+#[php(name = "CellStream\\FormulaErrorReason")]
+#[derive(Clone, Copy)]
+pub enum FormulaErrorReason {
+    Syntax,
+    UnavailableFunction,
+    ArgumentCount,
+    UnsupportedReference,
+    MissingSheet,
+    Unsupported,
+}
+
+impl From<cellstream::FormulaErrorReason> for FormulaErrorReason {
+    fn from(value: cellstream::FormulaErrorReason) -> Self {
+        use cellstream::FormulaErrorReason as Core;
+        match value {
+            Core::Syntax => Self::Syntax,
+            Core::UnavailableFunction => Self::UnavailableFunction,
+            Core::ArgumentCount => Self::ArgumentCount,
+            Core::UnsupportedReference => Self::UnsupportedReference,
+            Core::MissingSheet => Self::MissingSheet,
+            Core::Unsupported => Self::Unsupported,
+            // `Limit` is always a `LimitExceeded`, which has no reason.
+            _ => unreachable!("the Core has a FormulaErrorReason without a PHP case"),
+        }
+    }
 }
 
 /// `From` the enum of the Core with the same name and these cases, and back.

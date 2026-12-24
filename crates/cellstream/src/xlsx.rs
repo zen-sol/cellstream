@@ -29,11 +29,11 @@ use self::styles::{Styles, Xf, XfLookup};
 pub(crate) use self::stylesheet::{ThemeColors, read_theme};
 use self::xstring::{decode_xstring, push_xstring};
 use crate::arrays::ArrayRanges;
-use crate::cited_sheets::CitedSheets;
+use crate::cited_sheets::{self, CitedSheet, CitedSheets};
 use crate::columns::{check_widths, runs};
 use crate::error::{Poison, column_name};
 use crate::grid::{GRID, MAX_COLUMN, MAX_ROW};
-use crate::memory::{Charge, MemoryBudget, recycled, strings_bytes};
+use crate::memory::{Charge, MemoryBudget, recycled};
 use crate::merges::MergedRanges;
 use crate::number_text::number_text;
 use crate::row::Shift;
@@ -772,7 +772,7 @@ struct PreparedFormula<'a> {
     /// The text of `<f>`.
     text: String,
     /// The Sheets it cites.
-    sheets: Vec<String>,
+    sheets: Vec<CitedSheet>,
     /// Whether it calls `LET` or `LAMBDA`.
     has_parameters: bool,
     /// The kind and the range of an array Formula.
@@ -790,7 +790,7 @@ impl Prepared<'_> {
             Prepared::Formula(formula) => formula
                 .text
                 .capacity()
-                .saturating_add(strings_bytes(&formula.sheets))
+                .saturating_add(cited_sheets::bytes(&formula.sheets))
                 .saturating_add(size_of::<Prepared<'_>>())
                 .saturating_add(formula.result.bytes()),
             _ => 0,

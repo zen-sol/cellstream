@@ -46,8 +46,32 @@ pub(crate) enum Expr {
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Operand {
     pub(crate) before: Space,
+    /// Where `kind` starts.
+    pub(crate) at: At,
     pub(crate) kind: OperandKind,
     pub(crate) after: Space,
+}
+
+/// The byte where an operand starts in the text it was parsed from, for the
+/// errors (spec §8.1); 0 if it was not parsed. Two are always equal: a tree
+/// is what it holds, not where it was.
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct At(pub(crate) usize);
+
+impl PartialEq for At {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+
+impl At {
+    /// The 0-based character of `text`, the text parsed.
+    pub(crate) fn character(self, text: &str) -> u32 {
+        let characters = text
+            .get(..self.0)
+            .map_or(0, |before| before.chars().count());
+        u32::try_from(characters).unwrap_or(u32::MAX)
+    }
 }
 
 /// What an [`Operand`] is.

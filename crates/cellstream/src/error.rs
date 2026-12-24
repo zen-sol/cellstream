@@ -34,6 +34,7 @@ struct Inner {
     kind: ErrorKind,
     message: String,
     location: Location,
+    formula: Option<FormulaError>,
     source: Option<Arc<dyn std::error::Error + Send + Sync + 'static>>,
 }
 
@@ -45,9 +46,42 @@ impl Error {
                 kind,
                 message: message.into(),
                 location: Location::default(),
+                formula: None,
                 source: None,
             }),
         }
+    }
+
+    /// Creates the [`ErrorKind::InvalidValue`] error of the text of a
+    /// Formula, refused for `reason` (spec §8.1).
+    pub(crate) fn invalid_formula(reason: FormulaErrorReason, message: impl Into<String>) -> Self {
+        let mut error = Self::new(ErrorKind::InvalidValue, message);
+        Arc::make_mut(&mut error.inner).formula = Some(FormulaError {
+            reason,
+            position: None,
+        });
+        error
+    }
+
+    /// The same error as one of the text of a Formula (spec §8.1), at the
+    /// 0-based character `position` unless it has one already: a limit has
+    /// [`FormulaErrorReason::Limit`], a refused value without a reason
+    /// [`FormulaErrorReason::Unsupported`], and any other kind stays as it is.
+    #[must_use]
+    pub(crate) fn in_formula(mut self, position: Option<u32>) -> Self {
+        let reason = match self.kind() {
+            ErrorKind::LimitExceeded => FormulaErrorReason::Limit,
+            ErrorKind::InvalidValue => FormulaErrorReason::Unsupported,
+            _ => return self,
+        };
+        let formula = Arc::make_mut(&mut self.inner)
+            .formula
+            .get_or_insert(FormulaError {
+                reason,
+                position: None,
+            });
+        formula.position = formula.position.or(position);
+        self
     }
 
     /// Creates an [`ErrorKind::Io`] error caused by `source`.
@@ -186,6 +220,91 @@ impl Error {
     pub fn location(&self) -> &Location {
         &self.inner.location
     }
+
+    /// Why and where the text of a Formula to write was refused, for an
+    /// [`InvalidValue`](ErrorKind::InvalidValue) or a
+    /// [`LimitExceeded`](ErrorKind::LimitExceeded) that comes from it;
+    /// `None` for any other error.
+    pub fn formula(&self) -> Option<&FormulaError> {
+        self.inner.formula.as_ref()
+    }
+}
+
+/// Why and where the text of a Formula was refused.
+///
+/// # Examples
+///
+/// ```
+/// use cellstream::{CellInput, ErrorKind, Format, FormulaErrorReason, WriteOptions, Writer};
+///
+/// let mut writer = Writer::create(Vec::new(), Format::Xlsx, WriteOptions::default())?;
+/// writer.start_sheet("Data", &[])?;
+/// let cell = CellInput::new(3.0).with_formula("=1+ROUND(2.5)");
+/// let error = writer.add_row(0, [(0, cell)], None).unwrap_err();
+/// assert_eq!(error.kind(), ErrorKind::InvalidValue);
+/// let formula = error.formula().unwrap();
+/// assert_eq!(formula.reason(), FormulaErrorReason::ArgumentCount);
+/// assert_eq!(formula.position(), Some(3));
+/// # Ok::<(), cellstream::Error>(())
+/// ```
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FormulaError {
+    reason: FormulaErrorReason,
+    position: Option<u32>,
+}
+
+impl FormulaError {
+    /// Why the Formula was refused.
+    pub fn reason(&self) -> FormulaErrorReason {
+        self.reason
+    }
+
+    /// The 0-based character of the text where the error is, the `=` being
+    /// character 0; the message counts from 1. `None` for a limit of the
+    /// whole Formula.
+    pub fn position(&self) -> Option<u32> {
+        self.position
+    }
+}
+
+/// Why a Formula was refused: the reason of a [`FormulaError`].
+///
+/// # Examples
+///
+/// ```
+/// use cellstream::{Error, FormulaErrorReason};
+///
+/// fn is_typo(error: &Error) -> bool {
+///     error.formula().is_some_and(|formula| {
+///         matches!(
+///             formula.reason(),
+///             FormulaErrorReason::Syntax | FormulaErrorReason::MissingSheet
+///         )
+///     })
+/// }
+/// # let _ = is_typo;
+/// ```
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum FormulaErrorReason {
+    /// The text is outside the Canonical Formula Syntax.
+    Syntax,
+    /// The target File Format does not have the function.
+    UnavailableFunction,
+    /// The function does not take this number of arguments.
+    ArgumentCount,
+    /// A reference to what the Workbook to write cannot have: another
+    /// Workbook, a table or, in xls, a defined name.
+    UnsupportedReference,
+    /// The Workbook has no Sheet with the name cited; found by `finish`.
+    MissingSheet,
+    /// The target File Format cannot hold another element of the Formula,
+    /// such as `#` or `@` in xls and ods.
+    Unsupported,
+    /// A limit is exceeded: the reason of every
+    /// [`LimitExceeded`](ErrorKind::LimitExceeded).
+    Limit,
 }
 
 /// The poisoning of a Reader or a Writer (spec §8.2): after an error that
@@ -260,6 +379,18 @@ impl fmt::Display for Error {
             Some(Position::Offset(offset)) => parts.push(format!("offset {offset}")),
             Some(Position::Line(line)) => parts.push(format!("line {}", u128::from(line) + 1)),
             None => {}
+        }
+        // The text of a syntax error has it already (spec §5.2).
+        if let Some(FormulaError {
+            reason,
+            position: Some(position),
+        }) = self.inner.formula
+            && reason != FormulaErrorReason::Syntax
+        {
+            parts.push(format!(
+                "character {} of the formula",
+                u64::from(position) + 1
+            ));
         }
         if !parts.is_empty() {
             write!(f, " ({})", parts.join(", "))?;

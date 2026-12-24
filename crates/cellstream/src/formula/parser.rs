@@ -6,7 +6,7 @@
 //! `TRUE`, error codes and references are matched without regard to case.
 
 use super::ast::{
-    Area, Argument, COMPARISON, Call, CellRef, Column, Constant, Expr, Formula, ImmediateCall,
+    Area, Argument, At, COMPARISON, Call, CellRef, Column, Constant, Expr, Formula, ImmediateCall,
     InfixOp, Name, Operand, OperandKind, PrefixOp, RANGE, Reference, Row, Scope, Sheets, Space,
     UNION,
 };
@@ -15,7 +15,7 @@ use super::{FunctionPrefix, XLWS, functions, strip_prefix_ignore_case};
 use crate::grid::{MAX_COLUMN, MAX_ROW};
 use crate::sheet_name::NOT_IN_SHEET_NAME;
 use crate::xml::is_xml_char;
-use crate::{Error, ErrorKind, ErrorValue, Result};
+use crate::{Error, ErrorKind, ErrorValue, FormulaErrorReason, Result};
 
 /// The deepest nesting of parentheses and function calls the parser accepts.
 /// It bounds the recursion: 64 levels fit a 1 MiB stack even in a debug
@@ -47,10 +47,11 @@ const ERROR_CODES: [ErrorValue; 8] = [
 /// [`ErrorKind::LimitExceeded`] beyond [`MAX_NESTING`].
 pub(crate) fn parse(text: &str) -> Result<Formula> {
     let Some(body) = text.strip_prefix('=') else {
-        return Err(Error::new(
-            ErrorKind::InvalidValue,
+        return Err(Error::invalid_formula(
+            FormulaErrorReason::Syntax,
             "a formula must start with '='",
-        ));
+        )
+        .in_formula(Some(0)));
     };
     let mut parser = Parser::new(text, text.len() - body.len());
     let expr = parser.expression(true)?;
@@ -123,11 +124,15 @@ impl Parser<'_> {
     }
 
     fn expected_at(&self, pos: usize, what: &str) -> Error {
-        let character = self.text.get(..pos).map_or(0, |done| done.chars().count()) + 1;
-        Error::new(
-            ErrorKind::InvalidValue,
-            format!("formula syntax error at character {character}: expected {what}"),
+        let position = At(pos).character(self.text);
+        Error::invalid_formula(
+            FormulaErrorReason::Syntax,
+            format!(
+                "formula syntax error at character {}: expected {what}",
+                u64::from(position) + 1
+            ),
         )
+        .in_formula(Some(position))
     }
 
     /// [MS-XLSX] 2.2.2 `whitespace`: spaces and CR LF pairs.
@@ -151,14 +156,17 @@ impl Parser<'_> {
         self.reach(self.depth)
     }
 
-    /// The text nests `depth` levels.
+    /// The text nests `depth` levels, the last one from the ASCII character
+    /// just consumed.
     fn reach(&mut self, depth: u32) -> Result<()> {
         self.deepest = self.deepest.max(depth);
         if depth > MAX_NESTING {
+            let at = At(self.pos.saturating_sub(1));
             return Err(Error::new(
                 ErrorKind::LimitExceeded,
                 format!("formula nests more than {MAX_NESTING} parentheses and function calls"),
-            ));
+            )
+            .in_formula(Some(at.character(self.text))));
         }
         Ok(())
     }
@@ -312,10 +320,12 @@ impl Parser<'_> {
 
     fn operand(&mut self) -> Result<Operand> {
         let before = self.space();
+        let at = At(self.pos);
         let kind = self.operand_kind()?;
         let after = self.space();
         Ok(Operand {
             before,
+            at,
             kind,
             after,
         })
@@ -323,6 +333,7 @@ impl Parser<'_> {
 
     /// An operand with the `#` and the immediate calls after it.
     fn operand_kind(&mut self) -> Result<OperandKind> {
+        let at = At(self.pos);
         let outside = std::mem::replace(&mut self.deepest, self.depth);
         let mut kind = self.first_kind()?;
         loop {
@@ -337,7 +348,7 @@ impl Parser<'_> {
                 self.reach(self.deepest + 1)?;
                 kind = OperandKind::Spill(Box::new(kind));
             } else if self.peek() == Some('(') && can_call(&kind) {
-                kind = self.immediate_call(kind)?;
+                kind = self.immediate_call(at, kind)?;
             } else {
                 break;
             }
@@ -346,8 +357,9 @@ impl Parser<'_> {
         Ok(kind)
     }
 
-    /// The immediate calls of `called`, up to a `#` or the end of the run.
-    fn immediate_call(&mut self, called: OperandKind) -> Result<OperandKind> {
+    /// The immediate calls of `called`, which starts at `at`, up to a `#` or
+    /// the end of the run.
+    fn immediate_call(&mut self, at: At, called: OperandKind) -> Result<OperandKind> {
         let mut calls = Vec::new();
         while self.peek() == Some('(') {
             calls.push(self.arguments()?);
@@ -355,6 +367,7 @@ impl Parser<'_> {
         Ok(OperandKind::ImmediateCall(ImmediateCall {
             called: Box::new(Expr::Operand(Operand {
                 before: Space::new(),
+                at,
                 kind: called,
                 after: Space::new(),
             })),

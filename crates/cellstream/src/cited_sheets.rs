@@ -5,11 +5,27 @@
 use crate::insertion_order::InsertionOrder;
 use crate::memory::MemoryBudget;
 use crate::sheet_name::sheet_name_key;
-use crate::{Error, ErrorKind, Location, Result};
+use crate::{Error, FormulaErrorReason, Location, Result};
 
 /// Bytes counted for an entry besides its two names: the map node and the
 /// first Cell.
 const ENTRY_OVERHEAD: usize = 64;
+
+/// A Sheet that a Formula cites.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct CitedSheet {
+    pub(crate) name: String,
+    /// The 0-based character of the Formula where the reference starts.
+    pub(crate) position: u32,
+}
+
+/// The heap bytes of `sheets`: the capacity of the list and of each name.
+pub(crate) fn bytes(sheets: &Vec<CitedSheet>) -> usize {
+    sheets.iter().map(|sheet| sheet.name.capacity()).fold(
+        sheets.capacity().saturating_mul(size_of::<CitedSheet>()),
+        usize::saturating_add,
+    )
+}
 
 /// The distinct Sheet names cited, each with the first Cell that cites it,
 /// in the Memory Budget.
@@ -27,19 +43,23 @@ struct Cited {
     sheet: usize,
     row: u32,
     column: u16,
+    /// The [`CitedSheet::position`] in its Formula.
+    position: u32,
 }
 
-/// Where a Cell is, for [`CitedSheets::add`].
+/// Where a citation is, for [`CitedSheets::add`]: its Cell and the position
+/// in its Formula.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct CellAt {
     pub(crate) sheet: usize,
     pub(crate) row: u32,
     pub(crate) column: u16,
+    pub(crate) position: u32,
 }
 
 impl CitedSheets {
     /// Adds the names that the Formulas of `row` in Sheet `sheet` cite,
-    /// given as the column of each Cell and the names it cites, after the
+    /// given as the column of each Cell and the Sheets it cites, after the
     /// row passed every other check. Nothing changes if the Memory Budget
     /// cannot hold the new names.
     ///
@@ -49,14 +69,20 @@ impl CitedSheets {
     pub(crate) fn add_row<'a>(
         &mut self,
         (sheet, row): (usize, u32),
-        cells: impl IntoIterator<Item = (u16, &'a [String])>,
+        cells: impl IntoIterator<Item = (u16, &'a [CitedSheet])>,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
         self.add(
-            cells.into_iter().flat_map(|(column, names)| {
-                names
-                    .iter()
-                    .map(move |name| (name.as_str(), CellAt { sheet, row, column }))
+            cells.into_iter().flat_map(|(column, cited)| {
+                cited.iter().map(move |cited| {
+                    let at = CellAt {
+                        sheet,
+                        row,
+                        column,
+                        position: cited.position,
+                    };
+                    (cited.name.as_str(), at)
+                })
             }),
             budget,
         )
@@ -96,6 +122,7 @@ impl CitedSheets {
                     sheet: at.sheet,
                     row: at.row,
                     column: at.column,
+                    position: at.position,
                 },
             );
         }
@@ -106,8 +133,8 @@ impl CitedSheets {
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::InvalidValue`] for the first name cited that no Sheet
-    /// has, located at the first Cell that cites it.
+    /// [`FormulaErrorReason::MissingSheet`] for the first name cited that no
+    /// Sheet has, located at the first Cell that cites it.
     pub(crate) fn check(&self, sheets: &[impl AsRef<str>]) -> Result<()> {
         let existing: Vec<String> = sheets
             .iter()
@@ -123,13 +150,14 @@ impl CitedSheets {
             if let Some(sheet) = sheets.get(cited.sheet) {
                 location = location.with_sheet(sheet.as_ref());
             }
-            return Err(Error::new(
-                ErrorKind::InvalidValue,
+            return Err(Error::invalid_formula(
+                FormulaErrorReason::MissingSheet,
                 format!(
                     "a formula cites the Sheet {:?}, which the Workbook does not have",
                     cited.name
                 ),
             )
+            .in_formula(Some(cited.position))
             .with_location(location));
         }
         Ok(())
@@ -139,12 +167,14 @@ impl CitedSheets {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ErrorKind;
 
     fn at(row: u32) -> CellAt {
         CellAt {
             sheet: 0,
             row,
             column: 2,
+            position: 1,
         }
     }
 
