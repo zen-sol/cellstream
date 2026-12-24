@@ -11,7 +11,9 @@
 #
 #   scripts/check                  every check, in the order of the CI
 #   scripts/check core|php         the half of one Linux job of ci.yml: php
-#                                  is the Binding and bench/, core the rest
+#                                  is the Binding, bench/, the benches of
+#                                  the Core and the fuzz targets, so that
+#                                  the two last alike; core the rest
 #   scripts/check test [ARGS...]   fmt and clippy as in the CI, the
 #                                  generated files and the copied
 #                                  constants, then only `cargo test -q
@@ -143,8 +145,6 @@ core_checks() {
   step deny cargo deny --locked check
   step clippy cargo clippy -q "${rust[@]}" --all-targets --locked -- -D warnings
   step test cargo test -q "${rust[@]}" --locked
-  # Each bench of §11 once in release: it writes and reads back every dataset.
-  step bench-core cargo bench -q -p cellstream --bench core --locked -- --test
   step doc env RUSTDOCFLAGS="-D warnings" cargo doc -q "${rust[@]}" --no-deps
   step hooks bash .claude/hooks/rs-edits-via-edit.test.sh
   step hooks-bench bash .claude/hooks/bench-vendor.test.sh
@@ -164,15 +164,17 @@ core_checks() {
   else
     echo "skip ods-schema (no lxml: pip install lxml)"
   fi
+}
+
+php_checks() {
+  # Each bench of §11 once in release: it writes and reads back every dataset.
+  step bench-core cargo bench -q -p cellstream --bench core --locked -- --test
   # The fuzz targets build against the Core (spec §12).
   if changed crates/cellstream/ Cargo.toml Cargo.lock fuzz/ scripts/fuzz scripts/wsl.sh; then
     step fuzz scripts/fuzz build
   else
     echo "skip fuzz (no change to the Core or to fuzz/)"
   fi
-}
-
-php_checks() {
   # Skipped when the branch changes neither the Core nor the Binding nor their
   # build (§7.3).
   if changed crates/ Cargo.toml Cargo.lock .cargo/ rust-toolchain.toml scripts/php scripts/wsl.sh \
