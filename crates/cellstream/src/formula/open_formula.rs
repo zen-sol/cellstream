@@ -224,6 +224,7 @@ impl Translator<'_> {
     /// `;` between arguments or array columns, `|` between array rows, `~`
     /// between the references of a union (Part 4 §5.5, §5.6, §5.13).
     fn separator(&mut self, c: char) -> Option<()> {
+        let parentheses = self.frames.len() > 1;
         let frame = self.frames.last_mut()?;
         let text = match (c, frame.kind) {
             (';', FrameKind::Arguments) => {
@@ -236,6 +237,9 @@ impl Translator<'_> {
                 return Some(());
             }
             (';', FrameKind::Array) | ('~', FrameKind::Group) => ',',
+            // LibreOffice writes a union with a function it does not know
+            // with `;` (spec §9.3, #799).
+            (';', FrameKind::Group) if parentheses => ',',
             ('|', FrameKind::Array) => ';',
             ('~', FrameKind::Arguments) => {
                 frame.union = true;

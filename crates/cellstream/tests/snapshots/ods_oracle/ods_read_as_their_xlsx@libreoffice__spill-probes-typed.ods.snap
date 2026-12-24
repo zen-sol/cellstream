@@ -4,7 +4,6 @@ input_file: crates/cellstream/tests/files/libreoffice/spill-probes-typed.ods
 ---
 [formula]
 0!B2 Some("=SUM(_xlfn.ANCHORARRAY(D1:E1))") → Some("=SUM(_xlfn.anchorarray(D1:E1))")
-0!B3 Some("=SUM((E1#,D1))") → None
 [property]
 author Some("") → None
 last_modified_by Some("") → None

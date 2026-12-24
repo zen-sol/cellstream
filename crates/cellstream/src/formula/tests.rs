@@ -1472,6 +1472,22 @@ fn from_ods_prefixes_of_xlsx_in_any_case() {
     }
 }
 
+// Spec §9.3 (user decision, Fase 11 11.1d R1, #799): between plain
+// parentheses a `;` is the `~` of a union, as LibreOffice writes one with a
+// function it does not know.
+#[test]
+fn from_ods_semicolon_between_parentheses_is_a_union() {
+    for (ods, canonical) in [
+        ("=SUM(([.D1];_xlfn.anchorarray([.E1])))", "=SUM((D1,E1#))"),
+        ("=([.A1];[.A3])", "=(A1,A3)"),
+        ("=SUM(([.A1];[.A3]);2)", "=SUM((A1,A3),2)"),
+    ] {
+        assert_eq!(from_ods(ods), canonical, "{ods}");
+    }
+    // Outside any parentheses it has no meaning, as before.
+    assert_eq!(super::from_ods("=[.A1];[.A3]"), None);
+}
+
 // Spec §9.3 (user decision, 10.1d, #768): a text between apostrophes that is
 // no name of the Canonical Formula Syntax is not read as something else; the
 // names cellstream writes that way come back.
