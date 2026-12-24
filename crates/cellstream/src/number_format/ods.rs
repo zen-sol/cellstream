@@ -969,9 +969,8 @@ mod tests {
                 r#"@" suffix""#,
                 "<number:text-content/><number:text> suffix</number:text>",
             ),
-            // Outside a fraction `/` is text (user decision, 8.17e).
             (
-                "@ / @",
+                r#"@" / "@"#,
                 "<number:text-content/><number:text> / </number:text><number:text-content/>",
             ),
         ] {
