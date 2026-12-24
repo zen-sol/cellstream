@@ -1453,6 +1453,29 @@ fn from_ods_names() {
     assert_eq!(from_ods("='My Sheet'.Local"), "='My Sheet'!Local");
 }
 
+// Spec §9.3 (user decision, Fase 11 11.1d, #799): the prefixes of xlsx read
+// as in xlsx, in any case; LibreOffice writes in lowercase what it does not
+// know.
+#[test]
+fn from_ods_prefixes_of_xlsx_in_any_case() {
+    for (ods, canonical) in [
+        ("=SUM(_xlfn.anchorarray([.E1]))", "=SUM(E1#)"),
+        ("=_XLFN.SINGLE([.D1:.D3])+1", "=@D1:D3+1"),
+        ("=_xlfn._longtext(\"ab\";\"c\")", "=\"abc\""),
+        ("=_xlfn.lambda(_xlpm.x;_xlpm.x+1)", "=LAMBDA(x,x+1)"),
+        ("=COM.MICROSOFT.LET(_XLPM.x;1;_xlpm.x)", "=LET(x,1,x)"),
+        (
+            "=_xlfn._xlws.filter([.A1:.A2];[.B1:.B2])",
+            "=FILTER(A1:A2,B1:B2)",
+        ),
+        ("=_XLWS.filter([.A1:.A2];1)", "=FILTER(A1:A2,1)"),
+        // Outside the future function table the name stays, as in xlsx.
+        ("=_xlfn.myfunction(1)", "=_xlfn.myfunction(1)"),
+    ] {
+        assert_eq!(from_ods(ods), canonical, "{ods}");
+    }
+}
+
 // Spec §9.3 (user decision, 10.1d, #768): a text between apostrophes that is
 // no name of the Canonical Formula Syntax is not read as something else; the
 // names cellstream writes that way come back.
