@@ -548,6 +548,33 @@ proptest! {
 #[test]
 fn xlsx_refuses_the_argument_counts_excel_does_not_open() {
     let verdicts = include_str!("../../tests/files/excel/argument-counts.txt");
+    assert_argument_counts(verdicts, super::xlsx_text, 2100);
+}
+
+// Spec §5.2 (#113): ods refuses the numbers of arguments with which Excel
+// drops the Formula (`make-fixtures.ps1 -Only argument-counts-ods`).
+#[test]
+fn ods_refuses_the_argument_counts_excel_drops() {
+    let verdicts = include_str!("../../tests/files/excel/argument-counts-ods.txt");
+    // Excel drops these too, but 255 is a number it takes: open question
+    // (#827 11.1a R1), written as before.
+    let verdicts = verdicts
+        .lines()
+        .filter(|line| {
+            !["MODE ", "STDEV ", "STDEVP ", "VAR ", "VARP "]
+                .iter()
+                .any(|f| line.starts_with(f) && line.ends_with(" 255 no"))
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert_argument_counts(&verdicts, super::ods_text, 2106);
+}
+
+fn assert_argument_counts(
+    verdicts: &str,
+    translate: fn(&str) -> crate::Result<super::WrittenFormula>,
+    lines: usize,
+) {
     let mut wrong = Vec::new();
     let mut checked = 0;
     for line in verdicts.lines() {
@@ -555,7 +582,7 @@ fn xlsx_refuses_the_argument_counts_excel_does_not_open() {
             panic!("{line:?}");
         };
         let args = vec!["D1"; count.parse().unwrap()].join(",");
-        let kind = super::xlsx_text(&format!("={name}({args})"))
+        let kind = translate(&format!("={name}({args})"))
             .err()
             .map(|error| error.kind());
         let expected = match verdict {
@@ -569,7 +596,7 @@ fn xlsx_refuses_the_argument_counts_excel_does_not_open() {
         checked += 1;
     }
     assert!(wrong.is_empty(), "{}: {wrong:#?}", wrong.len());
-    assert_eq!(checked, 2100);
+    assert_eq!(checked, lines);
 }
 
 // Spec §5.2 (#113): an unknown function passes, and so does one that Excel

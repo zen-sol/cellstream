@@ -3156,29 +3156,31 @@ function Build-XfExt {
 # arguments, each `D1`: every line of argument-counts.txt is `NAME TEXT COUNT
 # VERDICT`, TEXT being the name with the prefix of the file. An xlsx saved by
 # Excel is patched for each line, and the verdict is rewritten: `yes` or `no`.
-function Build-ArgumentCounts {
+# argument-counts-ods.txt is the same for an ods, TEXT being the OpenFormula name.
+function Test-ArgumentCounts([string] $name, [int] $format, [string] $part, [string] $old, [string] $new, [string] $argument, [string] $separator) {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
-    $temp = Join-Path $env:TEMP 'cellstream-argument-counts'
+    $temp = Join-Path $env:TEMP "cellstream-$name"
     if (Test-Path $temp) { Remove-Item $temp -Recurse -Force }
     [void](New-Item -ItemType Directory -Path $temp)
-    $base = Join-Path $temp 'base.xlsx'
+    $extension = if ($format -eq $xlOpenXMLWorkbook) { 'xlsx' } else { 'ods' }
+    $base = Join-Path $temp "base.$extension"
     $wb = New-Book; $wb.Worksheets.Item(1).Range('A1').Formula = '=ABS(D1)'
-    $wb.SaveAs($base, $xlOpenXMLWorkbook); $wb.Close($false)
-    $list = Join-Path $Out 'argument-counts.txt'
-    $case = Join-Path $temp 'case.xlsx'
+    $wb.SaveAs($base, $format); $wb.Close($false)
+    $list = Join-Path $Out "$name.txt"
+    $case = Join-Path $temp "case.$extension"
     $lines = foreach ($line in [IO.File]::ReadAllLines($list)) {
-        $name, $text, $count, $null = $line.Split(' ')
+        $function, $text, $count, $null = $line.Split(' ')
         Copy-Item $base $case -Force
         $zip = [IO.Compression.ZipFile]::Open($case, 'Update')
         try {
-            $entry = $zip.GetEntry('xl/worksheets/sheet1.xml')
+            $entry = $zip.GetEntry($part)
             $reader = New-Object IO.StreamReader($entry.Open())
             $xml = $reader.ReadToEnd(); $reader.Dispose()
-            if (-not $xml.Contains('<f>ABS(D1)</f>')) { throw 'argument-counts: no <f>ABS(D1)</f> in the base' }
-            $call = "$text($((@('D1') * [int]$count) -join ','))"
+            if (-not $xml.Contains($old)) { throw "$name`: no $old in the base" }
+            $call = "$text($((@($argument) * [int]$count) -join $separator))"
             $entry.Delete()
-            $writer = New-Object IO.StreamWriter($zip.CreateEntry('xl/worksheets/sheet1.xml').Open())
-            try { $writer.Write($xml.Replace('<f>ABS(D1)</f>', "<f>$call</f>")) } finally { $writer.Dispose() }
+            $writer = New-Object IO.StreamWriter($zip.CreateEntry($part).Open())
+            try { $writer.Write($xml.Replace($old, $new.Replace('CALL', $call))) } finally { $writer.Dispose() }
         } finally { $zip.Dispose() }
         $verdict = 'no'
         try {
@@ -3187,10 +3189,18 @@ function Build-ArgumentCounts {
             if ($wb.Worksheets.Item(1).Range('A1').HasFormula) { $verdict = 'yes' }
             $wb.Close($false)
         } catch { }
-        "$name $text $count $verdict"
+        "$function $text $count $verdict"
     }
     [IO.File]::WriteAllText($list, (($lines -join "`n") + "`n"))
     Remove-Item $temp -Recurse -Force
+}
+
+function Build-ArgumentCounts {
+    Test-ArgumentCounts 'argument-counts' $xlOpenXMLWorkbook 'xl/worksheets/sheet1.xml' '<f>ABS(D1)</f>' '<f>CALL</f>' 'D1' ','
+}
+
+function Build-ArgumentCountsOds {
+    Test-ArgumentCounts 'argument-counts-ods' $xlOpenDocumentSpreadsheet 'content.xml' 'table:formula="of:=ABS([.D1])"' 'table:formula="of:=CALL"' '[.D1]' ';'
 }
 
 # --- main ------------------------------------------------------------------
@@ -3224,6 +3234,7 @@ if ($Only -contains 'xlpm-probes') { $builders['xlpm-probes'] = ${function:Build
 if ($Only -contains 'spill-probes') { $builders['spill-probes'] = ${function:Build-SpillProbes} }
 # Not part of a full run: it opens some thousand files.
 if ($Only -contains 'argument-counts') { $builders['argument-counts'] = ${function:Build-ArgumentCounts} }
+if ($Only -contains 'argument-counts-ods') { $builders['argument-counts-ods'] = ${function:Build-ArgumentCountsOds} }
 # A fixture that fails does not stop the others: its error and line go to
 # the log and to the screen, its open workbooks are closed, and the script
 # ends with exit code 1, so that one run shows every problem (#311).
