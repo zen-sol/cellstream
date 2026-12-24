@@ -221,7 +221,9 @@ impl<R: Read + Seek> SheetReader<R> {
                         }
                         4 if in_row && element.is(MAIN_NS, "c") => {
                             let index = self.last_row.unwrap_or(0);
-                            let column = match element.attribute(None, "r")? {
+                            let [reference, style, kind] =
+                                element.attributes([(None, "r"), (None, "s"), (None, "t")])?;
+                            let column = match element.value(reference.as_ref())? {
                                 Some(reference) => {
                                     // Spec §9.1 (user decision, #296): trimmed,
                                     // as the other numbers of a Cell.
@@ -261,7 +263,7 @@ impl<R: Read + Seek> SheetReader<R> {
                             self.last_column = Some(column);
                             // Spec §9.1 (user decision): an empty `s` is the
                             // default Style.
-                            let style = match element.attribute(None, "s")? {
+                            let style = match element.value(style.as_ref())? {
                                 Some(s) if s.trim().is_empty() => 0,
                                 Some(s) => s.trim().parse().map_err(|_| {
                                     fault(
@@ -289,7 +291,7 @@ impl<R: Read + Seek> SheetReader<R> {
                             cell = Some(CellState {
                                 column,
                                 style,
-                                kind: element.attribute(None, "t")?.map(String::from),
+                                kind: element.value(kind.as_ref())?.map(String::from),
                                 in_f: false,
                                 in_v: false,
                                 in_is: false,
@@ -316,13 +318,15 @@ impl<R: Read + Seek> SheetReader<R> {
                                     // data table is never translated
                                     // (spec §5.2). Any other `t`, array
                                     // included, is a Formula of its own.
-                                    let kind = element.attribute(None, "t")?;
+                                    let [kind, si] =
+                                        element.attributes([(None, "t"), (None, "si")])?;
+                                    let kind = element.value(kind.as_ref())?;
                                     if kind.as_deref() == Some("array") {
                                         cell.array = element
                                             .attribute(None, "ref")?
                                             .and_then(|range| range.trim().parse().ok());
                                     }
-                                    let si = element.attribute(None, "si")?;
+                                    let si = element.value(si.as_ref())?;
                                     cell.group = match (kind.as_deref(), si) {
                                         (Some("dataTable"), _) => Group::Lost,
                                         (Some("shared"), Some(si)) => {
