@@ -2938,8 +2938,9 @@ mod tests {
     // Spec §9.2 (user decision, #792 10.3d): Cells repeated and out of order
     // read as Excel desktop reads them (`repeated-cells`; README of the
     // fixtures): the first Cell with a content, the last blank one. Unlike
-    // Excel, which drops the entries of a MulRk after one whose place is
-    // taken, B10 and C10 are read: they are repeated nowhere.
+    // Excel, which drops the entries of a MulRk and of a MulBlank from the
+    // first one whose place is taken, the others are read (B10, C10, C23,
+    // C24): they are repeated nowhere.
     #[test]
     fn repeated_cells_read_as_in_excel() {
         macro_rules! cells {
@@ -2966,17 +2967,21 @@ mod tests {
             options()
         ));
         let beyond: Vec<_> = xls
-            .extract_if(.., |(row, column, ..)| *row == 9 && *column > 0)
-            .map(|(_, column, shown, _)| (column, shown))
+            .extract_if(.., |(row, column, ..)| {
+                (*row == 9 && *column > 0) || (*row >= 22 && *column == 2)
+            })
+            .map(|(row, column, shown, _)| (row, column, shown))
             .collect();
         assert_eq!(
             beyond,
             [
-                (1, "Number(2.0) None".to_owned()),
-                (2, "Number(3.0) None".to_owned())
+                (9, 1, "Number(2.0) None".to_owned()),
+                (9, 2, "Number(3.0) None".to_owned()),
+                (22, 2, "Number(3.0) None".to_owned()),
+                (23, 2, "Empty None".to_owned())
             ]
         );
-        assert_eq!(xls.len(), 21);
+        assert_eq!(xls.len(), 25);
         assert_eq!(xls, xlsx);
     }
 

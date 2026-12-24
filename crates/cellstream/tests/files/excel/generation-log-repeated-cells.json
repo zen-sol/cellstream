@@ -1,5 +1,5 @@
 ﻿{
-    "generatedAt":  "2026-12-23T08:21:59Z",
+    "generatedAt":  "2026-12-24T00:47:52Z",
     "excelVersion":  "16.0",
     "excelBuild":  20625,
     "uiLanguage":  1040,
@@ -34,7 +34,11 @@
                           "A17":  "yellow \u0027late\u0027 \u0027late\u0027",
                           "A18":  "green \u0027between\u0027 \u0027between\u0027",
                           "A20":  "red \u0027early\u0027 \u0027early\u0027",
-                          "A21":  "green \u0027between\u0027 \u0027between\u0027"
+                          "A21":  "green \u0027between\u0027 \u0027between\u0027",
+                          "A23":  "red \u00271\u0027 \u00271\u0027",
+                          "B23":  "yellow \u0027taken\u0027 \u0027taken\u0027",
+                          "A24":  "red \u0027\u0027 \u0027\u0027",
+                          "B24":  "yellow \u0027taken\u0027 \u0027taken\u0027"
                       },
     "failed":  [
 

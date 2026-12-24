@@ -1,0 +1,31 @@
+﻿{
+    "generatedAt":  "2026-12-24T00:47:56Z",
+    "excelVersion":  "16.0",
+    "excelBuild":  20625,
+    "uiLanguage":  1040,
+    "decimalSep":  ",",
+    "listSep":  ";",
+    "standardFont":  "Aptos Narrow 11",
+    "dpi":  96,
+    "columnWidths":  [
+
+                     ],
+    "notes":  [
+
+              ],
+    "externalLinks":  {
+                          "external-links":  {
+                                                 "A1":  "HasFormula True, Formula \u0027=\u0027C:\\cartella\\[Altro file.xlsx]Dati\u0027!A1\u0027, Formula2 \u0027=\u0027C:\\cartella\\[Altro file.xlsx]Dati\u0027!A1\u0027, Text \u0027#RIF!\u0027",
+                                                 "B1":  "HasFormula True, Formula \u0027=\u0027C:\\cartella\\[Altro file.xlsx]Dati\u0027!A1+1\u0027, Formula2 \u0027=\u0027C:\\cartella\\[Altro file.xlsx]Dati\u0027!A1+1\u0027, Text \u0027#RIF!\u0027",
+                                                 "C1":  "HasFormula True, Formula \u0027=\u0027C:\\cartella\\Altro file.xlsx\u0027!Nome\u0027, Formula2 \u0027=@\u0027C:\\cartella\\Altro file.xlsx\u0027!Nome\u0027, Text \u0027#NOME?\u0027"
+                                             },
+                          "external-links-cache":  {
+                                                       "A1":  "HasFormula True, Formula \u0027=\u0027C:\\cartella\\[Altro file.xlsx]Dati\u0027!A1\u0027, Formula2 \u0027=\u0027C:\\cartella\\[Altro file.xlsx]Dati\u0027!A1\u0027, Text \u00277\u0027",
+                                                       "B1":  "HasFormula True, Formula \u0027=\u0027C:\\cartella\\[Altro file.xlsx]Dati\u0027!A1+1\u0027, Formula2 \u0027=\u0027C:\\cartella\\[Altro file.xlsx]Dati\u0027!A1+1\u0027, Text \u00278\u0027",
+                                                       "C1":  "HasFormula True, Formula \u0027=\u0027C:\\cartella\\Altro file.xlsx\u0027!Nome\u0027, Formula2 \u0027=@\u0027C:\\cartella\\Altro file.xlsx\u0027!Nome\u0027, Text \u0027#NOME?\u0027"
+                                                   }
+                      },
+    "failed":  [
+
+               ]
+}

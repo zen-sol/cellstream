@@ -1,0 +1,7 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+assertion_line: 257
+input_file: crates/cellstream/tests/files/excel/external-links-resaved.ods
+---
+[width]
+0!A:XFD - → 64

@@ -1,5 +1,5 @@
 ﻿{
-    "generatedAt":  "2026-12-23T08:52:12Z",
+    "generatedAt":  "2026-12-24T00:47:47Z",
     "excelVersion":  "16.0",
     "excelBuild":  20625,
     "uiLanguage":  1040,
@@ -18,6 +18,10 @@
                         "ods":  "ISBLANK(A1) True, ISBLANK(A2) True",
                         "xls":  "ISBLANK(A1) False, ISBLANK(A2) True"
                     },
+    "emptySstEntry":  {
+                          "empty-sst-bof7":  "ISBLANK(A1) False, C1 \u0027x\u0027",
+                          "empty-sst-bof0":  "not opened: Impossibile trovare la proprietà Open per la classe Workbooks."
+                      },
     "failed":  [
 
                ]
