@@ -1042,7 +1042,7 @@ pub(super) fn can_spill(kind: &OperandKind) -> bool {
 /// Whether a `(` right after `kind` calls it (spec §5.2, user decisions #203
 /// and #793): a reference, a call of `LAMBDA`, of `LET` or of a name that is
 /// no known function, or parentheses around one.
-fn can_call(kind: &OperandKind) -> bool {
+pub(crate) fn can_call(kind: &OperandKind) -> bool {
     match kind {
         OperandKind::Call(call) => {
             matches!(call.name.as_str(), "LAMBDA" | "LET")

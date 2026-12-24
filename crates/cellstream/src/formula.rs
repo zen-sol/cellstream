@@ -13,7 +13,7 @@ mod scope;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use parser::{MAX_NESTING, is_name};
+pub(crate) use parser::{MAX_NESTING, can_call, is_name};
 
 use self::ast::{
     Area, Argument, Call, Constant, Expr, Formula, Name, OperandKind, Reference, Scope, Sheets,
