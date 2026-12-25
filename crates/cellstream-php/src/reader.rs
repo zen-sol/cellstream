@@ -363,7 +363,7 @@ fn style_of<R: Read + Seek>(
     if let Some(style) = cache.get(&id) {
         return Ok(style.clone());
     }
-    let style = Style::read(reader.style(id))?;
+    let style = Style::read(reader.style(id).or_throw()?)?;
     cache.insert(id, style.clone());
     Ok(style)
 }

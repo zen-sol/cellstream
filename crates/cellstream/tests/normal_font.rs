@@ -85,8 +85,8 @@ fn write(
     if let Some(row) = reader.next_row()? {
         read.extend(row.cells().map(|(_, cell)| cell.style()));
     }
-    let styles = read.into_iter().map(|id| reader.style(id).clone());
-    let styles = styles.collect();
+    let styles = read.into_iter().map(|id| reader.style(id).cloned());
+    let styles = styles.collect::<Result<_, _>>()?;
     Ok((file, widths, styles))
 }
 

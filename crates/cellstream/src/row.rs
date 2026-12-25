@@ -6,6 +6,7 @@ use std::ops::Range;
 
 use crate::grid::{MAX_COLUMN, MAX_ROW};
 use crate::memory::{Charge, MemoryBudget};
+use crate::style::Owner;
 use crate::{
     ArrayKind, CellRange, Date, DateTime, Duration, Error, ErrorKind, ErrorValue, Location, Result,
     StyleId, Value,
@@ -88,6 +89,9 @@ pub(crate) struct Shift {
 /// and never spills (spec §10.1).
 #[derive(Debug, Default)]
 pub(crate) struct RowBuffer {
+    /// The identity of the Reader in the `StyleId`s it gives, a new one for
+    /// each buffer.
+    owner: Owner,
     index: u32,
     /// How many rows below the one pushed the row is now.
     moved: u32,
@@ -104,6 +108,24 @@ pub(crate) struct RowBuffer {
 }
 
 impl RowBuffer {
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] if the Reader of this buffer did not give `id`.
+    pub(crate) fn check_owner(&self, id: StyleId) -> Result<()> {
+        if id.is_of(self.owner) {
+            Ok(())
+        } else {
+            Err(Error::style_of_another_reader())
+        }
+    }
+
+    /// `id` as the Reader of this buffer gives it, for the tests of the File
+    /// Formats.
+    #[cfg(test)]
+    pub(crate) fn give(&self, id: StyleId) -> StyleId {
+        id.owned_by(self.owner)
+    }
+
     /// Starts row `index` (0-based) with no Cells, keeping the capacity.
     pub(crate) fn start(&mut self, index: u32) {
         self.index = index;
@@ -232,6 +254,7 @@ impl RowBuffer {
         RowRef {
             cells: &self.cells,
             source: Source {
+                owner: self.owner,
                 row: self.index,
                 moved: self.moved,
                 text: &self.text,
@@ -297,6 +320,8 @@ pub struct RowRef<'a> {
 /// What the Cells of a lent row read their text and Formulas from.
 #[derive(Debug, Clone, Copy)]
 struct Source<'a> {
+    /// The identity of the Reader.
+    owner: Owner,
     /// The 0-based index of the row, also where its Formulas kept as bytes
     /// are translated.
     row: u32,
@@ -415,7 +440,7 @@ impl<'a> CellRef<'a> {
 
     /// The Style of the Cell.
     pub fn style(&self) -> StyleId {
-        self.entry.style
+        self.entry.style.owned_by(self.source.owner)
     }
 
     /// `true` if the Cell has a Formula, even one [`formula`](Self::formula)
@@ -676,6 +701,7 @@ mod tests {
         let mut budget = budget();
         let mut buffer = RowBuffer::default();
         sample(&mut buffer, &mut budget);
+        let style = |index| style(index).owned_by(buffer.owner);
         let row = buffer.as_row();
         assert_eq!(row.index(), 7);
         let cells: Vec<_> = row
@@ -719,7 +745,7 @@ mod tests {
         let mut buffer = RowBuffer::default();
         sample(&mut buffer, &mut budget);
         let row = buffer.as_row();
-        assert_eq!(row.get(5).unwrap().style(), style(2));
+        assert_eq!(row.get(5).unwrap().style().index(), Some(2));
         assert_eq!(row.get(7).unwrap().value(), Value::Empty);
         for column in [1, 4, 6, 8, u16::MAX] {
             assert!(row.get(column).is_none(), "{column}");
@@ -849,7 +875,7 @@ mod tests {
         assert_eq!(owned.index(), 7);
         let a = owned.get(0).unwrap();
         assert_eq!(a.value(), Value::String("città"));
-        assert_eq!(a.style(), style(1));
+        assert_eq!(a.style().index(), Some(1));
         assert!(a.has_formula());
         assert_eq!(a.formula(), Some("=A2&\"à\""));
         let columns: Vec<_> = owned.cells().map(|(column, _)| column).collect();

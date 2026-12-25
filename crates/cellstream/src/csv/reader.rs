@@ -73,8 +73,14 @@ impl<R> fmt::Debug for Reader<R> {
 
 impl<R> Reader<R> {
     /// The Style of a Cell: in a csv, always the default (spec §9.4).
-    pub fn style(&self, _id: StyleId) -> &Style {
-        &self.style
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] for a [`StyleId`] of another Reader or of a
+    /// Writer.
+    pub fn style(&self, id: StyleId) -> Result<&Style> {
+        self.row.check_owner(id)?;
+        Ok(&self.style)
     }
 }
 
@@ -395,7 +401,7 @@ mod tests {
             .unwrap()
             .1
             .style();
-        assert_eq!(*reader.style(style), Style::default());
+        assert_eq!(*reader.style(style).unwrap(), Style::default());
         assert_eq!(reader.merged_ranges().unwrap_err().kind(), ErrorKind::Usage);
         assert!(reader.next_row().unwrap().is_none());
         assert_eq!(reader.merged_ranges().unwrap(), []);

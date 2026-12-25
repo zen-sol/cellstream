@@ -192,7 +192,7 @@ fn read_back(format: Format, number_format: &str) -> Option<String> {
     let row = reader.next_row().unwrap().unwrap();
     let (_, cell) = row.cells().next().unwrap();
     let id = cell.style();
-    reader.style(id).number_format.clone()
+    reader.style(id).unwrap().number_format.clone()
 }
 
 #[test]

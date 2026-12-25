@@ -270,17 +270,23 @@ impl<R: Read + Seek> Reader<R> {
 
 impl<R> Reader<R> {
     /// The Style `id` of a Cell, holding only what differs from the default
-    /// of the Workbook; an id that names no Style gives the default (spec
-    /// §5.3, §8.4).
-    pub fn style(&self, id: StyleId) -> &Style {
-        self.styles.style(id).unwrap_or(&DEFAULT_STYLE)
+    /// of the Workbook; the id of a Cell whose Style is not in the file gives
+    /// the default (spec §5.3, §8.4).
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] for a [`StyleId`] of another Reader or of a
+    /// Writer.
+    pub fn style(&self, id: StyleId) -> Result<&Style> {
+        self.row.check_owner(id)?;
+        Ok(self.styles.style(id).unwrap_or(&DEFAULT_STYLE))
     }
 
     /// The [`StyleId`] of the cell style `name`, the default for a style
     /// that does not exist (spec §9.3).
     #[cfg(test)]
     pub(crate) fn style_id(&self, name: &str) -> StyleId {
-        self.styles.id(name)
+        self.row.give(self.styles.id(name))
     }
 }
 
@@ -1107,7 +1113,7 @@ mod tests {
 
     /// The Style of the cell style `name`.
     fn style_of(reader: &Reader<Cursor<Vec<u8>>>, name: &str) -> crate::Style {
-        reader.style(reader.style_id(name)).clone()
+        reader.style(reader.style_id(name)).unwrap().clone()
     }
 
     // ODF 1.4 Part 3 §16.2, §16.4; spec §5.3, §9.3 (Q4): a common style
@@ -1259,7 +1265,7 @@ mod tests {
             ("content.xml", content),
         ]))
         .unwrap();
-        let font = |name| reader.style(reader.style_id(name)).font.name.clone();
+        let font = |name| style_of(&reader, name).font.name;
         assert_eq!(font("ce1").as_deref(), Some("Courier"));
         assert_eq!(font("Common").as_deref(), Some("Arial"));
     }
@@ -1276,13 +1282,13 @@ mod tests {
         );
         let file = std::fs::File::open(path).unwrap();
         let reader = Reader::open(file, ReadOptions::default()).unwrap();
-        let style = reader.style(reader.style_id("Heading_20_1"));
+        let style = reader.style(reader.style_id("Heading_20_1")).unwrap();
         let mut expected = crate::Style::default();
         expected.font.bold = Some(true);
         expected.font.size = Some(18.0);
         assert_eq!(*style, expected);
         assert_eq!(
-            *reader.style(reader.style_id("Default")),
+            *reader.style(reader.style_id("Default")).unwrap(),
             crate::Style::default()
         );
     }
@@ -1399,23 +1405,20 @@ mod tests {
     #[test]
     fn excel_automatic_styles_hold_what_differs() {
         let file = crate::reader::fixture("styles.ods");
-        let ods = Reader::open(file, ReadOptions::default()).unwrap();
-        let id = |name| ods.style_id(name);
-        let (arial, bold, orange) = (id("ce2"), id("ce3"), id("ce9"));
-        let file = crate::reader::fixture("styles.ods");
-        let reader = crate::Reader::open(file, ReadOptions::default()).unwrap();
+        let reader = Reader::open(file, ReadOptions::default()).unwrap();
+        let style = |name| reader.style(reader.style_id(name)).unwrap();
         let mut expected = crate::Style::default();
         expected.font.name = Some("Arial".to_owned());
         expected.font.size = Some(14.0);
-        assert_eq!(*reader.style(arial), expected);
+        assert_eq!(*style("ce2"), expected);
         let mut expected = crate::Style::default();
         expected.font.bold = Some(true);
-        assert_eq!(*reader.style(bold), expected);
+        assert_eq!(*style("ce3"), expected);
         let expected = crate::Style {
             fill: Some(crate::Color::rgb(0xFF, 0xC0, 0x00)),
             ..crate::Style::default()
         };
-        assert_eq!(*reader.style(orange), expected);
-        assert_eq!(*reader.style(id("ce1")), crate::Style::default());
+        assert_eq!(*style("ce9"), expected);
+        assert_eq!(*style("ce1"), crate::Style::default());
     }
 }

@@ -729,7 +729,7 @@ fn theme_tints_are_those_of_excel() {
             .collect();
         for (column, style) in styles {
             if (2..=13).contains(&at) {
-                fills.push((at, column, reader.style(style).fill));
+                fills.push((at, column, reader.style(style).unwrap().fill));
             }
         }
     }
@@ -952,7 +952,7 @@ fn a_text_section_is_only_the_last_one_as_in_excel() {
         }
         rows.into_iter()
             .map(|(typed, id)| {
-                let kept = reader.style(id).number_format.as_deref();
+                let kept = reader.style(id).unwrap().number_format.as_deref();
                 (typed, kept.unwrap_or("General").to_owned())
             })
             .collect::<Vec<_>>()
@@ -1073,7 +1073,8 @@ fn excel_xlsx_cell_styles_are_read() {
             ids.extend(row.cells().map(|(_, cell)| cell.style()));
         }
     }
-    let styles: Vec<cellstream::Style> = ids.iter().map(|id| reader.style(*id).clone()).collect();
+    let style = |id: &cellstream::StyleId| reader.style(*id).unwrap().clone();
+    let styles: Vec<cellstream::Style> = ids.iter().map(style).collect();
     for fill in [
         Color::rgb(0xFF, 0xC0, 0x00),
         Color::rgb(0x44, 0xB3, 0xE1),

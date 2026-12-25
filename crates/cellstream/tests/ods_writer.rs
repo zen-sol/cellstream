@@ -1128,7 +1128,7 @@ fn read_styles(file: Vec<u8>) -> Vec<(u32, u16, Style)> {
     }
     cells
         .into_iter()
-        .map(|(row, column, id)| (row, column, reader.style(id).clone()))
+        .map(|(row, column, id)| (row, column, reader.style(id).unwrap().clone()))
         .collect()
 }
 

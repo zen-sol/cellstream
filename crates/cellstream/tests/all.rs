@@ -33,6 +33,7 @@ mod reader;
 #[path = "round_trip.rs"]
 mod round_trips;
 mod spool;
+mod style_id;
 mod temp_dir;
 mod xls;
 #[path = "xls_checklist.rs"]

@@ -715,7 +715,7 @@ fn colours_and_indents_beyond_the_xf_read_back_exact() {
             row.cells().map(|(_, cell)| cell.style()).collect()
         };
         for (id, expected) in ids.into_iter().zip([&exact, &other, &exact]) {
-            let read = reader.style(id);
+            let read = reader.style(id).unwrap();
             assert_eq!(read.font.color, expected.font.color);
             assert_eq!(read.fill, expected.fill);
             assert_eq!(read.borders, expected.borders);

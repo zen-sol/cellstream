@@ -271,12 +271,12 @@ fn read(format: Format, bytes: Vec<u8>) -> Result<Workbook, String> {
             .map(|(at, value, style, formula)| {
                 let cell = Cell {
                     value,
-                    style: Some(reader.style(style).clone()),
+                    style: Some(reader.style(style).map_err(text)?.clone()),
                     formula,
                 };
-                (at, cell)
+                Ok((at, cell))
             })
-            .collect();
+            .collect::<Result<_, String>>()?;
         let merges = reader.merged_ranges().map_err(text)?.to_vec();
         sheets.push(Sheet {
             cells,

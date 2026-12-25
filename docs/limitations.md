@@ -2,10 +2,6 @@
 
 Data that can be lost or misread today, one line per open issue of the [Fase 10](https://github.com/zen-sol/cellstream/milestone/3) and [Fase 11](https://github.com/zen-sol/cellstream/milestone/4) milestones that loses data, plus the limits by design; each fix removes its line.
 
-### All formats
-
-- [#55](https://github.com/zen-sol/cellstream/issues/55): in Rust, a `StyleId` of another Writer silently gives the wrong Style.
-
 ### By design
 
 - [#68](https://github.com/zen-sol/cellstream/issues/68): in xls, past 56 colors, Excel 2007 and later show the exact color, but earlier versions and LibreOffice show the nearest palette color, which the Writer picks by RGB distance, not by a perceptual one.

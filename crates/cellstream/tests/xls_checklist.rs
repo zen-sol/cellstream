@@ -101,7 +101,8 @@ fn compact_records_read_back_from_excel() {
                 let written = (sheet == 0).then(|| numbers[i].to_bits());
                 assert_eq!((at, number), (i, written), "{name}");
                 let fill = compact_records::FILLS[i % 2];
-                assert_eq!(excel.style(style).fill, Some(fill), "{name} {i}");
+                let read = excel.style(style).unwrap().fill;
+                assert_eq!(read, Some(fill), "{name} {i}");
             }
         }
     }

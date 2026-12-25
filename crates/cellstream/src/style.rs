@@ -3,9 +3,11 @@
 use std::collections::HashMap;
 use std::fmt;
 use std::hash::{Hash, Hasher};
+use std::num::NonZeroU32;
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use crate::memory::MemoryBudget;
-use crate::{Error, ErrorKind, Result};
+use crate::{Error, ErrorKind, Location, Result};
 
 /// The longest font name, in characters, of xls ([MS-XLS] 2.5.240, 2.4.122
 /// Font.fontName) and of xlsx ([MS-OI29500] 2.1.711, Part 1 §18.8.29): 31.
@@ -460,9 +462,10 @@ pub enum VAlign {
 /// An opaque handle to a Style.
 ///
 /// When reading, it is the entry of the Style in the file, without
-/// deduplication. When writing, it comes from registering a Style and holds
-/// only for the Writer that returned it: a `StyleId` of another Writer is not
-/// detected.
+/// deduplication. When writing, it comes from registering a Style. It holds
+/// only for the Reader or the Writer that gave it: any other refuses it with
+/// [`ErrorKind::Usage`], except the Writer of a csv, which discards Styles.
+/// The `StyleId`s of two Readers are never equal, even on the same file.
 ///
 /// # Examples
 ///
@@ -475,26 +478,67 @@ pub enum VAlign {
 /// # let _ = styled;
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct StyleId(u32);
+pub struct StyleId {
+    index: u32,
+    /// [`Owner::NONE`] inside a Reader or a Writer; the one that gave it
+    /// once outside.
+    owner: Owner,
+}
 
 impl StyleId {
     /// The default Style of a Writer.
-    pub(crate) const DEFAULT: Self = Self(0);
+    pub(crate) const DEFAULT: Self = Self {
+        index: 0,
+        owner: Owner::NONE,
+    };
 
     /// The position of the Style in the registry or in the file.
     pub(crate) fn index(self) -> Option<usize> {
-        usize::try_from(self.0).ok()
+        usize::try_from(self.index).ok()
     }
 
     /// The Style at `index` among the Styles of a file being read.
     pub(crate) fn from_index(index: u32) -> Self {
-        Self(index)
+        Self {
+            index,
+            owner: Owner::NONE,
+        }
+    }
+
+    /// The same Style, as `owner` gives it outside.
+    pub(crate) fn owned_by(self, owner: Owner) -> Self {
+        Self { owner, ..self }
+    }
+
+    /// Whether `owner` gave it.
+    pub(crate) fn is_of(self, owner: Owner) -> bool {
+        self.owner == owner
     }
 
     /// A `StyleId` out of thin air, for the tests of the File Formats.
     #[cfg(test)]
     pub(crate) fn from_test(index: u32) -> Self {
-        Self(index)
+        Self::from_index(index)
+    }
+}
+
+/// The identity of the Reader or the Writer that gave a [`StyleId`]. Not
+/// zero, so that an `Option<StyleId>` is as small as a `StyleId`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) struct Owner(NonZeroU32);
+
+impl Owner {
+    /// Of no Reader and no Writer.
+    const NONE: Self = Self(NonZeroU32::MIN);
+}
+
+impl Default for Owner {
+    /// An identity never given before in the process.
+    // shortcut: it repeats after 4 billion Readers and Writers, a u64 when
+    // a process opens that many.
+    fn default() -> Self {
+        static NEXT: AtomicU32 = AtomicU32::new(2);
+        NonZeroU32::new(NEXT.fetch_add(1, Ordering::Relaxed)).map_or(Self::NONE, Self)
     }
 }
 
@@ -506,6 +550,7 @@ impl StyleId {
 pub(crate) struct StyleRegistry {
     styles: Vec<Style>,
     ids: HashMap<Key, StyleId>,
+    owner: Owner,
 }
 
 /// Fixed estimate of the overhead of one entry: the slot of the map and the
@@ -518,6 +563,7 @@ impl StyleRegistry {
         let mut registry = Self {
             styles: Vec::new(),
             ids: HashMap::new(),
+            owner: Owner::default(),
         };
         registry.add(Style::default(), budget)?;
         Ok(registry)
@@ -538,7 +584,7 @@ impl StyleRegistry {
             return Ok(id);
         }
         let id = u32::try_from(self.styles.len())
-            .map(StyleId)
+            .map(|index| StyleId::from_index(index).owned_by(self.owner))
             .map_err(|_| Error::new(ErrorKind::LimitExceeded, "too many Styles"))?;
         budget.reserve(estimate(&key.0))?;
         self.styles.push(key.0.clone());
@@ -558,9 +604,23 @@ impl StyleRegistry {
         Ok(self.ids.get(&Key(style.clone())).copied())
     }
 
-    /// The Style of `id`, or `None` if `id` does not come from this registry.
+    /// `id` as the tables of the Writer know it, without its owner.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`], at `at`, if this registry did not give it.
+    pub(crate) fn own(&self, id: Option<StyleId>, at: &Location) -> Result<Option<StyleId>> {
+        match id {
+            Some(id) if !id.is_of(self.owner) => {
+                Err(Error::unknown_style().with_location(at.clone()))
+            }
+            id => Ok(id.map(|id| id.owned_by(Owner::NONE))),
+        }
+    }
+
+    /// The Style at the position of `id`, or `None` past the last one.
     pub(crate) fn get(&self, id: StyleId) -> Option<&Style> {
-        usize::try_from(id.0).ok().and_then(|i| self.styles.get(i))
+        id.index().and_then(|index| self.styles.get(index))
     }
 }
 
@@ -731,11 +791,9 @@ mod tests {
     fn default_style_is_id_zero() {
         let mut budget = budget();
         let mut registry = StyleRegistry::new(&mut budget).unwrap();
-        assert_eq!(
-            registry.add(Style::default(), &mut budget).unwrap(),
-            StyleId(0)
-        );
-        assert_eq!(registry.get(StyleId(0)), Some(&Style::default()));
+        let id = registry.add(Style::default(), &mut budget).unwrap();
+        assert_eq!(id.index(), Some(0));
+        assert_eq!(registry.get(id), Some(&Style::default()));
     }
 
     #[test]
@@ -746,9 +804,9 @@ mod tests {
         let used = budget.used();
         let second = registry.add(bold(), &mut budget).unwrap();
         assert_eq!(first, second);
-        assert_eq!(first, StyleId(1));
+        assert_eq!(first.index(), Some(1));
         assert_eq!(budget.used(), used);
-        assert_eq!(registry.get(StyleId(2)), None);
+        assert_eq!(registry.get(StyleId::from_test(2)), None);
     }
 
     #[test]
@@ -757,13 +815,11 @@ mod tests {
         let mut registry = StyleRegistry::new(&mut budget).unwrap();
         let mut italic = Style::default();
         italic.font.italic = Some(true);
-        assert_eq!(registry.add(bold(), &mut budget).unwrap(), StyleId(1));
-        assert_eq!(
-            registry.add(italic.clone(), &mut budget).unwrap(),
-            StyleId(2)
-        );
-        assert_eq!(registry.get(StyleId(2)), Some(&italic));
-        assert_eq!(registry.get(StyleId(3)), None);
+        let first = registry.add(bold(), &mut budget).unwrap();
+        let second = registry.add(italic.clone(), &mut budget).unwrap();
+        assert_eq!([first, second].map(StyleId::index), [Some(1), Some(2)]);
+        assert_eq!(registry.get(second), Some(&italic));
+        assert_eq!(registry.get(StyleId::from_test(3)), None);
     }
 
     #[test]
@@ -869,7 +925,7 @@ mod tests {
             let error = registry.add(style, &mut budget).unwrap_err();
             assert_eq!(error.kind(), ErrorKind::InvalidValue);
         }
-        assert_eq!(registry.get(StyleId(1)), None);
+        assert_eq!(registry.get(StyleId::from_test(1)), None);
     }
 
     #[test]

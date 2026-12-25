@@ -64,7 +64,7 @@ fn read_all<R: Read + Seek>(reader: &mut Reader<R>) -> Result<()> {
                 }
             }
             for &style in &styles {
-                black_box(reader.style(style));
+                black_box(reader.style(style)?);
             }
         }
         black_box(reader.merged_ranges()?);

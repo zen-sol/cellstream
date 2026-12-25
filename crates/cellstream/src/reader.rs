@@ -302,9 +302,14 @@ impl<R> Reader<R> {
     }
 
     /// The Style `id` of a Cell, holding only what differs from the default
-    /// of the Workbook; an id that names no Style gives the default (spec
-    /// §5.3, §8.4).
-    pub fn style(&self, id: StyleId) -> &Style {
+    /// of the Workbook; the id of a Cell whose Style is not in the file gives
+    /// the default (spec §5.3, §8.4).
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] for a [`StyleId`] of another Reader or of a
+    /// Writer.
+    pub fn style(&self, id: StyleId) -> Result<&Style> {
         match self {
             Self::Csv(reader) => reader.style(id),
             Self::Xlsx(reader) => reader.style(id),

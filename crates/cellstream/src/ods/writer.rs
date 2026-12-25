@@ -545,8 +545,8 @@ impl<W: Write> Writer<W> {
     /// # Errors
     ///
     /// [`ErrorKind::Usage`] without a Sheet, for a row not after the previous
-    /// one, columns not increasing or a [`StyleId`] beyond the Styles of
-    /// this Writer; [`ErrorKind::LimitExceeded`] beyond 1,048,576 rows or
+    /// one, columns not increasing or a [`StyleId`] of another Writer or of a
+    /// Reader; [`ErrorKind::LimitExceeded`] beyond 1,048,576 rows or
     /// 16,384 columns; [`ErrorKind::InvalidValue`] for a Number that is not
     /// finite, a String with a character that XML 1.0 cannot hold, an
     /// Error Value outside the 7 codes of OpenFormula, or a Formula outside
@@ -589,6 +589,7 @@ impl<W: Write> Writer<W> {
             return Err(Error::rows_out_of_order().with_location(location));
         }
         let merged = sheet.in_a_merge(row);
+        let row_style = self.registry.own(row_style, &location)?;
         // First pass: check every Cell, change nothing.
         let mut prepared = recycled(take(&mut self.prepared));
         let mut previous: Option<u16> = None;
@@ -606,10 +607,8 @@ impl<W: Write> Writer<W> {
                 )
                 .with_location(at));
             }
-            let style = input.style.or(row_style).unwrap_or(StyleId::DEFAULT);
-            if self.registry.get(style).is_none() {
-                return Err(Error::unknown_style().with_location(at));
-            }
+            let style = self.registry.own(input.style, &at)?.or(row_style);
+            let style = style.unwrap_or(StyleId::DEFAULT);
             let cell_style = style.index().and_then(|i| self.cell_styles.get(i));
             // Spec §5.3.1 (Q28, D6): without a Number Format, a date or a
             // Bool takes the default data style of its kind, and so does a
