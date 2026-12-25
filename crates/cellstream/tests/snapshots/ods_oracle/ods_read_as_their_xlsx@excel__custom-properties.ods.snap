@@ -4,5 +4,7 @@ input_file: crates/cellstream/tests/files/excel/custom-properties.ods
 ---
 [custom property]
 Integer Number(42.0) → -
+[property]
+company Some("") → None
 [width]
 0!A:XFD - → 64

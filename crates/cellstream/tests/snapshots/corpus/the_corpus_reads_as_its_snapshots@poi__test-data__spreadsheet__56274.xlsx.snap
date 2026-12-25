@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("Yaniv Kunda")
 property created Some(Timestamp { seconds: 1340116535 })
 property modified Some(Timestamp { seconds: 1399818035 })
+property company Some("WebCollage")
 sheet 0 Worksheet Visible
 default width 0 117
 width 0 0..=16383 117

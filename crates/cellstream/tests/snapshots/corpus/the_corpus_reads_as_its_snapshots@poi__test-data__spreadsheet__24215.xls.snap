@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("Teemu Ilkka")
 property created Some(Timestamp { seconds: 941715689 })
 property modified Some(Timestamp { seconds: 1067427230 })
+property company Some("Sensor Software Consulting Oy")
 property custom "_AdHocReviewCycleID" Number(1739928273.0)
 property custom "_EmailSubject" String("Exceli stack trace")
 property custom "_AuthorEmail" String("harri.kulmala@solita.fi")

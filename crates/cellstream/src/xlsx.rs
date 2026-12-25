@@ -215,6 +215,7 @@ impl<W: Write> Writer<W> {
         let level = options.deflate_level()?;
         options.properties.validate()?;
         core::CORE.check(&options.properties)?;
+        core::APP.check(&options.properties)?;
         let normal = options.normal_style()?;
         let mut styles = Styles::new();
         if let Some(normal) = &normal {
@@ -684,13 +685,21 @@ impl<W: Write> Writer<W> {
         }
         let sheets = self.sheets.len();
         // Spec §9.1: only the parts with properties.
-        let mut documents = Vec::new();
-        if self.properties.has_fields() {
-            documents.push(&package::CORE_PROPERTIES);
+        let mut properties = Vec::new();
+        for (part, layout) in [
+            (&package::CORE_PROPERTIES, &core::CORE),
+            (&package::EXTENDED_PROPERTIES, &core::APP),
+        ] {
+            if layout.has_any(&self.properties) {
+                let xml = layout.xml(&self.properties, package::DECLARATION);
+                properties.push((part, xml));
+            }
         }
         if !self.properties.custom.is_empty() {
-            documents.push(&package::CUSTOM_PROPERTIES);
+            let xml = custom::xml(&self.properties.custom);
+            properties.push((&package::CUSTOM_PROPERTIES, xml));
         }
+        let documents: Vec<_> = properties.iter().map(|&(part, _)| part).collect();
         let parts = [
             (
                 package::WORKBOOK,
@@ -714,14 +723,8 @@ impl<W: Write> Writer<W> {
             self.zip.write(xml.as_bytes())?;
             // Spec §9.1: the properties before the package relationships.
             if name == package::WORKBOOK_RELATIONSHIPS {
-                if self.properties.has_fields() {
-                    self.zip.start_entry(package::CORE_PROPERTIES.name)?;
-                    let xml = core::CORE.xml(&self.properties, package::DECLARATION);
-                    self.zip.write(xml.as_bytes())?;
-                }
-                if !self.properties.custom.is_empty() {
-                    self.zip.start_entry(package::CUSTOM_PROPERTIES.name)?;
-                    let xml = custom::xml(&self.properties.custom);
+                for (part, xml) in &properties {
+                    self.zip.start_entry(part.name)?;
                     self.zip.write(xml.as_bytes())?;
                 }
             }

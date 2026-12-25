@@ -10,6 +10,10 @@ property description Some("")
 property last_modified_by Some("Elsa Minsut")
 property created Some(Timestamp { seconds: 1763055726 })
 property modified Some(Timestamp { seconds: 1773354517 })
+property category Some("")
+property manager Some("")
+property company Some("")
+property status Some("")
 sheet 0 DMIN_DMAX_DAVERAGE_DSUM Visible
 default width 0 88
 width 0 0..=5 88

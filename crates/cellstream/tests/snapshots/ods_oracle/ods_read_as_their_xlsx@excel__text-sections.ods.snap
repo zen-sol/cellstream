@@ -11,6 +11,8 @@ input_file: crates/cellstream/tests/files/excel/text-sections.ods
 0!C7 Some("0.00;\\-0.00;0.0;@") → Some("0.00;-0.00;0.0;@")
 0!D7 Some("0.00;\\-0.00;0.0;@") → Some("0.00;-0.00;0.0;@")
 0!E7 Some("0.00;\\-0.00;0.0;@") → Some("0.00;-0.00;0.0;@")
+[property]
+company Some("") → None
 [value]
 0!B21 DateTime(DateTime { date: Date { year: 1903, month: 5, day: 18 }, hour: 13, minute: 37, second: 37, microsecond: 920000 }) → DateTime(DateTime { date: Date { year: 1903, month: 5, day: 18 }, hour: 13, minute: 37, second: 37, microsecond: 0 })
 [width]

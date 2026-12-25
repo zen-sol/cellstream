@@ -14,6 +14,7 @@ AppVersion - → String("16.0300")
 6 - → 58
 [property]
 author Some("") → None
+company Some("") → None
 last_modified_by Some("") → None
 [sheet]
 5 "veryhidden" VeryHidden → "veryhidden" Hidden

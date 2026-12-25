@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("Frederik Bäßmann")
 property created Some(Timestamp { seconds: 1264066848 })
 property modified Some(Timestamp { seconds: 1320406956 })
+property company Some("LucaNet AG")
 sheet 0 Tabelle1 Visible
 default width 0 80
 width 0 0 222

@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("Jenny Bryan")
 property created Some(Timestamp { seconds: 1603727693 })
 property modified Some(Timestamp { seconds: 1648052358 })
+property company Some("")
 sheet 0 Tabelle1 Visible
 default width 0 80
 width 0 1..=3 87

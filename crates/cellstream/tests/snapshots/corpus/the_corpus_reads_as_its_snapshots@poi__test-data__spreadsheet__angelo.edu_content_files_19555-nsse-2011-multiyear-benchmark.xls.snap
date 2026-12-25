@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("Angelo State University")
 property created Some(Timestamp { seconds: 1213824830 })
 property modified Some(Timestamp { seconds: 1313522868 })
+property company Some("Indiana University")
 sheet 0 Cover Visible
 width 0 0 29
 width 0 1 58

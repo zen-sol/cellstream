@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("konstantin")
 property created Some(Timestamp { seconds: 1301579296 })
 property modified Some(Timestamp { seconds: 1309406609 })
+property company Some("Home")
 sheet 0 СОДЕРЖАНИЕ Visible
 width 0 0 31
 width 0 2 318

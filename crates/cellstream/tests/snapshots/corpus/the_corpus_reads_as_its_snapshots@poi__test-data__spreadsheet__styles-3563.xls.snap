@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("Сағи Жазира")
 property created Some(Timestamp { seconds: 1221104085 })
 property modified Some(Timestamp { seconds: 1463389064 })
+property company Some("Department of finance")
 sheet 0 районы  Visible
 width 0 0 31
 width 0 1 119

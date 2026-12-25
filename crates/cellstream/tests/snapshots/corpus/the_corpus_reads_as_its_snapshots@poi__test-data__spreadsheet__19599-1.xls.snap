@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("David Parsons")
 property created Some(Timestamp { seconds: 945084512 })
 property modified Some(Timestamp { seconds: 1052243774 })
+property company Some("Filtronic Comtek")
 sheet 0 customer Visible
 width 0 0 36
 width 0 1 30

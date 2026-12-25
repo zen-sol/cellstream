@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("james.xu")
 property created Some(Timestamp { seconds: 1052457608 })
 property modified Some(Timestamp { seconds: 1052800791 })
+property company Some("sbell")
 sheet 0 汇总 Visible
 width 0 0 71
 width 0 1 274

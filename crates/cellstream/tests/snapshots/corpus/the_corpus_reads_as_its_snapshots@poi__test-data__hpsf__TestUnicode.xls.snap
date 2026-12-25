@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("marshall")
 property created Some(Timestamp { seconds: 1015601223 })
 property modified Some(Timestamp { seconds: 1015601260 })
+property company Some("Schreiner")
 property custom "_AdHocReviewCycleID" Number(-96070278.0)
 property custom "_EmailSubject" String("MCon_Info zu Office bei Schreiner")
 property custom "_AuthorEmail" String("petrovitsch@schreiner-online.de")

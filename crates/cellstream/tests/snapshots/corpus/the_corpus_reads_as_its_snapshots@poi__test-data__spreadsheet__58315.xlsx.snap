@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("Lindermaier, Florian")
 property created Some(Timestamp { seconds: 1441193554 })
 property modified Some(Timestamp { seconds: 1441196504 })
+property company Some("Bayerisches Landesamt für Steuern")
 sheet 0 test Visible
 default width 0 88
 width 0 0 451

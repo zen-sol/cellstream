@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("Microsoft Office User")
 property created Some(Timestamp { seconds: 1385240857 })
 property modified Some(Timestamp { seconds: 1493067610 })
+property company Some("Toshiba")
 property custom "ORB_ReportType" String("rstatic")
 sheet 0 Sheet1 Visible
 default width 0 62

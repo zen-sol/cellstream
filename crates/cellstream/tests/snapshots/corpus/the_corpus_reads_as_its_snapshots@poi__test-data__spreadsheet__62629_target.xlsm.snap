@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("Lucas")
 property created Some(Timestamp { seconds: 1189754351 })
 property modified Some(Timestamp { seconds: 1534404622 })
+property company Some("OKAIDI")
 sheet 0 IT Visible
 default width 0 62
 sheet 1 Report Visible

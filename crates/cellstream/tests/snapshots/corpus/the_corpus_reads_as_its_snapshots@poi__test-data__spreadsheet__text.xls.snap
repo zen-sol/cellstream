@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("evgeniy")
 property created Some(Timestamp { seconds: 1339331596 })
 property modified Some(Timestamp { seconds: 1339349983 })
+property company Some("Ya Blondinko Edition")
 sheet 0 Лист1 Visible
 sheet 1 Лист2 Visible
 sheet 2 Лист3 Visible

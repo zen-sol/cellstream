@@ -10,6 +10,9 @@ property description Some("")
 property last_modified_by Some("")
 property created Some(Timestamp { seconds: 1623550326 })
 property modified Some(Timestamp { seconds: 1623550326 })
+property category Some("")
+property company Some("")
+property status Some("")
 sheet 0 Shofar 5781 Visible
 default width 0 88
 width 0 0..=1 160

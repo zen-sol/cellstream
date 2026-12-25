@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("Nick Burch")
 property created Some(Timestamp { seconds: 1356052630 })
 property modified Some(Timestamp { seconds: 1439126731 })
+property company Some("CoreLogic")
 sheet 0 Sheet1 Visible
 width 0 0 218
 width 0 4 97

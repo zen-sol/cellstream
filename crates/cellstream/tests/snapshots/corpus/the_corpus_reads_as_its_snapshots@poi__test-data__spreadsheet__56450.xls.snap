@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("JOYE Lionel")
 property created Some(Timestamp { seconds: 1340403783 })
 property modified Some(Timestamp { seconds: 1398272613 })
+property company Some("RENAULT")
 property custom "_AdHocReviewCycleID" Number(1877134353.0)
 property custom "_NewReviewCycle" String("")
 property custom "_EmailSubject" String("OMUR : pb calcul B52 lié à carto")

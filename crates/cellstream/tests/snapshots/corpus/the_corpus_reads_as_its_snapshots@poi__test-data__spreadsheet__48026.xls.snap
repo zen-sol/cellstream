@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("Tomáš Procházka")
 property created Some(Timestamp { seconds: 994769480 })
 property modified Some(Timestamp { seconds: 1256029692 })
+property company Some("INCOMA Research")
 property custom "_AdHocReviewCycleID" Number(504252448.0)
 property custom "_EmailSubject" String("katalogy CF SK")
 property custom "_AuthorEmail" String("martina.benesova@actum.cz")

@@ -38,6 +38,14 @@ pub(super) const LAYOUT: Layout = Layout {
     date_attributes: "",
     // §4.3.3.
     custom: Some("meta:user-defined"),
+    // ODF has none of these: the names LibreOffice gives them converting an
+    // xlsx, and looks for converting into one.
+    named: &[
+        (Field::Category, "OOXMLCorePropertyCategory"),
+        (Field::Manager, "Manager"),
+        (Field::Company, "Company"),
+        (Field::Status, "OOXMLCorePropertyContentStatus"),
+    ],
     // §4.3.2.8: each meta:keyword is one keyword.
     keywords: Keywords::Joined,
     corrupt: |part, why| corrupt(Location::in_part(part), why),

@@ -10,6 +10,8 @@ property description Some("Test document for Office 2007 XLSX, generated using P
 property last_modified_by Some("Owen Leibman")
 property created Some(Timestamp { seconds: 1285789586 })
 property modified Some(Timestamp { seconds: 1605375716 })
+property category Some("Test result file")
+property company Some("Microsoft Corporation")
 sheet 0 Invoice Visible
 width 0 1 164
 width 0 3..=4 84

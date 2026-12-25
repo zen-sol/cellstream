@@ -1,7 +1,7 @@
 //! The Document Properties in an XML part (spec §5.6): `docProps/core.xml`
-//! of xlsx ([ECMA-376-2] §8) and `meta.xml` of ods (ODF 1.4 Part 3 §4.3)
-//! hold the same properties, each in an element of text, with another root,
-//! other names and another order.
+//! ([ECMA-376-2] §8) and `docProps/app.xml` ([ECMA-376-1] §22.2) of xlsx and
+//! `meta.xml` of ods (ODF 1.4 Part 3 §4.3) hold each property in an element
+//! of text, with another root, other names and another order.
 
 use std::borrow::Cow;
 use std::fmt::Write as _;
@@ -11,10 +11,11 @@ use super::{CustomProperties, DocumentProperties, Field, FieldSlot, FieldValue, 
 use crate::iso8601;
 use crate::memory::{Charge, MemoryBudget};
 use crate::number_text::number_text;
+use crate::sheet_name::same_sheet_name;
 use crate::xml::{check_xml_text, push_attribute, push_text};
 use crate::xml_reader::{Element, XmlEvent, XmlReader, odf_boolean};
 use crate::zip_source::ZipSource;
-use crate::{Error, Location, Result};
+use crate::{Error, ErrorKind, Location, Result};
 
 /// The Dublin Core namespace, of `core.xml` ([ECMA-376-2] Annex E) and of
 /// `meta.xml` (ODF 1.4 Part 3 §3.1.3, Table 1).
@@ -39,6 +40,9 @@ pub(crate) struct Layout {
     /// and its type in `value-type` of the same namespace (ODF 1.4 Part 3
     /// §4.3.3), after the others; none where they are in another part.
     pub(crate) custom: Option<&'static str>,
+    /// The texts that the File Format has no element for: each is a custom
+    /// property with this name, before the others.
+    pub(crate) named: &'static [(Field, &'static str)],
     /// How the keywords are read.
     pub(crate) keywords: Keywords,
     /// The [`ErrorKind::Corrupt`](crate::ErrorKind::Corrupt) error of the
@@ -57,17 +61,42 @@ pub(crate) enum Keywords {
 }
 
 impl Layout {
+    /// `true` if a property with an element of its own is set.
+    pub(crate) fn has_any(&self, properties: &DocumentProperties) -> bool {
+        self.properties
+            .iter()
+            .any(|(field, _)| field.is_set(properties))
+    }
+
     /// Checks the rule of spec §9.0: every string property holds only
-    /// characters of XML 1.0.
+    /// characters of XML 1.0; and that no custom property has the name of one
+    /// of [`named`](Self::named) that is set (spec §5.6).
     ///
     /// # Errors
     ///
     /// [`ErrorKind::InvalidValue`](crate::ErrorKind::InvalidValue) naming the
-    /// element and the character.
+    /// element and the character, or the custom property.
     pub(crate) fn check(&self, properties: &DocumentProperties) -> Result<()> {
-        for &(field, name) in self.properties {
+        for &(field, name) in self.properties.iter().chain(self.named) {
             if let FieldValue::Text(Some(value)) = field.of(properties) {
                 check_xml_text(&format!("document property {name}"), value)?;
+            }
+        }
+        for &(field, name) in self.named {
+            if field.is_set(properties)
+                && let Some((custom, _)) = properties
+                    .custom
+                    .iter()
+                    .find(|(custom, _)| same_sheet_name(custom, name))
+            {
+                return Err(Error::new(
+                    ErrorKind::InvalidValue,
+                    format!(
+                        "custom document property {custom:?} has the name of the property {} \
+                         in this File Format",
+                        field.name()
+                    ),
+                ));
             }
         }
         properties.check_custom_xml()
@@ -82,7 +111,8 @@ impl Layout {
             let _ = write!(xml, "<{element}");
             if depth == 0 {
                 for (prefix, uri) in self.namespaces {
-                    let _ = write!(xml, " xmlns:{prefix}=\"{uri}\"");
+                    let colon = if prefix.is_empty() { "" } else { ":" };
+                    let _ = write!(xml, " xmlns{colon}{prefix}=\"{uri}\"");
                 }
                 xml.push_str(self.root_attributes);
             }
@@ -108,17 +138,27 @@ impl Layout {
         }
         if let Some(element) = self.custom {
             let prefix = prefix(element);
-            for (name, value) in &properties.custom {
-                let _ = write!(xml, "<{element} {prefix}:name=\"");
-                push_attribute(&mut xml, name);
-                xml.push('"');
-                // The type of a text is the default, as Excel leaves it.
+            // The type of a text is the default, as Excel leaves it.
+            let named = self
+                .named
+                .iter()
+                .filter_map(|&(field, name)| match field.of(properties) {
+                    FieldValue::Text(Some(text)) => Some((name, None, Cow::Borrowed(text))),
+                    _ => None,
+                });
+            let custom = properties.custom.iter().map(|(name, value)| {
                 let (kind, text) = match value {
                     PropertyValue::String(text) => (None, Cow::Borrowed(text.as_str())),
                     PropertyValue::Number(value) => (Some("float"), number_text(*value).into()),
                     PropertyValue::Bool(value) => (Some("boolean"), value.to_string().into()),
                     PropertyValue::Timestamp(value) => (Some("date"), value.w3cdtf().into()),
                 };
+                (name.as_str(), kind, text)
+            });
+            for (name, kind, text) in named.chain(custom) {
+                let _ = write!(xml, "<{element} {prefix}:name=\"");
+                push_attribute(&mut xml, name);
+                xml.push('"');
                 if let Some(kind) = kind {
                     let _ = write!(xml, " {prefix}:value-type=\"{kind}\"");
                 }
@@ -161,7 +201,7 @@ impl Layout {
         texts.charge.clear(budget);
         texts.custom.charge.clear(budget);
         read?;
-        Ok(texts.properties())
+        Ok(texts.properties(self))
     }
 
     /// `true` if `element` is the element named `name` in this layout.
@@ -362,8 +402,9 @@ impl Texts {
         Ok(())
     }
 
-    /// The properties read; a date that cannot be read is none (spec §5.6).
-    fn properties(self) -> DocumentProperties {
+    /// The properties read; a date that cannot be read is none (spec §5.6),
+    /// and a custom text with a name of [`Layout::named`] is that property.
+    fn properties(self, layout: &Layout) -> DocumentProperties {
         let mut properties = DocumentProperties::default();
         for (&field, text) in Field::ALL.iter().zip(self.fields) {
             match field.slot(&mut properties) {
@@ -375,7 +416,19 @@ impl Texts {
         if self.keywords.is_some() {
             properties.keywords = self.keywords;
         }
-        properties.custom = self.custom.values;
+        let mut custom = self.custom.values;
+        for &(field, name) in layout.named {
+            let named = custom.iter().position(|(custom, value)| {
+                custom == name && matches!(value, PropertyValue::String(_))
+            });
+            if let Some(at) = named
+                && let (_, PropertyValue::String(text)) = custom.remove(at)
+                && let FieldSlot::Text(slot) = field.slot(&mut properties)
+            {
+                *slot = Some(text);
+            }
+        }
+        properties.custom = custom;
         properties
     }
 }
@@ -383,7 +436,7 @@ impl Texts {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{ErrorKind, Timestamp};
+    use crate::Timestamp;
 
     const LAYOUT: Layout = Layout {
         path: &["r:root", "r:inner"],
@@ -397,6 +450,7 @@ mod tests {
         ],
         date_attributes: " p:type=\"date\"",
         custom: None,
+        named: &[],
         keywords: Keywords::First,
         corrupt: |_, why| Error::new(ErrorKind::Corrupt, why),
     };

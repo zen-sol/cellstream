@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("Toshiyuki IIBUN")
 property created Some(Timestamp { seconds: 1477271803 })
 property modified Some(Timestamp { seconds: 1689513445 })
+property company Some("SOCIETE GENERALE")
 sheet 0 Sheet1 Visible
 default width 0 62
 sheet 1 Sheet2 Visible

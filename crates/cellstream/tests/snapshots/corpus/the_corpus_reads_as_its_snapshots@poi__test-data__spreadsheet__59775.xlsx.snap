@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("onealj ")
 property created Some(Timestamp { seconds: 1467286049 })
 property modified Some(Timestamp { seconds: 1468708088 })
+property company Some("Vaadin")
 property custom "AppVersion" String("14.0300")
 property custom "Company" String("Vaadin")
 property custom "DocSecurity" Number(0.0)

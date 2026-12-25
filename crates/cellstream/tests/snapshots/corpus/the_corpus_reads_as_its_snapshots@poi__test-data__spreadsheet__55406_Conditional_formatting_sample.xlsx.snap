@@ -10,6 +10,9 @@ property description Some("")
 property last_modified_by Some("Dmitriy Chernyavsky")
 property created Some(Timestamp { seconds: 1373913533 })
 property modified Some(Timestamp { seconds: 1376344772 })
+property category Some("")
+property manager Some("")
+property company Some("")
 sheet 0 Summary Visible
 default width 0 88
 width 0 0 759

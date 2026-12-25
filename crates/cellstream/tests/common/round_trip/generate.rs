@@ -434,6 +434,7 @@ fn properties() -> impl Strategy<Value = DocumentProperties> {
         text(),
         time(),
         time(),
+        (text(), text(), text(), text()),
         prop::collection::vec((property_text(), property_value()), 0..5),
     )
         .prop_map(
@@ -446,6 +447,7 @@ fn properties() -> impl Strategy<Value = DocumentProperties> {
                 last_modified_by,
                 created,
                 modified,
+                (category, manager, company, status),
                 custom,
             )| {
                 let mut properties = DocumentProperties::default();
@@ -457,6 +459,10 @@ fn properties() -> impl Strategy<Value = DocumentProperties> {
                 properties.last_modified_by = last_modified_by;
                 properties.created = created;
                 properties.modified = modified;
+                properties.category = category;
+                properties.manager = manager;
+                properties.company = company;
+                properties.status = status;
                 // §5.6: the number in front makes each name different from
                 // the others, and never empty.
                 properties.custom = custom

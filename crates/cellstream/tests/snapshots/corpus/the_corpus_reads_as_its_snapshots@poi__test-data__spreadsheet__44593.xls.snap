@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("Yury Batrakov")
 property created Some(Timestamp { seconds: 1155901734 })
 property modified Some(Timestamp { seconds: 1205395625 })
+property company Some("Mera")
 sheet 0 Sheet1 Visible
 sheet 1 PeopleAllocation Visible
 width 1 0 73

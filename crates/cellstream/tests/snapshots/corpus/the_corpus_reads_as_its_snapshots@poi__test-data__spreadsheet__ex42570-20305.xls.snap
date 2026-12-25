@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("Youval Bronicki")
 property created Some(Timestamp { seconds: 1075761164 })
 property modified Some(Timestamp { seconds: 1180600971 })
+property company Some("COV")
 sheet 0 Data Visible
 width 0 0..=1 43
 width 0 2..=255 64

@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("wsm2hi")
 property created Some(Timestamp { seconds: 1057919046 })
 property modified Some(Timestamp { seconds: 1300287124 })
+property company Some("Robert Bosch GmbH")
 sheet 0 sheet2 Visible
 default width 0 80
 width 0 0 84

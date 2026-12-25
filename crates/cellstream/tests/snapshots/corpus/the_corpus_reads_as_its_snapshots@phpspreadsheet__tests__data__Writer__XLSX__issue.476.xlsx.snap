@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("admin")
 property created Some(Timestamp { seconds: 1524875305 })
 property modified Some(Timestamp { seconds: 1524875384 })
+property company Some("")
 sheet 0 Foglio1 Visible
 width 0 0 593
 style 0 Style { font: Font { name: None, size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 221, g: 235, b: 247 }), borders: Borders { top: Some(Border { style: Thick, color: Some(Color { r: 48, g: 84, b: 150 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 142, g: 169, b: 219 }) }), bottom: Some(Border { style: Thick, color: Some(Color { r: 48, g: 84, b: 150 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 142, g: 169, b: 219 }) }), diagonal: None }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }

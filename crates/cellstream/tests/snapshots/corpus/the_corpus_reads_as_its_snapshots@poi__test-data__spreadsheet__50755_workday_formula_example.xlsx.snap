@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("Danny Read")
 property created Some(Timestamp { seconds: 1296701466 })
 property modified Some(Timestamp { seconds: 1297360819 })
+property company Some("HP")
 sheet 0 Sheet1 Visible
 width 0 1 68
 style 0 Style { font: Font { name: Some("Arial"), size: Some(10.0), bold: Some(true), italic: Some(true), underline: Some(Single), strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }

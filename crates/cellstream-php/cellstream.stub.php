@@ -687,7 +687,12 @@ final class ErrorValue
  * is not written. `create()` throws `InvalidValue` for two names equal
  * regardless of case, an empty name and a number that is not finite,
  * `LimitExceeded` for a name over 255 characters, and a `\TypeError` for a
- * value of another type.
+ * value of another type. An ods holds the category, the manager, the company
+ * and the status there too, with the names LibreOffice gives them,
+ * `OOXMLCorePropertyCategory`, `Manager`, `Company` and
+ * `OOXMLCorePropertyContentStatus`: a custom string with one of these names
+ * comes back as that property, and with that property set too `create()`
+ * throws `InvalidValue`.
  */
 final class DocumentProperties
 {
@@ -701,6 +706,10 @@ final class DocumentProperties
         public readonly ?string $lastModifiedBy = null,
         public readonly ?\DateTimeInterface $created = null,
         public readonly ?\DateTimeInterface $modified = null,
+        public readonly ?string $category = null,
+        public readonly ?string $manager = null,
+        public readonly ?string $company = null,
+        public readonly ?string $status = null,
         public readonly array $custom = [],
     ) {}
 }

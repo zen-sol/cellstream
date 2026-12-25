@@ -1,5 +1,5 @@
-//! The custom Document Properties in xlsx, xls and ods (spec §5.6,
-//! #827 11.4a).
+//! The custom Document Properties and those of Office in xlsx, xls and ods
+//! (spec §5.6, #827 11.4a and 11.4b).
 #![expect(
     clippy::unwrap_used,
     reason = "the helpers of a test crate: a failure is a failing test"
@@ -387,6 +387,212 @@ fn a_broken_custom_part_leaves_the_standard_properties() {
             .unwrap();
         let file = container.into_inner().into_inner();
         assert_eq!(read(file).unwrap(), expected, "{stream:?}");
+    }
+}
+
+fn office() -> DocumentProperties {
+    let mut properties = DocumentProperties::default();
+    properties.category = Some("Cat è <&>".into());
+    properties.manager = Some(String::new());
+    properties.company = Some("Rossi & C.\r\n日本語 😀".into());
+    properties.status = Some("Draft".into());
+    properties
+}
+
+// Spec §5.6: each alone, all four, and with the others.
+#[test]
+fn office_properties_read_back_in_every_format() {
+    let mut all = office();
+    all.title = Some("T".into());
+    all.custom = every_kind().custom;
+    let mut each = vec![office(), all];
+    for set in [
+        |properties: &mut DocumentProperties| properties.category = Some("v".into()),
+        |properties: &mut DocumentProperties| properties.manager = Some("v".into()),
+        |properties: &mut DocumentProperties| properties.company = Some("v".into()),
+        |properties: &mut DocumentProperties| properties.status = Some("v".into()),
+    ] {
+        let mut one = DocumentProperties::default();
+        set(&mut one);
+        each.push(one);
+    }
+    for format in FORMATS {
+        for written in &each {
+            let file = create(format, written.clone()).unwrap();
+            assert_eq!(read(file).unwrap(), *written, "{format:?}");
+        }
+    }
+}
+
+// Spec §5.6, §9.1; [ECMA-376-1] §15.2.12.3, §22.2: only what is set, each
+// part only with its own properties.
+#[test]
+fn xlsx_writes_the_office_properties_in_core_and_app_xml() {
+    let file = create(Format::Xlsx, office()).unwrap();
+    let all = parts(&file);
+    let part = |name: &str| &all.iter().find(|(part, _)| part == name).unwrap().1;
+    assert_eq!(
+        *part("docProps/app.xml"),
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n\
+         <Properties xmlns=\"http://schemas.openxmlformats.org/officeDocument/2006/extended-properties\">\
+         <Manager></Manager><Company>Rossi &amp; C.&#13;\n日本語 😀</Company></Properties>"
+    );
+    assert!(part("docProps/core.xml").ends_with(
+        "<cp:category>Cat è &lt;&amp;&gt;</cp:category>\
+         <cp:contentStatus>Draft</cp:contentStatus></cp:coreProperties>"
+    ));
+    assert!(part("[Content_Types].xml").contains(
+        "<Override PartName=\"/docProps/app.xml\" \
+         ContentType=\"application/vnd.openxmlformats-officedocument.extended-properties+xml\"/>"
+    ));
+    assert!(part("_rels/.rels").contains(
+        "Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties\" \
+         Target=\"docProps/app.xml\""
+    ));
+
+    let names = |properties| -> Vec<String> {
+        parts(&create(Format::Xlsx, properties).unwrap())
+            .into_iter()
+            .map(|(name, _)| name)
+            .filter(|name| name.starts_with("docProps/"))
+            .collect()
+    };
+    let mut company = DocumentProperties::default();
+    company.company = Some("C".into());
+    assert_eq!(names(company), ["docProps/app.xml"]);
+    let mut status = DocumentProperties::default();
+    status.status = Some("S".into());
+    assert_eq!(names(status), ["docProps/core.xml"]);
+}
+
+// Spec §5.6: a broken `docProps/app.xml` gives neither the manager nor the
+// company, and the others stay.
+#[test]
+fn a_broken_app_xml_leaves_the_other_properties() {
+    let mut properties = office();
+    properties.custom = vec![("a".into(), string("b"))];
+    let file = create(Format::Xlsx, properties.clone()).unwrap();
+    properties.manager = None;
+    properties.company = None;
+    for text in [
+        "<Properties xmlns=\"http://schemas.openxmlformats.org/officeDocument/2006/extended-properties\">\
+         <Company>C</Company",
+        "<other/>",
+        "",
+    ] {
+        let file = with_part(&file, "docProps/app.xml", text);
+        assert_eq!(read(file).unwrap(), properties, "{text}");
+    }
+}
+
+// Spec §5.6: ods has no such properties: they are `meta:user-defined` with
+// the names LibreOffice gives them converting an xlsx, before the custom ones.
+#[test]
+fn ods_writes_the_office_properties_as_user_defined() {
+    let mut properties = office();
+    properties.custom = vec![("a".into(), string("b"))];
+    let file = create(Format::Ods, properties).unwrap();
+    let meta = &parts(&file)
+        .into_iter()
+        .find(|(name, _)| name == "meta.xml")
+        .unwrap()
+        .1;
+    assert!(
+        meta.ends_with(
+            "<office:meta>\
+             <meta:user-defined meta:name=\"OOXMLCorePropertyCategory\">Cat è &lt;&amp;&gt;</meta:user-defined>\
+             <meta:user-defined meta:name=\"Manager\"></meta:user-defined>\
+             <meta:user-defined meta:name=\"Company\">Rossi &amp; C.&#13;\n日本語 😀</meta:user-defined>\
+             <meta:user-defined meta:name=\"OOXMLCorePropertyContentStatus\">Draft</meta:user-defined>\
+             <meta:user-defined meta:name=\"a\">b</meta:user-defined>\
+             </office:meta></office:document-meta>"
+        ),
+        "{meta}"
+    );
+}
+
+// Spec §5.6: in ods a custom property with the name of an Office one is
+// that one if it is text, and cannot be there with it.
+#[test]
+fn a_custom_property_with_the_name_of_an_office_one_in_ods() {
+    // Alone: a text reads back as the company, another type or case as it is.
+    let named = |name: &str, value| custom([(name, value)]);
+    let mut company = DocumentProperties::default();
+    company.company = Some("C".into());
+    let file = create(Format::Ods, named("Company", string("C"))).unwrap();
+    assert_eq!(read(file).unwrap(), company);
+    for written in [
+        named("Company", PropertyValue::Number(1.0)),
+        named("company", string("C")),
+        named("Category", string("C")),
+    ] {
+        let file = create(Format::Ods, written.clone()).unwrap();
+        assert_eq!(read(file).unwrap(), written);
+    }
+
+    // With it: refused, regardless of case; xlsx and xls keep the two.
+    for name in ["Company", "cOMPANY"] {
+        let mut both = company.clone();
+        both.custom = vec![(name.into(), string("other"))];
+        let error = create(Format::Ods, both.clone()).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::InvalidValue, "{error}");
+        assert!(error.to_string().contains(name), "{error}");
+        for format in [Format::Xlsx, Format::Xls] {
+            let file = create(format, both.clone()).unwrap();
+            assert_eq!(read(file).unwrap(), both, "{format:?}");
+        }
+    }
+}
+
+// Spec §5.6: the limits of the other standard texts.
+#[test]
+fn office_properties_have_the_limits_of_the_standard_ones() {
+    for format in FORMATS {
+        let mut long = DocumentProperties::default();
+        long.company = Some("x".repeat(32_768));
+        let error = create(format, long).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::LimitExceeded, "{format:?}");
+    }
+    for set in [
+        |properties: &mut DocumentProperties| properties.status = Some("a\u{1}".into()),
+        |properties: &mut DocumentProperties| properties.manager = Some("a\u{1}".into()),
+    ] {
+        let mut properties = DocumentProperties::default();
+        set(&mut properties);
+        for format in [Format::Xlsx, Format::Ods] {
+            let error = create(format, properties.clone()).unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::InvalidValue, "{format:?}");
+        }
+        let file = create(Format::Xls, properties.clone()).unwrap();
+        assert_eq!(read(file).unwrap(), properties);
+    }
+}
+
+// Spec §5.6: the same Workbook saved by Excel in the three formats: it loses
+// the four in ods.
+#[test]
+fn office_properties_of_excel_are_read() {
+    let saved = [
+        Some("Categoria è"),
+        Some("日本語 😀"),
+        Some("Rossi & C. <srl>\nMilano"),
+        Some("Bozza"),
+    ];
+    for (extension, expected) in [("xlsx", saved), ("xls", saved), ("ods", [None; 4])] {
+        let path = fixture(&format!("office-properties.{extension}"));
+        let mut reader = cellstream::open_path(path, ReadOptions::default()).unwrap();
+        let read = reader.properties().unwrap();
+        assert_eq!(
+            [
+                read.category.as_deref(),
+                read.manager.as_deref(),
+                read.company.as_deref(),
+                read.status.as_deref()
+            ],
+            expected,
+            "{extension}"
+        );
+        assert_eq!(read.custom, [], "{extension}");
     }
 }
 

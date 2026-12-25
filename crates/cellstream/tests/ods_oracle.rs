@@ -71,14 +71,8 @@ fn width_facts(at: usize, widths: &ColumnWidths, facts: &mut BTreeMap<Key, Strin
     }
 }
 
-fn read(path: &Path, facts: &mut BTreeMap<Key, String>) -> cellstream::Result<()> {
-    let mut reader = open_path(path, ReadOptions::default())?;
-    let sheets: Vec<_> = reader
-        .sheets()?
-        .iter()
-        .map(|sheet| (sheet.name().to_owned(), sheet.visibility()))
-        .collect();
-    let p = reader.properties()?;
+/// Adds to `facts` the Document Properties `p`.
+fn property_facts(p: DocumentProperties, facts: &mut BTreeMap<Key, String>) {
     for (name, value) in [
         ("title", format!("{:?}", p.title)),
         ("subject", format!("{:?}", p.subject)),
@@ -88,6 +82,10 @@ fn read(path: &Path, facts: &mut BTreeMap<Key, String>) -> cellstream::Result<()
         ("last_modified_by", format!("{:?}", p.last_modified_by)),
         ("created", format!("{:?}", p.created)),
         ("modified", format!("{:?}", p.modified)),
+        ("category", format!("{:?}", p.category)),
+        ("manager", format!("{:?}", p.manager)),
+        ("company", format!("{:?}", p.company)),
+        ("status", format!("{:?}", p.status)),
     ] {
         facts.insert(("property", Place::Workbook, name.to_owned()), value);
     }
@@ -97,6 +95,16 @@ fn read(path: &Path, facts: &mut BTreeMap<Key, String>) -> cellstream::Result<()
             format!("{value:?}"),
         );
     }
+}
+
+fn read(path: &Path, facts: &mut BTreeMap<Key, String>) -> cellstream::Result<()> {
+    let mut reader = open_path(path, ReadOptions::default())?;
+    let sheets: Vec<_> = reader
+        .sheets()?
+        .iter()
+        .map(|sheet| (sheet.name().to_owned(), sheet.visibility()))
+        .collect();
+    property_facts(reader.properties()?, facts);
     for (at, (name, visibility)) in sheets.into_iter().enumerate() {
         facts.insert(
             ("sheet", Place::Sheet(at), String::new()),
@@ -634,6 +642,10 @@ fn properties() -> DocumentProperties {
     properties.last_modified_by = Some("Editor".into());
     properties.created = Some(Timestamp::from_unix_seconds(1_700_000_000));
     properties.modified = Some(Timestamp::from_unix_seconds(1_710_000_000));
+    properties.category = Some("Category".into());
+    properties.manager = Some("Manager".into());
+    properties.company = Some("Company è".into());
+    properties.status = Some("Draft".into());
     properties
 }
 

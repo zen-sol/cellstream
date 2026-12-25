@@ -10,6 +10,9 @@ property description Some("")
 property last_modified_by Some("bbinotto")
 property created Some(Timestamp { seconds: 1600065859 })
 property modified Some(Timestamp { seconds: 1614940338 })
+property category Some("")
+property manager Some("")
+property company Some("")
 sheet 0 W PS Mustermann Hans Visible
 default width 0 80
 width 0 0 47

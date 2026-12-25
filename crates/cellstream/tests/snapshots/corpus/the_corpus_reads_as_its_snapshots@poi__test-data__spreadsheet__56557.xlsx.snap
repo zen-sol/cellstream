@@ -10,5 +10,6 @@ property description None
 property last_modified_by Some("Jonas Berglin")
 property created Some(Timestamp { seconds: 1400840564 })
 property modified Some(Timestamp { seconds: 1400840631 })
+property company Some("Easit AB")
 sheet 0 Data Visible
 sheet 1 Chart Visible Chartsheet

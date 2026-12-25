@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("Microsoft Office User")
 property created Some(Timestamp { seconds: 1486755110 })
 property modified Some(Timestamp { seconds: 1491341658 })
+property company Some("University of Minnesota")
 sheet 0 Sheet1 Visible
 default width 0 62
 width 0 0..=255 62

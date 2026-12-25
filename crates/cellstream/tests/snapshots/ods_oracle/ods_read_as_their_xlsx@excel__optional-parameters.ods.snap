@@ -8,5 +8,7 @@ input_file: crates/cellstream/tests/files/excel/optional-parameters.ods
 0!C3 Some("=LAMBDA([a],[b],1)()") → -
 0!C4 Some("=LET(f,LAMBDA(x,[y],IF(ISOMITTED(y),x,y)),f(1)+f(1,2))") → -
 0!C6 Some("=LAMBDA([f],IF(ISOMITTED(f),1,f(2)))(LAMBDA(x,[y],x+1))") → -
+[property]
+company Some("") → None
 [width]
 0!A:XFD - → 64

@@ -11,6 +11,8 @@ input_file: crates/cellstream/tests/files/excel/ods-formulas.ods
 0!C50 Some("=LAMBDA(x,x+1)(1)") → -
 [number_format]
 0!C46 Some("m/d/yyyy h:mm") → Some("dd/mm/yyyy hh:mm")
+[property]
+company Some("") → None
 [sheet]
 2 "Altro foglio" Visible → "Altro_foglio" Visible
 [value]

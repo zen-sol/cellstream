@@ -85,7 +85,7 @@ Quanto deve essere fedele lo Style scritto quando il File Format di destinazione
 _Avoid_: strict mode (da solo), lossy
 
 **Document Properties**:
-I metadati descrittivi di un Workbook nel suo insieme (titolo, oggetto, autore, parole chiave, descrizione, autore dell'ultima modifica, date di creazione e di modifica, e le proprietà personalizzate, ognuna con un nome), separati dalle Cell. Non influiscono mai sui Value.
+I metadati descrittivi di un Workbook nel suo insieme (titolo, oggetto, autore, parole chiave, descrizione, autore dell'ultima modifica, date di creazione e di modifica, categoria, responsabile, azienda, stato, e le proprietà personalizzate, ognuna con un nome), separati dalle Cell. Non influiscono mai sui Value.
 _Avoid_: metadati, proprietà del file, summary information
 
 ## Codifica

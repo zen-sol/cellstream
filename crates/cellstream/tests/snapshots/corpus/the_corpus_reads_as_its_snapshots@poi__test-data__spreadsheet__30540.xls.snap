@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("Lim, Kok-Hui (IT)")
 property created Some(Timestamp { seconds: 1092055830 })
 property modified Some(Timestamp { seconds: 1092056716 })
+property company Some("Morgan Stanley")
 property custom "_AdHocReviewCycleID" Number(-2012413176.0)
 property custom "_EmailSubject" String("POI")
 property custom "_AuthorEmail" String("KH.Lim@morganstanley.com")

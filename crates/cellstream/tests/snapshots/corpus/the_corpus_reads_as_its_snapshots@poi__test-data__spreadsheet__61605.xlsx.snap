@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("Mike")
 property created Some(Timestamp { seconds: 1465803136 })
 property modified Some(Timestamp { seconds: 1507728099 })
+property company Some("")
 property custom "WorkbookGuid" String("a5650653-ae98-415b-83a9-d59221a49dce")
 sheet 0 Лист1 Visible
 width 0 0 18

@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("Fabien Trzebiatowski")
 property created Some(Timestamp { seconds: 1428479195 })
 property modified Some(Timestamp { seconds: 1428480166 })
+property company Some("Rand Merchant Bank")
 sheet 0 Sheet1 Visible
 width 0 2 121
 width 0 3 137

@@ -6,5 +6,7 @@ input_file: crates/cellstream/tests/files/excel/values.ods
 0!B23 Some("yyyy\\-mm\\-dd") → Some("yyyy-mm-dd")
 0!B24 Some("m/d/yyyy") → Some("dd/mm/yyyy")
 0!B25 Some("yyyy\\-mm\\-dd\\ hh:mm:ss") → Some("yyyy-mm-dd hh:mm:ss")
+[property]
+company Some("") → None
 [width]
 0!B:XFD - → 64

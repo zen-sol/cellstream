@@ -10,6 +10,8 @@ property description None
 property last_modified_by Some("Montague, Cherise")
 property created Some(Timestamp { seconds: 1396885732 })
 property modified Some(Timestamp { seconds: 1468504858 })
+property company Some("Procter & Gamble")
+property status Some("Final")
 property custom "_Version" String("01")
 property custom "Effective Date" String("2014-11-24T00:00:00Z")
 property custom "Topic" String("Reference Documents")

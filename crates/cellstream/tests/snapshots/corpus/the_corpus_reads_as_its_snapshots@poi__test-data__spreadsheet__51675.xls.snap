@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("JPMorgan Chase & Co.")
 property created Some(Timestamp { seconds: 1313660356 })
 property modified Some(Timestamp { seconds: 1313660412 })
+property company Some("JPMorgan Chase & Co.")
 sheet 0 Sheet1 Visible
 sheet 1 Sheet2 Visible
 sheet 2 Sheet3 Visible

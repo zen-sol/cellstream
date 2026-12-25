@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("Alessandro Guarascio")
 property created Some(Timestamp { seconds: 1214596825 })
 property modified Some(Timestamp { seconds: 1397654598 })
+property company Some("Tagetik")
 sheet 0 Distribution Rome Visible
 width 0 0 0
 width 0 1 2

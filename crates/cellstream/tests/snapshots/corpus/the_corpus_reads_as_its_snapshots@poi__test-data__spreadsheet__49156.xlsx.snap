@@ -10,6 +10,9 @@ property description None
 property last_modified_by Some("gavrilovv")
 property created Some(Timestamp { seconds: 1265131325 })
 property modified Some(Timestamp { seconds: 1273520283 })
+property category Some("Public Accounts 2009-10")
+property manager Some("John Szpik")
+property company Some("Reporting Entities")
 sheet 0 1 Visible
 default width 0 145
 width 0 0 35

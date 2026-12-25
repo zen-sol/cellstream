@@ -10,6 +10,8 @@ property description Some("")
 property last_modified_by Some("Daniel González-Albo Campillo")
 property created Some(Timestamp { seconds: 1780519334 })
 property modified Some(Timestamp { seconds: 1791993146 })
+property category Some("")
+property status Some("")
 sheet 0 Wordle Visible
 default width 0 80
 width 0 0..=11 50

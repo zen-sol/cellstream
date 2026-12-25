@@ -4,6 +4,8 @@ input_file: crates/cellstream/tests/files/excel/formulas.ods
 ---
 [formula]
 0!C3 Some("='Altro foglio'!A1+1") → Some("=Altro_foglio!A1+1")
+[property]
+company Some("") → None
 [sheet]
 1 "Altro foglio" Visible → "Altro_foglio" Visible
 [width]

@@ -42,6 +42,17 @@ pub(crate) fn dump_reader<R: Read + Seek>(
     ));
     line(format!("property created {:?}", p.created));
     line(format!("property modified {:?}", p.modified));
+    // Only when set, as few files have them.
+    for (name, value) in [
+        ("category", p.category),
+        ("manager", p.manager),
+        ("company", p.company),
+        ("status", p.status),
+    ] {
+        if value.is_some() {
+            line(format!("property {name} {value:?}"));
+        }
+    }
     for (name, value) in p.custom {
         line(format!("property custom {name:?} {value:?}"));
     }

@@ -1,0 +1,11 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/excel/office-properties.ods
+---
+[property]
+category Some("Categoria è") → None
+company Some("Rossi & C. <srl>\nMilano") → None
+manager Some("日本語 😀") → None
+status Some("Bozza") → None
+[width]
+0!A:XFD - → 64

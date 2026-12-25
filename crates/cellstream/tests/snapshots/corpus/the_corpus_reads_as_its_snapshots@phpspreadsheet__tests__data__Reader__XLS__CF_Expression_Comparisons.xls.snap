@@ -10,6 +10,7 @@ property description Some("Test document for PhpSpreadsheet, generated using PHP
 property last_modified_by Some("Mark Baker")
 property created Some(Timestamp { seconds: 1647164659 })
 property modified Some(Timestamp { seconds: 1647713890 })
+property category Some("Test result file")
 sheet 0 Worksheet Visible
 width 0 0 64
 width 0 1 112

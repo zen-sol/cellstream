@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("the dude")
 property created Some(Timestamp { seconds: 1227194677 })
 property modified Some(Timestamp { seconds: 1253220952 })
+property company Some("Goodyear")
 sheet 0 Rev2 Visible
 width 0 0..=17 47
 width 0 18..=30 85

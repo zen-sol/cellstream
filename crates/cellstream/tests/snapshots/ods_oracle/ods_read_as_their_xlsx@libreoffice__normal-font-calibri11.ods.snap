@@ -6,6 +6,7 @@ input_file: crates/cellstream/tests/files/libreoffice/normal-font-calibri11.ods
 AppVersion - → String("16.0300")
 [property]
 author Some("") → None
+company Some("") → None
 last_modified_by Some("") → None
 [width]
 0!C 12 → 13
