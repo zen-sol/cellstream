@@ -10,6 +10,7 @@ mod color;
 mod columns;
 pub mod csv;
 mod date;
+mod deflate;
 mod error;
 mod formula;
 #[cfg(fuzzing)]
@@ -27,6 +28,7 @@ mod number_text;
 pub mod ods;
 mod options;
 mod output;
+mod process;
 mod properties;
 mod range;
 mod reader;

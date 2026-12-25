@@ -3,6 +3,8 @@
 use std::fmt;
 use std::sync::Arc;
 
+use crate::process::OtherProcess;
+
 /// A [`std::result::Result`] whose error is [`cellstream::Error`](Error).
 pub type Result<T> = std::result::Result<T, Error>;
 
@@ -84,8 +86,13 @@ impl Error {
         self
     }
 
-    /// Creates an [`ErrorKind::Io`] error caused by `source`.
+    /// Creates an [`ErrorKind::Io`] error caused by `source`, whose message is
+    /// the one that counts for a Writer used by another process.
     pub(crate) fn io(message: impl Into<String>, source: std::io::Error) -> Self {
+        let message = match source.get_ref().and_then(|e| e.downcast_ref()) {
+            Some(other @ OtherProcess) => other.to_string(),
+            None => message.into(),
+        };
         Self::new(ErrorKind::Io, message).with_source(source)
     }
 

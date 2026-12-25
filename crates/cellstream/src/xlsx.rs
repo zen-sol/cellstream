@@ -36,6 +36,7 @@ use crate::grid::{GRID, MAX_COLUMN, MAX_ROW};
 use crate::memory::{Charge, MemoryBudget, recycled};
 use crate::merges::MergedRanges;
 use crate::number_text::number_text;
+use crate::process::{Owned, Process};
 use crate::row::Shift;
 use crate::serial::date_serial_and_format;
 use crate::sheet_name::check_sheet_name;
@@ -131,7 +132,8 @@ type Rename<W> = Box<dyn FnOnce(&W) -> Result<()> + Send>;
 /// # Ok::<(), cellstream::Error>(())
 /// ```
 pub struct Writer<W: Write> {
-    zip: ZipArchive<BufWriter<W>>,
+    zip: ZipArchive<BufWriter<Owned<W>>>,
+    process: Process,
     rename: Option<Rename<W>>,
     budget: MemoryBudget,
     registry: StyleRegistry,
@@ -213,7 +215,8 @@ impl<W: Write> Writer<W> {
         let dir = options.common.temp_dir.unwrap_or_else(std::env::temp_dir);
         let registry = StyleRegistry::new(&mut budget)?;
         Ok(Self {
-            zip: ZipArchive::with_level(BufWriter::new(sink), level),
+            zip: ZipArchive::with_level(BufWriter::new(Owned::new(sink)), level),
+            process: Process::current(),
             rename: None,
             budget,
             registry,
@@ -639,6 +642,7 @@ impl<W: Write> Writer<W> {
     /// [`ErrorKind::Io`] if writing the sink fails.
     pub fn finish(mut self) -> Result<W> {
         self.poisoned.check()?;
+        self.process.check_finish()?;
         if self.sheets.is_empty() {
             return Err(Error::no_sheet_to_finish());
         }
@@ -696,7 +700,8 @@ impl<W: Write> Writer<W> {
             .zip
             .finish()?
             .into_inner()
-            .map_err(|e| Error::io("cannot write the output", e.into_error()))?;
+            .map_err(|e| Error::io("cannot write the output", e.into_error()))?
+            .into_inner();
         if let Some(rename) = self.rename {
             rename(&sink)?;
         }

@@ -4,13 +4,15 @@
 //! the destination and renames it over the destination at `finish()`. The
 //! destination never holds a partial file, and an existing one stays intact
 //! if anything fails. Dropping without [`SiblingFile::persist`] deletes the
-//! sibling; only a `kill -9` or a power cut leaves it behind.
+//! sibling; only a `kill -9` or a power cut leaves it behind. The child of a
+//! `fork` never deletes it.
 
 use std::fs::File;
 use std::path::{Path, PathBuf};
 
 use tempfile::{NamedTempFile, TempPath};
 
+use crate::process::Process;
 use crate::{Error, ErrorKind, Result};
 
 /// The sibling file of a destination path, deleted when dropped.
@@ -96,8 +98,9 @@ impl SiblingFile {
         (
             file,
             PendingRename {
-                path,
+                path: Some(path),
                 destination: self.destination,
+                process: Process::current(),
             },
         )
     }
@@ -123,8 +126,21 @@ fn replaced_permissions(destination: &Path) -> Result<Option<std::fs::Permission
 /// The rename of a sibling file over its destination, done at `finish()`.
 #[derive(Debug)]
 pub(crate) struct PendingRename {
-    path: TempPath,
+    /// `None` only in `persist`.
+    path: Option<TempPath>,
     destination: PathBuf,
+    process: Process,
+}
+
+impl Drop for PendingRename {
+    /// The child of a `fork` leaves the sibling to its parent.
+    fn drop(&mut self) {
+        if let Some(path) = &mut self.path
+            && !self.process.is_current()
+        {
+            path.disable_cleanup(true);
+        }
+    }
 }
 
 impl PendingRename {
@@ -135,17 +151,20 @@ impl PendingRename {
     ///
     /// [`ErrorKind::Io`] if flushing or renaming fails; the sibling is then
     /// deleted and the destination left as it was.
-    pub(crate) fn persist(self, file: &File) -> Result<()> {
-        let Self { path, destination } = self;
-        let failed = |source| {
+    pub(crate) fn persist(mut self, file: &File) -> Result<()> {
+        let failed = |destination: &Path, source| {
             Error::io(
                 format!("cannot replace '{}' with the output", destination.display()),
                 source,
             )
         };
-        file.sync_all().map_err(failed)?;
-        path.persist(&destination)
-            .map_err(|error| failed(error.error))
+        file.sync_all()
+            .map_err(|source| failed(&self.destination, source))?;
+        let Some(path) = self.path.take() else {
+            unreachable!("`persist` consumes the only path");
+        };
+        path.persist(&self.destination)
+            .map_err(|error| failed(&self.destination, error.error))
     }
 }
 
@@ -252,7 +271,8 @@ mod tests {
             std::fs::set_permissions(&destination, std::fs::Permissions::from_mode(replaced))
                 .unwrap();
             let (mut file, pending) = SiblingFile::create(&destination).unwrap().split();
-            assert_eq!(mode(&pending.path), expected, "before writing {replaced:o}");
+            let sibling = pending.path.as_ref().unwrap();
+            assert_eq!(mode(sibling), expected, "before writing {replaced:o}");
             file.write_all(b"new").unwrap();
             pending.persist(&file).unwrap();
             assert_eq!(

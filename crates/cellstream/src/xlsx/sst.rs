@@ -12,6 +12,7 @@ use std::io::{BufReader, BufWriter, Read, Seek, SeekFrom, Write};
 use super::package::{CHUNK, DECLARATION, MAIN_NS};
 use super::xstring::push_xstring;
 use crate::memory::MemoryBudget;
+use crate::process::Owned;
 use crate::string_cache::{StringCache, write_failed};
 use crate::temp::TempFile;
 use crate::zip_archive::{MAX_ENTRY_LEN, ZipArchive};
@@ -24,7 +25,7 @@ const TAIL: &str = "</sst>";
 
 /// The strings of a Workbook being written.
 pub(super) struct SharedStrings {
-    file: BufWriter<TempFile>,
+    file: BufWriter<Owned<TempFile>>,
     /// Bytes of the `<si>` elements in `file`.
     len: u64,
     /// Number of strings in the table: `uniqueCount`.
@@ -39,7 +40,7 @@ pub(super) struct SharedStrings {
 impl SharedStrings {
     pub(super) fn new(file: TempFile) -> Self {
         Self {
-            file: BufWriter::new(file),
+            file: BufWriter::new(Owned::new(file)),
             len: 0,
             unique: 0,
             total: 0,
@@ -95,7 +96,8 @@ impl SharedStrings {
         let mut file = self
             .file
             .into_inner()
-            .map_err(|e| write_failed(e.into_error()))?;
+            .map_err(|e| write_failed(e.into_error()))?
+            .into_inner();
         let failed = |source| Error::io("cannot copy the shared strings to the output", source);
         file.seek(SeekFrom::Start(0)).map_err(failed)?;
         let head = format!(

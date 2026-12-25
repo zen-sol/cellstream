@@ -11,6 +11,7 @@ use super::text::{Field, Text};
 use super::value::value_text;
 use crate::error::{Error, ErrorKind, Location, Poison, Result};
 use crate::memory::{Charge, MemoryBudget};
+use crate::process::{Owned, Process};
 use crate::{CellInput, CellRange, Format, Style, StyleId, Value, WriteOptions};
 
 /// A csv in Streaming Write: the rows of one Sheet as records, with the
@@ -32,7 +33,8 @@ use crate::{CellInput, CellRange, Format, Style, StyleId, Value, WriteOptions};
 /// # Ok::<(), cellstream::Error>(())
 /// ```
 pub struct Writer<W: Write> {
-    sink: BufWriter<W>,
+    sink: BufWriter<Owned<W>>,
+    process: Process,
     text: Text,
     encoder: Encoder,
     decimal_separator: char,
@@ -141,7 +143,8 @@ impl<W: Write> Writer<W> {
         let budget = MemoryBudget::new(options.common.memory_budget)?;
         Format::Csv.check_declared(options.common.format)?;
         Ok(Self {
-            sink: BufWriter::new(sink),
+            sink: BufWriter::new(Owned::new(sink)),
+            process: Process::current(),
             text: Text::new(&options.common.csv),
             encoder: Encoder::new(encoding, options.common.csv.bom),
             decimal_separator: options.common.csv.decimal_separator,
@@ -404,7 +407,7 @@ impl<W: Write> Writer<W> {
         let more = empties.count - empties.held;
         // The text holds all the empty records, or EMPTIES_HELD of them.
         debug_assert!(more == 0 || empties.held == EMPTIES_HELD);
-        let write = |sink: &mut BufWriter<W>| -> std::io::Result<()> {
+        let write = |sink: &mut BufWriter<Owned<W>>| -> std::io::Result<()> {
             sink.write_all(&self.bytes[..ends[1]])?;
             if more > 0 {
                 let one = held.len() / usize::try_from(empties.held).unwrap_or(1);
@@ -428,6 +431,7 @@ impl<W: Write> Writer<W> {
     /// [`ErrorKind::Io`] if writing the sink fails.
     pub fn finish(mut self) -> Result<W> {
         self.poisoned.check()?;
+        self.process.check_finish()?;
         if self.last_row.is_none() {
             self.row.clear();
             self.text
@@ -437,7 +441,8 @@ impl<W: Write> Writer<W> {
         let sink = self
             .sink
             .into_inner()
-            .map_err(|e| Error::io("cannot write the output", e.into_error()))?;
+            .map_err(|e| Error::io("cannot write the output", e.into_error()))?
+            .into_inner();
         if let Some(rename) = self.rename {
             rename(&sink)?;
         }

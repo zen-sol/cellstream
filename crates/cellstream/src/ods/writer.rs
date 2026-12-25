@@ -25,6 +25,7 @@ use crate::merges::MergedRanges;
 use crate::number_format::date_kind;
 use crate::number_format::ods::{approximate_style, boolean_style, data_style, default_style};
 use crate::number_text::number_text;
+use crate::process::{Owned, Process};
 use crate::serial::{DateKind, date_serial_and_format, duration_serial};
 use crate::sheet_name::same_sheet_name;
 use crate::style::StyleRegistry;
@@ -110,7 +111,8 @@ pub struct Writer<W: Write> {
     /// The deflate level of every entry.
     level: Compression,
     /// The body of `content.xml`, the `table:table` of the Sheets, deflated.
-    body: Deflated<BufWriter<TempFile>>,
+    body: Deflated<BufWriter<Owned<TempFile>>>,
+    process: Process,
     /// The bytes written to `body`.
     body_len: u64,
     /// The names of the Sheets, the current one last.
@@ -239,7 +241,8 @@ impl<W: Write> Writer<W> {
             rename: None,
             budget,
             level,
-            body: Deflated::new(BufWriter::new(temp_file(&dir)?), level),
+            body: Deflated::new(BufWriter::new(Owned::new(temp_file(&dir)?)), level),
+            process: Process::current(),
             body_len: 0,
             sheets: Vec::new(),
             current: None,
@@ -802,6 +805,7 @@ impl<W: Write> Writer<W> {
     /// that does not exist, with the first Cell that cites it.
     pub fn finish(mut self) -> Result<W> {
         self.poisoned.check()?;
+        self.process.check_finish()?;
         if self.sheets.is_empty() {
             return Err(Error::no_sheet_to_finish());
         }
@@ -811,7 +815,10 @@ impl<W: Write> Writer<W> {
         let write_error =
             |source| Error::io("cannot write the temporary file of content.xml", source);
         let (body, body_crc) = self.body.finish().map_err(write_error)?;
-        let mut body = body.into_inner().map_err(|e| write_error(e.into_error()))?;
+        let mut body = body
+            .into_inner()
+            .map_err(|e| write_error(e.into_error()))?
+            .into_inner();
         let deflated_len = body
             .seek(SeekFrom::End(0))
             .and_then(|len| body.seek(SeekFrom::Start(0)).map(|_| len))

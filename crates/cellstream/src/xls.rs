@@ -55,6 +55,7 @@ use crate::cited_sheets::CitedSheets;
 use crate::columns::check_widths;
 use crate::error::{Poison, fit};
 use crate::memory::{Charge, MemoryBudget, recycled};
+use crate::process::{Owned, Process};
 use crate::serial::date_serial_and_format;
 use crate::sheet_name::check_sheet_name;
 use crate::style::StyleRegistry;
@@ -124,7 +125,8 @@ pub struct Writer<W: Write> {
     /// The heap bytes of the Formulas in `prepared`, given back with the row.
     cells_charge: Charge,
     /// The Sheets, one after the other.
-    body: BufWriter<TempFile>,
+    body: BufWriter<Owned<TempFile>>,
+    process: Process,
     sheets: Vec<SheetSummary>,
     current: Option<Sheet>,
     properties: DocumentProperties,
@@ -175,7 +177,8 @@ impl<W: Write> Writer<W> {
             prepared: Vec::new(),
             prepared_charge: Charge::default(),
             cells_charge: Charge::default(),
-            body: BufWriter::new(temp_file(&dir)?),
+            body: BufWriter::new(Owned::new(temp_file(&dir)?)),
+            process: Process::current(),
             sheets: Vec::new(),
             current: None,
             properties: options.properties,
@@ -607,6 +610,7 @@ impl<W: Write> Writer<W> {
     /// reading the temporary files or writing the sink fails.
     pub fn finish(mut self) -> Result<W> {
         self.poisoned.check()?;
+        self.process.check_finish()?;
         self.close_sheet()?;
         if self.sheets.is_empty() {
             return Err(Error::no_sheet_to_finish());
@@ -617,7 +621,8 @@ impl<W: Write> Writer<W> {
         let mut body = self
             .body
             .into_inner()
-            .map_err(|e| Error::io("cannot write a Sheet to a temporary file", e.into_error()))?;
+            .map_err(|e| Error::io("cannot write a Sheet to a temporary file", e.into_error()))?
+            .into_inner();
         body.seek(SeekFrom::Start(0))
             .map_err(|e| Error::io("cannot read a Sheet from a temporary file", e))?;
 

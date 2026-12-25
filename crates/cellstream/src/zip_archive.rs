@@ -18,6 +18,7 @@ use crc32fast::Hasher;
 use flate2::Compression;
 use flate2::write::DeflateEncoder;
 
+use crate::deflate::DeflateWriter;
 use crate::{Error, ErrorKind, Location, Result};
 
 /// The most uncompressed bytes in one entry written a piece at a time: 4 GiB
@@ -79,8 +80,8 @@ pub(crate) struct ZipArchive<W: Write> {
 /// the compressor inside one.
 enum Sink<W: Write> {
     Plain(Counted<W>),
-    /// Boxed: the deflate state takes kilobytes.
-    Deflating(Box<DeflateEncoder<Counted<W>>>),
+    /// Boxed: larger than the sink alone.
+    Deflating(Box<DeflateWriter<Counted<W>>>),
     /// After a write that failed half way.
     Broken,
 }
@@ -154,7 +155,7 @@ impl<W: Write> ZipArchive<W> {
         let Sink::Plain(out) = std::mem::replace(&mut self.sink, Sink::Broken) else {
             unreachable!("`plain` proved the sink plain");
         };
-        self.sink = Sink::Deflating(Box::new(DeflateEncoder::new(out, self.level)));
+        self.sink = Sink::Deflating(Box::new(DeflateWriter::new(out, self.level)));
         self.entry = Some(Record {
             name: name.to_owned(),
             method: DEFLATED,
@@ -435,7 +436,7 @@ impl<W: Write> ZipArchive<W> {
 /// A raw deflate stream (RFC 1951) with the CRC-32 of what it holds: an entry compressed ahead of
 /// [`ZipArchive::add_deflated_entry`], the body of the ods `content.xml`.
 pub(crate) struct Deflated<W: Write> {
-    encoder: DeflateEncoder<W>,
+    encoder: DeflateWriter<W>,
     crc: Hasher,
 }
 
@@ -443,7 +444,7 @@ impl<W: Write> Deflated<W> {
     /// An empty stream that writes to `sink`, deflated at `level`.
     pub(crate) fn new(sink: W, level: Compression) -> Self {
         Self {
-            encoder: DeflateEncoder::new(sink, level),
+            encoder: DeflateWriter::new(sink, level),
             crc: Hasher::new(),
         }
     }

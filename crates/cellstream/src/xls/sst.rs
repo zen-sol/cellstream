@@ -16,6 +16,7 @@ use std::mem::take;
 use super::record::{Chars, MAX_DATA, Record, kind};
 use crate::error::fit;
 use crate::memory::MemoryBudget;
+use crate::process::Owned;
 use crate::string_cache::{StringCache, write_failed};
 use crate::temp::TempFile;
 use crate::{Error, ErrorKind, Result};
@@ -33,7 +34,7 @@ const ISST_INF_LEN: u64 = 8;
 
 /// The strings of a Workbook being written.
 pub(crate) struct SharedStrings {
-    file: BufWriter<TempFile>,
+    file: BufWriter<Owned<TempFile>>,
     /// Number of strings in the table: `cstUnique`.
     unique: u32,
     /// Number of references from cells: `cstTotal`.
@@ -45,7 +46,7 @@ pub(crate) struct SharedStrings {
 impl SharedStrings {
     pub(crate) fn new(file: TempFile) -> Self {
         Self {
-            file: BufWriter::new(file),
+            file: BufWriter::new(Owned::new(file)),
             unique: 0,
             total: 0,
             cache: StringCache::default(),
@@ -134,7 +135,8 @@ impl SharedStrings {
         let mut file = self
             .file
             .into_inner()
-            .map_err(|e| write_failed(e.into_error()))?;
+            .map_err(|e| write_failed(e.into_error()))?
+            .into_inner();
         let failed = |source| Error::io("cannot copy the shared strings to the output", source);
         file.seek(SeekFrom::Start(0)).map_err(failed)?;
         let mut input = BufReader::new(file);
