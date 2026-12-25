@@ -609,6 +609,10 @@ Generate il 2026-12-25 con `make-fixtures.ps1 -Only office-properties` ([#827](h
 
 ## Checklist di apertura dell'output di cellstream
 
+**Con uno script** ([#50](https://github.com/zen-sol/cellstream/issues/50)): `powershell -ExecutionPolicy Bypass -File scripts/excel.ps1`, con Excel chiuso, riscrive i file delle tre checklist (xls, xlsx, ods), li apre in Excel, dice quali rifiuta o ripara e confronta Value e Formule, dopo un ricalcolo completo, con ciò che legge cellstream. Con dei percorsi apre quei file o quelle cartelle. Si lancia prima di ogni rilascio (spec §13), dura circa 20 secondi ed esce con 1 se un file non si apre pulito o una Cell è diversa; le differenze già spiegate in questo README stanno in `scripts/excel-known.txt`, i file che Excel deve rifiutare in `$broken`. Style, larghezze, celle unite, Document Properties e Verifica compatibilità non li controlla: restano le voci a mano qui sotto, quando un Writer cambia lì.
+
+Via COM, con `DisplayAlerts` spento, `Workbooks.Open` dà un errore per un file da riparare; con `CorruptLoad` 1 lo ripara, e se fallisce ancora il file è rifiutato. Gli argomenti si passano per nome: tutti per posizione, le prime chiamate falliscono a caso (16.0.20625).
+
 Si esegue in Excel desktop **durante l'implementazione**, appena un writer produce il formato. Prima di aprire i file: schermo al 100%, poi disconnettersi e rientrare (Excel misura le larghezze ai DPI della sessione). Nell'ordine di implementazione, le parti rischiose vengono prima: il writer CFB con `SummaryInformation` in CodePage 65001, poi le larghezze in xlsx e xls.
 
 Per ogni file scritto da cellstream, uno per caratteristica più i casi limite di xls:

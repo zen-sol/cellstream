@@ -299,7 +299,7 @@ fn shown_number(theirs: &str) -> Option<f64> {
 
 /// Equal to the 15 significant digits `LibreOffice` writes: within one unit
 /// of the 15th digit, since it rounds the last one its own way.
-fn same_number(ours: f64, theirs: f64) -> bool {
+pub fn same_number(ours: f64, theirs: f64) -> bool {
     (ours - theirs).abs() <= ours.abs().max(theirs.abs()) * 1e-14
 }
 
@@ -520,7 +520,7 @@ enum SheetFinding {
 }
 
 /// `B3` for row 2, column 1.
-fn a1(row: usize, column: usize) -> String {
+pub fn a1(row: usize, column: usize) -> String {
     let mut letters = Vec::new();
     let mut column = column + 1;
     while column > 0 {
