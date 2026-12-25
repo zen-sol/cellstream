@@ -202,8 +202,40 @@ final class UnsupportedFormat extends \RuntimeException implements Exception
     public function __construct(string $message = "", int $code = 0, ?\Throwable $previous = null) {}
 }
 
-/** The Workbook is encrypted or protected by a password. */
-final class EncryptedWorkbook extends \RuntimeException implements Exception
+/**
+ * The Workbook is encrypted: the password is missing or wrong, or cellstream
+ * does not know the encryption. Not `final`, for `WrongPassword`: a class of
+ * PHP that extends it must call the parent constructor.
+ */
+class EncryptedWorkbook extends \RuntimeException implements Exception
+{
+    public function __construct(string $message = "", int $code = 0, ?\Throwable $previous = null) {}
+
+    // Repeated from the interface, as in `InvalidValue`.
+    public function getSheet(): ?string {}
+
+    public function getRow(): ?int {}
+
+    public function getRowIndex(): ?int {}
+
+    public function getColumn(): ?int {}
+
+    public function getColumnIndex(): ?int {}
+
+    public function getPart(): ?string {}
+
+    public function getOffset(): ?int {}
+
+    public function getCsvLine(): ?int {}
+
+    public function getCsvLineIndex(): ?int {}
+}
+
+/**
+ * The Workbook is encrypted, and the password given to `Reader::open()` is
+ * not its password.
+ */
+final class WrongPassword extends EncryptedWorkbook implements Exception
 {
     public function __construct(string $message = "", int $code = 0, ?\Throwable $previous = null) {}
 }
@@ -304,6 +336,9 @@ final class Reader
      * @param ?string $tempDir `null` takes `cellstream.temp_dir`, or `sys_get_temp_dir()` when empty
      * @param bool $rawDates keeps the serial dates of xlsx and xls as numbers
      * @param ?CsvOptions $csv ignored for the other File Formats, but checked
+     * @param ?string $password the password of an encrypted Workbook, in UTF-8, ignored for one
+     *     that is not encrypted; an empty one counts as not given. It never appears in a message
+     *     or in a trace
      * @throws \ValueError for an invalid option
      * @throws Exception for a Workbook that cannot be opened
      */
@@ -314,6 +349,8 @@ final class Reader
         ?string $tempDir = null,
         bool $rawDates = false,
         ?CsvOptions $csv = null,
+        #[\SensitiveParameter]
+        ?string $password = null,
     ): self {}
 
     /**
@@ -532,6 +569,9 @@ final class Writer
      *     any other font counts as one with digits of 7 pixels
      * @param ?float $normalFontSize the size of that font in points; `null` is the default of the
      *     File Format: 11 in xlsx, 10 in xls and ods; ignored for csv
+     * @param ?string $password encrypts the Workbook, in UTF-8; a `\ValueError` for a csv, which
+     *     cannot be encrypted, and for an empty one, a `LimitExceeded` over 255 UTF-16 code units.
+     *     It never appears in a message or in a trace
      * @throws \ValueError for an invalid option, or without `$format` an extension that names none
      * @throws Exception when the Workbook cannot be created: an `InvalidValue` or a `LimitExceeded`
      *     for a Normal font that the File Format would refuse in a Style
@@ -547,6 +587,8 @@ final class Writer
         int $compression = 5,
         ?string $normalFont = null,
         ?float $normalFontSize = null,
+        #[\SensitiveParameter]
+        ?string $password = null,
     ): self {}
 
     /**

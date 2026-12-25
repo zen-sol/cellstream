@@ -37,6 +37,7 @@ struct Inner {
     message: String,
     location: Location,
     formula: Option<FormulaError>,
+    wrong_password: bool,
     source: Option<Arc<dyn std::error::Error + Send + Sync + 'static>>,
 }
 
@@ -49,9 +50,22 @@ impl Error {
                 message: message.into(),
                 location: Location::default(),
                 formula: None,
+                wrong_password: false,
                 source: None,
             }),
         }
+    }
+
+    /// The [`ErrorKind::Encrypted`] error of a Workbook that the password of
+    /// the options does not open (spec §9.5).
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "the first reader is 11.8b of #827")
+    )]
+    pub(crate) fn wrong_password() -> Self {
+        let mut error = Self::new(ErrorKind::Encrypted, "the password is wrong");
+        Arc::make_mut(&mut error.inner).wrong_password = true;
+        error
     }
 
     /// Creates the [`ErrorKind::InvalidValue`] error of the text of a
@@ -242,6 +256,13 @@ impl Error {
     /// `None` for any other error.
     pub fn formula(&self) -> Option<&FormulaError> {
         self.inner.formula.as_ref()
+    }
+
+    /// `true` for an [`Encrypted`](ErrorKind::Encrypted) Workbook that the
+    /// password given does not open; `false` if none was given, if cellstream
+    /// does not know the encryption, and for any other error.
+    pub fn is_wrong_password(&self) -> bool {
+        self.inner.wrong_password
     }
 }
 
@@ -450,7 +471,9 @@ pub enum ErrorKind {
     /// The content is not recognised, or it is a recognised format outside
     /// the supported ones (xlsb, fods, BIFF5 and earlier).
     UnsupportedFormat,
-    /// The Workbook is encrypted or protected by a password.
+    /// The Workbook is encrypted: the password is missing, wrong
+    /// ([`Error::is_wrong_password`]), or cellstream does not know the
+    /// encryption.
     Encrypted,
     /// The file breaks its specification in a way cellstream does not
     /// tolerate.
@@ -629,6 +652,17 @@ mod tests {
         let error = fit::<u8, _>(256_usize, "cparams").unwrap_err();
         assert_eq!(error.kind(), ErrorKind::LimitExceeded);
         assert!(error.to_string().contains("cparams 256"), "{error}");
+    }
+
+    // Spec §8.1 (#32): the kind that code already catches, told apart by a
+    // method; a location and a source do not lose it.
+    #[test]
+    fn a_wrong_password_is_encrypted() {
+        let error = Error::wrong_password().at_part("EncryptionInfo");
+        assert_eq!(error.kind(), ErrorKind::Encrypted);
+        assert!(error.is_wrong_password());
+        assert!(error.to_string().starts_with("the password is wrong"));
+        assert!(!Error::new(ErrorKind::Encrypted, "encrypted").is_wrong_password());
     }
 
     #[test]

@@ -3626,6 +3626,48 @@ function Build-NormalFont {
     Remove-Item $temp -Recurse -Force
 }
 
+# --- password-limits (#827 11.8a, #32) --------------------------------------
+# What Excel does with an empty password, with the longest ones, counted in
+# characters or in UTF-16 units, and with a password for a file that has none.
+# Only the longest one it accepts stays as a fixture; its password is 254 `a`
+# and a `b`, so a reader that cuts it is found out.
+function Build-PasswordLimits {
+    $temp = Join-Path $env:TEMP 'cellstream-password-limits'
+    if (Test-Path $temp) { Remove-Item $temp -Recurse -Force }
+    [void](New-Item -ItemType Directory -Path $temp)
+    $emoji = [char]::ConvertFromUtf32(0x1F600)
+    $long = ('a' * 254) + 'b'
+    $passwords = [ordered]@{
+        'empty' = ''; '255 characters' = $long; '256 characters' = $long + 'c'
+        '127 emoji, 254 units' = $emoji * 127; '128 emoji, 256 units' = $emoji * 128
+    }
+    $result = [ordered]@{}
+    $i = 0
+    foreach ($name in $passwords.Keys) {
+        $path = Join-Path $temp "$i.xlsx"; $i++
+        $wb = New-Book; $ws = $wb.Worksheets.Item(1); $ws.Name = 'secret'
+        Set-Value $ws.Range('A1') ('encrypted')
+        $saved = $true
+        try { $wb.SaveAs($path, $xlOpenXMLWorkbook, $passwords[$name]) } catch { $saved = $false; $result[$name] = "not saved: $($_.Exception.Message)" }
+        $wb.Close($false)
+        if (-not $saved) { continue }
+        $form = if ([IO.File]::ReadAllBytes($path)[0] -eq 0x50) { 'in clear' } else { 'encrypted' }
+        $result[$name] = "saved $form"
+        # The same password, then one with another last character.
+        $last = if ($passwords[$name].Length -gt 0) { $passwords[$name].Substring(0, $passwords[$name].Length - 1) + 'z' } else { 'z' }
+        foreach ($try in @('the same', $passwords[$name]), @('another last character', $last)) {
+            try {
+                $wb = $xl.Workbooks.Open($path, 0, $true, 5, $try[1])
+                $result[$name] += "; with $($try[0]): opened, A1 '$($wb.Worksheets.Item(1).Range('A1').Text)'"
+                $wb.Close($false)
+            } catch { $result[$name] += "; with $($try[0]): not opened" }
+        }
+    }
+    $log['passwordLimits'] = $result
+    Copy-Item (Join-Path $temp '1.xlsx') (Join-Path $Out 'protection-encrypted-255.xlsx') -Force
+    Remove-Item $temp -Recurse -Force
+}
+
 # --- main ------------------------------------------------------------------
 $builders = [ordered]@{
     'values' = ${function:Build-Values}; 'dates-1904' = ${function:Build-Dates1904}; 'formulas' = ${function:Build-Formulas}; 'formula-probes' = ${function:Build-FormulaProbes}
@@ -3654,6 +3696,7 @@ $builders = [ordered]@{
     'office-properties' = ${function:Build-OfficeProperties}
     'strict' = ${function:Build-Strict}
     'strict-dates' = ${function:Build-StrictDates}
+    'password-limits' = ${function:Build-PasswordLimits}
 }
 # Not part of a full run: it needs the corpus (`cargo xtask corpus fetch`).
 if ($Only -contains 'corpus-probes') { $builders['corpus-probes'] = ${function:Build-CorpusProbes} }

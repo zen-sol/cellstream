@@ -34,6 +34,21 @@ pub(crate) struct CommonOptions {
     pub(crate) temp_dir: Option<PathBuf>,
     pub(crate) format: Option<Format>,
     pub(crate) csv: CsvOptions,
+    pub(crate) password: Option<Password>,
+}
+
+/// The most UTF-16 code units of a password to write: Excel refuses to save
+/// with a longer one (spec §9.5).
+const MAX_PASSWORD_UNITS: usize = 255;
+
+/// A password, which `Debug` never shows (#32, user decision).
+#[derive(Clone)]
+pub(crate) struct Password(String);
+
+impl std::fmt::Debug for Password {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Password(..)")
+    }
 }
 
 impl Default for CommonOptions {
@@ -43,6 +58,7 @@ impl Default for CommonOptions {
             temp_dir: None,
             format: None,
             csv: CsvOptions::default(),
+            password: None,
         }
     }
 }
@@ -86,6 +102,17 @@ impl ReadOptions {
     #[must_use]
     pub fn csv(mut self, csv: CsvOptions) -> Self {
         self.common.csv = csv;
+        self
+    }
+
+    /// The password of an encrypted Workbook, ignored for one that is not
+    /// encrypted; an empty one counts as not given. A wrong one gives an
+    /// error with [`Error::is_wrong_password`]. It never appears in an error
+    /// or in the `Debug` of the options.
+    #[must_use]
+    pub fn password(mut self, password: impl Into<String>) -> Self {
+        let password = password.into();
+        self.common.password = (!password.is_empty()).then_some(Password(password));
         self
     }
 }
@@ -254,6 +281,48 @@ impl WriteOptions {
     pub fn csv(mut self, csv: CsvOptions) -> Self {
         self.common.csv = csv;
         self
+    }
+
+    /// Encrypts the Workbook with `password`, which never appears in an
+    /// error or in the `Debug` of the options. Creating gives
+    /// [`ErrorKind::Usage`] for a csv, which cannot be encrypted, and for an
+    /// empty password, and [`ErrorKind::LimitExceeded`] for one over 255
+    /// UTF-16 code units, the most that Excel takes.
+    #[must_use]
+    pub fn password(mut self, password: impl Into<String>) -> Self {
+        self.common.password = Some(Password(password.into()));
+        self
+    }
+
+    /// Checks that `format` can be written with the password, if there is
+    /// one: every Writer calls it, so none ever writes in clear a Workbook
+    /// that was to be encrypted. Public for the Binding, which needs its own
+    /// exception.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] if it cannot, or if the password is empty;
+    /// [`ErrorKind::LimitExceeded`] if it is too long.
+    #[doc(hidden)]
+    pub fn check_password(&self, format: Format) -> Result<()> {
+        let Some(Password(password)) = &self.common.password else {
+            return Ok(());
+        };
+        let usage = |message| Err(Error::new(ErrorKind::Usage, message));
+        if format == Format::Csv {
+            return usage("a csv cannot have a password");
+        }
+        if password.is_empty() {
+            return usage("the password is empty");
+        }
+        if format != Format::Xls && password.encode_utf16().count() > MAX_PASSWORD_UNITS {
+            return Err(Error::new(
+                ErrorKind::LimitExceeded,
+                format!("the password is longer than {MAX_PASSWORD_UNITS} UTF-16 code units"),
+            ));
+        }
+        // 11.8e and 11.8f of #827 write xlsx and ods.
+        usage("writing an encrypted Workbook is not supported yet")
     }
 }
 

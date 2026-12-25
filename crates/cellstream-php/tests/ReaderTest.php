@@ -424,6 +424,25 @@ final class ReaderTest extends TestCase
         Reader::open(self::fixture($name));
     }
 
+    public function testAnEmptyPasswordToReadCountsAsNotGiven(): void
+    {
+        // Spec §9.5 (#32, user decision): missing, so not `WrongPassword`.
+        try {
+            Reader::open(self::fixture('excel/protection-encrypted.xlsx'), password: '');
+            self::fail('no exception');
+        } catch (EncryptedWorkbook $e) {
+            self::assertSame(EncryptedWorkbook::class, $e::class);
+        }
+    }
+
+    public function testAPasswordForAWorkbookInClearIsIgnored(): void
+    {
+        // Spec §9.5 (#32, user decision): as Excel does.
+        $reader = Reader::open(self::fixture('excel/values.xlsx'), password: 'any');
+
+        self::assertSame(Format::Xlsx, $reader->format());
+    }
+
     public function testAPathOutsideOpenBasedirIsAnIoFailureAfterTheWarningOfPhp(): void
     {
         $allowed = sys_get_temp_dir();

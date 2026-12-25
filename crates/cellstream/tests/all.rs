@@ -29,6 +29,7 @@ mod ods_checklist_excel;
 mod ods_oracle;
 mod ods_reader;
 mod ods_writer;
+mod password;
 mod reader;
 #[path = "round_trip.rs"]
 mod round_trips;

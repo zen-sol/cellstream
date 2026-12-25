@@ -14,7 +14,7 @@ pub struct CellRange { /* prima e ultima riga u32, prima e ultima colonna u16, b
 
 // ── Streaming Read
 #[non_exhaustive] #[derive(Default)]
-pub struct ReadOptions { /* memory_budget, temp_dir, raw_dates, format, csv */ }
+pub struct ReadOptions { /* memory_budget, temp_dir, raw_dates, format, csv, password */ }
 
 #[non_exhaustive]
 pub enum Reader<R> { Csv(csv::Reader<R>), Xlsx(xlsx::Reader<R>), Xls(xls::Reader<R>), Ods(ods::Reader<R>) }
@@ -59,7 +59,7 @@ impl CellRef<'_> {
 
 // ── Streaming Write
 #[non_exhaustive] #[derive(Default)]
-pub struct WriteOptions { /* memory_budget, temp_dir, style_fidelity, properties, compression, normal_font, format, csv */ }
+pub struct WriteOptions { /* memory_budget, temp_dir, style_fidelity, properties, compression, normal_font, format, csv, password */ }
 
 #[non_exhaustive]
 pub enum Writer<W: Write> { Csv(..), Xlsx(..), Xls(..), Ods(..) }
@@ -108,4 +108,5 @@ Regole di comportamento:
 - **Opzioni**: `ReadOptions` e `WriteOptions` sono `#[non_exhaustive]`, con `Default` e metodi builder. Opzioni in conflitto danno `Usage`.
 - **Livello di compressione** (decisioni dell'utente, [Fase 11, 11.5g](https://github.com/zen-sol/cellstream/issues/827), [#833](https://github.com/zen-sol/cellstream/issues/833)): `WriteOptions::compression(u8)` è il livello deflate di xlsx e ods, un numero da 1 (più veloce) a 9 (file più piccolo) come in zlib; il default è 5, che rispetto al 6 di zlib scrive xlsx in circa l'11% di tempo in meno e ods nel 6%, con file più grandi dello 0% e del 2% (con molti Style, fino al 6% in ods). Un altro numero dà `Usage` in `create` e `create_path`, come le altre opzioni non valide; csv e xls, che non comprimono, lo ignorano senza controllarlo, come `CsvOptions` negli altri formati (§9.4).
 - **Font Normal** (decisione dell'utente, [Fase 11, 11.3c](https://github.com/zen-sol/cellstream/issues/827), [#39](https://github.com/zen-sol/cellstream/issues/39)): `WriteOptions::normal_font(nome, punti)`, con le regole di §5.4; un font che il formato non accetta in uno Style dà lo stesso errore in `create` e `create_path` (`InvalidValue`, `LimitExceeded`).
+- **Password** (decisione dell'utente, [Fase 11, 11.8](https://github.com/zen-sol/cellstream/issues/827), [#32](https://github.com/zen-sol/cellstream/issues/32)): `password` di `ReadOptions` e di `WriteOptions`. Non compare mai in un messaggio, nel `Debug` delle opzioni o in un log. In scrittura un csv con una password è un'opzione in conflitto, `Usage` prima di toccare la destinazione: mai un file in chiaro. Ogni Writer passa da `WriteOptions::check_password`, che rifiuta anche una password vuota (`Usage`) o troppo lunga (`LimitExceeded`) e i File Format non ancora cifrati. Le regole sono in §9.5.
 - **`SheetOptions`** (**Decisione dell'utente** ([Fase 11, 11.3d](https://github.com/zen-sol/cellstream/issues/827), [#175](https://github.com/zen-sol/cellstream/issues/175))): il secondo argomento di `start_sheet`, con le larghezze delle colonne (`column_widths`) e quella di default (`default_column_width`); ci si aggiungeranno le altre opzioni dello Sheet senza rompere chi chiama. Le sole larghezze (`&[(u16, f64)]`, un array o un `Vec` per riferimento) si convertono in `SheetOptions`.

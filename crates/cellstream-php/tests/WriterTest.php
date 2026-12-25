@@ -336,6 +336,66 @@ final class WriterTest extends TestCase
         Writer::create(self::temporary($extension), compression: $level);
     }
 
+    public function testACsvWithAPasswordIsAValueErrorAndLeavesTheFileAsItWas(): void
+    {
+        // #32: never a file in clear; §7.2: options in conflict.
+        $path = self::temporary('csv');
+        file_put_contents($path, 'before');
+
+        try {
+            Writer::create($path, password: 'secret');
+            self::fail('no \ValueError');
+        } catch (\ValueError $e) {
+            self::assertSame('a csv cannot have a password', $e->getMessage());
+        }
+
+        self::assertSame('before', file_get_contents($path));
+    }
+
+    public function testAnEmptyPasswordIsAValueError(): void
+    {
+        // #32, user decision: a form left blank never gives a file in clear.
+        $path = self::temporary('xlsx');
+
+        try {
+            Writer::create($path, password: '');
+            self::fail('no \ValueError');
+        } catch (\ValueError $e) {
+            self::assertSame('the password is empty', $e->getMessage());
+        }
+    }
+
+    public function testAPasswordOver255CharactersIsALimit(): void
+    {
+        // #32, user decision: Excel refuses it too.
+        $this->expectException(LimitExceeded::class);
+        $this->expectExceptionMessage('the password is longer than 255 UTF-16 code units');
+
+        Writer::create(self::temporary('xlsx'), password: str_repeat('a', 256));
+    }
+
+    public function testThePasswordNeverShowsInATrace(): void
+    {
+        // #32: `#[\SensitiveParameter]` of `create()` and of `open()`.
+        $output = self::php(<<<'PHP'
+            foreach ([
+                fn() => CellStream\Writer::create('php://output', CellStream\Format::Csv, password: 'secret'),
+                fn() => CellStream\Reader::open('missing.xlsx', password: 'secret'),
+            ] as $call) {
+                try {
+                    $call();
+                } catch (\Throwable $e) {
+                    $arguments = $e->getTrace()[0]['args'];
+                    echo get_class($e), ' ', get_class(end($arguments)), "\n", $e, "\n";
+                }
+            }
+            PHP, ['zend.exception_ignore_args=0', 'zend.exception_string_param_max_len=100']);
+
+        self::assertStringContainsString('ValueError SensitiveParameterValue', $output);
+        self::assertStringContainsString('CellStream\IoFailure SensitiveParameterValue', $output);
+        self::assertStringNotContainsString('secret', $output);
+    }
+
     /** @return iterable<string, array{string, ?string, ?float, float}> */
     public static function normalFonts(): iterable
     {

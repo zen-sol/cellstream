@@ -233,6 +233,7 @@ impl<W: Write> Writer<W> {
     /// [`WriteOptions::temp_dir`].
     pub fn create(sink: W, options: WriteOptions) -> Result<Self> {
         Format::Ods.check_declared(options.common.format)?;
+        options.check_password(Format::Ods)?;
         let mut budget = MemoryBudget::new(options.common.memory_budget)?;
         let level = options.deflate_level()?;
         options.properties.validate()?;

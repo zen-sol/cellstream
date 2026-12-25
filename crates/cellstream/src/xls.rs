@@ -162,6 +162,7 @@ impl<W: Write> Writer<W> {
     /// [`ErrorKind::Io`] if the temporary files cannot be created.
     pub fn create(sink: W, options: WriteOptions) -> Result<Self> {
         Format::Xls.check_declared(options.common.format)?;
+        options.check_password(Format::Xls)?;
         let mut budget = MemoryBudget::new(options.common.memory_budget)?;
         options.properties.validate()?;
         let mut styles = Styles::new();

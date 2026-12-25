@@ -1,6 +1,7 @@
 //! The exceptions of cellstream (§8.5): the marker interface
-//! `CellStream\Exception`, one class for each `ErrorKind`, and
-//! `InvalidFormula` under `InvalidValue`; all `final` but the latter.
+//! `CellStream\Exception`, one class for each `ErrorKind`, `InvalidFormula`
+//! under `InvalidValue` and `WrongPassword` under `EncryptedWorkbook`; all
+//! `final` but the two parents.
 
 use std::{io, ptr};
 
@@ -24,6 +25,8 @@ struct Place {
     location: Location,
     /// Of an `InvalidFormula` only.
     formula: Option<FormulaError>,
+    /// Of a `WrongPassword` only.
+    wrong_password: bool,
 }
 
 /// The marker interface: where the error happened, with the conventions of
@@ -74,6 +77,11 @@ fn logic_exception() -> &'static ClassEntry {
 /// The parent of `InvalidFormula`, which [`register`] adds before it.
 fn invalid_value_class() -> &'static ClassEntry {
     InvalidValue::get_metadata().ce()
+}
+
+/// The parent of `WrongPassword`, which [`register`] adds before it.
+fn encrypted_workbook_class() -> &'static ClassEntry {
+    EncryptedWorkbook::get_metadata().ce()
 }
 
 /// The `?\Throwable $previous` argument of a constructor.
@@ -250,6 +258,7 @@ fn exception(error: &cellstream::Error) -> PhpResult<Zval> {
         Place {
             location: error.location().clone(),
             formula: error.formula().copied(),
+            wrong_password: error.is_wrong_password(),
         },
         &error.to_string(),
         previous.as_ref(),
@@ -262,6 +271,7 @@ fn new(kind: ErrorKind, place: Place, message: &str, previous: Option<&Zval>) ->
     let mut zval = match kind {
         ErrorKind::Io => IoFailure { place }.into_zval(false),
         ErrorKind::UnsupportedFormat => UnsupportedFormat { place }.into_zval(false),
+        ErrorKind::Encrypted if place.wrong_password => WrongPassword { place }.into_zval(false),
         ErrorKind::Encrypted => EncryptedWorkbook { place }.into_zval(false),
         ErrorKind::Corrupt => CorruptWorkbook { place }.into_zval(false),
         ErrorKind::LimitExceeded => LimitExceeded { place }.into_zval(false),
@@ -449,7 +459,14 @@ exception!(
     EncryptedWorkbook,
     "CellStream\\EncryptedWorkbook",
     runtime_exception,
-    "\\RuntimeException"
+    "\\RuntimeException",
+    ClassFlags::empty()
+);
+exception!(
+    WrongPassword,
+    "CellStream\\WrongPassword",
+    encrypted_workbook_class,
+    "\\CellStream\\EncryptedWorkbook"
 );
 exception!(
     CorruptWorkbook,
@@ -509,6 +526,7 @@ pub fn register(module: ModuleBuilder) -> ModuleBuilder {
         .class::<IoFailure>()
         .class::<UnsupportedFormat>()
         .class::<EncryptedWorkbook>()
+        .class::<WrongPassword>()
         .class::<CorruptWorkbook>()
         .class::<LimitExceeded>()
         .class::<InvalidValue>()
