@@ -2,17 +2,20 @@
 //! the public Reader and Writer (spec §6).
 
 use std::borrow::Cow;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs::File;
+use std::io;
 use std::path::Path;
 
 use crate::grid::MAX_COLUMN;
 use crate::memory::{Charge, MemoryBudget};
 use crate::reader::find_sheet;
+use crate::sheet_name::sheet_name_key;
 use crate::{
-    CellInput, Error, ErrorKind, Font, Format, Location, ReadOptions, Reader, Result, RowRef,
-    SheetInfo, SheetKind, SheetOptions, SheetSelector, SheetVisibility, StyleFidelity, StyleId,
-    WriteOptions, Writer, create_path, formula, open_path, xls,
+    CellInput, DocumentProperties, Error, ErrorKind, ErrorValue, Font, Format, Location,
+    ReadOptions, Reader, Result, RowRef, SheetInfo, SheetKind, SheetOptions, SheetSelector,
+    SheetVisibility, StyleFidelity, StyleId, Value, WriteOptions, Writer, create_path, formula,
+    ods, open_path, xls, xlsx,
 };
 
 /// The losses of each reason that a report keeps, from the first.
@@ -182,11 +185,17 @@ impl Losses {
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum LossReason {
-    /// A Formula the target cannot hold, or that cannot be read: the Cell
+    /// A Formula the target cannot hold, that cannot be read, or that has a
+    /// defined name, calls an unknown one or cites a Sheet left out: the Cell
     /// keeps its Value.
     Formula,
+    /// An Error Value the target cannot store, such as `#CALC!`, alone or as
+    /// a Cached Result: it becomes `#VALUE!`.
+    ErrorValue,
     /// A Style the target refuses, counted once at the first Cell that has
     /// it: it loses its Number Format or, if that is not enough, everything.
+    /// Also the Normal font, which has no [`Location`]: the target has the
+    /// one of its File Format.
     Style,
     /// A merged range the target refuses: the Cells stay apart.
     MergedRange,
@@ -204,11 +213,14 @@ pub enum LossReason {
 ///
 /// It copies the worksheets with their Values, Formulas, Styles, column
 /// widths and merged ranges, the Normal font and the Document Properties, one
-/// row at a time in constant memory: each Sheet is read twice, first for the merged ranges
-/// and the Styles, except from or to a csv. What `to` cannot hold is left out
-/// and listed in the report; a Value it cannot hold is an error, never
-/// changed. As with [`create_path`], `to` never holds a partial file, and an
-/// existing one stays intact if anything fails.
+/// row at a time in constant memory: each Sheet is read twice, first for the
+/// merged ranges and the Styles, except from or to a csv. What `to` cannot
+/// hold is left out and listed in the report, and an Error Value becomes
+/// `#VALUE!`; any other Value it cannot hold is an error, never changed. The
+/// defined names are not copied, nor are the Formulas that use one or that
+/// call a name which is no known function, such as one of a macro or of an
+/// add-in: their Cells keep the Value. As with [`create_path`], `to` never
+/// holds a partial file, and an existing one stays intact if anything fails.
 ///
 /// The File Format of `from` comes from its content or from
 /// [`ReadOptions::format`]; a file with the extension `.csv` whose content is
@@ -221,7 +233,7 @@ pub enum LossReason {
 ///   worksheet, or for a Workbook without worksheets;
 /// - [`ErrorKind::InvalidValue`] or [`ErrorKind::LimitExceeded`] for a Value,
 ///   a Sheet name, a row or a column that `to` cannot hold, for a Style
-///   refused by [`StyleFidelity::Strict`], and with
+///   or the Normal font refused by [`StyleFidelity::Strict`], and with
 ///   [`strict`](ConvertOptions::strict) for the first loss;
 /// - those of [`open_path`], of [`create_path`] and of the methods of
 ///   [`Reader`] and [`Writer`].
@@ -281,6 +293,7 @@ pub fn convert_path(
         writer,
         values_only,
         strict_styles,
+        sheets: HashSet::new(),
         styles: HashMap::new(),
         styles_charge: Charge::default(),
         log,
@@ -317,7 +330,8 @@ fn open_source(path: &Path, options: ReadOptions) -> Result<Reader<File>> {
 /// # Errors
 ///
 /// Those of [`create_path`] and [`Reader::properties`], except for the
-/// properties of the source that cannot be read or written: a loss.
+/// properties of the source that cannot be read or written and, without
+/// [`StyleFidelity::Strict`], for its Normal font refused: a loss.
 fn create_target(
     reader: &mut Reader<File>,
     path: &Path,
@@ -328,25 +342,68 @@ fn create_target(
     if format == Some(Format::Csv) {
         return create_path(path, options);
     }
-    if options.normal_font == Font::default() {
+    let of_source = options.normal_font == Font::default();
+    if of_source {
         options.normal_font = reader.normal_font();
     }
-    let properties = match reader.properties() {
-        Ok(properties) => options.properties.clone().or(properties),
+    let given = options.properties.clone();
+    options.properties = match reader.properties() {
+        Ok(properties) => given.clone().or(properties),
         Err(error) if error.kind() == ErrorKind::Corrupt => {
             log.add(LossReason::DocumentProperties, error)?;
-            return create_path(path, options);
+            given.clone()
         }
         Err(error) => return Err(error),
     };
-    match create_path(path, options.clone().properties(properties)) {
-        // What else has one of these kinds, the properties of `options` or
-        // the Normal font, fails again without those of the source.
-        Err(error) if is_refusal(&error) => {
+    let mut created = create_path(path, options.clone());
+    if refused(&created)
+        && of_source
+        && let Some(format) = format
+        && let Err(error) = check_normal_font(format, &options)
+    {
+        if options.style_fidelity == StyleFidelity::Strict {
+            return Err(error);
+        }
+        log.add(LossReason::Style, error)?;
+        options.normal_font = Font::default();
+        created = create_path(path, options.clone());
+    }
+    match created {
+        // What else has one of these kinds, the properties of `options`,
+        // fails again without those of the source.
+        Err(error) if is_refusal(&error) && options.properties != given => {
             log.add(LossReason::DocumentProperties, error)?;
-            create_path(path, options)
+            create_path(path, options.properties(given))
         }
         created => created,
+    }
+}
+
+/// Checks that a Writer to `format` takes the Normal font of `options`.
+///
+/// # Errors
+///
+/// Those of [`Writer::create`], with nothing else to refuse in `options`.
+fn check_normal_font(format: Format, options: &WriteOptions) -> Result<()> {
+    let options = options.clone().properties(DocumentProperties::default());
+    Writer::create(io::sink(), format, options).map(drop)
+}
+
+fn refused(created: &Result<Writer<File>>) -> bool {
+    created.as_ref().is_err_and(is_refusal)
+}
+
+/// Checks that a Writer to `format` stores `value`.
+///
+/// # Errors
+///
+/// [`ErrorKind::InvalidValue`] if it does not.
+fn check_error_value(format: Format, value: &ErrorValue) -> Result<()> {
+    match format {
+        Format::Csv => value.for_writing().map(drop),
+        Format::Xls => xls::error_code(value).map(drop),
+        Format::Xlsx => xlsx::error_code(value).map(drop),
+        Format::Ods => ods::error_code(value).map(drop),
     }
 }
 
@@ -427,6 +484,9 @@ struct Conversion {
     writer: Writer<File>,
     values_only: bool,
     strict_styles: bool,
+    /// The keys of the names of the Sheets that the Writer gets, unless it
+    /// is a csv.
+    sheets: HashSet<String>,
     /// The Style of the Writer for each one of the Reader met so far, `None`
     /// for the default one.
     styles: HashMap<StyleId, Option<StyleId>>,
@@ -441,6 +501,13 @@ impl Conversion {
 
     /// Copies every worksheet; the other Sheets are a loss.
     fn copy_sheets(&mut self) -> Result<()> {
+        for sheet in self.reader.sheets()? {
+            if sheet.kind() == SheetKind::Worksheet {
+                let key = sheet_name_key(sheet.name());
+                self.log.budget.reserve(key.len() + size_of::<String>())?;
+                self.sheets.insert(key);
+            }
+        }
         let mut copied = false;
         for index in 0..self.reader.sheets()?.len() {
             let Some(sheet) = self.sheet(index)? else {
@@ -547,6 +614,7 @@ impl Conversion {
         while let Some(row) = self.reader.next_row()? {
             let copy = RowCopy {
                 writer: &mut self.writer,
+                sheets: &self.sheets,
                 styles: &self.styles,
                 log: &mut self.log,
                 sheet: sheet.name(),
@@ -614,6 +682,7 @@ impl Conversion {
 /// A row on its way from the Reader to the Writer.
 struct RowCopy<'r, 'c> {
     writer: &'c mut Writer<File>,
+    sheets: &'c HashSet<String>,
     styles: &'c HashMap<StyleId, Option<StyleId>>,
     log: &'c mut LossLog,
     sheet: &'c str,
@@ -622,8 +691,10 @@ struct RowCopy<'r, 'c> {
 
 impl<'r> RowCopy<'r, '_> {
     /// Writes the row; a Formula the Writer refuses is a loss, and its Cell
-    /// keeps the Value. With `values_only` no Formula is written.
+    /// keeps the Value; so is an Error Value, which becomes `#VALUE!`. With
+    /// `values_only` no Formula is written.
     fn write(mut self, values_only: bool) -> Result<()> {
+        self.report_error_values()?;
         // A csv never holds a Formula, which is then not a loss.
         let mut charge = Charge::default();
         let mut formulas = if values_only || matches!(self.writer, Writer::Csv(_)) {
@@ -652,23 +723,44 @@ impl<'r> RowCopy<'r, '_> {
         Ok(())
     }
 
+    /// The Error Values of the row that the Writer does not store are losses.
+    fn report_error_values(&mut self) -> Result<()> {
+        let format = self.writer.format();
+        for (column, cell) in self.row.cells() {
+            if let Value::Error(value) = cell.value()
+                && let Err(error) = check_error_value(format, &value)
+            {
+                let error = error.with_location(self.location(column));
+                self.log.add(LossReason::ErrorValue, error)?;
+            }
+        }
+        Ok(())
+    }
+
     /// The Formulas of the row, counted in `charge`; one that cannot be read
-    /// is a loss.
+    /// or does not hold in the copy is a loss.
     fn formulas(&mut self, charge: &mut Charge) -> Result<Vec<RowFormula<'r>>> {
         let mut formulas = Vec::new();
         for (column, cell) in self.row.cells() {
             if !cell.has_formula() {
                 continue;
             }
-            if let Some(text) = cell.formula() {
-                let bytes = text.len().saturating_add(size_of::<RowFormula<'_>>());
-                charge.add(&mut self.log.budget, bytes)?;
-                formulas.push((column, text));
-            } else {
-                let error = Error::new(ErrorKind::InvalidValue, "the Formula cannot be read")
-                    .with_location(self.location(column));
-                self.log.add(LossReason::Formula, error)?;
-            }
+            // shortcut: the Writer parses the Formula again, 25% more time
+            // on a file of Formulas only; check its own tree if that matters.
+            let error = match cell.formula() {
+                Some(text) => match formula::check_copy(&text, self.sheets) {
+                    Ok(()) => {
+                        let bytes = text.len().saturating_add(size_of::<RowFormula<'_>>());
+                        charge.add(&mut self.log.budget, bytes)?;
+                        formulas.push((column, text));
+                        continue;
+                    }
+                    Err(error) => error,
+                },
+                None => Error::new(ErrorKind::InvalidValue, "the Formula cannot be read"),
+            };
+            let error = error.with_location(self.location(column));
+            self.log.add(LossReason::Formula, error)?;
         }
         Ok(formulas)
     }
@@ -680,11 +772,19 @@ impl<'r> RowCopy<'r, '_> {
             .with_column(column)
     }
 
-    /// Gives the row to the Writer with `formulas`, in increasing columns.
+    /// Gives the row to the Writer with `formulas`, in increasing columns,
+    /// and `#VALUE!` for each Error Value it does not store.
     fn add_row(&mut self, formulas: &[RowFormula<'_>]) -> Result<()> {
+        let format = self.writer.format();
         let mut formulas = formulas.iter().peekable();
         let cells = self.row.cells().map(|(column, cell)| {
-            let mut input: CellInput<'_> = CellInput::new(cell.value());
+            let value = match cell.value() {
+                Value::Error(value) if check_error_value(format, &value).is_err() => {
+                    Value::Error(ErrorValue::Value)
+                }
+                value => value,
+            };
+            let mut input: CellInput<'_> = CellInput::new(value);
             input.style = self.styles.get(&cell.style()).copied().flatten();
             if let Some((_, text)) = formulas.next_if(|(at, _)| *at == column) {
                 input.formula = Some(text);

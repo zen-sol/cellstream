@@ -125,7 +125,7 @@ Copia di un Workbook da un file a un altro, di qualunque File Format, in una sol
 _Avoid_: export, transcodifica, save as
 
 **Loss**:
-Ciò che cellstream legge dalla sorgente di una Conversion e la destinazione non tiene: una Formula, uno Style, un intervallo di Cell unite, le Document Properties o uno Sheet. Un Value non è mai una Loss: se la destinazione non lo tiene, la Conversion fallisce.
+Ciò che cellstream legge dalla sorgente di una Conversion e la destinazione non tiene: una Formula, un Error Value, uno Style, un intervallo di Cell unite, le Document Properties o uno Sheet. Un altro Value non è mai una Loss: se la destinazione non lo tiene, la Conversion fallisce.
 _Avoid_: warning, avviso, degradazione
 
 **Conversion Report**:

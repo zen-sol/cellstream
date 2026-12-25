@@ -70,6 +70,16 @@ impl<W: Write> Writer<W> {
         }
     }
 
+    /// The File Format of the Workbook.
+    pub(crate) fn format(&self) -> Format {
+        match self {
+            Self::Csv(_) => Format::Csv,
+            Self::Xls(_) => Format::Xls,
+            Self::Xlsx(_) => Format::Xlsx,
+            Self::Ods(_) => Format::Ods,
+        }
+    }
+
     /// Registers `style` and returns its id; equal Styles share one id.
     ///
     /// # Errors

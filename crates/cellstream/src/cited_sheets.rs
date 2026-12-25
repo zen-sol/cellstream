@@ -19,7 +19,25 @@ pub(crate) struct CitedSheet {
     pub(crate) position: u32,
 }
 
-/// The heap bytes of `sheets`: the capacity of the list and of each name.
+impl CitedSheet {
+    /// The error of a Formula that cites this Sheet, which the Workbook does
+    /// not have.
+    pub(crate) fn missing(&self) -> Error {
+        missing_sheet(&self.name, self.position)
+    }
+}
+
+/// The error of a Formula that cites the Sheet `name`, which the Workbook
+/// does not have, at the character `position`.
+fn missing_sheet(name: &str, position: u32) -> Error {
+    Error::invalid_formula(
+        FormulaErrorReason::MissingSheet,
+        format!("a formula cites the Sheet {name:?}, which the Workbook does not have"),
+    )
+    .in_formula(Some(position))
+}
+
+/// The heap bytes of `sheets`:the capacity of the list and of each name.
 pub(crate) fn bytes(sheets: &Vec<CitedSheet>) -> usize {
     sheets.iter().map(|sheet| sheet.name.capacity()).fold(
         sheets.capacity().saturating_mul(size_of::<CitedSheet>()),
@@ -150,15 +168,7 @@ impl CitedSheets {
             if let Some(sheet) = sheets.get(cited.sheet) {
                 location = location.with_sheet(sheet.as_ref());
             }
-            return Err(Error::invalid_formula(
-                FormulaErrorReason::MissingSheet,
-                format!(
-                    "a formula cites the Sheet {:?}, which the Workbook does not have",
-                    cited.name
-                ),
-            )
-            .in_formula(Some(cited.position))
-            .with_location(location));
+            return Err(missing_sheet(&cited.name, cited.position).with_location(location));
         }
         Ok(())
     }

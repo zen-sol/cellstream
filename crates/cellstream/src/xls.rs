@@ -37,6 +37,7 @@ use std::io::{self, BufWriter, Read, Seek, SeekFrom, Write};
 use std::marker::PhantomData;
 use std::mem::take;
 
+pub(crate) use self::cell::error_code;
 use self::cell::{CachedResult, FormulaCell, array_record, formula_records, ptg_exp};
 use self::container::GLOBALS;
 use self::formula::{Holder, compile};
