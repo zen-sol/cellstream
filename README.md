@@ -60,6 +60,12 @@ pie install cellstream/cellstream
 
 PIE downloads a ready binary, NTS or ZTS, for Linux x86_64 and aarch64 (glibc and musl), macOS arm64 and Windows x64, and enables the extension. Elsewhere it builds from source, which needs Rust 1.100 or later ([rustup](https://rustup.rs)), clang and `phpize`; on Windows there is no build from source.
 
+For PHPStan and other tools that run without the extension, the [stubs](https://packagist.org/packages/cellstream/stubs) are a Composer package:
+
+```sh
+composer require --dev cellstream/stubs
+```
+
 **Rust** 1.100 or later:
 
 ```sh
