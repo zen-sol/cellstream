@@ -219,8 +219,10 @@ pub enum LossReason {
 /// `#VALUE!`; any other Value it cannot hold is an error, never changed. The
 /// defined names are not copied, nor are the Formulas that use one or that
 /// call a name which is no known function, such as one of a macro or of an
-/// add-in: their Cells keep the Value. As with [`create_path`], `to` never
-/// holds a partial file, and an existing one stays intact if anything fails.
+/// add-in: their Cells keep the Value. A function of Excel too new for
+/// cellstream to know has the prefix `_xlfn.` and is copied, except to an xls.
+/// As with [`create_path`], `to` never holds a partial file, and an existing
+/// one stays intact if anything fails.
 ///
 /// The File Format of `from` comes from its content or from
 /// [`ReadOptions::format`]; a file with the extension `.csv` whose content is
