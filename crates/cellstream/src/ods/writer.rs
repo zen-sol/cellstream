@@ -423,10 +423,10 @@ impl<W: Write> Writer<W> {
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::InvalidValue`] for a name with a character that XML 1.0
-    /// cannot hold (spec §9.0) or a width that is not a number from 0 to
-    /// 255; [`ErrorKind::LimitExceeded`] for an empty name or one already
-    /// used, regardless of case, or a column beyond 16,384;
+    /// [`ErrorKind::InvalidValue`] for a name that is empty, already used,
+    /// regardless of case, or with a character that XML 1.0 cannot hold
+    /// (spec §9.0), or a width that is not a number from 0 to 255;
+    /// [`ErrorKind::LimitExceeded`] for a column beyond 16,384;
     /// [`ErrorKind::Usage`] for a column given twice; [`ErrorKind::Io`] if
     /// writing the temporary file fails.
     pub fn start_sheet<'a>(
@@ -1166,13 +1166,13 @@ fn automatic_styles(
 fn check_name(name: &str, others: &[String]) -> Result<()> {
     if name.is_empty() {
         return Err(Error::new(
-            ErrorKind::LimitExceeded,
+            ErrorKind::InvalidValue,
             "a Sheet name cannot be empty",
         ));
     }
     if let Some(other) = others.iter().find(|other| same_sheet_name(name, other)) {
         return Err(Error::new(
-            ErrorKind::LimitExceeded,
+            ErrorKind::InvalidValue,
             format!("Sheet name {name:?} is already used by Sheet {other:?}"),
         ));
     }

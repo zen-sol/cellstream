@@ -224,13 +224,9 @@ fn the_sheets_are_read_back_in_order() {
 fn sheet_names_must_be_unique_and_not_empty() {
     let mut writer = writer();
     writer.start_sheet("Data", &[]).unwrap();
-    for (name, kind) in [
-        ("", ErrorKind::LimitExceeded),
-        ("DATA", ErrorKind::LimitExceeded),
-        ("a\u{1}b", ErrorKind::InvalidValue),
-    ] {
+    for name in ["", "DATA", "a\u{1}b"] {
         let error = writer.start_sheet(name, &[]).unwrap_err();
-        assert_eq!(error.kind(), kind, "{name:?}: {error}");
+        assert_eq!(error.kind(), ErrorKind::InvalidValue, "{name:?}: {error}");
     }
     // The Writer stays usable, and the characters Excel refuses are fine.
     writer

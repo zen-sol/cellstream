@@ -219,10 +219,60 @@ pub fn poisoned(error: &Poison) -> PhpException {
     }))
 }
 
+/// The error of a value converted for the Core. `?` in a function that gives
+/// a `PhpResult` throws it without location; `addRow` adds the one it knows
+/// with [`at`](Self::at) (§8.3, #834).
+pub enum Refused {
+    /// An `InvalidValue` with its message.
+    Value(String),
+    /// Any other error, thrown as it is.
+    Other(PhpException),
+}
+
+impl Refused {
+    /// The exception, an `InvalidValue` with the Sheet and the 0-based row
+    /// and column, `None` for a value of the whole row.
+    pub fn at(self, sheet: &str, row: u32, column: Option<u16>) -> PhpException {
+        match self {
+            Self::Value(message) => throw(&cellstream::Error::invalid_value_at(
+                &message, sheet, row, column,
+            )),
+            Self::Other(exception) => exception,
+        }
+    }
+}
+
+impl From<Refused> for PhpException {
+    fn from(refused: Refused) -> Self {
+        match refused {
+            Refused::Value(message) => own(ErrorKind::InvalidValue, &message),
+            Refused::Other(exception) => exception,
+        }
+    }
+}
+
+impl From<PhpException> for Refused {
+    fn from(exception: PhpException) -> Self {
+        Self::Other(exception)
+    }
+}
+
+impl From<ext_php_rs::error::Error> for Refused {
+    fn from(error: ext_php_rs::error::Error) -> Self {
+        Self::Other(error.into())
+    }
+}
+
+impl From<&str> for Refused {
+    fn from(message: &str) -> Self {
+        Self::Other(message.into())
+    }
+}
+
 /// The `InvalidValue` of a value the Binding cannot give the Core, such as a
-/// string that is not UTF-8 (§7.1), without location.
-pub fn invalid_value(message: &str) -> PhpException {
-    own(ErrorKind::InvalidValue, message)
+/// string that is not UTF-8 (§7.1).
+pub fn invalid_value(message: impl Into<String>) -> Refused {
+    Refused::Value(message.into())
 }
 
 /// The `LimitExceeded` of an index past those of the API, which the Binding

@@ -300,11 +300,12 @@ impl<W: Write> Writer<W> {
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::InvalidValue`] for a name with a character that XML 1.0
-    /// cannot hold (spec §9.0) or a width that is not a number from 0 to 255;
-    /// [`ErrorKind::LimitExceeded`] for a name that xlsx does not accept (1
-    /// to 31 characters, none of `[ ] : * ? / \`, no `'` at either end,
-    /// unique regardless of case) or a column beyond 16,384;
+    /// [`ErrorKind::InvalidValue`] for a name that xlsx does not accept (not
+    /// empty, none of `[ ] : * ? / \` nor a character that XML 1.0 cannot
+    /// hold (spec §9.0), no `'` at either end, unique regardless of case) or
+    /// a width that is not a number from 0 to 255;
+    /// [`ErrorKind::LimitExceeded`] for a name longer than 31 characters or a
+    /// column beyond 16,384;
     /// [`ErrorKind::Usage`] for a column given twice; [`ErrorKind::Io`] if
     /// writing fails.
     pub fn start_sheet<'a>(

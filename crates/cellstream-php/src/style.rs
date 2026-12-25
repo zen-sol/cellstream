@@ -15,7 +15,7 @@
 
 use crate::coerce::{Coerced, refuse_named_arguments};
 use crate::enums::{BorderStyle, DiagonalDirection, HAlign, Underline, VAlign};
-use crate::exception;
+use crate::exception::{self, Refused};
 use crate::values::{Bytes, Object, Readonly, utf8};
 use ext_php_rs::class::RegisteredClass;
 use ext_php_rs::flags::ClassFlags;
@@ -115,7 +115,7 @@ impl Style {
     ///
     /// `InvalidValue` for a colour that is not hex RGB, a rotation outside
     /// an `i16` or an indent outside a `u8`.
-    pub fn write(&self) -> PhpResult<cellstream::Style> {
+    pub fn write(&self) -> Result<cellstream::Style, Refused> {
         let mut style = cellstream::Style::default();
         if let Some(font) = &self.font {
             let font = font.get()?;
@@ -131,7 +131,7 @@ impl Style {
         style.fill = color(self.fill.as_ref(), "Style::$fill")?;
         if let Some(borders) = &self.borders {
             let borders = borders.get()?;
-            let side = |border: &Option<Object<Border>>| -> PhpResult<_> {
+            let side = |border: &Option<Object<Border>>| -> Result<_, Refused> {
                 border
                     .as_ref()
                     .map(|border| border.get()?.write())
@@ -157,7 +157,7 @@ impl Style {
             .rotation
             .map(|rotation| {
                 i16::try_from(rotation).map_err(|_| {
-                    exception::invalid_value(&format!(
+                    exception::invalid_value(format!(
                         "the rotation {rotation} of Style::$rotation is outside an i16, -32768 to 32767"
                     ))
                 })
@@ -172,7 +172,7 @@ impl Style {
             .indent
             .map(|indent| {
                 u8::try_from(indent).map_err(|_| {
-                    exception::invalid_value(&format!(
+                    exception::invalid_value(format!(
                         "the indent {indent} of Style::$indent is outside a u8, 0 to 255"
                     ))
                 })
@@ -183,18 +183,18 @@ impl Style {
 }
 
 /// The text of `property`, `InvalidValue` if it is not UTF-8 (§7.1).
-fn text<'a>(bytes: Option<&'a Bytes>, property: &str) -> PhpResult<Option<&'a str>> {
+fn text<'a>(bytes: Option<&'a Bytes>, property: &str) -> Result<Option<&'a str>, Refused> {
     bytes.map(|bytes| utf8(&bytes.0, property)).transpose()
 }
 
 /// The colour of `property`: 3 or 6 hex digits, in any case, after an
 /// optional `#` (7.14c, user decision).
-fn color(bytes: Option<&Bytes>, property: &str) -> PhpResult<Option<cellstream::Color>> {
+fn color(bytes: Option<&Bytes>, property: &str) -> Result<Option<cellstream::Color>, Refused> {
     let Some(text) = text(bytes, property)? else {
         return Ok(None);
     };
     text.parse().map(Some).map_err(|_| {
-        exception::invalid_value(&format!(
+        exception::invalid_value(format!(
             "the colour \"{text}\" of {property} is not 3 or 6 hex digits"
         ))
     })
@@ -222,7 +222,7 @@ impl Border {
     }
 
     /// The Border for the Core.
-    fn write(&self) -> PhpResult<cellstream::Border> {
+    fn write(&self) -> Result<cellstream::Border, Refused> {
         let color = color(self.color.as_ref(), "Border::$color")?;
         Ok(cellstream::Border::new(self.style.into(), color))
     }

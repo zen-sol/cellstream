@@ -54,6 +54,16 @@ impl Error {
         }
     }
 
+    /// The [`ErrorKind::InvalidValue`] error of a value that the Binding
+    /// refuses before a Writer sees it, at its Cell, or at its row without a
+    /// `column` (spec §8.3).
+    #[doc(hidden)]
+    pub fn invalid_value_at(message: &str, sheet: &str, row: u32, column: Option<u16>) -> Self {
+        let mut location = Location::default().with_sheet(sheet).with_row(row);
+        location.column = column;
+        Self::new(ErrorKind::InvalidValue, message).with_location(location)
+    }
+
     /// Creates the [`ErrorKind::InvalidValue`] error of the text of a
     /// Formula, refused for `reason` (spec §8.1).
     pub(crate) fn invalid_formula(reason: FormulaErrorReason, message: impl Into<String>) -> Self {

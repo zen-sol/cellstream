@@ -707,9 +707,12 @@ final class Writer
      * @param SheetVisibility $visibility ignored in a csv; an ods has no very
      *     hidden Sheet and writes it as hidden. At least one Sheet must be
      *     visible, or `close()` throws an `InvalidUsage`
-     * @throws Exception an `InvalidValue` for a name that is not UTF-8 or a
-     *     width that is not finite or outside 0 to 255, a `LimitExceeded` for
-     *     a column past the grid of the File Format
+     * @throws Exception an `InvalidValue` for a name that is not UTF-8, is
+     *     empty, is already used (in any case) or, in xls and xlsx, has one
+     *     of `[ ] : * ? / \` or an apostrophe at either end, or for a width
+     *     that is not finite or outside 0 to 255; a `LimitExceeded` for a
+     *     name longer than 31 characters in xls and xlsx, or for a column
+     *     past the grid of the File Format
      * @throws \TypeError for a string key or a width that is not an int or a float
      * @throws \ValueError for a negative key
      */

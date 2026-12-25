@@ -15,20 +15,21 @@ pub(crate) const NOT_IN_SHEET_NAME: &str = "[]:*?/\\\u{0}\u{3}";
 ///
 /// # Errors
 ///
-/// [`ErrorKind::LimitExceeded`] for a name that breaks the rule.
+/// [`ErrorKind::LimitExceeded`] for a name too long,
+/// [`ErrorKind::InvalidValue`] for one that breaks another rule (user
+/// decision, #834).
 pub(crate) fn check_sheet_name<'a>(
     name: &str,
     others: impl Iterator<Item = &'a str>,
 ) -> Result<()> {
-    let units = name.encode_utf16().count();
-    let invalid = |why: &str| {
-        Err(Error::new(
-            ErrorKind::LimitExceeded,
-            format!("Sheet name {name:?} {why}"),
-        ))
-    };
-    if units == 0 || units > MAX_SHEET_NAME {
-        return invalid("must have 1 to 31 characters");
+    let refused = |kind, why: &str| Err(Error::new(kind, format!("Sheet name {name:?} {why}")));
+    let invalid = |why: &str| refused(ErrorKind::InvalidValue, why);
+    let length = "must have 1 to 31 characters";
+    if name.is_empty() {
+        return invalid(length);
+    }
+    if name.encode_utf16().count() > MAX_SHEET_NAME {
+        return refused(ErrorKind::LimitExceeded, length);
     }
     if let Some(c) = name.chars().find(|c| NOT_IN_SHEET_NAME.contains(*c)) {
         return invalid(&format!("cannot contain {c:?}"));

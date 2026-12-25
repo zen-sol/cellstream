@@ -429,9 +429,56 @@ final class WriterTest extends TestCase
         } catch (InvalidValue $e) {
             self::assertSame('the name of a Sheet is not UTF-8', $e->getMessage());
         }
+        $sheet = $writer->addSheet('Dati');
+        try {
+            // Spec §8.3 (#834, user decision): the Sheet and the Cell too.
+            $sheet->addRow([2 => "caf\xe9"], at: 5);
+            self::fail('no exception');
+        } catch (InvalidValue $e) {
+            self::assertSame("a string is not UTF-8 (sheet 'Dati', cell C5)", $e->getMessage());
+            self::assertSame(['Dati', 5, 3], [$e->getSheet(), $e->getRow(), $e->getColumn()]);
+        }
+        $sheet->addRow(['x'], at: 5);
         $this->expectException(InvalidValue::class);
-        $this->expectExceptionMessage('a string is not UTF-8');
-        $writer->addSheet('S')->addRow(["caf\xe9"]);
+        $this->expectExceptionMessage("a string is not UTF-8 (sheet 'Dati', cell B6)");
+        $sheet->addRow(['x', "\xff"]);
+    }
+
+    public function testARowStyleThatIsNotUtf8IsAnInvalidValueWithItsRow(): void
+    {
+        // Spec §8.3: only what is known, so no column.
+        $this->writer = Writer::create(self::temporary('xlsx'));
+        $sheet = $this->writer->addSheet('S');
+        try {
+            $sheet->addRow(['x'], new Style(fill: "\xff"), at: 3);
+            self::fail('no exception');
+        } catch (InvalidValue $e) {
+            self::assertSame("Style::\$fill is not UTF-8 (sheet 'S', row 3)", $e->getMessage());
+            self::assertSame(['S', 3, null], [$e->getSheet(), $e->getRow(), $e->getColumn()]);
+        }
+    }
+
+    /** @return iterable<string, array{string, string, class-string<\Throwable>}> */
+    public static function sheetNamesThatAreRejected(): iterable
+    {
+        yield 'empty' => ['xlsx', '', InvalidValue::class];
+        yield 'empty in ods' => ['ods', '', InvalidValue::class];
+        yield 'a character Excel refuses' => ['xls', '2026/01', InvalidValue::class];
+        yield 'an apostrophe at the start' => ['xlsx', "'Dati", InvalidValue::class];
+        yield 'already used' => ['ods', 'FIRST', InvalidValue::class];
+        yield 'too long' => ['xlsx', str_repeat('x', 32), LimitExceeded::class];
+    }
+
+    /** @param class-string<\Throwable> $class */
+    #[DataProvider('sheetNamesThatAreRejected')]
+    public function testOnlyTheLengthOfASheetNameIsALimit(string $extension, string $name, string $class): void
+    {
+        // Spec §9.2, §9.3 (#834, user decision).
+        $this->writer = Writer::create(self::temporary($extension));
+        $this->writer->addSheet('First');
+
+        $this->expectException($class);
+        $this->writer->addSheet($name);
     }
 
     /** @return iterable<string, array{mixed, string}> */
@@ -460,7 +507,7 @@ final class WriterTest extends TestCase
             $sheet->addRow([$value]);
             self::fail('no exception');
         } catch (InvalidValue $e) {
-            self::assertSame($message, $e->getMessage());
+            self::assertSame("{$message} (sheet 'S', cell A1)", $e->getMessage());
         }
         $sheet->addRow(['next']);
         $writer->close();
@@ -471,7 +518,7 @@ final class WriterTest extends TestCase
     /** @return iterable<string, array{int|float, string}> */
     public static function numbersWithoutANumber(): iterable
     {
-        yield '2^53 + 1' => [2 ** 53 + 1, 'the int 9007199254740993 is beyond ±2^53'];
+        yield '2^53 + 1' => [2 ** 53 + 1, "the int 9007199254740993 is beyond ±2^53 (sheet 'S', cell A1)"];
         yield '-2^53 - 1' => [-(2 ** 53) - 1, 'the int -9007199254740993 is beyond ±2^53'];
         yield 'NAN' => [NAN, 'NaN'];
         yield 'INF' => [INF, 'inf'];
@@ -752,7 +799,7 @@ final class WriterTest extends TestCase
             $sheet->addRow([new Cell(1, style: $style)]);
             self::fail('no exception');
         } catch (InvalidValue $e) {
-            self::assertSame($message, $e->getMessage());
+            self::assertSame("{$message} (sheet 'S', cell A1)", $e->getMessage());
         }
         $sheet->addRow(['next']);
         $writer->close();

@@ -26,7 +26,7 @@ use std::marker::PhantomData;
 use crate::coerce::Coerced;
 use crate::dates::Date;
 use crate::enums::{ArrayKind, DateOrder};
-use crate::exception::{self, type_error, value_error};
+use crate::exception::{self, Refused, type_error, value_error};
 use crate::style::Style;
 use crate::{sheet, writer};
 
@@ -216,7 +216,7 @@ impl ErrorValue {
     /// # Errors
     ///
     /// `InvalidValue` for a code that is not UTF-8 (§7.1).
-    pub fn write(&self) -> PhpResult<cellstream::ErrorValue> {
+    pub fn write(&self) -> Result<cellstream::ErrorValue, Refused> {
         utf8(&self.code.0, "ErrorValue::$code").map(cellstream::ErrorValue::from_code)
     }
 }
@@ -227,9 +227,8 @@ impl ErrorValue {
 /// # Errors
 ///
 /// `InvalidValue` when `bytes` is not UTF-8.
-pub fn utf8<'a>(bytes: &'a [u8], what: &str) -> PhpResult<&'a str> {
-    std::str::from_utf8(bytes)
-        .map_err(|_| exception::invalid_value(&format!("{what} is not UTF-8")))
+pub fn utf8<'a>(bytes: &'a [u8], what: &str) -> Result<&'a str, Refused> {
+    std::str::from_utf8(bytes).map_err(|_| exception::invalid_value(format!("{what} is not UTF-8")))
 }
 
 /// The object of `value` if it is a `class`, a class or interface of PHP.
@@ -572,7 +571,7 @@ impl DocumentProperties {
     /// ±2^53 (§7.1); `\TypeError` for a custom property of another type;
     /// when `getTimestamp()` fails.
     pub fn write(&self) -> PhpResult<cellstream::DocumentProperties> {
-        let text = |bytes: &Option<Bytes>, property: &str| -> PhpResult<Option<String>> {
+        let text = |bytes: &Option<Bytes>, property: &str| -> Result<Option<String>, Refused> {
             bytes
                 .as_ref()
                 .map(|bytes| utf8(&bytes.0, property).map(str::to_owned))
@@ -614,7 +613,9 @@ impl DocumentProperties {
 fn custom_value(name: &str, value: &Zval) -> PhpResult<PropertyValue> {
     if let Some(text) = value.zend_str() {
         let what = format!("DocumentProperties::$custom[{name:?}]");
-        return utf8(text.as_bytes(), &what).map(|text| PropertyValue::String(text.to_owned()));
+        return Ok(PropertyValue::String(
+            utf8(text.as_bytes(), &what)?.to_owned(),
+        ));
     }
     if let Some(date) = Date::from_zval(value) {
         return date.timestamp().map(PropertyValue::Timestamp);
