@@ -6,8 +6,8 @@ use std::collections::BTreeMap;
 
 use cellstream::{
     ArrayKind, Border, BorderStyle, Borders, CellRange, Color, Date, DateTime, Diagonal,
-    DiagonalDirection, DocumentProperties, Duration, ErrorValue, Font, Format, HAlign, Style,
-    Timestamp, Underline, VAlign,
+    DiagonalDirection, DocumentProperties, Duration, ErrorValue, Font, Format, HAlign,
+    PropertyValue, Style, Timestamp, Underline, VAlign,
 };
 use proptest::prelude::*;
 
@@ -434,6 +434,7 @@ fn properties() -> impl Strategy<Value = DocumentProperties> {
         text(),
         time(),
         time(),
+        prop::collection::vec((property_text(), property_value()), 0..5),
     )
         .prop_map(
             |(
@@ -445,6 +446,7 @@ fn properties() -> impl Strategy<Value = DocumentProperties> {
                 last_modified_by,
                 created,
                 modified,
+                custom,
             )| {
                 let mut properties = DocumentProperties::default();
                 properties.title = title;
@@ -455,9 +457,30 @@ fn properties() -> impl Strategy<Value = DocumentProperties> {
                 properties.last_modified_by = last_modified_by;
                 properties.created = created;
                 properties.modified = modified;
+                // §5.6: the number in front makes each name different from
+                // the others, and never empty.
+                properties.custom = custom
+                    .into_iter()
+                    .enumerate()
+                    .map(|(at, (name, value))| (format!("{at}{name}"), value))
+                    .collect();
                 properties
             },
         )
+}
+
+/// The value of a custom property that the writers accept (§5.6).
+fn property_value() -> impl Strategy<Value = PropertyValue> {
+    let time = -11_644_473_600_i64..=253_402_300_799;
+    prop_oneof![
+        property_text().prop_map(PropertyValue::String),
+        any::<f64>()
+            .prop_filter("finite", |number| number.is_finite())
+            .prop_map(PropertyValue::Number),
+        any::<i32>().prop_map(|number| PropertyValue::Number(number.into())),
+        any::<bool>().prop_map(PropertyValue::Bool),
+        time.prop_map(|at| PropertyValue::Timestamp(Timestamp::from_unix_seconds(at))),
+    ]
 }
 
 /// Text of a Document Property: characters XML represents, with the ones

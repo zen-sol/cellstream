@@ -10,6 +10,8 @@ property description None
 property last_modified_by Some("Trivedi Ketineni")
 property created Some(Timestamp { seconds: 1211317631 })
 property modified Some(Timestamp { seconds: 1275675725 })
+property custom "lqminfo" Number(3.0)
+property custom "lqmsess" String("AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA")
 sheet 0 Sheet1 Visible
 default width 0 76
 width 0 0..=1 96

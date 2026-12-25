@@ -10,6 +10,12 @@ property description None
 property last_modified_by Some("Tomáš Procházka")
 property created Some(Timestamp { seconds: 994769480 })
 property modified Some(Timestamp { seconds: 1256029692 })
+property custom "_AdHocReviewCycleID" Number(504252448.0)
+property custom "_EmailSubject" String("katalogy CF SK")
+property custom "_AuthorEmail" String("martina.benesova@actum.cz")
+property custom "_AuthorEmailDisplayName" String("Martina Benešová | Actum")
+property custom "_PreviousAdHocReviewCycleID" Number(-459235109.0)
+property custom "_ReviewingToolsShownOnce" String("")
 sheet 0 vyrobky_20040908 Visible
 width 0 0 107
 width 0 1 52

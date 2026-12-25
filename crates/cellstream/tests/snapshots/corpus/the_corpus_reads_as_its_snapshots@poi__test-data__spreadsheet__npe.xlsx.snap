@@ -10,6 +10,7 @@ property description Some("")
 property last_modified_by Some("")
 property created Some(Timestamp { seconds: 913317877 })
 property modified Some(Timestamp { seconds: 1771179654 })
+property custom "ContentTypeId" String("0x010100E698D0E343FE984EA83046CC49C980A1")
 sheet 0 Sheet2 Visible
 default width 0 75
 sheet 1 Sheet1 Visible

@@ -19,7 +19,7 @@ cellstream reads and writes **xlsx, xls, ods and csv** one row at a time. It is 
 - **Fast**: 4 to 5 times faster than OpenSpout on xlsx, 17 to 28 times faster than PhpSpreadsheet on xls.
 - **Small**: a million rows of xlsx in about 7 MB.
 - **Four formats, one API**: xls too, in both directions, for the systems that still ask for it.
-- **More than values**: formulas with their results, styles, number formats, dates, merged cells, column widths and document properties.
+- **More than values**: formulas with their results, styles, number formats, dates, merged cells, column widths and document properties, custom ones too.
 - **Safe with files you do not trust**: a broken file gives an exception that says where, never a crash; in xlsx, xls and ods a string stays text, even one that starts with `=`.
 - **Checked against the real thing**: the rules are tried in Excel and LibreOffice, and about 1,900 files of other projects are read again at each change.
 

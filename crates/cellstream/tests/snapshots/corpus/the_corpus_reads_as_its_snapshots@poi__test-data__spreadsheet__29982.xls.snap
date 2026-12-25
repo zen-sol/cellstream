@@ -10,6 +10,23 @@ property description None
 property last_modified_by Some("tech-corp")
 property created Some(Timestamp { seconds: 991417339 })
 property modified Some(Timestamp { seconds: 1127952857 })
+property custom "_AdHocReviewCycleID" Number(-1986900361.0)
+property custom "_EmailSubject" String("Diretrizes")
+property custom "_AuthorEmail" String("gilsinei.hansen@datasul.com.br")
+property custom "_AuthorEmailDisplayName" String("Gilsinei Hansen")
+property custom "Webdesk.Active" Bool(true)
+property custom "Webdesk.ApprovedOn" String("28/09/2005")
+property custom "Webdesk.Author" String("tech20 - Vladimir Michels")
+property custom "Webdesk.CreationDate" Timestamp(Timestamp { seconds: 1127876400 })
+property custom "Webdesk.DestinationArea" String("Não Definida")
+property custom "Webdesk.Document" Number(53722.0)
+property custom "Webdesk.ExpiresOn" Timestamp(Timestamp { seconds: 1159412400 })
+property custom "Webdesk.FirstVersionDate" Timestamp(Timestamp { seconds: 1101956400 })
+property custom "Webdesk.LastUpdateDate" Timestamp(Timestamp { seconds: 1127876400 })
+property custom "Webdesk.Publisher" String("tech14029 - Carlos Valle")
+property custom "Webdesk.Version" String("15.000")
+property custom "_PreviousAdHocReviewCycleID" Number(-593497530.0)
+property custom "_ReviewingToolsShownOnce" String("")
 sheet 0 Plan1 Visible
 width 0 0 72
 width 0 1 46

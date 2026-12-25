@@ -10,6 +10,9 @@ property description None
 property last_modified_by Some("FFCZ")
 property created Some(Timestamp { seconds: 1546579740 })
 property modified Some(Timestamp { seconds: 1686730696 })
+property custom "KSOProductBuildVer" String("2052-11.1.0.14309")
+property custom "KSOReadingLayout" Bool(false)
+property custom "ICV" String("80542F43B8D746129CE919B52E3A04C4_13")
 sheet 0 1月 Visible
 default width 0 63
 width 0 0 63

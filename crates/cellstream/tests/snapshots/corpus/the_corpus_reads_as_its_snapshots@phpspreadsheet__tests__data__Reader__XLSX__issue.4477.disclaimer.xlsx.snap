@@ -10,6 +10,13 @@ property description Some("")
 property last_modified_by Some("Owen Leibman")
 property created Some(Timestamp { seconds: 1485959966 })
 property modified Some(Timestamp { seconds: 1747867061 })
+property custom "ContentTypeId" String("0x010100578AA4915B043046814E12391317C08D")
+property custom "HyperlinksChanged" Bool(false)
+property custom "LinksUpToDate" Bool(false)
+property custom "MediaServiceImageTags" String("")
+property custom "ScaleCrop" Bool(false)
+property custom "ShareDoc" Bool(false)
+property custom "TaxKeyword" String("")
 sheet 0 Disclaimer Visible
 default width 0 88
 width 0 0 36

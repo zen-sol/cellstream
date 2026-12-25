@@ -40,6 +40,7 @@ Ogni cartella di lavoro si costruisce in xlsx e poi si salva negli altri formati
 | `column-widths-arial10` | xls, xlsx | Stesse larghezze con Arial 10 (il nostro per xls) | Padding di `coldx` |
 | `column-widths-aptosnarrow11` | xlsx | Stesse larghezze con Aptos Narrow 11, il default di Microsoft 365 | MDW di Aptos |
 | `properties` | xlsx, xls, ods | Titolo, oggetto, parole chiave, descrizione con è, €, 日本語, emoji e a capo; le date le imposta Excel. Autore e autore dell'ultima modifica restano vuoti: lo script attiva "rimuovi informazioni personali" per non pubblicare il nome dell'account Office | Document Properties, CodePage che usa Excel in xls |
+| `custom-properties` | xlsx, xls, ods | Una proprietà personalizzata per tipo di Excel: testo, intero, decimale, sì/no, data, testo vuoto e di 300 caratteri. Nel log `generation-log-custom-properties.json` anche ciò che Excel legge delle forme di `scripts/custom_property_probes.py`, un file ciascuna, e dei file di cellstream (esempio `custom_properties`) | Proprietà personalizzate ([#47](https://github.com/zen-sol/cellstream/issues/47), vedi sotto) |
 | `sheets` | xlsx, xls | Sheet con spazi e non ASCII nel nome, vuoto, nascosto, molto nascosto; Cell agli angoli (`XFD1048576` in xlsx, `IV65536` in xls) | Elenco e selezione degli Sheet, limiti |
 | `protection-encrypted` | xlsx, xls | Password di apertura `cellstream` | La v1 li riconosce e li rifiuta con un errore chiaro |
 | `protection-sheet` | xlsx, xls | Sheet protetto (password `cellstream`), file non cifrato | Si legge normalmente |
@@ -585,6 +586,17 @@ Generate il 2026-12-25 con `make-fixtures.ps1 -Only normal-font` ([#827](https:/
 - **Cifre** larghe 7 px con Calibri 11, Aptos Narrow 11 e Arial 10, 8 px con Calibri 12, Aptos Narrow 12, Arial 11 e Verdana 10, 14 px con Calibri 20. Con 8 px il padding resta 5: 10 caratteri sono 85 px (`width` 10,625), 255 sono 2045 px, il default è 72 px (8,38).
 - **Quale font conta**: in xlsx `fonts[0]`, in xls il primo record Font, anche se lo stile Normal, `cellXfs[0]`, l'XF 0 o l'XF 15 ne nominano un altro; in ods lo stile "Default", poi `style:default-style`. Il nome vale in ogni combinazione di maiuscole. Senza `sz` Excel prende una dimensione sua.
 - **Righe vuote**: con `<sheetFormatPr defaultRowHeight="15"/>` Excel prende l'altezza dal font (12,75 punti con Verdana 10); senza l'elemento restano a 15.
+
+### Proprietà personalizzate (`custom-properties`, Excel 16.0.20625)
+
+Generate il 2026-12-24 con `make-fixtures.ps1 -Only custom-properties` ([#827](https://github.com/zen-sol/cellstream/issues/827) 11.4a). Il test è `tests/custom_properties.rs`.
+
+- **Tipi** in xlsx: Excel legge solo `lpwstr`, `lpstr`, `i4`, `r8`, `bool` e `filetime`; una proprietà di un altro tipo (`i8`, `int`, `decimal`, `date`, `bstr`, `empty`, un vettore) non c'è, senza riparazione. In ods `float`, `boolean`, `date`, `string` e nessun tipo; `time` e `percentage` non ci sono.
+- **Valori illeggibili**: in xlsx Excel non apre il file (`i4` con `abc`, vuoto o oltre 32 bit, `bool` con `TRUE`, una data che non lo è o prima del 1601); in ods la proprietà non c'è. `NaN` e `INF` si leggono come tali. Una data senza fuso è in UTC, una senza ora è a mezzanotte UTC.
+- **Nomi**: due uguali senza badare alle maiuscole, uno vuoto, un `pid` ripetuto, assente o minore di 2: Excel non apre l'xlsx. In ods resta il primo dei due uguali, e quella senza nome non c'è. Un nome oltre 255 caratteri si tronca a 255; un testo di 40.000 passa.
+- **`_xHHHH_`** nei testi, non nei nomi, è il carattere: in xlsx, ma anche in ods, dove Excel scrive un ritorno a capo come `_x000d_` e LibreOffice mostra l'escape com'è.
+- **`vt:i4`**: salvando in ods Excel la perde, una `vt:r8` no.
+- **I file di cellstream** si aprono nei tre formati, coi valori scritti; in ods il testo `a_x0041_b` si legge `aAb`. LibreOffice li legge tutti giusti, tranne la data in xls, che sposta del fuso.
 
 ## Checklist di apertura dell'output di cellstream
 

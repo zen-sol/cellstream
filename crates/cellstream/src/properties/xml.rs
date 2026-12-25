@@ -3,14 +3,16 @@
 //! hold the same properties, each in an element of text, with another root,
 //! other names and another order.
 
+use std::borrow::Cow;
 use std::fmt::Write as _;
 use std::io::{BufRead, BufReader, Read, Seek};
 
-use super::{DocumentProperties, Field, FieldSlot, FieldValue};
+use super::{CustomProperties, DocumentProperties, Field, FieldSlot, FieldValue, PropertyValue};
 use crate::iso8601;
 use crate::memory::{Charge, MemoryBudget};
-use crate::xml::{check_xml_text, push_text};
-use crate::xml_reader::{Element, XmlEvent, XmlReader};
+use crate::number_text::number_text;
+use crate::xml::{check_xml_text, push_attribute, push_text};
+use crate::xml_reader::{Element, XmlEvent, XmlReader, odf_boolean};
 use crate::zip_source::ZipSource;
 use crate::{Error, Location, Result};
 
@@ -33,6 +35,10 @@ pub(crate) struct Layout {
     pub(crate) properties: &'static [(Field, &'static str)],
     /// The attributes of the element of a date, each with its leading space.
     pub(crate) date_attributes: &'static str,
+    /// The element of a custom property, its name in the attribute `name`
+    /// and its type in `value-type` of the same namespace (ODF 1.4 Part 3
+    /// §4.3.3), after the others; none where they are in another part.
+    pub(crate) custom: Option<&'static str>,
     /// How the keywords are read.
     pub(crate) keywords: Keywords,
     /// The [`ErrorKind::Corrupt`](crate::ErrorKind::Corrupt) error of the
@@ -64,7 +70,7 @@ impl Layout {
                 check_xml_text(&format!("document property {name}"), value)?;
             }
         }
-        Ok(())
+        properties.check_custom_xml()
     }
 
     /// The part for `properties`, which are not empty, after `declaration`
@@ -100,6 +106,27 @@ impl Layout {
                 FieldValue::Text(None) | FieldValue::Date(None) => {}
             }
         }
+        if let Some(element) = self.custom {
+            let prefix = prefix(element);
+            for (name, value) in &properties.custom {
+                let _ = write!(xml, "<{element} {prefix}:name=\"");
+                push_attribute(&mut xml, name);
+                xml.push('"');
+                // The type of a text is the default, as Excel leaves it.
+                let (kind, text) = match value {
+                    PropertyValue::String(text) => (None, Cow::Borrowed(text.as_str())),
+                    PropertyValue::Number(value) => (Some("float"), number_text(*value).into()),
+                    PropertyValue::Bool(value) => (Some("boolean"), value.to_string().into()),
+                    PropertyValue::Timestamp(value) => (Some("date"), value.w3cdtf().into()),
+                };
+                if let Some(kind) = kind {
+                    let _ = write!(xml, " {prefix}:value-type=\"{kind}\"");
+                }
+                xml.push('>');
+                push_text(&mut xml, &text);
+                let _ = write!(xml, "</{element}>");
+            }
+        }
         for element in self.path.iter().rev() {
             let _ = write!(xml, "</{element}>");
         }
@@ -132,16 +159,42 @@ impl Layout {
         let read = texts.parse(self, &mut xml, part, budget);
         xml.release(budget);
         texts.charge.clear(budget);
+        texts.custom.charge.clear(budget);
         read?;
         Ok(texts.properties())
     }
 
     /// `true` if `element` is the element named `name` in this layout.
     fn is(&self, element: &Element<'_>, name: &str) -> bool {
-        let (prefix, local) = name.split_once(':').unwrap_or(("", name));
+        let (_, local) = name.split_once(':').unwrap_or(("", name));
+        self.namespace(name)
+            .is_some_and(|namespace| element.is(namespace, local))
+    }
+
+    /// The namespace of the element named `name` in this layout.
+    fn namespace(&self, name: &str) -> Option<&'static str> {
         self.namespaces
             .iter()
-            .any(|&(known, namespace)| known == prefix && element.is(namespace, local))
+            .find(|&&(known, _)| known == prefix(name))
+            .map(|&(_, namespace)| namespace)
+    }
+}
+
+/// The prefix of the element `name`, empty without one.
+fn prefix(name: &str) -> &str {
+    name.split_once(':').map_or("", |(prefix, _)| prefix)
+}
+
+/// The value of a custom property whose `meta:value-type` is `kind`, with
+/// the types Excel reads (spec §5.6); none for another or for a text that is
+/// not of its type.
+fn custom_value(kind: Option<&str>, text: &str) -> Option<PropertyValue> {
+    match kind {
+        None | Some("string") => Some(PropertyValue::String(text.to_owned())),
+        Some("float") => PropertyValue::number(text),
+        Some("boolean") => odf_boolean(text).map(PropertyValue::Bool),
+        Some("date") => iso8601::instant(text).map(PropertyValue::Timestamp),
+        Some(_) => None,
     }
 }
 
@@ -154,6 +207,9 @@ struct Texts {
     keywords: Option<String>,
     /// The keyword being read, for [`Keywords::Joined`].
     keyword: String,
+    /// The name, the type and the text of the custom property being read.
+    open_custom: (String, Option<String>, String),
+    custom: CustomProperties,
     charge: Charge,
 }
 
@@ -164,6 +220,8 @@ enum Open {
     Field(Field),
     /// A keyword of [`Keywords::Joined`].
     Keyword,
+    /// A custom property.
+    Custom,
 }
 
 impl Texts {
@@ -196,7 +254,7 @@ impl Texts {
                             ));
                         }
                     } else if depth == properties && inside == layout.path.len() {
-                        open = self.open(layout, &element);
+                        open = self.open(layout, &element, budget)?;
                     }
                 }
                 // Spec §5.6: the text of the children of a property joins
@@ -207,6 +265,7 @@ impl Texts {
                             self.fields.get_mut(field as usize).and_then(Option::as_mut)
                         }
                         Some(Open::Keyword) => Some(&mut self.keyword),
+                        Some(Open::Custom) => Some(&mut self.open_custom.2),
                         None => None,
                     };
                     if let Some(text) = text {
@@ -218,10 +277,17 @@ impl Texts {
                     }
                 }
                 XmlEvent::End => {
-                    if depth == properties
-                        && let Some(Open::Keyword) = open.take()
-                    {
-                        self.add_keyword(budget, part)?;
+                    if depth == properties {
+                        match open.take() {
+                            Some(Open::Keyword) => self.add_keyword(budget, part)?,
+                            Some(Open::Custom) => {
+                                let (name, kind, text) = std::mem::take(&mut self.open_custom);
+                                self.custom
+                                    .add(name, custom_value(kind.as_deref(), &text), budget)
+                                    .map_err(|error| error.with_location(at()))?;
+                            }
+                            Some(Open::Field(_)) | None => {}
+                        }
                     }
                     if inside == depth {
                         inside = inside.saturating_sub(1);
@@ -235,22 +301,48 @@ impl Texts {
     }
 
     /// The property `element` opens, if any.
-    fn open(&mut self, layout: &Layout, element: &Element<'_>) -> Option<Open> {
-        let &(field, _) = layout
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Corrupt`](crate::ErrorKind::Corrupt) for attributes that
+    /// are not well formed;
+    /// [`ErrorKind::MemoryBudgetExceeded`](crate::ErrorKind::MemoryBudgetExceeded)
+    /// if they do not fit.
+    fn open(
+        &mut self,
+        layout: &Layout,
+        element: &Element<'_>,
+        budget: &mut MemoryBudget,
+    ) -> Result<Option<Open>> {
+        if let Some(custom) = layout.custom
+            && layout.is(element, custom)
+        {
+            let namespace = layout.namespace(custom);
+            let name = element.attribute(namespace, "name")?.unwrap_or_default();
+            let kind = element.attribute(namespace, "value-type")?;
+            self.charge.add(budget, name.len())?;
+            self.open_custom = (name.into_owned(), kind.map(Cow::into_owned), String::new());
+            return Ok(Some(Open::Custom));
+        }
+        let Some(&(field, _)) = layout
             .properties
             .iter()
-            .find(|&&(_, name)| layout.is(element, name))?;
+            .find(|&&(_, name)| layout.is(element, name))
+        else {
+            return Ok(None);
+        };
         if field == Field::Keywords && layout.keywords == Keywords::Joined {
             self.keyword.clear();
-            return Some(Open::Keyword);
+            return Ok(Some(Open::Keyword));
         }
-        let text = self.fields.get_mut(field as usize)?;
         // Spec §5.6, §9.1: of a repeated property the first counts.
-        if text.is_some() {
-            return None;
-        }
-        *text = Some(String::new());
-        Some(Open::Field(field))
+        Ok(match self.fields.get_mut(field as usize) {
+            Some(text @ None) => {
+                *text = Some(String::new());
+                Some(Open::Field(field))
+            }
+            _ => None,
+        })
     }
 
     /// Joins the keyword read to the others with ", ", trimmed; an empty
@@ -283,6 +375,7 @@ impl Texts {
         if self.keywords.is_some() {
             properties.keywords = self.keywords;
         }
+        properties.custom = self.custom.values;
         properties
     }
 }
@@ -303,6 +396,7 @@ mod tests {
             (Field::Keywords, "p:keywords"),
         ],
         date_attributes: " p:type=\"date\"",
+        custom: None,
         keywords: Keywords::First,
         corrupt: |_, why| Error::new(ErrorKind::Corrupt, why),
     };

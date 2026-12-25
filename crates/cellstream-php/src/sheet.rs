@@ -347,7 +347,7 @@ fn values(row: &RowRef<'_>) -> PhpResult<(Vec<Zval>, Styles)> {
 const MAX_SAFE: f64 = cellstream::csv::MAX_EXACT_INTEGER as f64;
 
 /// A Value as PHP value (§7.1).
-fn value(value: &Value<'_>) -> PhpResult<Zval> {
+pub(crate) fn value(value: &Value<'_>) -> PhpResult<Zval> {
     Ok(match *value {
         Value::Empty => Zval::null(),
         Value::String(text) => text.into_zval(false)?,

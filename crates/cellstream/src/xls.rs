@@ -691,18 +691,24 @@ impl<W: Write> Writer<W> {
             }
             Ok(())
         });
-        let summary = summary_information::encode(&self.properties)?;
-        let mut streams = vec![workbook];
-        if let Some(bytes) = &summary {
-            let len = bytes.len() as u64;
-            streams.push(Stream::new(
+        let properties = [
+            (
                 summary_information::STREAM_NAME,
-                len,
-                move |out| {
+                summary_information::encode(&self.properties)?,
+            ),
+            (
+                summary_information::DOCUMENT_STREAM_NAME,
+                summary_information::encode_custom(&self.properties.custom)?,
+            ),
+        ];
+        let mut streams = vec![workbook];
+        for (name, bytes) in &properties {
+            if let Some(bytes) = bytes {
+                streams.push(Stream::new(name, bytes.len() as u64, move |out| {
                     out.write_all(bytes)
                         .map_err(|e| Error::io("cannot write the output", e))
-                },
-            ));
+                }));
+            }
         }
         let mut out = BufWriter::new(self.sink);
         write_container(&mut out, streams)?;

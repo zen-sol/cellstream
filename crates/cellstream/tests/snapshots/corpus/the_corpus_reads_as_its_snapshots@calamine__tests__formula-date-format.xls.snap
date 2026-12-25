@@ -10,6 +10,7 @@ property description None
 property last_modified_by None
 property created Some(Timestamp { seconds: 1426646103 })
 property modified Some(Timestamp { seconds: 1774620080 })
+property custom "AppVersion" String("15.0000")
 sheet 0 Sheet1 Visible
 width 0 0 88
 width 0 1..=255 85

@@ -21,6 +21,7 @@ use crate::cfb::{CompoundFile, StreamReader};
 use crate::columns::DigitWidth;
 use crate::error::Poison;
 use crate::memory::{Charge, MemoryBudget};
+use crate::properties::none_if_broken;
 use crate::reader::{self, SheetInfo, SheetKind, SheetSelector, SheetVisibility, find_sheet};
 use crate::row::{RowBuffer, RowRef};
 use crate::serial::{DateKind, DateSystem};
@@ -365,13 +366,14 @@ impl<R: Read + Seek> Reader<R> {
     }
 
     /// The Document Properties of the Workbook (spec §5.6), read the first
-    /// time from the `SummaryInformation` stream: all `None` without it,
-    /// and `None` for a field that cannot be read.
+    /// time from the `SummaryInformation` stream, all `None` without it, and
+    /// the custom ones from the `DocumentSummaryInformation`, none if it is
+    /// broken: `None` for a field that cannot be read.
     ///
     /// # Errors
     ///
-    /// - [`ErrorKind::Corrupt`] for a stream whose structure cannot be
-    ///   read, which does not poison the Reader;
+    /// - [`ErrorKind::Corrupt`] for a `SummaryInformation` whose structure
+    ///   cannot be read, which does not poison the Reader;
     /// - [`ErrorKind::Usage`] if an earlier error poisoned the Reader;
     /// - [`ErrorKind::MemoryBudgetExceeded`] if the stream does not fit;
     /// - [`ErrorKind::Io`] if reading the source fails.
@@ -451,21 +453,47 @@ impl<R: Read + Seek> Reader<R> {
     }
 }
 
-/// The Document Properties of the `SummaryInformation` stream of
-/// `compound_file`, all `None` without it (spec §5.6). The stream counts in
-/// the Memory Budget while it is read.
+/// The Document Properties of the `SummaryInformation` and
+/// `DocumentSummaryInformation` streams of `compound_file`, all `None`
+/// without them (spec §5.6). Each stream counts in the Memory Budget while
+/// it is read.
 ///
 /// # Errors
 ///
-/// [`ErrorKind::Corrupt`] for a stream whose structure cannot be read;
-/// [`ErrorKind::MemoryBudgetExceeded`] if it does not fit;
+/// [`ErrorKind::Corrupt`] for a `SummaryInformation` whose structure cannot
+/// be read: a broken `DocumentSummaryInformation` gives no custom property;
+/// [`ErrorKind::MemoryBudgetExceeded`] if a stream does not fit;
 /// [`ErrorKind::Io`] if reading fails.
 fn read_properties<R: Read + Seek>(
     compound_file: &mut CompoundFile<R>,
     budget: &mut MemoryBudget,
 ) -> Result<DocumentProperties> {
-    let Some(entry) = compound_file.find_stream(summary_information::STREAM_NAME, budget)? else {
-        return Ok(DocumentProperties::default());
+    let mut properties = read_stream(
+        compound_file,
+        summary_information::STREAM_NAME,
+        budget,
+        |bytes, _| summary_information::decode(bytes),
+    )?;
+    let custom = read_stream(
+        compound_file,
+        summary_information::DOCUMENT_STREAM_NAME,
+        budget,
+        summary_information::decode_custom,
+    );
+    properties.custom = none_if_broken(custom)?;
+    Ok(properties)
+}
+
+/// What `decode` makes of the stream `name`, the default without it. The
+/// stream counts in `budget` until then.
+fn read_stream<R: Read + Seek, T: Default>(
+    compound_file: &mut CompoundFile<R>,
+    name: &str,
+    budget: &mut MemoryBudget,
+    decode: impl FnOnce(&[u8], &mut MemoryBudget) -> Result<T>,
+) -> Result<T> {
+    let Some(entry) = compound_file.find_stream(name, budget)? else {
+        return Ok(T::default());
     };
     let len = usize::try_from(entry.size).unwrap_or(usize::MAX);
     budget.reserve(len)?;
@@ -475,9 +503,9 @@ fn read_properties<R: Read + Seek>(
         .read_to_end(&mut bytes)
         .map_err(|error| {
             Error::carried_by(&error)
-                .unwrap_or_else(|| Error::io("cannot read the SummaryInformation stream", error))
+                .unwrap_or_else(|| Error::io("cannot read the Document Properties", error))
         })
-        .and_then(|_| summary_information::decode(&bytes));
+        .and_then(|_| decode(&bytes, budget));
     budget.release(len);
     read
 }
@@ -3398,6 +3426,7 @@ mod tests {
             last_modified_by: Some("cellstream".into()),
             created: Some(crate::Timestamp::from_unix_seconds(1_709_296_496)),
             modified: Some(crate::Timestamp::from_unix_seconds(1_795_115_967)),
+            custom: Vec::new(),
         };
         assert_eq!(reader.properties().unwrap(), expected);
 

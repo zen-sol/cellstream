@@ -10,6 +10,13 @@ property description None
 property last_modified_by Some("Microsoft Office User")
 property created Some(Timestamp { seconds: 1499771880 })
 property modified Some(Timestamp { seconds: 1518638967 })
+property custom "AppVersion" String("16.0300")
+property custom "DocSecurity" Number(0.0)
+property custom "HyperlinksChanged" Bool(false)
+property custom "KSOProductBuildVer" String("1033-10.2.0.5890")
+property custom "LinksUpToDate" Bool(false)
+property custom "ScaleCrop" Bool(false)
+property custom "ShareDoc" Bool(false)
 sheet 0 Sheet1 Visible
 default width 0 61
 width 0 0..=255 61

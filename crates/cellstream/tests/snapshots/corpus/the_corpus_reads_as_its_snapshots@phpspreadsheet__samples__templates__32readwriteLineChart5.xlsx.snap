@@ -10,6 +10,12 @@ property description Some("")
 property last_modified_by Some("")
 property created Some(Timestamp { seconds: 1610702647 })
 property modified Some(Timestamp { seconds: 1610707133 })
+property custom "AppVersion" String("15.0300")
+property custom "DocSecurity" Number(0.0)
+property custom "HyperlinksChanged" Bool(false)
+property custom "LinksUpToDate" Bool(false)
+property custom "ScaleCrop" Bool(false)
+property custom "ShareDoc" Bool(false)
 sheet 0 Sheet1 Visible
 default width 0 60
 style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0"), indent: None }

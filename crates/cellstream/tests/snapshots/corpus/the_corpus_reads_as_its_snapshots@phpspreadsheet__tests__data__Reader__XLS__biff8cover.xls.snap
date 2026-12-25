@@ -10,6 +10,10 @@ property description None
 property last_modified_by Some("Owen Leibman")
 property created Some(Timestamp { seconds: 1733770783 })
 property modified Some(Timestamp { seconds: 1733789514 })
+property custom "ContentTypeId" String("0x0101000956E8DFA156EA41846663715B0C8BD5")
+property custom "_ip_UnifiedCompliancePolicyUIAction" String("")
+property custom "_activity" String("")
+property custom "_ip_UnifiedCompliancePolicyProperties" String("")
 sheet 0 Sheet1 Visible
 style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 Number(15.0) Some("=SUM({1;2;3;4;5})") s0

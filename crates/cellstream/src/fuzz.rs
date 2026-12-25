@@ -12,9 +12,13 @@ use crate::xls::container::STREAM_NAMES;
 use crate::{Error, Format, ReadOptions, Reader, Result};
 
 /// The streams the Readers look for besides the Workbook stream of xls
-/// ([`STREAM_NAMES`]): the `SummaryInformation` and the one of an encrypted
-/// xlsx.
-const OTHER_STREAMS: [&str; 2] = ["\u{5}SummaryInformation", "EncryptionInfo"];
+/// ([`STREAM_NAMES`]): the two of the Document Properties and the one of an
+/// encrypted xlsx.
+const OTHER_STREAMS: [&str; 3] = [
+    "\u{5}SummaryInformation",
+    "\u{5}DocumentSummaryInformation",
+    "EncryptionInfo",
+];
 
 /// Opens the Compound File in `data` with a Memory Budget of `budget` bytes
 /// and reads to the end each of its streams that the Readers look for.

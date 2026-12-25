@@ -10,6 +10,16 @@ property description Some("")
 property last_modified_by Some("Tim Heger")
 property created Some(Timestamp { seconds: 1433528374 })
 property modified Some(Timestamp { seconds: 1754299236 })
+property custom "MSIP_Label_6675645a-672f-4f62-8e5e-a75aff70cfae_Enabled" String("true")
+property custom "MSIP_Label_6675645a-672f-4f62-8e5e-a75aff70cfae_SetDate" String("2025-08-01T08:20:10Z")
+property custom "MSIP_Label_6675645a-672f-4f62-8e5e-a75aff70cfae_Method" String("Standard")
+property custom "MSIP_Label_6675645a-672f-4f62-8e5e-a75aff70cfae_Name" String("Allgemein")
+property custom "MSIP_Label_6675645a-672f-4f62-8e5e-a75aff70cfae_SiteId" String("189f6727-5dcc-4e3c-9514-0aea5479b13a")
+property custom "MSIP_Label_6675645a-672f-4f62-8e5e-a75aff70cfae_ActionId" String("122f08af-bf51-42c6-9c30-e43974c47e9e")
+property custom "MSIP_Label_6675645a-672f-4f62-8e5e-a75aff70cfae_ContentBits" String("0")
+property custom "MSIP_Label_6675645a-672f-4f62-8e5e-a75aff70cfae_Tag" String("10, 3, 0, 1")
+property custom "ContentTypeId" String("0x01010039218ADE394BCC48AAFC3FD11F17C7B0")
+property custom "MediaServiceImageTags" String("")
 sheet 0 Tabelle1 Visible
 style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("Konto") None s0

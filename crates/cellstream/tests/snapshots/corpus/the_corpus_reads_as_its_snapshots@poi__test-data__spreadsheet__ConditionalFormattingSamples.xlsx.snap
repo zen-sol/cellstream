@@ -10,6 +10,16 @@ property description None
 property last_modified_by Some("")
 property created Some(Timestamp { seconds: 1158364800 })
 property modified Some(Timestamp { seconds: 1486759410 })
+property custom "ContentTypeId" String("0x0101006EDDDB5EE6D98C44930B742096920B30020100945995BAC74E6347BD6C979F46C6273B")
+property custom "APTrustLevel" Number(0.0)
+property custom "InternalTags" String("")
+property custom "LocalizationTags" String("")
+property custom "FeatureTags" String("")
+property custom "CategoryTags" String("")
+property custom "CampaignTags" String("")
+property custom "ScenarioTags" String("")
+property custom "HiddenCategoryTags" String("")
+property custom "LocMarketGroupTiers" String(",t:Tier 1,")
 sheet 0 Home Visible
 width 0 0 75
 width 0 1 135

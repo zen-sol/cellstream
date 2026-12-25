@@ -36,6 +36,8 @@ pub(super) const LAYOUT: Layout = Layout {
         (Field::Modified, "dc:date"),
     ],
     date_attributes: "",
+    // §4.3.3.
+    custom: Some("meta:user-defined"),
     // §4.3.2.8: each meta:keyword is one keyword.
     keywords: Keywords::Joined,
     corrupt: |part, why| corrupt(Location::in_part(part), why),

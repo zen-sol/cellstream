@@ -3334,6 +3334,70 @@ function Build-DefaultWidth {
     Remove-Item $temp -Recurse -Force
 }
 
+# --- custom-properties (#827 11.4a, #47) ------------------------------------
+# A custom Document Property of each type Excel gives (msoPropertyType: number
+# 1, Boolean 2, date 3, string 4, float 5), saved in the three formats. The
+# date is an instant: Excel takes it in the local time.
+function Build-CustomProperties {
+    $wb = New-Book; $ws = $wb.Worksheets.Item(1); $ws.Name = 'custom-properties'
+    Set-Value $ws.Range('A1') ('see custom document properties')
+    $custom = $wb.CustomDocumentProperties
+    foreach ($property in @(
+        @('Text', 4, "è 日本語`nline"), @('Integer', 1, 42), @('Large', 5, 3e9), @('Yes', 2, $true),
+        @('Date', 3, [datetime]::new(2026, 12, 24, 9, 30, 0, [DateTimeKind]::Utc).ToLocalTime()),
+        @('Empty', 4, ''), @('Long', 4, ('x' * 300)))) {
+        [void][System.__ComObject].InvokeMember('Add', [Reflection.BindingFlags]::InvokeMethod, $null, $custom, @($property[0], $false, $property[1], $property[2]))
+    }
+    Save-All $wb 'custom-properties' @('xlsx', 'ods', 'xls')
+    $wb.Close($false)
+
+    # What Excel reads of the forms that it does not write, one file each
+    # (scripts/custom_property_probes.py), and of the files of cellstream (the
+    # `custom_properties` example).
+    $temp = Join-Path $env:TEMP 'cellstream-custom-properties'
+    if (Test-Path $temp) { Remove-Item $temp -Recurse -Force }
+    [void](New-Item -ItemType Directory -Path $temp)
+    $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\..\..')).Path
+    & python -I (Join-Path $repo 'scripts\custom_property_probes.py') $temp
+    if ($LASTEXITCODE -ne 0) { throw "scripts/custom_property_probes.py failed ($LASTEXITCODE)" }
+    Push-Location $repo
+    try {
+        & cargo run --quiet --example custom_properties -- $temp
+        if ($LASTEXITCODE -ne 0) { throw "cargo run --example custom_properties failed ($LASTEXITCODE)" }
+    } finally { Pop-Location }
+    $read = [ordered]@{}
+    foreach ($line in Get-Content (Join-Path $temp 'labels.txt') -Encoding UTF8) {
+        $file, $label = $line -split "`t", 2
+        $extension = [IO.Path]::GetExtension($file).Substring(1)
+        # Before and After are only the neighbours of the form.
+        $read["$extension, $label"] = @(Read-CustomProperties (Join-Path $temp $file) | Where-Object { $_ -notmatch '^(Before|After): ' }) -join '; '
+    }
+    $log['read'] = $read
+    $written = [ordered]@{}
+    foreach ($extension in 'xlsx', 'xls', 'ods') { $written[$extension] = @(Read-CustomProperties (Join-Path $temp "written.$extension")) }
+    $log['written'] = $written
+    Remove-Item $temp -Recurse -Force
+}
+
+# The custom properties that Excel reads in $path, as `name: type value`: a
+# date in UTC, a long name or text as its length.
+function Read-CustomProperties([string] $path) {
+    try { $wb = $xl.Workbooks.Open($path) } catch { return 'Excel does not open it' }
+    $get = [Reflection.BindingFlags]::GetProperty
+    $custom = $wb.CustomDocumentProperties
+    $count = [System.__ComObject].InvokeMember('Count', $get, $null, $custom, $null)
+    for ($at = 1; $at -le $count; $at++) {
+        $item = [System.__ComObject].InvokeMember('Item', $get, $null, $custom, @($at))
+        $name, $type, $value = foreach ($member in 'Name', 'Type', 'Value') { [System.__ComObject].InvokeMember($member, $get, $null, $item, $null) }
+        if ($name.Length -gt 60) { $name = "name of $($name.Length)" }
+        if ($value -is [datetime]) { $value = $value.ToUniversalTime().ToString('s') + 'Z' }
+        elseif ($value -is [string] -and $value.Length -gt 60) { $value = "text of $($value.Length)" }
+        else { $value = [Convert]::ToString($value, [Globalization.CultureInfo]::InvariantCulture) }
+        "${name}: $type $value"
+    }
+    $wb.Close($false)
+}
+
 # --- argument-counts (#827 11.1a, #113) -------------------------------------
 # Whether Excel opens a File whose Formula calls a function with a number of
 # arguments, each `D1`: every line of argument-counts.txt is `NAME TEXT COUNT
@@ -3478,6 +3542,7 @@ $builders = [ordered]@{
     'compact-records' = ${function:Build-CompactRecords}
     'indent' = ${function:Build-Indent}; 'default-width' = ${function:Build-DefaultWidth}
     'normal-font' = ${function:Build-NormalFont}
+    'custom-properties' = ${function:Build-CustomProperties}
 }
 # Not part of a full run: it needs the corpus (`cargo xtask corpus fetch`).
 if ($Only -contains 'corpus-probes') { $builders['corpus-probes'] = ${function:Build-CorpusProbes} }

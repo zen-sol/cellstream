@@ -53,10 +53,6 @@ pub(super) const MACROSHEET_REL: &str =
 /// not in any spec of `.specs/`, like [`MACROSHEET_REL`].
 pub(super) const INTL_MACROSHEET_REL: &str =
     "http://schemas.microsoft.com/office/2006/relationships/xlIntlMacrosheet";
-/// The relationship to the Core Properties part ([ECMA-376-2] §8.2,
-/// Annex E).
-pub(super) const CORE_PROPERTIES_REL: &str =
-    "http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties";
 /// The relationship to the Styles part ([ECMA-376-1] §12.3.20), Transitional.
 pub(super) const STYLES_REL: &str =
     "http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles";
@@ -181,14 +177,14 @@ pub(super) fn workbook<'a>(names: impl Iterator<Item = &'a str>, calc_features: 
     xml
 }
 
-/// A part of the Workbook besides the Sheets, related from the Workbook
-/// part.
+/// A part besides the Sheets, related from the Workbook part or from the
+/// package.
 pub(super) struct Part {
-    /// The name in the package, under `xl/`.
+    /// The name in the package, under `xl/` from the Workbook part.
     pub(super) name: &'static str,
-    /// The relationship type, Transitional.
-    relationship: &'static str,
-    /// The last segment of the content type.
+    /// The relationship type.
+    pub(super) relationship: &'static str,
+    /// The content type; from the Workbook part, its last segment.
     content_type: &'static str,
 }
 
@@ -262,33 +258,45 @@ pub(super) fn workbook_relationships(sheets: usize, parts: &[&Part]) -> String {
     xml
 }
 
-/// `_rels/.rels`: the package relationship to the Workbook part.
-/// With `core`, also the relationship to `docProps/core.xml`
-/// ([ECMA-376-2] Core Properties).
-pub(super) fn package_relationships(core: bool) -> String {
+/// `_rels/.rels`: the package relationship to the Workbook part, then one per
+/// part of `documents`.
+pub(super) fn package_relationships(documents: &[&Part]) -> String {
     let mut xml = format!(
         "{DECLARATION}<Relationships xmlns=\"{PACKAGE_RELATIONSHIPS_NS}\">\
          <Relationship Id=\"rId1\" Type=\"{OFFICE_DOCUMENT_REL}\" \
          Target=\"xl/workbook.xml\"/>"
     );
-    if core {
+    for (id, part) in (2..).zip(documents) {
         let _ = write!(
             xml,
-            "<Relationship Id=\"rId2\" Type=\"{CORE_PROPERTIES_REL}\" Target=\"{CORE_PART}\"/>"
+            "<Relationship Id=\"rId{id}\" Type=\"{}\" Target=\"{}\"/>",
+            part.relationship, part.name
         );
     }
     xml.push_str("</Relationships>");
     xml
 }
 
-/// The name of the Core File Properties part, where Excel writes it (spec
-/// §5.6).
-pub(super) const CORE_PART: &str = "docProps/core.xml";
+/// The Core File Properties part ([ECMA-376-2] §8), where Excel writes it
+/// (spec §5.6).
+pub(super) const CORE_PROPERTIES: Part = Part {
+    name: "docProps/core.xml",
+    relationship: "http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties",
+    content_type: "application/vnd.openxmlformats-package.core-properties+xml",
+};
+
+/// The Custom File Properties part ([ECMA-376-1] §15.2.12.2), Transitional,
+/// where Excel writes it (spec §5.6).
+pub(super) const CUSTOM_PROPERTIES: Part = Part {
+    name: "docProps/custom.xml",
+    relationship: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/custom-properties",
+    content_type: "application/vnd.openxmlformats-officedocument.custom-properties+xml",
+};
 
 /// `[Content_Types].xml`: the defaults for `rels` and `xml`, and an
-/// override for the Workbook part, each Worksheet part, each of `parts` and,
-/// with `core`, `docProps/core.xml`.
-pub(super) fn content_types(sheets: usize, parts: &[&Part], core: bool) -> String {
+/// override for the Workbook part, each Worksheet part, each of `parts` and
+/// each of `documents`, the parts related from the package.
+pub(super) fn content_types(sheets: usize, parts: &[&Part], documents: &[&Part]) -> String {
     const TYPE: &str = "application/vnd.openxmlformats-officedocument.spreadsheetml";
     let mut xml = format!(
         "{DECLARATION}<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">\
@@ -310,11 +318,11 @@ pub(super) fn content_types(sheets: usize, parts: &[&Part], core: bool) -> Strin
             part.name, part.content_type
         );
     }
-    if core {
+    for part in documents {
         let _ = write!(
             xml,
-            "<Override PartName=\"/{CORE_PART}\" \
-             ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\"/>"
+            "<Override PartName=\"/{}\" ContentType=\"{}\"/>",
+            part.name, part.content_type
         );
     }
     xml.push_str("</Types>");
@@ -341,7 +349,7 @@ mod tests {
     // [ECMA-376-2] §7.3.7: one override per Worksheet part (spec §9.1).
     #[test]
     fn content_types_override_every_sheet() {
-        let xml = content_types(2, &[], false);
+        let xml = content_types(2, &[], &[]);
         assert!(xml.contains("PartName=\"/xl/worksheets/sheet1.xml\""));
         assert!(xml.contains("PartName=\"/xl/worksheets/sheet2.xml\""));
         assert!(!xml.contains("sheet3"));
@@ -358,7 +366,7 @@ mod tests {
             ),
             "{rels}"
         );
-        let types = content_types(1, &[&SHARED_STRINGS], false);
+        let types = content_types(1, &[&SHARED_STRINGS], &[]);
         assert!(
             types.contains(
                 "<Override PartName=\"/xl/sharedStrings.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml\"/>"

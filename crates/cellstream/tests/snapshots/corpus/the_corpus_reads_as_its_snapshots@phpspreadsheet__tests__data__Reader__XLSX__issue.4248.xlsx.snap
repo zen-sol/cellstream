@@ -10,6 +10,8 @@ property description Some("")
 property last_modified_by Some("Guillaume Harvengt")
 property created Some(Timestamp { seconds: 1691067849 })
 property modified Some(Timestamp { seconds: 1732610967 })
+property custom "ContentTypeId" String("0x010100C215EFEF73C8BA439E5748A624097941")
+property custom "MediaServiceImageTags" String("")
 sheet 0 Simulateur eau-déchets Visible
 default width 0 80
 width 0 0 27

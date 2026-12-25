@@ -1,5 +1,7 @@
 //! The `\x05SummaryInformation` stream with the Document Properties
-//! ([MS-OLEPS] 2.21 `PropertySetStream`, 2.25.1 `SummaryInformation`).
+//! ([MS-OLEPS] 2.21 `PropertySetStream`, 2.25.1 `SummaryInformation`), and
+//! the `\x05DocumentSummaryInformation` one with the custom ones
+//! ([MS-OSHARED] 2.3.3.2.3 User Defined Property Set).
 //!
 //! Always `CodePage` 65001, with `VT_LPSTR` strings in UTF-8, and only the
 //! properties that are set.
@@ -8,17 +10,22 @@ use encoding_rs::Encoding;
 
 use crate::error::fit;
 use crate::le::{get_u16, get_u32};
-use crate::{DocumentProperties, Error, ErrorKind, Result};
+use crate::memory::MemoryBudget;
+use crate::properties::CustomProperties;
+use crate::{DocumentProperties, Error, ErrorKind, PropertyValue, Result};
 
 /// The name of the stream in the container ([MS-OLEPS] 2.23).
 pub(crate) const STREAM_NAME: &str = "\u{5}SummaryInformation";
 
+/// The name of the stream with the custom properties ([MS-OLEPS] 2.23).
+pub(crate) const DOCUMENT_STREAM_NAME: &str = "\u{5}DocumentSummaryInformation";
+
 /// The stream of `properties`, or `None` when none is set: then the stream
-/// is not written at all.
+/// is not written at all. The custom ones are in [`encode_custom`].
 ///
 /// `properties` must have passed [`DocumentProperties::validate`].
 pub(crate) fn encode(properties: &DocumentProperties) -> Result<Option<Vec<u8>>> {
-    if properties.is_empty() {
+    if !properties.has_fields() {
         return Ok(None);
     }
     // [MS-OLEPS] 2.18.2: every property set has a CodePage property.
@@ -46,35 +53,106 @@ pub(crate) fn encode(properties: &DocumentProperties) -> Result<Option<Vec<u8>>>
             values.push((id, filetime_value(timestamp)));
         }
     }
+    stream(&[(FMTID_SUMMARY_INFORMATION, values)]).map(Some)
+}
 
-    // [MS-OLEPS] 2.20 PropertySet: Size, NumProperties, the (identifier,
-    // offset) pairs, then the values. Every value is a multiple of 4 bytes.
+/// The `DocumentSummaryInformation` stream of the custom properties
+/// `custom`, or `None` without any ([MS-OSHARED] 2.3.3.2.3). The User
+/// Defined Property Set is the second of the stream (2.3.3.2.2), after the
+/// one of the Document Summary Information, here with its `CodePage` alone.
+///
+/// `custom` must have passed [`DocumentProperties::validate`].
+pub(crate) fn encode_custom(custom: &[(String, PropertyValue)]) -> Result<Option<Vec<u8>>> {
+    if custom.is_empty() {
+        return Ok(None);
+    }
+    // [MS-OLEPS] 2.17 Dictionary: the count, then for each the identifier,
+    // the length with the null terminator and the name, unpadded.
+    let mut dictionary = Vec::new();
+    put_u32(&mut dictionary, custom.len())?;
+    let mut values = Vec::with_capacity(custom.len());
+    // [MS-OLEPS] 2.16: the identifiers of the names start from 2.
+    for (id, (name, value)) in (2_u32..).zip(custom) {
+        dictionary.extend(id.to_le_bytes());
+        put_u32(&mut dictionary, name.len() + 1)?;
+        dictionary.extend(name.as_bytes());
+        dictionary.push(0);
+        let value = match value {
+            PropertyValue::String(text) => lpstr_value(text)?,
+            PropertyValue::Number(number) => {
+                let mut value = typed(VT_R8);
+                value.extend(number.to_le_bytes());
+                value
+            }
+            // [MS-OLEPS] 2.7 VARIANT_BOOL: 0xFFFF is TRUE.
+            PropertyValue::Bool(value) => {
+                let bits: u32 = if *value { 0xFFFF } else { 0 };
+                let mut value = typed(VT_BOOL);
+                value.extend(bits.to_le_bytes());
+                value
+            }
+            PropertyValue::Timestamp(timestamp) => filetime_value(*timestamp),
+        };
+        values.push((id, value));
+    }
+    dictionary.resize(dictionary.len().div_ceil(4) * 4, 0);
+    values.insert(0, (DICTIONARY, dictionary));
+    values.insert(1, (CODEPAGE, code_page_value()));
+    stream(&[
+        (
+            FMTID_DOC_SUMMARY_INFORMATION,
+            vec![(CODEPAGE, code_page_value())],
+        ),
+        (FMTID_USER_DEFINED_PROPERTIES, values),
+    ])
+    .map(Some)
+}
+
+/// The values of a property set, each with its identifier.
+type Values = Vec<(u32, Vec<u8>)>;
+
+/// The `PropertySetStream` ([MS-OLEPS] 2.21) of `sets`, each with its FMTID.
+fn stream(sets: &[([u8; 16], Values)]) -> Result<Vec<u8>> {
+    let mut stream = Vec::new();
+    stream.extend(0xFFFE_u16.to_le_bytes()); // ByteOrder
+    stream.extend(0_u16.to_le_bytes()); // Version 0: no version 1 feature
+    stream.extend(0_u32.to_le_bytes()); // SystemIdentifier: none, deterministic
+    stream.extend([0; 16]); // CLSID: GUID_NULL
+    put_u32(&mut stream, sets.len())?; // NumPropertySets
+    let mut offset = 28 + 20 * sets.len();
+    let mut bodies = Vec::with_capacity(sets.len());
+    for (fmtid, values) in sets {
+        stream.extend(fmtid);
+        put_u32(&mut stream, offset)?;
+        let body = property_set(values)?;
+        offset += body.len();
+        bodies.push(body);
+    }
+    for body in bodies {
+        stream.extend(body);
+    }
+    Ok(stream)
+}
+
+/// The `PropertySet` ([MS-OLEPS] 2.20) of `values`.
+fn property_set(values: &[(u32, Vec<u8>)]) -> Result<Vec<u8>> {
+    // Size, NumProperties, the (identifier, offset) pairs, then the values.
+    // Every value is a multiple of 4 bytes.
     let pairs_end = 8 + 8 * values.len();
     let mut set = Vec::new();
     let size = pairs_end + values.iter().map(|(_, v)| v.len()).sum::<usize>();
     put_u32(&mut set, size)?;
     put_u32(&mut set, values.len())?;
     let mut offset = pairs_end;
-    for (id, value) in &values {
+    for (id, value) in values {
         set.extend(id.to_le_bytes());
         put_u32(&mut set, offset)?;
         offset += value.len();
     }
-    for (_, value) in &values {
+    for (_, value) in values {
         set.extend(value);
     }
-
-    // [MS-OLEPS] 2.21 PropertySetStream.
-    let mut stream = Vec::with_capacity(HEADER_LEN + set.len());
-    stream.extend(0xFFFE_u16.to_le_bytes()); // ByteOrder
-    stream.extend(0_u16.to_le_bytes()); // Version 0: no version 1 feature
-    stream.extend(0_u32.to_le_bytes()); // SystemIdentifier: none, deterministic
-    stream.extend([0; 16]); // CLSID: GUID_NULL
-    stream.extend(1_u32.to_le_bytes()); // NumPropertySets
-    stream.extend(FMTID_SUMMARY_INFORMATION);
-    put_u32(&mut stream, HEADER_LEN)?; // Offset0
-    stream.extend(set);
-    Ok(Some(stream))
+    Ok(set)
 }
 
 /// The Document Properties of the `SummaryInformation` stream `stream`
@@ -87,32 +165,14 @@ pub(crate) fn encode(properties: &DocumentProperties) -> Result<Option<Vec<u8>>>
 /// past the stream, a byte order other than little endian, a first
 /// property set that is not `SummaryInformation`.
 pub(crate) fn decode(stream: &[u8]) -> Result<DocumentProperties> {
-    let broken = |why: &str| {
-        Error::new(
-            ErrorKind::Corrupt,
-            format!("the SummaryInformation of the xls is broken: {why}"),
-        )
-        .at_part(STREAM_NAME)
-    };
-    // [MS-OLEPS] 2.21 PropertySetStream.
-    if stream.len() < HEADER_LEN || get_u16(stream, 0) != Some(0xFFFE) {
-        return Err(broken("the header cannot be read"));
-    }
+    check_header(stream, STREAM_NAME)?;
     if get_u32(stream, 24) == Some(0) || stream.get(28..44) != Some(&FMTID_SUMMARY_INFORMATION) {
-        return Err(broken("the first property set is not SummaryInformation"));
+        return Err(broken(
+            STREAM_NAME,
+            "the first property set is not SummaryInformation",
+        ));
     }
-    // [MS-OLEPS] 2.20 PropertySet: Size, NumProperties, then the pairs.
-    let set = get_u32(stream, 44)
-        .and_then(|offset| stream.get(usize::try_from(offset).ok()?..))
-        .and_then(|set| {
-            let size = usize::try_from(get_u32(set, 0)?).ok()?;
-            set.get(..size)
-        })
-        .ok_or_else(|| broken("the property set is past the stream"))?;
-    let count = get_u32(set, 4)
-        .and_then(|count| usize::try_from(count).ok())
-        .filter(|&count| count.checked_mul(8).and_then(|n| n.checked_add(8)) <= Some(set.len()))
-        .ok_or_else(|| broken("the property identifiers are past the property set"))?;
+    let (set, count) = read_property_set(stream, get_u32(stream, 44), STREAM_NAME)?;
     // Spec §5.6: the first of two properties with the same identifier
     // wins, even when its value cannot be read. One pass over the pairs
     // for each of the few identifiers read: linear in the pairs.
@@ -126,9 +186,7 @@ pub(crate) fn decode(stream: &[u8]) -> Result<DocumentProperties> {
     };
     // [MS-OLEPS] 2.18.2: without it the strings cannot be read (user
     // decision 4.30).
-    let code_page = value(CODEPAGE)
-        .filter(|v| get_u16(v, 0) == Some(VT_I2))
-        .and_then(|v| get_u16(v, 4));
+    let code_page = value(CODEPAGE).and_then(code_page);
     let text = |id: u32| value(id).and_then(|v| string_value(v, code_page));
     let time = |id: u32| value(id).and_then(filetime);
     Ok(DocumentProperties {
@@ -140,7 +198,176 @@ pub(crate) fn decode(stream: &[u8]) -> Result<DocumentProperties> {
         last_modified_by: text(PIDSI_LASTAUTHOR),
         created: time(PIDSI_CREATE_DTM),
         modified: time(PIDSI_LASTSAVE_DTM),
+        custom: Vec::new(),
     })
+}
+
+/// The custom properties of the `DocumentSummaryInformation` stream `stream`
+/// (spec §5.6), none without the User Defined Property Set ([MS-OSHARED]
+/// 2.3.3.2.3), one of the first two of the stream. Each name of the
+/// Dictionary gives its property, in that order; one whose name or value
+/// cannot be read, or of another type, is not there.
+///
+/// # Errors
+///
+/// [`ErrorKind::Corrupt`] for a stream whose structure cannot be read, as in
+/// [`decode`]; [`ErrorKind::MemoryBudgetExceeded`] if the properties do not
+/// fit.
+pub(crate) fn decode_custom(
+    stream: &[u8],
+    budget: &mut MemoryBudget,
+) -> Result<Vec<(String, PropertyValue)>> {
+    check_header(stream, DOCUMENT_STREAM_NAME)?;
+    let sets = if get_u32(stream, 24) == Some(1) { 1 } else { 2 };
+    let Some(at) = (0..sets)
+        .map(|set| 28 + 20 * set)
+        .find(|&at| stream.get(at..at + 16) == Some(&FMTID_USER_DEFINED_PROPERTIES))
+    else {
+        return Ok(Vec::new());
+    };
+    let (set, count) = read_property_set(stream, get_u32(stream, at + 16), DOCUMENT_STREAM_NAME)?;
+    let mut custom = CustomProperties::default();
+    let read = read_dictionary(set, count, &mut custom, budget);
+    custom.charge.clear(budget);
+    read.map_err(|error| error.at_part(DOCUMENT_STREAM_NAME))?;
+    Ok(custom.values)
+}
+
+/// Adds to `custom` the properties that the Dictionary of `set`, with
+/// `count` properties, names ([MS-OLEPS] 2.17).
+fn read_dictionary(
+    set: &[u8],
+    count: usize,
+    custom: &mut CustomProperties,
+    budget: &mut MemoryBudget,
+) -> Result<()> {
+    // Each identifier with the offset of its value, the first of a repeated
+    // one first: a lookup per name stays short in a set with many.
+    custom.charge.add(budget, count.saturating_mul(8))?;
+    let mut offsets: Vec<(u32, u32)> = (0..count)
+        .filter_map(|pair| {
+            let at = 8 + 8 * pair;
+            Some((get_u32(set, at)?, get_u32(set, at + 4)?))
+        })
+        .collect();
+    offsets.sort_by_key(|&(id, _)| id);
+    offsets.dedup_by_key(|&mut (id, _)| id);
+    let value = |id: u32| {
+        let at = offsets.binary_search_by_key(&id, |&(id, _)| id).ok()?;
+        let (_, offset) = offsets.get(at)?;
+        set.get(usize::try_from(*offset).ok()?..)
+    };
+    let code_page = value(CODEPAGE).and_then(code_page);
+    let Some(dictionary) = value(DICTIONARY) else {
+        return Ok(());
+    };
+    let mut at = 4_usize;
+    for _ in 0..get_u32(dictionary, 0).unwrap_or(0) {
+        // [MS-OLEPS] 2.16 DictionaryEntry: in UTF-16 the length is in
+        // characters and the name padded to a multiple of 4.
+        let entry = dictionary.get(at..).and_then(|entry| {
+            let len = usize::try_from(get_u32(entry, 4)?).ok()?;
+            let (bytes, padded) = if code_page == Some(CP_WINUNICODE) {
+                let bytes = len.checked_mul(2)?;
+                (bytes, bytes.checked_next_multiple_of(4)?)
+            } else {
+                (len, len)
+            };
+            let name = entry.get(8..8_usize.checked_add(bytes)?)?;
+            Some((get_u32(entry, 0)?, name, padded))
+        });
+        let Some((id, name, len)) = entry else {
+            return Ok(());
+        };
+        at = at.saturating_add(8).saturating_add(len);
+        let Some(name) = text(name, code_page) else {
+            continue;
+        };
+        let found = value(id);
+        // The bytes of a text, before it is copied: many names can point to
+        // the same one.
+        if let Some(found) = found
+            && matches!(get_u16(found, 0), Some(VT_LPSTR | VT_LPWSTR))
+        {
+            let size = get_u32(found, 4).map_or(0, |size| size as usize);
+            let bytes = size.saturating_mul(2).min(found.len());
+            custom.charge.add(budget, bytes)?;
+        }
+        let found = found.and_then(|found| custom_value(found, code_page));
+        custom.add(name, found, budget)?;
+    }
+    Ok(())
+}
+
+/// The value of a custom property, of the types [MS-OSHARED] 2.3.3.2.3.1.2
+/// allows but `VT_BLOB`; `None` for another or for one past the set.
+fn custom_value(value: &[u8], code_page: Option<u16>) -> Option<PropertyValue> {
+    Some(match get_u16(value, 0)? {
+        VT_LPSTR | VT_LPWSTR => PropertyValue::String(string_value(value, code_page)?),
+        VT_I4 => PropertyValue::Number(f64::from(get_u32(value, 4)?.cast_signed())),
+        VT_R8 => {
+            let bits = value.get(4..12)?.try_into().ok()?;
+            let number = f64::from_le_bytes(bits);
+            number
+                .is_finite()
+                .then_some(PropertyValue::Number(number))?
+        }
+        VT_BOOL => PropertyValue::Bool(get_u16(value, 4)? != 0),
+        VT_FILETIME => PropertyValue::Timestamp(filetime(value)?),
+        _ => return None,
+    })
+}
+
+/// The error of the stream `name`, whose structure cannot be read for `why`.
+fn broken(name: &str, why: &str) -> Error {
+    let stream = name.trim_start_matches('\u{5}');
+    Error::new(
+        ErrorKind::Corrupt,
+        format!("the {stream} of the xls is broken: {why}"),
+    )
+    .at_part(name)
+}
+
+/// The header of the `PropertySetStream` ([MS-OLEPS] 2.21) `stream`, called
+/// `name`, up to its first property set.
+fn check_header(stream: &[u8], name: &str) -> Result<()> {
+    if stream.len() < HEADER_LEN || get_u16(stream, 0) != Some(0xFFFE) {
+        return Err(broken(name, "the header cannot be read"));
+    }
+    Ok(())
+}
+
+/// The `PropertySet` ([MS-OLEPS] 2.20) at `offset` of `stream`, called
+/// `name`, and the number of its (identifier, offset) pairs. The one of the
+/// custom properties can say a size past the stream, as in the xls of
+/// Crystal Reports, whose properties Excel reads: it ends with the stream.
+fn read_property_set<'a>(
+    stream: &'a [u8],
+    offset: Option<u32>,
+    name: &str,
+) -> Result<(&'a [u8], usize)> {
+    let set = offset
+        .and_then(|offset| stream.get(usize::try_from(offset).ok()?..))
+        .and_then(|set| {
+            let size = usize::try_from(get_u32(set, 0)?).ok()?;
+            match set.get(..size) {
+                None if name == DOCUMENT_STREAM_NAME => Some(set),
+                set => set,
+            }
+        })
+        .ok_or_else(|| broken(name, "the property set is past the stream"))?;
+    let count = get_u32(set, 4)
+        .and_then(|count| usize::try_from(count).ok())
+        .filter(|&count| count.checked_mul(8).and_then(|n| n.checked_add(8)) <= Some(set.len()))
+        .ok_or_else(|| broken(name, "the property identifiers are past the property set"))?;
+    Ok((set, count))
+}
+
+/// The code page of the value of a `CodePage` property ([MS-OLEPS] 2.18.2).
+fn code_page(value: &[u8]) -> Option<u16> {
+    (get_u16(value, 0) == Some(VT_I2))
+        .then(|| get_u16(value, 4))
+        .flatten()
 }
 
 /// The text of a `TypedPropertyValue` ([MS-OLEPS] 2.15): a `VT_LPSTR` in
@@ -151,19 +378,25 @@ pub(crate) fn decode(stream: &[u8]) -> Result<DocumentProperties> {
 /// not decode.
 fn string_value(value: &[u8], code_page: Option<u16>) -> Option<String> {
     let size = usize::try_from(get_u32(value, 4)?).ok()?;
-    let text = match get_u16(value, 0)? {
-        VT_LPSTR => {
-            let bytes = value.get(8..8_usize.checked_add(size)?)?;
-            match code_page? {
-                CP_WINUNICODE => utf16(bytes)?,
-                CP_UTF8 => String::from_utf8(bytes.to_vec()).ok()?,
-                other => legacy_encoding(other)?
-                    .decode_without_bom_handling_and_without_replacement(bytes)?
-                    .into_owned(),
-            }
-        }
-        VT_LPWSTR => utf16(value.get(8..8_usize.checked_add(size.checked_mul(2)?)?)?)?,
-        _ => return None,
+    match get_u16(value, 0)? {
+        VT_LPSTR => text(value.get(8..8_usize.checked_add(size)?)?, code_page),
+        VT_LPWSTR => text(
+            value.get(8..8_usize.checked_add(size.checked_mul(2)?)?)?,
+            Some(CP_WINUNICODE),
+        ),
+        _ => None,
+    }
+}
+
+/// The text of `bytes` in `code_page`, without its null terminator and
+/// trailing nulls; `None` if the code page does not decode them.
+fn text(bytes: &[u8], code_page: Option<u16>) -> Option<String> {
+    let text = match code_page? {
+        CP_WINUNICODE => utf16(bytes)?,
+        CP_UTF8 => String::from_utf8(bytes.to_vec()).ok()?,
+        other => legacy_encoding(other)?
+            .decode_without_bom_handling_and_without_replacement(bytes)?
+            .into_owned(),
     };
     Some(text.trim_end_matches('\0').to_owned())
 }
@@ -222,7 +455,20 @@ const FMTID_SUMMARY_INFORMATION: [u8; 16] = [
     0xE0, 0x85, 0x9F, 0xF2, 0xF9, 0x4F, 0x68, 0x10, 0xAB, 0x91, 0x08, 0x00, 0x2B, 0x27, 0xB3, 0xD9,
 ];
 
+/// {D5CDD502-2E9C-101B-9397-08002B2CF9AE} in its packet form ([MS-OLEPS]
+/// 2.23).
+const FMTID_DOC_SUMMARY_INFORMATION: [u8; 16] = [
+    0x02, 0xD5, 0xCD, 0xD5, 0x9C, 0x2E, 0x1B, 0x10, 0x93, 0x97, 0x08, 0x00, 0x2B, 0x2C, 0xF9, 0xAE,
+];
+
+/// {D5CDD505-2E9C-101B-9397-08002B2CF9AE} in its packet form ([MS-OLEPS]
+/// 2.23).
+const FMTID_USER_DEFINED_PROPERTIES: [u8; 16] = [
+    0x05, 0xD5, 0xCD, 0xD5, 0x9C, 0x2E, 0x1B, 0x10, 0x93, 0x97, 0x08, 0x00, 0x2B, 0x2C, 0xF9, 0xAE,
+];
+
 // [MS-OLEPS] 2.1 PropertyIdentifier and 2.25.1 SummaryInformation.
+const DICTIONARY: u32 = 0x0000_0000;
 const CODEPAGE: u32 = 0x0000_0001;
 const PIDSI_TITLE: u32 = 0x0000_0002;
 const PIDSI_SUBJECT: u32 = 0x0000_0003;
@@ -235,6 +481,9 @@ const PIDSI_LASTSAVE_DTM: u32 = 0x0000_000D;
 
 // [MS-OLEPS] 2.2 PropertyType.
 const VT_I2: u16 = 0x0002;
+const VT_I4: u16 = 0x0003;
+const VT_R8: u16 = 0x0005;
+const VT_BOOL: u16 = 0x000B;
 const VT_LPSTR: u16 = 0x001E;
 const VT_LPWSTR: u16 = 0x001F;
 const VT_FILETIME: u16 = 0x0040;
@@ -502,6 +751,166 @@ mod tests {
         };
         properties.validate().unwrap();
         assert!(encode(&properties).unwrap().unwrap().len() < 2_097_152);
+    }
+
+    /// A Dictionary ([MS-OLEPS] 2.17) of `entries`: the identifier, the
+    /// length written and the bytes of the name.
+    fn dictionary(entries: &[(u32, u32, &[u8])]) -> (u32, Vec<u8>) {
+        let mut bytes = u32::try_from(entries.len()).unwrap().to_le_bytes().to_vec();
+        for (id, len, name) in entries {
+            bytes.extend(id.to_le_bytes());
+            bytes.extend(len.to_le_bytes());
+            bytes.extend(*name);
+        }
+        bytes.resize(bytes.len().next_multiple_of(4), 0);
+        (0, bytes)
+    }
+
+    fn value(kind: u16, data: &[u8]) -> Vec<u8> {
+        let mut value = typed(kind);
+        value.extend(data);
+        value.resize(value.len().next_multiple_of(4), 0);
+        value
+    }
+
+    fn custom_of(values: Vec<(u32, Vec<u8>)>) -> Result<Vec<(String, PropertyValue)>> {
+        let stream = stream(&[
+            (FMTID_DOC_SUMMARY_INFORMATION, vec![]),
+            (FMTID_USER_DEFINED_PROPERTIES, values),
+        ])?;
+        decode_custom(&stream, &mut MemoryBudget::new(1 << 20)?)
+    }
+
+    fn string(name: &str, text: &str) -> (String, PropertyValue) {
+        (name.into(), PropertyValue::String(text.into()))
+    }
+
+    // Spec §5.6, [MS-OLEPS] 2.16, 2.18.2: in UTF-16 the length of a name is
+    // in characters and the name is padded; in a code page neither.
+    #[test]
+    fn custom_names_are_read_in_utf16_and_in_a_code_page() {
+        let code_page = |page: u16| (1, value(VT_I2, &page.to_le_bytes()));
+        let wide = [
+            dictionary(&[
+                (2, 2, b"\xE8\0\0\0"),
+                (3, 3, b"a\0b\0\0\0\0\0"),
+                (4, 2, b"c\0\0\0"),
+            ]),
+            code_page(1200),
+            (2, value(VT_LPSTR, b"\x04\0\0\0x\0\0\0")),
+            (3, value(VT_LPWSTR, b"\x02\0\0\0y\0\0\0")),
+            (4, value(VT_I4, &(-5_i32).to_le_bytes())),
+        ];
+        assert_eq!(
+            custom_of(wide.to_vec()).unwrap(),
+            [
+                string("è", "x"),
+                string("ab", "y"),
+                ("c".into(), PropertyValue::Number(-5.0))
+            ]
+        );
+        let narrow = [
+            dictionary(&[(2, 2, b"\xE8\0"), (3, 3, b"ab\0")]),
+            code_page(1252),
+            (2, value(VT_LPSTR, b"\x02\0\0\0\x80\0")),
+            (3, value(VT_BOOL, &[1, 0])),
+        ];
+        assert_eq!(
+            custom_of(narrow.to_vec()).unwrap(),
+            [string("è", "€"), ("ab".into(), PropertyValue::Bool(true))]
+        );
+        // Without a code page no name can be read.
+        assert_eq!(custom_of(narrow[..1].to_vec()).unwrap(), []);
+    }
+
+    // Spec §5.6: a property without a name (a link), of another type, whose
+    // value is not there or whose name was already used is not there; the
+    // Dictionary is read up to an entry past the set.
+    #[test]
+    fn custom_properties_that_cannot_be_read_are_not_there() {
+        let text = |text: &[u8]| value(VT_LPSTR, &[&2_u32.to_le_bytes(), text].concat());
+        let mut values = vec![
+            dictionary(&[
+                (2, 2, b"a\0"),
+                (3, 2, b"b\0"),
+                (4, 2, b"c\0"),
+                (9, 2, b"d\0"),
+                (5, 2, b"A\0"),
+                (6, 1, b"\0"),
+                (7, 2, b"e\0"),
+                (8, 0xFFFF_FFFF, b"f\0"),
+            ]),
+            (1, code_page_value()),
+            (2, text(b"1\0")),
+            (0x0100_0002, text(b"L\0")),
+            (3, value(0x0041, &[0; 4])),
+            (4, value(VT_R8, &f64::NAN.to_le_bytes())),
+            (5, text(b"5\0")),
+            (6, text(b"6\0")),
+            (7, text(b"7\0")),
+            (7, text(b"8\0")),
+            (8, text(b"9\0")),
+        ];
+        assert_eq!(
+            custom_of(values.clone()).unwrap(),
+            [string("a", "1"), string("e", "7")]
+        );
+        values.remove(0);
+        assert_eq!(custom_of(values).unwrap(), [], "no Dictionary");
+    }
+
+    // Spec §5.6, §8.2: a structure that cannot be read is Corrupt; without
+    // the User Defined Property Set there are no custom properties.
+    #[test]
+    fn a_broken_document_summary_information_is_corrupt() {
+        let custom = [string("a", "b")];
+        let good = encode_custom(&custom).unwrap().unwrap();
+        let mut budget = MemoryBudget::new(1 << 20).unwrap();
+        assert_eq!(decode_custom(&good, &mut budget).unwrap(), custom);
+        let mut wrong_order = good.clone();
+        wrong_order[0] = 0xFF;
+        let mut set_past = good.clone();
+        set_past[64] = 0xF0;
+        // The offset of the User Defined Property Set: its Size, then the
+        // number of its pairs.
+        let set = usize::try_from(u32_at(&good, 64)).unwrap();
+        let mut pairs_past = good.clone();
+        pairs_past[set + 4] = 0xF0;
+        for stream in [&good[..40], &wrong_order, &set_past, &pairs_past] {
+            let error = decode_custom(stream, &mut budget).unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::Corrupt, "{error}");
+        }
+        // `NoGutsRecords.xls` of the corpus says 4 bytes too many.
+        let mut size_past = good.clone();
+        size_past[set] += 4;
+        assert_eq!(decode_custom(&size_past, &mut budget).unwrap(), custom);
+        let mut one_set = good.clone();
+        one_set[24] = 1;
+        assert_eq!(decode_custom(&one_set, &mut budget).unwrap(), []);
+        assert_eq!(budget.used(), 0);
+    }
+
+    // Spec §10: many names of the same long text do not fill the memory,
+    // nor the time when the text is all nulls.
+    #[test]
+    fn many_names_of_one_text_stay_in_the_memory_budget() {
+        for fill in [b'x', 0] {
+            let count = 5_000_u32;
+            let names: Vec<String> = (0..count).map(|at| format!("{at:05}\0")).collect();
+            let entries: Vec<(u32, u32, &[u8])> = (2..)
+                .zip(&names)
+                .map(|(id, name)| (id, 6, name.as_bytes()))
+                .collect();
+            let mut text = 100_000_u32.to_le_bytes().to_vec();
+            text.resize(100_004, fill);
+            let mut values = vec![dictionary(&entries), (1, code_page_value())];
+            values.extend((3..count + 2).map(|id| (id, vec![])));
+            // Every value is empty and so at the offset of the last one.
+            values.push((2, value(VT_LPSTR, &text)));
+            let error = custom_of(values).unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
+            assert_eq!(error.location().part(), Some(DOCUMENT_STREAM_NAME));
+        }
     }
 
     // [MS-OLEPS] 2.23: the stream inside a container under its name, read

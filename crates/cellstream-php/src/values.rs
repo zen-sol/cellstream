@@ -13,20 +13,22 @@
     reason = "ext-php-rs calls a setter on the object, and these only throw"
 )]
 
-use cellstream::{CellRef, LineEnding};
+use cellstream::{CellRef, LineEnding, PropertyValue, Value};
+use ext_php_rs::boxed::ZBox;
 use ext_php_rs::class::RegisteredClass;
 use ext_php_rs::convert::{FromZval, IntoZval, StubLiteral};
 use ext_php_rs::flags::{ClassFlags, DataType};
 use ext_php_rs::prelude::*;
-use ext_php_rs::types::{ZendObject, Zval};
+use ext_php_rs::types::{ZendHashTable, ZendObject, Zval};
 use ext_php_rs::zend::ClassEntry;
 use std::marker::PhantomData;
 
 use crate::coerce::Coerced;
 use crate::dates::Date;
 use crate::enums::ArrayKind;
-use crate::exception::{self, value_error};
+use crate::exception::{self, type_error, value_error};
 use crate::style::Style;
+use crate::{sheet, writer};
 
 /// Adds the classes of this module.
 pub fn register(module: ModuleBuilder) -> ModuleBuilder {
@@ -342,10 +344,13 @@ pub struct DocumentProperties {
     last_modified_by: Option<Bytes>,
     created: Option<Date>,
     modified: Option<Date>,
+    custom: Array,
 }
 
 #[php_impl]
 impl DocumentProperties {
+    #[php(defaults(custom = Array::default()))]
+    #[php(optional = title)]
     #[expect(clippy::too_many_arguments, reason = "the constructor of §7")]
     fn __construct(
         title: Coerced<Option<Bytes>>,
@@ -356,6 +361,7 @@ impl DocumentProperties {
         lastModifiedBy: Coerced<Option<Bytes>>,
         created: Option<Date>,
         modified: Option<Date>,
+        custom: Array,
     ) -> Self {
         Self {
             title: title.0,
@@ -366,6 +372,7 @@ impl DocumentProperties {
             last_modified_by: lastModifiedBy.0,
             created,
             modified,
+            custom,
         }
     }
 
@@ -451,6 +458,17 @@ impl DocumentProperties {
     fn set_modified(&mut self, _: Readonly<Option<Date>>) {
         exception::readonly::<Self>("modified");
     }
+
+    /// The custom properties, by name.
+    #[php(getter)]
+    fn get_custom(&self) -> Readonly<Array> {
+        self.custom.clone().into()
+    }
+
+    #[php(setter)]
+    fn set_custom(&mut self, _: Readonly<Array>) {
+        exception::readonly::<Self>("custom");
+    }
 }
 
 impl DocumentProperties {
@@ -462,7 +480,21 @@ impl DocumentProperties {
     /// When PHP cannot create a date.
     pub fn read(core: cellstream::DocumentProperties) -> PhpResult<Self> {
         let bytes = |text: Option<String>| text.as_deref().map(Bytes::from);
+        let mut custom = ZendHashTable::new();
+        for (name, value) in core.custom {
+            let value = match value {
+                PropertyValue::String(text) => text.into_zval(false)?,
+                PropertyValue::Number(number) => sheet::value(&Value::Number(number))?,
+                PropertyValue::Bool(value) => value.into_zval(false)?,
+                PropertyValue::Timestamp(date) => Date::utc(date)?.into_zval(false)?,
+                // A panic is a PHP `\Error` (§7.3), until the Binding learns it.
+                _ => unreachable!("the Core has a PropertyValue without a PHP mapping"),
+            };
+            // As in PHP, a name such as "42" becomes the int 42.
+            custom.insert(name, value)?;
+        }
         Ok(Self {
+            custom: Array::from(custom),
             title: bytes(core.title),
             subject: bytes(core.subject),
             author: bytes(core.author),
@@ -479,8 +511,9 @@ impl DocumentProperties {
     ///
     /// # Errors
     ///
-    /// `InvalidValue` for a string that is not UTF-8 (§7.1); when
-    /// `getTimestamp()` fails.
+    /// `InvalidValue` for a string that is not UTF-8 or an `int` beyond
+    /// ±2^53 (§7.1); `\TypeError` for a custom property of another type;
+    /// when `getTimestamp()` fails.
     pub fn write(&self) -> PhpResult<cellstream::DocumentProperties> {
         let text = |bytes: &Option<Bytes>, property: &str| -> PhpResult<Option<String>> {
             bytes
@@ -500,7 +533,96 @@ impl DocumentProperties {
         )?;
         properties.created = self.created.as_ref().map(Date::timestamp).transpose()?;
         properties.modified = self.modified.as_ref().map(Date::timestamp).transpose()?;
+        for (name, value) in self.custom.0.array().into_iter().flatten() {
+            let value = value.dereference();
+            // A null is not set, as for a null title (user decision, #827 11.4a).
+            if value.is_null() {
+                continue;
+            }
+            let name = String::try_from(name).map_err(|_| {
+                exception::invalid_value("a key of DocumentProperties::$custom is not UTF-8")
+            })?;
+            let value = custom_value(&name, value)?;
+            properties.custom.push((name, value));
+        }
         Ok(properties)
+    }
+}
+
+/// The value of the custom property `name` for the Core (§7.1).
+fn custom_value(name: &str, value: &Zval) -> PhpResult<PropertyValue> {
+    if let Some(text) = value.zend_str() {
+        let what = format!("DocumentProperties::$custom[{name:?}]");
+        return utf8(text.as_bytes(), &what).map(|text| PropertyValue::String(text.to_owned()));
+    }
+    if let Some(date) = Date::from_zval(value) {
+        return date.timestamp().map(PropertyValue::Timestamp);
+    }
+    if let Some(value) = value.bool() {
+        return Ok(PropertyValue::Bool(value));
+    }
+    if (value.is_long() || value.is_double())
+        && let Value::Number(number) = writer::value_of(value)?
+    {
+        return Ok(PropertyValue::Number(number));
+    }
+    Err(type_error(format!(
+        "DocumentProperties::$custom[{name:?}] is not a string, an int, a float, a bool or a \
+         DateTimeInterface"
+    )))
+}
+
+/// A PHP array kept as it is, a copy for who writes in it. The default is a
+/// null that becomes the empty array in `set_zval`: `cargo php stubs` makes
+/// it without the engine, which allocates an array.
+pub struct Array(Zval);
+
+impl Default for Array {
+    fn default() -> Self {
+        Self(Zval::null())
+    }
+}
+
+impl From<ZBox<ZendHashTable>> for Array {
+    fn from(table: ZBox<ZendHashTable>) -> Self {
+        let mut array = Zval::new();
+        array.set_hashtable(table);
+        Self(array)
+    }
+}
+
+impl Clone for Array {
+    fn clone(&self) -> Self {
+        Self(self.0.shallow_clone())
+    }
+}
+
+impl FromZval<'_> for Array {
+    const TYPE: DataType = DataType::Array;
+
+    fn from_zval(zval: &Zval) -> Option<Self> {
+        zval.is_array().then(|| Self(zval.shallow_clone()))
+    }
+}
+
+impl IntoZval for Array {
+    const TYPE: DataType = DataType::Array;
+    const NULLABLE: bool = false;
+
+    fn set_zval(self, zval: &mut Zval, _persistent: bool) -> ext_php_rs::error::Result<()> {
+        *zval = if self.0.is_null() {
+            Self::from(ZendHashTable::new()).0
+        } else {
+            self.0
+        };
+        Ok(())
+    }
+}
+
+impl StubLiteral for Array {
+    // Only of the default, the empty array.
+    fn stub_literal(&self) -> String {
+        "[]".to_owned()
     }
 }
 

@@ -10,6 +10,13 @@ property description Some("")
 property last_modified_by Some("User")
 property created Some(Timestamp { seconds: 1641791576 })
 property modified Some(Timestamp { seconds: 1641791975 })
+property custom "AppVersion" String("12.0000")
+property custom "Company" String("MultiDVD Team")
+property custom "DocSecurity" Number(0.0)
+property custom "HyperlinksChanged" Bool(false)
+property custom "LinksUpToDate" Bool(false)
+property custom "ScaleCrop" Bool(false)
+property custom "ShareDoc" Bool(false)
 sheet 0 Лист1 Visible
 default width 0 60
 width 0 0 193

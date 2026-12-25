@@ -1,0 +1,8 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/excel/custom-properties.ods
+---
+[custom property]
+Integer Number(42.0) → -
+[width]
+0!A:XFD - → 64

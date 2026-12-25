@@ -10,6 +10,13 @@ property description None
 property last_modified_by Some("Timothy Kracht")
 property created Some(Timestamp { seconds: 1716241247 })
 property modified Some(Timestamp { seconds: 1716377624 })
+property custom "MSIP_Label_848e3024-4d59-4ebd-bf27-8f3c3970fe52_Enabled" String("true")
+property custom "MSIP_Label_848e3024-4d59-4ebd-bf27-8f3c3970fe52_SetDate" String("2024-05-22T11:33:35Z")
+property custom "MSIP_Label_848e3024-4d59-4ebd-bf27-8f3c3970fe52_Method" String("Privileged")
+property custom "MSIP_Label_848e3024-4d59-4ebd-bf27-8f3c3970fe52_Name" String("Public")
+property custom "MSIP_Label_848e3024-4d59-4ebd-bf27-8f3c3970fe52_SiteId" String("7f2a4710-29fa-4343-8422-e2cf0174c0ec")
+property custom "MSIP_Label_848e3024-4d59-4ebd-bf27-8f3c3970fe52_ActionId" String("1d4f1966-c3fd-41b2-9f3e-b4c7f5bb09bc")
+property custom "MSIP_Label_848e3024-4d59-4ebd-bf27-8f3c3970fe52_ContentBits" String("0")
 sheet 0 Sheet1 Visible
 default width 0 88
 style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }

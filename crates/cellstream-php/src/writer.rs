@@ -441,7 +441,7 @@ fn a1_range(text: &Bytes) -> PhpResult<CellRange> {
 }
 
 /// The Value of the PHP `value` (§7.1).
-fn value_of(value: &Zval) -> PhpResult<Value<'_>> {
+pub(crate) fn value_of(value: &Zval) -> PhpResult<Value<'_>> {
     let value = value.dereference();
     if value.is_null() {
         Ok(Value::Empty)

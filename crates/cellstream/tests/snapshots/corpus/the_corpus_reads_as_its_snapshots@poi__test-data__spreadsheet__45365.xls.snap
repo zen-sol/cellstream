@@ -10,6 +10,12 @@ property description None
 property last_modified_by Some(" ")
 property created Some(Timestamp { seconds: 1048621695 })
 property modified Some(Timestamp { seconds: 1214931632 })
+property custom "_AdHocReviewCycleID" Number(1218647312.0)
+property custom "_EmailSubject" String("NEW DAILY")
+property custom "_AuthorEmail" String("dnuhri01@sprintspectrum.com")
+property custom "_AuthorEmailDisplayName" String("Nuhring, Dan L [NTK]")
+property custom "_PreviousAdHocReviewCycleID" Number(1218647312.0)
+property custom "_ReviewingToolsShownOnce" String("")
 sheet 0 Jac-Jackson-MSC_1 Visible
 width 0 0..=1 355
 width 0 2..=3 70

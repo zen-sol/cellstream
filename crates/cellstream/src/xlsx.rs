@@ -7,6 +7,7 @@
 
 mod cell_metadata;
 mod core;
+mod custom;
 pub(crate) mod package;
 mod reader;
 mod shared_strings;
@@ -682,7 +683,14 @@ impl<W: Write> Writer<W> {
             extra.push(&package::METADATA);
         }
         let sheets = self.sheets.len();
-        let core = !self.properties.is_empty();
+        // Spec §9.1: only the parts with properties.
+        let mut documents = Vec::new();
+        if self.properties.has_fields() {
+            documents.push(&package::CORE_PROPERTIES);
+        }
+        if !self.properties.custom.is_empty() {
+            documents.push(&package::CUSTOM_PROPERTIES);
+        }
         let parts = [
             (
                 package::WORKBOOK,
@@ -694,21 +702,28 @@ impl<W: Write> Writer<W> {
             ),
             (
                 package::PACKAGE_RELATIONSHIPS,
-                package::package_relationships(core),
+                package::package_relationships(&documents),
             ),
             (
                 package::CONTENT_TYPES,
-                package::content_types(sheets, &extra, core),
+                package::content_types(sheets, &extra, &documents),
             ),
         ];
         for (name, xml) in parts {
             self.zip.start_entry(name)?;
             self.zip.write(xml.as_bytes())?;
-            // Spec §9.1: core.xml, if any, before the package relationships.
-            if core && name == package::WORKBOOK_RELATIONSHIPS {
-                self.zip.start_entry(package::CORE_PART)?;
-                let xml = core::CORE.xml(&self.properties, package::DECLARATION);
-                self.zip.write(xml.as_bytes())?;
+            // Spec §9.1: the properties before the package relationships.
+            if name == package::WORKBOOK_RELATIONSHIPS {
+                if self.properties.has_fields() {
+                    self.zip.start_entry(package::CORE_PROPERTIES.name)?;
+                    let xml = core::CORE.xml(&self.properties, package::DECLARATION);
+                    self.zip.write(xml.as_bytes())?;
+                }
+                if !self.properties.custom.is_empty() {
+                    self.zip.start_entry(package::CUSTOM_PROPERTIES.name)?;
+                    let xml = custom::xml(&self.properties.custom);
+                    self.zip.write(xml.as_bytes())?;
+                }
             }
         }
         let sink = self

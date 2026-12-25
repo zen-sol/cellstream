@@ -17,6 +17,7 @@ mod csv;
 mod csv_excel;
 mod csv_options;
 mod csv_round_trip;
+mod custom_properties;
 mod default_width;
 mod formula_errors;
 mod io_errors;

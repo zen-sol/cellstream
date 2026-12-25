@@ -10,6 +10,8 @@ property description None
 property last_modified_by Some("34655")
 property created Some(Timestamp { seconds: 1683890100 })
 property modified Some(Timestamp { seconds: 1719908183 })
+property custom "KSOProductBuildVer" String("2052-12.1.0.16729")
+property custom "ICV" String("2ABD84F7E6594C38AF3F1EB1C43E61CA_12")
 sheet 0 Sheet1 Visible
 default width 0 63
 style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00_ "), indent: None }

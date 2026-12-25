@@ -10,6 +10,12 @@ property description Some("")
 property last_modified_by Some("")
 property created Some(Timestamp { seconds: 1618414421 })
 property modified Some(Timestamp { seconds: 1765635387 })
+property custom "Contexte" String("EXC")
+property custom "Groupe" String("0000")
+property custom "Maquette" String("Ec")
+property custom "Modèle lié" String("Q:\\quadra\\Database\\Ref_Exce\\EC\\")
+property custom "NumClient" String("121358")
+property custom "QuadraDoc" String("0")
 sheet 0 LMNP_page garde Visible
 default width 0 80
 width 0 0 163

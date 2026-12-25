@@ -10,6 +10,10 @@ property description None
 property last_modified_by Some("zzg1lv")
 property created Some(Timestamp { seconds: 1094042031 })
 property modified Some(Timestamp { seconds: 1105468234 })
+property custom "_AdHocReviewCycleID" Number(-748114966.0)
+property custom "_EmailSubject" String("Updated Spreadsheet for +10 Parts")
+property custom "_AuthorEmail" String("sandy.olheiser@eds.com")
+property custom "_AuthorEmailDisplayName" String("Olheiser, Sandy")
 sheet 0 Sheet1 Visible
 width 0 0 79
 width 0 1 81

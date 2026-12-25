@@ -10,6 +10,12 @@ property description Some("")
 property last_modified_by Some("Hadley Wickham")
 property created Some(Timestamp { seconds: 1427101258 })
 property modified Some(Timestamp { seconds: 1427101258 })
+property custom "AppVersion" String("12.0000")
+property custom "DocSecurity" Number(0.0)
+property custom "HyperlinksChanged" Bool(false)
+property custom "LinksUpToDate" Bool(false)
+property custom "ScaleCrop" Bool(false)
+property custom "ShareDoc" Bool(false)
 sheet 0 iris Visible
 default width 0 96
 width 0 0..=255 102

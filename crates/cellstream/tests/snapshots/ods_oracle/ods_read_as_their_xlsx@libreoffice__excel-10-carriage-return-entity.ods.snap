@@ -2,6 +2,8 @@
 source: crates/cellstream/tests/ods_oracle.rs
 input_file: crates/cellstream/tests/files/libreoffice/excel-10-carriage-return-entity.ods
 ---
+[custom property]
+AppVersion - → String("16.0300")
 [value]
 0!B1 String("one\rtwo") → String("one two")
 [width]

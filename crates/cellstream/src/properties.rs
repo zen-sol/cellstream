@@ -2,7 +2,12 @@
 
 pub(crate) mod xml;
 
+use std::collections::HashSet;
+
+use crate::memory::{Charge, MemoryBudget};
+use crate::sheet_name::sheet_name_key;
 use crate::value::MAX_STRING_UNITS;
+use crate::xml::check_xml_text;
 use crate::{Error, ErrorKind, Result};
 
 /// Declares [`DocumentProperties`] and its [`Field`]s from one list, so that
@@ -24,6 +29,17 @@ macro_rules! document_properties {
                 $(#[$field_attribute])*
                 pub $field: $type,
             )*
+            /// The custom properties, each with its name, in the order of
+            /// the file. Their names are free, also those of the standard
+            /// properties.
+            ///
+            /// Creating a Writer fails with
+            /// [`ErrorKind::InvalidValue`](crate::ErrorKind::InvalidValue)
+            /// for two names equal regardless of case, an empty name or a
+            /// number that is not finite, and with
+            /// [`ErrorKind::LimitExceeded`](crate::ErrorKind::LimitExceeded)
+            /// for a name over 255 UTF-16 code units.
+            pub custom: Vec<(String, PropertyValue)>,
         }
 
         /// A field of [`DocumentProperties`].
@@ -83,7 +99,7 @@ document_properties! {
     /// assert_eq!(properties.author, None);
     /// ```
     #[non_exhaustive]
-    #[derive(Debug, Clone, Default, PartialEq, Eq)]
+    #[derive(Debug, Clone, Default, PartialEq)]
     pub struct DocumentProperties {
         /// The title.
         title: Option<String> => Title,
@@ -101,6 +117,94 @@ document_properties! {
         created: Option<Timestamp> => Created,
         /// When the Workbook was last modified.
         modified: Option<Timestamp> => Modified,
+    }
+}
+
+/// The value of a custom property of [`DocumentProperties`].
+///
+/// # Examples
+///
+/// ```
+/// use cellstream::{DocumentProperties, PropertyValue};
+///
+/// let mut properties = DocumentProperties::default();
+/// properties.custom.push(("Client".into(), PropertyValue::String("Rossi".into())));
+/// properties.custom.push(("Approved".into(), PropertyValue::Bool(true)));
+/// ```
+#[non_exhaustive]
+#[derive(Debug, Clone, PartialEq)]
+pub enum PropertyValue {
+    /// Text.
+    String(String),
+    /// A number. There is one numeric type: integers are numbers too.
+    Number(f64),
+    /// A boolean.
+    Bool(bool),
+    /// An instant.
+    Timestamp(Timestamp),
+}
+
+impl PropertyValue {
+    /// The number `text` of an XML part, without the white space around;
+    /// none for one that is not finite, which cannot be written.
+    pub(crate) fn number(text: &str) -> Option<Self> {
+        let number = text.trim().parse::<f64>().ok()?;
+        number.is_finite().then_some(Self::Number(number))
+    }
+}
+
+/// The most UTF-16 code units in the name of a custom property: Excel cuts
+/// a longer one.
+const MAX_CUSTOM_NAME: usize = 255;
+
+/// What a custom property takes besides its texts: its place in the list and
+/// in the names.
+const CUSTOM_OVERHEAD: usize = 160;
+
+/// The custom properties read so far, in the Memory Budget (spec §5.6).
+#[derive(Default)]
+pub(crate) struct CustomProperties {
+    pub(crate) values: Vec<(String, PropertyValue)>,
+    /// The key of each name read, also of a value that cannot be read.
+    names: HashSet<String>,
+    pub(crate) charge: Charge,
+}
+
+impl CustomProperties {
+    /// Adds the property `name`; one with an empty name or whose value cannot
+    /// be read is not there, and of two with the same name the first counts,
+    /// readable or not. The text of the value is already in the charge.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::MemoryBudgetExceeded`] if it does not fit.
+    pub(crate) fn add(
+        &mut self,
+        name: String,
+        value: Option<PropertyValue>,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        let bytes = name.len().saturating_mul(2).saturating_add(CUSTOM_OVERHEAD);
+        self.charge.add(budget, bytes)?;
+        if !name.is_empty()
+            && self.names.insert(sheet_name_key(&name))
+            && let Some(value) = value
+        {
+            self.values.push((name, value));
+        }
+        Ok(())
+    }
+}
+
+/// The custom properties `read` from a part of their own: none if it is
+/// broken, so that the standard ones still read (spec §5.6, user decision
+/// in #827 11.4a).
+pub(crate) fn none_if_broken(
+    read: Result<Vec<(String, PropertyValue)>>,
+) -> Result<Vec<(String, PropertyValue)>> {
+    match read {
+        Err(error) if error.kind() == ErrorKind::Corrupt => Ok(Vec::new()),
+        read => read,
     }
 }
 
@@ -144,7 +248,16 @@ impl DocumentProperties {
     /// `true` if no property is set: then no part of the properties is
     /// written at all.
     pub(crate) fn is_empty(&self) -> bool {
-        *self == Self::default()
+        self.custom.is_empty() && !self.has_fields()
+    }
+
+    /// `true` if a standard property is set: xlsx and xls write them in a
+    /// part of their own.
+    pub(crate) fn has_fields(&self) -> bool {
+        Field::ALL.iter().any(|field| match field.of(self) {
+            FieldValue::Text(value) => value.is_some(),
+            FieldValue::Date(value) => value.is_some(),
+        })
     }
 
     /// Checks the limits shared by every File Format, when the Writer is
@@ -155,37 +268,91 @@ impl DocumentProperties {
     /// [`ErrorKind::LimitExceeded`] for a string over 32,767 UTF-16 code
     /// units; [`ErrorKind::InvalidValue`] for a [`Timestamp`] outside
     /// 1601-01-01T00:00:00Z..=9999-12-31T23:59:59Z, the range that both
-    /// FILETIME and W3CDTF represent.
+    /// FILETIME and W3CDTF represent. For a custom property also what
+    /// [`custom`](Self::custom) says.
     pub(crate) fn validate(&self) -> Result<()> {
         for &field in Field::ALL {
             let name = field.name();
             match field.of(self) {
-                FieldValue::Text(Some(value))
-                    if value.encode_utf16().count() > MAX_STRING_UNITS =>
-                {
-                    return Err(Error::new(
-                        ErrorKind::LimitExceeded,
-                        format!(
-                            "document property {name} is longer than {MAX_STRING_UNITS} UTF-16 code units"
-                        ),
-                    ));
+                FieldValue::Text(Some(value)) => check_text(name, value)?,
+                FieldValue::Date(Some(value)) => check_date(name, value)?,
+                FieldValue::Text(None) | FieldValue::Date(None) => {}
+            }
+        }
+        let mut names = HashSet::new();
+        for (name, value) in &self.custom {
+            let invalid = |why: &str| {
+                Err(Error::new(
+                    ErrorKind::InvalidValue,
+                    format!("custom document property {name:?} {why}"),
+                ))
+            };
+            if name.is_empty() {
+                return invalid("has no name");
+            }
+            if name.encode_utf16().count() > MAX_CUSTOM_NAME {
+                return Err(Error::new(
+                    ErrorKind::LimitExceeded,
+                    format!(
+                        "the name of the custom document property {name:?} is longer than \
+                         {MAX_CUSTOM_NAME} UTF-16 code units"
+                    ),
+                ));
+            }
+            if !names.insert(sheet_name_key(name)) {
+                return invalid("has the name of another, regardless of case");
+            }
+            match value {
+                PropertyValue::String(value) => check_text(name, value)?,
+                PropertyValue::Timestamp(value) => check_date(name, *value)?,
+                PropertyValue::Number(value) if !value.is_finite() => {
+                    return invalid("is not a finite number");
                 }
-                FieldValue::Date(Some(value))
-                    if !(Timestamp::MIN_UNIX_SECONDS..=Timestamp::MAX_UNIX_SECONDS)
-                        .contains(&value.seconds) =>
-                {
-                    return Err(Error::new(
-                        ErrorKind::InvalidValue,
-                        format!(
-                            "document property {name} is outside 1601-01-01T00:00:00Z..=9999-12-31T23:59:59Z"
-                        ),
-                    ));
-                }
-                FieldValue::Text(_) | FieldValue::Date(_) => {}
+                PropertyValue::Number(_) | PropertyValue::Bool(_) => {}
             }
         }
         Ok(())
     }
+
+    /// Checks that XML 1.0 can hold the names and the texts of the custom
+    /// properties (spec §9.0).
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::InvalidValue`] naming the property and the character.
+    pub(crate) fn check_custom_xml(&self) -> Result<()> {
+        for (name, value) in &self.custom {
+            check_xml_text("the name of the custom document property", name)?;
+            if let PropertyValue::String(value) = value {
+                check_xml_text(&format!("document property {name}"), value)?;
+            }
+        }
+        Ok(())
+    }
+}
+
+/// The limit of the text `value` of the property `name`.
+fn check_text(name: &str, value: &str) -> Result<()> {
+    if value.encode_utf16().count() > MAX_STRING_UNITS {
+        return Err(Error::new(
+            ErrorKind::LimitExceeded,
+            format!("document property {name} is longer than {MAX_STRING_UNITS} UTF-16 code units"),
+        ));
+    }
+    Ok(())
+}
+
+/// The range of the date `value` of the property `name`.
+fn check_date(name: &str, value: Timestamp) -> Result<()> {
+    if !(Timestamp::MIN_UNIX_SECONDS..=Timestamp::MAX_UNIX_SECONDS).contains(&value.seconds) {
+        return Err(Error::new(
+            ErrorKind::InvalidValue,
+            format!(
+                "document property {name} is outside 1601-01-01T00:00:00Z..=9999-12-31T23:59:59Z"
+            ),
+        ));
+    }
+    Ok(())
 }
 
 /// An instant in UTC, in seconds since the Unix epoch.

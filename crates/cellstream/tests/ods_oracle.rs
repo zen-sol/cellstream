@@ -91,6 +91,12 @@ fn read(path: &Path, facts: &mut BTreeMap<Key, String>) -> cellstream::Result<()
     ] {
         facts.insert(("property", Place::Workbook, name.to_owned()), value);
     }
+    for (name, value) in p.custom {
+        facts.insert(
+            ("custom property", Place::Workbook, name),
+            format!("{value:?}"),
+        );
+    }
     for (at, (name, visibility)) in sheets.into_iter().enumerate() {
         facts.insert(
             ("sheet", Place::Sheet(at), String::new()),

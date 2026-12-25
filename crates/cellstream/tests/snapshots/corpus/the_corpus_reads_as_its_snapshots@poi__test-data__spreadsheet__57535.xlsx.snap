@@ -10,6 +10,11 @@ property description None
 property last_modified_by Some("karlp")
 property created Some(Timestamp { seconds: 1423000637 })
 property modified Some(Timestamp { seconds: 1423006608 })
+property custom "_AdHocReviewCycleID" Number(-1678205061.0)
+property custom "_NewReviewCycle" String("")
+property custom "_EmailSubject" String("trouble reading spreadsheet with circular reference ")
+property custom "_AuthorEmail" String("KarlP@azasrs.gov")
+property custom "_AuthorEmailDisplayName" String("Karl Polen")
 sheet 0 Sheet1 Visible
 style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 2 String("col 1") None s0

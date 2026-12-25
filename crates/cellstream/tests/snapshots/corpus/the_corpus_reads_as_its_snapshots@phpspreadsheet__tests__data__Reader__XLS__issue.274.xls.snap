@@ -10,6 +10,8 @@ property description None
 property last_modified_by Some("Maxim Bulygin")
 property created Some(Timestamp { seconds: 1510641982 })
 property modified Some(Timestamp { seconds: 1510642368 })
+property custom "AppVersion" String("14.0300")
+property custom "Company" String("Flight Consulting Group Ltd.")
 sheet 0 Sheet1 Visible
 width 0 0..=255 60
 sheet 1 Sheet2 Visible

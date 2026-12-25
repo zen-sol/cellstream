@@ -10,6 +10,9 @@ property description None
 property last_modified_by Some("Yury Batrakov")
 property created Some(Timestamp { seconds: 1200922995 })
 property modified Some(Timestamp { seconds: 1211903976 })
+property custom "description" String("another value")
+property custom "Описание" String("всякое-разное")
+property custom "таўсиф" String("турли")
 sheet 0 Страница 1 Visible
 width 0 0 278
 style 0 Style { font: Font { name: Some("Times New Roman"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }

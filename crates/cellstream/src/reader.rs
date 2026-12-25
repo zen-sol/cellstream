@@ -140,12 +140,13 @@ impl<R: Read + Seek> Reader<R> {
 
     /// The Document Properties of the Workbook (spec §5.6), read the first
     /// time: all `None` without them, and `None` for a field that cannot be
-    /// read.
+    /// read. A custom property that cannot be read is not there, nor is any
+    /// if their own part, in xlsx and xls, is broken.
     ///
     /// # Errors
     ///
-    /// - [`ErrorKind::Corrupt`] for properties that are not well formed,
-    ///   which does not poison the Reader;
+    /// - [`ErrorKind::Corrupt`] for standard properties that are not well
+    ///   formed, which does not poison the Reader;
     /// - [`ErrorKind::Usage`] if an earlier error poisoned the Reader;
     /// - [`ErrorKind::MemoryBudgetExceeded`] if a property does not fit;
     /// - [`ErrorKind::Io`] if reading the source fails.

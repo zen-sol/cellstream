@@ -10,6 +10,13 @@ property description None
 property last_modified_by Some("onealj ")
 property created Some(Timestamp { seconds: 1467286049 })
 property modified Some(Timestamp { seconds: 1468708088 })
+property custom "AppVersion" String("14.0300")
+property custom "Company" String("Vaadin")
+property custom "DocSecurity" Number(0.0)
+property custom "HyperlinksChanged" Bool(false)
+property custom "LinksUpToDate" Bool(false)
+property custom "ScaleCrop" Bool(false)
+property custom "ShareDoc" Bool(false)
 sheet 0 Sheet1 Visible
 width 0 0 335
 width 0 1..=1024 85
