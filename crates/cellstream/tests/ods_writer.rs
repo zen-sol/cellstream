@@ -80,8 +80,35 @@ fn the_package_has_the_parts_of_the_spec_in_order() {
             "mimetype",
             "META-INF/manifest.xml",
             "styles.xml",
-            "content.xml"
+            "content.xml",
+            "meta.xml"
         ]
+    );
+}
+
+// Spec §9.3 (#850): PhpSpreadsheet refuses an ods without `meta.xml`, so it is
+// there, and in the manifest, without properties too.
+#[test]
+fn meta_xml_is_written_without_properties_too() {
+    let mut writer = writer();
+    writer.start_sheet("Data", &[]).unwrap();
+    let file = writer.finish().unwrap();
+    let parts = parts(&file);
+    assert!(
+        parts[1].1.ends_with(
+            r#"<manifest:file-entry manifest:full-path="meta.xml" manifest:media-type="text/xml"/></manifest:manifest>"#
+        ),
+        "{}",
+        parts[1].1
+    );
+    let (_, meta) = parts.iter().find(|(name, _)| name == "meta.xml").unwrap();
+    assert!(
+        meta.ends_with("<office:meta></office:meta></office:document-meta>"),
+        "{meta}"
+    );
+    assert_eq!(
+        reader(file).properties().unwrap(),
+        DocumentProperties::default()
     );
 }
 

@@ -265,12 +265,6 @@ impl<'a> From<&'a mut Option<Timestamp>> for FieldSlot<'a> {
 }
 
 impl DocumentProperties {
-    /// `true` if no property is set: then no part of the properties is
-    /// written at all.
-    pub(crate) fn is_empty(&self) -> bool {
-        self.custom.is_empty() && !Field::ALL.iter().any(|field| field.is_set(self))
-    }
-
     /// Checks the limits shared by every File Format, when the Writer is
     /// created.
     ///
@@ -414,17 +408,6 @@ impl Timestamp {
 mod tests {
     use super::*;
     use crate::ErrorKind;
-
-    #[test]
-    fn empty_properties_write_nothing() {
-        assert!(DocumentProperties::default().is_empty());
-        let properties = DocumentProperties {
-            keywords: Some(String::new()),
-            ..DocumentProperties::default()
-        };
-        assert!(!properties.is_empty());
-        properties.validate().unwrap();
-    }
 
     #[test]
     fn strings_up_to_32767_utf16_units() {

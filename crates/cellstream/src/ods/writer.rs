@@ -55,8 +55,7 @@ const COLUMN_STYLE_ESTIMATE: usize = 16;
 const DEFAULT_STYLE_ESTIMATE: usize = 64;
 
 /// The manifest (ODF 1.4 Part 2 §4) after the namespace of its root: the
-/// entry `/` and one per part, but `meta.xml` ([`META_ENTRY`]) and the end
-/// ([`MANIFEST_END`]).
+/// entry `/` and one per part.
 const MANIFEST: &str = concat!(
     " manifest:version=\"1.4\">",
     "<manifest:file-entry manifest:full-path=\"/\" manifest:version=\"1.4\"",
@@ -65,11 +64,9 @@ const MANIFEST: &str = concat!(
     "\"/>",
     "<manifest:file-entry manifest:full-path=\"styles.xml\" manifest:media-type=\"text/xml\"/>",
     "<manifest:file-entry manifest:full-path=\"content.xml\" manifest:media-type=\"text/xml\"/>",
+    "<manifest:file-entry manifest:full-path=\"meta.xml\" manifest:media-type=\"text/xml\"/>",
+    "</manifest:manifest>",
 );
-/// The entry of `meta.xml` in the manifest, only with properties.
-const META_ENTRY: &str =
-    "<manifest:file-entry manifest:full-path=\"meta.xml\" manifest:media-type=\"text/xml\"/>";
-const MANIFEST_END: &str = "</manifest:manifest>";
 
 /// The namespaces of the document parts (ODF 1.4 Part 3 §3.1.3, Table 1).
 fn namespaces() -> String {
@@ -154,7 +151,7 @@ pub struct Writer<W: Write> {
     digit: DigitWidth,
     /// The Sheets the Formulas cite, checked at `finish` (spec §5.2).
     cited: CitedSheets,
-    /// Written to `meta.xml` if not empty.
+    /// Written to `meta.xml`.
     properties: DocumentProperties,
     poisoned: Poison,
     /// Send but not Sync (spec §4.3).
@@ -855,11 +852,6 @@ impl<W: Write> Writer<W> {
         );
         zip.write(root.as_bytes())?;
         zip.write(MANIFEST.as_bytes())?;
-        let meta = !self.properties.is_empty();
-        if meta {
-            zip.write(META_ENTRY.as_bytes())?;
-        }
-        zip.write(MANIFEST_END.as_bytes())?;
         zip.start_entry("styles.xml")?;
         zip.write(styles(&self.normal, self.digit).as_bytes())?;
         let head = format!(
@@ -883,12 +875,11 @@ impl<W: Write> Writer<W> {
             self.body_len,
             deflated_len,
         )?;
-        // Spec §5.6, §9.3: `meta.xml` only with properties.
-        if meta {
-            zip.start_entry(super::meta::META)?;
-            let xml = super::meta::LAYOUT.xml(&self.properties, DECLARATION);
-            zip.write(xml.as_bytes())?;
-        }
+        // Spec §9.3 (#850): without properties too, or PhpSpreadsheet refuses
+        // the file.
+        zip.start_entry(super::meta::META)?;
+        let xml = super::meta::LAYOUT.xml(&self.properties, DECLARATION);
+        zip.write(xml.as_bytes())?;
         let sink = zip
             .finish()?
             .into_inner()
