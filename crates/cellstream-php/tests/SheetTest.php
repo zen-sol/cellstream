@@ -280,6 +280,19 @@ final class SheetTest extends TestCase
         self::assertEqualsWithDelta([0.0, 0.5, 1.0, 2.0, null, 10.0, 15.57, 50.0, 100.0, 255.0], $widths, 0.005);
     }
 
+    public function testTheDefaultColumnWidthIsInCharactersWithNullForTheOneOfExcel(): void
+    {
+        // Spec §5.4; the pixels of generation-log-default-width.json: 80, 75
+        // and 0, read back as (80 - 5) / 7, 10 and 0 characters.
+        $reader = Reader::open(self::fixture('excel/default-width-written.xlsx'));
+        $width = static fn(string $name): ?float => $reader->sheet($name)->defaultColumnWidth();
+
+        self::assertNull($width('none'));
+        self::assertEqualsWithDelta(10.714, $width('base 10'), 0.001);
+        self::assertSame(10.0, $width('default 10.7109375'));
+        self::assertSame(0.0, $width('default 0'));
+    }
+
     public function testMergedRangesComeInA1NotationAfterTheLastRow(): void
     {
         // The facts of excel/README.md for 06-merged.
@@ -303,7 +316,7 @@ final class SheetTest extends TestCase
         $reader = Reader::open(self::fixture('excel/merged.xlsx'));
         $stale = $reader->firstSheet();
         $reader->firstSheet();
-        foreach (['columnWidths', 'mergedRanges'] as $method) {
+        foreach (['columnWidths', 'defaultColumnWidth', 'mergedRanges'] as $method) {
             try {
                 $stale->$method();
                 self::fail("no exception from $method");
@@ -313,7 +326,7 @@ final class SheetTest extends TestCase
         }
         $sheet = $reader->firstSheet();
         $reader->close();
-        foreach (['columnWidths', 'mergedRanges'] as $method) {
+        foreach (['columnWidths', 'defaultColumnWidth', 'mergedRanges'] as $method) {
             try {
                 $sheet->$method();
                 self::fail("no exception from $method");

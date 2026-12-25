@@ -11,6 +11,7 @@ property last_modified_by None
 property created None
 property modified None
 sheet 0 FAM Visible
+default width 0 70
 width 0 0 10
 width 0 1..=97 58
 style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 169, g: 196, b: 233 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@"), indent: None }
@@ -217,4 +218,4 @@ cell 0 2 2 Number(11505.1536104782) None s3
 cell 0 2 3 Number(10526.5332168759) None s3
 cell 0 2 4 Number(11287.2669849437) None s3
 cell 0 2 5 Number(12208.3029519358) None s3
-… 7371 more lines, 7368 Cells, sha256 8046ce503ec5b652bddbad1a59067fc24c39ef195a401a99617d5ef08461848d
+… 7372 more lines, 7368 Cells, sha256 ae6a775f2ea5801914f29458dfb4c9d74df03c5afc94ff05628c8baac2ebca31

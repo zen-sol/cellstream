@@ -11,6 +11,7 @@ property last_modified_by Some("Yaniv Kunda")
 property created Some(Timestamp { seconds: 1340116535 })
 property modified Some(Timestamp { seconds: 1399818035 })
 sheet 0 Worksheet Visible
+default width 0 117
 width 0 0..=16383 117
 style 0 Style { font: Font { name: Some("Segoe UI"), size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 102, b: 17 }), borders: Borders { top: None, right: Some(Border { style: Thin, color: Some(Color { r: 242, g: 242, b: 242 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 242, g: 242, b: 242 }) }), left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("Header A") None s0

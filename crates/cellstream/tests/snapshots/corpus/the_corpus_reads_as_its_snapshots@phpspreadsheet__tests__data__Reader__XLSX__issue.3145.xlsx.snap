@@ -11,6 +11,7 @@ property last_modified_by Some("Microsoft Office User")
 property created Some(Timestamp { seconds: 1444636647 })
 property modified Some(Timestamp { seconds: 1666870921 })
 sheet 0 Import Template Visible
+default width 0 80
 width 0 0 260
 width 0 1 152
 width 0 2 202
@@ -221,4 +222,4 @@ cell 0 24 4 Empty None s1
 cell 0 24 5 Empty None s1
 cell 0 24 6 Empty None s1
 cell 0 24 7 Empty None s1
-… 3993 more lines, 3893 Cells, sha256 05a3023cebffbf5e1b7be5b01fbd49d76aef6c9691078cca1c9aa10e0a1374e4
+… 3994 more lines, 3893 Cells, sha256 968daf0cc578a83e9bc16e638e1b37ba3c039a42da980a156c418fc61215bfed

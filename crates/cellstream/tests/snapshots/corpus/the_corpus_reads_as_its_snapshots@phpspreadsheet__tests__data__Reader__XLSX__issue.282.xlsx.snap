@@ -11,6 +11,7 @@ property last_modified_by Some("Owen Leibman")
 property created Some(Timestamp { seconds: 1512368093 })
 property modified Some(Timestamp { seconds: 1746823546 })
 sheet 0 Sheet1 Visible
+default width 0 75
 style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 49, g: 134, b: 155 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("C1") None s0
 style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 118, g: 147, b: 60 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }

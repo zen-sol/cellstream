@@ -11,6 +11,7 @@ property last_modified_by Some("FFCZ")
 property created Some(Timestamp { seconds: 1546579740 })
 property modified Some(Timestamp { seconds: 1686730696 })
 sheet 0 1月 Visible
+default width 0 63
 width 0 0 63
 width 0 1 160
 width 0 2 166
@@ -156,6 +157,7 @@ cell 0 4 27 Number(0.0) Some("=SUM(AB4:AB4)") s10
 cell 0 4 28 Number(5319.28) Some("=SUM(AC4:AC4)") s10
 merge 0 CellRange { first_row: 0, last_row: 0, first_column: 0, last_column: 29 }
 sheet 1 2月 Visible
+default width 1 63
 width 1 0 63
 width 1 1 160
 width 1 2 166
@@ -273,4 +275,4 @@ cell 1 4 15 Number(10000.0) Some("=SUM(P4:P4)") s10
 cell 1 4 16 Number(10.02) Some("=SUM(Q4:Q4)") s10
 cell 1 4 17 Number(0.0) Some("=SUM(R4:R4)") s10
 cell 1 4 18 Number(0.0) Some("=SUM(S4:S4)") s10
-… 5933 more lines, 5672 Cells, sha256 febd4008fe71a5e0905e2612b9d1d4a9b1a290d05cd61b15d632bfd146998169
+… 5944 more lines, 5672 Cells, sha256 8538479aae04836107298111324386acf0a8a517ce433bc575b9ce2e447d27c1

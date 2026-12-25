@@ -1,0 +1,41 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/libreoffice/default-width-ods.ods
+---
+[default width]
+0 76 → 72
+1 76 → 72
+2 113 → 108
+4 - → 72
+7 - → 58
+8 - → 58
+10 - → 58
+[width]
+0!A:IV 76 → 72
+0!IW:XFD - → 72
+1!A 113 → 108
+1!B:IV 76 → 72
+1!IW:XFD - → 72
+2!A:LCA 76 → 72
+2!LCB 113 → 108
+2!LCC:XFD - → 108
+3!A:LCB 76 → 72
+3!LCC:XFD 113 → 108
+4!A:NT 113 → 108
+4!NU:XFD 76 → 72
+5!A:XFC 76 → 72
+5!XFD 113 → 108
+6!A 113 → 108
+6!B:XFC 76 → 72
+6!XFD - → 58
+7!A:D 113 → 108
+7!E 76 → 72
+7!F:IV 64 → 61
+7!IW:XFD - → 58
+8!A:C 76 → 72
+8!D:IV 64 → 61
+8!IW:XFD - → 58
+9!A:C 76 → 72
+10!A 113 → 108
+10!B:AMJ 76 → 72
+10!AMK:XFD - → 58

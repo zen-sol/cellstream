@@ -11,6 +11,7 @@ property last_modified_by Some("Alberto Diaz-Durana")
 property created Some(Timestamp { seconds: 1776295888 })
 property modified Some(Timestamp { seconds: 1778840183 })
 sheet 0 Sheet1 Visible
+default width 0 81
 width 0 0 181
 width 0 1 464
 width 0 2 384

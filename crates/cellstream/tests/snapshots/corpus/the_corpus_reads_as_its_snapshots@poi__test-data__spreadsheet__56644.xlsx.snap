@@ -11,6 +11,7 @@ property last_modified_by Some("")
 property created Some(Timestamp { seconds: 1158364800 })
 property modified Some(Timestamp { seconds: 1403162029 })
 sheet 0 samplelist Visible
+default width 0 61
 width 0 0 106
 width 0 1 131
 width 0 2 111
@@ -251,4 +252,4 @@ cell 0 24 18 Empty None s27
 cell 0 24 19 Empty None s27
 cell 0 24 20 Empty None s27
 cell 0 24 21 Empty None s27
-… 2268 more lines, 2263 Cells, sha256 b03e5a4d50ab0844b130161f0f328e3d1aa0198697be25519770e67462a12ba6
+… 2269 more lines, 2263 Cells, sha256 3b7e0adeeb1a9404cdb1e2abf5970e2550ec13acf3db0e0265d232339e0d81fe

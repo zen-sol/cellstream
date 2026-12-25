@@ -16,7 +16,7 @@ use flate2::Compression;
 
 use crate::arrays::ArrayRanges;
 use crate::cited_sheets::CitedSheets;
-use crate::columns::{DEFAULT_PIXELS, check_widths, runs};
+use crate::columns::{DEFAULT_PIXELS, check_options, runs};
 use crate::error::Poison;
 use crate::formula::{self, WrittenFormula};
 use crate::grid::{GRID, MAX_COLUMN, MAX_ROW};
@@ -35,7 +35,7 @@ use crate::xml::{check_xml_text, push_attribute, push_text};
 use crate::zip_archive::{Deflated, ZipArchive};
 use crate::{
     CellInput, CellRange, Date, DocumentProperties, Duration, Error, ErrorKind, ErrorValue, Format,
-    Location, Result, Style, StyleFidelity, StyleId, Value, WriteOptions,
+    Location, Result, SheetOptions, Style, StyleFidelity, StyleId, Value, WriteOptions,
 };
 
 /// The XML declaration of every part (spec §9.3).
@@ -401,9 +401,13 @@ impl<W: Write> Writer<W> {
         })
     }
 
-    /// Starts a new Sheet named `name`, closing the previous one, with the
-    /// widths in characters of `column_widths` (spec §5.4): each width
-    /// becomes an automatic column style, 0 a hidden column.
+    /// Starts a new Sheet named `name`, closing the previous one, with its
+    /// [`SheetOptions`], or the column widths alone as (column, width in
+    /// characters) pairs (spec §5.4): each width becomes an automatic column
+    /// style, 0 a hidden column. A default width is the one of every column
+    /// after the last with a width of its own, so they read back as explicit
+    /// too; Excel takes it as the default, and a Reader does, only if they
+    /// are more than half of the grid.
     ///
     /// # Errors
     ///
@@ -413,15 +417,22 @@ impl<W: Write> Writer<W> {
     /// used, regardless of case, or a column beyond 16,384;
     /// [`ErrorKind::Usage`] for a column given twice; [`ErrorKind::Io`] if
     /// writing the temporary file fails.
-    pub fn start_sheet(&mut self, name: &str, column_widths: &[(u16, f64)]) -> Result<()> {
+    pub fn start_sheet<'a>(
+        &mut self,
+        name: &str,
+        options: impl Into<SheetOptions<'a>>,
+    ) -> Result<()> {
+        let options = options.into();
         self.guard(|this| {
             check_xml_text("Sheet name", name)?;
             check_name(name, &this.sheets)?;
-            check_widths(column_widths, GRID)?;
-            let runs = runs(column_widths);
+            let default = check_options(options, GRID)?;
+            let runs = runs(options.column_widths, default);
             let new_styles = runs
                 .iter()
-                .filter(|&&(_, _, px)| px != 0 && !this.column_styles.contains(&px))
+                .map(|&(_, _, px)| px)
+                .chain((default != DEFAULT_PIXELS).then_some(default))
+                .filter(|&px| px != 0 && !this.column_styles.contains(&px))
                 .count();
             this.budget
                 .reserve(name.len() + SHEET_ESTIMATE + new_styles * COLUMN_STYLE_ESTIMATE)?;
@@ -429,7 +440,7 @@ impl<W: Write> Writer<W> {
             let mut xml = String::from("<table:table table:name=\"");
             push_attribute(&mut xml, name);
             let _ = write!(xml, "\" table:style-name=\"{TABLE_STYLE}\">");
-            this.push_columns(&mut xml, &runs);
+            this.push_columns(&mut xml, &runs, default);
             this.write_body(xml.as_bytes())?;
             this.sheets.push(name.to_owned());
             this.current = Some(Sheet::default());
@@ -438,41 +449,43 @@ impl<W: Write> Writer<W> {
     }
 
     /// Appends the `table:table-column` elements of a table with the
-    /// widths of `runs` (spec §5.4, §9.3): they cover the grid, since the
-    /// schema of `table:table` (ODF 1.4 Part 3 §9.1.2) asks for at least
-    /// one; a run of a width has its automatic column style (§9.1.6), and a
-    /// hidden column `table:visibility="collapse"` (§19.749.2).
-    fn push_columns(&mut self, xml: &mut String, runs: &[(u16, u16, u16)]) {
+    /// widths of `runs`, and `default` pixels for the other columns (spec
+    /// §5.4, §9.3): they cover the grid, since the schema of `table:table`
+    /// (ODF 1.4 Part 3 §9.1.2) asks for at least one.
+    fn push_columns(&mut self, xml: &mut String, runs: &[(u16, u16, u16)], default: u16) {
+        let other = Some(default).filter(|&px| px != DEFAULT_PIXELS);
         let mut next: u32 = 0;
-        let push_plain = |xml: &mut String, until: u32, next: u32| {
-            if until > next {
-                xml.push_str("<table:table-column");
-                push_repeated(xml, "columns", until - next);
-                xml.push_str("/>");
-            }
-        };
         for &(first, last, px) in runs {
-            push_plain(xml, u32::from(first), next);
-            xml.push_str("<table:table-column");
-            // #531: no style, since the schema refuses a width of 0.
-            if px == 0 {
-                xml.push_str(" table:visibility=\"collapse\"");
-            } else {
-                let index = self
-                    .column_styles
-                    .iter()
-                    .position(|&p| p == px)
-                    .unwrap_or_else(|| {
-                        self.column_styles.push(px);
-                        self.column_styles.len() - 1
-                    });
-                let _ = write!(xml, " table:style-name=\"co{}\"", index + 1);
-            }
-            push_repeated(xml, "columns", u32::from(last - first) + 1);
-            xml.push_str("/>");
+            self.push_column(xml, other, u32::from(first) - next);
+            self.push_column(xml, Some(px), u32::from(last - first) + 1);
             next = u32::from(last) + 1;
         }
-        push_plain(xml, u32::from(MAX_COLUMN) + 1, next);
+        self.push_column(xml, other, u32::from(MAX_COLUMN) + 1 - next);
+    }
+
+    /// Appends the `table:table-column` of `count` columns, if any: a width
+    /// in pixels has its automatic column style (§9.1.6), and a hidden
+    /// column `table:visibility="collapse"` (§19.749.2).
+    fn push_column(&mut self, xml: &mut String, pixels: Option<u16>, count: u32) {
+        if count == 0 {
+            return;
+        }
+        xml.push_str("<table:table-column");
+        match pixels {
+            None => {}
+            // #531: no style, since the schema refuses a width of 0.
+            Some(0) => xml.push_str(" table:visibility=\"collapse\""),
+            Some(px) => {
+                let styles = &mut self.column_styles;
+                let index = styles.iter().position(|&p| p == px).unwrap_or_else(|| {
+                    styles.push(px);
+                    styles.len() - 1
+                });
+                let _ = write!(xml, " table:style-name=\"co{}\"", index + 1);
+            }
+        }
+        push_repeated(xml, "columns", count);
+        xml.push_str("/>");
     }
 
     /// Writes the end of the current Sheet; a table without rows gets one

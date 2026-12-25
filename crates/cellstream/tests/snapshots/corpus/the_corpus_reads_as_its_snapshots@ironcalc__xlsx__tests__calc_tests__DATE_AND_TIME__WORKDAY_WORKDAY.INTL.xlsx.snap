@@ -11,6 +11,7 @@ property last_modified_by Some("")
 property created Some(Timestamp { seconds: 1433528240 })
 property modified Some(Timestamp { seconds: 1794494952 })
 sheet 0 Sheet1 Visible
+default width 0 62
 width 0 0..=3 110
 width 0 4 268
 width 0 5 71
@@ -228,4 +229,4 @@ cell 0 26 2 Error(Value) Some("=WORKDAY(A27,B27)") s6
 cell 0 26 3 Error(Value) Some("=WORKDAY.INTL(A27,B27)") s6
 cell 0 26 4 String("Boolean") None s3
 cell 0 26 8 Error(Num) Some("=WORKDAY.INTL(DATE(2025,1,10),10,J27)") s4
-… 251 more lines, 239 Cells, sha256 d2b671e24b23b696ec8ccda073eb1ed3de6972920c2f195fcaf613e678639eb8
+… 252 more lines, 239 Cells, sha256 82b8c88e35f9c7995f8a938f433202d61209ef264a211173e40866dad72b48e8

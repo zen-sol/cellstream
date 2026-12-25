@@ -11,6 +11,7 @@ property last_modified_by Some("Microsoft Office User")
 property created Some(Timestamp { seconds: 1521153630 })
 property modified Some(Timestamp { seconds: 1521179529 })
 sheet 0 Sheet1 Visible
+default width 0 63
 width 0 0 201
 width 0 1 168
 style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }

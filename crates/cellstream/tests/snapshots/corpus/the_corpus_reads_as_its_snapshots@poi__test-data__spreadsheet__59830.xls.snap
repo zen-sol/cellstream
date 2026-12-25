@@ -11,6 +11,7 @@ property last_modified_by Some("tuc6")
 property created Some(Timestamp { seconds: 919259556 })
 property modified Some(Timestamp { seconds: 1207684536 })
 sheet 0 Sheet1 Visible
+default width 0 67
 width 0 0 353
 width 0 1..=2 47
 width 0 3..=12 33

@@ -11,6 +11,7 @@ property last_modified_by Some("nick")
 property created Some(Timestamp { seconds: 1115819208 })
 property modified Some(Timestamp { seconds: 1615762068 })
 sheet 0 EverythingTests Visible
+default width 0 63
 width 0 0 30
 width 0 1 86
 width 0 2 124
@@ -242,4 +243,4 @@ cell 0 9 6 String("alphanum") None s13
 cell 0 9 7 Number(3.0) None s13
 cell 0 9 8 String("ric") None s13
 cell 0 9 9 String("row") None s13
-… 4795 more lines, 4741 Cells, sha256 557fa26af4cf16aa7ca32bf0e4a9829e323639e71f8434c7638026b64d931038
+… 4798 more lines, 4741 Cells, sha256 d20de52ea49e48e47a51c50ec439775d77b70da764b0f56b95548efc8f6bd9e8

@@ -12,6 +12,7 @@ property created Some(Timestamp { seconds: 1433528240 })
 property modified Some(Timestamp { seconds: 1763334551 })
 sheet 0 hidden Hidden
 sheet 1 N Visible
+default width 1 62
 width 1 0 116
 width 1 1 110
 width 1 2 372

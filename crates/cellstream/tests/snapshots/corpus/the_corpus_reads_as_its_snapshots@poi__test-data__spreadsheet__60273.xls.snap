@@ -11,6 +11,7 @@ property last_modified_by Some("Allison, Timothy B.")
 property created Some(Timestamp { seconds: 1071773320 })
 property modified Some(Timestamp { seconds: 1476813891 })
 sheet 0 1.3_General_Combined Visible
+default width 0 62
 width 0 0 307
 width 0 1 97
 width 0 2..=3 86

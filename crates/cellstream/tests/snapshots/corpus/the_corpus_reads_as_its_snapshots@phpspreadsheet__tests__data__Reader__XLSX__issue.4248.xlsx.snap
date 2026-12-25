@@ -11,6 +11,7 @@ property last_modified_by Some("Guillaume Harvengt")
 property created Some(Timestamp { seconds: 1691067849 })
 property modified Some(Timestamp { seconds: 1732610967 })
 sheet 0 Simulateur eau-déchets Visible
+default width 0 80
 width 0 0 27
 width 0 1 15
 width 0 2 245
@@ -273,4 +274,4 @@ style 51 Style { font: Font { name: None, size: None, bold: None, italic: Some(t
 cell 0 24 6 Empty None s51
 cell 0 24 7 Empty None s51
 cell 0 24 8 Empty None s6
-… 700 more lines, 632 Cells, sha256 93270737913dcfe98675d4b79fb213dbf774451c5d104c31a383b9562094215b
+… 704 more lines, 632 Cells, sha256 6e5e184862560ce099298b1d6031548e45057f151f7cfdd7e5a52bf2613350f7

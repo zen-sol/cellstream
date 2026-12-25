@@ -11,6 +11,7 @@ property last_modified_by Some("Nicolas Hatcher")
 property created Some(Timestamp { seconds: 1678834543 })
 property modified Some(Timestamp { seconds: 1678874663 })
 sheet 0 Sheet1 Visible
+default width 0 80
 style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 Number(1.0) None s0
 cell 0 0 1 Number(6.0) None s0
@@ -48,6 +49,7 @@ cell 0 14 0 Number(15.0) None s0
 cell 0 14 2 Number(54.0) Some("=SUM(INDIRECT(\"A12\"):INDIRECT(\"A15\"))") s1
 cell 0 14 3 String("<= INDIRECT") None s0
 sheet 1 Sheet2 Visible
+default width 1 80
 cell 1 0 0 Number(40.0) Some("=SUM(B1:OFFSET(B1,3,0))") s1
 cell 1 0 1 Number(12.0) None s0
 cell 1 1 0 Number(28.0) Some("=SUM(OFFSET(A1,1,1):B3)") s1

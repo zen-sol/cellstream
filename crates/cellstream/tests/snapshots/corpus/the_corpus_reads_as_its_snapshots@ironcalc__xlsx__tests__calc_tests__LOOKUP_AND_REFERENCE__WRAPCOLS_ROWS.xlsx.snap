@@ -11,6 +11,7 @@ property last_modified_by Some("Daniel González-Albo Campillo")
 property created Some(Timestamp { seconds: 1779184531 })
 property modified Some(Timestamp { seconds: 1794930520 })
 sheet 0 WRAPCOLS_ROWS Visible
+default width 0 80
 width 0 0..=8 82
 style 0 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("London") None s0
@@ -169,6 +170,7 @@ cell 0 16 6 Empty None s1
 cell 0 16 7 Empty None s1
 cell 0 16 8 Empty None s1
 sheet 1 issue_1729 Visible
+default width 1 80
 width 1 0 222
 width 1 1 105
 width 1 2 303

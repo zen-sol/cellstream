@@ -31,11 +31,12 @@ const NAMES: [&str; 8] = [
 const PLAIN: [&str; 3] = ["Sheet1", "Data", "x"];
 
 /// The Cells of a Sheet with the index of their Style, the rows with the
-/// index of their Style, the widths and the merged ranges.
+/// index of their Style, the widths with the default one and the merged
+/// ranges.
 type SheetParts = (
     BTreeMap<(u32, u16), (Owned, Option<usize>, Option<Formula>)>,
     BTreeMap<u32, usize>,
-    BTreeMap<u16, f64>,
+    (BTreeMap<u16, f64>, Option<f64>),
     Vec<CellRange>,
     Vec<Array>,
 );
@@ -104,6 +105,7 @@ fn workbook_in(format: Formats) -> impl Strategy<Value = Workbook> {
                     .into_iter()
                     .zip(sheets)
                     .map(|(name, (cells, row_styles, widths, merges, arrays))| {
+                        let (widths, default_width) = widths;
                         let mut cells: BTreeMap<(u32, u16), Cell> = cells
                             .into_iter()
                             .map(|(at, (value, style, formula))| {
@@ -126,6 +128,7 @@ fn workbook_in(format: Formats) -> impl Strategy<Value = Workbook> {
                             cells,
                             row_styles,
                             widths,
+                            default_width,
                             merges,
                         }
                     })
@@ -276,11 +279,16 @@ fn sheet(format: Formats, prefixes: Vec<Piece>) -> impl Strategy<Value = SheetPa
         },
     );
     let row_styles = prop::collection::btree_map(row(), 0..count, 0..5);
-    let width = prop_oneof![
-        prop::sample::select(vec![0.0, 0.5, 1.0, 8.43, 15.5, 255.0]),
-        0.0_f64..=255.0,
-    ];
-    let widths = prop::collection::btree_map(column(), width, 0..6);
+    let width = || {
+        prop_oneof![
+            prop::sample::select(vec![0.0, 0.5, 1.0, 8.43, 15.5, 255.0]),
+            0.0_f64..=255.0,
+        ]
+    };
+    let widths = (
+        prop::collection::btree_map(column(), width(), 0..6),
+        prop::option::weighted(0.4, width()),
+    );
     (
         cells,
         row_styles,

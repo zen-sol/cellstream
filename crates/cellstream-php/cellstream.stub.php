@@ -413,6 +413,17 @@ final class Sheet
     public function columnWidths(): array {}
 
     /**
+     * The width in characters of the columns that `columnWidths()` gives as
+     * `null` or not at all, at any time: 0 when they are hidden, `null` for
+     * the 8.43 of Excel. In ods it is the width of the last columns, when
+     * they are more than half of the grid, and `columnWidths()` gives them
+     * too.
+     *
+     * @throws Exception an `InvalidUsage` when another Sheet was chosen after this one
+     */
+    public function defaultColumnWidth(): ?float {}
+
+    /**
      * The merged ranges, such as `A1:C1`, once the rows are read to the end.
      *
      * @return list<string>
@@ -526,13 +537,15 @@ final class Writer
      * @param array<int, float>|null $columnWidths widths in characters, 0 to
      *     255 (0 hides the column), keyed by 0-based column in any order;
      *     `null` is `[]`
+     * @param float|null $defaultColumnWidth the width in characters of every
+     *     other column, 0 to 255 (0 hides them); `null` is the 8.43 of Excel
      * @throws Exception an `InvalidValue` for a name that is not UTF-8 or a
      *     width that is not finite or outside 0 to 255, a `LimitExceeded` for
      *     a column past the grid of the File Format
      * @throws \TypeError for a string key or a width that is not an int or a float
      * @throws \ValueError for a negative key
      */
-    public function addSheet(string $name, ?array $columnWidths = null): SheetWriter {}
+    public function addSheet(string $name, ?array $columnWidths = null, ?float $defaultColumnWidth = null): SheetWriter {}
 
     /**
      * Completes the Workbook and closes the stream of a URL, so that a write

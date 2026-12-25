@@ -11,6 +11,7 @@ property last_modified_by Some("")
 property created Some(Timestamp { seconds: 1433528374 })
 property modified Some(Timestamp { seconds: 1553656906 })
 sheet 0 TOSHIBA_HITACHI_SKYWORTH Visible
+default width 0 62
 width 0 0 81
 width 0 1 96
 width 0 2 117

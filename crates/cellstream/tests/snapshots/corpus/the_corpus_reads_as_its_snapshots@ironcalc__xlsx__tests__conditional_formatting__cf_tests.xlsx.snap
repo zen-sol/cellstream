@@ -11,6 +11,7 @@ property last_modified_by Some("microsoft-image@theuniverse.today")
 property created Some(Timestamp { seconds: 1773760593 })
 property modified Some(Timestamp { seconds: 1779055885 })
 sheet 0 Sheet1 Visible
+default width 0 80
 width 0 0 90
 width 0 5 89
 width 0 7 122
@@ -150,6 +151,7 @@ cell 0 29 1 DateTime(DateTime { date: Date { year: 2026, month: 5, day: 16 }, ho
 cell 0 30 0 Number(5.0) None s0
 cell 0 30 1 DateTime(DateTime { date: Date { year: 2026, month: 5, day: 26 }, hour: 4, minute: 48, second: 0, microsecond: 0 }) Some("=B30+10") s1
 sheet 1 IconSets Visible
+default width 1 80
 width 1 1 87
 width 1 4 128
 cell 1 0 0 String("Directional") None s0
@@ -223,4 +225,4 @@ cell 1 17 1 Number(3.0) None s0
 cell 1 17 2 Number(3.0) None s0
 cell 1 17 3 Number(3.0) None s0
 cell 1 19 0 String("Ratings") None s0
-… 167 more lines, 159 Cells, sha256 fd3290ed11e3a405767aba4f8a2beea02c7ad39fb77f83292ae89685ce91ac33
+… 172 more lines, 159 Cells, sha256 f5ccb64d29708ee9e7d25abfbc9677bb2fda3280c92fe8d81646a7d8bd72e94a

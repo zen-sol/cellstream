@@ -1,0 +1,89 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/excel/default-width.ods
+---
+[sheet]
+1 "base 0" Visible → "base_0" Visible
+2 "base 1" Visible → "base_1" Visible
+3 "base 8" Visible → "base_8" Visible
+4 "base 9" Visible → "base_9" Visible
+5 "base 10" Visible → "base_10" Visible
+6 "base 20" Visible → "base_20" Visible
+7 "base 254" Visible → "base_254" Visible
+8 "base 255" Visible → "base_255" Visible
+9 "base -1" Visible → "base_-1" Visible
+10 "base 8.5" Visible → "base_8_5" Visible
+11 "base text" Visible → "base_text" Visible
+12 "default 0" Visible → "default_0" Visible
+13 "default 0.5" Visible → "default_0_5" Visible
+14 "default 1.7109375" Visible → "default_1_7109375" Visible
+15 "default 9.140625" Visible → "default_9_140625" Visible
+16 "default 10.7109375" Visible → "default_10_7109375" Visible
+17 "default 16.28515625" Visible → "default_16_28515625" Visible
+18 "default 255.7109375" Visible → "default_255_7109375" Visible
+19 "default empty" Visible → "default_empty" Visible
+20 "default text" Visible → "default_text" Visible
+21 "default NaN" Visible → "default_NaN" Visible
+22 "default INF" Visible → "default_INF" Visible
+23 "default 12" Visible → "default_12" Visible
+24 "default 9.140625, base 10" Visible → "default_9_140625,_base_10" Visible
+25 "default 20, base 10" Visible → "default_20,_base_10" Visible
+26 "default text, base 10" Visible → "default_text,_base_10" Visible
+27 "default NaN, base 10" Visible → "default_NaN,_base_10" Visible
+[width]
+0!A - → 64
+0!C:XFD - → 64
+1!A - → 64
+1!C:XFD - → 64
+2!A - → 16
+2!C:XFD - → 16
+3!A - → 64
+3!C:XFD - → 64
+4!A - → 72
+4!C:XFD - → 72
+5!A - → 80
+5!C:XFD - → 80
+6!A - → 152
+6!C:XFD - → 152
+7!A - → 1784
+7!C:XFD - → 1784
+8!A - → 64
+8!C:XFD - → 64
+9!A - → 64
+9!C:XFD - → 64
+10!A - → 64
+10!C:XFD - → 64
+11!A - → 64
+11!C:XFD - → 64
+12!A - → 0
+12!C:XFD - → 0
+13!A - → 3
+13!C:XFD - → 3
+14!A - → 12
+14!C:XFD - → 12
+15!A - → 64
+15!C:XFD - → 64
+16!A - → 75
+16!C:XFD - → 75
+17!A - → 114
+17!C:XFD - → 114
+18!A - → 1790
+18!C:XFD - → 1790
+19!A - → 0
+19!C:XFD - → 0
+20!A - → 64
+20!C:XFD - → 64
+21!A - → 64
+21!C:XFD - → 64
+22!A - → 64
+22!C:XFD - → 64
+23!A - → 64
+23!C:XFD - → 64
+24!A - → 64
+24!C:XFD - → 64
+25!A - → 140
+25!C:XFD - → 140
+26!A - → 80
+26!C:XFD - → 80
+27!A - → 80
+27!C:XFD - → 80

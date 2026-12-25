@@ -10,6 +10,13 @@ expression: "differences(&facts(&ods), &facts(&dir.join(\"written.xlsx\")))"
 2!A16 Some(Border { style: Double, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Thin, color: Some(Color { r: 192, g: 0, b: 0 }) })
 [borders.top]
 2!A16 Some(Border { style: Double, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Thin, color: Some(Color { r: 192, g: 0, b: 0 }) })
+[default width]
+0 - → 81
+1 - → 81
+2 - → 81
+3 - → 81
+4 89 → 84
+5 - → 81
 [font.name]
 2!A1 Some("Arial") → -
 [formula]
@@ -73,8 +80,12 @@ expression: "differences(&facts(&ods), &facts(&dir.join(\"written.xlsx\")))"
 5!G3 Number(99.0) → Number(6.0)
 [width]
 4!A 145 → 137
+4!C 64 → 61
 4!D 355 → 336
+4!E 89 → -
 4!F 12 → 11
+4!G 89 → -
 4!H 1790 → 1693
+4!I:XFD 89 → -
 [wrap_text]
 0!E2 - → Some(true)

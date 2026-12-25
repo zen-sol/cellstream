@@ -11,6 +11,7 @@ property last_modified_by Some("Daniel González-Albo Campillo")
 property created Some(Timestamp { seconds: 1780658070 })
 property modified Some(Timestamp { seconds: 1780659326 })
 sheet 0 Crossword Visible
+default width 0 80
 width 0 0..=9 35
 width 0 10 71
 width 0 11 268
@@ -163,6 +164,7 @@ cell 0 23 11 String("Complete:") None s8
 style 16 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0%"), indent: None }
 cell 0 23 12 Number(0.0) Some("=M22/M23") s16
 sheet 1 Key Visible
+default width 1 80
 width 1 0..=9 26
 style 17 Style { font: Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: Some(Color { r: 153, g: 153, b: 153 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 1 1 1 String("Answer key (mirrors Sheet1 grid B2:J11)") None s17

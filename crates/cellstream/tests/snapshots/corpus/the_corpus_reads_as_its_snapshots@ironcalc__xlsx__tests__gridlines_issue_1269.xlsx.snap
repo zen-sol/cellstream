@@ -11,9 +11,12 @@ property last_modified_by Some("Daniel González-Albo Campillo")
 property created Some(Timestamp { seconds: 1784637585 })
 property modified Some(Timestamp { seconds: 1784637731 })
 sheet 0 without Visible
+default width 0 80
 style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("no gridlines") None s0
 sheet 1 without2 Visible
+default width 1 80
 cell 1 0 0 String("no gridlines") None s0
 sheet 2 with Visible
+default width 2 80
 cell 2 0 0 String("with gridlines") None s0

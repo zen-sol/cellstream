@@ -11,6 +11,7 @@ property last_modified_by Some("Microsoft Office User")
 property created Some(Timestamp { seconds: 1491114107 })
 property modified Some(Timestamp { seconds: 1492230166 })
 sheet 0 Sheet1 Visible
+default width 0 80
 style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 2 1 String("var1") None s0
 cell 0 2 2 String("var2") None s0
@@ -25,16 +26,19 @@ cell 0 5 1 String("gg") None s0
 cell 0 5 2 String("hh") None s0
 cell 0 5 3 String("ii") None s0
 sheet 1 warning_B6 Visible
+default width 1 80
 cell 1 2 1 String("var1") None s0
 cell 1 3 1 Number(1234.0) None s0
 cell 1 4 1 Number(2345.0) None s0
 cell 1 5 1 String("wtf") None s0
 sheet 2 warning_AT6 Visible
+default width 2 80
 cell 2 2 45 String("var1") None s0
 cell 2 3 45 Number(1234.0) None s0
 cell 2 4 45 Number(2345.0) None s0
 cell 2 5 45 String("wtf") None s0
 sheet 3 warning_AKE6 Visible
+default width 3 80
 cell 3 2 966 String("var3") None s0
 cell 3 3 966 Number(1234.0) None s0
 cell 3 4 966 Number(2345.0) None s0

@@ -2,6 +2,8 @@
 source: crates/cellstream/tests/ods_oracle.rs
 input_file: crates/cellstream/tests/files/libreoffice/number-formats.ods
 ---
+[default width]
+0 - → 58
 [number_format]
 0!C18 Some("#\\ ?/4") → Some("# ?/4")
 0!D18 Some("#\\ ?/4") → Some("# ?/4")

@@ -114,6 +114,7 @@ cell 0 1 21 Empty None s2
 cell 0 1 22 Empty None s2
 cell 0 1 28 Empty None s6
 sheet 1 Data Visible
+default width 1 0
 width 1 0 189
 width 1 1 108
 width 1 2..=255 0

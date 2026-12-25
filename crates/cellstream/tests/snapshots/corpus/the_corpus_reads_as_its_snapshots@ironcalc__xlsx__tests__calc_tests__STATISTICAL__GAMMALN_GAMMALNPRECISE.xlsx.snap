@@ -11,6 +11,7 @@ property last_modified_by Some("Elsa Minsut")
 property created Some(Timestamp { seconds: 1779195818 })
 property modified Some(Timestamp { seconds: 1781348092 })
 sheet 0 GAMMALN GAMMALN.PRECISE Visible
+default width 0 62
 width 0 0 110
 width 0 1 114
 width 0 2 134

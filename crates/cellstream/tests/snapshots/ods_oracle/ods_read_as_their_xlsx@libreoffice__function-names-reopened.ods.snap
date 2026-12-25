@@ -2,6 +2,8 @@
 source: crates/cellstream/tests/ods_oracle.rs
 input_file: crates/cellstream/tests/files/libreoffice/function-names-reopened.ods
 ---
+[default width]
+0 - → 58
 [formula]
 0!C101 Some("=IF(FALSE,CUBEKPIMEMBER(1,1,1))") → Some("=IF(FALSE(),CUBEKPIMEMBER(1,1,1))")
 0!C102 Some("=IF(FALSE,CUBEMEMBER(1,1))") → Some("=IF(FALSE(),CUBEMEMBER(1,1))")

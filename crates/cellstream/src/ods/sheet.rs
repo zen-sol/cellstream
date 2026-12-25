@@ -59,6 +59,9 @@ pub(super) struct SheetReader<R> {
     /// The column widths, in increasing columns, accounted in the budget.
     widths: Vec<WidthRange>,
     widths_charge: Charge,
+    /// The pixels of the last `table:table-column`, if it stands for the
+    /// default width.
+    default_width: Option<u16>,
     /// The first row, met by `open` after the columns, for `next_row`.
     first_row: Option<Result<RowStart>>,
     /// The spans of the current row, and the merged ranges of the rows read,
@@ -352,6 +355,7 @@ impl<R: Read + Seek> SheetReader<R> {
             row_style: None,
             widths: Vec::new(),
             widths_charge: Charge::default(),
+            default_width: None,
             first_row: None,
             spans: Vec::new(),
             spans_charge: Charge::default(),
@@ -400,6 +404,13 @@ impl<R: Read + Seek> SheetReader<R> {
                         let repeat = repeated(repeat, name, at.clone())?;
                         let style = default_style(&element, styles)?;
                         let width = column_width(&element, columns, at)?;
+                        // Spec §9.3 (user decision, #827 11.3d), as Excel:
+                        // the last element, if it ends with the grid and
+                        // covers more than half of it.
+                        let grid = u64::from(MAX_COLUMN) + 1;
+                        self.default_width = width.filter(|_| {
+                            repeat > grid / 2 && self.column_count.checked_add(repeat) == Some(grid)
+                        });
                         self.add_width(width, repeat, budget)?;
                         self.add_column(repeat, style, budget)?;
                     }
@@ -471,7 +482,7 @@ impl<R: Read + Seek> SheetReader<R> {
 
     /// The column widths read by `open`.
     pub(super) fn widths(&self) -> ColumnWidths {
-        ColumnWidths::from_pixels(self.widths.clone())
+        ColumnWidths::from_pixels(self.widths.clone(), self.default_width)
     }
 
     /// Reads up to the start of the table at `position`.

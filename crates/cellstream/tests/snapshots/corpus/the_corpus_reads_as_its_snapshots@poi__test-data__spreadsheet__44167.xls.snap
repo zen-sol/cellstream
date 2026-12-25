@@ -11,6 +11,7 @@ property last_modified_by Some("doc")
 property created Some(Timestamp { seconds: 1199445206 })
 property modified Some(Timestamp { seconds: 1199459921 })
 sheet 0 Tabelle1 Visible
+default width 0 80
 style 0 Style { font: Font { name: Some("Test"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 9 1 Empty None s0
 style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
@@ -31,4 +32,6 @@ cell 0 16 2 String("test8") None s1
 cell 0 17 1 Empty None s0
 cell 0 17 2 String("test9") None s1
 sheet 1 Tabelle2 Visible
+default width 1 80
 sheet 2 Tabelle3 Visible
+default width 2 80

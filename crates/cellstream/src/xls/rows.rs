@@ -14,7 +14,7 @@ use super::cell::{
     BLANK_RESULT, BOOL_RESULT, ERROR_RESULT, NOT_A_NUMBER, RK_INT, RK_X100, STRING_RESULT,
     error_value,
 };
-use super::cell_order::{CellSorter, cells_in_order, is_cell};
+use super::cell_order::{CellSorter, cells_in_order, is_cell, width_len};
 use super::formula::{FormulaContext, FormulaMasters, MasterKind};
 use super::record::kind;
 use super::records::{Records, broken};
@@ -22,7 +22,7 @@ use super::sheet::MAX_COLUMN;
 use super::string_table::StringTable;
 use super::strings::xl_unicode_string;
 use super::stylesheet::DEFAULT_XF;
-use crate::columns::stored_width_pixels;
+use crate::columns::{base_width_pixels, stored_width_pixels};
 use crate::le::{get_u16, u16_at};
 use crate::memory::{Charge, MemoryBudget};
 use crate::reader::{WidthRange, sort_widths};
@@ -30,7 +30,8 @@ use crate::row::{FormulaSource, RowBuffer};
 use crate::serial::{DateKind, DateSystem, serial_value};
 use crate::temp::TempFile;
 use crate::{
-    ArrayKind, CellRange, Error, ErrorKind, ErrorValue, Location, Result, Style, StyleId, Value,
+    ArrayKind, CellRange, ColumnWidths, Error, ErrorKind, ErrorValue, Location, Result, Style,
+    StyleId, Value,
 };
 
 /// The `fHidden` bit of the options of [MS-XLS] 2.4.53 `ColInfo`.
@@ -112,8 +113,11 @@ pub(super) struct SheetRows {
     /// §9.0).
     last: Option<(u16, u16)>,
     done: bool,
-    /// The column widths.
+    /// The column widths, and the default one of the last [MS-XLS] 2.4.89
+    /// `DefColWidth` and 2.4.98 `DxGCol`.
     widths: Vec<WidthRange>,
+    def_col_width: Option<u16>,
+    dx_gcol: Option<u16>,
     /// The merged ranges, read with the rows (spec §5.5).
     merges: Vec<CellRange>,
     /// The masters of the shared and array Formulas (spec §5.2).
@@ -139,6 +143,8 @@ impl SheetRows {
             last: None,
             done: false,
             widths: Vec::new(),
+            def_col_width: None,
+            dx_gcol: None,
             merges: Vec::new(),
             masters: FormulaMasters::new(formulas),
             last_formula: None,
@@ -286,14 +292,17 @@ impl SheetRows {
     ) -> Result<()> {
         loop {
             match records.next()? {
-                Some(kind::COL_INFO) => self.read_col_info(records, budget)?,
+                Some(record) if width_len(record).is_some() => {
+                    self.read_width(record, records, budget)?;
+                }
                 Some(record @ (kind::BOF | kind::MERGE_CELLS)) => {
                     self.take(Some(record), records, budget)?;
                 }
                 Some(record) if matches!(record, kind::EOF | kind::ROW) || is_cell(record) => {
                     let before = self.widths.len();
-                    let in_order = cells_in_order(records, |data| self.col_info(data, budget))
-                        .map_err(|error| self.in_sheet(error))?;
+                    let in_order =
+                        cells_in_order(records, |record, data| self.width(record, data, budget))
+                            .map_err(|error| self.in_sheet(error))?;
                     if !in_order {
                         // The sort reads them again, up to the EOF.
                         let again = self.widths.len() - before;
@@ -345,8 +354,8 @@ impl SheetRows {
         loop {
             next = match next {
                 Some(record) if is_cell(record) => sorter.add(record, records, budget)?,
-                Some(kind::COL_INFO) => {
-                    self.read_col_info(records, budget)?;
+                Some(record) if width_len(record).is_some() => {
+                    self.read_width(record, records, budget)?;
                     records.next()?
                 }
                 _ if self.take(next, records, budget)? => records.next()?,
@@ -357,23 +366,41 @@ impl SheetRows {
         Ok(())
     }
 
-    /// The widths read by [`read_widths`](Self::read_widths), as (first
-    /// column, last column, pixels).
-    pub(super) fn widths(&self) -> &[WidthRange] {
-        &self.widths
+    /// The widths read by [`read_widths`](Self::read_widths). Spec §9.2 (user
+    /// decision, #827 11.3d; `default-width-xls.xls`): for the default one
+    /// `DxGCol` wins, in 1/256 of a character as `coldx`, over the whole
+    /// characters of `DefColWidth`.
+    pub(super) fn widths(&self) -> ColumnWidths {
+        let precise = |width: u16| stored_width_pixels(f64::from(width) / 256.0);
+        let default = self
+            .dx_gcol
+            .and_then(precise)
+            .or_else(|| self.def_col_width.map(base_width_pixels));
+        ColumnWidths::from_pixels(self.widths.clone(), default)
     }
 
-    /// Reads the `ColInfo` that is the current record of `records`.
-    fn read_col_info<R: Read>(
+    /// Reads `record`, the current one of `records`, which gives widths.
+    fn read_width<R: Read>(
         &mut self,
+        record: u16,
         records: &mut Records<R>,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
         let mut data = [0; COL_INFO];
-        records
-            .read(&mut data)
-            .map_err(|error| self.in_sheet(error))?;
-        self.col_info(&data, budget)
+        let data = &mut data[..width_len(record).unwrap_or(0)];
+        records.read(data).map_err(|error| self.in_sheet(error))?;
+        self.width(record, data, budget)
+    }
+
+    /// The `data`, of [`width_len`] bytes, of a `record` that gives widths:
+    /// of two default ones the last counts, as in Excel.
+    fn width(&mut self, record: u16, data: &[u8], budget: &mut MemoryBudget) -> Result<()> {
+        match record {
+            kind::DEF_COL_WIDTH => self.def_col_width = Some(u16_at(data, 0)),
+            kind::DX_GCOL => self.dx_gcol = Some(u16_at(data, 0)),
+            _ => self.col_info(data, budget)?,
+        }
+        Ok(())
     }
 
     /// The `data` of an [MS-XLS] 2.4.53 `ColInfo`, [`COL_INFO`] bytes: as
@@ -656,8 +683,8 @@ impl SheetRows {
                 Ok(true)
             }
             // Spec §9.2: `read_widths` took it already, unless cut short.
-            Some(kind::COL_INFO) => {
-                records.read(&mut [0; COL_INFO])?;
+            Some(record) if let Some(len) = width_len(record) => {
+                records.read(&mut [0; COL_INFO][..len])?;
                 Ok(true)
             }
             // [MS-XLS] 2.4.180 Number, 2.4.220 RK, 2.4.24 BoolErr, 2.4.20

@@ -11,6 +11,7 @@ property last_modified_by None
 property created None
 property modified None
 sheet 0 Sheet1 Visible
+default width 0 101
 width 0 0 152
 width 0 1 61
 width 0 2 99
@@ -103,6 +104,7 @@ cell 0 26 5 String("#VALUE!") Some("=GEOMEAN(1,2, TRUE, \"5\", \"CASE\")") s3
 cell 0 26 6 Number(1.77827941) Some("=GEOMEAN(1,2,\"5\", TRUE)") s3
 cell 0 27 4 String("#N/A") Some("=GEOMEAN(#N/A)") s3
 sheet 1 Sheet2 Visible
+default width 1 101
 width 1 0..=25 61
 cell 1 0 0 String("Simple test") None s2
 cell 1 1 0 Number(1.0) None s2

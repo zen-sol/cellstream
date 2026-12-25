@@ -11,6 +11,7 @@ property last_modified_by Some("")
 property created Some(Timestamp { seconds: 1433528240 })
 property modified Some(Timestamp { seconds: 1764615109 })
 sheet 0 MROUND Visible
+default width 0 103
 width 0 2 116
 width 0 3 237
 style 0 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
@@ -225,4 +226,4 @@ cell 0 52 2 Error(Value) Some("=MROUND(A53,B53)") s8
 cell 0 52 3 Empty None s7
 cell 0 52 7 Number(5.0) None s2
 cell 0 53 0 Number(2.0) None s7
-… 397 more lines, 387 Cells, sha256 82d3cc5de4df91472ba075033cd5ee957dca3263a8dda53b714336897002b892
+… 399 more lines, 387 Cells, sha256 ef88990458e43e8d27044e2c0765577c107c789f6c8631e00cd748b6e66561ce

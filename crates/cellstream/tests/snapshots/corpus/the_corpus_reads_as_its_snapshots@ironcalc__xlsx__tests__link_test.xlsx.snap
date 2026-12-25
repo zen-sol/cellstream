@@ -11,6 +11,7 @@ property last_modified_by Some("Nicolas Hatcher")
 property created Some(Timestamp { seconds: 1785502280 })
 property modified Some(Timestamp { seconds: 1785920270 })
 sheet 0 Sheet1 Visible
+default width 0 80
 width 0 0 247
 width 0 1 211
 width 0 2 553
@@ -87,6 +88,7 @@ cell 0 28 1 String("hhh") None s2
 cell 0 29 1 String("ppppp") None s1
 cell 0 32 1 String("Vamos!!!") None s2
 sheet 1 Target Visible
+default width 1 80
 cell 1 0 0 String("Target sheet for internal link tests") None s1
 cell 1 4 0 String("Named range target (NamedTarget)") None s1
 cell 1 4 1 Number(12345.0) None s1

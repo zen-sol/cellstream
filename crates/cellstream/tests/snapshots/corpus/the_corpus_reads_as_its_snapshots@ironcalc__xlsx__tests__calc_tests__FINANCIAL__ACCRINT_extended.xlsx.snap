@@ -11,6 +11,7 @@ property last_modified_by Some("microsoft-image@theuniverse.today")
 property created Some(Timestamp { seconds: 1762462657 })
 property modified Some(Timestamp { seconds: 1781952333 })
 sheet 0 Sheet1 Visible
+default width 0 62
 width 0 1 108
 width 0 2 87
 width 0 5 98
@@ -217,4 +218,4 @@ cell 0 23 0 Date(Date { year: 2017, month: 1, day: 1 }) Some("=DATE(2017,1,1)") 
 cell 0 23 1 Date(Date { year: 2017, month: 12, day: 1 }) Some("=DATE(2017,12,1)") s1
 cell 0 23 2 Date(Date { year: 2017, month: 4, day: 1 }) Some("=DATE(2017, 4,1)") s1
 cell 0 23 3 Number(0.33) None s0
-… 435 more lines, 434 Cells, sha256 53e03e3331ebe8d9401e4b9e4a1ec23d8d8b5735ccb01801e5c0611faa91683e
+… 436 more lines, 434 Cells, sha256 9ba7ade823848f8b0b026e9c71b3be10ae06a5c6ba340a4ca35f3146e0d644f1

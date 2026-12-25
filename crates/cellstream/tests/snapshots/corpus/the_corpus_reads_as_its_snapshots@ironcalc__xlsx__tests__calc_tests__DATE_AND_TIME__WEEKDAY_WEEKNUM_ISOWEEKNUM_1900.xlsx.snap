@@ -11,6 +11,7 @@ property last_modified_by Some("microsoft@theuniverse.today")
 property created Some(Timestamp { seconds: 1758662581 })
 property modified Some(Timestamp { seconds: 1794823234 })
 sheet 0 WEEKDAY Visible
+default width 0 77
 width 0 0 97
 width 0 1..=21 77
 width 0 22 148
@@ -220,4 +221,4 @@ cell 0 8 20 Error(Value) Some("=WEEKDAY($A9,U$1)") s2
 cell 0 8 21 Error(Value) Some("=WEEKDAY($A9)") s2
 cell 0 8 22 String("Above high bound") None s0
 style 4 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy h:mm"), indent: None }
-… 892 more lines, 882 Cells, sha256 75c0d8719a12792b7fd69ba00c074772211ecf5f917633becbef4033ad9bf07a
+… 893 more lines, 882 Cells, sha256 ee31e7832db2dd0fc8bcb80cbeb976a87f4cc3e22a21c2a710e0c9c8cbfde4ba

@@ -24,7 +24,8 @@ use std::io::Cursor;
 
 use cellstream::{
     ArrayKind, CellInput, CellRange, CsvOptions, Date, DateTime, DocumentProperties, Duration,
-    ErrorValue, Format, HAlign, ReadOptions, Reader, Style, VAlign, Value, WriteOptions, Writer,
+    ErrorValue, Format, HAlign, ReadOptions, Reader, SheetOptions, Style, VAlign, Value,
+    WriteOptions, Writer,
 };
 use proptest::prelude::*;
 use proptest::test_runner::TestCaseError;
@@ -103,7 +104,10 @@ pub(crate) struct Sheet {
     pub(crate) name: String,
     pub(crate) cells: BTreeMap<(u32, u16), Cell>,
     pub(crate) row_styles: BTreeMap<u32, Style>,
+    /// Read, without the columns as wide as `default_width`: in ods they
+    /// have a width too (§9.3).
     pub(crate) widths: BTreeMap<u16, f64>,
+    pub(crate) default_width: Option<f64>,
     pub(crate) merges: Vec<CellRange>,
 }
 
@@ -114,6 +118,7 @@ impl Sheet {
             cells: BTreeMap::new(),
             row_styles: BTreeMap::new(),
             widths: BTreeMap::new(),
+            default_width: None,
             merges: Vec::new(),
         }
     }
@@ -178,7 +183,11 @@ fn write(format: Format, workbook: &Workbook) -> cellstream::Result<Vec<u8>> {
     let mut writer = Writer::create(Vec::new(), format, options)?;
     for sheet in &workbook.sheets {
         let widths: Vec<(u16, f64)> = sheet.widths.iter().map(|(&c, &w)| (c, w)).collect();
-        writer.start_sheet(&sheet.name, &widths)?;
+        let mut options = SheetOptions::from(&widths);
+        if let Some(width) = sheet.default_width {
+            options = options.default_column_width(width);
+        }
+        writer.start_sheet(&sheet.name, options)?;
         for &range in &sheet.merges {
             writer.merge_cells(range)?;
         }
@@ -229,7 +238,12 @@ fn read(format: Format, bytes: Vec<u8>) -> Result<Workbook, String> {
     let mut sheets = Vec::new();
     for (at, name) in names.into_iter().enumerate() {
         reader.select_sheet(at).map_err(text)?;
-        let widths = reader.column_widths().map_err(text)?.iter().collect();
+        let widths = reader.column_widths().map_err(text)?;
+        let default_width = widths.default_width();
+        let widths = widths
+            .iter()
+            .filter(|&(_, width)| Some(width) != default_width)
+            .collect();
         let mut cells = Vec::new();
         while let Some(row) = reader.next_row().map_err(text)? {
             for (column, cell) in row.cells() {
@@ -262,6 +276,7 @@ fn read(format: Format, bytes: Vec<u8>) -> Result<Workbook, String> {
         sheets.push(Sheet {
             cells,
             widths,
+            default_width,
             merges,
             ..Sheet::new(name)
         });
@@ -316,17 +331,31 @@ pub(crate) fn normalize_for(format: Format, workbook: &Workbook) -> Workbook {
                 })
                 .collect();
             // §5.4: a width reads back at the pixel, and a column as wide
-            // as the default (64 px) is not written.
-            let widths = sheet
+            // as the default (64 px, if no other is given) is not written.
+            let default = sheet.default_width.map_or(64, pixels);
+            let mut widths: BTreeMap<u16, f64> = sheet
                 .widths
                 .iter()
                 .map(|(&column, &chars)| (column, pixels(chars)))
-                .filter(|&(_, pixels)| pixels != 64)
+                .filter(|&(_, pixels)| pixels != default)
                 .map(|(column, pixels)| (column, characters(pixels)))
                 .collect();
+            let mut default_width = Some(default).filter(|&pixels| pixels != 64).map(characters);
+            // §9.3: in ods the default is the width of the last columns, if
+            // they are more than half of the grid; else they only have it.
+            let last = widths.last_key_value().map_or(0, |(&column, _)| column);
+            if format == Format::Ods
+                && last > 8190
+                && let Some(width) = default_width.take()
+            {
+                for column in 0..16_384 {
+                    widths.entry(column).or_insert(width);
+                }
+            }
             Sheet {
                 cells,
                 widths,
+                default_width,
                 merges: sheet.merges.clone(),
                 ..Sheet::new(sheet.name.clone())
             }
@@ -530,6 +559,12 @@ fn same(expected: &Workbook, read: &Workbook, formats: &[Format]) -> Result<(), 
     prop_assert_eq!(&expected.properties, &read.properties);
     for (expected, read) in expected.sheets.iter().zip(&read.sheets) {
         prop_assert_eq!(&expected.widths, &read.widths, "Sheet {}", expected.name);
+        prop_assert_eq!(
+            expected.default_width,
+            read.default_width,
+            "Sheet {}",
+            expected.name
+        );
         let sorted = |sheet: &Sheet| -> Vec<(u32, u16, u32, u16)> {
             let mut ranges: Vec<_> = sheet
                 .merges

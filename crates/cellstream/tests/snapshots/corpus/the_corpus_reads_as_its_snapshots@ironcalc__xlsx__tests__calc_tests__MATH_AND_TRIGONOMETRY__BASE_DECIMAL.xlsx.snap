@@ -11,6 +11,7 @@ property last_modified_by Some("")
 property created Some(Timestamp { seconds: 1433528240 })
 property modified Some(Timestamp { seconds: 1794494515 })
 sheet 0 BASE Visible
+default width 0 62
 width 0 0 79
 width 0 1 90
 width 0 2 80
@@ -221,4 +222,4 @@ cell 0 39 4 String("11100011010111111010100100110001101000000000000000") Some("=
 cell 0 40 0 Number(10.0) None s1
 cell 0 40 1 Number(1000000000000000.0) None s3
 cell 0 40 3 Error(Num) Some("=BASE(A41,B41)") s2
-… 902 more lines, 859 Cells, sha256 2fa790998a8aad49ff73281ba6c93ae020b3aea92285f9a709a6886994b165e5
+… 912 more lines, 859 Cells, sha256 5a69b6d204f98b04a5453c8bcacb8dfb95fff161e89638637fb3c9d4c097036d

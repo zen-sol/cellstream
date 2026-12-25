@@ -11,6 +11,7 @@ property last_modified_by Some("Ken Arnold")
 property created Some(Timestamp { seconds: 1257292037 })
 property modified Some(Timestamp { seconds: 1258486223 })
 sheet 0 Flags Visible
+default width 0 80
 width 0 0 75
 width 0 1 119
 width 0 2 244
@@ -31,6 +32,7 @@ cell 0 3 0 String("AllColors") None s2
 cell 0 3 1 String("True") None s3
 cell 0 3 2 String("Run the test with all standard colors specified") None s3
 sheet 1 Tests Visible
+default width 1 80
 width 1 0 140
 width 1 1 128
 width 1 2 103

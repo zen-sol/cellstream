@@ -11,6 +11,7 @@ property last_modified_by Some("")
 property created None
 property modified None
 sheet 0 Sheet1 Visible
+default width 0 81
 style 0 Style { font: Font { name: Some("Times New Roman"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("INCOME SUMMARY 1991: Sloane Camera and Video") None s0
 style 1 Style { font: Font { name: Some("Times New Roman"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
@@ -97,4 +98,5 @@ cell 0 16 3 Number(5750.0) Some("=D5-D15") s3
 cell 0 16 4 Number(5750.0) Some("=E5-E15") s3
 cell 0 16 5 Number(20100.0) Some("=F5-F15") s3
 sheet 1 Charts Visible
+default width 1 81
 width 1 0..=19 91

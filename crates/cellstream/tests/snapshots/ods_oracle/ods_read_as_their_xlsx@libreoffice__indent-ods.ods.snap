@@ -2,6 +2,8 @@
 source: crates/cellstream/tests/ods_oracle.rs
 input_file: crates/cellstream/tests/files/libreoffice/indent-ods.ods
 ---
+[default width]
+0 - → 58
 [indent]
 0!A4 Some(2) → Some(1)
 0!A5 Some(2) → Some(1)

@@ -11,6 +11,7 @@ property last_modified_by Some("Greg Woolsey")
 property created Some(Timestamp { seconds: 1304582536 })
 property modified Some(Timestamp { seconds: 1552934075 })
 sheet 0 Tabelle1 Visible
+default width 0 80
 width 0 0..=2 80
 width 0 3 88
 width 0 4 190

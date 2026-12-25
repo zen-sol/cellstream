@@ -11,6 +11,7 @@ property last_modified_by Some("Aishwarya.Deshmukh")
 property created Some(Timestamp { seconds: 1324544880 })
 property modified Some(Timestamp { seconds: 1583480334 })
 sheet 0 KYC HEADER Visible
+default width 0 63
 width 0 0 36
 width 0 1..=2 71
 width 0 3 73
@@ -82,6 +83,7 @@ cell 0 6 1 Empty None s13
 cell 0 6 2 Empty None s13
 cell 0 6 3 Empty None s13
 sheet 1 KYC Visible
+default width 1 63
 width 1 0 36
 width 1 1 322
 width 1 2 103
@@ -266,4 +268,4 @@ cell 1 13 4 String("M") None s34
 cell 1 13 5 String("NULL") None s34
 cell 1 13 6 String("O") None s34
 cell 1 13 7 String("NULL") None s34
-… 52242 more lines, 52085 Cells, sha256 e58c6d2a034051fd13616d17127bc012af1a22a89e562e59bbe6afd5b8a99e5f
+… 52270 more lines, 52085 Cells, sha256 f98a4867428f94e1522dd6176e07adeb68ca3f93c8542c0af32d846251058bac

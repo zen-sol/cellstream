@@ -11,6 +11,7 @@ property last_modified_by Some("Kamil Sienkiewicz")
 property created Some(Timestamp { seconds: 1606223372 })
 property modified Some(Timestamp { seconds: 1677572871 })
 sheet 0 PRODUCT Visible
+default width 0 62
 width 0 0 107
 width 0 1 64
 width 0 3 129
@@ -95,6 +96,7 @@ cell 0 24 0 Number(6.0) Some("=PRODUCT(A21:A24)") s2
 cell 0 24 6 Number(5.0) Some("=PRODUCT(G20:H22)") s5
 cell 0 25 6 Number(5.0) Some("=PRODUCT(G20,G21,H20,H21,H22,I20)") s5
 sheet 1 Second Visible
+default width 1 62
 cell 1 0 0 Number(1.0) None s1
 cell 1 0 1 Number(3.0) None s1
 cell 1 1 0 Number(2.0) None s1

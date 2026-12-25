@@ -11,6 +11,7 @@ property last_modified_by None
 property created Some(Timestamp { seconds: -11644473600 })
 property modified Some(Timestamp { seconds: -11644473600 })
 sheet 0 ASISTENCIA Visible
+default width 0 80
 width 0 0 88
 width 0 1 108
 width 0 2 114
@@ -259,4 +260,4 @@ cell 0 16 55 Empty None s35
 cell 0 16 56 Empty None s35
 cell 0 16 57 Empty None s35
 cell 0 16 58 Empty None s35
-… 33761 more lines, 33692 Cells, sha256 c11a5d40b63cb6ae3309017aad0173fe9b3301e751a8e262003d1ee0bf809b40
+… 33763 more lines, 33692 Cells, sha256 6b49f81301e88b0e85493f91b66912f84bbeff17568e5a8c21a0fec874557b19

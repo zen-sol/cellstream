@@ -1,0 +1,88 @@
+﻿{
+    "generatedAt":  "2026-12-25T00:19:19Z",
+    "excelVersion":  "16.0",
+    "excelBuild":  20625,
+    "uiLanguage":  1040,
+    "decimalSep":  ",",
+    "listSep":  ";",
+    "standardFont":  "Aptos Narrow 11",
+    "dpi":  96,
+    "columnWidths":  [
+
+                     ],
+    "notes":  [
+
+              ],
+    "defaultWidth":  {
+                         "default-width.xlsx":  [
+                                                    "none -\u003e A, B, C and the last column: 64, 64, 64, 64 px",
+                                                    "base 0 -\u003e A, B, C and the last column: 64, 64, 64, 64 px",
+                                                    "base 1 -\u003e A, B, C and the last column: 16, 64, 16, 16 px",
+                                                    "base 8 -\u003e A, B, C and the last column: 64, 64, 64, 64 px",
+                                                    "base 9 -\u003e A, B, C and the last column: 72, 64, 72, 72 px",
+                                                    "base 10 -\u003e A, B, C and the last column: 80, 64, 80, 80 px",
+                                                    "base 20 -\u003e A, B, C and the last column: 152, 64, 152, 152 px",
+                                                    "base 254 -\u003e A, B, C and the last column: 1784, 64, 1784, 1784 px",
+                                                    "base 255 -\u003e A, B, C and the last column: 64, 64, 64, 64 px",
+                                                    "base -1 -\u003e A, B, C and the last column: 64, 64, 64, 64 px",
+                                                    "base 8.5 -\u003e A, B, C and the last column: 64, 64, 64, 64 px",
+                                                    "base text -\u003e A, B, C and the last column: 64, 64, 64, 64 px",
+                                                    "default 0 -\u003e A, B, C and the last column: 0, 64, 0, 0 px",
+                                                    "default 0.5 -\u003e A, B, C and the last column: 3, 64, 3, 3 px",
+                                                    "default 1.7109375 -\u003e A, B, C and the last column: 12, 64, 12, 12 px",
+                                                    "default 9.140625 -\u003e A, B, C and the last column: 64, 64, 64, 64 px",
+                                                    "default 10.7109375 -\u003e A, B, C and the last column: 75, 64, 75, 75 px",
+                                                    "default 16.28515625 -\u003e A, B, C and the last column: 114, 64, 114, 114 px",
+                                                    "default 255.7109375 -\u003e A, B, C and the last column: 1790, 64, 1790, 1790 px",
+                                                    "default empty -\u003e A, B, C and the last column: 0, 64, 0, 0 px",
+                                                    "default text -\u003e A, B, C and the last column: 64, 64, 64, 64 px",
+                                                    "default NaN -\u003e A, B, C and the last column: 64, 64, 64, 64 px",
+                                                    "default INF -\u003e A, B, C and the last column: 64, 64, 64, 64 px",
+                                                    "default 12 -\u003e A, B, C and the last column: 64, 64, 64, 64 px",
+                                                    "default 9.140625, base 10 -\u003e A, B, C and the last column: 64, 64, 64, 64 px",
+                                                    "default 20, base 10 -\u003e A, B, C and the last column: 140, 64, 140, 140 px",
+                                                    "default text, base 10 -\u003e A, B, C and the last column: 80, 64, 80, 80 px",
+                                                    "default NaN, base 10 -\u003e A, B, C and the last column: 80, 64, 80, 80 px"
+                                                ],
+                         "default-width-xls.xls":  [
+                                                       "none -\u003e A, B, C and the last column: 64, 64, 64, 64 px",
+                                                       "def 0 -\u003e A, B, C and the last column: 8, 64, 8, 8 px",
+                                                       "def 1 -\u003e A, B, C and the last column: 16, 64, 16, 16 px",
+                                                       "def 8 -\u003e A, B, C and the last column: 64, 64, 64, 64 px",
+                                                       "def 10 -\u003e A, B, C and the last column: 80, 64, 80, 80 px",
+                                                       "def 20 -\u003e A, B, C and the last column: 152, 64, 152, 152 px",
+                                                       "def 255 -\u003e A, B, C and the last column: 1792, 64, 1792, 1792 px",
+                                                       "def 300 -\u003e A, B, C and the last column: 2112, 64, 2112, 2112 px",
+                                                       "def 8, dx 0 -\u003e A, B, C and the last column: 0, 64, 0, 0 px",
+                                                       "def 8, dx 2 -\u003e A, B, C and the last column: 0, 64, 0, 0 px",
+                                                       "def 8, dx 109 -\u003e A, B, C and the last column: 3, 64, 3, 3 px",
+                                                       "def 8, dx 2340 -\u003e A, B, C and the last column: 64, 64, 64, 64 px",
+                                                       "def 8, dx 2742 -\u003e A, B, C and the last column: 75, 64, 75, 75 px",
+                                                       "def 8, dx 65462 -\u003e A, B, C and the last column: 1790, 64, 1790, 1790 px",
+                                                       "def 8, dx 65535 -\u003e A, B, C and the last column: 1792, 64, 1792, 1792 px",
+                                                       "def 20, dx 2742 -\u003e A, B, C and the last column: 75, 64, 75, 75 px",
+                                                       "dx 2742 -\u003e A, B, C and the last column: 75, 64, 75, 75 px",
+                                                       "dx before the Cells -\u003e A, B, C and the last column: 75, 64, 75, 75 px",
+                                                       "dx before def 20 -\u003e A, B, C and the last column: 75, 64, 75, 75 px",
+                                                       "def after the Cells -\u003e A, B, C and the last column: 152, 152, 152, 152 px",
+                                                       "two def -\u003e A, B, C and the last column: 152, 64, 152, 152 px",
+                                                       "two dx -\u003e A, B, C and the last column: 140, 64, 140, 140 px"
+                                                   ],
+                         "default-width-ods.ods":  [
+                                                       "all -\u003e A, B, C and the last column: 76, 76, 76, 76 px",
+                                                       "after a column -\u003e A, B, C and the last column: 113, 76, 76, 76 px",
+                                                       "8193 columns -\u003e A, B, C and the last column: 76, 76, 76, 113 px",
+                                                       "8192 columns -\u003e A, B, C and the last column: 76, 76, 76, 113 px",
+                                                       "two elements -\u003e A, B, C and the last column: 113, 113, 113, 76 px",
+                                                       "another at the end -\u003e A, B, C and the last column: 76, 76, 76, 113 px",
+                                                       "one column short -\u003e A, B, C and the last column: 113, 76, 76, 64 px",
+                                                       "past the grid -\u003e A, B, C and the last column: 113, 113, 113, 64 px",
+                                                       "no width at the end -\u003e A, B, C and the last column: 76, 76, 76, 64 px",
+                                                       "hidden at the end -\u003e A, B, C and the last column: 76, 76, 76, 0 px",
+                                                       "1024 columns -\u003e A, B, C and the last column: 113, 76, 76, 64 px"
+                                                   ]
+                     },
+    "failed":  [
+
+               ]
+}

@@ -11,6 +11,7 @@ property last_modified_by Some("state")
 property created Some(Timestamp { seconds: 1127976617 })
 property modified Some(Timestamp { seconds: 1272956965 })
 sheet 0 Stimmen Visible
+default width 0 80
 width 0 0 38
 width 0 1 195
 width 0 2..=3 57
@@ -283,4 +284,4 @@ cell 0 7 21 Number(0.0) Some("=WAHLDAT!Z5") s50
 cell 0 7 22 Duration(Duration { micros: 0 }) Some("=WAHLDAT!Z5") s51
 cell 0 7 23 Number(0.0) Some("=WAHLDAT!AA5") s50
 cell 0 7 24 Duration(Duration { micros: 0 }) Some("=WAHLDAT!AA5") s51
-… 30921 more lines, 30845 Cells, sha256 41a08ce24933265dfd25e27f654ae4ba8a6d0f5adca7af69e2bb242a6aaf7b10
+… 30923 more lines, 30845 Cells, sha256 f5673a3c0679cec2e88ff4b192c5f0e7d4d032b4bf085102b79e44d0f02ea2e3

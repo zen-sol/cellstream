@@ -11,6 +11,7 @@ property last_modified_by None
 property created None
 property modified None
 sheet 0 sheet1 Visible
+default width 0 42
 width 0 0 121
 width 0 1..=16383 42
 style 0 Style { font: Font { name: Some("微软雅黑"), size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 127, g: 127, b: 127 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), diagonal: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@"), indent: None }

@@ -11,6 +11,7 @@ property last_modified_by Some("")
 property created Some(Timestamp { seconds: 1158828742 })
 property modified Some(Timestamp { seconds: 1373958019 })
 sheet 0 ExcelTable Visible
+default width 0 0
 width 0 0..=7 80
 width 0 8 84
 width 0 9 80

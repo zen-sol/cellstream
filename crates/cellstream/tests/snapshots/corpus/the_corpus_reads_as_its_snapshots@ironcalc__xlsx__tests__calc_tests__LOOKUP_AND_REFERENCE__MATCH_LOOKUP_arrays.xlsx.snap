@@ -11,6 +11,7 @@ property last_modified_by Some("Nicolas Hatcher")
 property created Some(Timestamp { seconds: 1782318095 })
 property modified Some(Timestamp { seconds: 1782318508 })
 sheet 0 MATCH Visible
+default width 0 80
 width 0 0 44
 width 0 1 175
 width 0 2 420
@@ -73,6 +74,7 @@ cell 0 8 4 String("FILTER yields {30;40}; 40 is 2nd.") None s8
 merge 0 CellRange { first_row: 0, last_row: 0, first_column: 0, last_column: 4 }
 merge 0 CellRange { first_row: 1, last_row: 1, first_column: 0, last_column: 4 }
 sheet 1 LOOKUP Visible
+default width 1 80
 width 1 0 44
 width 1 1 175
 width 1 2 420
@@ -131,6 +133,7 @@ cell 1 9 4 String("Wider than tall → searches 1st row, returns last row.") Non
 merge 1 CellRange { first_row: 0, last_row: 0, first_column: 0, last_column: 4 }
 merge 1 CellRange { first_row: 1, last_row: 1, first_column: 0, last_column: 4 }
 sheet 2 VLOOKUP Visible
+default width 2 80
 width 2 0 44
 width 2 1 175
 width 2 2 420
@@ -179,6 +182,7 @@ cell 2 7 4 String("SORT reorders rows alphabetically before the lookup.") None s
 merge 2 CellRange { first_row: 0, last_row: 0, first_column: 0, last_column: 4 }
 merge 2 CellRange { first_row: 1, last_row: 1, first_column: 0, last_column: 4 }
 sheet 3 HLOOKUP Visible
+default width 3 80
 width 3 0 44
 width 3 1 175
 width 3 2 420

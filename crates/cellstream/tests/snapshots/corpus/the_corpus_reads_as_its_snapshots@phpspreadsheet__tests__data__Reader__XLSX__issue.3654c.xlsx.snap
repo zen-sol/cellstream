@@ -11,6 +11,7 @@ property last_modified_by Some("Jean-Daniel Gasser")
 property created Some(Timestamp { seconds: 1690206671 })
 property modified Some(Timestamp { seconds: 1690206671 })
 sheet 0 Data Visible
+default width 0 80
 width 0 0 20
 width 0 1 38
 width 0 2 33

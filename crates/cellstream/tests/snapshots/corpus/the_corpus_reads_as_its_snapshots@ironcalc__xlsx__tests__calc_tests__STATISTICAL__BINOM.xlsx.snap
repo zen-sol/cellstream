@@ -11,6 +11,7 @@ property last_modified_by Some("")
 property created Some(Timestamp { seconds: 1433528240 })
 property modified Some(Timestamp { seconds: 1794851585 })
 sheet 0 BINOM.DIST Visible
+default width 0 62
 width 0 0..=4 110
 width 0 5 268
 style 0 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
@@ -223,4 +224,4 @@ cell 0 32 3 Bool(true) None s4
 cell 0 32 4 Number(1.0) Some("=BINOM.DIST(A33,B33,C33,D33)") s2
 cell 0 32 5 String("Unlikely success with low probability") None s1
 cell 0 33 0 Number(1e-12) None s8
-… 1342 more lines, 1319 Cells, sha256 703e7dadeb85fbc9ee7039bc4bee6b23281741554ac8d015366dc730b92c2d3f
+… 1346 more lines, 1319 Cells, sha256 a2458c53e0a44f923174c1dc9aa610782150c43eedbe86de2121a70fb404ba7a

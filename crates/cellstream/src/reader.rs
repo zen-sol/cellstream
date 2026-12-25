@@ -6,7 +6,7 @@ use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 
 use crate::cfb::{CFB_SIGNATURE, CompoundFile};
-use crate::columns::characters;
+use crate::columns::{DEFAULT_PIXELS, characters};
 use crate::memory::MemoryBudget;
 use crate::sheet_name::same_sheet_name;
 use crate::zip_source::ZipSource;
@@ -610,15 +610,16 @@ impl<'a> From<&'a str> for SheetSelector<'a> {
 
 /// The explicit column widths of a Sheet (spec §5.4), in pixels at 96 DPI
 /// and in characters as Excel shows them, computed from the pixels: 0 is a
-/// hidden column, and a column without an explicit width has none.
+/// hidden column, and a column without an explicit width has none: it takes
+/// the default width of the Sheet, given here too.
 ///
 /// # Examples
 ///
 /// ```
 /// use cellstream::ColumnWidths;
 ///
-/// fn width_of_a(widths: &ColumnWidths) -> (f64, u16) {
-///     (widths.get(0).unwrap_or(8.43), widths.get_pixels(0).unwrap_or(64))
+/// fn width_of_a(widths: &ColumnWidths) -> f64 {
+///     widths.get(0).or(widths.default_width()).unwrap_or(8.43)
 /// }
 /// # let _ = width_of_a;
 /// ```
@@ -627,6 +628,9 @@ pub struct ColumnWidths {
     /// In increasing columns without overlaps: a range of the file stays
     /// one entry.
     ranges: Vec<WidthRange>,
+    /// The pixels of the columns without an explicit width, if they are not
+    /// [`DEFAULT_PIXELS`].
+    default: Option<u16>,
 }
 
 /// The columns `first` to `last` (0-based) of one width in pixels.
@@ -648,9 +652,26 @@ pub(crate) fn sort_widths(ranges: &mut [WidthRange]) -> Option<WidthRange> {
 }
 
 impl ColumnWidths {
-    /// The widths of a file, in increasing columns without overlaps.
-    pub(crate) fn from_pixels(ranges: Vec<WidthRange>) -> Self {
-        Self { ranges }
+    /// The widths of a file, in increasing columns without overlaps, and the
+    /// default width it gives.
+    pub(crate) fn from_pixels(ranges: Vec<WidthRange>, default: Option<u16>) -> Self {
+        Self {
+            ranges,
+            default: default.filter(|&pixels| pixels != DEFAULT_PIXELS),
+        }
+    }
+
+    /// The default width of the Sheet in characters: the one of the columns
+    /// without an explicit width, 0 if they are hidden. `None` when the file
+    /// gives none, or gives the 8.43 of Excel.
+    pub fn default_width(&self) -> Option<f64> {
+        self.default.map(characters)
+    }
+
+    /// As [`default_width`](Self::default_width), in pixels at 96 DPI;
+    /// `None` stands for 64.
+    pub fn default_width_pixels(&self) -> Option<u16> {
+        self.default
     }
 
     /// The width of `column` (0-based) in characters, or `None` without an
@@ -1112,12 +1133,13 @@ mod tests {
             last,
             pixels,
         };
-        let widths = ColumnWidths::from_pixels(vec![
+        let ranges = vec![
             range(0, 0, 0),
             range(2, 4, 114),
             range(6, 6, 7),
             range(16_383, 16_383, 1790),
-        ]);
+        ];
+        let widths = ColumnWidths::from_pixels(ranges, None);
         assert_eq!(widths.get(0), Some(0.0));
         assert_eq!(widths.get(1), None);
         // Spec §5.4: the characters come from the pixels, (px - 5) / 7 from

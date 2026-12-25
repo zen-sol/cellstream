@@ -11,6 +11,7 @@ property last_modified_by Some("Nicolas Hatcher")
 property created Some(Timestamp { seconds: 1677932480 })
 property modified Some(Timestamp { seconds: 1677960531 })
 sheet 0 Sheet1 Visible
+default width 0 80
 width 0 0 183
 width 0 2 131
 width 0 3..=4 111
@@ -222,4 +223,4 @@ cell 0 19 6 Error(Value) Some("=TEXTAFTER(A20,B20,C20,D20,E20,F20)") s2
 cell 0 19 7 Error(Na) Some("=TEXTAFTER(A20,B20)") s2
 cell 0 19 8 Error(Value) Some("=TEXTBEFORE(A20,B20,C20,D20,E20, F20)") s2
 cell 0 19 9 Error(Na) Some("=TEXTBEFORE(A20,B20)") s2
-… 220 more lines, 219 Cells, sha256 3a3aaedfacc7fd87b13737417d05f3e1754be9a2c6510654307e513484d44a2b
+… 221 more lines, 219 Cells, sha256 1fb961b5785e3c3d31e250744904b2fd686bd4f71a0409eb4b1863096f34485b

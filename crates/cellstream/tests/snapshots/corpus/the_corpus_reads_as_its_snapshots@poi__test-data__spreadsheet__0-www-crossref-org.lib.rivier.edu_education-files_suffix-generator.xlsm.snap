@@ -11,6 +11,7 @@ property last_modified_by Some("Microsoft Office User")
 property created Some(Timestamp { seconds: 1561382491 })
 property modified Some(Timestamp { seconds: 1568293974 })
 sheet 0 Form Visible
+default width 0 80
 width 0 0 365
 width 0 1 126
 width 0 2 76
@@ -31,6 +32,7 @@ cell 0 4 0 String("Number of DOIs to create (max 1000)") None s5
 style 6 Style { font: Font { name: None, size: Some(20.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Medium, color: None }), bottom: Some(Border { style: Medium, color: None }), left: Some(Border { style: Medium, color: None }), diagonal: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@"), indent: None }
 cell 0 4 1 Empty None s6
 sheet 1 Data_sheet Hidden
+default width 1 80
 width 1 0 85
 width 1 1 131
 width 1 2 175
@@ -233,4 +235,4 @@ cell 1 88 0 Empty None s8
 cell 1 88 2 String("/") Some("=A:A&\"/\"&B:B") s7
 cell 1 89 0 Empty None s8
 cell 1 89 2 String("/") Some("=A:A&\"/\"&B:B") s7
-… 28 more lines, 25 Cells, sha256 012cebe49c58286abe7300dda9a9a7a0710696b4ff338842291f5836e1633535
+… 29 more lines, 25 Cells, sha256 5d803c587455d2c6f4486543e2e3878aac90d958a3d9077800e55bd8e53d2396

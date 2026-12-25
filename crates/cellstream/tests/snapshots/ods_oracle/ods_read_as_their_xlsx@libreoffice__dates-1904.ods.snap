@@ -2,6 +2,8 @@
 source: crates/cellstream/tests/ods_oracle.rs
 input_file: crates/cellstream/tests/files/libreoffice/dates-1904.ods
 ---
+[default width]
+0 - → 58
 [number_format]
 0!B1 Some("yyyy\\-mm\\-dd") → Some("yyyy-mm-dd")
 0!C1 Some("yyyy\\-mm\\-dd") → Some("yyyy-mm-dd")

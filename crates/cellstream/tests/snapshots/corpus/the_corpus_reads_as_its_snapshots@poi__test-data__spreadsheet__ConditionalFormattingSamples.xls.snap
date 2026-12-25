@@ -255,4 +255,4 @@ cell 2 12 3 Number(1405.0) None s15
 cell 2 13 0 Date(Date { year: 2007, month: 10, day: 30 }) None s14
 cell 2 13 1 String("Grain") None s0
 cell 2 13 2 String("Germany") None s0
-… 2138 more lines, 1956 Cells, sha256 300aa8805f610c3c803b74685bf39862bb5c7992328903db2a6382f2434d8292
+… 2141 more lines, 1956 Cells, sha256 35f77bca12c49919d651274972a0aa96d04fbc573c0c39dea51f1c37451354c1

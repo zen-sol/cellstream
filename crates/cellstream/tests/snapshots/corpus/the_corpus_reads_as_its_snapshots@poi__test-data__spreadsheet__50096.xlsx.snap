@@ -11,6 +11,7 @@ property last_modified_by Some("Martin Studer")
 property created Some(Timestamp { seconds: 1287124441 })
 property modified Some(Timestamp { seconds: 1287124527 })
 sheet 0 Tabelle1 Visible
+default width 0 80
 style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 Number(1.0) None s0
 cell 0 0 1 Number(2.0) None s0
@@ -212,4 +213,4 @@ cell 0 0 196 Number(197.0) None s0
 cell 0 0 197 Number(198.0) None s0
 cell 0 0 198 Number(199.0) None s0
 cell 0 0 199 Number(200.0) None s0
-… 402 more lines, 400 Cells, sha256 918c09aeff6dd40fbc88b04872c4772e5b15e596bcaad32045870dc3d2fdefae
+… 404 more lines, 400 Cells, sha256 9df9848dc9993e7d293b0d7ad8066bd6e7548aabaa9f795beb2972c6ba8c6db5

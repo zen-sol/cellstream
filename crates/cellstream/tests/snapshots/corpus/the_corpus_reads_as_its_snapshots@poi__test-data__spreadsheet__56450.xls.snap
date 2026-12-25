@@ -11,6 +11,7 @@ property last_modified_by Some("JOYE Lionel")
 property created Some(Timestamp { seconds: 1340403783 })
 property modified Some(Timestamp { seconds: 1398272613 })
 sheet 0 Sheet Visible
+default width 0 80
 width 0 0..=1 135
 width 0 2 86
 width 0 3 316

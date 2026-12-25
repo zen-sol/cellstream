@@ -49,6 +49,7 @@ pub(crate) mod kind {
     pub const COUNTRY: u16 = 0x008C;
     pub const HIDE_OBJ: u16 = 0x008D;
     pub const PALETTE: u16 = 0x0092;
+    pub const DX_GCOL: u16 = 0x0099;
     pub const XF_CRC: u16 = 0x087C;
     pub const XF_EXT: u16 = 0x087D;
     pub const CONTINUE_FRT12: u16 = 0x087F;

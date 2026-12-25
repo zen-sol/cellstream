@@ -11,6 +11,7 @@ property last_modified_by Some("Nicolas Hatcher")
 property created Some(Timestamp { seconds: 1677877186 })
 property modified Some(Timestamp { seconds: 1677926346 })
 sheet 0 Two Parameters Visible
+default width 0 80
 width 0 2 90
 width 0 3 99
 style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
@@ -106,6 +107,7 @@ cell 0 17 4 Empty None s3
 cell 0 18 4 Empty None s3
 cell 0 19 4 Empty None s3
 sheet 1 Three parameters Visible
+default width 1 80
 width 1 0..=1 70
 cell 1 0 0 String("V0") None s0
 cell 1 0 1 String("v1") None s0
@@ -219,4 +221,4 @@ cell 1 18 0 Number(-100.0) None s1
 cell 1 18 1 Number(-20.0) None s1
 cell 1 18 2 Number(-80.0) None s1
 cell 1 18 3 Number(0.2) None s1
-… 869 more lines, 867 Cells, sha256 f25f53c5e5dc5b7e9c8e22151dac3f3c85124e247dae3d31649f9f072bc95e3d
+… 871 more lines, 867 Cells, sha256 9d5096ffbccb5324c82cd3551103d1005071cf1382bb4a723c6bd82543839451

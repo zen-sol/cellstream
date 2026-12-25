@@ -11,6 +11,7 @@ property last_modified_by None
 property created None
 property modified None
 sheet 0 English Visible
+default width 0 101
 width 0 0 177
 width 0 1 146
 width 0 2 102

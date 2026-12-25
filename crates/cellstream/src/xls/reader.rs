@@ -400,11 +400,10 @@ impl<R: Read + Seek> Reader<R> {
     /// error poisoned the Reader.
     pub fn column_widths(&mut self) -> Result<ColumnWidths> {
         self.check_selected("column_widths")?;
-        Ok(ColumnWidths::from_pixels(
-            self.rows
-                .as_ref()
-                .map_or_else(Vec::new, |rows| rows.widths().to_vec()),
-        ))
+        Ok(self
+            .rows
+            .as_ref()
+            .map_or_else(ColumnWidths::default, SheetRows::widths))
     }
 
     /// The merged ranges of the selected Sheet (spec §5.5), after its last
@@ -2878,6 +2877,53 @@ mod tests {
         let error = reader.select_sheet(0).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::Corrupt, "{error}");
         assert_eq!(error.location().sheet(), Some("Sheet1"));
+    }
+
+    // Spec §9.2 (user decision, #827 11.3d): the default width counts
+    // wherever it is, with the Cells in order or not, but in a nested
+    // substream; a record cut short is broken, as every other.
+    #[test]
+    fn the_default_width_is_read_wherever_it_is() {
+        let mut globals = default_fonts();
+        globals.extend(default_xfs());
+        let default = |sheet: &[(u16, Vec<u8>)]| -> Result<Option<u16>> {
+            let mut reader = Reader::open(book(&globals, sheet), ReadOptions::default())?;
+            reader.select_sheet(0)?;
+            let pixels = reader.column_widths()?.default_width_pixels();
+            while reader.next_row()?.is_some() {}
+            Ok(pixels)
+        };
+        let width = |kind, value: u16| (kind, value.to_le_bytes().to_vec());
+        let dx = || width(kind::DX_GCOL, 2742);
+        let cells = || [number(0, 0, 15, 1.0), number(1, 0, 15, 2.0)];
+        let [first, second] = cells();
+        // The last record before the EOF, which ends the stream.
+        for sheet in [
+            vec![dx()],
+            vec![first.clone(), dx()],
+            vec![second.clone(), first.clone(), dx()],
+            vec![dx(), second, first.clone()],
+            vec![first.clone(), dx(), width(kind::DEF_COL_WIDTH, 20)],
+        ] {
+            assert_eq!(default(&sheet).unwrap(), Some(75), "{sheet:?}");
+        }
+        let nested = [
+            first.clone(),
+            (kind::BOF, vec![0x00, 0x06, 0x20, 0x00]),
+            dx(),
+            (kind::EOF, Vec::new()),
+        ];
+        assert_eq!(default(&nested).unwrap(), None);
+        for kind in [kind::DEF_COL_WIDTH, kind::DX_GCOL] {
+            for sheet in [
+                vec![(kind, vec![10]), first.clone()],
+                vec![first.clone(), (kind, vec![10])],
+            ] {
+                let error = default(&sheet).unwrap_err();
+                assert_eq!(error.kind(), ErrorKind::Corrupt, "{sheet:?}");
+                assert_eq!(error.location().sheet(), Some("Sheet1"));
+            }
+        }
     }
 
     // Spec §5.4, §9.2 (user decision, #792 10.3d): the widths after the

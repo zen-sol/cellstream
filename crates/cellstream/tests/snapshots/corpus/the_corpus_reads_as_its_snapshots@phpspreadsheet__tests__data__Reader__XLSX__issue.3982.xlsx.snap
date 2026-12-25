@@ -11,6 +11,7 @@ property last_modified_by Some("")
 property created None
 property modified Some(Timestamp { seconds: 1712938848 })
 sheet 0 Foglio1 Visible
+default width 0 88
 width 0 13 261
 width 0 18 130
 style 0 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }

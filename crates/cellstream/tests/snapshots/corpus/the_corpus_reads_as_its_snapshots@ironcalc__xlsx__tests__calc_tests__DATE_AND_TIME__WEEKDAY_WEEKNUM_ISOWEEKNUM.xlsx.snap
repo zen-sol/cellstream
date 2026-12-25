@@ -11,6 +11,7 @@ property last_modified_by Some("Daniel González-Albo Campillo")
 property created Some(Timestamp { seconds: 1758662581 })
 property modified Some(Timestamp { seconds: 1794495234 })
 sheet 0 WEEKDAY Visible
+default width 0 77
 width 0 0 100
 width 0 1..=18 77
 width 0 19 148
@@ -219,4 +220,4 @@ cell 0 10 3 Number(6.0) Some("=WEEKDAY($A11,D$1)") s2
 cell 0 10 4 Number(7.0) Some("=WEEKDAY($A11,E$1)") s2
 cell 0 10 5 Number(6.0) Some("=WEEKDAY($A11,F$1)") s2
 cell 0 10 6 Number(5.0) Some("=WEEKDAY($A11,G$1)") s2
-… 734 more lines, 720 Cells, sha256 22d3956c6b653c19d9606f743b6ad975d8422da5f3ee338303fa4a8e3dd650a3
+… 736 more lines, 720 Cells, sha256 f36d6b35106428738835d98540e8c5afd54b1f69c4a3a3ce804ca80ec2ee6cf7

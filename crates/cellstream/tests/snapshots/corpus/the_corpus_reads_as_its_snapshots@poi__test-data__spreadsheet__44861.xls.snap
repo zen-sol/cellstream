@@ -11,6 +11,7 @@ property last_modified_by Some("manu")
 property created Some(Timestamp { seconds: 1208379282 })
 property modified Some(Timestamp { seconds: 1208861806 })
 sheet 0 reporting Visible
+default width 0 80
 width 0 0 55
 width 0 1 75
 width 0 2..=3 74
@@ -233,4 +234,4 @@ cell 0 18 3 Empty None s1
 cell 0 18 8 Number(0.0) Some("=data!A33") s3
 cell 0 18 9 Empty None s8
 cell 0 18 10 Empty None s7
-… 458 more lines, 437 Cells, sha256 8172b01d4d6649758ccf691c66bb1f7ec0d0d39b75fd60ca2b43c3b392b7c695
+… 460 more lines, 437 Cells, sha256 efaf12de9f3b5769242ed234917ac439ea3e900b7c9fe782f9af40a77e2695ff

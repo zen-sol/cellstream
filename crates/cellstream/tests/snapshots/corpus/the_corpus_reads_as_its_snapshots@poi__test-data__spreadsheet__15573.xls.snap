@@ -11,6 +11,7 @@ property last_modified_by Some("fthiriet")
 property created None
 property modified Some(Timestamp { seconds: 1040399411 })
 sheet 0 new sheet Visible
+default width 0 80
 width 0 0..=255 64
 style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 1 String("TITLE") None s0
@@ -25,3 +26,4 @@ cell 0 4 1 String("Title") None s0
 cell 0 4 5 String("DN") None s0
 cell 0 4 9 Number(55.0) None s0
 sheet 1 Feuil1 Visible
+default width 1 80

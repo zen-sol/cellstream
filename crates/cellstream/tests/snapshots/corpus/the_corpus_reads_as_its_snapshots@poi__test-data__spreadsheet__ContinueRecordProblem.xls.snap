@@ -11,6 +11,7 @@ property last_modified_by Some("Daniel Stephens")
 property created Some(Timestamp { seconds: 1163449444 })
 property modified Some(Timestamp { seconds: 1184015704 })
 sheet 0 Bad Worksheet Visible
+default width 0 80
 width 0 0 50
 width 0 1 18
 width 0 2 55

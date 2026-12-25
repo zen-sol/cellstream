@@ -31,6 +31,8 @@ input_file: crates/cellstream/tests/files/libreoffice/styles.ods
 0!B22 Some(Border { style: MediumDashDot, color: None }) → Some(Border { style: MediumDashDot, color: Some(Color { r: 0, g: 0, b: 0 }) })
 0!B23 Some(Border { style: DashDotDot, color: None }) → Some(Border { style: DashDotDot, color: Some(Color { r: 0, g: 0, b: 0 }) })
 0!B24 Some(Border { style: MediumDashDotDot, color: None }) → Some(Border { style: MediumDashDotDot, color: Some(Color { r: 0, g: 0, b: 0 }) })
+[default width]
+0 - → 58
 [fill]
 0!B9 Some(Color { r: 68, g: 179, b: 225 }) → Some(Color { r: 70, g: 177, b: 225 })
 0!B11 - → Some(Color { r: 128, g: 128, b: 128 })

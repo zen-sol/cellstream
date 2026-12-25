@@ -56,7 +56,11 @@ pub(crate) fn dump_reader<R: Read + Seek>(
         // A run of adjacent columns as wide is one line: some files give a
         // width to all 16,384 columns.
         let mut runs: Vec<(u16, u16, _)> = Vec::new();
-        for (column, pixels) in reader.column_widths()?.iter_pixels() {
+        let widths = reader.column_widths()?;
+        if let Some(pixels) = widths.default_width_pixels() {
+            line(format!("default width {at} {pixels}"));
+        }
+        for (column, pixels) in widths.iter_pixels() {
             match runs.last_mut() {
                 Some((_, last, wide))
                     if *wide == pixels && column.checked_sub(1) == Some(*last) =>

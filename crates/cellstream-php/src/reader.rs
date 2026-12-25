@@ -242,6 +242,14 @@ impl Reader {
         Ok(list)
     }
 
+    /// The width in characters of the columns of the chosen Sheet without an
+    /// explicit one, `None` for the 8.43 of Excel (§7).
+    pub fn default_column_width(&mut self) -> PhpResult<Option<f64>> {
+        let reader = self.source()?;
+        let widths = each!(reader, reader => reader.column_widths()).or_throw()?;
+        Ok(widths.default_width())
+    }
+
     /// The merged ranges of the chosen Sheet in A1 notation, after its last
     /// row (§7).
     pub fn merged_ranges(&mut self) -> PhpResult<Vec<String>> {

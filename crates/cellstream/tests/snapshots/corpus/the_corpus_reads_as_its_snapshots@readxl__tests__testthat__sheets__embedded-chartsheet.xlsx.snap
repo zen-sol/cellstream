@@ -11,6 +11,7 @@ property last_modified_by Some("Microsoft Office User")
 property created Some(Timestamp { seconds: 1394208505 })
 property modified Some(Timestamp { seconds: 1485155225 })
 sheet 0 iris Visible
+default width 0 62
 style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("Sepal.Length") None s0
 cell 0 0 1 String("Sepal.Width") None s0
@@ -212,4 +213,4 @@ cell 0 39 1 Number(3.0) None s0
 cell 0 39 2 Number(1.3) None s0
 cell 0 39 3 Number(0.2) None s0
 cell 0 39 4 String("setosa") None s0
-… 6071 more lines, 6067 Cells, sha256 ebf4600cc9b90c3a7f40136bde71ddd7b43125dfd6cc9ad674b93efc485d30ea
+… 6074 more lines, 6067 Cells, sha256 522098952f8e692d7b162ac02f38f662da7696ac2a55d22bb6763fea9982d219

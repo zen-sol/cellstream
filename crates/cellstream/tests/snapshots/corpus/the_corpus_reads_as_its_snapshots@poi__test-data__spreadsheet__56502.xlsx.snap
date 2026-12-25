@@ -11,6 +11,7 @@ property last_modified_by Some("Frederik Bäßmann")
 property created Some(Timestamp { seconds: 1264066848 })
 property modified Some(Timestamp { seconds: 1320406956 })
 sheet 0 Tabelle1 Visible
+default width 0 80
 width 0 0 222
 width 0 1 206
 width 0 2 170
@@ -20,4 +21,6 @@ cell 0 1 0 String("Eins") None s0
 cell 0 2 0 String("Es folgen 5 Leerzeilen") None s0
 cell 0 3 0 String("pls. update") None s0
 sheet 1 Tabelle2 Visible
+default width 1 80
 sheet 2 Tabelle3 Visible
+default width 2 80

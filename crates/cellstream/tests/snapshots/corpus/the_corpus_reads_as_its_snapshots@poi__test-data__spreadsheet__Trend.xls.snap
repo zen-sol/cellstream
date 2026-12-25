@@ -11,6 +11,7 @@ property last_modified_by Some("CEBbuild")
 property created Some(Timestamp { seconds: 1411041740 })
 property modified Some(Timestamp { seconds: 1540645077 })
 sheet 0 Read Me Visible
+default width 0 80
 width 0 0 754
 width 0 1..=255 80
 style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
@@ -26,6 +27,7 @@ cell 0 8 0 String("If the evaluated result of column B does not match the expect
 cell 0 9 0 String("Besides the first 4 columns, row 5 onwards, the junit test does not inspect any other cells in the sheet.  The other cells can be used freely to set up test data.") None s1
 cell 0 10 0 String("Care should be taken to not only make the values in column C match those in column B, but also to make sure column C contains only simple literal values.  This can be achieved easily by 'pasting special' from column B to C, selecting the 'as values' option.") None s1
 sheet 1 Trend Visible
+default width 1 80
 width 1 0 227
 width 1 1 111
 width 1 2 106

@@ -11,6 +11,7 @@ property last_modified_by None
 property created None
 property modified None
 sheet 0 Rates Visible
+default width 0 80
 width 0 0 280
 width 0 1..=2 84
 width 0 3 98

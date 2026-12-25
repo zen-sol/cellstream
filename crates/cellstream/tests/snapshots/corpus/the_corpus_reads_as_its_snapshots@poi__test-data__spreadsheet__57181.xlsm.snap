@@ -11,6 +11,7 @@ property last_modified_by Some("TK-Admin")
 property created Some(Timestamp { seconds: 1438124709 })
 property modified Some(Timestamp { seconds: 1438124710 })
 sheet 0 CCSInfo Hidden
+default width 0 80
 width 0 0 159
 width 0 1..=2 145
 width 0 3 80
@@ -230,4 +231,4 @@ cell 0 87 23 Empty None s5
 cell 0 88 22 Empty None s4
 cell 0 88 23 Empty None s5
 cell 0 89 22 Empty None s4
-… 55473 more lines, 55045 Cells, sha256 726f0d8a305e7b726d0a18e1279d8aa9906191bb242ab5cd847b3cb0b1af6715
+… 55479 more lines, 55045 Cells, sha256 4cf398ca158a700ec0fd2ab26cdd625fab12490b4c860d808f57cc10493c87ec

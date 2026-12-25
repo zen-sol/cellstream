@@ -11,6 +11,7 @@ property last_modified_by Some("grizob")
 property created Some(Timestamp { seconds: 1152157281 })
 property modified Some(Timestamp { seconds: 1215522657 })
 sheet 0 Application Form (CEP) Visible
+default width 0 63
 width 0 0 33
 width 0 1 59
 width 0 2..=3 32

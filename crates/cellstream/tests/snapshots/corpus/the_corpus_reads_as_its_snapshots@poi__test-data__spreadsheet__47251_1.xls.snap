@@ -11,6 +11,7 @@ property last_modified_by Some("Trivedi Ketineni")
 property created Some(Timestamp { seconds: 1211317631 })
 property modified Some(Timestamp { seconds: 1275675725 })
 sheet 0 Sheet1 Visible
+default width 0 76
 width 0 0..=1 96
 width 0 2 48
 width 0 3 240

@@ -11,6 +11,7 @@ property last_modified_by Some("Jennifer Bryan")
 property created Some(Timestamp { seconds: 1487325610 })
 property modified Some(Timestamp { seconds: 1531194180 })
 sheet 0 list-column Visible
+default width 0 80
 style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("name") None s0
 cell 0 0 1 String("value") None s0
@@ -24,6 +25,7 @@ cell 0 3 1 Date(Date { year: 2007, month: 1, day: 1 }) None s1
 cell 0 4 0 String("Weight in grams") None s0
 cell 0 4 1 Number(0.9) None s0
 sheet 1 two-row-header Visible
+default width 1 80
 cell 1 0 0 String("name") None s0
 cell 1 0 1 String("species") None s0
 cell 1 0 2 String("death") None s0

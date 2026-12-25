@@ -11,6 +11,7 @@ property last_modified_by Some("")
 property created Some(Timestamp { seconds: 1413382753 })
 property modified Some(Timestamp { seconds: 1414595947 })
 sheet 0 First Visible
+default width 0 80
 width 0 0 200
 width 0 1 145
 width 0 2 80
@@ -50,6 +51,7 @@ cell 1 2 0 Empty None s6
 style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 126, g: 126, b: 126 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 1 2 1 Empty None s7
 sheet 2 Fancy Visible
+default width 2 80
 width 2 0 80
 width 2 1..=2 150
 style 8 Style { font: Font { name: Some("Verdana"), size: Some(24.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 0 }) }, fill: Some(Color { r: 146, g: 205, b: 220 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
@@ -65,6 +67,7 @@ cell 2 4 1 Empty None s12
 style 13 Style { font: Font { name: None, size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 128, g: 128, b: 128 }) }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 2 4 2 Empty None s13
 sheet 3 With Image Visible
+default width 3 80
 width 3 2 181
 width 3 3 180
 style 14 Style { font: Font { name: Some("Trebuchet MS"), size: Some(28.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 226, g: 107, b: 10 }) }, fill: Some(Color { r: 235, g: 241, b: 220 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
@@ -94,6 +97,7 @@ cell 3 4 2 Empty None s18
 style 19 Style { font: Font { name: None, size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 126, g: 126, b: 126 }) }, fill: None, borders: Borders { top: Some(Border { style: Dotted, color: Some(Color { r: 49, g: 134, b: 155 }) }), right: Some(Border { style: Dotted, color: Some(Color { r: 49, g: 134, b: 155 }) }), bottom: Some(Border { style: Dotted, color: Some(Color { r: 49, g: 134, b: 155 }) }), left: Some(Border { style: Dotted, color: Some(Color { r: 49, g: 134, b: 155 }) }), diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 3 4 3 Empty None s19
 sheet 4 Funky Visible
+default width 4 80
 width 4 0 155
 width 4 1 140
 width 4 2 160
@@ -116,6 +120,7 @@ cell 4 5 2 Empty None s26
 style 27 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 128, g: 128, b: 128 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 4 5 4 Empty None s27
 sheet 5 Informative Visible
+default width 5 80
 width 5 0 200
 width 5 1..=4 145
 style 28 Style { font: Font { name: Some("Arial Black"), size: Some(16.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 176, b: 80 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }

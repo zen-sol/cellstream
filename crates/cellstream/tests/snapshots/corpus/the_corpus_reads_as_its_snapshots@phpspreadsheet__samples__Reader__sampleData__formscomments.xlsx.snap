@@ -52,6 +52,7 @@ cell 3 12 7 String("row13") None s0
 cell 3 13 7 String("row14") None s0
 cell 3 14 7 String("row15") None s0
 sheet 4 M2M Work Request Form Visible
+default width 4 62
 width 4 0 214
 width 4 1 137
 width 4 2 147

@@ -11,6 +11,7 @@ property last_modified_by Some("microsoft@theuniverse.today")
 property created Some(Timestamp { seconds: 1792655758 })
 property modified Some(Timestamp { seconds: 1792749296 })
 sheet 0 Tests Visible
+default width 0 80
 width 0 0 35
 width 0 1 163
 width 0 2 268
@@ -224,4 +225,4 @@ cell 0 30 3 String("=INDEX(SalesTable,5,2)") None s5
 cell 0 30 4 String("B") Some("=INDEX(SalesTable,5,2)") s4
 cell 0 30 5 String("B") Some("=INDEX(Data!A2:E21,5,2)") s4
 cell 0 30 6 String("PASS") Some("=IFERROR(IF(E31=F31,\"PASS\",\"FAIL\"),\"FAIL\")") s4
-… 613 more lines, 603 Cells, sha256 c71352f90a157dc50f9f75f6f723a9b6b7a29d2faff19717babda44a10af4826
+… 617 more lines, 603 Cells, sha256 d7900218c02b2df769e243e85f8f5ffcdab9ad213b610a96192b2132d249f369

@@ -11,6 +11,7 @@ property last_modified_by None
 property created None
 property modified None
 sheet 0 Report Visible
+default width 0 72
 width 0 0..=1 102
 width 0 2 74
 width 0 3 102
