@@ -11,6 +11,7 @@ property last_modified_by Some("")
 property created Some(Timestamp { seconds: 1433528240 })
 property modified Some(Timestamp { seconds: 1763522063 })
 sheet 0 EXP_SIGN Visible
+default width 0 103
 width 0 0 168
 width 0 1..=2 141
 width 0 3 260

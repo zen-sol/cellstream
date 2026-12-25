@@ -11,6 +11,7 @@ property last_modified_by Some("Mickaël BROUTTA")
 property created Some(Timestamp { seconds: 1736845005 })
 property modified Some(Timestamp { seconds: 1736845969 })
 sheet 0 Feuil1 Visible
+default width 0 80
 width 0 0 102
 width 0 3 87
 width 0 4..=7 93

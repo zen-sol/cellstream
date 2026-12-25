@@ -2,6 +2,8 @@
 source: crates/cellstream/tests/ods_oracle.rs
 input_file: crates/cellstream/tests/files/libreoffice/function-names.ods
 ---
+[default width]
+0 - → 58
 [formula]
 0!C35 Some("=BETAINV(1,1,1)") → Some("=BETA.INV(1,1,1)")
 0!C42 Some("=BINOMDIST(1,1,1,1)") → Some("=BINOM.DIST(1,1,1,1)")

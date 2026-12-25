@@ -11,6 +11,7 @@ property last_modified_by Some("Nicolas Hatcher")
 property created Some(Timestamp { seconds: 1678274315 })
 property modified Some(Timestamp { seconds: 1678314829 })
 sheet 0 Binary Visible
+default width 0 80
 width 0 0..=1 85
 width 0 3 114
 width 0 4 96
@@ -219,4 +220,4 @@ cell 0 28 0 Number(1111111111.0) None s1
 cell 0 28 1 Number(2.0) None s1
 cell 0 28 2 Number(-1.0) Some("=BIN2DEC(A29)") s3
 cell 0 28 3 String("FFFFFFFFFF") Some("=BIN2HEX(A29,B29)") s3
-… 787 more lines, 773 Cells, sha256 6e767abf8def5fda4a8023c80588a9a49e8a4a4965b8f364f38dcac1a3e928ba
+… 790 more lines, 773 Cells, sha256 8047a97acd34a178f700ac36e49c733e2ce815c9d918d6a4b657bb10a6606934

@@ -11,6 +11,7 @@ property last_modified_by Some("Daniel González-Albo Campillo")
 property created Some(Timestamp { seconds: 1784715495 })
 property modified Some(Timestamp { seconds: 1791991994 })
 sheet 0 Timesheet Visible
+default width 0 80
 width 0 0..=1 58
 width 0 2 117
 width 0 3 187
@@ -226,4 +227,4 @@ cell 0 32 5 Empty None s7
 style 9 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy"), indent: None }
 cell 0 33 0 Empty None s9
 cell 0 33 1 Empty None s9
-… 220 more lines, 201 Cells, sha256 8a1231cf7bc37a71711bc53b79d8d94b6190499af7b0a317284f4c4e157e3cc9
+… 222 more lines, 201 Cells, sha256 8f2e70920647716da4adda4151a1fd34fb9781925ff97b5b78bdce8addf98627

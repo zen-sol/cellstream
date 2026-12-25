@@ -11,6 +11,7 @@ property last_modified_by Some("test")
 property created Some(Timestamp { seconds: 1477075108 })
 property modified Some(Timestamp { seconds: 1477075749 })
 sheet 0 Feuil1 Visible
+default width 0 80
 style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 Error(Div0) Some("=5/0") s0
 cell 0 1 0 Error(Name) Some("=A0") s0
@@ -20,4 +21,6 @@ cell 0 4 0 Error(Ref) None s0
 cell 0 5 0 Error(Num) Some("=SQRT(-4)") s0
 cell 0 6 0 Error(Na) Some("=VLOOKUP(B1,B1,B1,3)") s0
 sheet 1 Feuil2 Visible
+default width 1 80
 sheet 2 Feuil3 Visible
+default width 2 80

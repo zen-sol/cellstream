@@ -2,6 +2,8 @@
 source: crates/cellstream/tests/ods_oracle.rs
 input_file: crates/cellstream/tests/files/libreoffice/text-sections-by-sign.ods
 ---
+[default width]
+0 - → 58
 [number_format]
 0!B2 Some("0.00;\"-\"0.00;@") → Some("0.00;-0.00;@")
 0!C2 Some("0.00;\"-\"0.00;@") → Some("0.00;-0.00;@")

@@ -11,6 +11,7 @@ property last_modified_by Some("Nicolas Hatcher")
 property created Some(Timestamp { seconds: 1678316762 })
 property modified Some(Timestamp { seconds: 1678574938 })
 sheet 0 Sheet1 Visible
+default width 0 80
 width 0 3 174
 width 0 7 183
 width 0 8 149
@@ -223,4 +224,4 @@ cell 0 5 16 Number(0.0) Some("=IMAGINARY(IMSINH(D6))") s1
 cell 0 5 17 Number(74.2099485247878) Some("=IMREAL(IMCOSH(D6))") s1
 cell 0 5 18 Number(0.0) Some("=IMAGINARY(IMCOSH(D6))") s1
 cell 0 5 19 Number(-0.295812915532746) Some("=IMREAL(IMCOT(D6))") s1
-… 864 more lines, 861 Cells, sha256 22a51bf7db85302b8e4d93e415f764bc0dfd8180e4ab8ea59fba74218360e1aa
+… 866 more lines, 861 Cells, sha256 14de88678354a04eb52d9fe15b46993fdb54a147c63fd2373255995f7ddb9e52

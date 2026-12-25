@@ -17,9 +17,9 @@ use std::fmt::Write as _;
 use std::path::Path;
 
 use cellstream::{
-    ArrayKind, BorderStyle, Borders, CellInput, CellRange, Color, Date, DateTime, Diagonal,
-    DiagonalDirection, DocumentProperties, Duration, ErrorValue, HAlign, ReadOptions, Style,
-    Timestamp, Underline, VAlign, Value, WriteOptions, create_path, open_path,
+    ArrayKind, BorderStyle, Borders, CellInput, CellRange, Color, ColumnWidths, Date, DateTime,
+    Diagonal, DiagonalDirection, DocumentProperties, Duration, ErrorValue, HAlign, ReadOptions,
+    SheetOptions, Style, Timestamp, Underline, VAlign, Value, WriteOptions, create_path, open_path,
 };
 
 #[path = "common/cells.rs"]
@@ -59,6 +59,18 @@ fn facts(path: &Path) -> BTreeMap<Key, String> {
     facts
 }
 
+/// Adds to `facts` the `widths` of the Sheet `at`, in pixels.
+fn width_facts(at: usize, widths: &ColumnWidths, facts: &mut BTreeMap<Key, String>) {
+    if let Some(pixels) = widths.default_width_pixels() {
+        let key = ("default width", Place::Sheet(at), String::new());
+        facts.insert(key, pixels.to_string());
+    }
+    for (column, pixels) in widths.iter_pixels() {
+        let key = ("width", Place::Column(at, column), String::new());
+        facts.insert(key, pixels.to_string());
+    }
+}
+
 fn read(path: &Path, facts: &mut BTreeMap<Key, String>) -> cellstream::Result<()> {
     let mut reader = open_path(path, ReadOptions::default())?;
     let sheets: Vec<_> = reader
@@ -85,12 +97,7 @@ fn read(path: &Path, facts: &mut BTreeMap<Key, String>) -> cellstream::Result<()
             format!("{name:?} {visibility:?}"),
         );
         reader.select_sheet(at)?;
-        for (column, pixels) in reader.column_widths()?.iter_pixels() {
-            facts.insert(
-                ("width", Place::Column(at, column), String::new()),
-                pixels.to_string(),
-            );
-        }
+        width_facts(at, &reader.column_widths()?, facts);
         loop {
             // The Row borrows the Reader: its Cells are taken out before
             // their Styles are asked.
@@ -628,14 +635,16 @@ fn write_layout(writer: &mut cellstream::Writer<std::fs::File>) {
     writer
         .start_sheet(
             "Layout",
-            &[
-                (0, 20.0),
-                (1, 0.0),
-                (2, 8.43),
-                (3, 50.0),
-                (5, 1.0),
-                (7, 255.0),
-            ],
+            SheetOptions::default()
+                .column_widths(&[
+                    (0, 20.0),
+                    (1, 0.0),
+                    (2, 8.43),
+                    (3, 50.0),
+                    (5, 1.0),
+                    (7, 255.0),
+                ])
+                .default_column_width(12.0),
         )
         .unwrap();
     for merged in [

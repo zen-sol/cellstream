@@ -11,6 +11,7 @@ property last_modified_by Some("wedge")
 property created Some(Timestamp { seconds: 1642160052 })
 property modified Some(Timestamp { seconds: 1683196566 })
 sheet 0 Feuil1 Visible
+default width 0 159
 width 0 0..=1 102
 width 0 2 109
 width 0 3 176

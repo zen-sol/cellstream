@@ -1,0 +1,14 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/excel/default-width-ods.ods
+---
+[property]
+created Some(Timestamp { seconds: 1798157960 }) → None
+modified Some(Timestamp { seconds: 1798157960 }) → None
+[width]
+0!IW:XFD - → 76
+1!IW:XFD - → 76
+2!LCC:XFD - → 113
+7!F:IV 64 → 76
+7!IW:XFD - → 76
+8!D:IV 64 → -

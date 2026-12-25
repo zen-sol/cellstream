@@ -11,6 +11,7 @@ property last_modified_by Some("Andres Balmaceda")
 property created Some(Timestamp { seconds: 978557248 })
 property modified None
 sheet 0 Orig Sched Visible
+default width 0 59
 width 0 0 73
 width 0 1 16
 width 0 2 74
@@ -292,4 +293,4 @@ cell 0 13 12 Number(21.4) Some("=N14/1000") s35
 cell 0 13 13 Number(21400.0) None s14
 cell 0 13 14 String("Pollan") None s30
 cell 0 13 15 String("NG-Price") None s39
-… 2526 more lines, 2452 Cells, sha256 760baffb8231ba01af7bbf3be78f2812e794dcf9779bb9d7025f1f4e7557c93d
+… 2527 more lines, 2452 Cells, sha256 04f6e89ba7d816c9e929315fa2d17907ed62b27b7fb0468d7fdf8e53c0b381ba

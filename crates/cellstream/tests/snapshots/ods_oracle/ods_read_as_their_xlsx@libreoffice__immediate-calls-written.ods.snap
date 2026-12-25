@@ -2,6 +2,9 @@
 source: crates/cellstream/tests/ods_oracle.rs
 input_file: crates/cellstream/tests/files/libreoffice/immediate-calls-written.ods
 ---
+[default width]
+0 - → 63
+1 - → 63
 [formula]
 0!C1 Some("=LAMBDA(x,x)(1)") → None
 0!C2 Some("=(LAMBDA(x,x))(1)") → None

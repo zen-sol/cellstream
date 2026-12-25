@@ -2,6 +2,8 @@
 source: crates/cellstream/tests/ods_oracle.rs
 input_file: crates/cellstream/tests/files/libreoffice/spill-probes-typed.ods
 ---
+[default width]
+0 - → 58
 [formula]
 0!B2 Some("=SUM(_xlfn.ANCHORARRAY(D1:E1))") → Some("=SUM(_xlfn.anchorarray(D1:E1))")
 [property]

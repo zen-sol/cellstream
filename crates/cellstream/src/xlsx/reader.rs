@@ -3463,6 +3463,37 @@ mod tests {
         );
     }
 
+    // Spec §9.1 (user decision, #827 11.3d): Excel does not open these
+    // files, which read all the same: the first `<sheetFormatPr>` counts,
+    // after `<cols>` too, and one after the rows does not; a width that is
+    // negative or cannot be read is not given, one past 255 characters is
+    // 255.
+    #[test]
+    fn a_default_width_never_breaks_a_file() {
+        let default = |before: &str, after: &str| {
+            let mut reader = worksheet(&format!("{before}<sheetData/>{after}")).unwrap();
+            while reader.next_row().unwrap().is_some() {}
+            reader.column_widths().unwrap().default_width_pixels()
+        };
+        let format = |attributes: &str| format!("<sheetFormatPr {attributes}/>");
+        let ten = format("defaultColWidth=\"10.7109375\"");
+        let twenty = format("defaultColWidth=\"20\"");
+        assert_eq!(default(&format!("{ten}{twenty}"), ""), Some(75));
+        assert_eq!(default(&format!("{}{ten}", format("")), ""), None);
+        assert_eq!(default(&format!("<cols/>{ten}"), ""), Some(75));
+        assert_eq!(default("", &ten), None);
+        for (attributes, pixels) in [
+            ("defaultColWidth=\"-1\"", None),
+            ("defaultColWidth=\"&wrong;\"", None),
+            ("defaultColWidth=\"300\"", Some(1790)),
+            ("defaultColWidth=\"-1\" baseColWidth=\"10\"", Some(80)),
+            ("baseColWidth=\"256\"", None),
+            ("baseColWidth=\"70000\"", None),
+        ] {
+            assert_eq!(default(&format(attributes), ""), pixels, "{attributes}");
+        }
+    }
+
     // Spec §9.1 (4.39c7, user decision): `<col>` out of order are sorted
     // (PhpSpreadsheet `namespaces.xlsx`), one with min past max is ignored
     // (`sec9c78.xlsx`).

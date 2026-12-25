@@ -11,6 +11,7 @@ property last_modified_by Some("267450")
 property created Some(Timestamp { seconds: 1154600474 })
 property modified Some(Timestamp { seconds: 1166437095 })
 sheet 0 file load sequence Visible
+default width 0 80
 width 0 0 109
 width 0 1 93
 width 0 2 69
@@ -302,4 +303,4 @@ cell 0 4 30 Empty None s55
 cell 0 4 31 Empty None s56
 cell 0 4 32 String("") Some("=IF(AND(AND(OR(A5=\"Crontab\",A5=\"AceTP scheduler\"),K5=\"CFT\"),J5=\"Yes\"),CONCATENATE(\"<PERF>1VE=\",O5,\"/1DE=\",VLOOKUP(L5,IDF_of_files,4,0),\"/1VR=\",,VLOOKUP(L5,IDF_of_files,3,0),\"/1DR=\",IF(O5>=VLOOKUP(L5,IDF_of_files,5,0),VLOOKUP(L5,IDF_of_files,6,0),100),\"/\"),\"\")") s50
 cell 0 4 33 String(" ") None s52
-… 16217 more lines, 16120 Cells, sha256 fce9f4686afdf6c2a3c7b26127e489b8ed2c527795d5233d467f77b0e232dedb
+… 16219 more lines, 16120 Cells, sha256 a2dc4f27c40486622c135574434f4523c61ced362888ae63c5e1244f56e5b60f

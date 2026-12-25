@@ -2,6 +2,9 @@
 source: crates/cellstream/tests/ods_oracle.rs
 input_file: crates/cellstream/tests/files/libreoffice/array-formulas.ods
 ---
+[default width]
+0 - → 58
+1 - → 58
 [formula]
 0!G3 None → Some("=MULTIPLE.OPERATIONS(G$2,$H$1,$F3)")
 0!G4 - → Some("=MULTIPLE.OPERATIONS(G$2,$H$1,$F4)")

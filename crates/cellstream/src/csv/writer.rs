@@ -12,7 +12,7 @@ use super::value::value_text;
 use crate::error::{Error, ErrorKind, Location, Poison, Result};
 use crate::memory::{Charge, MemoryBudget};
 use crate::process::{Owned, Process};
-use crate::{CellInput, CellRange, Format, Style, StyleId, Value, WriteOptions};
+use crate::{CellInput, CellRange, Format, SheetOptions, Style, StyleId, Value, WriteOptions};
 
 /// A csv in Streaming Write: the rows of one Sheet as records, with the
 /// methods of the facade [`Writer`](crate::Writer) (spec §9.4). Formulas
@@ -205,16 +205,19 @@ impl<W: Write> Writer<W> {
         self.guard(|_| Ok(()))
     }
 
-    /// Starts the one Sheet of the csv; its name and the widths of the
-    /// columns are accepted without any validation and discarded (spec
-    /// §9.4, Q10).
+    /// Starts the one Sheet of the csv; its name and its options are
+    /// accepted without any validation and discarded (spec §9.4, Q10).
     ///
     /// # Errors
     ///
     /// [`ErrorKind::Usage`] for a second Sheet, or if an earlier error
     /// poisoned the Writer.
-    pub fn start_sheet(&mut self, name: &str, column_widths: &[(u16, f64)]) -> Result<()> {
-        let _ = column_widths;
+    pub fn start_sheet<'a>(
+        &mut self,
+        name: &str,
+        options: impl Into<SheetOptions<'a>>,
+    ) -> Result<()> {
+        let _ = options.into();
         self.guard(|this| {
             if this.sheet.is_some() {
                 return Err(Error::new(

@@ -11,6 +11,7 @@ property last_modified_by Some("Elsa Minsut")
 property created Some(Timestamp { seconds: 1779194996 })
 property modified Some(Timestamp { seconds: 1779198575 })
 sheet 0 FISHER FISHERINV Visible
+default width 0 62
 width 0 0 110
 width 0 1..=2 88
 width 0 3 268

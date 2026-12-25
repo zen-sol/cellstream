@@ -11,6 +11,7 @@ property last_modified_by Some("Kiester, Fox")
 property created Some(Timestamp { seconds: 1696009143 })
 property modified Some(Timestamp { seconds: 1713381055 })
 sheet 0 Sheet1 Visible
+default width 0 80
 width 0 0 177
 style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 2 2 String("Note 1") None s0

@@ -11,6 +11,7 @@ property last_modified_by Some("Nicolas Hatcher")
 property created None
 property modified Some(Timestamp { seconds: 1678268912 })
 sheet 0 Prefixes Visible
+default width 0 89
 style 0 Style { font: Font { name: Some("\"Segoe UI\""), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 57, g: 57, b: 57 }) }, fill: Some(Color { r: 218, g: 218, b: 218 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("Prefix") None s0
 cell 0 0 1 String("Multiplier") None s0
@@ -102,6 +103,7 @@ cell 0 28 0 String("kibi") None s1
 cell 0 28 1 String("2^10 = 1024") None s1
 cell 0 28 2 String("\"ki\"") None s1
 sheet 1 Weight Visible
+default width 1 89
 width 1 0 136
 width 1 1 178
 width 1 2 167
@@ -223,4 +225,4 @@ cell 1 49 2 Empty None s3
 cell 1 50 2 Empty None s3
 cell 1 51 2 Empty None s3
 cell 1 52 2 Empty None s3
-… 1726 more lines, 1712 Cells, sha256 514dea591b6f7e9b08a03d7636e71d51b2e87598de1a4108fb42847867a5d298
+… 1738 more lines, 1712 Cells, sha256 94f22dd41b1483a178be67a41841819d0c34ba7227640021bf7789290f655162

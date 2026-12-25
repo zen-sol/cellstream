@@ -11,6 +11,7 @@ property last_modified_by Some("Microsoft Office User")
 property created Some(Timestamp { seconds: 1426685703 })
 property modified Some(Timestamp { seconds: 1491201407 })
 sheet 0 guess_me Visible
+default width 0 80
 width 0 2 77
 style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("blank") None s0
@@ -37,11 +38,13 @@ cell 0 5 2 Date(Date { year: 2017, month: 2, day: 27 }) Some("=C3-1") s1
 cell 0 5 3 Number(6.0) Some("=SUM(D2:D5)") s0
 cell 0 5 4 String("wor") Some("=LEFT(E3,3)") s0
 sheet 1 guess_max Visible
+default width 1 80
 cell 1 0 0 String("string_in_row_3") None s0
 cell 1 1 0 Number(1.0) None s0
 cell 1 2 0 Number(2.0) None s0
 cell 1 3 0 String("ab") None s0
 sheet 2 smorgasbord Visible
+default width 2 80
 cell 2 0 0 String("text") None s0
 cell 2 0 1 String("hello world") None s0
 cell 2 1 0 String("text formula") None s0
@@ -84,6 +87,7 @@ cell 2 18 1 Error(Num) Some("=SQRT(-2)") s0
 cell 2 19 0 String("error  #NULL!") None s0
 cell 2 19 1 Error(Null) Some("=SUM(A2 A6)") s0
 sheet 3 logical_coercion Visible
+default width 3 80
 width 3 0..=1 77
 cell 3 0 0 String("logical") None s0
 cell 3 0 1 String("explanation") None s0
@@ -121,6 +125,7 @@ cell 3 16 1 String("numeric") None s0
 cell 3 17 0 Date(Date { year: 2016, month: 1, day: 1 }) None s1
 cell 3 17 1 String("date") None s0
 sheet 4 date_coercion Visible
+default width 4 80
 width 4 0 77
 cell 4 0 0 String("date") None s0
 cell 4 1 0 Date(Date { year: 2016, month: 5, day: 23 }) None s1
@@ -130,6 +135,7 @@ cell 4 5 0 Number(4.3) None s0
 cell 4 6 0 Number(39448.0) None s0
 cell 4 7 0 Date(Date { year: 2011, month: 9, day: 11 }) None s1
 sheet 5 numeric_coercion Visible
+default width 5 80
 width 5 0 77
 cell 5 0 0 String("numeric") None s0
 cell 5 1 0 Number(1.0) None s0
@@ -140,6 +146,7 @@ cell 5 5 0 Date(Date { year: 2014, month: 12, day: 23 }) None s1
 cell 5 6 0 String("cabbage") None s0
 cell 5 7 0 Number(10.0) None s0
 sheet 6 text_coercion Visible
+default width 6 80
 width 6 0 77
 cell 6 0 0 String("text") None s0
 cell 6 0 1 String("explanation") None s0

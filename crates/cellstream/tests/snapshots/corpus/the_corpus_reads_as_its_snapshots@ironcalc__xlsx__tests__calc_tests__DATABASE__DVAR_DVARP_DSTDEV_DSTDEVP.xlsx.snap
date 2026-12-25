@@ -11,6 +11,7 @@ property last_modified_by Some("Elsa Minsut")
 property created Some(Timestamp { seconds: 1763055726 })
 property modified Some(Timestamp { seconds: 1773354435 })
 sheet 0 DVAR_DVARP_DSTDEV_DSTDEVP Visible
+default width 0 88
 width 0 0..=5 88
 width 0 6 149
 width 0 7..=13 64

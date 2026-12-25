@@ -11,6 +11,7 @@ property last_modified_by Some("Nicolas Hatcher")
 property created Some(Timestamp { seconds: 1790925247 })
 property modified Some(Timestamp { seconds: 1790929353 })
 sheet 0 a1_notation Visible
+default width 0 80
 style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 Number(1.0) None s0
 cell 0 0 1 Number(2.0) None s0
@@ -47,6 +48,7 @@ cell 0 6 9 String("E6") None s0
 cell 0 6 10 String("#REF!") None s0
 cell 0 6 11 Error(Ref) Some("=E6") s0
 sheet 1 r1c1_notation Visible
+default width 1 80
 cell 1 0 0 Number(1.0) None s0
 cell 1 0 1 Number(2.0) None s0
 cell 1 0 2 Number(3.0) None s0
@@ -85,6 +87,7 @@ cell 1 7 9 String("E7") None s0
 cell 1 7 10 String("#REF!") None s0
 cell 1 7 11 Error(Ref) Some("=E7") s0
 sheet 2 r1c1_relative_to_the_cell Visible
+default width 2 80
 cell 2 0 0 Number(1.0) None s0
 cell 2 0 1 Number(2.0) None s0
 cell 2 0 2 Number(3.0) None s0
@@ -123,6 +126,7 @@ cell 2 7 9 String("F6") None s0
 cell 2 7 10 String("#REF!") None s0
 cell 2 7 11 Number(0.0) Some("=F6") s0
 sheet 3 WrapAroud Visible
+default width 3 80
 cell 3 0 1 Number(2.0) None s0
 cell 3 0 3 Number(1000.0) None s0
 cell 3 1 3 Number(2.0) None s0
@@ -140,6 +144,7 @@ cell 3 1048575 0 Number(2.0) Some("=INDIRECT(\"R[1]C[1]\", FALSE)") s0
 cell 3 1048575 3 Number(2.0) None s0
 cell 3 1048575 5 Number(42.0) None s0
 sheet 4 r1c1_in_other_sheets Visible
+default width 4 80
 cell 4 0 0 Number(5.0) Some("=INDIRECT(\"Sheet2!R2C2\", FALSE)") s0
 cell 4 0 9 String("Cell") None s1
 cell 4 0 10 String("Expected") None s1
@@ -164,6 +169,7 @@ cell 4 5 9 String("A5") None s0
 cell 4 5 10 String("#REF!") None s0
 cell 4 5 11 Error(Ref) Some("=A5") s0
 sheet 5 r1c1_range_spills Visible
+default width 5 80
 cell 5 0 0 Number(1.0) None s0
 cell 5 0 1 Number(2.0) None s0
 cell 5 0 2 Number(3.0) None s0
@@ -204,6 +210,7 @@ cell 5 8 9 String("E3") None s0
 cell 5 8 10 String("(empty)") None s0
 cell 5 8 11 String("(empty)") Some("=IF(ISBLANK(E3),\"(empty)\",E3)") s0
 sheet 6 r1c1_whole_rows_and_columns Visible
+default width 6 80
 cell 6 0 0 Number(7.0) Some("=SUM(INDIRECT(\"Sheet2!C2\", FALSE))") s0
 cell 6 0 9 String("Cell") None s1
 cell 6 0 10 String("Expected") None s1
@@ -219,4 +226,4 @@ cell 6 2 11 Number(15.0) Some("=A2") s0
 cell 6 3 0 Number(21.0) Some("=SUM(INDIRECT(\"Sheet2!R1:R2\", FALSE))") s0
 cell 6 3 9 String("A3") None s0
 cell 6 3 10 String("16") None s0
-… 115 more lines, 109 Cells, sha256 cb8feaab0dc307a6048ef5aa4bd5e97b20bbeaccb41666772f79749cefb2c138
+… 121 more lines, 109 Cells, sha256 0a9311b7911de97d2e7b7f809335657fd1556f518a862cdbaaa68786b24a2c42

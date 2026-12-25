@@ -11,6 +11,7 @@ property last_modified_by Some("mmura_mecon")
 property created Some(Timestamp { seconds: 990042753 })
 property modified Some(Timestamp { seconds: 1298389403 })
 sheet 0 DIC 6 Visible
+default width 0 80
 width 0 0 105
 width 0 1 173
 width 0 2 61
@@ -267,4 +268,4 @@ cell 0 43 0 Empty None s50
 cell 0 43 1 Empty None s0
 cell 0 43 2 Empty None s0
 cell 0 43 3 Empty None s0
-… 418 more lines, 356 Cells, sha256 2ce04dd6bc1c37b721ab9f3d8695d2fba9cd22690674f5d11543c036ab594e7c
+… 419 more lines, 356 Cells, sha256 aa7c172bae25694cde86cc79760a2b5ca6c148c8a0140d60741a6fe23194a7f7

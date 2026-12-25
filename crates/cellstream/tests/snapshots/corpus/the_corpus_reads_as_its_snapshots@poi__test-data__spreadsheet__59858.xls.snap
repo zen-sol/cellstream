@@ -111,6 +111,7 @@ merge 0 CellRange { first_row: 6, last_row: 6, first_column: 1, last_column: 12 
 merge 0 CellRange { first_row: 9, last_row: 10, first_column: 2, last_column: 8 }
 merge 0 CellRange { first_row: 4, last_row: 4, first_column: 1, last_column: 13 }
 sheet 1 RM1 Visible
+default width 1 126
 width 1 0 26
 width 1 1 278
 width 1 2..=255 126
@@ -271,4 +272,4 @@ cell 1 10 11 Empty None s46
 style 47 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }) }, fill: Some(Color { r: 191, g: 191, b: 191 }), borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None, diagonal: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@"), indent: None }
 cell 1 10 12 Empty None s47
 style 48 Style { font: Font { name: None, size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: None, left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@"), indent: None }
-… 5051 more lines, 3911 Cells, sha256 d00a3160585c24a5f0b70faf6c481fc6ca0b154c3c7258bba9ea5301643dde02
+… 5052 more lines, 3911 Cells, sha256 22a44ada3e786f00e47d038a260398e3fd6f0a49bb8b7bd28de2d7165c81ec2a

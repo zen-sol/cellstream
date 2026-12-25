@@ -11,6 +11,7 @@ property last_modified_by Some("")
 property created Some(Timestamp { seconds: 1433528240 })
 property modified Some(Timestamp { seconds: 1794495396 })
 sheet 0 DATEVALUE Visible
+default width 0 62
 width 0 0 147
 width 0 1 110
 width 0 2 268
@@ -198,6 +199,7 @@ cell 0 58 0 String("2021-6-15") None s1
 cell 0 58 1 Number(44362.0) Some("=DATEVALUE(A59)") s2
 cell 0 58 2 String("mmdd with day gt 12") None s3
 sheet 1 issue_1379 Visible
+default width 1 80
 width 1 0 147
 width 1 1 110
 width 1 2 268
@@ -218,6 +220,7 @@ cell 1 4 0 String("2026-01-01 23:59:59") None s3
 cell 1 4 1 Number(46023.0) Some("=DATEVALUE(A5)") s2
 cell 1 4 2 String("ISO with end-of-day time") None s3
 sheet 2 issue_1380 Visible
+default width 2 80
 width 2 0 147
 width 2 1 110
 width 2 2 268

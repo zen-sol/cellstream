@@ -11,6 +11,7 @@ property last_modified_by Some("")
 property created Some(Timestamp { seconds: 1433528240 })
 property modified Some(Timestamp { seconds: 1790934122 })
 sheet 0 ROW_COLUMN Visible
+default width 0 62
 width 0 9 66
 width 0 10 128
 width 0 11 159
@@ -122,6 +123,7 @@ cell 0 23 10 Number(1.0) Some("=ROW(INDIRECT(J24))") s1
 cell 0 23 11 Number(19.0) Some("=COLUMN(INDIRECT(J24))") s1
 cell 0 23 12 String("<= lowercase is valid") None s0
 sheet 1 OFFSET Visible
+default width 1 62
 cell 1 0 0 Number(5.0) None s0
 cell 1 0 1 Number(88.0) Some("=OFFSET(A1,3,3)") s0
 cell 1 0 2 String("<=Points to D4") None s0
@@ -219,4 +221,4 @@ cell 1 35 2 Number(12.0) None s0
 cell 1 35 10 Number(42.0) Some("=OFFSET(K33,-2,-2)") s0
 cell 1 35 11 String("<=Refers to I31") None s0
 cell 1 36 1 String("Friday") None s0
-… 178 more lines, 172 Cells, sha256 42fc07c4daa481350d16a94b06770b989952146eb54f921844d2d799f2aef2f2
+… 183 more lines, 172 Cells, sha256 102568e259c5569edaec55b613947fe9f419de5f3d17e8ba607676d923e9fd8a

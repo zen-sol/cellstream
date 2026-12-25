@@ -11,6 +11,7 @@ property last_modified_by Some("谢江")
 property created Some(Timestamp { seconds: 1351563840 })
 property modified Some(Timestamp { seconds: 1351588303 })
 sheet 0 双11商品导入定制打标时间模板 Visible
+default width 0 217
 style 0 Style { font: Font { name: Some("Calibri"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: Some(Bottom), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("time") None s0
 style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("yyyy\\-m\\-d\\ hh:mm:ss"), indent: None }

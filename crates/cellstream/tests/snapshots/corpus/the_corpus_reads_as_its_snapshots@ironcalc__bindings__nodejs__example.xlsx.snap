@@ -11,6 +11,7 @@ property last_modified_by Some("Nicolas Hatcher")
 property created Some(Timestamp { seconds: 1596748853 })
 property modified Some(Timestamp { seconds: 1715235217 })
 sheet 0 Sheet1 Visible
+default width 0 62
 width 0 4 268
 width 0 5 64
 width 0 7 28
@@ -104,6 +105,7 @@ merge 0 CellRange { first_row: 6, last_row: 9, first_column: 10, last_column: 11
 merge 0 CellRange { first_row: 17, last_row: 19, first_column: 7, last_column: 9 }
 sheet 1 Chart1 Visible Chartsheet
 sheet 2 Second Visible
+default width 2 62
 width 2 0 121
 width 2 3 129
 width 2 7 180
@@ -197,6 +199,7 @@ cell 2 17 1 Number(8.0) None s0
 cell 2 18 0 Number(3.0) None s0
 cell 2 18 1 Number(9.0) None s0
 sheet 3 Sheet4 Visible
+default width 3 62
 width 3 0 90
 width 3 1 76
 cell 3 2 0 String("Row Labels") None s0
@@ -225,6 +228,7 @@ cell 3 11 1 Number(1975.0) None s0
 cell 3 12 0 String("Grand Total") None s49
 cell 3 12 1 Number(5935.0) None s0
 sheet 4 shared Visible
+default width 4 62
 cell 4 0 0 Number(1.0) None s0
 cell 4 0 1 Number(5.0) None s0
 cell 4 0 2 Number(0.8414709848078965) Some("=SIN($A$1)/A1") s0
@@ -252,6 +256,7 @@ cell 4 4 3 Number(0.09349677608976628) Some("=SIN($A$1)/B5") s0
 cell 4 4 4 Number(5.0) Some("=SIN($A$1)/C5") s0
 cell 4 4 6 Number(42.0) None s0
 sheet 5 Table Visible
+default width 5 62
 cell 5 0 0 String("Cars") None s0
 cell 5 0 1 String("Year") None s0
 cell 5 0 2 String("Make") None s0
@@ -269,6 +274,7 @@ cell 5 3 1 Number(1980.0) None s0
 cell 5 3 2 String("Mercedes") None s0
 cell 5 3 3 String("B") None s0
 sheet 6 Sheet2 Visible
+default width 6 62
 cell 6 0 0 Number(1.0) None s0
 cell 6 0 1 Number(5.0) None s0
 cell 6 1 0 Number(2.0) None s0
@@ -276,6 +282,7 @@ cell 6 1 1 Number(6.0) None s0
 cell 6 2 0 Number(3.0) None s0
 cell 6 2 1 Number(7.0) None s0
 sheet 7 Created fourth Visible
+default width 7 62
 width 7 0 279
 cell 7 0 0 String("This was created fourth, in the third position then moved second") None s0
 cell 7 3 1 String("Just a coment") None s0
@@ -283,4 +290,4 @@ style 52 Style { font: Font { name: None, size: None, bold: None, italic: None, 
 cell 7 5 0 String("Red only row") None s52
 style 53 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 198, g: 89, b: 17 }) }, fill: Some(Color { r: 255, g: 255, b: 0 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 7 6 0 String("Also read only row") None s53
-… 63 more lines, 57 Cells, sha256 fb66cf73d06f76d547df626d3b84adab90acb5d536111e6f4aa75b2b5c2a5dbe
+… 66 more lines, 57 Cells, sha256 0e0ca1740e9c247ed9eccee750f188e443e0a3c40fb5355b3d7b436b05b9739e

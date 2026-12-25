@@ -11,6 +11,7 @@ property last_modified_by Some("JRGLASSBURN")
 property created Some(Timestamp { seconds: 1244658442 })
 property modified Some(Timestamp { seconds: 1291817945 })
 sheet 0 AllStateCharterData07 Visible
+default width 0 75
 width 0 0 54
 width 0 1 75
 width 0 2..=3 54
@@ -298,4 +299,4 @@ cell 0 3 74 String("Other State appropriations") None s34
 cell 0 3 75 String("Grants and program Income") None s34
 cell 0 3 76 String("Local Sources") None s34
 cell 0 3 77 String("\"Contributions and Other\" / Operating grants") None s34
-… 61272 more lines, 60805 Cells, sha256 b2d5523e1a478121d4ce9152064520c4e4d95d92b5bf59b61f9c0a604d0885fa
+… 61276 more lines, 60805 Cells, sha256 655599a82993a5700a6ec19ec6aafabff87f26f2456a031c9ee1a33435d2b7fe

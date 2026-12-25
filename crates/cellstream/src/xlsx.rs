@@ -30,7 +30,7 @@ pub(crate) use self::stylesheet::{ThemeColors, read_theme};
 use self::xstring::{decode_xstring, push_xstring};
 use crate::arrays::ArrayRanges;
 use crate::cited_sheets::{self, CitedSheet, CitedSheets};
-use crate::columns::{check_widths, runs};
+use crate::columns::{check_options, runs};
 use crate::error::{Poison, column_name};
 use crate::grid::{GRID, MAX_COLUMN, MAX_ROW};
 use crate::memory::{Charge, MemoryBudget, recycled};
@@ -48,7 +48,7 @@ use crate::xml_reader::{Element, xsd_boolean};
 use crate::zip_archive::ZipArchive;
 use crate::{
     ArrayKind, CellInput, CellRange, DocumentProperties, Error, ErrorKind, ErrorValue, Format,
-    Location, Result, Style, StyleId, Value, WriteOptions,
+    Location, Result, SheetOptions, Style, StyleId, Value, WriteOptions,
 };
 
 /// The [`ErrorKind::Corrupt`] error of an xlsx that cannot be read, for
@@ -279,8 +279,8 @@ impl<W: Write> Writer<W> {
 
     /// Starts a new Sheet named `name`, closing the previous one.
     ///
-    /// `column_widths` are (column, width in characters) pairs, from 0 to
-    /// 255 characters; 0 hides the column.
+    /// `options` are the [`SheetOptions`], or the column widths alone as
+    /// (column, width in characters) pairs.
     ///
     /// # Errors
     ///
@@ -291,16 +291,21 @@ impl<W: Write> Writer<W> {
     /// unique regardless of case) or a column beyond 16,384;
     /// [`ErrorKind::Usage`] for a column given twice; [`ErrorKind::Io`] if
     /// writing fails.
-    pub fn start_sheet(&mut self, name: &str, column_widths: &[(u16, f64)]) -> Result<()> {
+    pub fn start_sheet<'a>(
+        &mut self,
+        name: &str,
+        options: impl Into<SheetOptions<'a>>,
+    ) -> Result<()> {
+        let options = options.into();
         self.guard(|this| {
             check_xml_text("Sheet name", name)?;
             check_sheet_name(name, this.sheets.iter().map(String::as_str))?;
-            check_widths(column_widths, GRID)?;
+            let default = check_options(options, GRID)?;
             this.budget.reserve(name.len() + SHEET_ESTIMATE)?;
             this.close_sheet()?;
             this.zip
                 .start_entry(&package::sheet_part(this.sheets.len()))?;
-            let head = package::sheet_head(&runs(column_widths));
+            let head = package::sheet_head(&runs(options.column_widths, default), default);
             this.zip.write(head.as_bytes())?;
             this.sheets.push(name.to_owned());
             this.current = Some(Sheet {

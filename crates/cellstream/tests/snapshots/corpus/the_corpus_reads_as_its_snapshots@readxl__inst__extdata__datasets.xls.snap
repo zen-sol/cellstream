@@ -11,6 +11,7 @@ property last_modified_by Some("Fonti Kar")
 property created Some(Timestamp { seconds: 1394208505 })
 property modified Some(Timestamp { seconds: 1723741865 })
 sheet 0 mtcars Visible
+default width 0 61
 width 0 0..=255 61
 style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("mpg") None s0
@@ -213,4 +214,4 @@ cell 0 17 9 Number(3.0) None s0
 cell 0 17 10 Number(4.0) None s0
 cell 0 18 0 Number(32.4) None s0
 cell 0 18 1 Number(4.0) None s0
-… 5316 more lines, 5312 Cells, sha256 b0d318ecf0cd28f6bb5e0d82c5d065c12cc598a05e8e3ba89b945867ec6c4955
+… 5318 more lines, 5312 Cells, sha256 d192ccb88ea523656d9d66ea71889fff36305b995624ceac9cb28582e5f41d61

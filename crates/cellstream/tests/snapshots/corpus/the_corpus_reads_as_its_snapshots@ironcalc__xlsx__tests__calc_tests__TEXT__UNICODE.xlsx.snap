@@ -52,6 +52,7 @@ cell 3 0 1 String("AG2ZEG4Z0JYXGWSRN3TBPZEEXN0F6XTEJ13YWAHX8J442RFT5JMG") None s
 cell 3 0 2 String("Bruno Carvalhal") None s0
 cell 3 0 3 Number(0.0) None s0
 sheet 4 Sheet1 Visible
+default width 4 78
 width 4 0 142
 width 4 4 173
 width 4 5 93

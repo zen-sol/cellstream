@@ -21,6 +21,7 @@ sheet 2 Message Visible
 width 2 1 112
 width 2 2 151
 sheet 3 Map Visible
+default width 3 187
 width 3 0 64
 width 3 1 182
 sheet 4 HouseShippingInstruction Visible

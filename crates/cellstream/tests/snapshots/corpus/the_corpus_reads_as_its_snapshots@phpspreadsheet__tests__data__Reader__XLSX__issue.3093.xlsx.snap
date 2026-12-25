@@ -11,6 +11,7 @@ property last_modified_by None
 property created None
 property modified None
 sheet 0 工作表1 Visible
+default width 0 63
 width 0 0 172
 width 0 1..=55 59
 width 0 56..=57 53

@@ -125,6 +125,12 @@ impl Sheet {
         self.reader()?.column_widths()
     }
 
+    /// The width in characters of the columns without an explicit one,
+    /// `null` for the 8.43 of Excel.
+    fn default_column_width(&mut self) -> PhpResult<Option<f64>> {
+        self.reader()?.default_column_width()
+    }
+
     /// The merged ranges in A1 notation, after the last row.
     fn merged_ranges(&mut self) -> PhpResult<Vec<String>> {
         self.reader()?.merged_ranges()

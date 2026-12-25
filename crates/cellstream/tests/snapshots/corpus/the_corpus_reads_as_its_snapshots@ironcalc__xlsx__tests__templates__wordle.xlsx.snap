@@ -11,6 +11,7 @@ property last_modified_by Some("Daniel González-Albo Campillo")
 property created Some(Timestamp { seconds: 1780519334 })
 property modified Some(Timestamp { seconds: 1791993146 })
 sheet 0 Wordle Visible
+default width 0 80
 width 0 0..=11 50
 width 0 12 49
 width 0 13 0
@@ -200,6 +201,7 @@ merge 0 CellRange { first_row: 16, last_row: 16, first_column: 1, last_column: 9
 merge 0 CellRange { first_row: 17, last_row: 17, first_column: 1, last_column: 9 }
 merge 0 CellRange { first_row: 18, last_row: 18, first_column: 1, last_column: 9 }
 sheet 1 Words Hidden
+default width 1 80
 width 1 0..=1 84
 width 1 2 76
 style 12 Style { font: Font { name: None, size: Some(10.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 26, g: 46, b: 74 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
@@ -242,4 +244,4 @@ cell 1 13 1 Bool(true) Some("=IF(A14=\"\",\"\",_xlfn.REGEXTEST(A14,\"^[A-Z]{5}$\
 cell 1 14 0 String("GRADE") None s16
 cell 1 14 1 Bool(true) Some("=IF(A15=\"\",\"\",_xlfn.REGEXTEST(A15,\"^[A-Z]{5}$\"))") s16
 cell 1 15 0 String("FRAME") None s16
-… 1398 more lines, 1396 Cells, sha256 f38db820cc0c6857eb87c2ba407f702da5691b56a1490a2ee3e252e697e9862b
+… 1399 more lines, 1396 Cells, sha256 e5e0936f27bfadc2c4f308738a22692d7198b02cb8bd8c75ef0ee95d5964ebff

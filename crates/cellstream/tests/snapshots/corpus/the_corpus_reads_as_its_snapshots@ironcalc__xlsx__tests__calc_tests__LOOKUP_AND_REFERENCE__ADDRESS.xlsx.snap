@@ -11,6 +11,7 @@ property last_modified_by Some("microsoft-image@theuniverse.today")
 property created Some(Timestamp { seconds: 1779178514 })
 property modified Some(Timestamp { seconds: 1779190304 })
 sheet 0 Sheet1 Visible
+default width 0 80
 width 0 4 204
 style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("Hola") None s0
@@ -83,5 +84,7 @@ cell 0 34 1 Number(23.0) Some("=INDIRECT(B33)") s0
 cell 0 37 1 String("'Me lo invente'!$C$2") Some("=ADDRESS(2,3,1,1,\"Me lo invente\")") s0
 cell 0 39 1 Error(Value) Some("=ADDRESS(2,3,5)") s0
 sheet 1 A Wird One$ Visible
+default width 1 80
 cell 1 0 0 Number(23.0) None s0
 sheet 2 Sheet2 Visible
+default width 2 80

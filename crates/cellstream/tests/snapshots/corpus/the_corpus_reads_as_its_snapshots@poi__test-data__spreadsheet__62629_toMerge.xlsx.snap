@@ -11,6 +11,7 @@ property last_modified_by Some("Lucas")
 property created Some(Timestamp { seconds: 1509444097 })
 property modified Some(Timestamp { seconds: 1534393247 })
 sheet 0 5P_CM Visible
+default width 0 80
 width 0 0..=68 35
 width 0 69..=200 80
 width 0 201..=203 35

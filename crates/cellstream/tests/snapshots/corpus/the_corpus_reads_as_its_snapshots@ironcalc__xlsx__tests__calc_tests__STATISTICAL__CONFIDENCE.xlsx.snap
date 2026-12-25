@@ -11,6 +11,7 @@ property last_modified_by Some("Elsa Minsut")
 property created Some(Timestamp { seconds: 1779196115 })
 property modified Some(Timestamp { seconds: 1785420881 })
 sheet 0 CONFIDENCE.NORM CONFIDENCE.T Visible
+default width 0 62
 width 0 0..=2 95
 width 0 3..=4 120
 width 0 5 269

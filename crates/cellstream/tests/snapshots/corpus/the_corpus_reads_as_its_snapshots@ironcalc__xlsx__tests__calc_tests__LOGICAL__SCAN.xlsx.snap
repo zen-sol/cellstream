@@ -11,6 +11,7 @@ property last_modified_by Some("microsoft-image@theuniverse.today")
 property created Some(Timestamp { seconds: 1777992679 })
 property modified Some(Timestamp { seconds: 1777992864 })
 sheet 0 Sheet1 Visible
+default width 0 80
 width 0 4 118
 width 0 5 196
 width 0 6 295

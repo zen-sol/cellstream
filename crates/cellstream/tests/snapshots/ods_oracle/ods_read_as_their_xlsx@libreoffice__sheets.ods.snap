@@ -2,6 +2,14 @@
 source: crates/cellstream/tests/ods_oracle.rs
 input_file: crates/cellstream/tests/files/libreoffice/sheets.ods
 ---
+[default width]
+0 - → 58
+1 - → 58
+2 - → 58
+3 - → 58
+4 - → 58
+5 - → 58
+6 - → 58
 [property]
 author Some("") → None
 last_modified_by Some("") → None

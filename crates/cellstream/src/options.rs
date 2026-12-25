@@ -192,6 +192,68 @@ impl WriteOptions {
     }
 }
 
+/// The options of a Sheet, given to
+/// [`Writer::start_sheet`](crate::Writer::start_sheet) (spec §5.4). A slice
+/// of column widths alone converts into it.
+///
+/// # Examples
+///
+/// ```
+/// use cellstream::{Format, SheetOptions, WriteOptions, Writer};
+///
+/// let mut writer = Writer::create(Vec::new(), Format::Xlsx, WriteOptions::default())?;
+/// let options = SheetOptions::default()
+///     .column_widths(&[(0, 20.0)])
+///     .default_column_width(12.0);
+/// writer.start_sheet("Wide", options)?;
+/// writer.start_sheet("Only column A", &[(0, 20.0)])?;
+/// # writer.finish()?;
+/// # Ok::<(), cellstream::Error>(())
+/// ```
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct SheetOptions<'a> {
+    pub(crate) column_widths: &'a [(u16, f64)],
+    pub(crate) default_column_width: Option<f64>,
+}
+
+impl<'a> SheetOptions<'a> {
+    /// The widths of the columns as (0-based column, width in characters)
+    /// pairs, from 0 to 255 characters; 0 hides the column. By default none.
+    #[must_use]
+    pub fn column_widths(mut self, widths: &'a [(u16, f64)]) -> Self {
+        self.column_widths = widths;
+        self
+    }
+
+    /// The width in characters of every column without one of its own, from
+    /// 0 to 255; 0 hides them all. By default the 8.43 of Excel. In ods a
+    /// Reader finds it only if no column past the 8,191st has another width.
+    #[must_use]
+    pub fn default_column_width(mut self, width: f64) -> Self {
+        self.default_column_width = Some(width);
+        self
+    }
+}
+
+impl<'a> From<&'a [(u16, f64)]> for SheetOptions<'a> {
+    fn from(widths: &'a [(u16, f64)]) -> Self {
+        Self::default().column_widths(widths)
+    }
+}
+
+impl<'a, const N: usize> From<&'a [(u16, f64); N]> for SheetOptions<'a> {
+    fn from(widths: &'a [(u16, f64); N]) -> Self {
+        Self::default().column_widths(widths)
+    }
+}
+
+impl<'a> From<&'a Vec<(u16, f64)>> for SheetOptions<'a> {
+    fn from(widths: &'a Vec<(u16, f64)>) -> Self {
+        Self::default().column_widths(widths)
+    }
+}
+
 /// The options of csv, for reading and for writing (spec §9.4).
 ///
 /// Nothing is detected automatically except the BOM and the `sep=` line.

@@ -11,6 +11,7 @@ property last_modified_by Some("Daniel González-Albo Campillo")
 property created Some(Timestamp { seconds: 1793802393 })
 property modified Some(Timestamp { seconds: 1793802485 })
 sheet 0 NUMBERVALUE Visible
+default width 0 80
 width 0 2 210
 width 0 3 100
 width 0 4 121

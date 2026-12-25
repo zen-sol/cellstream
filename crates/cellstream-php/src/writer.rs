@@ -10,7 +10,7 @@ use std::fs::File;
 use std::panic::{self, AssertUnwindSafe};
 use std::path::Path;
 
-use cellstream::{CellInput, CellRange, ErrorKind, StyleId, Value, WriteOptions};
+use cellstream::{CellInput, CellRange, ErrorKind, SheetOptions, StyleId, Value, WriteOptions};
 use ext_php_rs::convert::{FromZval, FromZvalMut, IntoZval};
 use ext_php_rs::error::php_error;
 use ext_php_rs::flags::{ClassFlags, ErrorType};
@@ -124,13 +124,14 @@ impl Writer {
     }
 
     /// Starts the Sheet `$name` with the widths in characters of
-    /// `$columnWidths`, keyed by 0-based column, closing the previous one
-    /// (§5.4, §7.2).
+    /// `$columnWidths`, keyed by 0-based column, and `$defaultColumnWidth`
+    /// for the others, closing the previous one (§5.4, §7.2).
     #[php(optional = columnWidths)]
     fn add_sheet(
         self_: &mut ZendClassObject<Self>,
         name: Coerced<Bytes>,
         columnWidths: Option<&ZendHashTable>,
+        defaultColumnWidth: Coerced<Option<f64>>,
     ) -> PhpResult<SheetWriter> {
         let sheet = guarded(self_, |writer| {
             // A closed or poisoned Writer comes before the arguments (§8.5).
@@ -152,7 +153,11 @@ impl Writer {
             }
             let Coerced(Bytes(name)) = name;
             let name = utf8(&name, "the name of a Sheet")?;
-            each!(sink, sink => sink.start_sheet(name, &widths)).or_throw()?;
+            let mut options = SheetOptions::from(&widths);
+            if let Some(width) = defaultColumnWidth.0 {
+                options = options.default_column_width(width);
+            }
+            each!(sink, sink => sink.start_sheet(name, options)).or_throw()?;
             writer.next_row = 0;
             writer.sheets += 1;
             Ok(writer.sheets)

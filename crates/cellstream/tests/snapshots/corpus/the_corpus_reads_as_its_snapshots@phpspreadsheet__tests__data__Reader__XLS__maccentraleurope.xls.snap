@@ -11,6 +11,7 @@ property last_modified_by None
 property created Some(Timestamp { seconds: 1479292071 })
 property modified Some(Timestamp { seconds: 1479292071 })
 sheet 0 Arkusz1 Visible
+default width 0 62
 width 0 0 92
 width 0 1 101
 width 0 2 141

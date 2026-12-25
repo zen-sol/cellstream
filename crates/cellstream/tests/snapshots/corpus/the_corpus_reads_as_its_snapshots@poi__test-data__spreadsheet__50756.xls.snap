@@ -11,6 +11,7 @@ property last_modified_by Some("John Francis")
 property created Some(Timestamp { seconds: -11644473600 })
 property modified Some(Timestamp { seconds: 1297358466 })
 sheet 0 Header Visible
+default width 0 88
 width 0 0 111
 width 0 1 232
 width 0 2 129
@@ -47,6 +48,7 @@ cell 0 17 1 Number(16.0) None s1
 cell 0 17 2 Number(35.0) None s1
 cell 0 17 3 Number(123.0) None s1
 sheet 1 ZZ Account Codes1 Visible
+default width 1 88
 width 1 0 81
 width 1 1 100
 width 1 2 232
@@ -115,6 +117,7 @@ cell 1 11 4 String("More values a") None s1
 cell 1 11 5 Number(115.0) None s1
 cell 1 11 6 String("Whatever you want 9") None s1
 sheet 2 ZZ Account Codes2 Visible
+default width 2 88
 width 2 0 100
 width 2 1 232
 width 2 2 114

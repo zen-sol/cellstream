@@ -11,6 +11,7 @@ property last_modified_by Some("")
 property created Some(Timestamp { seconds: 1618414421 })
 property modified Some(Timestamp { seconds: 1765635387 })
 sheet 0 LMNP_page garde Visible
+default width 0 80
 width 0 0 163
 width 0 1 68
 width 0 2 93

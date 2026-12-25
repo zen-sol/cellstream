@@ -11,6 +11,7 @@ property last_modified_by Some("Daniel González-Albo Campillo")
 property created Some(Timestamp { seconds: 1632745851 })
 property modified Some(Timestamp { seconds: 1794495031 })
 sheet 0 Sheet1 Visible
+default width 0 62
 width 0 0 94
 width 0 4 80
 width 0 5 106
@@ -127,6 +128,7 @@ cell 0 14 6 Number(-7.0) None s1
 cell 0 14 7 Date(Date { year: 1900, month: 8, day: 1 }) Some("=EDATE(E15,F15)") s3
 cell 0 14 8 Error(Num) Some("=EDATE(E15,G15)") s3
 sheet 1 issue_1370 Visible
+default width 1 80
 width 1 0 89
 width 1 1 77
 width 1 2 85

@@ -11,6 +11,7 @@ property last_modified_by Some("")
 property created Some(Timestamp { seconds: 1158364800 })
 property modified Some(Timestamp { seconds: 1627305181 })
 sheet 0 SheetWithSharedFormula Visible
+default width 0 65
 width 0 0 33
 width 0 1 43
 width 0 2..=4 0

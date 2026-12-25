@@ -11,6 +11,7 @@ property last_modified_by Some("Niklas Correnz")
 property created Some(Timestamp { seconds: 1445552060 })
 property modified Some(Timestamp { seconds: 1697437439 })
 sheet 0 Sheet1 Visible
+default width 0 80
 width 0 0 106
 width 0 1..=2 143
 width 0 3 147

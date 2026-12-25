@@ -11,6 +11,7 @@ property last_modified_by Some("Owen Leibman")
 property created Some(Timestamp { seconds: 1162923634 })
 property modified Some(Timestamp { seconds: 1674171362 })
 sheet 0 Test Sheet Visible
+default width 0 62
 width 0 0 105
 width 0 1 85
 width 0 2 368

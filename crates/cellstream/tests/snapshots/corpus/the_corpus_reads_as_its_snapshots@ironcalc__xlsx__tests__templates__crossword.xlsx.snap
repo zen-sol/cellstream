@@ -11,6 +11,7 @@ property last_modified_by Some("Daniel González-Albo Campillo")
 property created Some(Timestamp { seconds: 1784629933 })
 property modified Some(Timestamp { seconds: 1791989806 })
 sheet 0 Crossword Visible
+default width 0 80
 width 0 0..=10 23
 style 0 Style { font: Font { name: None, size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 1 1 String("HOW THIS CROSSWORD WORKS") None s0
@@ -160,6 +161,7 @@ cell 0 21 12 Number(0.0) Some("=M20/M21") s10
 merge 0 CellRange { first_row: 4, last_row: 4, first_column: 1, last_column: 9 }
 merge 0 CellRange { first_row: 2, last_row: 2, first_column: 1, last_column: 14 }
 sheet 1 Key Hidden
+default width 1 80
 width 1 0..=10 23
 style 11 Style { font: Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: Some(Color { r: 149, g: 142, b: 142 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 1 1 1 String("Answer key (mirrors sheet Crossword grid B8:J17)") None s11

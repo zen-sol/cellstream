@@ -11,6 +11,7 @@ property last_modified_by Some("AMANDA SCHNITZER")
 property created Some(Timestamp { seconds: 1332781454 })
 property modified Some(Timestamp { seconds: 1360961659 })
 sheet 0 Sheet2 Hidden
+default width 0 62
 style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("Formats") None s0
 cell 0 0 1 Number(0.0) None s0
@@ -142,6 +143,7 @@ cell 1 103 1 Empty None s5
 cell 1 104 1 String("Do not Specify 100% General Coinsurance Unless Specifying a Copay Plan") None s7
 cell 1 105 1 String("Please specify 100% general coinsurance only for copay based plans. Specifying 100% general coinsurance for non copay based plans may lead to inappropriate results due to the calculation of the point at which maximum out of pocket spending is hit. ") None s5
 sheet 2 Enrollment Restrictions Hidden
+default width 2 62
 width 2 0 62
 width 2 1 143
 width 2 2 87
@@ -244,4 +246,4 @@ cell 2 15 8 Empty None s19
 cell 2 15 9 String("Ages 26 to 40") None s18
 cell 2 15 10 Empty None s19
 cell 2 15 11 String("Ages 41 to 54") None s18
-… 32123 more lines, 31787 Cells, sha256 609ab9d6e68d9c4e1172b433e663e61bc4320c553a4a60713c3ebe5c19190c8b
+… 32128 more lines, 31787 Cells, sha256 62bfdffef6d81590512dc1036e19343b69a444123566a0affe4b368ad3089286

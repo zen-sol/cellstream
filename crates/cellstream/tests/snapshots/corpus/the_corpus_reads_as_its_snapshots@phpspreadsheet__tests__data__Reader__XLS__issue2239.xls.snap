@@ -11,6 +11,7 @@ property last_modified_by Some("Jos Droog")
 property created Some(Timestamp { seconds: 1606301574 })
 property modified Some(Timestamp { seconds: 1627314325 })
 sheet 0 Blad1 Visible
+default width 0 88
 width 0 0 81
 width 0 1 190
 width 0 2 81
@@ -165,6 +166,8 @@ cell 0 17 5 Number(1.0) None s1
 cell 0 17 6 String("Fotolijsten") None s1
 cell 0 17 7 String("lijstopmaat") None s1
 sheet 1 Blad2 Visible
+default width 1 88
 width 1 0..=255 81
 sheet 2 Blad3 Visible
+default width 2 88
 width 2 0..=255 81

@@ -11,6 +11,7 @@ property last_modified_by Some("Daniel González-Albo Campillo")
 property created Some(Timestamp { seconds: 1784631252 })
 property modified Some(Timestamp { seconds: 1791990356 })
 sheet 0 Overview Visible
+default width 0 80
 width 0 0..=1 23
 width 0 2..=7 76
 width 0 8..=9 23
@@ -244,4 +245,4 @@ cell 0 35 5 Empty None s18
 cell 0 35 6 Empty None s18
 cell 0 35 7 Empty None s18
 cell 0 35 8 Empty None s18
-… 1621 more lines, 1592 Cells, sha256 6b85df1880d63f16b02979e1564326f22ad4737b2d8275993b7ef3f07f8d687a
+… 1622 more lines, 1592 Cells, sha256 45b2ab3237bd5ee14828078b250074338cc43cc5da4d44fcad88a2f21086d020

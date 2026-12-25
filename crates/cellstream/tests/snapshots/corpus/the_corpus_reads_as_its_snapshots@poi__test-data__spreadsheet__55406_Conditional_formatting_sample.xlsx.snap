@@ -11,6 +11,7 @@ property last_modified_by Some("Dmitriy Chernyavsky")
 property created Some(Timestamp { seconds: 1373913533 })
 property modified Some(Timestamp { seconds: 1376344772 })
 sheet 0 Summary Visible
+default width 0 80
 width 0 0 664
 width 0 1..=16383 76
 style 0 Style { font: Font { name: Some("Open Sans"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 253, g: 253, b: 253 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Right), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@"), indent: None }

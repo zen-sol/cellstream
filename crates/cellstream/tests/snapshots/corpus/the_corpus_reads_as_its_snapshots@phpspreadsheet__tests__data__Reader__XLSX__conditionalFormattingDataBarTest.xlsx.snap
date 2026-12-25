@@ -11,6 +11,7 @@ property last_modified_by Some("もりもと たかひろ")
 property created Some(Timestamp { seconds: 1575186159 })
 property modified Some(Timestamp { seconds: 1607787866 })
 sheet 0 Sheet1 Visible
+default width 0 62
 width 0 0 269
 width 0 1 279
 width 0 2..=3 265

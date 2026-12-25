@@ -11,6 +11,7 @@ property last_modified_by Some("DeltaCAD")
 property created Some(Timestamp { seconds: 951400860 })
 property modified Some(Timestamp { seconds: 1196679518 })
 sheet 0 auto_1 Visible
+default width 0 80
 width 0 0 118
 width 0 3..=12 81
 width 0 13..=255 80

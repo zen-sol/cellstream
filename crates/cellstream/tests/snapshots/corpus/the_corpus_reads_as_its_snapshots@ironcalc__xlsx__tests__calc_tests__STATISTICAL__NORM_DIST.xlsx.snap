@@ -11,6 +11,7 @@ property last_modified_by Some("Elsa Minsut")
 property created Some(Timestamp { seconds: 1779196115 })
 property modified Some(Timestamp { seconds: 1785413203 })
 sheet 0 NORM.DIST NORM.INV Visible
+default width 0 62
 width 0 0..=3 95
 width 0 4..=5 120
 width 0 6 269
@@ -218,4 +219,4 @@ cell 0 28 0 Number(5.0) None s1
 cell 0 28 1 Number(0.0) None s1
 cell 0 28 2 Number(-1000000.0) None s3
 cell 0 28 3 Bool(true) None s1
-… 605 more lines, 599 Cells, sha256 dbc937a0a1e0251c6a9b81feb3741ef1a46078a29b80c387cd0e42c26db59f27
+… 606 more lines, 599 Cells, sha256 1d75d38fcd47ab19e947f8a016ec64c999143ae84bb3ec7a50fef738adb8b83d

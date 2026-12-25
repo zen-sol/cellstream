@@ -11,6 +11,7 @@ property last_modified_by Some("CEBbuild")
 property created Some(Timestamp { seconds: 1512048055 })
 property modified Some(Timestamp { seconds: 1513521353 })
 sheet 0 Sheet1 Visible
+default width 0 77
 width 0 0..=1 77
 width 0 2 123
 width 0 3..=255 77

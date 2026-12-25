@@ -3296,6 +3296,44 @@ function Build-Indent {
     Remove-Item $temp -Recurse -Force
 }
 
+# --- default-width (#827 11.3d, #175) ---------------------------------------
+# The default column width, one form per Sheet, in files that Excel did not
+# write (scripts/default_width_probes.py), opened and saved by Excel:
+# default-width-written.xlsx, default-width-xls.xls and default-width-ods.ods
+# are the hand-written ones, the others what Excel reads in them.
+function Build-DefaultWidth {
+    $temp = Join-Path $env:TEMP 'cellstream-default-width'
+    if (Test-Path $temp) { Remove-Item $temp -Recurse -Force }
+    [void](New-Item -ItemType Directory -Path $temp)
+    $script = Join-Path $PSScriptRoot '..\..\..\..\..\scripts\default_width_probes.py'
+    & python -I $script $temp
+    if ($LASTEXITCODE -ne 0) { throw "scripts/default_width_probes.py failed ($LASTEXITCODE)" }
+    $wb = $xl.Workbooks.Open((Join-Path $temp 'base.xlsx'))
+    $wb.RemovePersonalInformation = $true
+    $wb.CheckCompatibility = $false
+    $base = Join-Path $temp 'base.xls'
+    $wb.SaveAs($base, $xlExcel8)
+    $wb.Close($false)
+    & python -I $script $temp $base
+    if ($LASTEXITCODE -ne 0) { throw "scripts/default_width_probes.py failed ($LASTEXITCODE)" }
+    $shown = [ordered]@{}
+    foreach ($source in @('default-width.xlsx', @('xlsx', 'xls', 'ods')), @('default-width-xls.xls', @('xlsx')), @('default-width-ods.ods', @('xlsx'))) {
+        $wb = $xl.Workbooks.Open((Join-Path $temp $source[0]))
+        $wb.RemovePersonalInformation = $true
+        $wb.CheckCompatibility = $false
+        $shown[$source[0]] = @(foreach ($ws in $wb.Worksheets) {
+            $widths = foreach ($c in 1, 2, 3, $ws.Columns.Count) { [math]::Round($ws.Columns.Item($c).Width * 96 / 72, 2) }
+            "$($ws.Name) -> A, B, C and the last column: $($widths -join ', ') px"
+        })
+        Save-All $wb ([IO.Path]::GetFileNameWithoutExtension($source[0])) $source[1]
+        $wb.Close($false)
+    }
+    Copy-Item (Join-Path $temp 'default-width.xlsx') (Join-Path $Out 'default-width-written.xlsx') -Force
+    foreach ($name in 'default-width-xls.xls', 'default-width-ods.ods') { Copy-Item (Join-Path $temp $name) (Join-Path $Out $name) -Force }
+    $log['defaultWidth'] = $shown
+    Remove-Item $temp -Recurse -Force
+}
+
 # --- argument-counts (#827 11.1a, #113) -------------------------------------
 # Whether Excel opens a File whose Formula calls a function with a number of
 # arguments, each `D1`: every line of argument-counts.txt is `NAME TEXT COUNT
@@ -3370,7 +3408,7 @@ $builders = [ordered]@{
     'xf-ext' = ${function:Build-XfExt}; 'underline' = ${function:Build-Underline}
     'written-arrays' = ${function:Build-WrittenArrays}; 'external-links' = ${function:Build-ExternalLinks}
     'compact-records' = ${function:Build-CompactRecords}
-    'indent' = ${function:Build-Indent}
+    'indent' = ${function:Build-Indent}; 'default-width' = ${function:Build-DefaultWidth}
 }
 # Not part of a full run: it needs the corpus (`cargo xtask corpus fetch`).
 if ($Only -contains 'corpus-probes') { $builders['corpus-probes'] = ${function:Build-CorpusProbes} }

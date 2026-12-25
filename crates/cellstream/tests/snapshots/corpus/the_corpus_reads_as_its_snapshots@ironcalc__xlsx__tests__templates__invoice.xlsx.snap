@@ -11,6 +11,7 @@ property last_modified_by Some("Daniel González-Albo Campillo")
 property created Some(Timestamp { seconds: 1784638443 })
 property modified Some(Timestamp { seconds: 1791994048 })
 sheet 0 Invoice Visible
+default width 0 80
 width 0 0..=1 23
 width 0 2..=7 76
 width 0 8..=9 23
@@ -230,4 +231,4 @@ cell 0 21 7 String("") Some("=IF(AND(ISNUMBER(F22),ISNUMBER(G22),F22>0),F22*G22,
 cell 0 21 8 Empty None s0
 cell 0 22 0 Empty None s0
 cell 0 22 1 Empty None s12
-… 333 more lines, 278 Cells, sha256 fb0a38210bf3a9c6560431462c2de7a3ba276831b61c39147d4b2a39200711cd
+… 335 more lines, 278 Cells, sha256 0f8b2d90cab901615e657d070a86a77d5e1aa468397227c803c44da9684258a4

@@ -11,6 +11,7 @@ property last_modified_by Some("")
 property created Some(Timestamp { seconds: 1433528240 })
 property modified Some(Timestamp { seconds: 1763916684 })
 sheet 0 FLOOR Visible
+default width 0 103
 width 0 0 154
 width 0 1..=6 103
 width 0 7 105
@@ -228,4 +229,4 @@ cell 0 6 20 Error(Value) Some("=FLOOR($A7,U$2)") s8
 cell 0 6 21 Number(-14.0) Some("=FLOOR($A7,V$2)") s8
 cell 0 6 22 Error(Div0) Some("=FLOOR($A7,W$2)") s8
 cell 0 6 23 Error(Na) Some("=FLOOR($A7,X$2)") s8
-… 12171 more lines, 12161 Cells, sha256 d6406adfdd53625c4351cef2dcfeea246e953b729143adb80c5721a54edbe78d
+… 12172 more lines, 12161 Cells, sha256 22d7192f34a9f94e6353cfeea398b1d92b11cb14f08946a6b900f5b289c753c2

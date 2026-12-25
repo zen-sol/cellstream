@@ -11,6 +11,7 @@ property last_modified_by Some("Mark O'Neal")
 property created Some(Timestamp { seconds: 1115819208 })
 property modified Some(Timestamp { seconds: 1455566571 })
 sheet 0 EverythingTests Visible
+default width 0 63
 width 0 0 30
 width 0 1 86
 width 0 2 124
@@ -238,4 +239,4 @@ cell 0 9 29 Number(25.0) None s14
 cell 0 9 30 Number(26.0) None s14
 cell 0 9 31 Number(27.0) None s14
 cell 0 9 32 Number(28.0) None s14
-… 4432 more lines, 4388 Cells, sha256 2d53684f396b3ffe9df9a8d7fba2b031febcc92bf02ea27a86ac82186c2a146c
+… 4435 more lines, 4388 Cells, sha256 8f7bc9b1238cb13f0db85db1c3528b84e7d1ed20326a5bc8feea40719bfc4ddb

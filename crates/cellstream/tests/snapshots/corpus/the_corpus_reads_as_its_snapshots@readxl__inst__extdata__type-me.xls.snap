@@ -11,6 +11,7 @@ property last_modified_by Some("Microsoft Office User")
 property created Some(Timestamp { seconds: 1426685703 })
 property modified Some(Timestamp { seconds: 1492152651 })
 sheet 0 logical_coercion Visible
+default width 0 80
 width 0 0 97
 width 0 1 199
 style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
@@ -37,6 +38,7 @@ cell 0 9 1 String("the letter \"F\"") None s0
 cell 0 10 0 String("False") None s0
 cell 0 10 1 String("\"False\" preceded by single quote") None s0
 sheet 1 numeric_coercion Visible
+default width 1 80
 width 1 0 105
 width 1 1 125
 cell 1 0 0 String("maybe numeric?") None s0
@@ -55,6 +57,7 @@ cell 1 6 1 String("the number 123456") None s0
 cell 1 7 0 String("cabbage") None s0
 cell 1 7 1 String("\"cabbage\"") None s0
 sheet 2 date_coercion Visible
+default width 2 80
 width 2 0 159
 width 2 1 136
 cell 2 0 0 String("maybe a datetime?") None s0
@@ -74,6 +77,7 @@ cell 2 6 1 String("4.3 (numeric)") None s0
 cell 2 7 0 Number(39448.0) None s0
 cell 2 7 1 String("another numeric") None s0
 sheet 3 text_coercion Visible
+default width 3 80
 width 3 0 77
 width 3 1 104
 cell 3 0 0 String("text") None s0

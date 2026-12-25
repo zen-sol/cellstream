@@ -11,6 +11,7 @@ property last_modified_by Some("Lindemann, Mathis")
 property created Some(Timestamp { seconds: 1493811512 })
 property modified Some(Timestamp { seconds: 1493818769 })
 sheet 0 Tabelle1 Visible
+default width 0 80
 style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 Number(50.0) None s0
 cell 0 0 1 Number(1.0) None s0
@@ -18,4 +19,6 @@ cell 0 1 1 Number(50.0) None s0
 cell 0 2 1 Number(100.0) None s0
 cell 0 3 0 Number(2.0) Some("=RANK(A1,(B1,B2,B3),1)") s0
 sheet 1 Tabelle2 Visible
+default width 1 80
 sheet 2 Tabelle3 Visible
+default width 2 80

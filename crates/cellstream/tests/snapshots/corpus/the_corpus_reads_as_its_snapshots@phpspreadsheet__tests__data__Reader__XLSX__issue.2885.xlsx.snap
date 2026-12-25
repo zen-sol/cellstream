@@ -11,6 +11,7 @@ property last_modified_by Some("")
 property created None
 property modified Some(Timestamp { seconds: 1655215822 })
 sheet 0 Отчет о реализации комиссионног Visible
+default width 0 60
 width 0 0 95
 width 0 1 94
 width 0 2 12

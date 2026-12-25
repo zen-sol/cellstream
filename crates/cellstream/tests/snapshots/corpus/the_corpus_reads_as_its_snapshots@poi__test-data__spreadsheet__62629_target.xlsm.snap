@@ -11,10 +11,12 @@ property last_modified_by Some("Lucas")
 property created Some(Timestamp { seconds: 1189754351 })
 property modified Some(Timestamp { seconds: 1534404622 })
 sheet 0 IT Visible
+default width 0 62
 sheet 1 Report Visible
 width 1 0 183
 width 1 1..=16383 64
 sheet 2 Shipment data Visible
+default width 2 62
 width 2 0..=5 111
 width 2 15 532
 style 0 Style { font: Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
@@ -25,4 +27,6 @@ cell 2 0 3 Empty None s0
 cell 2 0 4 Empty None s0
 cell 2 0 5 Empty None s0
 sheet 3 Inspection data Visible
+default width 3 62
 sheet 4 Points to check data Visible
+default width 4 80

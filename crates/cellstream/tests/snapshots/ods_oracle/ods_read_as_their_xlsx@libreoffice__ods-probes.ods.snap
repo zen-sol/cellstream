@@ -7,6 +7,10 @@ input_file: crates/cellstream/tests/files/libreoffice/ods-probes.ods
 0!B186 Some(Border { style: Thin, color: None }) → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
 0!B187 Some(Border { style: Dashed, color: None }) → Some(Border { style: Dashed, color: Some(Color { r: 0, g: 0, b: 0 }) })
 0!B188 Some(Border { style: Double, color: None }) → Some(Border { style: Double, color: Some(Color { r: 0, g: 0, b: 0 }) })
+[default width]
+0 - → 58
+1 - → 58
+2 - → 58
 [formula]
 0!B189 Some("=#NULL!") → -
 0!B190 Some("=#DIV/0!") → -

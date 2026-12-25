@@ -16,13 +16,16 @@ cell 0 5 1 String("a") None s0
 sheet 1 Invoice1 Visible
 cell 1 5 1 String("a") None s0
 sheet 2 Digest Visible
+default width 2 18
 width 2 0..=255 18
 style 1 Style { font: Font { name: None, size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 2 16 6 String("a") None s1
 sheet 3 Deferred Visible
+default width 3 18
 width 3 0..=255 18
 cell 3 17 5 String("a") None s1
 sheet 4 Received Visible
+default width 4 18
 width 4 0..=255 18
 cell 4 11 4 String("a") None s1
 cell 4 27 14 String("a") None s1

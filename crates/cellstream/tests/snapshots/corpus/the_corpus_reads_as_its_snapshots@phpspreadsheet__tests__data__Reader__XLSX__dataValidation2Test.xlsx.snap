@@ -11,6 +11,7 @@ property last_modified_by Some("David Lantier")
 property created Some(Timestamp { seconds: 1621262039 })
 property modified Some(Timestamp { seconds: 1621432495 })
 sheet 0 Feuil1 Visible
+default width 0 80
 width 0 0 155
 width 0 1..=2 168
 width 0 4 288
@@ -54,6 +55,7 @@ cell 0 11 2 String("Idem, mais n'acccepte pas d'être vide") None s1
 cell 0 13 1 String("bleu") None s3
 cell 0 13 2 String("orange") None s3
 sheet 1 Feuil2 Visible
+default width 1 80
 width 1 0 174
 width 1 1 143
 cell 1 0 0 String("Ci-dessous, la liste des valeurs autorisées = un range de 3 couleurs") None s1

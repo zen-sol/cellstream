@@ -11,6 +11,7 @@ property last_modified_by Some("Gabriele Columbro")
 property created Some(Timestamp { seconds: 1171902709 })
 property modified Some(Timestamp { seconds: 1309523956 })
 sheet 0 NUEVA HOJA DE PEDIDO DOMICILIO Visible
+default width 0 80
 width 0 0 27
 width 0 1 93
 width 0 2 114
@@ -300,4 +301,4 @@ cell 0 21 9 Empty None s74
 style 75 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Medium, color: None }), left: None, diagonal: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 21 10 Empty None s75
 style 76 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Medium, color: None }), bottom: Some(Border { style: Medium, color: None }), left: None, diagonal: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
-… 37 more lines, 11 Cells, sha256 d5727edaa38fb14986047b10ac9f61d7192cb24bbfe14a8e061830462f10493b
+… 38 more lines, 11 Cells, sha256 daf992f8ca4a2e0a0af6b1b7ee35a2e35ac08aabe2f1cd0e9b6f71f6ab78758e

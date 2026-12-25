@@ -2,6 +2,8 @@
 source: crates/cellstream/tests/ods_oracle.rs
 input_file: crates/cellstream/tests/files/libreoffice/values.ods
 ---
+[default width]
+0 - → 58
 [formula]
 0!B14 - → Some("=TRUE()")
 0!B15 - → Some("=FALSE()")

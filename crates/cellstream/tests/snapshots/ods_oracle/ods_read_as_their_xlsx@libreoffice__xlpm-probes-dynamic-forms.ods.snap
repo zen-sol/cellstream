@@ -2,6 +2,8 @@
 source: crates/cellstream/tests/ods_oracle.rs
 input_file: crates/cellstream/tests/files/libreoffice/xlpm-probes-dynamic-forms.ods
 ---
+[default width]
+0 - → 63
 [value]
 0!B1 Empty → Error(Name)
 0!B2 Empty → Error(Name)

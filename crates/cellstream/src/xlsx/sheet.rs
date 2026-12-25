@@ -9,7 +9,7 @@ use super::package::MAIN_NS;
 use super::shared_strings::SharedStrings;
 use super::xstring::decode_xstring_counted;
 use super::{broken, flag};
-use crate::columns::stored_width_pixels;
+use crate::columns::{base_width_pixels, stored_width_pixels};
 use crate::grid::{MAX_COLUMN, MAX_ROW};
 use crate::iso8601;
 use crate::memory::{Charge, MemoryBudget};
@@ -70,6 +70,8 @@ pub(super) struct SheetReader<R> {
     at_end: bool,
     /// The widths of `<cols>` as (first column, last column, pixels).
     widths: Vec<WidthRange>,
+    /// The pixels that `<sheetFormatPr>` gives to the other columns.
+    default_width: Option<u16>,
     /// The merged ranges of `<mergeCells>`, complete after the rows.
     merges: Vec<CellRange>,
     merges_read: bool,
@@ -146,6 +148,7 @@ impl<R: Read + Seek> SheetReader<R> {
             masters_charge: Charge::default(),
             at_end: false,
             widths: Vec::new(),
+            default_width: None,
             merges: Vec::new(),
             merges_read: false,
             widths_charge: Charge::default(),
@@ -531,8 +534,9 @@ impl<R: Read + Seek> SheetReader<R> {
     }
 
     /// Reads up to `<sheetData>`: the column widths of `<cols>`
-    /// ([ECMA-376-1] §18.3.1.17, §18.3.1.13), which come before the rows
-    /// (spec §5.4), and the merged ranges of a `<mergeCells>` out of place
+    /// ([ECMA-376-1] §18.3.1.17, §18.3.1.13) and the default one of
+    /// `<sheetFormatPr>` (§18.3.1.81), which come before the rows (spec
+    /// §5.4), and the merged ranges of a `<mergeCells>` out of place
     /// (spec §9.1, user decision, #308).
     ///
     /// # Errors
@@ -543,6 +547,7 @@ impl<R: Read + Seek> SheetReader<R> {
     pub(super) fn read_head(&mut self, budget: &mut MemoryBudget) -> Result<()> {
         let mut in_cols = false;
         let mut in_merges = false;
+        let mut has_format = false;
         loop {
             match self.xml.next(budget)? {
                 XmlEvent::Start(element) => {
@@ -566,6 +571,11 @@ impl<R: Read + Seek> SheetReader<R> {
                         2 => {
                             in_cols = element.is(MAIN_NS, "cols");
                             in_merges = element.is(MAIN_NS, "mergeCells");
+                            // Spec §9.1: of two, the first counts.
+                            if !has_format && element.is(MAIN_NS, "sheetFormatPr") {
+                                has_format = true;
+                                self.default_width = default_width(&element);
+                            }
                         }
                         3 if in_cols && element.is(MAIN_NS, "col") => {
                             let at = place(&self.sheet, &self.part, None, None);
@@ -628,9 +638,9 @@ impl<R: Read + Seek> SheetReader<R> {
         &self.merges
     }
 
-    /// The widths of `<cols>` (spec §5.4).
+    /// The widths of `<cols>` and of `<sheetFormatPr>` (spec §5.4).
     pub(super) fn widths(&self) -> ColumnWidths {
-        ColumnWidths::from_pixels(self.widths.clone())
+        ColumnWidths::from_pixels(self.widths.clone(), self.default_width)
     }
 
     /// The merged ranges of `<mergeCells>` ([ECMA-376-1] §18.3.1.55), after
@@ -691,6 +701,21 @@ impl<R: Read + Seek> SheetReader<R> {
         }
         Ok(())
     }
+}
+
+/// The pixels of the default column width of `element`, a `<sheetFormatPr>`
+/// ([ECMA-376-1] §18.3.1.81), if it gives one. Spec §9.1 (user decision,
+/// #827 11.3d; `default-width-written.xlsx`): `defaultColWidth`, else
+/// `baseColWidth` from 1 to 254 characters; an attribute that cannot be read
+/// counts as not given, so that no file stops opening for it.
+fn default_width(element: &Element<'_>) -> Option<u16> {
+    let attribute = |name| element.attribute(None, name).ok().flatten();
+    attribute("defaultColWidth")
+        .and_then(|width| stored_width_pixels(width.parse().ok()?))
+        .or_else(|| {
+            let chars = attribute("baseColWidth")?.parse().ok()?;
+            (1..=254).contains(&chars).then(|| base_width_pixels(chars))
+        })
 }
 
 /// Adds the Cell `state` to `row` if it is present (spec §9.0), with the

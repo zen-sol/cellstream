@@ -11,12 +11,14 @@ property last_modified_by Some("Microsoft Office User")
 property created Some(Timestamp { seconds: 1607382200 })
 property modified Some(Timestamp { seconds: 1675304897 })
 sheet 0 Data Hidden
+default width 0 80
 style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("Instructions Link") None s0
 cell 0 1 0 String("https://pcms-photo.org/psaers/edas_instructions.pdf") None s0
 cell 0 3 0 String("Total No. of Sections") None s0
 cell 0 4 0 Number(9.0) None s0
 sheet 1 Welcome Visible
+default width 1 77
 width 1 0 77
 width 1 1 15
 width 1 2 746
@@ -48,6 +50,7 @@ cell 1 45 2 String("Revised December 21, 2021") None s6
 style 7 Style { font: Font { name: None, size: Some(18.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }) }, fill: Some(Color { r: 249, g: 255, b: 180 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None, indent: None }
 cell 1 48 2 String("NOTE: TAMPERING WITH PROTECTIONS IN THIS WORKSHEET \nCAN RESULT IN RECOGNITION NOT BEING GRANTED BY PSA\nIN FUTURE YEARS") None s7
 sheet 2 Sheet 1 Visible
+default width 2 154
 width 2 0 76
 width 2 1..=3 154
 width 2 4..=5 279
@@ -286,4 +289,4 @@ style 52 Style { font: Font { name: None, size: Some(16.0), bold: None, italic: 
 cell 2 10 19 Empty None s52
 cell 2 10 20 Empty None s52
 cell 2 10 21 Empty None s52
-… 6972 more lines, 6622 Cells, sha256 4582324e2455b84377392bd9462d0738f234e20c6b4bb945cf7f456b49c4ebd0
+… 6981 more lines, 6622 Cells, sha256 d2a182536bc46345636b6e60c7885b2c2761e98f7f3849622307772d0ede9d7a

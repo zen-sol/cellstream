@@ -52,7 +52,7 @@ use self::stylesheet::DEFAULT_XF;
 use self::summary_information::CP_WINUNICODE;
 use crate::cfb::{Stream, write_container};
 use crate::cited_sheets::CitedSheets;
-use crate::columns::check_widths;
+use crate::columns::check_options;
 use crate::error::{Poison, fit};
 use crate::memory::{Charge, MemoryBudget, recycled};
 use crate::process::{Owned, Process};
@@ -62,8 +62,8 @@ use crate::style::StyleRegistry;
 use crate::temp::{TempFile, temp_file};
 use crate::value::check_string_units;
 use crate::{
-    CellInput, CellRange, DocumentProperties, Error, ErrorKind, Format, HAlign, Result, Style,
-    StyleId, Value, WriteOptions,
+    CellInput, CellRange, DocumentProperties, Error, ErrorKind, Format, HAlign, Result,
+    SheetOptions, Style, StyleId, Value, WriteOptions,
 };
 
 /// The function that renames the output of
@@ -224,8 +224,8 @@ impl<W: Write> Writer<W> {
 
     /// Starts a new Sheet named `name`, closing the previous one.
     ///
-    /// `column_widths` are (column, width in characters) pairs, from 0 to
-    /// 255 characters; 0 hides the column.
+    /// `options` are the [`SheetOptions`], or the column widths alone as
+    /// (column, width in characters) pairs.
     ///
     /// # Errors
     ///
@@ -234,7 +234,12 @@ impl<W: Write> Writer<W> {
     /// regardless of case), beyond 32,767 Sheets or for a column beyond 256;
     /// [`ErrorKind::InvalidValue`] for a width that is not a number from 0
     /// to 255; [`ErrorKind::Usage`] for a column given twice.
-    pub fn start_sheet(&mut self, name: &str, column_widths: &[(u16, f64)]) -> Result<()> {
+    pub fn start_sheet<'a>(
+        &mut self,
+        name: &str,
+        options: impl Into<SheetOptions<'a>>,
+    ) -> Result<()> {
+        let options = options.into();
         self.guard(|this| {
             // `itabFirst` and `itabLast` of an `XTI` ([MS-XLS] 2.5.344) are
             // `i16`: at most 32,767 Sheets.
@@ -246,10 +251,10 @@ impl<W: Write> Writer<W> {
             }
             let others = this.sheets.iter().map(|s| s.name.as_str());
             check_sheet_name(name, others.chain(this.current.as_ref().map(Sheet::name)))?;
-            check_widths(column_widths, GRID)?;
+            let default = check_options(options, GRID)?;
             this.close_sheet()?;
             let first = this.sheets.is_empty();
-            let sheet = Sheet::new(name.into(), first, column_widths)?;
+            let sheet = Sheet::new(name.into(), first, options.column_widths, default)?;
             this.budget.reserve(sheet.estimate())?;
             this.current = Some(sheet);
             Ok(())
@@ -920,7 +925,8 @@ mod tests {
     fn start_sheet_refuses_more_than_32767_sheets() {
         let mut writer = Writer::create(Vec::new(), WriteOptions::default()).unwrap();
         for i in 0..32_766 {
-            writer.current = Some(Sheet::new(format!("S{i}"), i == 0, &[]).unwrap());
+            let sheet = Sheet::new(format!("S{i}"), i == 0, &[], 64).unwrap();
+            writer.current = Some(sheet);
             writer.close_sheet().unwrap();
         }
         writer.start_sheet("Last", &[]).unwrap();

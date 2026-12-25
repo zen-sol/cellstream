@@ -11,6 +11,7 @@ property last_modified_by Some("Microsoft Office User")
 property created Some(Timestamp { seconds: 1489252969 })
 property modified Some(Timestamp { seconds: 1489293729 })
 sheet 0 Sheet1 Visible
+default width 0 80
 width 0 0..=1 152
 width 0 2 145
 width 0 5..=6 145

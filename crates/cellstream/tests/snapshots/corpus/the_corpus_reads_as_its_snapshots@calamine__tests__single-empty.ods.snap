@@ -11,6 +11,7 @@ property last_modified_by Some("Alexander Michael Beedie")
 property created Some(Timestamp { seconds: 1668426730 })
 property modified Some(Timestamp { seconds: 1723020180 })
 sheet 0 Test Visible
+default width 0 85
 width 0 0 64
 width 0 1..=16383 85
 style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 0 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: None, left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }

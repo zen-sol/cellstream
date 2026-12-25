@@ -11,6 +11,7 @@ property last_modified_by Some("wsm2hi")
 property created Some(Timestamp { seconds: 1057919046 })
 property modified Some(Timestamp { seconds: 1300287124 })
 sheet 0 sheet2 Visible
+default width 0 80
 width 0 0 84
 width 0 1 30
 width 0 2..=3 22
@@ -273,6 +274,7 @@ merge 0 CellRange { first_row: 1, last_row: 3, first_column: 32, last_column: 32
 merge 0 CellRange { first_row: 1, last_row: 3, first_column: 34, last_column: 34 }
 merge 0 CellRange { first_row: 1, last_row: 3, first_column: 35, last_column: 35 }
 sheet 1 sheet3 Visible
+default width 1 80
 width 1 0 206
 width 1 1 68
 width 1 2..=4 64

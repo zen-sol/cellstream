@@ -11,6 +11,7 @@ property last_modified_by Some("Elsa Minsut")
 property created Some(Timestamp { seconds: 1763055726 })
 property modified Some(Timestamp { seconds: 1773354481 })
 sheet 0 DCOUNT_DCOUNTA Visible
+default width 0 88
 width 0 0..=6 88
 width 0 7 149
 width 0 8..=14 88
@@ -223,4 +224,4 @@ cell 0 12 6 Empty None s6
 cell 0 12 7 Number(5.0) None s6
 cell 0 12 8 Empty None s6
 cell 0 12 9 Number(6.0) None s6
-… 2156 more lines, 2121 Cells, sha256 da650e58b75a3eaf3352a447c8c78eeeebc3b1f53d9e96cea2a1e5e985aa7579
+… 2158 more lines, 2121 Cells, sha256 436c75b76d4a47a284623267d9b6212f20577d24703e4be092a68b69da148e61

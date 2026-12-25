@@ -1,7 +1,7 @@
 //! Column widths in characters, shared by the writers (spec §5.4).
 
 use crate::grid::Grid;
-use crate::{Error, ErrorKind, Location, Result};
+use crate::{Error, ErrorKind, Location, Result, SheetOptions};
 
 /// Spec §5.4: widths from 0 to 255 characters, columns inside `grid` and
 /// given once.
@@ -11,7 +11,7 @@ use crate::{Error, ErrorKind, Location, Result};
 /// [`ErrorKind::LimitExceeded`] for a column beyond the grid;
 /// [`ErrorKind::InvalidValue`] for a width that is not a number from 0 to
 /// 255; [`ErrorKind::Usage`] for a column given twice.
-pub(crate) fn check_widths(widths: &[(u16, f64)], grid: Grid) -> Result<()> {
+fn check_widths(widths: &[(u16, f64)], grid: Grid) -> Result<()> {
     // The first index that repeats an earlier column, by sorting (column,
     // index) pairs: O(n log n) on the 16,384 columns of a grid.
     let mut sorted: Vec<(u16, usize)> = widths
@@ -48,7 +48,27 @@ pub(crate) fn check_widths(widths: &[(u16, f64)], grid: Grid) -> Result<()> {
     Ok(())
 }
 
-/// The width of the columns no writer writes: 8.43 characters, 64 px.
+/// Checks the widths of `options` on `grid`; the pixels of its default
+/// width, [`DEFAULT_PIXELS`] when it has none.
+///
+/// # Errors
+///
+/// Those of [`check_widths`]; [`ErrorKind::InvalidValue`] for a default
+/// width that is not a number from 0 to 255.
+pub(crate) fn check_options(options: SheetOptions<'_>, grid: Grid) -> Result<u16> {
+    check_widths(options.column_widths, grid)?;
+    match options.default_column_width {
+        None => Ok(DEFAULT_PIXELS),
+        Some(width) if (0.0..=255.0).contains(&width) => Ok(pixels(width)),
+        Some(width) => Err(Error::new(
+            ErrorKind::InvalidValue,
+            format!("default column width {width} is not a number of characters from 0 to 255"),
+        )),
+    }
+}
+
+/// The width of a column when its Sheet says nothing else: 8.43
+/// characters, 64 px.
 pub(crate) const DEFAULT_PIXELS: u16 = 64;
 
 /// The Maximum Digit Width of the default font, in pixels (spec §5.4).
@@ -120,15 +140,24 @@ pub(crate) fn width_256ths(pixels: u16) -> u32 {
     u32::from(pixels) * 256 / u32::from(DIGIT_PIXELS)
 }
 
-/// The columns of `widths` that differ from the default, as (first column,
-/// last column, pixels) runs: adjacent columns of the same width share a
-/// run.
-pub(crate) fn runs(widths: &[(u16, f64)]) -> Vec<(u16, u16, u16)> {
+/// The pixels of a default width of `chars` whole characters, without the
+/// precise one (spec §5.4; `baseColWidth` of xlsx, `DefColWidth` of xls): as
+/// Excel, `chars × 7 + 5` rounded up to a multiple of 8, at most
+/// [`MAX_PIXELS`].
+pub(crate) fn base_width_pixels(chars: u16) -> u16 {
+    let pixels = (u32::from(chars) * u32::from(DIGIT_PIXELS) + 5).next_multiple_of(8);
+    u16::try_from(pixels).map_or(MAX_PIXELS, |pixels| pixels.min(MAX_PIXELS))
+}
+
+/// The columns of `widths` that differ from `default`, the pixels of the
+/// others, as (first column, last column, pixels) runs: adjacent columns of
+/// the same width share a run.
+pub(crate) fn runs(widths: &[(u16, f64)], default: u16) -> Vec<(u16, u16, u16)> {
     let mut columns: Vec<(u16, u16)> = widths
         .iter()
         .filter_map(|&(column, chars)| {
             let px = pixels(chars);
-            (px != DEFAULT_PIXELS).then_some((column, px))
+            (px != default).then_some((column, px))
         })
         .collect();
     columns.sort_unstable();
@@ -185,7 +214,12 @@ mod tests {
             (3, 10.0),
             (6, 0.0),
         ];
-        assert_eq!(runs(&widths), [(0, 1, 75), (3, 4, 75), (6, 6, 0)]);
+        assert_eq!(
+            runs(&widths, DEFAULT_PIXELS),
+            [(0, 1, 75), (3, 4, 75), (6, 6, 0)]
+        );
+        // Another default: the columns of 64 px stay, its own go.
+        assert_eq!(runs(&widths, 75), [(2, 2, 64), (6, 6, 0)]);
     }
 
     #[test]

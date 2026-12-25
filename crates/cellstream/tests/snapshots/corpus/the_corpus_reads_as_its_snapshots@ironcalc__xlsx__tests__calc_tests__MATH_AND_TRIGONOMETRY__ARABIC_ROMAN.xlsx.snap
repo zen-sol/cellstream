@@ -11,6 +11,7 @@ property last_modified_by Some("")
 property created Some(Timestamp { seconds: 1433528240 })
 property modified Some(Timestamp { seconds: 1763078038 })
 sheet 0 ROMAN Visible
+default width 0 62
 width 0 0 116
 width 0 1..=5 110
 width 0 6 326
@@ -221,4 +222,4 @@ cell 0 15 5 Error(Value) Some("=ROMAN($A16,4)") s2
 cell 0 15 6 String("Upper limit") None s3
 cell 0 15 9 Error(Value) Some("=ROMAN($A16,J$1)") s2
 cell 0 15 10 Error(Value) Some("=ROMAN($A16,K$1)") s2
-… 48418 more lines, 48407 Cells, sha256 f766893df476f2a2aac7c3fc3bf17a2979d19cfc473b5bba75f9ae05b63f7af9
+… 48419 more lines, 48407 Cells, sha256 119000757ba208e02d0ffff96c0069efe0225be68f35acf273d5fd3e934ed83a

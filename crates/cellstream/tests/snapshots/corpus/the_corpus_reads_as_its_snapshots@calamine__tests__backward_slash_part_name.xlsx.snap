@@ -11,6 +11,7 @@ property last_modified_by Some("周启虎")
 property created Some(Timestamp { seconds: 1616634720 })
 property modified Some(Timestamp { seconds: 1668155130 })
 sheet 0 出勤分类组织汇总表 Visible
+default width 0 62
 width 0 1 152
 style 0 Style { font: Font { name: Some("微软雅黑"), size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("报表导出人：") None s0

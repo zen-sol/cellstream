@@ -824,6 +824,41 @@ final class WriterTest extends TestCase
         self::assertSame([0.0, null, 8.0], Reader::open($path)->firstSheet()->columnWidths());
     }
 
+    #[DataProvider('workbookExtensions')]
+    public function testTheDefaultColumnWidthOfAddSheetComesBackFromTheReader(string $extension): void
+    {
+        // Spec §5.4: null and 8.43 are the width of Excel, an int as a float.
+        $path = self::temporary($extension);
+        $writer = Writer::create($path);
+        $writer->addSheet('S', [0 => 20.0], 10)->addRow(['x']);
+        $writer->addSheet('T', defaultColumnWidth: 8.43)->addRow(['x']);
+        $writer->addSheet('U', [0 => 20.0], null)->addRow(['x']);
+        $writer->close();
+
+        $reader = Reader::open($path);
+        $sheet = $reader->sheet('S');
+        self::assertSame(10.0, $sheet->defaultColumnWidth());
+        self::assertSame(20.0, $sheet->columnWidths()[0]);
+        self::assertNull($reader->sheet('T')->defaultColumnWidth());
+        self::assertNull($reader->sheet('U')->defaultColumnWidth());
+    }
+
+    public function testARejectedDefaultColumnWidthLeavesTheWriterUsable(): void
+    {
+        $path = self::temporary('xlsx');
+        $writer = Writer::create($path);
+        try {
+            $writer->addSheet('S', defaultColumnWidth: 256.0);
+            self::fail('no exception');
+        } catch (InvalidValue $e) {
+            self::assertSame('default column width 256 is not a number of characters from 0 to 255', $e->getMessage());
+        }
+        $writer->addSheet('S')->addRow(['x']);
+        $writer->close();
+
+        self::assertSame([1 => ['x']], iterator_to_array(Reader::open($path)->sheet('S')->rows()));
+    }
+
     /** @return iterable<string, array{array<mixed>, class-string<\Throwable>, string}> */
     public static function widthsThatAreRejected(): iterable
     {

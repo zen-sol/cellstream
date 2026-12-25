@@ -6,8 +6,8 @@ use std::path::Path;
 
 use crate::output::SiblingFile;
 use crate::{
-    CellInput, CellRange, Error, ErrorKind, Format, Result, Style, StyleId, WriteOptions, csv, ods,
-    xls, xlsx,
+    CellInput, CellRange, Error, ErrorKind, Format, Result, SheetOptions, Style, StyleId,
+    WriteOptions, csv, ods, xls, xlsx,
 };
 
 /// Streaming Write of a Workbook in any File Format.
@@ -85,19 +85,24 @@ impl<W: Write> Writer<W> {
         }
     }
 
-    /// Starts a new Sheet, closing the previous one, with the widths of its
-    /// columns in characters.
+    /// Starts a new Sheet, closing the previous one, with its
+    /// [`SheetOptions`]: the widths of its columns in characters, alone as
+    /// `&[(0, 20.0)]`, and the width of the others.
     ///
     /// # Errors
     ///
     /// See the Writer of each File Format, for example
     /// [`xls::Writer::start_sheet`].
-    pub fn start_sheet(&mut self, name: &str, column_widths: &[(u16, f64)]) -> Result<()> {
+    pub fn start_sheet<'a>(
+        &mut self,
+        name: &str,
+        options: impl Into<SheetOptions<'a>>,
+    ) -> Result<()> {
         match self {
-            Self::Csv(writer) => writer.start_sheet(name, column_widths),
-            Self::Xls(writer) => writer.start_sheet(name, column_widths),
-            Self::Xlsx(writer) => writer.start_sheet(name, column_widths),
-            Self::Ods(writer) => writer.start_sheet(name, column_widths),
+            Self::Csv(writer) => writer.start_sheet(name, options),
+            Self::Xls(writer) => writer.start_sheet(name, options),
+            Self::Xlsx(writer) => writer.start_sheet(name, options),
+            Self::Ods(writer) => writer.start_sheet(name, options),
         }
     }
 

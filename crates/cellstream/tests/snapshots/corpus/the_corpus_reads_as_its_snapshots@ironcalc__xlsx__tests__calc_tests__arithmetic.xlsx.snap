@@ -11,6 +11,7 @@ property last_modified_by Some("")
 property created Some(Timestamp { seconds: 1433528240 })
 property modified Some(Timestamp { seconds: 1790962440 })
 sheet 0 Sheet1 Visible
+default width 0 62
 style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 2 String("Value1") None s0
 cell 0 0 3 String("Value2") None s0
@@ -84,6 +85,7 @@ cell 0 18 2 Number(3.0) None s0
 cell 0 19 0 Number(0.16666666666666666) Some("=A19/B19/C19") s0
 cell 0 19 1 Number(1.5) Some("=A19/(B19/C19)") s0
 sheet 1 Sheet2 Visible
+default width 1 80
 style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00E+00"), indent: None }
 cell 1 0 0 String("1e400") None s1
 cell 1 0 1 Bool(false) Some("=ISNUMBER(A1)") s0

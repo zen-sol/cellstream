@@ -11,6 +11,7 @@ property last_modified_by Some("Owen Leibman")
 property created Some(Timestamp { seconds: 1704361572 })
 property modified Some(Timestamp { seconds: 1736545304 })
 sheet 0 IDENTIFICATION ET ELIGIBILITE Visible
+default width 0 75
 width 0 0 385
 width 0 1 201
 width 0 2 194
@@ -235,6 +236,7 @@ merge 0 CellRange { first_row: 32, last_row: 32, first_column: 0, last_column: 2
 merge 0 CellRange { first_row: 34, last_row: 34, first_column: 0, last_column: 1 }
 merge 0 CellRange { first_row: 21, last_row: 21, first_column: 1, last_column: 2 }
 sheet 1 Tables Visible
+default width 1 216
 width 1 0 340
 width 1 1 365
 width 1 2..=16383 216

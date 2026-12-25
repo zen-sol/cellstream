@@ -6,7 +6,7 @@
 use std::fmt::Write as _;
 
 use crate::CellRange;
-use crate::columns::width_256ths;
+use crate::columns::{DEFAULT_PIXELS, width_256ths};
 use crate::number_text::number_text;
 use crate::xml::push_attribute;
 
@@ -87,10 +87,21 @@ pub(super) fn sheet_part(index: usize) -> String {
 }
 
 /// The start of a Worksheet part, up to the opening `<sheetData>`, with
-/// the `<cols>` of the (first column, last column, pixels) runs of spec
-/// §5.4 ([ECMA-376-1] §18.3.1.13 col, §18.3.1.17 cols).
-pub(super) fn sheet_head(runs: &[(u16, u16, u16)]) -> String {
+/// the `defaultColWidth` of `default` pixels, if they are not the usual ones,
+/// and the `<cols>` of the (first column, last column, pixels) runs of spec
+/// §5.4 ([ECMA-376-1] §18.3.1.81 sheetFormatPr, §18.3.1.13 col, §18.3.1.17
+/// cols). `defaultRowHeight`, which the schema requires, is the one of
+/// Excel for Calibri 11.
+pub(super) fn sheet_head(runs: &[(u16, u16, u16)], default: u16) -> String {
     let mut xml = format!("{DECLARATION}<worksheet xmlns=\"{MAIN_NS}\">");
+    if default != DEFAULT_PIXELS {
+        let width = f64::from(width_256ths(default)) / 256.0;
+        let _ = write!(
+            xml,
+            "<sheetFormatPr defaultColWidth=\"{}\" defaultRowHeight=\"15\"/>",
+            number_text(width)
+        );
+    }
     if !runs.is_empty() {
         xml.push_str("<cols>");
         for &(first, last, px) in runs {

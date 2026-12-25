@@ -2,6 +2,8 @@
 source: crates/cellstream/tests/ods_oracle.rs
 input_file: crates/cellstream/tests/files/libreoffice/theme-colors.ods
 ---
+[default width]
+0 - → 58
 [fill]
 0!F3 Some(Color { r: 63, g: 63, b: 63 }) → Some(Color { r: 64, g: 64, b: 64 })
 0!G3 Some(Color { r: 101, g: 101, b: 101 }) → Some(Color { r: 102, g: 102, b: 102 })

@@ -11,6 +11,7 @@ property last_modified_by Some("")
 property created Some(Timestamp { seconds: 1433528240 })
 property modified Some(Timestamp { seconds: 1794495275 })
 sheet 0 TIMEVALUE Visible
+default width 0 62
 width 0 0 147
 width 0 1 110
 width 0 2 268
@@ -190,6 +191,7 @@ cell 0 54 0 Empty None s1
 cell 0 54 1 Error(Value) Some("=TIMEVALUE(A55)") s2
 cell 0 54 2 String("Empty string") None s3
 sheet 1 issue_1402 Visible
+default width 1 80
 width 1 0 108
 width 1 1 117
 width 1 2 290

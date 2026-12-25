@@ -2,8 +2,8 @@
 //! on the headers of the records tells whether they come in order, and an
 //! external sort in the Memory Budget puts them in order when they do not.
 //!
-//! The records read here are those of [MS-XLS] 2.4.21 `BOF`, 2.4.103 `EOF`
-//! and 2.4.53 `ColInfo`; the Cells of 2.4.20 `Blank`, 2.4.24 `BoolErr`,
+//! The records read here are those of [MS-XLS] 2.4.21 `BOF`, 2.4.103 `EOF`,
+//! 2.4.53 `ColInfo`, 2.4.89 `DefColWidth` and 2.4.98 `DxGCol`; the Cells of 2.4.20 `Blank`, 2.4.24 `BoolErr`,
 //! 2.4.127 `Formula`, 2.4.148 `Label`, 2.4.149 `LabelSst`, 2.4.174
 //! `MulBlank`, 2.4.175 `MulRk`, 2.4.180 `Number`, 2.4.220 `RK` and `RString`
 //! (not in [MS-XLS], spec §9.2); what follows a `Formula`, 2.4.4 `Array`,
@@ -41,28 +41,39 @@ const FAN_IN: usize = 16;
 
 /// Whether the Cells of the Sheet come in order from the current record of
 /// `records` on, each after the previous one; `records` stays where it is.
-/// `col_info` takes the data of each `ColInfo` on the way.
+/// `width` takes the kind and the data of each record of a width on the way
+/// ([`width_len`]).
 ///
 /// The pass ends at the first step back, or at a record that the reading of
 /// the rows refuses: the error comes from there, in its place.
 ///
 /// # Errors
 ///
-/// [`ErrorKind::Io`] if reading fails; the errors of `col_info`.
+/// [`ErrorKind::Io`] if reading fails; the errors of `width`.
 pub(super) fn cells_in_order<R: Read + Seek>(
     records: &mut Records<R>,
-    col_info: impl FnMut(&[u8]) -> Result<()>,
+    width: impl FnMut(u16, &[u8]) -> Result<()>,
 ) -> Result<bool> {
     let mark = records.mark();
     records.seek(records.record_start())?;
-    let in_order = scan(records, col_info);
+    let in_order = scan(records, width);
     records.restore(&mark)?;
     in_order
 }
 
+/// The bytes read of a record that gives column widths; `None` for the
+/// others.
+pub(super) fn width_len(record: u16) -> Option<usize> {
+    match record {
+        kind::COL_INFO => Some(COL_INFO),
+        kind::DEF_COL_WIDTH | kind::DX_GCOL => Some(2),
+        _ => None,
+    }
+}
+
 fn scan<R: Read>(
     records: &mut Records<R>,
-    mut col_info: impl FnMut(&[u8]) -> Result<()>,
+    mut width: impl FnMut(u16, &[u8]) -> Result<()>,
 ) -> Result<bool> {
     let mut chunk = vec![0; HEADERS_CHUNK];
     // The bytes read into `chunk`, and where the next record starts, which
@@ -83,11 +94,19 @@ fn scan<R: Read>(
                     len = 0;
                 }
                 match records.read_ahead(&mut chunk[len..]) {
-                    // No Cell with an EOF after it fits in what is left.
-                    Ok(0) => return Ok(true),
-                    Ok(read) => len += read,
-                    Err(error) if error.kind() == ErrorKind::Corrupt => return Ok(true),
-                    Err(error) => return Err(error),
+                    Ok(read) if read > 0 => len += read,
+                    Err(error) if error.kind() != ErrorKind::Corrupt => return Err(error),
+                    // No Cell with an EOF after it fits in what is left, but
+                    // a default width does.
+                    _ => {
+                        if let Some(left @ [_, _, 2, 0, _, _, ..]) = chunk.get(at..len)
+                            && depth == 0
+                            && width_len(u16_at(left, 0)) == Some(2)
+                        {
+                            width(u16_at(left, 0), &left[4..6])?;
+                        }
+                        return Ok(true);
+                    }
                 }
             }
         }
@@ -105,9 +124,11 @@ fn scan<R: Read>(
                 continue;
             }
             _ if depth > 0 => continue,
-            kind::COL_INFO if size < COL_INFO => return Ok(true),
-            kind::COL_INFO => {
-                col_info(&head[4..])?;
+            _ if let Some(read) = width_len(record) => {
+                if size < read {
+                    return Ok(true);
+                }
+                width(record, &head[4..4 + read])?;
                 continue;
             }
             kind::MUL_RK => size.saturating_sub(MUL_ENDS) / RK_REC,
