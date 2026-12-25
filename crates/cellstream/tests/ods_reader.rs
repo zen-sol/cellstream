@@ -166,10 +166,13 @@ fn cells_have_the_style_they_name() {
     assert_eq!(cells.len(), 3);
     let (column, value, bold) = cells[0].clone();
     assert_eq!((column, value), (0, Value::Empty));
-    assert_eq!(reader.style(bold).font.bold, Some(true));
+    assert_eq!(reader.style(bold).unwrap().font.bold, Some(true));
     let plain: Vec<_> = cells[1..]
         .iter()
-        .map(|(column, value, style)| (*column, value.clone(), reader.style(*style).clone()))
+        .map(|(column, value, style)| {
+            let style = reader.style(*style).unwrap().clone();
+            (*column, value.clone(), style)
+        })
         .collect();
     assert_eq!(
         plain,
@@ -213,7 +216,7 @@ fn data_styles_of_the_automatic_styles_of_styles_xml_count() {
         .collect();
     let formats: Vec<_> = styles
         .into_iter()
-        .map(|style| reader.style(style).number_format.clone())
+        .map(|style| reader.style(style).unwrap().number_format.clone())
         .collect();
     assert_eq!(formats, [Some("0.00".to_owned()), Some("0.0".to_owned())]);
 }
@@ -285,7 +288,7 @@ fn of_two_styles_with_one_name_the_first_wins() {
     let read: Vec<_> = styles
         .into_iter()
         .map(|id| {
-            let style = reader.style(id);
+            let style = reader.style(id).unwrap();
             (style.number_format.clone(), style.font.bold)
         })
         .collect();
@@ -319,7 +322,7 @@ fn the_wrap_option_of_the_default_style_does_not_count() {
         .collect();
     let wraps: Vec<_> = styles
         .into_iter()
-        .map(|style| reader.style(style).wrap_text)
+        .map(|style| reader.style(style).unwrap().wrap_text)
         .collect();
     // Spec §5.3 (Q12): `no-wrap` is the neutral value.
     assert_eq!(wraps, [Some(true), None, None]);
@@ -341,7 +344,7 @@ fn explicit_neutral_values_are_absent() {
     reader.select_sheet(0).unwrap();
     let styles: Vec<_> = rows(&mut reader).unwrap()[0]
         .cells()
-        .map(|(_, cell)| reader.style(cell.style()).clone())
+        .map(|(_, cell)| reader.style(cell.style()).unwrap().clone())
         .collect();
     let mut bottom = Style::default();
     bottom.v_align = Some(cellstream::VAlign::Bottom);
@@ -641,7 +644,7 @@ fn repeated_empty_cells_with_a_style_count_only_inside_the_row() {
         ]
     );
     let empty = rows[0].get(1).unwrap();
-    assert_eq!(reader.style(empty.style()).font.bold, Some(true));
+    assert_eq!(reader.style(empty.style()).unwrap().font.bold, Some(true));
 }
 
 /// The kind of the error that reading every row of `rows` gives, and its
@@ -1297,7 +1300,7 @@ fn cells_without_a_style_take_the_one_of_their_row_or_column() {
         .map(|row| {
             row.cells()
                 .map(|(column, cell)| {
-                    let font = &reader.style(cell.style()).font;
+                    let font = &reader.style(cell.style()).unwrap().font;
                     let style = match (font.bold, font.italic) {
                         (Some(true), _) => 'B',
                         (_, Some(true)) => 'I',

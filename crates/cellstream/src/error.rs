@@ -202,12 +202,20 @@ impl Error {
         Self::new(ErrorKind::Usage, "columns must increase within a row")
     }
 
-    /// The [`ErrorKind::Usage`] error of a Writer given a [`StyleId`]
-    /// registered by another Writer.
+    /// The [`ErrorKind::Usage`] error of a Writer given a [`StyleId`] of
+    /// another Writer or of a Reader.
     ///
     /// [`StyleId`]: crate::StyleId
     pub(crate) fn unknown_style() -> Self {
         Self::new(ErrorKind::Usage, "the StyleId is not one of this Writer")
+    }
+
+    /// The [`ErrorKind::Usage`] error of a Reader given a [`StyleId`] of
+    /// another Reader or of a Writer.
+    ///
+    /// [`StyleId`]: crate::StyleId
+    pub(crate) fn style_of_another_reader() -> Self {
+        Self::new(ErrorKind::Usage, "the StyleId is not one of this Reader")
     }
 
     /// The [`ErrorKind::Usage`] error of a Writer finished without a Sheet.

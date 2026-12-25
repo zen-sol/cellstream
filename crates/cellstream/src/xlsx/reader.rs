@@ -110,12 +110,17 @@ impl<R> fmt::Debug for Reader<R> {
 
 impl<R> Reader<R> {
     /// The Style `id` of a Cell, holding only what differs from the default
-    /// of the Workbook; an id that names no Style gives the default (spec
-    /// §5.3, §8.4).
-    pub fn style(&self, id: StyleId) -> &Style {
-        id.index()
-            .and_then(|index| self.styles.get(index))
-            .unwrap_or(&DEFAULT_STYLE)
+    /// of the Workbook; the id of a Cell whose Style is not in the file gives
+    /// the default (spec §5.3, §8.4).
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] for a [`StyleId`] of another Reader or of a
+    /// Writer.
+    pub fn style(&self, id: StyleId) -> Result<&Style> {
+        self.row.check_owner(id)?;
+        let style = id.index().and_then(|index| self.styles.get(index));
+        Ok(style.unwrap_or(&DEFAULT_STYLE))
     }
 }
 
@@ -1200,7 +1205,7 @@ mod tests {
         let plain =
             format!("<styleSheet xmlns=\"{MAIN_NS}\"><cellXfs><xf/></cellXfs></styleSheet>");
         let data = format!(
-            "<worksheet xmlns=\"{MAIN_NS}\"><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c>\
+            "<worksheet xmlns=\"{MAIN_NS}\"><sheetData><row r=\"1\"><c r=\"A1\" s=\"1\"><v>1</v></c>\
              </row></sheetData></worksheet>"
         );
         let source = zip(&[
@@ -1228,9 +1233,9 @@ mod tests {
             ("xl/worksheets/empty.xml", empty_sheet()),
         ]);
         let mut reader = open(source).unwrap();
-        assert_eq!(reader.style(StyleId::from_test(1)).font.bold, Some(true));
         reader.select_sheet(0).unwrap();
-        assert!(reader.next_row().unwrap().is_some());
+        let id = reader.next_row().unwrap().unwrap().get(0).unwrap().style();
+        assert_eq!(reader.style(id).unwrap().font.bold, Some(true));
     }
 
     // Spec §9.1, [ECMA-376-1] §18.3.1.99 (user decision, #296): a Worksheet
@@ -1451,7 +1456,8 @@ mod tests {
     }
 
     fn style_of(reader: &Reader<Cursor<Vec<u8>>>, index: u32) -> Style {
-        reader.style(StyleId::from_test(index)).clone()
+        let id = reader.row.give(StyleId::from_test(index));
+        reader.style(id).unwrap().clone()
     }
 
     const DEFAULT_FONT: &str =
@@ -1963,10 +1969,7 @@ mod tests {
         let options = ReadOptions::default().memory_budget(crate::MIN_MEMORY_BUDGET);
         let reader = Reader::open(source, options).unwrap();
         let last = format!("{:0>500}", 3999);
-        assert_eq!(
-            reader.style(StyleId::from_index(1)).number_format,
-            Some(last)
-        );
+        assert_eq!(style_of(&reader, 1).number_format, Some(last));
     }
 
     fn dedup<T: PartialEq>(items: impl Iterator<Item = T>) -> Vec<T> {
@@ -1987,7 +1990,7 @@ mod tests {
     fn excel_styles_are_read() {
         let file = crate::reader::fixture("styles.xlsx");
         let reader = Reader::open(file, ReadOptions::default()).unwrap();
-        assert_eq!(*reader.style(StyleId::from_test(0)), Style::default());
+        assert_eq!(reader.styles[0], Style::default());
         let styles = &reader.styles;
         let fills: Vec<Color> = styles.iter().filter_map(|style| style.fill).collect();
         for fill in [

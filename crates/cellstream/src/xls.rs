@@ -301,8 +301,8 @@ impl<W: Write> Writer<W> {
     /// # Errors
     ///
     /// [`ErrorKind::Usage`] without a Sheet, for a row not after the previous
-    /// one, columns not increasing or a [`StyleId`] beyond the Styles of
-    /// this Writer (one of another Writer is not detected otherwise);
+    /// one, columns not increasing or a [`StyleId`] of another Writer or of a
+    /// Reader;
     /// [`ErrorKind::LimitExceeded`] beyond 65,536 rows or 256 columns, for a
     /// String over 32,767 characters or beyond the 8,388,479 strings of the
     /// shared strings table, when a date needs a cell format beyond the
@@ -366,6 +366,7 @@ impl<W: Write> Writer<W> {
         if sheet.last_row().is_some_and(|last| row <= last) {
             return Err(Error::rows_out_of_order().with_location(location));
         }
+        let row_style = self.registry.own(row_style, &location)?;
         // First pass: check every Cell, change nothing.
         let mut prepared: Vec<PreparedCell<'a>> = recycled(take(&mut self.prepared));
         let mut pending: Vec<NewDateXf> = Vec::new();
@@ -399,7 +400,8 @@ impl<W: Write> Writer<W> {
                     .check_room(text, &mut new_strings)
                     .map_err(|e| e.with_location(at.clone()))?;
             }
-            let style = input.style.or(row_style).unwrap_or(StyleId::DEFAULT);
+            let style = self.registry.own(input.style, &at)?.or(row_style);
+            let style = style.unwrap_or(StyleId::DEFAULT);
             match self.styles.xfs.cell_format(style, date_format) {
                 // Spec §9.2: an Empty becomes a Blank only with an XF other than XF 15.
                 XfLookup::Found(DEFAULT_XF) if matches!(cell, Prepared::Empty) => continue,

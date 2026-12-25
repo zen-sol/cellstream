@@ -136,7 +136,7 @@ fn read(path: &Path, facts: &mut BTreeMap<Key, String>) -> cellstream::Result<()
                 if has_formula {
                     facts.insert(("formula", place, String::new()), format!("{formula:?}"));
                 }
-                let s = reader.style(style);
+                let s = reader.style(style)?;
                 let (f, b) = (&s.font, &s.borders);
                 for (attribute, value) in [
                     ("font.name", format!("{:?}", f.name)),

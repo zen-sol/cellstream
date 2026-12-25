@@ -108,12 +108,17 @@ impl<R> fmt::Debug for Reader<R> {
 
 impl<R> Reader<R> {
     /// The Style `id` of a Cell, holding only what differs from the default
-    /// of the Workbook; an id that names no XF gives the default (spec
-    /// §5.3, §8.4).
-    pub fn style(&self, id: StyleId) -> &Style {
-        id.index()
-            .and_then(|index| self.styles.get(index))
-            .unwrap_or(&DEFAULT_STYLE)
+    /// of the Workbook; the id of a Cell whose XF is not in the file gives
+    /// the default (spec §5.3, §8.4).
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] for a [`StyleId`] of another Reader or of a
+    /// Writer.
+    pub fn style(&self, id: StyleId) -> Result<&Style> {
+        self.row.check_owner(id)?;
+        let style = id.index().and_then(|index| self.styles.get(index));
+        Ok(style.unwrap_or(&DEFAULT_STYLE))
     }
 }
 
@@ -850,7 +855,8 @@ mod tests {
     }
 
     fn style_of(reader: &Reader<Cursor<Vec<u8>>>, index: u32) -> Style {
-        reader.style(StyleId::from_test(index)).clone()
+        let id = reader.row.give(StyleId::from_test(index));
+        reader.style(id).unwrap().clone()
     }
 
     // Spec §5.3: a Style holds only what differs from XF 15, the Cell
@@ -1917,7 +1923,7 @@ mod tests {
                 ]
             )]
         );
-        assert_eq!(first.get(5).unwrap().style(), StyleId::from_test(16));
+        assert_eq!(first.get(5).unwrap().style().index(), Some(16));
         let second = reader.next_row().unwrap().unwrap().to_row();
         assert_eq!(
             shown(&[second]),
@@ -2785,7 +2791,8 @@ mod tests {
                 styles.extend(row.cells().map(|(_, cell)| cell.style()));
             }
         }
-        styles.iter().map(|&id| reader.style(id).fill).collect()
+        let fill = |&id| reader.style(id).unwrap().fill;
+        styles.iter().map(fill).collect()
     }
 
     /// Every Cell of `name`.xls but `except` has the Style it has in
@@ -2807,11 +2814,11 @@ mod tests {
         }
         let from_xls: Vec<_> = ids_xls
             .into_iter()
-            .map(|(r, c, id)| (r, c, xls.style(id).clone()))
+            .map(|(r, c, id)| (r, c, xls.style(id).unwrap().clone()))
             .collect();
         let from_xlsx: Vec<_> = ids_xlsx
             .into_iter()
-            .map(|(r, c, id)| (r, c, xlsx.style(id).clone()))
+            .map(|(r, c, id)| (r, c, xlsx.style(id).unwrap().clone()))
             .collect();
         let differ: Vec<_> = from_xls
             .iter()
@@ -3162,7 +3169,9 @@ mod tests {
                 }
                 cells
                     .into_iter()
-                    .map(|(row, column, shown, id)| (row, column, shown, reader.style(id).fill))
+                    .map(|(row, column, shown, id)| {
+                        (row, column, shown, reader.style(id).unwrap().fill)
+                    })
                     .collect::<Vec<_>>()
             }};
         }

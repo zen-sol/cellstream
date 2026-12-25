@@ -111,9 +111,8 @@ pub(crate) fn dump_reader<R: Read + Seek>(
                     .collect()
             };
             for (row, column, value, style, formula) in cells {
-                let style = styles
-                    .entry(style)
-                    .or_insert_with(|| format!("{:?}", reader.style(style)));
+                let read = reader.style(style)?;
+                let style = styles.entry(style).or_insert_with(|| format!("{read:?}"));
                 line(format!(
                     "cell {at} {row} {column} {value} {formula:?} {style}"
                 ));

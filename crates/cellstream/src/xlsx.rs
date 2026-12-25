@@ -397,8 +397,8 @@ impl<W: Write> Writer<W> {
     /// # Errors
     ///
     /// [`ErrorKind::Usage`] without a Sheet, for a row not after the previous
-    /// one, columns not increasing or a [`StyleId`] beyond the Styles of
-    /// this Writer (one of another Writer is not detected otherwise);
+    /// one, columns not increasing or a [`StyleId`] of another Writer or of a
+    /// Reader;
     /// [`ErrorKind::LimitExceeded`] beyond 1,048,576 rows or 16,384 columns,
     /// for a String over 32,767 characters, when a date needs a cell format
     /// beyond the 65,430 of xlsx, or when the Sheet or the Shared Strings
@@ -445,6 +445,7 @@ impl<W: Write> Writer<W> {
         if sheet.last_row.is_some_and(|last| row <= last) {
             return Err(Error::rows_out_of_order().with_location(location));
         }
+        let row_style = self.registry.own(row_style, &location)?;
         // First pass: check every Cell, change nothing. The date cell formats
         // to add get the indices they will have, in order.
         let mut prepared: Vec<(u16, u32, Prepared<'a>)> = recycled(take(&mut self.prepared));
@@ -473,7 +474,8 @@ impl<W: Write> Writer<W> {
                 .take((row, column), &input, GRID, &sheet.merges, &mut self.budget)
                 .and_then(|()| prepare(&input, (row, column)))
                 .map_err(|e| e.with_location(at.clone()))?;
-            let style = input.style.or(row_style).unwrap_or(StyleId::DEFAULT);
+            let style = self.registry.own(input.style, &at)?.or(row_style);
+            let style = style.unwrap_or(StyleId::DEFAULT);
             let xf = match self.styles.xfs().cell_format(style, date_format) {
                 XfLookup::Found(xf) => xf,
                 XfLookup::New(data) => {
