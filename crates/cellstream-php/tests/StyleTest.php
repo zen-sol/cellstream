@@ -14,6 +14,7 @@ use CellStream\HAlign;
 use CellStream\Style;
 use CellStream\Underline;
 use CellStream\VAlign;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class StyleTest extends TestCase
@@ -41,6 +42,125 @@ final class StyleTest extends TestCase
         self::assertSame([BorderStyle::Thin, '#FF0000'], [$border->style, $border->color]);
         $same = $border->with();
         self::assertSame([BorderStyle::Thin, '#FF0000'], [$same->style, $same->color]);
+    }
+
+    public function testWithoutSetsAPropertyOfANewBorderBackToNull(): void
+    {
+        $border = new Border(BorderStyle::Thin, '#FF0000');
+
+        $plain = $border->without('color');
+
+        self::assertSame([BorderStyle::Thin, null], [$plain->style, $plain->color]);
+        self::assertSame([BorderStyle::Thin, '#FF0000'], [$border->style, $border->color]);
+    }
+
+    public function testWithoutRefusesTheStyleOfABorder(): void
+    {
+        // Spec §7.2: a Border always has a line, so without() cannot remove it.
+        $this->expectException(\ValueError::class);
+        $this->expectExceptionMessage('CellStream\Border::$style cannot be null');
+
+        (new Border(BorderStyle::Thin, '#FF0000'))->without('color', 'style');
+    }
+
+    public function testWithoutSetsThePropertiesOfANewFontBackToNull(): void
+    {
+        $values = ['name' => 'Arial', 'size' => 10.0, 'bold' => true, 'italic' => false,
+            'underline' => Underline::Single, 'strikethrough' => false, 'color' => '#00FF00'];
+        $font = new Font(...$values);
+
+        foreach (array_keys($values) as $name) {
+            self::assertSame([...$values, $name => null], self::font($font->without($name)));
+        }
+        self::assertSame(
+            [...$values, 'name' => null, 'color' => null],
+            self::font($font->without('color', 'name', 'color')),
+        );
+        self::assertSame($values, self::font($font->without()));
+        self::assertSame($values, self::font($font));
+    }
+
+    public function testWithoutRemovesABorderAndTheDiagonal(): void
+    {
+        $thin = new Border(BorderStyle::Thin);
+        $values = ['top' => $thin, 'right' => $thin, 'bottom' => $thin, 'left' => $thin,
+            'diagonal' => new Diagonal(DiagonalDirection::Up, $thin)];
+        $borders = new Borders(...$values);
+
+        foreach (array_keys($values) as $name) {
+            $copy = $borders->without($name);
+            self::assertSame([...$values, $name => null], [
+                'top' => $copy->top, 'right' => $copy->right, 'bottom' => $copy->bottom,
+                'left' => $copy->left, 'diagonal' => $copy->diagonal,
+            ]);
+        }
+        self::assertSame($thin, $borders->top);
+    }
+
+    public function testWithoutSetsThePropertiesOfANewStyleBackToNull(): void
+    {
+        $values = array_combine(self::STYLE, [
+            new Font(bold: true), '#FFFF00', new Borders(), HAlign::Left, VAlign::Top, true, false,
+            45, false, true, false, '0%', 3,
+        ]);
+        $style = new Style(...$values);
+
+        foreach (self::STYLE as $name) {
+            self::assertSame([...$values, $name => null], self::style($style->without($name)));
+        }
+        self::assertSame(
+            array_fill_keys(self::STYLE, null),
+            self::style($style->without(...self::STYLE)),
+        );
+        self::assertSame($values, self::style($style));
+    }
+
+    /** @return iterable<string, array{Style|Font|Borders|Border, string, string}> */
+    public static function unknownProperties(): iterable
+    {
+        yield 'Style' => [new Style(), 'halign', 'CellStream\Style has no property "halign"'];
+        yield 'Font' => [new Font(), 'colour', 'CellStream\Font has no property "colour"'];
+        yield 'Borders' => [new Borders(), '', 'CellStream\Borders has no property ""'];
+        yield 'Border' => [new Border(BorderStyle::Thin), 'width', 'CellStream\Border has no property "width"'];
+    }
+
+    #[DataProvider('unknownProperties')]
+    public function testWithoutRefusesAnUnknownName(
+        Style|Font|Borders|Border $object,
+        string $name,
+        string $message,
+    ): void {
+        $this->expectException(\ValueError::class);
+        $this->expectExceptionMessage($message);
+
+        $object->without($name);
+    }
+
+    /** @return iterable<string, array{Style|Font|Borders|Border}> */
+    public static function objectsWithWithout(): iterable
+    {
+        yield 'Style' => [new Style(fill: '#FFFF00')];
+        yield 'Font' => [new Font(color: '#FF0000')];
+        yield 'Borders' => [new Borders(top: new Border(BorderStyle::Thin))];
+        yield 'Border' => [new Border(BorderStyle::Thin, '#FF0000')];
+    }
+
+    #[DataProvider('objectsWithWithout')]
+    public function testWithoutRefusesArgumentsByNameAsAVariadicFunctionOfPhpDoes(
+        Style|Font|Borders|Border $object,
+    ): void {
+        // As array_merge(a: [1]) says it.
+        $message = $object::class . '::without() does not accept unknown named parameters';
+
+        // The last has an argument by position too, a name with() takes.
+        foreach ([['property' => 'color'], ['color' => 'color'], ['color', 'color' => 'color']] as $arguments) {
+            try {
+                $object->without(...$arguments);
+                self::fail('without() takes an argument by name');
+            } catch (\ArgumentCountError $error) {
+                self::assertSame($message, $error->getMessage());
+            }
+        }
     }
 
     public function testAFontIsAllNullByDefault(): void

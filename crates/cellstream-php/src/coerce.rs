@@ -1,12 +1,15 @@
 //! The declared scalar arguments, converted as in an internal function of PHP
 //! by the `strict_types` of the calling file (§7.2, Q9, Q10).
 
+use ext_php_rs::class::RegisteredClass;
 use ext_php_rs::convert::{FromZval, FromZvalMut, StubLiteral};
 use ext_php_rs::ffi::{IS_DOUBLE, IS_LONG, IS_STRING, MAY_BE_BOOL, zend_verify_scalar_type_hint};
 use ext_php_rs::flags::{DataType, MethodFlags};
+use ext_php_rs::prelude::*;
 use ext_php_rs::types::Zval;
 use ext_php_rs::zend::{ExecuteData, ExecutorGlobals};
 
+use crate::exception;
 use crate::values::Bytes;
 
 /// An argument of the declared scalar type of `T`: a value of another type
@@ -94,4 +97,29 @@ fn strict() -> bool {
             let flags = unsafe { function.common.fn_flags };
             MethodFlags::from_bits_retain(flags).contains(MethodFlags::StrictTypes)
         })
+}
+
+/// `ZEND_CALL_HAS_EXTRA_NAMED_PARAMS` of PHP, in the call info of a frame:
+/// ext-php-rs has no binding for it.
+const HAS_EXTRA_NAMED_PARAMS: u32 = 1 << 27;
+
+/// Refuses arguments by name in the running variadic `method` of `C`, as an
+/// internal function of PHP does: ext-php-rs drops them (§7.2, #469).
+///
+/// # Errors
+///
+/// `\ArgumentCountError` when the call has one.
+pub fn refuse_named_arguments<C: RegisteredClass>(method: &str) -> PhpResult<()> {
+    let frame = ExecutorGlobals::get().current_execute_data;
+    // SAFETY: the frame of the running call outlives it, and `type_info` is
+    // the whole of the union `u1`, which PHP sets in every frame.
+    let named = unsafe { frame.as_ref() }
+        .is_some_and(|frame| unsafe { frame.This.u1.type_info } & HAS_EXTRA_NAMED_PARAMS != 0);
+    if named {
+        return Err(exception::argument_count_error(format!(
+            "{}::{method}() does not accept unknown named parameters",
+            C::CLASS_NAME
+        )));
+    }
+    Ok(())
 }
