@@ -1,0 +1,722 @@
+//! Conversion of a Workbook from a File Format to another in one call, over
+//! the public Reader and Writer (spec §6).
+
+use std::borrow::Cow;
+use std::collections::HashMap;
+use std::fs::File;
+use std::path::Path;
+
+use crate::grid::MAX_COLUMN;
+use crate::memory::{Charge, MemoryBudget};
+use crate::reader::find_sheet;
+use crate::{
+    CellInput, Error, ErrorKind, Font, Format, Location, ReadOptions, Reader, Result, RowRef,
+    SheetInfo, SheetKind, SheetOptions, SheetSelector, SheetVisibility, StyleFidelity, StyleId,
+    WriteOptions, Writer, create_path, formula, open_path, xls,
+};
+
+/// The losses of each reason that a report keeps, from the first.
+const FIRST_LOSSES: usize = 10;
+
+/// Bytes counted for a kept loss besides its texts: the error and its slot.
+const LOSS_ESTIMATE: usize = 256;
+
+/// Options of [`convert_path`].
+///
+/// # Examples
+///
+/// ```
+/// use cellstream::{ConvertOptions, CsvOptions, WriteOptions};
+///
+/// let csv = CsvOptions::default().delimiter(';');
+/// let options = ConvertOptions::default()
+///     .write(WriteOptions::default().csv(csv))
+///     .csv_sheet("Totals")
+///     .strict(true);
+/// # let _ = options;
+/// ```
+#[non_exhaustive]
+#[derive(Debug, Clone, Default)]
+pub struct ConvertOptions<'a> {
+    read: ReadOptions,
+    write: WriteOptions,
+    strict: bool,
+    values_only: bool,
+    csv_sheet: Option<SheetSelector<'a>>,
+}
+
+impl<'a> ConvertOptions<'a> {
+    /// The options to read the source.
+    #[must_use]
+    pub fn read(mut self, options: ReadOptions) -> Self {
+        self.read = options;
+        self
+    }
+
+    /// The options to write the target. Each of the
+    /// [`properties`](WriteOptions::properties) that is set replaces the one
+    /// of the source, and so does the
+    /// [`normal_font`](WriteOptions::normal_font); the others are copied.
+    #[must_use]
+    pub fn write(mut self, options: WriteOptions) -> Self {
+        self.write = options;
+        self
+    }
+
+    /// Makes the first loss an error, instead of a line of the report. It
+    /// implies [`StyleFidelity::Strict`]. Off by default.
+    #[must_use]
+    pub fn strict(mut self, strict: bool) -> Self {
+        self.strict = strict;
+        self
+    }
+
+    /// Writes the Cached Results in place of the Formulas, which is then not
+    /// a loss. Off by default.
+    #[must_use]
+    pub fn values_only(mut self, values_only: bool) -> Self {
+        self.values_only = values_only;
+        self
+    }
+
+    /// The Sheet a csv target takes, by 0-based index or by name; ignored
+    /// for the other File Formats. By default the first visible worksheet,
+    /// or the first one if all are hidden, and the Sheets left out are a loss.
+    #[must_use]
+    pub fn csv_sheet(mut self, sheet: impl Into<SheetSelector<'a>>) -> Self {
+        self.csv_sheet = Some(sheet.into());
+        self
+    }
+}
+
+/// What a conversion lost, from [`convert_path`].
+///
+/// It holds only what cellstream reads and the target cannot hold: what no
+/// Reader gives, such as images, charts, comments or defined names, is lost
+/// without a line here. Neither is the approximation of a Style, which
+/// [`StyleFidelity::Strict`] refuses.
+///
+/// # Examples
+///
+/// ```
+/// use cellstream::ConversionReport;
+///
+/// fn print(report: &ConversionReport) {
+///     for losses in report.losses() {
+///         println!("{:?}: {}", losses.reason(), losses.count());
+///         for loss in losses.first() {
+///             println!("  {loss}");
+///         }
+///     }
+/// }
+/// # let _ = print;
+/// ```
+#[non_exhaustive]
+#[derive(Debug, Default)]
+pub struct ConversionReport {
+    losses: Vec<Losses>,
+}
+
+impl ConversionReport {
+    /// `true` if nothing was lost.
+    pub fn is_empty(&self) -> bool {
+        self.losses.is_empty()
+    }
+
+    /// The losses by reason, in the order they were first found.
+    pub fn losses(&self) -> &[Losses] {
+        &self.losses
+    }
+}
+
+/// The losses of one reason in a [`ConversionReport`].
+///
+/// # Examples
+///
+/// ```
+/// use cellstream::{LossReason, Losses};
+///
+/// fn lost_formulas(losses: &[Losses]) -> u64 {
+///     let formulas = losses.iter().find(|losses| losses.reason() == LossReason::Formula);
+///     formulas.map_or(0, Losses::count)
+/// }
+/// # let _ = lost_formulas;
+/// ```
+#[non_exhaustive]
+#[derive(Debug)]
+pub struct Losses {
+    reason: LossReason,
+    count: u64,
+    first: Vec<Error>,
+}
+
+impl Losses {
+    /// What was lost.
+    pub fn reason(&self) -> LossReason {
+        self.reason
+    }
+
+    /// How many times.
+    pub fn count(&self) -> u64 {
+        self.count
+    }
+
+    /// The first 10, fewer if they do not fit in the Memory Budget: each is
+    /// the error that [`ConvertOptions::strict`] would give, with its
+    /// [`Location`] and, for a Formula the target refused, its
+    /// [`FormulaError`](crate::FormulaError).
+    pub fn first(&self) -> &[Error] {
+        &self.first
+    }
+}
+
+/// What a conversion can lose: the reason of [`Losses`].
+///
+/// # Examples
+///
+/// ```
+/// use cellstream::LossReason;
+///
+/// assert_ne!(LossReason::Formula, LossReason::Style);
+/// ```
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum LossReason {
+    /// A Formula the target cannot hold, or that cannot be read: the Cell
+    /// keeps its Value.
+    Formula,
+    /// A Style the target refuses, counted once at the first Cell that has
+    /// it: it loses its Number Format or, if that is not enough, everything.
+    Style,
+    /// A merged range the target refuses: the Cells stay apart.
+    MergedRange,
+    /// The Document Properties of the source, that cannot be read or that
+    /// the target refuses: the target has only the ones given in
+    /// [`ConvertOptions::write`].
+    DocumentProperties,
+    /// A Sheet left out: one that is not a worksheet, or that a csv has no
+    /// room for.
+    Sheet,
+}
+
+/// Converts the Workbook at `from` to a new file at `to`, in the File Format
+/// of the extension of `to`, or of [`WriteOptions::format`].
+///
+/// It copies the worksheets with their Values, Formulas, Styles, column
+/// widths and merged ranges, the Normal font and the Document Properties, one
+/// row at a time in constant memory: each Sheet is read twice, first for the merged ranges
+/// and the Styles, except from or to a csv. What `to` cannot hold is left out
+/// and listed in the report; a Value it cannot hold is an error, never
+/// changed. As with [`create_path`], `to` never holds a partial file, and an
+/// existing one stays intact if anything fails.
+///
+/// The File Format of `from` comes from its content or from
+/// [`ReadOptions::format`]; a file with the extension `.csv` whose content is
+/// none of the others is read as a csv.
+///
+/// # Errors
+///
+/// - [`ErrorKind::Usage`] if `from` and `to` are the same file, for a
+///   [`csv_sheet`](ConvertOptions::csv_sheet) that is not there or is not a
+///   worksheet, or for a Workbook without worksheets;
+/// - [`ErrorKind::InvalidValue`] or [`ErrorKind::LimitExceeded`] for a Value,
+///   a Sheet name, a row or a column that `to` cannot hold, for a Style
+///   refused by [`StyleFidelity::Strict`], and with
+///   [`strict`](ConvertOptions::strict) for the first loss;
+/// - those of [`open_path`], of [`create_path`] and of the methods of
+///   [`Reader`] and [`Writer`].
+///
+/// # Examples
+///
+/// ```
+/// use cellstream::{CellInput, ConvertOptions, LossReason, WriteOptions, convert_path, create_path};
+///
+/// let dir = std::env::temp_dir();
+/// let from = dir.join("cellstream-doc-convert.xlsx");
+/// let to = dir.join("cellstream-doc-convert.xls");
+/// let mut writer = create_path(&from, WriteOptions::default())?;
+/// writer.start_sheet("Dice", &[])?;
+/// let roll = CellInput::new(4.0).with_formula("=RANDBETWEEN(1,6)");
+/// writer.add_row(0, [(0, roll)], None)?;
+/// writer.finish()?;
+///
+/// let report = convert_path(&from, &to, ConvertOptions::default())?;
+/// // xls does not have the function: the Cell keeps the 4.
+/// assert_eq!(report.losses()[0].reason(), LossReason::Formula);
+/// # std::fs::remove_file(from).ok();
+/// # std::fs::remove_file(to).ok();
+/// # Ok::<(), cellstream::Error>(())
+/// ```
+pub fn convert_path(
+    from: impl AsRef<Path>,
+    to: impl AsRef<Path>,
+    options: ConvertOptions<'_>,
+) -> Result<ConversionReport> {
+    let (from, to) = (from.as_ref(), to.as_ref());
+    // A path that does not resolve is no file yet, or fails when opened.
+    if let (Ok(source), Ok(target)) = (from.canonicalize(), to.canonicalize())
+        && source == target
+    {
+        return Err(Error::new(
+            ErrorKind::Usage,
+            format!("'{}' is both the source and the target", from.display()),
+        ));
+    }
+    let ConvertOptions {
+        read,
+        mut write,
+        strict,
+        values_only,
+        csv_sheet,
+    } = options;
+    if strict {
+        write.style_fidelity = StyleFidelity::Strict;
+    }
+    let mut log = LossLog::new(strict, write.common.memory_budget)?;
+    let mut reader = open_source(from, read)?;
+    let strict_styles = write.style_fidelity == StyleFidelity::Strict;
+    let writer = create_target(&mut reader, to, write, &mut log)?;
+    let mut conversion = Conversion {
+        reader,
+        writer,
+        values_only,
+        strict_styles,
+        styles: HashMap::new(),
+        styles_charge: Charge::default(),
+        log,
+    };
+    if matches!(conversion.writer, Writer::Csv(_)) {
+        let index = conversion.sheet_for_csv(csv_sheet)?;
+        conversion.copy_sheet(index)?;
+    } else {
+        conversion.copy_sheets()?;
+    }
+    conversion.writer.finish()?;
+    Ok(conversion.log.report)
+}
+
+/// The Workbook at `path`: a `.csv` whose content names no File Format is a
+/// csv.
+fn open_source(path: &Path, options: ReadOptions) -> Result<Reader<File>> {
+    let undeclared = options.common.format.is_none();
+    match open_path(path, options.clone()) {
+        Err(error)
+            if error.kind() == ErrorKind::UnsupportedFormat
+                && undeclared
+                && Format::from_path(path) == Some(Format::Csv) =>
+        {
+            open_path(path, options.format(Format::Csv))
+        }
+        opened => opened,
+    }
+}
+
+/// The Writer to `path`, with the Normal font of `reader` unless `options`
+/// choose one, and its Document Properties where `options` have none.
+///
+/// # Errors
+///
+/// Those of [`create_path`] and [`Reader::properties`], except for the
+/// properties of the source that cannot be read or written: a loss.
+fn create_target(
+    reader: &mut Reader<File>,
+    path: &Path,
+    mut options: WriteOptions,
+    log: &mut LossLog,
+) -> Result<Writer<File>> {
+    let format = options.common.format.or_else(|| Format::from_path(path));
+    if format == Some(Format::Csv) {
+        return create_path(path, options);
+    }
+    if options.normal_font == Font::default() {
+        options.normal_font = reader.normal_font();
+    }
+    let properties = match reader.properties() {
+        Ok(properties) => options.properties.clone().or(properties),
+        Err(error) if error.kind() == ErrorKind::Corrupt => {
+            log.add(LossReason::DocumentProperties, error)?;
+            return create_path(path, options);
+        }
+        Err(error) => return Err(error),
+    };
+    match create_path(path, options.clone().properties(properties)) {
+        // What else has one of these kinds, the properties of `options` or
+        // the Normal font, fails again without those of the source.
+        Err(error) if is_refusal(&error) => {
+            log.add(LossReason::DocumentProperties, error)?;
+            create_path(path, options)
+        }
+        created => created,
+    }
+}
+
+/// Whether `error` is of a value the target cannot hold.
+fn is_refusal(error: &Error) -> bool {
+    matches!(
+        error.kind(),
+        ErrorKind::InvalidValue | ErrorKind::LimitExceeded
+    )
+}
+
+/// The error of a Workbook with no Sheet to convert.
+fn no_worksheet() -> Error {
+    Error::new(ErrorKind::Usage, "the Workbook has no worksheet to convert")
+}
+
+/// The losses found so far, kept in a Memory Budget of their own with what
+/// else the conversion holds.
+struct LossLog {
+    strict: bool,
+    report: ConversionReport,
+    budget: MemoryBudget,
+}
+
+impl LossLog {
+    fn new(strict: bool, memory_budget: usize) -> Result<Self> {
+        Ok(Self {
+            strict,
+            report: ConversionReport::default(),
+            budget: MemoryBudget::new(memory_budget)?,
+        })
+    }
+
+    /// Adds the loss that `error` tells.
+    ///
+    /// # Errors
+    ///
+    /// `error` itself if the conversion is strict.
+    fn add(&mut self, reason: LossReason, error: Error) -> Result<()> {
+        if self.strict {
+            return Err(error);
+        }
+        self.note(reason, error);
+        Ok(())
+    }
+
+    /// Adds the loss of a conversion that is not strict.
+    fn note(&mut self, reason: LossReason, error: Error) {
+        let all = &mut self.report.losses;
+        let at = all.iter().position(|losses| losses.reason == reason);
+        let at = at.unwrap_or_else(|| {
+            all.push(Losses {
+                reason,
+                count: 0,
+                first: Vec::new(),
+            });
+            all.len() - 1
+        });
+        let Some(losses) = all.get_mut(at) else {
+            return;
+        };
+        losses.count += 1;
+        if losses.first.len() < FIRST_LOSSES
+            && self
+                .budget
+                .try_reserve(LOSS_ESTIMATE.saturating_add(error.to_string().len()))
+        {
+            losses.first.push(error);
+        }
+    }
+}
+
+/// A Formula of a row, by its column.
+type RowFormula<'r> = (u16, Cow<'r, str>);
+
+struct Conversion {
+    reader: Reader<File>,
+    writer: Writer<File>,
+    values_only: bool,
+    strict_styles: bool,
+    /// The Style of the Writer for each one of the Reader met so far, `None`
+    /// for the default one.
+    styles: HashMap<StyleId, Option<StyleId>>,
+    styles_charge: Charge,
+    log: LossLog,
+}
+
+impl Conversion {
+    fn sheet(&mut self, index: usize) -> Result<Option<SheetInfo>> {
+        Ok(self.reader.sheets()?.get(index).cloned())
+    }
+
+    /// Copies every worksheet; the other Sheets are a loss.
+    fn copy_sheets(&mut self) -> Result<()> {
+        let mut copied = false;
+        for index in 0..self.reader.sheets()?.len() {
+            let Some(sheet) = self.sheet(index)? else {
+                continue;
+            };
+            if sheet.kind() == SheetKind::Worksheet {
+                self.copy_sheet(index)?;
+                copied = true;
+            } else {
+                let message = format!("a {:?} has no Cells to convert", sheet.kind());
+                self.lose_sheet(&sheet, message)?;
+            }
+        }
+        if copied { Ok(()) } else { Err(no_worksheet()) }
+    }
+
+    /// The Sheet a csv takes: `chosen`, or the first visible worksheet, or
+    /// the first one; without `chosen` the others are a loss.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] for a `chosen` that is not there or is not a
+    /// worksheet, or for a Workbook without worksheets.
+    fn sheet_for_csv(&mut self, chosen: Option<SheetSelector<'_>>) -> Result<usize> {
+        let sheets = self.reader.sheets()?;
+        if let Some(selector) = chosen {
+            let index = find_sheet(sheets, selector)?;
+            return match sheets.get(index) {
+                Some(sheet) if sheet.kind() != SheetKind::Worksheet => Err(Error::new(
+                    ErrorKind::Usage,
+                    format!(
+                        "Sheet {:?} is a {:?}, not a worksheet",
+                        sheet.name(),
+                        sheet.kind()
+                    ),
+                )),
+                _ => Ok(index),
+            };
+        }
+        let is_worksheet = |sheet: &SheetInfo| sheet.kind() == SheetKind::Worksheet;
+        let taken = sheets
+            .iter()
+            .position(|sheet| is_worksheet(sheet) && sheet.visibility() == SheetVisibility::Visible)
+            .or_else(|| sheets.iter().position(is_worksheet))
+            .ok_or_else(no_worksheet)?;
+        for index in 0..sheets.len() {
+            if index != taken
+                && let Some(sheet) = self.sheet(index)?
+            {
+                self.lose_sheet(&sheet, "a csv holds one Sheet only".to_owned())?;
+            }
+        }
+        Ok(taken)
+    }
+
+    fn lose_sheet(&mut self, sheet: &SheetInfo, message: String) -> Result<()> {
+        let error = Error::new(ErrorKind::InvalidValue, message)
+            .with_location(Location::default().with_sheet(sheet.name()));
+        self.log.add(LossReason::Sheet, error)
+    }
+
+    /// Copies the worksheet at `index`. A first pass over its rows gives its
+    /// merged ranges, which the Writer takes before the rows, and its Styles,
+    /// which the Reader gives between two rows only. A csv has neither, and
+    /// is read once.
+    fn copy_sheet(&mut self, index: usize) -> Result<()> {
+        let Some(sheet) = self.sheet(index)? else {
+            return Ok(());
+        };
+        self.reader.select_sheet(index)?;
+        if matches!(self.reader, Reader::Csv(_)) || matches!(self.writer, Writer::Csv(_)) {
+            self.writer.start_sheet(sheet.name(), &[])?;
+        } else {
+            self.copy_styles(sheet.name())?;
+            let widths = self.reader.column_widths()?;
+            // An ods gives a width to every column of its grid: those past the
+            // one of an xls are not a loss, since a Cell there is an error.
+            let last_column = match self.writer {
+                Writer::Xls(_) => xls::GRID.last_column,
+                _ => MAX_COLUMN,
+            };
+            let columns: Vec<_> = widths
+                .iter()
+                .take_while(|&(column, _)| column <= last_column)
+                .collect();
+            let mut options = SheetOptions::from(&columns);
+            options.default_column_width = widths.default_width();
+            self.writer.start_sheet(sheet.name(), options)?;
+            for &range in self.reader.merged_ranges()? {
+                match self.writer.merge_cells(range) {
+                    Err(error) if is_refusal(&error) => {
+                        let at = Location::default()
+                            .with_sheet(sheet.name())
+                            .with_row(range.first_row())
+                            .with_column(range.first_column());
+                        self.log
+                            .add(LossReason::MergedRange, error.with_location(at))?;
+                    }
+                    merged => merged?,
+                }
+            }
+            self.reader.select_sheet(index)?;
+        }
+        while let Some(row) = self.reader.next_row()? {
+            let copy = RowCopy {
+                writer: &mut self.writer,
+                styles: &self.styles,
+                log: &mut self.log,
+                sheet: sheet.name(),
+                row,
+            };
+            copy.write(self.values_only)?;
+        }
+        Ok(())
+    }
+
+    /// Reads the selected Sheet, `sheet`, to its end and registers in the
+    /// Writer the Styles of its Cells, in the order they come.
+    fn copy_styles(&mut self, sheet: &str) -> Result<()> {
+        // Those of the row that are not registered yet.
+        let mut new: Vec<(StyleId, Location)> = Vec::new();
+        let mut last = None;
+        while let Some(row) = self.reader.next_row()? {
+            for (column, cell) in row.cells() {
+                let id = cell.style();
+                if last.replace(id) == Some(id) || self.styles.contains_key(&id) {
+                    continue;
+                }
+                self.styles_charge
+                    .insert(&mut self.styles, id, None, &mut self.log.budget)?;
+                let at = Location::default()
+                    .with_sheet(sheet)
+                    .with_row(row.index())
+                    .with_column(column);
+                new.push((id, at));
+            }
+            for (id, at) in new.drain(..) {
+                let written = self.add_style(id, at)?;
+                self.styles.insert(id, written);
+            }
+        }
+        Ok(())
+    }
+
+    /// Registers in the Writer the Style `id` of the Reader, first met at
+    /// `at`: refused, without its Number Format, or else the default one.
+    ///
+    /// # Errors
+    ///
+    /// The refusal itself under [`StyleFidelity::Strict`].
+    fn add_style(&mut self, id: StyleId, at: Location) -> Result<Option<StyleId>> {
+        let mut style = self.reader.style(id)?.clone();
+        match self.writer.add_style(style.clone()) {
+            Err(error) if is_refusal(&error) => {
+                let error = error.with_location(at);
+                if self.strict_styles {
+                    return Err(error);
+                }
+                self.log.add(LossReason::Style, error)?;
+            }
+            added => return added.map(Some),
+        }
+        style.number_format = None;
+        match self.writer.add_style(style) {
+            Err(error) if is_refusal(&error) => Ok(None),
+            added => added.map(Some),
+        }
+    }
+}
+
+/// A row on its way from the Reader to the Writer.
+struct RowCopy<'r, 'c> {
+    writer: &'c mut Writer<File>,
+    styles: &'c HashMap<StyleId, Option<StyleId>>,
+    log: &'c mut LossLog,
+    sheet: &'c str,
+    row: RowRef<'r>,
+}
+
+impl<'r> RowCopy<'r, '_> {
+    /// Writes the row; a Formula the Writer refuses is a loss, and its Cell
+    /// keeps the Value. With `values_only` no Formula is written.
+    fn write(mut self, values_only: bool) -> Result<()> {
+        // A csv never holds a Formula, which is then not a loss.
+        let mut charge = Charge::default();
+        let mut formulas = if values_only || matches!(self.writer, Writer::Csv(_)) {
+            Vec::new()
+        } else {
+            self.formulas(&mut charge)?
+        };
+        // shortcut: xls compiles the row again after each Formula it refuses,
+        // up to 256 times for 256 columns; check them alone, as for the other
+        // File Formats, if such rows turn out slow.
+        while let Err(error) = self.add_row(&formulas) {
+            let column = error.location().column();
+            let refused = formulas
+                .iter()
+                .position(|(at, _)| Some(*at) == column)
+                .filter(|_| is_refusal(&error));
+            // Without a Formula it is the Value that the target refuses.
+            let Some(refused) = refused else {
+                return Err(error);
+            };
+            self.log.add(LossReason::Formula, error)?;
+            formulas.remove(refused);
+            self.drop_refused(&mut formulas, refused);
+        }
+        charge.clear(&mut self.log.budget);
+        Ok(())
+    }
+
+    /// The Formulas of the row, counted in `charge`; one that cannot be read
+    /// is a loss.
+    fn formulas(&mut self, charge: &mut Charge) -> Result<Vec<RowFormula<'r>>> {
+        let mut formulas = Vec::new();
+        for (column, cell) in self.row.cells() {
+            if !cell.has_formula() {
+                continue;
+            }
+            if let Some(text) = cell.formula() {
+                let bytes = text.len().saturating_add(size_of::<RowFormula<'_>>());
+                charge.add(&mut self.log.budget, bytes)?;
+                formulas.push((column, text));
+            } else {
+                let error = Error::new(ErrorKind::InvalidValue, "the Formula cannot be read")
+                    .with_location(self.location(column));
+                self.log.add(LossReason::Formula, error)?;
+            }
+        }
+        Ok(formulas)
+    }
+
+    fn location(&self, column: u16) -> Location {
+        Location::default()
+            .with_sheet(self.sheet)
+            .with_row(self.row.index())
+            .with_column(column)
+    }
+
+    /// Gives the row to the Writer with `formulas`, in increasing columns.
+    fn add_row(&mut self, formulas: &[RowFormula<'_>]) -> Result<()> {
+        let mut formulas = formulas.iter().peekable();
+        let cells = self.row.cells().map(|(column, cell)| {
+            let mut input: CellInput<'_> = CellInput::new(cell.value());
+            input.style = self.styles.get(&cell.style()).copied().flatten();
+            if let Some((_, text)) = formulas.next_if(|(at, _)| *at == column) {
+                input.formula = Some(text);
+                input.array_kind = cell.array_kind();
+                input.array_range = cell.array_range();
+            }
+            (column, input)
+        });
+        self.writer.add_row(self.row.index(), cells, None)
+    }
+
+    /// After a Formula refused, drops the ones from `start` on whose text the
+    /// target refuses too, so that a row full of them is not written again
+    /// for each. Only in a conversion that is not strict.
+    fn drop_refused(&mut self, formulas: &mut Vec<RowFormula<'_>>, start: usize) {
+        let written = match self.writer {
+            Writer::Xlsx(_) => formula::xlsx_text,
+            Writer::Ods(_) => formula::ods_text,
+            Writer::Xls(_) | Writer::Csv(_) => return,
+        };
+        let mut index = 0;
+        formulas.retain(|(column, text)| {
+            index += 1;
+            if index <= start {
+                return true;
+            }
+            let Err(error) = written(text) else {
+                return true;
+            };
+            let error = error.with_location(self.location(*column));
+            self.log.note(LossReason::Formula, error);
+            false
+        });
+    }
+}

@@ -80,6 +80,19 @@ pub struct SheetOptions<'a> { /* column_widths, default_column_width, con metodi
 /// Formato dall'estensione; scrive su un file fratello e lo rinomina in `finish()` (§10.4).
 pub fn create_path(path: impl AsRef<Path>, options: WriteOptions) -> Result<Writer<File>>;
 
+// ── Conversion
+/// Copia il Workbook di `from` in `to`, nel formato dell'estensione di `to`; dà ciò che si è perso.
+pub fn convert_path(from: impl AsRef<Path>, to: impl AsRef<Path>, options: ConvertOptions<'_>) -> Result<ConversionReport>;
+#[non_exhaustive] #[derive(Default)]
+pub struct ConvertOptions<'a> { /* read, write, strict, values_only, csv_sheet, con metodi builder */ }
+impl ConversionReport { pub fn is_empty(&self) -> bool; pub fn losses(&self) -> &[Losses]; }
+impl Losses {  // una per motivo
+    pub fn reason(&self) -> LossReason;
+    pub fn count(&self) -> u64;
+    pub fn first(&self) -> &[Error];  // le prime 10: gli errori che darebbe `strict`
+}
+#[non_exhaustive] pub enum LossReason { Formula, Style, MergedRange, DocumentProperties, Sheet }
+
 #[non_exhaustive]
 pub struct CellInput<'a> { pub value: Value<'a>, pub formula: Option<&'a str>, pub style: Option<StyleId>,
                            pub array_kind: Option<ArrayKind>, pub array_range: Option<CellRange> }  // e i builder with_*
@@ -109,3 +122,19 @@ Regole di comportamento:
 - **Livello di compressione** (decisioni dell'utente, [Fase 11, 11.5g](https://github.com/zen-sol/cellstream/issues/827), [#833](https://github.com/zen-sol/cellstream/issues/833)): `WriteOptions::compression(u8)` è il livello deflate di xlsx e ods, un numero da 1 (più veloce) a 9 (file più piccolo) come in zlib; il default è 5, che rispetto al 6 di zlib scrive xlsx in circa l'11% di tempo in meno e ods nel 6%, con file più grandi dello 0% e del 2% (con molti Style, fino al 6% in ods). Un altro numero dà `Usage` in `create` e `create_path`, come le altre opzioni non valide; csv e xls, che non comprimono, lo ignorano senza controllarlo, come `CsvOptions` negli altri formati (§9.4).
 - **Font Normal** (decisione dell'utente, [Fase 11, 11.3c](https://github.com/zen-sol/cellstream/issues/827), [#39](https://github.com/zen-sol/cellstream/issues/39)): `WriteOptions::normal_font(nome, punti)`, con le regole di §5.4; un font che il formato non accetta in uno Style dà lo stesso errore in `create` e `create_path` (`InvalidValue`, `LimitExceeded`).
 - **`SheetOptions`** (**Decisione dell'utente** ([Fase 11, 11.3d](https://github.com/zen-sol/cellstream/issues/827), [#175](https://github.com/zen-sol/cellstream/issues/175))): il secondo argomento di `start_sheet`, con le larghezze delle colonne (`column_widths`) e quella di default (`default_column_width`); ci si aggiungeranno le altre opzioni dello Sheet senza rompere chi chiama. Le sole larghezze (`&[(u16, f64)]`, un array o un `Vec` per riferimento) si convertono in `SheetOptions`.
+
+**Conversion** (decisioni dell'utente, [Fase 11, 11.7b](https://github.com/zen-sol/cellstream/issues/827), [#473](https://github.com/zen-sol/cellstream/issues/473)):
+
+- **`convert_path`** copia ogni foglio di lavoro con Value, Formule, Style, larghezze delle colonne (anche quella di default, §5.4) e celle unite, più il font Normal e le Document Properties. Il formato di `to` è quello di `create_path`: l'estensione, o `WriteOptions::format`. Sorgente e destinazione uguali danno `Usage`, comunque sia scritto il percorso. Come con `create_path`, `to` non contiene mai un file parziale, e se la Conversion fallisce resta com'era.
+- **Due passate per Sheet**: le celle unite si leggono dopo l'ultima riga e si scrivono prima della prima, quindi ogni Sheet si legge due volte, a memoria costante; da o verso un csv una volta sola.
+- **Perdite**: di default la Conversion va avanti, tiene i Value e dà un `ConversionReport`, con le perdite contate per motivo e le prime 10 di ognuno, con lo Sheet, la Cell e la causa. Con `strict` la prima perdita è l'errore. Ciò che nessun Reader dà (immagini, grafici, commenti, nomi definiti) si perde senza comparire nel resoconto.
+- **Formule**: una che la destinazione rifiuta, o che non si legge, lascia il suo Value, ed è una perdita. `values_only` scrive i Cached Result al posto delle Formule, che allora non sono perdite.
+- **Value**: uno che la destinazione non tiene (un carattere di controllo, una data prima del 1900, un testo troppo lungo, una Cell oltre la griglia) e un nome di Sheet che non accetta sono un errore: mai un dato cambiato o tagliato di nascosto.
+- **Style**: di uno che la destinazione rifiuta la Cell perde il Number Format e tiene il resto, o tutto se non basta; è una perdita, contata una volta per Style alla prima Cell che lo usa. Con `StyleFidelity::Strict` è un errore. Uno Style approssimato non è nel resoconto; `strict` accende anche `StyleFidelity::Strict`, e allora un'approssimazione è un errore.
+- **Celle unite**: un intervallo che la destinazione rifiuta si salta, i Value restano, ed è una perdita.
+- **Larghezze**: quelle oltre la griglia della destinazione si ignorano e non sono perdite.
+- **Font Normal**: resta quello della sorgente (§5.4), a meno che `WriteOptions::normal_font` ne scelga un altro.
+- **Document Properties**: quelle date in `WriteOptions::properties` sostituiscono una per una quelle della sorgente, quelle in `custom` per nome senza badare alle maiuscole, le altre restano; una stringa vuota conta come data. Se quelle della sorgente non si leggono o la destinazione le rifiuta si scrivono solo quelle date, ed è una perdita; se la destinazione rifiuta quelle date è un errore.
+- **Sheet**: quelli che non sono `Worksheet` si saltano e sono perdite; un Workbook senza fogli di lavoro dà `Usage`.
+- **Verso csv** (§9.4) si scrive un solo Sheet: quello di `csv_sheet`, per indice o nome (`Usage` se non c'è o non è un foglio di lavoro), altrimenti il primo foglio di lavoro visibile, o il primo se sono tutti nascosti.
+- **Da csv**: un file con estensione `.csv` il cui contenuto non è xls, xlsx o ods si legge come csv, senza dichiararlo; `open_path` non cambia.

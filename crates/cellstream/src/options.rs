@@ -114,7 +114,7 @@ pub struct WriteOptions {
     compression: Option<u8>,
     /// The Normal font: only the name and the size, each `None` for the one
     /// of the File Format.
-    normal_font: Font,
+    pub(crate) normal_font: Font,
 }
 
 impl WriteOptions {

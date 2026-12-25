@@ -111,6 +111,20 @@ fn main() -> cellstream::Result<()> {
 }
 ```
 
+Convert a file to another format, and see what the new one cannot hold:
+
+```rust
+use cellstream::{ConvertOptions, convert_path};
+
+fn main() -> cellstream::Result<()> {
+    let report = convert_path("report.xls", "report.xlsx", ConvertOptions::default())?;
+    for losses in report.losses() {
+        println!("{:?}: {}, first {:?}", losses.reason(), losses.count(), losses.first());
+    }
+    Ok(())
+}
+```
+
 Rows and columns start at 0. The API is on [docs.rs](https://docs.rs/cellstream).
 
 ## Contributing

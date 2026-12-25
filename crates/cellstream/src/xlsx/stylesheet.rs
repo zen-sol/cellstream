@@ -14,14 +14,13 @@ use super::corrupt;
 use super::package::MAIN_NS;
 use super::xstring::decode_xstring;
 use crate::color::{apply_tint, indexed_color};
-use crate::columns::DigitWidth;
 use crate::memory::{Charge, MemoryBudget};
 use crate::number_format::{built_in_date_kind, built_in_format, date_kind};
 use crate::serial::DateKind;
 use crate::style::{MAX_INDENT, difference, rotation_field, with_neutrals};
 use crate::xml_reader::{Element, XmlEvent, XmlReader};
 use crate::zip_source::ZipSource;
-use crate::{Border, BorderStyle, Color, Diagonal, HAlign, Result, Style, Underline, VAlign};
+use crate::{Border, BorderStyle, Color, Diagonal, Font, HAlign, Result, Style, Underline, VAlign};
 
 /// The namespace of `DrawingML`, where the Theme keeps its colours,
 /// Transitional.
@@ -51,10 +50,10 @@ pub(super) struct Stylesheet {
     pub(super) styles: Vec<Style>,
     /// What the Number Format of each Style makes of a serial (spec §5.1).
     pub(super) date_kinds: Vec<Option<DateKind>>,
-    /// The digits of the Normal font: for the widths Excel takes the first
-    /// font, whatever the cell style Normal says (spec §5.4;
+    /// The name and the size of the Normal font: for the widths Excel takes
+    /// the first font, whatever the cell style Normal says (spec §5.4;
     /// `normal-font-style.xlsx`).
-    pub(super) digit: DigitWidth,
+    pub(super) normal_font: Font,
 }
 
 impl Stylesheet {
@@ -64,7 +63,7 @@ impl Stylesheet {
         Self {
             styles: vec![Style::default()],
             date_kinds: vec![None],
-            digit: DigitWidth::default(),
+            normal_font: Font::default(),
         }
     }
 }
@@ -314,10 +313,16 @@ pub(super) fn read_stylesheet<R: Read + Seek>(
     let read = parse_stylesheet(&mut xml, part, budget, &mut lists);
     xml.release(budget);
     let built = read.and_then(|()| {
-        let mut stylesheet = build(&lists, theme, part, budget)?;
-        if let Some(font) = lists.fonts.first() {
-            stylesheet.digit = DigitWidth::of(font.name.as_deref(), font.size);
-        }
+        // The name of the Normal font stays with the Reader, as the Styles.
+        let name = lists.fonts.first().and_then(|font| font.name.as_ref());
+        let mut charge = Charge::default();
+        charge
+            .add(budget, name.map_or(0, String::len))
+            .map_err(|error| error.at_part(part))?;
+        let mut stylesheet =
+            build(&lists, theme, part, budget).inspect_err(|_| charge.clear(budget))?;
+        stylesheet.normal_font.name = name.cloned();
+        stylesheet.normal_font.size = lists.fonts.first().and_then(|font| font.size);
         Ok(stylesheet)
     });
     for charge in [
@@ -626,7 +631,7 @@ fn build(
     let mut stylesheet = Stylesheet {
         styles: Vec::new(),
         date_kinds: Vec::new(),
-        digit: DigitWidth::default(),
+        normal_font: Font::default(),
     };
     for xf in &lists.xfs {
         let [strings, styles, kinds] = &mut charges;

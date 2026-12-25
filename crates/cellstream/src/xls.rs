@@ -44,9 +44,8 @@ use self::links::Links;
 pub use self::reader::Reader;
 pub(crate) use self::record::kind;
 use self::record::{Record, xl_unicode_string};
-use self::sheet::{
-    CellRecord, GRID, MAX_COLUMN, MAX_ROW, Sheet, SheetSummary, push_blank, push_number,
-};
+pub(crate) use self::sheet::GRID;
+use self::sheet::{CellRecord, MAX_COLUMN, MAX_ROW, Sheet, SheetSummary, push_blank, push_number};
 use self::sst::SharedStrings;
 use self::styles::{CellXf, Styles, XfLookup};
 use self::stylesheet::DEFAULT_XF;

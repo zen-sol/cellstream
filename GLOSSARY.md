@@ -120,6 +120,18 @@ _Avoid_: export, dump
 Apertura di un Workbook esistente, modifica di Cell arbitrarie e salvataggio. Si distingue sia dalla Streaming Read sia dalla Streaming Write.
 _Avoid_: update, modify
 
+**Conversion**:
+Copia di un Workbook da un file a un altro, di qualunque File Format, in una sola chiamata: una Streaming Read e una Streaming Write insieme.
+_Avoid_: export, transcodifica, save as
+
+**Loss**:
+Ciò che cellstream legge dalla sorgente di una Conversion e la destinazione non tiene: una Formula, uno Style, un intervallo di Cell unite, le Document Properties o uno Sheet. Un Value non è mai una Loss: se la destinazione non lo tiene, la Conversion fallisce.
+_Avoid_: warning, avviso, degradazione
+
+**Conversion Report**:
+L'elenco delle Loss di una Conversion: per ogni motivo quante sono e le prime, con lo Sheet, la Cell e la causa.
+_Avoid_: log, summary
+
 ## Prodotto
 
 **Core**:

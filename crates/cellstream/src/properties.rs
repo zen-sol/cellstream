@@ -265,6 +265,27 @@ impl<'a> From<&'a mut Option<Timestamp>> for FieldSlot<'a> {
 }
 
 impl DocumentProperties {
+    /// These properties, with those of `other` where they have none; the
+    /// custom ones by name, regardless of case.
+    pub(crate) fn or(mut self, mut other: Self) -> Self {
+        for &field in Field::ALL {
+            match (field.slot(&mut self), field.slot(&mut other)) {
+                (FieldSlot::Text(slot), FieldSlot::Text(other)) => {
+                    *slot = slot.take().or_else(|| other.take());
+                }
+                (FieldSlot::Date(slot), FieldSlot::Date(other)) => *slot = slot.or(*other),
+                (FieldSlot::Text(_), FieldSlot::Date(_))
+                | (FieldSlot::Date(_), FieldSlot::Text(_)) => {}
+            }
+        }
+        let given = self.custom.iter().map(|(name, _)| sheet_name_key(name));
+        let given: HashSet<String> = given.collect();
+        let others = other.custom.into_iter();
+        self.custom
+            .extend(others.filter(|(name, _)| !given.contains(&sheet_name_key(name))));
+        self
+    }
+
     /// Checks the limits shared by every File Format, when the Writer is
     /// created.
     ///

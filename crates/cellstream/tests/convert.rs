@@ -1,0 +1,703 @@
+//! Conversion of a Workbook from a File Format to another (spec §6, #473)
+//! through the public API: `convert_path` on files, read back with
+//! `open_path`.
+
+#![expect(
+    clippy::unwrap_used,
+    reason = "the helpers of a test crate: a failure is a failing test"
+)]
+
+use std::io::Write as _;
+use std::path::{Path, PathBuf};
+
+use cellstream::{
+    ArrayKind, BorderStyle, Borders, CellInput, CellRange, ConversionReport, ConvertOptions,
+    CsvOptions, DocumentProperties, Error, ErrorKind, Format, FormulaErrorReason, LossReason,
+    PropertyValue, ReadOptions, SheetOptions, Style, StyleFidelity, Timestamp, Value, WriteOptions,
+    convert_path, create_path, open_path,
+};
+use tempfile::TempDir;
+
+#[expect(dead_code, reason = "only `fixture` is used here")]
+#[path = "common/files.rs"]
+mod files;
+#[path = "common/package.rs"]
+mod package;
+
+const WORKBOOKS: [Format; 3] = [Format::Xls, Format::Xlsx, Format::Ods];
+
+fn extension(format: Format) -> &'static str {
+    match format {
+        Format::Xls => "xls",
+        Format::Xlsx => "xlsx",
+        Format::Ods => "ods",
+        _ => "csv",
+    }
+}
+
+fn range(text: &str) -> CellRange {
+    text.parse().unwrap()
+}
+
+fn styled(change: impl FnOnce(&mut Style)) -> Style {
+    let mut style = Style::default();
+    change(&mut style);
+    style
+}
+
+/// A Workbook at `dir/name` of one Sheet `Data`, with `cells` in row 1.
+fn row_file(dir: &TempDir, name: &str, cells: Vec<CellInput<'_>>) -> PathBuf {
+    let path = dir.path().join(name);
+    let mut writer = create_path(&path, WriteOptions::default()).unwrap();
+    writer.start_sheet("Data", &[]).unwrap();
+    writer.add_row(0, (0..).zip(cells), None).unwrap();
+    writer.finish().unwrap();
+    path
+}
+
+/// The Cells of row 1 of the first Sheet: the Value as Debug and the Formula.
+fn row_of(path: &Path) -> Vec<(u16, String, Option<String>)> {
+    let mut reader = open_path(path, ReadOptions::default()).unwrap();
+    reader.select_sheet(0).unwrap();
+    let row = reader.next_row().unwrap().unwrap();
+    row.cells()
+        .map(|(column, cell)| {
+            let formula = cell.formula().map(std::borrow::Cow::into_owned);
+            (column, format!("{:?}", cell.value()), formula)
+        })
+        .collect()
+}
+
+fn text(path: &Path) -> String {
+    std::fs::read_to_string(path).unwrap()
+}
+
+/// The reasons of `report` with their counts.
+fn counts(report: &ConversionReport) -> Vec<(LossReason, u64)> {
+    let losses = report.losses().iter();
+    losses.map(|loss| (loss.reason(), loss.count())).collect()
+}
+
+/// Where `error` is: its Sheet, row and column.
+fn place(error: &Error) -> (Option<&str>, Option<u32>, Option<u16>) {
+    let location = error.location();
+    (location.sheet(), location.row(), location.column())
+}
+
+fn convert(from: &Path, to: &Path) -> cellstream::Result<ConversionReport> {
+    convert_path(from, to, ConvertOptions::default())
+}
+
+/// The names of the files in `dir`, sorted.
+fn names(dir: &TempDir) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(dir.path())
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    names
+}
+
+// #827 11.7b: every pair of File Formats keeps Values, Formulas, Styles,
+// widths, merged ranges and Document Properties; the report is empty.
+#[test]
+fn a_workbook_keeps_its_content_in_every_pair_of_formats() {
+    let bold = styled(|style| style.font.bold = Some(true));
+    let percent = styled(|style| style.number_format = Some("0.00%".into()));
+    for from in WORKBOOKS {
+        for to in WORKBOOKS {
+            let dir = tempfile::tempdir().unwrap();
+            let source = dir.path().join(format!("from.{}", extension(from)));
+            let target = dir.path().join(format!("to.{}", extension(to)));
+            let mut properties = DocumentProperties::default();
+            properties.title = Some("Report".into());
+            let options = WriteOptions::default().properties(properties.clone());
+            let mut writer = create_path(&source, options).unwrap();
+            let bold_id = writer.add_style(bold.clone()).unwrap();
+            let percent_id = writer.add_style(percent.clone()).unwrap();
+            writer.start_sheet("One", &[(1, 20.0)]).unwrap();
+            writer.merge_cells(range("A1:B1")).unwrap();
+            let title = CellInput::new("Title").with_style(bold_id);
+            writer.add_row(0, [(0, title)], None).unwrap();
+            let cells = [
+                (0, CellInput::new(2.0)),
+                (1, CellInput::new(0.5).with_style(percent_id)),
+                (2, CellInput::new(1.0).with_formula("=A3*B3")),
+                (3, CellInput::new(true)),
+            ];
+            writer.add_row(2, cells, None).unwrap();
+            writer.start_sheet("Two", &[]).unwrap();
+            let sum = CellInput::new(2.0)
+                .with_formula("=SUM(One!A3:A4*1)")
+                .with_array_kind(ArrayKind::Classic)
+                .with_array_range(range("B2:B3"));
+            writer.add_row(1, [(1, sum)], None).unwrap();
+            writer.finish().unwrap();
+
+            let report = convert(&source, &target).unwrap();
+            assert!(report.is_empty(), "{from:?} {to:?} {report:?}");
+
+            let mut reader = open_path(&target, ReadOptions::default()).unwrap();
+            assert_eq!(reader.format(), to);
+            assert_eq!(reader.properties().unwrap(), properties);
+            let sheets = reader.sheets().unwrap().iter();
+            let sheets: Vec<_> = sheets.map(|sheet| sheet.name().to_owned()).collect();
+            assert_eq!(sheets, ["One", "Two"]);
+            reader.select_sheet(0).unwrap();
+            assert_eq!(reader.column_widths().unwrap().get_pixels(1), Some(145));
+            let row = reader.next_row().unwrap().unwrap();
+            let cell = row.get(0).unwrap();
+            assert_eq!((row.index(), cell.value()), (0, Value::String("Title")));
+            let style = cell.style();
+            assert_eq!(reader.style(style).unwrap().font.bold, Some(true));
+            let row = reader.next_row().unwrap().unwrap();
+            assert_eq!(row.index(), 2);
+            assert_eq!(row.get(0).unwrap().value(), Value::Number(2.0));
+            assert_eq!(row.get(2).unwrap().formula().unwrap(), "=A3*B3");
+            assert_eq!(row.get(2).unwrap().value(), Value::Number(1.0));
+            assert_eq!(row.get(3).unwrap().value(), Value::Bool(true));
+            let style = row.get(1).unwrap().style();
+            let style = reader.style(style).unwrap();
+            assert_eq!(style.number_format.as_deref(), Some("0.00%"));
+            assert!(reader.next_row().unwrap().is_none());
+            assert_eq!(reader.merged_ranges().unwrap(), [range("A1:B1")]);
+            reader.select_sheet(1).unwrap();
+            let row = reader.next_row().unwrap().unwrap();
+            let cell = row.get(1).unwrap();
+            assert_eq!(cell.formula().unwrap(), "=SUM(One!A3:A4*1)");
+            assert_eq!(cell.array_kind(), Some(ArrayKind::Classic));
+            assert_eq!(cell.array_range(), Some(range("B2:B3")));
+        }
+    }
+}
+
+// #827 11.7b: a Formula the target cannot hold leaves its Value, and the
+// report says where and why; the other Formulas of the row stay.
+#[test]
+fn a_refused_formula_leaves_its_value_and_is_reported() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = row_file(
+        &dir,
+        "from.xlsx",
+        vec![
+            CellInput::new(7.0).with_formula("=RANDBETWEEN(1,9)"),
+            CellInput::new(8.0).with_formula("=A1+1"),
+            CellInput::new("x").with_formula("=TEXTJOIN(\"\",TRUE,A1)"),
+            CellInput::new(9.0).with_formula("=FORMULATEXT(B1)"),
+        ],
+    );
+    let target = dir.path().join("to.xls");
+    let report = convert(&source, &target).unwrap();
+    assert_eq!(counts(&report), [(LossReason::Formula, 3)]);
+    let first = report.losses()[0].first();
+    let columns: Vec<_> = first.iter().map(place).collect();
+    let at = |column| (Some("Data"), Some(0), Some(column));
+    assert_eq!(columns, [at(0), at(2), at(3)]);
+    assert_eq!(
+        first[0].formula().unwrap().reason(),
+        FormulaErrorReason::UnavailableFunction
+    );
+    assert!(first[0].to_string().contains("RANDBETWEEN"), "{}", first[0]);
+    let number = |n: &str| format!("Number({n})");
+    assert_eq!(
+        row_of(&target),
+        [
+            (0, number("7.0"), None),
+            (1, number("8.0"), Some("=A1+1".to_owned())),
+            (2, "String(\"x\")".to_owned(), None),
+            (3, number("9.0"), None),
+        ]
+    );
+}
+
+// #827 11.7b: the same in ods, where the later Formulas of a row are checked
+// together after the first one refused.
+#[test]
+fn a_row_of_refused_formulas_keeps_the_good_ones_in_ods() {
+    let dir = tempfile::tempdir().unwrap();
+    let cells = (0..6).map(|column| {
+        let formula = if column % 2 == 0 { "=@A5:A9" } else { "=A5+1" };
+        CellInput::new(f64::from(column)).with_formula(formula)
+    });
+    let source = row_file(&dir, "from.xlsx", cells.collect());
+    let target = dir.path().join("to.ods");
+    let report = convert(&source, &target).unwrap();
+    assert_eq!(counts(&report), [(LossReason::Formula, 3)]);
+    let columns: Vec<_> = report.losses()[0].first().iter().map(place).collect();
+    let at = |column| (Some("Data"), Some(0), Some(column));
+    assert_eq!(columns, [at(0), at(2), at(4)]);
+    let formulas: Vec<_> = row_of(&target).into_iter().map(|cell| cell.2).collect();
+    let kept = Some("=A5+1".to_owned());
+    let expected = [None, kept.clone(), None, kept.clone(), None, kept];
+    assert_eq!(formulas, expected);
+}
+
+// #827 11.7b: with `strict` the first loss is the error, and an existing
+// file at the target stays as it was.
+#[test]
+fn strict_stops_at_the_first_loss() {
+    let dir = tempfile::tempdir().unwrap();
+    let refused = CellInput::new(7.0).with_formula("=RANDBETWEEN(1,9)");
+    let source = row_file(&dir, "from.xlsx", vec![CellInput::new(1.0), refused]);
+    let target = dir.path().join("to.xls");
+    std::fs::write(&target, "old").unwrap();
+    let strict = ConvertOptions::default().strict(true);
+    let error = convert_path(&source, &target, strict.clone()).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::InvalidValue);
+    assert_eq!(place(&error), (Some("Data"), Some(0), Some(1)));
+    assert_eq!(text(&target), "old");
+    assert_eq!(names(&dir), ["from.xlsx", "to.xls"]);
+    // Without a loss it converts.
+    let report = convert_path(&source, dir.path().join("to.ods"), strict).unwrap();
+    assert!(report.is_empty());
+}
+
+// #827 11.7b: the Cached Results in place of the Formulas are what the
+// caller asked, not a loss.
+#[test]
+fn values_only_writes_the_cached_results() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = row_file(
+        &dir,
+        "from.xlsx",
+        vec![
+            CellInput::new(7.0).with_formula("=RANDBETWEEN(1,9)"),
+            CellInput::new("a").with_formula("=\"a\""),
+        ],
+    );
+    let target = dir.path().join("to.xls");
+    let options = ConvertOptions::default().values_only(true).strict(true);
+    let report = convert_path(&source, &target, options).unwrap();
+    assert!(report.is_empty());
+    let expected = [
+        (0, "Number(7.0)".to_owned(), None),
+        (1, "String(\"a\")".to_owned(), None),
+    ];
+    assert_eq!(row_of(&target), expected);
+}
+
+// #827 11.7b: the report counts every loss and keeps the first 10 of each
+// reason, also in the smallest Memory Budget.
+#[test]
+fn the_report_keeps_the_first_cases_of_each_reason() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("from.xlsx");
+    let mut writer = create_path(&source, WriteOptions::default()).unwrap();
+    writer.start_sheet("Data", &[]).unwrap();
+    for row in 0..500 {
+        let cell = CellInput::new(1.0).with_formula("=RANDBETWEEN(1,9)");
+        writer.add_row(row, [(0, cell)], None).unwrap();
+    }
+    writer.finish().unwrap();
+    let budget = cellstream::MIN_MEMORY_BUDGET;
+    let options = ConvertOptions::default()
+        .read(ReadOptions::default().memory_budget(budget))
+        .write(WriteOptions::default().memory_budget(budget));
+    let report = convert_path(&source, dir.path().join("to.xls"), options).unwrap();
+    assert_eq!(counts(&report), [(LossReason::Formula, 500)]);
+    let rows: Vec<_> = report.losses()[0].first().iter().map(place).collect();
+    let expected = (0..10).map(|row| (Some("Data"), Some(row), Some(0)));
+    assert_eq!(rows, expected.collect::<Vec<_>>());
+}
+
+// #827 11.7b: a csv takes the first visible Sheet, or the one asked by name
+// or index; the Sheets left out are in the report only if the caller did not
+// choose.
+#[test]
+fn a_csv_takes_one_sheet() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = files::fixture("sheets.xlsx");
+    let target = dir.path().join("to.csv");
+    let report = convert(&source, &target).unwrap();
+    assert_eq!(counts(&report), [(LossReason::Sheet, 6)]);
+    let first = report.losses()[0].first();
+    assert_eq!(first[0].location().sheet(), Some("Foglio con spazi"));
+    let by_default = text(&target);
+    let mut reader = open_path(&source, ReadOptions::default()).unwrap();
+    for (options, expected) in [
+        (ConvertOptions::default().csv_sheet(0), "first"),
+        (ConvertOptions::default().csv_sheet("HIDDEN"), "hidden"),
+    ] {
+        let report = convert_path(&source, &target, options.strict(true)).unwrap();
+        assert!(report.is_empty(), "{expected}");
+        reader.select_sheet(expected).unwrap();
+        let row = reader.next_row().unwrap().unwrap();
+        let (_, cell) = row.cells().next().unwrap();
+        let Value::String(content) = cell.value() else {
+            panic!("{expected}: {:?}", cell.value());
+        };
+        assert!(text(&target).contains(content), "{expected}");
+        assert_eq!(text(&target) == by_default, expected == "first");
+    }
+    let missing = ConvertOptions::default().csv_sheet("nothing");
+    let error = convert_path(&source, &target, missing).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::Usage);
+}
+
+// #827 11.7b: the Sheets that are not worksheets are skipped and reported;
+// a csv never takes one.
+#[test]
+fn only_worksheets_are_converted() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = files::fixture("sheet-kinds.xls");
+    let target = dir.path().join("to.xlsx");
+    let report = convert(&source, &target).unwrap();
+    assert_eq!(counts(&report), [(LossReason::Sheet, 3)]);
+    let mut reader = open_path(&target, ReadOptions::default()).unwrap();
+    let sheets = reader.sheets().unwrap().iter();
+    let sheets: Vec<_> = sheets.map(|sheet| sheet.name().to_owned()).collect();
+    assert_eq!(sheets, ["work1", "work2"]);
+    let chart = ConvertOptions::default().csv_sheet("chart");
+    let error = convert_path(&source, dir.path().join("to.csv"), chart).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::Usage);
+}
+
+// #827 11.7b: in a csv the Formulas, the Styles, the widths and the merged
+// ranges are never there, so they are not losses.
+#[test]
+fn what_no_csv_holds_is_not_a_loss() {
+    let dir = tempfile::tempdir().unwrap();
+    let formula = CellInput::new(3.0).with_formula("=1+2");
+    let source = row_file(&dir, "from.ods", vec![CellInput::new("a;b"), formula]);
+    let target = dir.path().join("to.csv");
+    let csv = CsvOptions::default().delimiter(';');
+    let options = ConvertOptions::default()
+        .write(WriteOptions::default().csv(csv))
+        .strict(true);
+    let report = convert_path(&source, &target, options).unwrap();
+    assert!(report.is_empty());
+    assert_eq!(text(&target), "\"a;b\";3\r\n");
+}
+
+// #827 11.7b: the extension names a csv whose content names no File Format;
+// the content still wins, and the csv options apply.
+#[test]
+fn a_csv_is_read_by_its_extension() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("from.CSV");
+    std::fs::write(&source, "name;1,5\r\n").unwrap();
+    let target = dir.path().join("to.xlsx");
+    let csv = CsvOptions::default()
+        .delimiter(';')
+        .decimal_separator(',')
+        .infer_types(true);
+    let options = ConvertOptions::default().read(ReadOptions::default().csv(csv));
+    convert_path(&source, &target, options).unwrap();
+    let expected = [
+        (0, "String(\"name\")".to_owned(), None),
+        (1, "Number(1.5)".to_owned(), None),
+    ];
+    assert_eq!(row_of(&target), expected);
+
+    let misnamed = dir.path().join("misnamed.csv");
+    std::fs::copy(&target, &misnamed).unwrap();
+    let again = dir.path().join("again.ods");
+    convert(&misnamed, &again).unwrap();
+    assert_eq!(row_of(&again), expected);
+
+    let unknown = dir.path().join("from.txt");
+    std::fs::write(&unknown, "a,b").unwrap();
+    let error = convert(&unknown, &target).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::UnsupportedFormat);
+}
+
+// #827 11.7b: the same file as source and target is a misuse, however its
+// path is written.
+#[test]
+fn the_source_cannot_be_the_target() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = row_file(&dir, "from.xlsx", vec![CellInput::new(1.0)]);
+    let before = std::fs::read(&source).unwrap();
+    std::fs::create_dir(dir.path().join("sub")).unwrap();
+    for target in [source.clone(), dir.path().join("sub/../from.xlsx")] {
+        let error = convert(&source, &target).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Usage);
+    }
+    assert_eq!(std::fs::read(&source).unwrap(), before);
+}
+
+/// An empty Workbook at `dir/name` with `properties`.
+fn properties_file(dir: &TempDir, name: &str, properties: DocumentProperties) -> PathBuf {
+    let path = dir.path().join(name);
+    let options = WriteOptions::default().properties(properties);
+    let mut writer = create_path(&path, options).unwrap();
+    writer.start_sheet("Data", &[]).unwrap();
+    writer.finish().unwrap();
+    path
+}
+
+fn properties_of(path: &Path) -> DocumentProperties {
+    let mut reader = open_path(path, ReadOptions::default()).unwrap();
+    reader.properties().unwrap()
+}
+
+// #827 11.7b, answer 1B: each Document Property given for writing replaces
+// the one of the source, an empty text too; the others stay.
+#[test]
+fn a_given_document_property_replaces_that_of_the_source() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut properties = DocumentProperties::default();
+    properties.title = Some("Old".into());
+    properties.subject = Some("Costs".into());
+    properties.author = Some("Ada".into());
+    properties.created = Some(Timestamp::from_unix_seconds(1_000));
+    properties.modified = Some(Timestamp::from_unix_seconds(2_000));
+    properties.company = Some("Rossi".into());
+    let custom = |name: &str, value| (name.to_owned(), PropertyValue::Number(value));
+    properties.custom = vec![custom("Client", 1.0), custom("Order", 2.0)];
+    let source = properties_file(&dir, "from.xlsx", properties);
+    let mut given = DocumentProperties::default();
+    given.custom = vec![custom("CLIENT", 3.0)];
+    given.title = Some("New".into());
+    given.author = Some(String::new());
+    given.keywords = Some("a, b".into());
+    given.modified = Some(Timestamp::from_unix_seconds(3_000));
+    for name in ["to.xls", "to.xlsx", "to.ods"] {
+        let target = dir.path().join(name);
+        let write = WriteOptions::default().properties(given.clone());
+        let options = ConvertOptions::default().write(write).strict(true);
+        assert!(convert_path(&source, &target, options).unwrap().is_empty());
+        let mut expected = DocumentProperties::default();
+        expected.title = Some("New".into());
+        expected.subject = Some("Costs".into());
+        expected.author = Some(String::new());
+        expected.keywords = Some("a, b".into());
+        expected.created = Some(Timestamp::from_unix_seconds(1_000));
+        expected.modified = Some(Timestamp::from_unix_seconds(3_000));
+        expected.company = Some("Rossi".into());
+        expected.custom = vec![custom("CLIENT", 3.0), custom("Order", 2.0)];
+        assert_eq!(properties_of(&target), expected, "{name}");
+    }
+}
+
+// #827 11.7b: the Document Properties of the source that the target refuses
+// are a loss, and only the given ones are written; given ones that it refuses
+// are an error.
+#[test]
+fn refused_document_properties_are_a_loss() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut properties = DocumentProperties::default();
+    properties.title = Some("bell \u{7}".into());
+    let source = properties_file(&dir, "from.xls", properties.clone());
+    let target = dir.path().join("to.xlsx");
+    let with = |given: &DocumentProperties| {
+        let write = WriteOptions::default().properties(given.clone());
+        ConvertOptions::default().write(write)
+    };
+    let mut given = DocumentProperties::default();
+    for author in [None, Some("me".to_owned())] {
+        given.author = author;
+        let report = convert_path(&source, &target, with(&given)).unwrap();
+        assert_eq!(counts(&report), [(LossReason::DocumentProperties, 1)]);
+        assert_eq!(properties_of(&target), given);
+        let error = convert_path(&source, &target, with(&given).strict(true)).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::InvalidValue);
+    }
+    // The refused one is replaced: nothing is lost.
+    given.title = Some("Bell".into());
+    let report = convert_path(&source, &target, with(&given).strict(true)).unwrap();
+    assert!(report.is_empty());
+    assert_eq!(properties_of(&target), given);
+
+    let error = convert_path(&source, &target, with(&properties)).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::InvalidValue);
+}
+
+/// A Workbook at `path` with the Normal font `font`, a column A 20 characters
+/// wide and the others 12.
+fn normal_font_file(path: &Path, (name, size): (&str, f64)) {
+    let options = WriteOptions::default().normal_font(name, size);
+    let mut writer = create_path(path, options).unwrap();
+    let sheet = SheetOptions::default()
+        .column_widths(&[(0, 20.0)])
+        .default_column_width(12.0);
+    writer.start_sheet("Data", sheet).unwrap();
+    writer.add_row(0, [(0, CellInput::new(1.0))], None).unwrap();
+    writer.finish().unwrap();
+}
+
+/// The width of column A of the first Sheet, and the default one, in pixels.
+fn widths_of(path: &Path) -> (Option<u16>, Option<u16>) {
+    let mut reader = open_path(path, ReadOptions::default()).unwrap();
+    reader.select_sheet(0).unwrap();
+    while reader.next_row().unwrap().is_some() {}
+    let widths = reader.column_widths().unwrap();
+    (widths.get_pixels(0), widths.default_width_pixels())
+}
+
+/// The part with the Normal font of the xlsx or ods at `path`.
+fn styles_part(path: &Path) -> String {
+    let parts = package::parts(&std::fs::read(path).unwrap());
+    let is_styles = |name: &str| name == "xl/styles.xml" || name == "styles.xml";
+    let part = parts.into_iter().find(|(name, _)| is_styles(name));
+    part.unwrap().1
+}
+
+// #827 11.7b, answer 5A of 11.3c: the target has the Normal font of the
+// source, unless the caller chooses one, and the widths keep their pixels:
+// with Verdana 10, whose digits are 8 px wide, 20 characters are 165 px and
+// 12 are 101.
+#[test]
+fn the_normal_font_and_the_default_width_are_kept() {
+    for from in WORKBOOKS {
+        for to in WORKBOOKS {
+            let dir = tempfile::tempdir().unwrap();
+            let source = dir.path().join(format!("from.{}", extension(from)));
+            let target = dir.path().join(format!("to.{}", extension(to)));
+            normal_font_file(&source, ("Verdana", 10.0));
+            assert!(convert(&source, &target).unwrap().is_empty());
+            assert_eq!(
+                widths_of(&target),
+                (Some(165), Some(101)),
+                "{from:?} {to:?}"
+            );
+
+            // The name and the size, also through `to` and back to xml.
+            normal_font_file(&source, ("Georgia", 13.0));
+            convert(&source, &target).unwrap();
+            let xlsx = dir.path().join("back.xlsx");
+            convert(&target, &xlsx).unwrap();
+            let styles = styles_part(&xlsx);
+            assert!(styles.contains("<sz val=\"13\"/>"), "{styles}");
+            assert!(styles.contains("<name val=\"Georgia\"/>"), "{styles}");
+            let ods = dir.path().join("back.ods");
+            convert(&target, &ods).unwrap();
+            let styles = styles_part(&ods);
+            assert!(styles.contains("fo:font-size=\"13pt\""), "{styles}");
+            assert!(styles.contains("Georgia"), "{styles}");
+
+            let write = WriteOptions::default().normal_font("Arial", 11.0);
+            let options = ConvertOptions::default().write(write);
+            convert_path(&source, &xlsx, options).unwrap();
+            let styles = styles_part(&xlsx);
+            assert!(styles.contains("<name val=\"Arial\"/>"), "{styles}");
+            assert!(!styles.contains("Georgia"), "{styles}");
+        }
+    }
+}
+
+/// The xlsx at `path` with `old` replaced by `new` in the part `name`.
+fn patch(path: &Path, name: &str, (old, new): (&str, &str)) {
+    let parts = package::parts(&std::fs::read(path).unwrap());
+    let mut zip = zip::ZipWriter::new(std::fs::File::create(path).unwrap());
+    for (part, text) in parts {
+        let options = zip::write::SimpleFileOptions::DEFAULT;
+        zip.start_file(part.as_str(), options).unwrap();
+        let patched = part == name;
+        assert!(!patched || text.contains(old), "{text}");
+        let text = if patched {
+            text.replace(old, new)
+        } else {
+            text
+        };
+        zip.write_all(text.as_bytes()).unwrap();
+    }
+    zip.finish().unwrap();
+}
+
+// #827 11.7b: a Style the target refuses loses its Number Format and keeps
+// the rest; with `StyleFidelity::Strict` it is an error.
+#[test]
+fn a_refused_style_keeps_what_it_can() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("from.xlsx");
+    let mut writer = create_path(&source, WriteOptions::default()).unwrap();
+    let style = writer
+        .add_style(styled(|style| {
+            style.font.bold = Some(true);
+            style.number_format = Some("0.000".into());
+        }))
+        .unwrap();
+    writer.start_sheet("Data", &[]).unwrap();
+    for row in 0..2 {
+        let cell = CellInput::new(1.0).with_style(style);
+        writer.add_row(row, [(2, cell)], None).unwrap();
+    }
+    writer.finish().unwrap();
+    patch(&source, "xl/styles.xml", ("0.000", "gg/mm/aaaa"));
+    let target = dir.path().join("to.ods");
+    let report = convert(&source, &target).unwrap();
+    // One Style of two Cells, at the first of them.
+    assert_eq!(counts(&report), [(LossReason::Style, 1)]);
+    let first = &report.losses()[0].first()[0];
+    assert_eq!(place(first), (Some("Data"), Some(0), Some(2)));
+    let mut reader = open_path(&target, ReadOptions::default()).unwrap();
+    reader.select_sheet(0).unwrap();
+    let style = reader.next_row().unwrap().unwrap().get(2).unwrap().style();
+    // The source reads a date there, which gets the default Number Format of
+    // a date.
+    let expected = styled(|style| {
+        style.font.bold = Some(true);
+        style.number_format = Some("m/d/yyyy".into());
+    });
+    assert_eq!(*reader.style(style).unwrap(), expected);
+
+    let write = WriteOptions::default().style_fidelity(StyleFidelity::Strict);
+    let options = ConvertOptions::default().write(write);
+    let error = convert_path(&source, &target, options).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::InvalidValue);
+}
+
+// #827 11.7b: `strict` asks for faithful Styles too: a hair border,
+// which ods does not tell from a thin one, is approximated without it.
+#[test]
+fn strict_refuses_an_approximated_style() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("from.xlsx");
+    let mut writer = create_path(&source, WriteOptions::default()).unwrap();
+    let style = writer
+        .add_style(styled(|style| {
+            style.borders = Borders::all(BorderStyle::Hair, None);
+        }))
+        .unwrap();
+    writer.start_sheet("Data", &[]).unwrap();
+    let cell = CellInput::new(1.0).with_style(style);
+    writer.add_row(0, [(0, cell)], None).unwrap();
+    writer.finish().unwrap();
+    let target = dir.path().join("to.ods");
+    assert!(convert(&source, &target).unwrap().is_empty());
+    let strict = ConvertOptions::default().strict(true);
+    let error = convert_path(&source, &target, strict).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::InvalidValue);
+    assert_eq!(place(&error), (Some("Data"), Some(0), Some(0)));
+}
+
+// #827 11.7b: a merged range past the grid of the target, with no Cell
+// there, is dropped and reported.
+#[test]
+fn a_refused_merged_range_is_reported() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("from.xlsx");
+    let mut writer = create_path(&source, WriteOptions::default()).unwrap();
+    writer.start_sheet("Data", &[]).unwrap();
+    writer.merge_cells(range("A1:B2")).unwrap();
+    writer.merge_cells(range("XFA3:XFB3")).unwrap();
+    writer.add_row(0, [(0, CellInput::new(1.0))], None).unwrap();
+    writer.finish().unwrap();
+    let target = dir.path().join("to.xls");
+    let report = convert(&source, &target).unwrap();
+    assert_eq!(counts(&report), [(LossReason::MergedRange, 1)]);
+    let first = &report.losses()[0].first()[0];
+    assert_eq!(place(first), (Some("Data"), Some(2), Some(16_380)));
+    let mut reader = open_path(&target, ReadOptions::default()).unwrap();
+    reader.select_sheet(0).unwrap();
+    while reader.next_row().unwrap().is_some() {}
+    assert_eq!(reader.merged_ranges().unwrap(), [range("A1:B2")]);
+}
+
+// #827 11.7b: a Cell past the grid of the target stops the conversion: data
+// is never cut.
+#[test]
+fn a_cell_past_the_grid_is_an_error() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("from.xlsx");
+    let mut writer = create_path(&source, WriteOptions::default()).unwrap();
+    writer.start_sheet("Data", &[]).unwrap();
+    writer
+        .add_row(0, [(256, CellInput::new(1.0))], None)
+        .unwrap();
+    writer.finish().unwrap();
+    let error = convert(&source, &dir.path().join("to.xls")).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::LimitExceeded);
+    assert_eq!(names(&dir), ["from.xlsx"]);
+}

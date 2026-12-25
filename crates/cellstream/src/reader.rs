@@ -11,8 +11,8 @@ use crate::memory::MemoryBudget;
 use crate::sheet_name::same_sheet_name;
 use crate::zip_source::ZipSource;
 use crate::{
-    CellRange, DocumentProperties, Error, ErrorKind, Format, ReadOptions, Result, Row, RowRef,
-    Style, StyleId, csv, ods, xls, xlsx,
+    CellRange, DocumentProperties, Error, ErrorKind, Font, Format, ReadOptions, Result, Row,
+    RowRef, Style, StyleId, csv, ods, xls, xlsx,
 };
 
 /// A Workbook open for Streaming Read, one Sheet at a time.
@@ -114,6 +114,17 @@ impl<R: Read + Seek> Reader<R> {
             Self::Xlsx(reader) => reader.select_sheet(sheet),
             Self::Xls(reader) => reader.select_sheet(sheet),
             Self::Ods(reader) => reader.select_sheet(sheet),
+        }
+    }
+
+    /// The name and the size of the Normal font of the file, where it gives
+    /// them, as [`WriteOptions`](crate::WriteOptions) holds them.
+    pub(crate) fn normal_font(&self) -> Font {
+        match self {
+            Self::Csv(_) => Font::default(),
+            Self::Xlsx(reader) => reader.normal_font.clone(),
+            Self::Xls(reader) => reader.normal_font.clone(),
+            Self::Ods(reader) => reader.normal_font().clone(),
         }
     }
 
