@@ -1,0 +1,4 @@
+{"library":"cellstream","version":"0.2.0","format":"ods","dataset":"M","operation":"write","rss_net":null,"median":1.743770156,"repetitions":[1.772694681,1.743770156,1.78268863,1.680285516,1.695017499],"temp":15210236}
+{"library":"cellstream","version":"0.2.0","format":"ods","dataset":"M","operation":"read","rss_net":null,"median":3.104830235,"repetitions":[3.103395512,3.105188738,3.103789348,3.118165936,3.104830235],"temp":0}
+{"library":"openspout","version":"v4.33.0","format":"ods","dataset":"M","operation":"write","rss_net":null,"median":10.978914091,"repetitions":[10.978914091,11.19833744,10.776253066,11.465895429,10.80203808],"temp":668451419}
+{"library":"openspout","version":"v4.33.0","format":"ods","dataset":"M","operation":"read","rss_net":null,"median":7.321401253,"repetitions":[7.202148034,7.321401253,7.345762928,7.255919161,7.422495112],"temp":0}

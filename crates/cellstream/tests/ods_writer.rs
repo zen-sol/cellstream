@@ -112,6 +112,66 @@ fn meta_xml_is_written_without_properties_too() {
     );
 }
 
+// Spec §9.3 (#850): PhpSpreadsheet skips a Cell without a `<text:p>`, so a
+// Value that is not a String has an empty one, and reads back the same.
+#[test]
+fn values_that_are_not_strings_have_an_empty_paragraph() {
+    let day = Date::new(2024, 2, 29).unwrap();
+    let values = || {
+        (0..).zip([
+            Value::Number(1.5),
+            Value::Bool(true),
+            Value::Date(day),
+            Value::DateTime(DateTime::new(day, 13, 45, 0, 0).unwrap()),
+            Value::Duration(Duration::from_micros(90_000_000)),
+        ])
+    };
+    let mut writer = writer();
+    writer.start_sheet("Data", &[]).unwrap();
+    writer.add_row(0, cells(values()), None).unwrap();
+    let file = writer.finish().unwrap();
+    let tables = tables(&file);
+    for attribute in [
+        r#"office:value="1.5""#,
+        r#"office:boolean-value="true""#,
+        r#"office:date-value="2024-02-29""#,
+        r#"office:date-value="2024-02-29T13:45:00""#,
+        r#"office:time-value="PT00H01M30S""#,
+    ] {
+        let cell = format!("{attribute}><text:p/></table:table-cell>");
+        assert!(tables.contains(&cell), "{cell} in {tables}");
+    }
+    assert_eq!(read_rows(file), [row(0, values())]);
+}
+
+// Spec §9.3 (#850): with an empty paragraph LibreOffice drops a Cached Result
+// that is zero and calculates the Formula again.
+#[test]
+fn a_zero_cached_result_has_its_text() {
+    let values = [
+        (Value::Number(0.0), r#"office:value="0"><text:p>0</text:p>"#),
+        (
+            Value::Bool(false),
+            r#"office:boolean-value="false"><text:p>false</text:p>"#,
+        ),
+        (
+            Value::Duration(Duration::from_micros(0)),
+            r#"office:time-value="PT00H00M00S"><text:p>PT00H00M00S</text:p>"#,
+        ),
+        (Value::Number(2.0), r#"office:value="2"><text:p/>"#),
+    ];
+    let mut writer = writer();
+    writer.start_sheet("Data", &[]).unwrap();
+    let row = (0..)
+        .zip(&values)
+        .map(|(column, (value, _))| (column, CellInput::new(value.clone()).with_formula("=A9")));
+    writer.add_row(0, row, None).unwrap();
+    let tables = tables(&writer.finish().unwrap());
+    for (_, xml) in values {
+        assert!(tables.contains(xml), "{xml} in {tables}");
+    }
+}
+
 #[test]
 fn the_mimetype_is_at_the_fixed_positions_of_odf() {
     // ODF 1.4 Part 2 §3.3: first, not compressed, without an extra field.
@@ -688,7 +748,7 @@ fn skipped_rows_and_cells_are_repetitions() {
         .unwrap();
     let error = writer.add_row(3, one(), None).unwrap_err();
     assert_eq!(error.kind(), ErrorKind::Usage, "the empty row 3 counts");
-    let number = r#"<table:table-cell office:value-type="float" office:value="1"/>"#;
+    let number = r#"<table:table-cell office:value-type="float" office:value="1"><text:p/></table:table-cell>"#;
     assert_eq!(
         tables(&writer.finish().unwrap()),
         [
@@ -701,9 +761,9 @@ fn skipped_rows_and_cells_are_repetitions() {
             number,
             "</table:table-row>",
             r#"<table:table-row table:number-rows-repeated="3"><table:table-cell/></table:table-row>"#,
-            r#"<table:table-row><table:table-cell table:style-name="ce0-boolean" office:value-type="boolean" office:boolean-value="false"/>"#,
+            r#"<table:table-row><table:table-cell table:style-name="ce0-boolean" office:value-type="boolean" office:boolean-value="false"><text:p/></table:table-cell>"#,
             r#"<table:table-cell table:number-columns-repeated="3"/>"#,
-            r#"<table:table-cell office:value-type="float" office:value="2"/>"#,
+            r#"<table:table-cell office:value-type="float" office:value="2"><text:p/></table:table-cell>"#,
             "</table:table-row></table:table>",
         ]
         .concat()
@@ -1525,7 +1585,7 @@ fn merged_ranges_are_inline_as_excel_writes_them() {
             r#"<table:table-cell table:number-columns-spanned="3" table:number-rows-spanned="3" office:value-type="string"><text:p>C3:E5</text:p></table:table-cell>"#,
             r#"<table:covered-table-cell table:number-columns-repeated="2"/></table:table-row>"#,
             "<table:table-row><table:covered-table-cell/><table:table-cell/><table:covered-table-cell/>",
-            r#"<table:covered-table-cell office:value-type="float" office:value="4"/>"#,
+            r#"<table:covered-table-cell office:value-type="float" office:value="4"><text:p/></table:covered-table-cell>"#,
             "<table:covered-table-cell/></table:table-row>",
             "<table:table-row><table:covered-table-cell/><table:table-cell/>",
             r#"<table:covered-table-cell table:number-columns-repeated="3"/></table:table-row>"#,
@@ -1605,7 +1665,7 @@ fn rows_not_written_hold_their_covered_cells() {
             r#"<table:table-row><table:table-cell table:number-columns-spanned="26" table:number-rows-spanned="1991" office:value-type="string"><text:p>A10:Z2000</text:p></table:table-cell>"#,
             r#"<table:covered-table-cell table:number-columns-repeated="25"/></table:table-row>"#,
             r#"<table:table-row table:number-rows-repeated="1490"><table:covered-table-cell table:number-columns-repeated="26"/></table:table-row>"#,
-            r#"<table:table-row><table:covered-table-cell/><table:covered-table-cell office:value-type="float" office:value="7"/>"#,
+            r#"<table:table-row><table:covered-table-cell/><table:covered-table-cell office:value-type="float" office:value="7"><text:p/></table:covered-table-cell>"#,
             r#"<table:covered-table-cell table:number-columns-repeated="24"/></table:table-row>"#,
             r#"<table:table-row table:number-rows-repeated="499"><table:covered-table-cell table:number-columns-repeated="26"/></table:table-row>"#,
             "</table:table>",

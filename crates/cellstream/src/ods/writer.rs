@@ -1253,32 +1253,27 @@ fn push_cell(
         push_attribute(xml, &formula.text);
         xml.push('"');
     }
+    let mut push_value = |kind: &str, attribute: &str, text: &str| {
+        let _ = write!(
+            xml,
+            " office:value-type=\"{kind}\" office:{attribute}=\"{text}\">"
+        );
+        // Spec §9.3 (#850): PhpSpreadsheet skips a Cell without a paragraph;
+        // with an empty one LibreOffice drops a zero Cached Result and
+        // calculates the Formula again.
+        if cell.formula.is_some() && matches!(text, "0" | "false" | "PT00H00M00S") {
+            let _ = write!(xml, "<text:p>{text}</text:p></{element}>");
+        } else {
+            let _ = write!(xml, "<text:p/></{element}>");
+        }
+    };
     match &cell.value {
         Prepared::Empty => xml.push_str("/>"),
-        Prepared::Number(text) => {
-            let _ = write!(
-                xml,
-                " office:value-type=\"float\" office:value=\"{text}\"/>"
-            );
-        }
-        Prepared::Bool(b) => {
-            let _ = write!(
-                xml,
-                " office:value-type=\"boolean\" office:boolean-value=\"{b}\"/>"
-            );
-        }
-        Prepared::Date(text) => {
-            let _ = write!(
-                xml,
-                " office:value-type=\"date\" office:date-value=\"{text}\"/>"
-            );
-        }
-        Prepared::Duration(text) => {
-            let _ = write!(
-                xml,
-                " office:value-type=\"time\" office:time-value=\"{text}\"/>"
-            );
-        }
+        Prepared::Number(text) => push_value("float", "value", text),
+        Prepared::Bool(true) => push_value("boolean", "boolean-value", "true"),
+        Prepared::Bool(false) => push_value("boolean", "boolean-value", "false"),
+        Prepared::Date(text) => push_value("date", "date-value", text),
+        Prepared::Duration(text) => push_value("time", "time-value", text),
         Prepared::String(paragraphs) => {
             let _ = write!(
                 xml,
