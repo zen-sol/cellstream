@@ -78,6 +78,7 @@ impl Writer {
     /// the streams of PHP (§7.2).
     #[php(optional = format)]
     #[php(defaults(styleFidelity = StyleFidelity::Approximate, compression = 5))]
+    #[php(sensitive(password))]
     #[expect(clippy::too_many_arguments, reason = "the create() of §7")]
     fn create(
         path: Coerced<Bytes>,
@@ -90,9 +91,10 @@ impl Writer {
         compression: Coerced<i64>,
         normalFont: Coerced<Option<Bytes>>,
         normalFontSize: Coerced<Option<f64>>,
+        password: Coerced<Option<Bytes>>,
     ) -> PhpResult<Self> {
         let Coerced(Bytes(path)) = path;
-        let options = write_options(
+        let mut options = write_options(
             ini::memory_budget(memoryBudget.0)?,
             &ini::temp_dir(tempDir.0)?,
             styleFidelity,
@@ -100,21 +102,35 @@ impl Writer {
             csv,
             compression.0,
         )?;
+        if let Some(Bytes(password)) = password.0 {
+            options = options.password(utf8(&password, "$password")?);
+        }
         let format = |path: &Path| match format {
             Some(format) => Ok(format.into()),
             None => format_of(path, "$path", "$format"),
         };
-        let (font, size) = (normalFont.0, normalFontSize.0);
+        // The options that depend on the File Format.
+        let for_format = |options: WriteOptions, format| {
+            // An invalid option or two in conflict are a `\ValueError` (§7.2),
+            // a password that is too long a `LimitExceeded`.
+            options
+                .check_password(format)
+                .map_err(|error| match error.kind() {
+                    ErrorKind::Usage => value_error(error.to_string()),
+                    _ => exception::throw(&error),
+                })?;
+            with_normal_font(options, format, normalFont.0, normalFontSize.0)
+        };
         let sink = match stream::target(path, "$path")? {
             Target::Path(path) => {
                 let path = stream::allowed_path(path).or_throw()?;
                 let format = format(&path)?;
-                let options = with_normal_font(options, format, font, size)?.format(format);
+                let options = for_format(options, format)?.format(format);
                 Sink::File(cellstream::create_path(&path, options).or_throw()?)
             }
             Target::Url(url) => {
                 let format = format(Path::new(&*url.to_string_lossy()))?;
-                let options = with_normal_font(options, format, font, size)?;
+                let options = for_format(options, format)?;
                 let stream = Stream::open(&url, c"wb").or_throw()?;
                 Sink::Stream(cellstream::Writer::create(stream, format, options).or_throw()?)
             }

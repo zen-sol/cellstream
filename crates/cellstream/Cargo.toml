@@ -14,11 +14,27 @@ exclude = ["tests/", "examples/"]
 autotests = false
 
 [dependencies]
+# The cryptography of the files with a password comes from RustCrypto, never
+# written here (spec §4.6, §9.5): the algorithms that the File Formats name.
+aes = "0.9"
+aes-gcm = { version = "0.11", default-features = false, features = ["aes"] }
+argon2 = { version = "0.6", default-features = false }
+blowfish = "0.10"
+cbc = { version = "0.2", default-features = false }
+cfb-mode = "0.9"
 crc32fast = "1"
 encoding_rs = "0.8"
 # zlib-rs writes xlsx and ods about 46% faster than miniz_oxide (§4.6, #135).
 flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
+getrandom = "0.4"
+hmac = "0.13"
+md-5 = { version = "0.11", default-features = false }
+pbkdf2 = { version = "0.13", default-features = false, features = ["hmac"] }
 quick-xml = { version = "0.42", default-features = false, features = ["encoding"] }
+rc4 = "0.2"
+sha1 = { version = "0.11", default-features = false }
+sha2 = { version = "0.11", default-features = false }
+subtle = { version = "2", default-features = false }
 tempfile = "3"
 
 [lints]
@@ -31,7 +47,6 @@ criterion = { version = "0.8", default-features = false }
 insta = { version = "1", features = ["glob"] }
 proptest = "1"
 serde_json = "1"
-sha2 = "0.11"
 stats_alloc = "0.1"
 # The oracle of the ZIP tests (spec §4.6).
 zip = { version = "9", default-features = false, features = ["deflate-flate2"] }

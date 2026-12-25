@@ -33,6 +33,7 @@ mod ods_oracle;
 mod ods_reader;
 mod ods_writer;
 mod page_orientation;
+mod password;
 mod reader;
 mod rich_text;
 #[path = "round_trip.rs"]

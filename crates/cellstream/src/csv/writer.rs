@@ -142,6 +142,7 @@ impl<W: Write> Writer<W> {
     pub(crate) fn create_in(sink: W, options: &WriteOptions, encoding: Encoding) -> Result<Self> {
         let budget = MemoryBudget::new(options.common.memory_budget)?;
         Format::Csv.check_declared(options.common.format)?;
+        options.check_password(Format::Csv)?;
         Ok(Self {
             sink: BufWriter::new(Owned::new(sink)),
             process: Process::current(),

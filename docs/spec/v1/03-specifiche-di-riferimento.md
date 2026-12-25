@@ -4,7 +4,7 @@ Nessun ostacolo legale: Microsoft Open Specification Promise per [MS-*] e OOXML,
 
 | File Format | Specifica | Note |
 |---|---|---|
-| xlsx | ECMA-376 5ª edizione: Parte 1 (2016), Parte 2 OPC (2021), **Parte 4 Transitional** | [MS-OI29500] rev. 25.0 e [MS-XLSX] rev. 30.0 per il comportamento di Office, compresa la tabella delle "future function" (`_xlfn.`); [MS-OFFCRYPTO] rev. 14.0 per riconoscere un xlsx cifrato |
+| xlsx | ECMA-376 5ª edizione: Parte 1 (2016), Parte 2 OPC (2021), **Parte 4 Transitional** | [MS-OI29500] rev. 25.0 e [MS-XLSX] rev. 30.0 per il comportamento di Office, compresa la tabella delle "future function" (`_xlfn.`); [MS-OFFCRYPTO] rev. 14.0 per i file cifrati, anche xls (§9.5) |
 | xls | [MS-XLS] rev. 12.2, [MS-CFB] rev. 13.0 | [MS-OSHARED] per `FilePointer`; [MS-OLEPS] per `SummaryInformation` |
 | ods | OASIS ODF 1.4 | si scrive 1.4, si legge 1.2–1.4; OpenFormula è la Parte 4 |
 | csv | RFC 4180 | encoding da WHATWG Encoding Standard |
