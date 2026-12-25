@@ -50,7 +50,7 @@ use crate::xml_reader::{Element, xsd_boolean};
 use crate::zip_archive::ZipArchive;
 use crate::{
     ArrayKind, CellInput, CellRange, DocumentProperties, Error, ErrorKind, ErrorValue, Format,
-    Location, Result, SheetOptions, Style, StyleId, Value, WriteOptions,
+    Location, Result, SheetOptions, SheetVisibility, Style, StyleId, Value, WriteOptions,
 };
 
 /// The [`ErrorKind::Corrupt`] error of an xlsx that cannot be read, for
@@ -142,6 +142,8 @@ pub struct Writer<W: Write> {
     styles: Styles,
     /// The names of the Sheets, the current one last.
     sheets: Vec<String>,
+    /// The visibility of each of `sheets`.
+    visibilities: Vec<SheetVisibility>,
     current: Option<Sheet>,
     strings: SharedStrings,
     /// The XML of the row being written, reused.
@@ -233,6 +235,7 @@ impl<W: Write> Writer<W> {
             registry,
             styles,
             sheets: Vec::new(),
+            visibilities: Vec::new(),
             current: None,
             strings: SharedStrings::new(temp_file(&dir)?),
             row: String::new(),
@@ -322,6 +325,7 @@ impl<W: Write> Writer<W> {
             let head = package::sheet_head(&runs, default, digit, this.normal_chosen);
             this.zip.write(head.as_bytes())?;
             this.sheets.push(name.to_owned());
+            this.visibilities.push(options.visibility);
             this.current = Some(Sheet {
                 last_row: None,
                 merges: MergedRanges::default(),
@@ -657,7 +661,7 @@ impl<W: Write> Writer<W> {
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Usage`] if no Sheet was started;
+    /// [`ErrorKind::Usage`] if no Sheet was started or none is visible;
     /// [`ErrorKind::InvalidValue`] if a Formula cites a Sheet the Workbook
     /// does not have, located at the first Cell that cites it;
     /// [`ErrorKind::Io`] if writing the sink fails.
@@ -667,6 +671,7 @@ impl<W: Write> Writer<W> {
         if self.sheets.is_empty() {
             return Err(Error::no_sheet_to_finish());
         }
+        let active = SheetVisibility::active(self.visibilities.iter().copied())?;
         // Spec §5.2: every Sheet a Formula cites must exist.
         self.cited.check(&self.sheets)?;
         self.close_sheet()?;
@@ -704,10 +709,12 @@ impl<W: Write> Writer<W> {
             properties.push((&package::CUSTOM_PROPERTIES, xml));
         }
         let documents: Vec<_> = properties.iter().map(|&(part, _)| part).collect();
+        let names = self.sheets.iter().map(String::as_str);
+        let listed: Vec<_> = names.zip(self.visibilities.iter().copied()).collect();
         let parts = [
             (
                 package::WORKBOOK,
-                package::workbook(self.sheets.iter().map(String::as_str), self.calc_features),
+                package::workbook(&listed, active, self.calc_features),
             ),
             (
                 package::WORKBOOK_RELATIONSHIPS,

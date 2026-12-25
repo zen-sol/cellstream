@@ -24,8 +24,8 @@ use std::io::Cursor;
 
 use cellstream::{
     ArrayKind, CellInput, CellRange, CsvOptions, Date, DateTime, DocumentProperties, Duration,
-    ErrorValue, Format, HAlign, ReadOptions, Reader, SheetOptions, Style, VAlign, Value,
-    WriteOptions, Writer,
+    ErrorValue, Format, HAlign, ReadOptions, Reader, SheetOptions, SheetVisibility, Style, VAlign,
+    Value, WriteOptions, Writer,
 };
 use proptest::prelude::*;
 use proptest::test_runner::TestCaseError;
@@ -102,6 +102,7 @@ pub(crate) struct Formula {
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Sheet {
     pub(crate) name: String,
+    pub(crate) visibility: SheetVisibility,
     pub(crate) cells: BTreeMap<(u32, u16), Cell>,
     pub(crate) row_styles: BTreeMap<u32, Style>,
     /// Read, without the columns as wide as `default_width`: in ods they
@@ -115,6 +116,7 @@ impl Sheet {
     fn new(name: String) -> Self {
         Self {
             name,
+            visibility: SheetVisibility::Visible,
             cells: BTreeMap::new(),
             row_styles: BTreeMap::new(),
             widths: BTreeMap::new(),
@@ -188,7 +190,7 @@ fn write(format: Format, workbook: &Workbook) -> cellstream::Result<Vec<u8>> {
     let mut writer = Writer::create(Vec::new(), format, options)?;
     for sheet in &workbook.sheets {
         let widths: Vec<(u16, f64)> = sheet.widths.iter().map(|(&c, &w)| (c, w)).collect();
-        let mut options = SheetOptions::from(&widths);
+        let mut options = SheetOptions::from(&widths).visibility(sheet.visibility);
         if let Some(width) = sheet.default_width {
             options = options.default_column_width(width);
         }
@@ -233,15 +235,15 @@ fn read(format: Format, bytes: Vec<u8>) -> Result<Workbook, String> {
         ReadOptions::default()
     };
     let mut reader = Reader::open(Cursor::new(bytes), options).map_err(text)?;
-    let names: Vec<String> = reader
+    let names: Vec<(String, SheetVisibility)> = reader
         .sheets()
         .map_err(text)?
         .iter()
-        .map(|sheet| sheet.name().to_owned())
+        .map(|sheet| (sheet.name().to_owned(), sheet.visibility()))
         .collect();
     let properties = reader.properties().map_err(text)?;
     let mut sheets = Vec::new();
-    for (at, name) in names.into_iter().enumerate() {
+    for (at, (name, visibility)) in names.into_iter().enumerate() {
         reader.select_sheet(at).map_err(text)?;
         let widths = reader.column_widths().map_err(text)?;
         let default_width = widths.default_width();
@@ -279,6 +281,7 @@ fn read(format: Format, bytes: Vec<u8>) -> Result<Workbook, String> {
             .collect::<Result<_, String>>()?;
         let merges = reader.merged_ranges().map_err(text)?.to_vec();
         sheets.push(Sheet {
+            visibility,
             cells,
             widths,
             default_width,
@@ -377,7 +380,13 @@ pub(crate) fn normalize_for(format: Format, workbook: &Workbook) -> Workbook {
                     widths.entry(column).or_insert(width);
                 }
             }
+            // §9.3: ods has no very hidden Sheet.
+            let visibility = match sheet.visibility {
+                SheetVisibility::VeryHidden if format == Format::Ods => SheetVisibility::Hidden,
+                visibility => visibility,
+            };
             Sheet {
+                visibility,
                 cells,
                 widths,
                 default_width,
@@ -568,11 +577,11 @@ fn without_defaults(format: Format, (font, size): (&str, f64), style: Style) -> 
 /// Workbook went through, writes as serials: they round trip at the
 /// precision of their serial (§5.1, §12).
 fn same(expected: &Workbook, read: &Workbook, formats: &[Format]) -> Result<(), TestCaseError> {
-    let names = |workbook: &Workbook| -> Vec<String> {
+    let names = |workbook: &Workbook| -> Vec<(String, SheetVisibility)> {
         workbook
             .sheets
             .iter()
-            .map(|sheet| sheet.name.clone())
+            .map(|sheet| (sheet.name.clone(), sheet.visibility))
             .collect()
     };
     prop_assert_eq!(names(expected), names(read));

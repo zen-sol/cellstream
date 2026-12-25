@@ -20,7 +20,7 @@ use crate::error::fit;
 use crate::grid::Grid;
 use crate::memory::MemoryBudget;
 use crate::merges::MergedRanges;
-use crate::{CellInput, CellRange, Error, Location, Result};
+use crate::{CellInput, CellRange, Error, Location, Result, SheetVisibility};
 
 /// [MS-XLS] 2.2.1: the grid of BIFF8.
 pub(crate) const MAX_ROW: u32 = 65_535;
@@ -171,6 +171,7 @@ struct UsedRange {
 /// What the assembly needs of a closed Sheet.
 pub(crate) struct SheetSummary {
     pub(crate) name: String,
+    pub(crate) visibility: SheetVisibility,
     col_infos: Vec<Record>,
     used: Option<UsedRange>,
     /// Offsets of the `DBCell` records from the start of the cell table.
@@ -303,6 +304,7 @@ fn setup() -> Record {
 pub(crate) struct Sheet {
     name: String,
     selected: bool,
+    pub(crate) visibility: SheetVisibility,
     col_infos: Vec<Record>,
     /// The pixels of the columns without a `ColInfo`.
     default_width: u16,
@@ -321,7 +323,8 @@ pub(crate) struct Sheet {
 }
 
 impl Sheet {
-    /// A new Sheet. `selected` is true for the first Sheet of the Workbook.
+    /// A new visible Sheet. `selected` is true for the active Sheet of the
+    /// Workbook, the first visible.
     /// `widths` are already validated, `default_width` is in pixels, of the
     /// Normal font of digits `digit`.
     ///
@@ -339,6 +342,7 @@ impl Sheet {
         Ok(Self {
             name,
             selected,
+            visibility: SheetVisibility::Visible,
             col_infos: col_infos(widths, default_width, digit)?,
             default_width,
             digit,
@@ -595,7 +599,7 @@ impl Sheet {
         self.flush(out, budget)?;
         let failed = |source| Error::io("cannot write a Sheet to a temporary file", source);
         let mut tail = Vec::new();
-        // [MS-XLS] 2.4.346 Window2: the first Sheet is selected.
+        // [MS-XLS] 2.4.346 Window2: the active Sheet is selected.
         let mut flags = WINDOW2_FLAGS;
         if self.selected {
             flags |= WINDOW2_SELECTED;
@@ -638,6 +642,7 @@ impl Sheet {
         self.merges.release(budget);
         Ok(SheetSummary {
             name: self.name,
+            visibility: self.visibility,
             col_infos: self.col_infos,
             used: self.used,
             db_cells: self.db_cells,

@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use cellstream::{
     ArrayKind, Border, BorderStyle, Borders, CellRange, Color, Date, DateTime, Diagonal,
     DiagonalDirection, DocumentProperties, Duration, ErrorValue, Font, Format, HAlign,
-    PropertyValue, Style, Timestamp, Underline, VAlign,
+    PropertyValue, SheetVisibility, Style, Timestamp, Underline, VAlign,
 };
 use proptest::prelude::*;
 
@@ -99,12 +99,15 @@ fn workbook_in(format: Formats) -> impl Strategy<Value = Workbook> {
         let count = style_count(format);
         let sheets = prop::collection::vec(sheet(format, prefixes(&names, format)), names.len());
         let styles = prop::collection::vec(styles(format), count);
-        (Just(names), sheets, styles, properties(), normal_font()).prop_map(
-            |(names, sheets, styles, properties, normal_font)| {
-                let sheets = names
+        let listed = visibilities(names.len())
+            .prop_map(move |shown| names.iter().cloned().zip(shown).collect::<Vec<_>>());
+        (listed, sheets, styles, properties(), normal_font()).prop_map(
+            |(listed, sheets, styles, properties, normal_font)| {
+                let sheets = listed
                     .into_iter()
                     .zip(sheets)
-                    .map(|(name, (cells, row_styles, widths, merges, arrays))| {
+                    .map(|((name, visibility), sheet)| {
+                        let (cells, row_styles, widths, merges, arrays) = sheet;
                         let (widths, default_width) = widths;
                         let mut cells: BTreeMap<(u32, u16), Cell> = cells
                             .into_iter()
@@ -125,6 +128,7 @@ fn workbook_in(format: Formats) -> impl Strategy<Value = Workbook> {
                             .collect();
                         Sheet {
                             name,
+                            visibility,
                             cells,
                             row_styles,
                             widths,
@@ -140,6 +144,16 @@ fn workbook_in(format: Formats) -> impl Strategy<Value = Workbook> {
                 }
             },
         )
+    })
+}
+
+/// The visibility of each of `count` Sheets, at least one of them visible.
+fn visibilities(count: usize) -> impl Strategy<Value = Vec<SheetVisibility>> {
+    use SheetVisibility::{Hidden, VeryHidden, Visible};
+    let any = prop::sample::select(vec![Visible, Hidden, VeryHidden]);
+    (prop::collection::vec(any, count), 0..count).prop_map(|(mut all, visible)| {
+        all[visible] = Visible;
+        all
     })
 }
 

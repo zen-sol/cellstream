@@ -206,16 +206,20 @@ pub enum LossReason {
     /// A Sheet left out: one that is not a worksheet, or that a csv has no
     /// room for.
     Sheet,
+    /// The visibility of a Sheet: the first one is shown if no Sheet of the
+    /// target would be, and in ods, which has no very hidden Sheets, one is
+    /// hidden, so that the user can show it.
+    Visibility,
 }
 
 /// Converts the Workbook at `from` to a new file at `to`, in the File Format
 /// of the extension of `to`, or of [`WriteOptions::format`].
 ///
-/// It copies the worksheets with their Values, Formulas, Styles, column
-/// widths and merged ranges, the Normal font and the Document Properties, one
-/// row at a time in constant memory: each Sheet is read twice, first for the
-/// merged ranges and the Styles, except from or to a csv. What `to` cannot
-/// hold is left out and listed in the report, and an Error Value becomes
+/// It copies the worksheets with their visibility, Values, Formulas, Styles,
+/// column widths and merged ranges, the Normal font and the Document
+/// Properties, one row at a time in constant memory: each Sheet is read
+/// twice, first for the merged ranges and the Styles, except from or to a
+/// csv. What `to` cannot hold is left out and listed in the report, and an Error Value becomes
 /// `#VALUE!`; any other Value it cannot hold is an error, never changed. The
 /// defined names are not copied, nor are the Formulas that use one or that
 /// call a name which is no known function, such as one of a macro or of an
@@ -296,6 +300,7 @@ pub fn convert_path(
         values_only,
         strict_styles,
         sheets: HashSet::new(),
+        show_next: false,
         styles: HashMap::new(),
         styles_charge: Charge::default(),
         log,
@@ -489,6 +494,9 @@ struct Conversion {
     /// The keys of the names of the Sheets that the Writer gets, unless it
     /// is a csv.
     sheets: HashSet<String>,
+    /// Whether the next Sheet to copy is shown though it is hidden, since no
+    /// worksheet is visible.
+    show_next: bool,
     /// The Style of the Writer for each one of the Reader met so far, `None`
     /// for the default one.
     styles: HashMap<StyleId, Option<StyleId>>,
@@ -503,8 +511,10 @@ impl Conversion {
 
     /// Copies every worksheet; the other Sheets are a loss.
     fn copy_sheets(&mut self) -> Result<()> {
+        self.show_next = true;
         for sheet in self.reader.sheets()? {
             if sheet.kind() == SheetKind::Worksheet {
+                self.show_next &= sheet.visibility() != SheetVisibility::Visible;
                 let key = sheet_name_key(sheet.name());
                 self.log.budget.reserve(key.len() + size_of::<String>())?;
                 self.sheets.insert(key);
@@ -595,7 +605,8 @@ impl Conversion {
                 .iter()
                 .take_while(|&(column, _)| column <= last_column)
                 .collect();
-            let mut options = SheetOptions::from(&columns);
+            let visibility = self.visibility(&sheet)?;
+            let mut options = SheetOptions::from(&columns).visibility(visibility);
             options.default_column_width = widths.default_width();
             self.writer.start_sheet(sheet.name(), options)?;
             for &range in self.reader.merged_ranges()? {
@@ -625,6 +636,27 @@ impl Conversion {
             copy.write(self.values_only)?;
         }
         Ok(())
+    }
+
+    /// The visibility of the copy of the worksheet `sheet`: the first one is
+    /// shown if none is visible, which is a loss, as is a very hidden Sheet
+    /// in ods, where the Writer only hides it.
+    fn visibility(&mut self, sheet: &SheetInfo) -> Result<SheetVisibility> {
+        let (visibility, message) = if std::mem::take(&mut self.show_next) {
+            let message = "no worksheet is visible: the first one is shown";
+            (SheetVisibility::Visible, message)
+        } else if sheet.visibility() == SheetVisibility::VeryHidden
+            && matches!(self.writer, Writer::Ods(_))
+        {
+            let message = "ods has no very hidden Sheets: it is hidden";
+            (SheetVisibility::Hidden, message)
+        } else {
+            return Ok(sheet.visibility());
+        };
+        let error = Error::new(ErrorKind::InvalidValue, message)
+            .with_location(Location::default().with_sheet(sheet.name()));
+        self.log.add(LossReason::Visibility, error)?;
+        Ok(visibility)
     }
 
     /// Reads the selected Sheet, `sheet`, to its end and registers in the

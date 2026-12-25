@@ -19,7 +19,7 @@ use ext_php_rs::types::{ArrayKey, ZendClassObject, ZendHashTable, Zval};
 
 use crate::coerce::Coerced;
 use crate::dates;
-use crate::enums::{Format, StyleFidelity};
+use crate::enums::{Format, SheetVisibility, StyleFidelity};
 use crate::exception::{OrThrow, Poison, type_error, value_error};
 use crate::stream::{self, Stream, Target};
 use crate::style::Style;
@@ -141,13 +141,16 @@ impl Writer {
 
     /// Starts the Sheet `$name` with the widths in characters of
     /// `$columnWidths`, keyed by 0-based column, and `$defaultColumnWidth`
-    /// for the others, closing the previous one (§5.4, §7.2).
+    /// for the others, shown or hidden as `$visibility`, closing the previous
+    /// one (§5.4, §7.2, §9.0).
     #[php(optional = columnWidths)]
+    #[php(defaults(visibility = SheetVisibility::Visible))]
     fn add_sheet(
         self_: &mut ZendClassObject<Self>,
         name: Coerced<Bytes>,
         columnWidths: Option<&ZendHashTable>,
         defaultColumnWidth: Coerced<Option<f64>>,
+        visibility: SheetVisibility,
     ) -> PhpResult<SheetWriter> {
         let sheet = guarded(self_, |writer| {
             // A closed or poisoned Writer comes before the arguments (§8.5).
@@ -169,7 +172,7 @@ impl Writer {
             }
             let Coerced(Bytes(name)) = name;
             let name = utf8(&name, "the name of a Sheet")?;
-            let mut options = SheetOptions::from(&widths);
+            let mut options = SheetOptions::from(&widths).visibility(visibility.into());
             if let Some(width) = defaultColumnWidth.0 {
                 options = options.default_column_width(width);
             }

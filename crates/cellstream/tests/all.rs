@@ -33,6 +33,7 @@ mod ods_writer;
 mod reader;
 #[path = "round_trip.rs"]
 mod round_trips;
+mod sheet_visibility;
 // Declared here only: a copy in each file would have a lock of its own, and
 // two `soffice` would run at once.
 #[path = "common/soffice.rs"]

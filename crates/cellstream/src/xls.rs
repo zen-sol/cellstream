@@ -63,7 +63,7 @@ use crate::temp::{TempFile, temp_file};
 use crate::value::check_string_units;
 use crate::{
     CellInput, CellRange, DocumentProperties, Error, ErrorKind, Format, HAlign, Result,
-    SheetOptions, Style, StyleId, Value, WriteOptions,
+    SheetOptions, SheetVisibility, Style, StyleId, Value, WriteOptions,
 };
 
 /// The function that renames the output of
@@ -257,8 +257,12 @@ impl<W: Write> Writer<W> {
             let digit = this.styles.digit();
             let default = digit.check_options(options, GRID)?;
             this.close_sheet()?;
-            let first = this.sheets.is_empty();
-            let sheet = Sheet::new(name.into(), first, options.column_widths, default, digit)?;
+            let visible = SheetVisibility::Visible;
+            let selected = options.visibility == visible
+                && this.sheets.iter().all(|sheet| sheet.visibility != visible);
+            let mut sheet =
+                Sheet::new(name.into(), selected, options.column_widths, default, digit)?;
+            sheet.visibility = options.visibility;
             this.budget.reserve(sheet.estimate())?;
             this.current = Some(sheet);
             Ok(())
@@ -611,7 +615,7 @@ impl<W: Write> Writer<W> {
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Usage`] if no Sheet was started;
+    /// [`ErrorKind::Usage`] if no Sheet was started or none is visible;
     /// [`ErrorKind::InvalidValue`] if a Formula cites a Sheet the Workbook
     /// does not have, located at the first Cell that cites it;
     /// [`ErrorKind::LimitExceeded`] if the file would exceed the 2 GiB of a
@@ -624,6 +628,7 @@ impl<W: Write> Writer<W> {
         if self.sheets.is_empty() {
             return Err(Error::no_sheet_to_finish());
         }
+        let active = SheetVisibility::active(self.sheets.iter().map(|s| s.visibility))?;
         // Spec §5.2: every Sheet a Formula cites must exist.
         let names: Vec<&str> = self.sheets.iter().map(|s| s.name.as_str()).collect();
         self.cited.check(&names)?;
@@ -635,11 +640,11 @@ impl<W: Write> Writer<W> {
         body.seek(SeekFrom::Start(0))
             .map_err(|e| Error::io("cannot read a Sheet from a temporary file", e))?;
 
-        let globals = globals(&self.styles, self.sheets.len())?;
+        let globals = globals(&self.styles, self.sheets.len(), active)?;
         let bound_sheets_len: u64 = self
             .sheets
             .iter()
-            .map(|s| bound_sheet(0, &s.name).map(|record| record.len()))
+            .map(|s| bound_sheet(0, s).map(|record| record.len()))
             .sum::<Result<u64>>()?;
         // [MS-XLS] 2.4.63 Country: `iCountryDef` and `iCountryWinIni`.
         let country = Record::new(kind::COUNTRY).u16(COUNTRY_USA).u16(COUNTRY_USA);
@@ -668,9 +673,7 @@ impl<W: Write> Writer<W> {
                 record.write_to(out).map_err(failed)?;
             }
             for (summary, &start) in sheets.iter().zip(&starts) {
-                bound_sheet(start, &summary.name)?
-                    .write_to(out)
-                    .map_err(failed)?;
+                bound_sheet(start, summary)?.write_to(out).map_err(failed)?;
             }
             country.write_to(out).map_err(failed)?;
             for record in &links {
@@ -802,8 +805,9 @@ fn prepare_value<'a>(value: &Value<'a>) -> Result<(Prepared<'a>, Option<u16>)> {
 }
 
 /// The records of the Globals Substream before the `BoundSheet8` records
-/// ([MS-XLS] 2.1.7.20.3), with only the mandatory ones.
-fn globals(styles: &Styles, sheets: usize) -> Result<Vec<Record>> {
+/// ([MS-XLS] 2.1.7.20.3), with only the mandatory ones, for `sheets` Sheets
+/// of which the one at `active` is selected.
+fn globals(styles: &Styles, sheets: usize, active: usize) -> Result<Vec<Record>> {
     // [MS-XLS] 2.4.349 WriteAccess: no user name, padded with spaces.
     let mut user_name = xl_unicode_string("")?;
     user_name.resize(WRITE_ACCESS_LEN, b' ');
@@ -841,7 +845,7 @@ fn globals(styles: &Styles, sheets: usize) -> Result<Vec<Record>> {
             .u16(WINDOW1_WIDTH) // dxWn
             .u16(WINDOW1_HEIGHT) // dyWn
             .u16(WINDOW1_FLAGS)
-            .u16(0) // itabCur
+            .u16(fit(active, "itabCur")?)
             .u16(0) // itabFirst
             .u16(1) // ctabSel
             .u16(WINDOW1_TAB_RATIO), // wTabRatio
@@ -858,14 +862,19 @@ fn globals(styles: &Styles, sheets: usize) -> Result<Vec<Record>> {
     Ok(records)
 }
 
-/// [MS-XLS] 2.4.28 `BoundSheet8` of a visible worksheet whose BOF is at
+/// [MS-XLS] 2.4.28 `BoundSheet8` of the worksheet `sheet`, whose BOF is at
 /// `start`.
-fn bound_sheet(start: u64, name: &str) -> Result<Record> {
+fn bound_sheet(start: u64, sheet: &SheetSummary) -> Result<Record> {
+    let state = match sheet.visibility {
+        SheetVisibility::Visible => 0,
+        SheetVisibility::Hidden => reader::HS_HIDDEN,
+        SheetVisibility::VeryHidden => reader::HS_VERY_HIDDEN,
+    };
     Ok(Record::new(kind::BOUND_SHEET8)
         .u32(fit(start, "lbPlyPos")?)
-        .u8(0)
-        .u8(0)
-        .bytes(&record::short_xl_unicode_string(name)?))
+        .u8(state) // hsState
+        .u8(0) // dt
+        .bytes(&record::short_xl_unicode_string(&sheet.name)?))
 }
 
 #[cfg(test)]
@@ -925,6 +934,36 @@ mod tests {
             let index = offsets.binary_search(&start).unwrap();
             assert_eq!(records[index].1, kind::BOF);
         }
+    }
+
+    // [MS-XLS] 2.4.345 Window1, 2.4.346 Window2: the active Sheet, the only
+    // selected one, is the first visible.
+    #[test]
+    fn the_first_visible_sheet_is_active() {
+        use SheetVisibility::{Hidden, VeryHidden, Visible};
+        let mut writer = Writer::create(Vec::new(), WriteOptions::default()).unwrap();
+        for (name, visibility) in [
+            ("A", Hidden),
+            ("B", VeryHidden),
+            ("C", Visible),
+            ("D", Visible),
+        ] {
+            let options = SheetOptions::default().visibility(visibility);
+            writer.start_sheet(name, options).unwrap();
+        }
+        let records = workbook_records(&writer.finish().unwrap());
+        let of = |wanted: u16| {
+            records
+                .iter()
+                .filter(move |(_, kind, _)| *kind == wanted)
+                .map(|(_, _, data)| data)
+        };
+        let window1 = of(kind::WINDOW1).next().unwrap();
+        assert_eq!(window1[10..12], [2, 0]);
+        let selected: Vec<bool> = of(kind::WINDOW2).map(|data| data[1] & 2 != 0).collect();
+        assert_eq!(selected, [false, false, true, false]);
+        let states: Vec<u8> = of(kind::BOUND_SHEET8).map(|data| data[4]).collect();
+        assert_eq!(states, [1, 2, 0, 0]);
     }
 
     // Spec §9.2: `itabFirst` and `itabLast` of an `XTI` ([MS-XLS] 2.5.344)
