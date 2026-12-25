@@ -14,17 +14,17 @@
 <text x="303.8" y="118" fill="#9aa4af">OpenSpout 11.22</text>
 <text x="788" y="112" fill="#f4f6f8" font-size="17" font-weight="600" text-anchor="end">4.4×</text>
 <text x="84" y="154" fill="#f4f6f8" text-anchor="end">ods read</text>
-<path d="M96 136h51.2q4 0 4 4v5q0 4-4 4H96z" fill="#f0475a"/>
-<path d="M96 151h126.3q4 0 4 4v5q0 4-4 4H96z" fill="#59636e"/>
-<text x="159.2" y="147" fill="#f4f6f8" font-weight="600">cellstream 3.10</text>
-<text x="234.3" y="162" fill="#9aa4af">OpenSpout 7.32</text>
-<text x="788" y="156" fill="#f4f6f8" font-size="17" font-weight="600" text-anchor="end">2.4×</text>
+<path d="M96 136h84.3q4 0 4 4v5q0 4-4 4H96z" fill="#f0475a"/>
+<path d="M96 151h104.4q4 0 4 4v5q0 4-4 4H96z" fill="#59636e"/>
+<text x="192.3" y="147" fill="#f4f6f8" font-weight="600">cellstream 4.96</text>
+<text x="212.4" y="162" fill="#9aa4af">OpenSpout 6.09</text>
+<text x="788" y="156" fill="#f4f6f8" font-size="17" font-weight="600" text-anchor="end">1.2×</text>
 <text x="84" y="198" fill="#f4f6f8" text-anchor="end">ods write</text>
-<path d="M96 180h27.0q4 0 4 4v5q0 4-4 4H96z" fill="#f0475a"/>
-<path d="M96 195h191.5q4 0 4 4v5q0 4-4 4H96z" fill="#59636e"/>
-<text x="135.0" y="191" fill="#f4f6f8" font-weight="600">cellstream 1.74</text>
-<text x="299.5" y="206" fill="#9aa4af">OpenSpout 10.98</text>
-<text x="788" y="200" fill="#f4f6f8" font-size="17" font-weight="600" text-anchor="end">6.3×</text>
+<path d="M96 180h35.2q4 0 4 4v5q0 4-4 4H96z" fill="#f0475a"/>
+<path d="M96 195h202.9q4 0 4 4v5q0 4-4 4H96z" fill="#59636e"/>
+<text x="143.2" y="191" fill="#f4f6f8" font-weight="600">cellstream 2.20</text>
+<text x="310.9" y="206" fill="#9aa4af">OpenSpout 11.62</text>
+<text x="788" y="200" fill="#f4f6f8" font-size="17" font-weight="600" text-anchor="end">5.3×</text>
 <text x="84" y="242" fill="#f4f6f8" text-anchor="end">xls read</text>
 <path d="M96 224h7.0q4 0 4 4v5q0 4-4 4H96z" fill="#f0475a"/>
 <path d="M96 239h178.7q4 0 4 4v5q0 4-4 4H96z" fill="#59636e"/>
