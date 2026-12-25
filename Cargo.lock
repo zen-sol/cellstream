@@ -320,6 +320,7 @@ dependencies = [
  "cfb-mode",
  "crc32fast",
  "criterion",
+ "ctr",
  "encoding_rs",
  "flate2",
  "getrandom",

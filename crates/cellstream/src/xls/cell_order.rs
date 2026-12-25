@@ -12,14 +12,13 @@
 
 use std::io::{self, BufReader, BufWriter, Read, Seek, SeekFrom, Write};
 use std::ops::Range;
-use std::path::{Path, PathBuf};
 
 use super::record::kind;
 use super::records::{Records, broken};
 use super::rows::{COL_INFO, GRID, RK_REC};
 use crate::le::u16_at;
 use crate::memory::{Charge, MemoryBudget};
-use crate::temp::{TempFile, temp_file};
+use crate::temp::{TempDir, TempFile};
 use crate::{Error, ErrorKind, Result};
 
 /// The bytes read at a time by the pass on the headers.
@@ -198,7 +197,7 @@ fn place(key: u64) -> u64 {
 /// and the records, with what follows a `Formula` up to the next record
 /// that is not part of it.
 pub(super) struct CellSorter {
-    temp_dir: PathBuf,
+    temp_dir: TempDir,
     /// The records of the Cells in RAM.
     bytes: Vec<u8>,
     bytes_charge: Charge,
@@ -219,16 +218,16 @@ impl CellSorter {
     /// # Errors
     ///
     /// [`ErrorKind::Io`] if the temporary file cannot be created.
-    pub(super) fn new(temp_dir: &Path, budget: &MemoryBudget) -> Result<Self> {
+    pub(super) fn new(temp_dir: &TempDir, budget: &MemoryBudget) -> Result<Self> {
         Ok(Self {
-            temp_dir: temp_dir.to_path_buf(),
+            temp_dir: temp_dir.clone(),
             bytes: Vec::new(),
             bytes_charge: Charge::default(),
             cells: Vec::new(),
             cells_charge: Charge::default(),
             // Buffers that double stay within half of what is free.
             room: RUN.min((budget.limit() - budget.used()) / 4),
-            runs: BufWriter::new(temp_file(temp_dir)?),
+            runs: BufWriter::new(temp_dir.file()?),
             ends: Vec::new(),
             ends_charge: Charge::default(),
         })
@@ -401,7 +400,7 @@ impl CellSorter {
         loop {
             let runs = into_file(self.runs)?;
             let last_pass = self.ends.len() <= FAN_IN;
-            let mut merged = BufWriter::new(temp_file(&self.temp_dir)?);
+            let mut merged = BufWriter::new(self.temp_dir.file()?);
             let (mut ends, mut ends_charge) = (Vec::new(), Charge::default());
             let (mut start, mut end) = (0, 0);
             for group in self.ends.chunks(FAN_IN) {
