@@ -23,6 +23,7 @@ blowfish = "0.10"
 cbc = { version = "0.2", default-features = false }
 cfb-mode = "0.9"
 crc32fast = "1"
+ctr = "0.10"
 encoding_rs = "0.8"
 # zlib-rs writes xlsx and ods about 46% faster than miniz_oxide (§4.6, #135).
 flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
