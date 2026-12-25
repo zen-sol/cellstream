@@ -10,8 +10,9 @@
 use std::path::Path;
 
 use cellstream::{
-    Border, BorderStyle, Borders, CellInput, CellRange, Color, Date, DateTime, DocumentProperties,
-    Duration, ErrorValue, Format, HAlign, Style, Timestamp, Underline, VAlign, Value, WriteOptions,
+    Border, BorderStyle, Borders, CellInput, CellRange, Color, Date, DateTime, Diagonal,
+    DiagonalDirection, DocumentProperties, Duration, ErrorValue, Format, HAlign, Style, Timestamp,
+    Underline, VAlign, Value, WriteOptions,
 };
 
 use super::formulas;
@@ -327,7 +328,7 @@ pub(crate) fn palette(dir: &Path) -> Result {
     w.start_sheet("Palette", &[(0, 12.0), (1, 12.0)])?;
     for (row, (color, id)) in (0..).zip(colors.iter().zip(&ids)) {
         let label = if row == 56 {
-            format!("{color} (57th: nearest)")
+            format!("{color} (57th: XFExt)")
         } else {
             color.to_string()
         };
@@ -340,6 +341,31 @@ pub(crate) fn palette(dir: &Path) -> Result {
             None,
         )?;
     }
+    // What else an XFExt holds: every other colour and an indent above 15.
+    let exact = w.add_style(style(|s| {
+        s.font.color = Some(Color::rgb(201, 1, 1));
+        let side = |green| {
+            Some(Border::new(
+                BorderStyle::Thick,
+                Some(Color::rgb(1, green, 1)),
+            ))
+        };
+        s.borders.top = side(201);
+        s.borders.right = side(202);
+        s.borders.bottom = side(203);
+        s.borders.left = side(204);
+        s.borders.diagonal = side(205).map(|border| Diagonal::new(DiagonalDirection::Both, border));
+        s.h_align = Some(HAlign::Left);
+        s.indent = Some(20);
+    }))?;
+    w.add_row(
+        58,
+        [
+            (0, CellInput::new("font #C90101, borders, indent 20")),
+            (1, CellInput::new("exact").with_style(exact)),
+        ],
+        None,
+    )?;
     w.finish()?;
     Ok(())
 }

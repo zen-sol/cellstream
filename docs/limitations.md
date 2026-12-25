@@ -2,17 +2,13 @@
 
 Data that can be lost or misread today, one line per open issue of the [Fase 10](https://github.com/zen-sol/cellstream/milestone/3) and [Fase 11](https://github.com/zen-sol/cellstream/milestone/4) milestones that loses data, plus the limits by design; each fix removes its line.
 
-### xls
-
-- [#812](https://github.com/zen-sol/cellstream/issues/812): the Writer does not write `XFExt`, so a color outside the 56-color palette, such as an exact one read from an xls, is approximated with `Approximate` and refused with `Strict`.
-
 ### All formats
 
 - [#55](https://github.com/zen-sol/cellstream/issues/55): in Rust, a `StyleId` of another Writer silently gives the wrong Style.
 
 ### By design
 
-- [#68](https://github.com/zen-sol/cellstream/issues/68): in xls, past 56 colors, the Writer picks the nearest palette color by RGB distance, not by a perceptual one.
+- [#68](https://github.com/zen-sol/cellstream/issues/68): in xls, past 56 colors, Excel 2007 and later show the exact color, but earlier versions and LibreOffice show the nearest palette color, which the Writer picks by RGB distance, not by a perceptual one.
 - [#74](https://github.com/zen-sol/cellstream/issues/74): an empty String is written as an Empty Cell, so it reads back as Empty: Excel would keep it as a Cell that looks empty but for which `ISBLANK` is false.
 - [#105](https://github.com/zen-sol/cellstream/issues/105): in xls, Analysis ToolPak functions (`EDATE`, `NETWORKDAYS`) give `InvalidValue` when written: an xls holds their name in the language of the Excel that saved it, so the File would suit only one language of Excel. In xlsx they are written.
 - [#173](https://github.com/zen-sol/cellstream/issues/173): Formulas nested beyond 64 levels give `formula()` None.

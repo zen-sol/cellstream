@@ -1,6 +1,6 @@
-//! The Styles of an xls being written: Font, Format, XF, Style and Palette
-//! records of the Globals Substream ([MS-XLS] 2.4.122, 2.4.126, 2.4.353,
-//! 2.4.269, 2.4.188).
+//! The Styles of an xls being written: Font, Format, XF, `XFCRC`, `XFExt`,
+//! Style and Palette records of the Globals Substream ([MS-XLS] 2.4.122,
+//! 2.4.126, 2.4.353, 2.4.354, 2.4.355, 2.4.269, 2.4.188).
 //!
 //! Every limit is checked when a Style is registered, before anything
 //! changes (spec §9.2). The cell XF of a Date, `DateTime` or Duration written
@@ -13,19 +13,19 @@ use super::record::{Record, kind, short_xl_unicode_string, xl_unicode_string};
 use super::stylesheet::{
     ALC_V, BOLD, BORDER_STYLES, DEFAULT_XF, DG_BOTTOM, DG_DIAG, DG_LEFT, DG_RIGHT, DG_TOP,
     DIAGONAL_DOWN, DIAGONAL_UP, ENTRY_ESTIMATE, FIRST_PALETTE_ICV, FLS, GRBIT_DIAG, H_ALIGNS,
-    HIDDEN, ICV_BACK, ICV_BACKGROUND, ICV_BOTTOM, ICV_DIAG, ICV_FONT_AUTO, ICV_FORE,
+    HAS_XF_EXT, HIDDEN, ICV_BACK, ICV_BACKGROUND, ICV_BOTTOM, ICV_DIAG, ICV_FONT_AUTO, ICV_FORE,
     ICV_FOREGROUND, ICV_LEFT, ICV_RIGHT, ICV_TOP, ITALIC, LOCKED, MAX_XF_INDENT, NO_FONT,
     NORMAL_WEIGHT, SHRINK_TO_FIT, STRIKE_OUT, ULS_DOUBLE, ULS_DOUBLE_ACCOUNTING, ULS_SINGLE,
     ULS_SINGLE_ACCOUNTING, V_ALIGNS, WRAP, XF_SIZE, encode,
 };
+use super::xf_ext::{Exact, xf_crc_record, xf_ext_record};
 use crate::color::DEFAULT_PALETTE;
 use crate::error::fit;
 use crate::memory::MemoryBudget;
 use crate::style::MAX_FONT_NAME;
 use crate::style::cell_formats::{self, CellFormat, CellFormatTable, CustomFormats};
 use crate::{
-    Color, Diagonal, Error, ErrorKind, Font, Format, HAlign, Result, Style, StyleFidelity,
-    Underline, VAlign,
+    Color, Diagonal, Error, ErrorKind, Font, Format, HAlign, Result, Style, Underline, VAlign,
 };
 
 /// [MS-XLS] 2.5.129: Font records, the four default ones included.
@@ -66,6 +66,13 @@ const FIXED_FORMATS: [(u16, &str); 8] = [
 
 /// The data of a cell XF record.
 type XfData = [u8; XF_SIZE];
+
+/// A cell XF: its record and what only its `XFExt` holds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) struct CellXf {
+    data: XfData,
+    exact: Exact,
+}
 
 /// A font as the Font record stores it.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -127,28 +134,27 @@ struct Plan {
     format: Option<String>,
     format_id: u16,
     new_colors: Vec<Color>,
-    xf: XfData,
+    xf: CellXf,
     explicit_format: bool,
 }
 
 /// What [`CellFormatTable::cell_format`] found.
-pub(crate) type XfLookup = cell_formats::CellFormatLookup<XfData, u16>;
+pub(crate) type XfLookup = cell_formats::CellFormatLookup<CellXf, u16>;
 
 /// The Style tables of one Workbook being written.
 pub(crate) struct Styles {
-    fidelity: StyleFidelity,
     /// Fonts after the four default ones.
     fonts: Vec<FontKey>,
     font_ids: HashMap<FontKey, u16>,
     formats: CustomFormats,
     palette: Vec<Color>,
     /// Cell XFs from the fixed XF 15.
-    pub(crate) xfs: CellFormatTable<XfData, u16>,
+    pub(crate) xfs: CellFormatTable<CellXf, u16>,
 }
 
 impl Styles {
     /// The tables with only the default Style, as [`StyleId`] 0 on XF 15.
-    pub(crate) fn new(fidelity: StyleFidelity) -> Self {
+    pub(crate) fn new() -> Self {
         let mut font_ids = HashMap::new();
         for (index, (bold, italic)) in DEFAULT_FONTS.into_iter().enumerate() {
             font_ids.insert(
@@ -157,14 +163,16 @@ impl Styles {
             );
         }
         Self {
-            fidelity,
             fonts: Vec::new(),
             font_ids,
             formats: CustomFormats::new(MAX_CUSTOM_FORMATS, Format::Xls),
             palette: Vec::new(),
             // XF 15 counts too.
             xfs: CellFormatTable::new(
-                default_cell_xf(),
+                CellXf {
+                    data: default_cell_xf(),
+                    exact: Exact::default(),
+                },
                 DEFAULT_XF,
                 MAX_CELL_XFS + 1,
                 ENTRY_ESTIMATE,
@@ -205,10 +213,11 @@ impl Styles {
             styles: self,
             new: Vec::new(),
         };
-        let (font, font_index) = self.plan_font(&style.font, &mut colors)?;
+        let (font_icv, font_exact) = style.font.color.map(|c| colors.icv(c)).unzip();
+        let (font, font_index) = self.plan_font(&style.font, font_icv)?;
         // Spec §5.3.1, §9.2, [MS-XLS] 2.4.126 Format.
         let (format, format_id) = self.formats.plan(style.number_format.as_deref())?;
-        let fill = style.fill.map(|c| colors.icv(c)).transpose()?;
+        let (fill, fill_exact) = style.fill.map(|c| colors.icv(c)).unzip();
         let mut sides = [Side::default(); 5];
         let borders = [
             style.borders.top,
@@ -219,28 +228,33 @@ impl Styles {
         ];
         for (side, border) in sides.iter_mut().zip(borders) {
             if let Some(border) = border {
-                let icv = match border.color {
-                    Some(color) => colors.icv(color)?,
-                    None => ICV_FOREGROUND,
+                let (icv, exact) = match border.color {
+                    Some(color) => colors.icv(color),
+                    None => (ICV_FOREGROUND, None),
                 };
                 *side = Side {
                     style: encode(&BORDER_STYLES, 1, border.style),
                     icv,
+                    exact,
                 };
             }
         }
-        if self.fidelity == StyleFidelity::Strict
-            && let Some(indent) = style.indent
-            && indent > MAX_XF_INDENT
-        {
-            return Err(Error::new(
-                ErrorKind::InvalidValue,
-                format!(
-                    "indent {indent} is above the {MAX_XF_INDENT} levels of xls (StyleFidelity::Strict)"
-                ),
-            ));
+        let [top, right, bottom, left, diagonal] = sides.map(|side| side.exact);
+        let exact = Exact {
+            fill: fill_exact.flatten(),
+            top,
+            bottom,
+            left,
+            right,
+            diagonal,
+            font: font_exact.flatten(),
+            indent: style.indent.filter(|&indent| indent > MAX_XF_INDENT),
+        };
+        let mut data = cell_xf(style, font_index, format_id, fill, sides);
+        if exact != Exact::default() {
+            data[17] |= HAS_XF_EXT;
         }
-        let xf = cell_xf(style, font_index, format_id, fill, sides);
+        let xf = CellXf { data, exact };
         if !self.xfs.contains(&xf) && !self.xfs.has_room_for(1) {
             return Err(Error::new(
                 ErrorKind::LimitExceeded,
@@ -258,9 +272,9 @@ impl Styles {
         })
     }
 
-    /// The font of a Style: a new Font record if needed, and its index
-    /// ([MS-XLS] 2.4.122, 2.5.129).
-    fn plan_font(&self, font: &Font, colors: &mut Colors<'_>) -> Result<(Option<FontKey>, u16)> {
+    /// The font of a Style, with the icv of its colour: a new Font record if
+    /// needed, and its index ([MS-XLS] 2.4.122, 2.5.129).
+    fn plan_font(&self, font: &Font, icv: Option<u8>) -> Result<(Option<FontKey>, u16)> {
         let name = font.name.clone().unwrap_or_else(|| DEFAULT_FONT.into());
         let units = name.encode_utf16().count();
         if units == 0 || name.contains('\0') {
@@ -284,10 +298,6 @@ impl Styles {
                 )
             })?,
         };
-        let icv = match font.color {
-            Some(color) => u16::from(colors.icv(color)?),
-            None => ICV_FONT_AUTO,
-        };
         let key = FontKey {
             name,
             height,
@@ -301,7 +311,7 @@ impl Styles {
                 None => 0,
             },
             strikethrough: font.strikethrough == Some(true),
-            icv,
+            icv: icv.map_or(ICV_FONT_AUTO, u16::from),
         };
         if let Some(&index) = self.font_ids.get(&key) {
             return Ok((None, index));
@@ -317,8 +327,8 @@ impl Styles {
         Ok((Some(key), index))
     }
 
-    /// The Font, Format, XF, Style and Palette records, in the order of the
-    /// FORMATTING rule of [MS-XLS] 2.1.7.20.3.
+    /// The Font, Format, XF, `XFCRC`, `XFExt`, Style and Palette records, in
+    /// the order of the FORMATTING rule of [MS-XLS] 2.1.7.20.3.
     pub(crate) fn records(&self) -> Result<Vec<Record>> {
         let mut records = Vec::new();
         for (bold, italic) in DEFAULT_FONTS {
@@ -344,12 +354,27 @@ impl Styles {
         for _ in 0..DEFAULT_XF {
             records.push(Record::new(kind::XF).bytes(&style_xf()));
         }
+        let cell_xfs = self.xfs.cell_formats();
         records.extend(
-            self.xfs
-                .cell_formats()
+            cell_xfs
                 .iter()
-                .map(|xf| Record::new(kind::XF).bytes(xf)),
+                .map(|xf| Record::new(kind::XF).bytes(&xf.data)),
         );
+        if cell_xfs.iter().any(|xf| xf.exact != Exact::default()) {
+            let xfs = records.iter().filter(|record| record.kind == kind::XF);
+            records.push(xf_crc_record(xfs));
+            // The XFS rule wants at least 16 XFExt: the 16 fixed XFs have
+            // one without properties.
+            for ixfe in 0..DEFAULT_XF {
+                records.push(xf_ext_record(ixfe, &Exact::default()));
+            }
+            records.extend(
+                (DEFAULT_XF..)
+                    .zip(cell_xfs)
+                    .filter(|(ixfe, xf)| *ixfe == DEFAULT_XF || xf.exact != Exact::default())
+                    .map(|(ixfe, xf)| xf_ext_record(ixfe, &xf.exact)),
+            );
+        }
         // [MS-XLS] 2.4.269: the built-in Normal style on XF 0.
         records.push(Record::new(kind::STYLE).u16(BUILT_IN_STYLE).u8(0).u8(0xFF));
         if !self.palette.is_empty() {
@@ -375,30 +400,20 @@ struct Colors<'s> {
 
 impl Colors<'_> {
     /// The icv of `color`: its slot, a new slot while there is room, then
-    /// the nearest colour or an error with `Strict` (spec §5.3).
-    fn icv(&mut self, color: Color) -> Result<u8> {
+    /// that of the nearest colour, with `color` itself for the `XFExt` (spec
+    /// §5.3).
+    fn icv(&mut self, color: Color) -> (u8, Option<Color>) {
         let used = self.styles.palette.len() + self.new.len();
         let mut palette = self.styles.palette.iter().chain(&self.new);
         if let Some(slot) = palette.position(|c| *c == color) {
-            return Ok(slot_icv(slot));
+            return (slot_icv(slot), None);
         }
         if used < DEFAULT_PALETTE.len() {
             self.new.push(color);
-            return Ok(slot_icv(used));
+            return (slot_icv(used), None);
         }
-        match self.styles.fidelity {
-            StyleFidelity::Strict => Err(Error::new(
-                ErrorKind::InvalidValue,
-                format!(
-                    "colour {color} does not fit the {} colours of the xls palette (StyleFidelity::Strict)",
-                    DEFAULT_PALETTE.len()
-                ),
-            )),
-            _ => Ok(slot_icv(nearest(
-                self.styles.palette.iter().chain(&self.new),
-                color,
-            ))),
-        }
+        let slot = nearest(self.styles.palette.iter().chain(&self.new), color);
+        (slot_icv(slot), Some(color))
     }
 }
 
@@ -418,12 +433,13 @@ fn twips(size: f64) -> Option<u16> {
     Some(twips)
 }
 
-/// A side of the border of an XF: its [MS-XLS] 2.5.15 `BorderStyle` and the
-/// icv of its colour.
+/// A side of the border of an XF: its [MS-XLS] 2.5.15 `BorderStyle`, the icv
+/// of its colour and the colour itself if the palette does not have it.
 #[derive(Debug, Clone, Copy, Default)]
 struct Side {
     style: u8,
     icv: u8,
+    exact: Option<Color>,
 }
 
 impl Side {
@@ -547,10 +563,10 @@ fn style_xf() -> XfData {
     xf
 }
 
-impl CellFormat for XfData {
+impl CellFormat for CellXf {
     fn with_format(mut self, format: u16) -> Self {
-        self[9] = OWN_ATTRIBUTES;
-        self[2..4].copy_from_slice(&format.to_le_bytes());
+        self.data[9] = OWN_ATTRIBUTES;
+        self.data[2..4].copy_from_slice(&format.to_le_bytes());
         self
     }
 }
@@ -570,7 +586,12 @@ mod tests {
 
     /// The XF of the `index`-th Style.
     fn data(styles: &Styles, index: usize) -> XfData {
-        styles.xfs.styles()[index].1
+        styles.xfs.styles()[index].1.data
+    }
+
+    /// What only the `XFExt` of the `index`-th Style holds.
+    fn exact(styles: &Styles, index: usize) -> Exact {
+        styles.xfs.styles()[index].1.exact
     }
 
     fn colored(fill: Color) -> Style {
@@ -587,7 +608,7 @@ mod tests {
     // [MS-XLS] 2.5.282 XFIndex: the default Style is XF 15.
     #[test]
     fn default_style_is_xf_15() {
-        let mut styles = Styles::new(StyleFidelity::Approximate);
+        let mut styles = Styles::new();
         assert_eq!(add(&mut styles, &Style::default()).unwrap(), 15);
         let explicit_defaults = Style {
             font: Font {
@@ -604,7 +625,7 @@ mod tests {
     // [MS-XLS] 2.5.129: the four default fonts are reused; the next one is 5.
     #[test]
     fn default_fonts_are_reused() {
-        let mut styles = Styles::new(StyleFidelity::Approximate);
+        let mut styles = Styles::new();
         let mut bold = Style::default();
         bold.font.bold = Some(true);
         add(&mut styles, &bold).unwrap();
@@ -620,7 +641,7 @@ mod tests {
     // 31 characters.
     #[test]
     fn font_limits() {
-        let styles = Styles::new(StyleFidelity::Approximate);
+        let styles = Styles::new();
         for (size, ok) in [(1.0, true), (409.55, true), (0.95, false), (409.6, false)] {
             let mut style = Style::default();
             style.font.size = Some(size);
@@ -643,7 +664,7 @@ mod tests {
     // ones from 164.
     #[test]
     fn number_formats() {
-        let mut styles = Styles::new(StyleFidelity::Approximate);
+        let mut styles = Styles::new();
         let format = |f: &str| Style {
             number_format: Some(f.into()),
             ..Style::default()
@@ -673,7 +694,7 @@ mod tests {
     // [MS-XLS] 2.1.7.20.3 `8*218Format`: the 8 fixed records leave 210.
     #[test]
     fn custom_formats_up_to_210() {
-        let mut styles = Styles::new(StyleFidelity::Approximate);
+        let mut styles = Styles::new();
         for i in 0..210 {
             let style = Style {
                 number_format: Some(format!("\"{i}\"0")),
@@ -691,10 +712,11 @@ mod tests {
         );
     }
 
-    // Spec §5.3: the first 56 colours are exact, then the nearest.
+    // Spec §5.3: the first 56 colours are in the palette; then the XF has the
+    // nearest and the `XFExt` the exact one.
     #[test]
-    fn palette_exact_then_nearest() {
-        let mut styles = Styles::new(StyleFidelity::Approximate);
+    fn palette_then_nearest_with_the_exact_colour() {
+        let mut styles = Styles::new();
         for i in 0..u8::try_from(DEFAULT_PALETTE.len()).unwrap() {
             add(&mut styles, &colored(Color::rgb(i * 4, 0, 0))).unwrap();
         }
@@ -706,25 +728,20 @@ mod tests {
         add(&mut styles, &colored(Color::rgb(9, 0, 0))).unwrap();
         // Nearest is (8, 0, 0), slot 2, icv 10.
         assert_eq!(data(&styles, full + 1)[18] & 0x7F, 10);
-        let strict = Styles {
-            fidelity: StyleFidelity::Strict,
-            ..styles
-        };
+        assert_eq!(exact(&styles, full), Exact::default());
         assert_eq!(
-            strict
-                .check(&colored(Color::rgb(0, 9, 0)))
-                .unwrap_err()
-                .kind(),
-            ErrorKind::InvalidValue
+            exact(&styles, full + 1),
+            Exact {
+                fill: Some(Color::rgb(9, 0, 0)),
+                ..Exact::default()
+            }
         );
-        // A colour already in the palette is fine.
-        assert!(strict.check(&colored(Color::rgb(8, 0, 0))).is_ok());
     }
 
     // [MS-XLS] 2.4.188 Palette: only with custom colours, all 56 entries.
     #[test]
     fn palette_record_keeps_defaults_after_the_used_slots() {
-        let mut styles = Styles::new(StyleFidelity::Approximate);
+        let mut styles = Styles::new();
         assert!(
             styles
                 .records()
@@ -743,7 +760,7 @@ mod tests {
     // [MS-XLS] 2.5.20: borders, fill, alignment and rotation.
     #[test]
     fn cell_xf_fields() {
-        let mut styles = Styles::new(StyleFidelity::Approximate);
+        let mut styles = Styles::new();
         let style = Style {
             fill: Some(Color::rgb(1, 1, 1)),
             borders: Borders {
@@ -784,7 +801,7 @@ mod tests {
             (DiagonalDirection::Up, 2),
             (DiagonalDirection::Both, 3),
         ] {
-            let mut styles = Styles::new(StyleFidelity::Approximate);
+            let mut styles = Styles::new();
             let border = Border::new(BorderStyle::Double, None);
             let mut style = Style::default();
             style.borders.diagonal = Some(Diagonal::new(direction, border));
@@ -797,8 +814,8 @@ mod tests {
         }
     }
 
-    // Spec §5.3, [MS-XLS] 2.5.20 `cIndent`: 15 levels; more are an error with
-    // `Strict`.
+    // Spec §5.3, [MS-XLS] 2.5.20 `cIndent`: 15 levels; more are in the
+    // `XFExt`.
     #[test]
     fn indents_above_15() {
         let indented = |indent| Style {
@@ -806,29 +823,31 @@ mod tests {
             shrink_to_fit: Some(true),
             ..Style::default()
         };
-        let mut styles = Styles::new(StyleFidelity::Approximate);
-        for (index, (indent, stored)) in [(3, 3), (15, 15), (16, 15), (250, 15)]
-            .into_iter()
-            .enumerate()
+        let mut styles = Styles::new();
+        for (index, (indent, stored, extended)) in [
+            (3, 3, None),
+            (15, 15, None),
+            (16, 15, Some(16)),
+            (250, 15, Some(250)),
+        ]
+        .into_iter()
+        .enumerate()
         {
             add(&mut styles, &indented(indent)).unwrap();
             assert_eq!(data(&styles, index + 1)[8], 0x10 | stored, "{indent}");
+            assert_eq!(exact(&styles, index + 1).indent, extended, "{indent}");
         }
-        let strict = Styles::new(StyleFidelity::Strict);
-        assert!(strict.check(&indented(15)).is_ok());
-        let error = strict.check(&indented(16)).unwrap_err();
-        assert_eq!(error.kind(), ErrorKind::InvalidValue);
     }
 
     // Spec §5.1: a date without Number Format gets a derived XF, once.
     #[test]
     fn date_xfs_are_derived_once() {
-        let mut styles = Styles::new(StyleFidelity::Approximate);
+        let mut styles = Styles::new();
         let base = id(0);
         let XfLookup::New(new) = styles.xfs.cell_format(base, Some(DATE_FORMAT)) else {
             panic!()
         };
-        assert_eq!(&new[2..4], &[14, 0]);
+        assert_eq!(&new.data[2..4], &[14, 0]);
         let xf = styles
             .xfs
             .add_date_cell_format(base, DATE_FORMAT, new, &mut budget())
@@ -864,7 +883,7 @@ mod tests {
     // FORMATTING of [MS-XLS] 2.1.7.20.3 Globals Substream.
     #[test]
     fn records_follow_the_formatting_rule() {
-        let styles = Styles::new(StyleFidelity::Approximate);
+        let styles = Styles::new();
         let kinds: Vec<u16> = styles.records().unwrap().iter().map(|r| r.kind).collect();
         assert_eq!(kinds.iter().filter(|&&k| k == kind::FONT).count(), 4);
         assert_eq!(kinds.iter().filter(|&&k| k == kind::FORMAT).count(), 8);
