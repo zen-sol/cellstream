@@ -41,6 +41,10 @@ function temporary_space(int $pid, string $dir): int
 
 $dir = realpath(sys_get_temp_dir()) ?: throw new RuntimeException('no temporary directory');
 foreach (measures($extension, $only) as $measure) {
+    // Six runs to the memory limit of a dataset it cannot hold; the L of xls fits.
+    if ([$measure[0], $measure[2]] === ['phpspreadsheet', 'L'] && $measure[1] !== 'xls') {
+        continue;
+    }
     $process = proc_open(measure_command($extension, [...$measure, 'time']), [1 => ['pipe', 'w']], $pipes);
     if ($process === false) {
         throw new RuntimeException('cannot start measure.php ' . implode(' ', $measure));

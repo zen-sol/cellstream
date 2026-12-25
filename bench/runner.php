@@ -10,6 +10,9 @@ require __DIR__ . '/vendor/autoload.php';
 use CellStream\Bench\Dataset;
 use CellStream\Bench\Libraries;
 
+/** The memory_limit of PhpSpreadsheet, in GiB: the machine must hold it. */
+const PHPSPREADSHEET_LIMIT = 8;
+
 /**
  * --extension, --out and --only of a runner, or the usage and exit 2.
  *
@@ -36,7 +39,8 @@ function options(string $script): array
  */
 function measure_command(string $extension, array $arguments): array
 {
-    return [PHP_BINARY, '-d', "extension=$extension", '-d', 'memory_limit=-1', __DIR__ . '/measure.php', ...$arguments];
+    $limit = $arguments[0] === 'phpspreadsheet' ? PHPSPREADSHEET_LIMIT . 'G' : '-1';
+    return [PHP_BINARY, '-d', "extension=$extension", '-d', "memory_limit=$limit", '-d', 'display_errors=1', __DIR__ . '/measure.php', ...$arguments];
 }
 
 /**
@@ -44,6 +48,8 @@ function measure_command(string $extension, array $arguments): array
  * the arguments of measure.php. A read starts from the file cellstream
  * writes once in data/; a write goes to data/ too, out of the temporary
  * directory whose space the time runner measures, and is deleted after.
+ * PhpSpreadsheet holds every Cell: of the datasets past the 2 million Cells
+ * of M it runs L only, which the memory runner stops at PHPSPREADSHEET_LIMIT.
  *
  * @return Generator<int, list<string>>
  */
@@ -52,6 +58,9 @@ function measures(string $extension, string $only): Generator
     foreach (Libraries::all() as $name => $library) {
         foreach ($library->formats() as $format) {
             foreach (Dataset::catalog($format) as $dataset) {
+                if ($name === 'phpspreadsheet' && $dataset->name !== 'L' && $dataset->rows * $dataset->columns * $dataset->sheets > 2_000_000) {
+                    continue;
+                }
                 foreach (['write', 'read'] as $operation) {
                     if (preg_match('{' . $only . '}', "$name $format $dataset->name $operation") !== 1) {
                         continue;
@@ -70,7 +79,8 @@ function measures(string $extension, string $only): Generator
                     }
                     fwrite(STDERR, "$name $format $dataset->name $operation\n");
                     yield [$name, $format, $dataset->name, $operation, $path];
-                    if ($operation === 'write') {
+                    // A write stopped at the memory limit may leave no file.
+                    if ($operation === 'write' && file_exists($path)) {
                         unlink($path);
                     }
                 }

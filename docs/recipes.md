@@ -1,0 +1,180 @@
+# Recipes
+
+Common jobs in PHP. Each one works with `.xlsx`, `.xls`, `.ods` and `.csv`: the extension of the file decides the format when you write, its content when you read (a csv must be declared).
+
+- [Export a database query](#export-a-database-query)
+- [Send a file to the browser](#send-a-file-to-the-browser)
+- [Import a file and report the errors row by row](#import-a-file-and-report-the-errors-row-by-row)
+- [Format a report](#format-a-report)
+- [Read and write a European csv](#read-and-write-a-european-csv)
+- [Come from PhpSpreadsheet or OpenSpout](#come-from-phpspreadsheet-or-openspout)
+
+## Export a database query
+
+Rows are written as they arrive, so the size of the export does not matter, as long as the database driver does not load the whole result first. With MySQL that means an unbuffered query.
+
+```php
+use CellStream\Writer;
+
+$pdo->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY, false); // MySQL only
+$query = $pdo->query('SELECT id, customer, created_at, total FROM orders');
+
+$writer = Writer::create('orders.xlsx');
+$sheet = $writer->addSheet('Orders');
+$sheet->addRow(['Id', 'Customer', 'Created', 'Total']);
+while ($order = $query->fetch(PDO::FETCH_ASSOC)) {
+    $sheet->addRow([
+        (int) $order['id'],
+        $order['customer'],
+        new DateTimeImmutable($order['created_at']),
+        (float) $order['total'],
+    ]);
+}
+$writer->close();
+```
+
+The type of the PHP value is the type of the cell: a number that the database gives as a string stays text in Excel until you cast it.
+
+An xls holds 65,536 rows in a sheet, xlsx and ods 1,048,576. One row more is a `LimitExceeded`: start another sheet with `addSheet()` before it.
+
+## Send a file to the browser
+
+Write to `php://output`, and name the format, since there is no extension to take it from.
+
+```php
+use CellStream\{Format, Writer};
+
+header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+header('Content-Disposition: attachment; filename="orders.xlsx"');
+
+$writer = Writer::create('php://output', format: Format::Xlsx);
+$writer->addSheet('Orders')->addRow(['Id', 'Customer']);
+$writer->close();
+```
+
+In **Laravel**:
+
+```php
+return response()->streamDownload(function () {
+    $writer = Writer::create('php://output', format: Format::Xlsx);
+    $sheet = $writer->addSheet('Orders');
+    foreach (Order::query()->lazyById() as $order) {
+        $sheet->addRow([$order->id, $order->customer, $order->created_at]);
+    }
+    $writer->close();
+}, 'orders.xlsx');
+```
+
+In **Symfony**, put the same code in the callback of a `StreamedResponse`.
+
+## Import a file and report the errors row by row
+
+`rows()` gives each row with its number in the file, the one the user sees in Excel. An exception of cellstream says where the file is broken.
+
+```php
+use CellStream\{Exception, Reader};
+
+$errors = [];
+try {
+    $reader = Reader::open($path);
+    foreach ($reader->firstSheet()->rows() as $number => $row) {
+        if ($number === 1) {
+            continue; // the header
+        }
+        [$name, $email, $born] = $row + [null, null, null];
+        if (!is_string($email) || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $errors[] = "Row $number: the e-mail is not valid";
+            continue;
+        }
+        if (!$born instanceof DateTimeImmutable) {
+            $errors[] = "Row $number: the date is missing or is not a date";
+            continue;
+        }
+        // save $name, $email, $born
+    }
+} catch (Exception $e) {
+    $errors[] = 'The file cannot be read: ' . $e->getMessage();
+}
+```
+
+- A row is as long as its last filled cell, hence the `+ [null, null, null]`.
+- Empty rows are skipped, and the numbers of the others do not change. `rows(skipEmptyRows: false)` gives them as `[]`.
+- A file that is not a spreadsheet is an `UnsupportedFormat`, one with a password an `EncryptedWorkbook`, a broken one a `CorruptWorkbook`: catch them one by one to give each its message.
+
+## Format a report
+
+A `Style` belongs to a row, as the second argument of `addRow()`, or to a cell. Create each one once, outside the loop, and use it again.
+
+```php
+use CellStream\{Cell, Font, HAlign, Style, Writer};
+
+$header = new Style(font: new Font(bold: true, color: 'FFFFFF'), fill: '16202E', hAlign: HAlign::Center);
+$date = new Style(numberFormat: 'dd/mm/yyyy');
+$euro = new Style(numberFormat: '#,##0.00 "€"');
+$total = $euro->with(font: new Font(bold: true));
+
+$sales = [['2026-12-01', 'Ada', 1280.5], ['2026-12-02', 'Grace', 640.0]];
+
+$writer = Writer::create('report.xlsx');
+$sheet = $writer->addSheet('December', columnWidths: [0 => 12, 1 => 24, 2 => 14]);
+$sheet->addRow(['Date', 'Customer', 'Total'], $header);
+foreach ($sales as [$day, $customer, $amount]) {
+    $sheet->addRow([
+        new Cell(new DateTimeImmutable($day), style: $date),
+        $customer,
+        new Cell($amount, style: $euro),
+    ]);
+}
+$last = count($sales) + 1;
+$sum = array_sum(array_column($sales, 2));
+$sheet->addRow([null, 'Total', new Cell($sum, formula: "=SUM(C2:C$last)", style: $total)]);
+$writer->close();
+```
+
+cellstream does not calculate formulas: the first argument of a `Cell` with a formula is its result, which is what a program that does not calculate shows. Excel calculates it again when it needs to.
+
+## Read and write a European csv
+
+In much of Europe Excel separates the columns with `;` and the decimals with a comma.
+
+```php
+use CellStream\{CsvOptions, Format, Reader, Writer};
+
+$csv = new CsvOptions(delimiter: ';', decimalSeparator: ',', inferTypes: true, bom: true);
+
+$writer = Writer::create('prices.csv', csv: $csv);
+$sheet = $writer->addSheet('Prices');
+$sheet->addRow(['Article', 'Price']);
+$sheet->addRow(['Pen', 1.5]); // Pen;1,5
+$writer->close();
+
+$reader = Reader::open('prices.csv', format: Format::Csv, csv: $csv);
+foreach ($reader->firstSheet()->rows() as $number => $row) {
+    // 2 => ['Pen', 1.5]
+}
+$reader->close();
+```
+
+- `inferTypes` turns `1,5` into a number; without it every field is a string.
+- `bom` lets Excel recognize UTF-8, so that accents show right.
+- A csv from an old program may need `encoding: 'Windows-1252'`.
+- If a csv holds text written by your users, add `escapeFormulas: true`: a field that starts with `=` would otherwise run as a formula in Excel.
+
+## Come from PhpSpreadsheet or OpenSpout
+
+cellstream works like OpenSpout, one row after the other, and has the formats of PhpSpreadsheet. It does not load a file to change it: to do that, read it and write another.
+
+| | PhpSpreadsheet | OpenSpout | cellstream |
+|---|---|---|---|
+| Open | `IOFactory::load($path)` | `$reader->open($path)` | `Reader::open($path)` |
+| First sheet | `$book->getActiveSheet()` | the first of `getSheetIterator()` | `$reader->firstSheet()` |
+| Rows | `$sheet->getRowIterator()` | `$sheet->getRowIterator()` | `$sheet->rows()` |
+| A date read | a number, to convert | a date | a `DateTimeImmutable` |
+| Write a row | `$sheet->fromArray($row, null, 'A1')` | `$writer->addRow(Row::fromValues($row))` | `$sheet->addRow($row)` |
+| Save | `IOFactory::createWriter($book, 'Xlsx')->save($path)` | `$writer->close()` | `$writer->close()` |
+
+Three differences to know:
+
+- **Rows go down only.** There is no `setCellValue('B7', …)` after row 7 has passed. `addRow($row, at: 7)` skips ahead.
+- **A string is a string.** `'=A1+B1'` stays text: a formula is `new Cell($result, formula: '=A1+B1')`.
+- **`close()` is required.** Without it the file is discarded, and what was at that path stays as it was.

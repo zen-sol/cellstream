@@ -20,9 +20,9 @@ require __DIR__ . '/runner.php';
  * Runs measure.php in a new process.
  *
  * @param list<string> $arguments
- * @return array{rss: int, version: ?string}
+ * @return ?array{rss: int, version: ?string} null when PHP stopped it at its memory_limit
  */
-function measure(string $extension, array $arguments): array
+function measure(string $extension, array $arguments): ?array
 {
     $process = proc_open(measure_command($extension, $arguments), [1 => ['pipe', 'w']], $pipes);
     if ($process === false) {
@@ -30,6 +30,9 @@ function measure(string $extension, array $arguments): array
     }
     $output = (string) stream_get_contents($pipes[1]);
     if (proc_close($process) !== 0) {
+        if (str_contains($output, 'Allowed memory size of')) {
+            return null;
+        }
         throw new RuntimeException('failed: ' . implode(' ', $arguments));
     }
     $result = json_decode($output, true, flags: JSON_THROW_ON_ERROR);
@@ -37,9 +40,13 @@ function measure(string $extension, array $arguments): array
     return ['rss' => $result['rss'], 'version' => $result['version']];
 }
 
-$baseline = measure($extension, ['baseline'])['rss'];
+$baseline = measure($extension, ['baseline'])['rss'] ?? throw new RuntimeException('the baseline has no memory');
 foreach (measures($extension, $only) as $measure) {
     $result = measure($extension, $measure);
+    if ($result === null) {
+        append($out, $measure, null, ['rss_net' => null, 'over' => PHPSPREADSHEET_LIMIT << 30, 'temp' => null]);
+        continue;
+    }
     // The temporary space is measured by the time runner.
     append($out, $measure, $result['version'], ['rss_net' => $result['rss'] - $baseline, 'temp' => null]);
 }

@@ -7,7 +7,7 @@
 
 **Read and write Excel files of any size, in a few MB of memory.**
 
-[Quick start](#quick-start) · [Installation](#installation) · [Performance](https://github.com/zen-sol/cellstream/blob/main/docs/performance.md) · [Known limitations](https://github.com/zen-sol/cellstream/blob/main/docs/limitations.md) · [Changelog](https://github.com/zen-sol/cellstream/blob/main/CHANGELOG.md)
+[Quick start](#quick-start) · [Recipes](https://github.com/zen-sol/cellstream/blob/main/docs/recipes.md) · [Installation](#installation) · [Performance](https://github.com/zen-sol/cellstream/blob/main/docs/performance.md) · [Known limitations](https://github.com/zen-sol/cellstream/blob/main/docs/limitations.md) · [Changelog](https://github.com/zen-sol/cellstream/blob/main/CHANGELOG.md)
 
 cellstream reads and writes **xlsx, xls, ods and csv** one row at a time. It is a native **PHP** extension and a **Rust** crate, with the same engine in both.
 
@@ -46,7 +46,7 @@ foreach ($reader->firstSheet()->rows() as $number => $row) {
 $reader->close();
 ```
 
-To send the file to the browser, create it at `php://output` with `format: Format::Xlsx`. The whole API, with every option and exception, is in the [stub](https://github.com/zen-sol/cellstream/blob/main/crates/cellstream-php/cellstream.stub.php), which your editor can read.
+The [recipes](https://github.com/zen-sol/cellstream/blob/main/docs/recipes.md) show the common jobs: a database export, a download, an import with its errors, a formatted report, a European csv, and how to come from PhpSpreadsheet or OpenSpout. The whole API, with every option and exception, is in the [stub](https://github.com/zen-sol/cellstream/blob/main/crates/cellstream-php/cellstream.stub.php), which your editor can read.
 
 Use a `Writer` in the process that created it. After `pcntl_fork()`, a child that uses the `Writer` of its parent gets an `IoFailure`: create another one in the child. The parent goes on writing and closes its own.
 

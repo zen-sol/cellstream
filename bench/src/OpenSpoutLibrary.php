@@ -9,8 +9,10 @@ use DateTimeImmutable;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Common\Entity\Style\Color;
 use OpenSpout\Common\Entity\Style\Style;
+use OpenSpout\Reader\CSV\Reader as CsvReader;
 use OpenSpout\Reader\ODS\Reader as OdsReader;
 use OpenSpout\Reader\XLSX\Reader as XlsxReader;
+use OpenSpout\Writer\CSV\Writer as CsvWriter;
 use OpenSpout\Writer\ODS\Writer as OdsWriter;
 use OpenSpout\Writer\XLSX\Options as XlsxOptions;
 use OpenSpout\Writer\XLSX\Writer as XlsxWriter;
@@ -33,7 +35,7 @@ final class OpenSpoutLibrary implements Library
 
     public function formats(): array
     {
-        return ['xlsx', 'ods'];
+        return ['csv', 'xlsx', 'ods'];
     }
 
     public function write(Dataset $dataset, string $format, string $path): void
@@ -45,12 +47,18 @@ final class OpenSpoutLibrary implements Library
             $options->SHOULD_USE_INLINE_STRINGS = true;
             $writer = new XlsxWriter($options);
         } else {
-            $writer = new OdsWriter();
+            $writer = $format === 'csv' ? new CsvWriter() : new OdsWriter();
         }
         $writer->openToFile($path);
         for ($sheet = 1; $sheet <= $dataset->sheets; $sheet++) {
-            ($sheet === 1 ? $writer->getCurrentSheet() : $writer->addNewSheetAndMakeItCurrent())->setName("Sheet$sheet");
+            if (!$writer instanceof CsvWriter) {
+                ($sheet === 1 ? $writer->getCurrentSheet() : $writer->addNewSheetAndMakeItCurrent())->setName("Sheet$sheet");
+            }
             foreach ($dataset->generate() as [$values, $indexes]) {
+                if ($format === 'csv') {
+                    $writer->addRow(Row::fromValues(FgetcsvLibrary::fields($values)));
+                    continue;
+                }
                 $columnStyles = [];
                 foreach ($values as $i => $value) {
                     $style = ($value instanceof DateTimeImmutable ? $dates : $styles)[$indexes[$i] ?? 0];
@@ -70,7 +78,11 @@ final class OpenSpoutLibrary implements Library
     public function read(string $format, string $path): int
     {
         $count = 0;
-        $reader = $format === 'xlsx' ? new XlsxReader() : new OdsReader();
+        $reader = match ($format) {
+            'csv' => new CsvReader(),
+            'xlsx' => new XlsxReader(),
+            default => new OdsReader(),
+        };
         $reader->open($path);
         foreach ($reader->getSheetIterator() as $sheet) {
             foreach ($sheet->getRowIterator() as $row) {
