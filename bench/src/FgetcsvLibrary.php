@@ -31,14 +31,25 @@ final class FgetcsvLibrary implements Library
     {
         $file = fopen($path, 'w') ?: throw new \RuntimeException("cannot write $path");
         foreach ($dataset->generate() as [$values]) {
-            $fields = array_map(fn($value) => match (true) {
-                is_bool($value) => $value ? 'TRUE' : 'FALSE',
-                $value instanceof DateTimeImmutable => $value->format('Y-m-d H:i:s'),
-                default => $value,
-            }, $values);
-            fputcsv($file, $fields, escape: '', eol: "\r\n");
+            fputcsv($file, self::fields($values), escape: '', eol: "\r\n");
         }
         fclose($file);
+    }
+
+    /**
+     * The Values as the csv of cellstream has them, for the libraries that
+     * would write a bool as 1 or 0 and a date in a form of their own.
+     *
+     * @param list<int|float|string|bool|DateTimeImmutable> $values
+     * @return list<int|float|string>
+     */
+    public static function fields(array $values): array
+    {
+        return array_map(fn($value) => match (true) {
+            is_bool($value) => $value ? 'TRUE' : 'FALSE',
+            $value instanceof DateTimeImmutable => $value->format('Y-m-d H:i:s'),
+            default => $value,
+        }, $values);
     }
 
     public function read(string $format, string $path): int

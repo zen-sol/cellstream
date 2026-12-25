@@ -14,7 +14,7 @@ use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Style\Style;
 
 /**
- * PhpSpreadsheet in xls, from its documentation only: a Style applied to
+ * PhpSpreadsheet, from its documentation only: a Style applied to
  * each Cell with applyFromArray, as the recipes advise; the Style of an
  * empty row by its index with addCellXf and setXfIndex, from the API
  * reference. The reads load data only, without empty Cells.
@@ -33,13 +33,17 @@ final class PhpSpreadsheetLibrary implements Library
 
     public function formats(): array
     {
-        return ['xls'];
+        return ['csv', 'xls', 'xlsx', 'ods'];
     }
 
     public function write(Dataset $dataset, string $format, string $path): void
     {
         $styles = self::styles(false);
         $dates = self::styles(true);
+        if ($format === 'csv') {
+            // The csv holds the text a date shows: that of cellstream.
+            $dates[0] = ['numberFormat' => ['formatCode' => 'yyyy-mm-dd hh:mm:ss']];
+        }
         $spreadsheet = new Spreadsheet();
         $rowStyle = new Style();
         $rowStyle->applyFromArray($styles[7] ?? []);
@@ -70,14 +74,14 @@ final class PhpSpreadsheetLibrary implements Library
                 $worksheet->getRowDimension(++$row)->setXfIndex($rowXf);
             }
         }
-        IOFactory::createWriter($spreadsheet, 'Xls')->save($path);
+        IOFactory::createWriter($spreadsheet, ucfirst($format))->save($path);
         $spreadsheet->disconnectWorksheets();
     }
 
     public function read(string $format, string $path): int
     {
         $count = 0;
-        $reader = IOFactory::createReader('Xls');
+        $reader = IOFactory::createReader(ucfirst($format));
         $reader->setReadDataOnly(true);
         $reader->setReadEmptyCells(false);
         $spreadsheet = $reader->load($path);
