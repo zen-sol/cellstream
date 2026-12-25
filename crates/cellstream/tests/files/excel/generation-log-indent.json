@@ -1,0 +1,75 @@
+﻿{
+    "generatedAt":  "2026-12-24T19:02:33Z",
+    "excelVersion":  "16.0",
+    "excelBuild":  20625,
+    "uiLanguage":  1040,
+    "decimalSep":  ",",
+    "listSep":  ";",
+    "standardFont":  "Aptos Narrow 11",
+    "dpi":  96,
+    "columnWidths":  [
+
+                     ],
+    "notes":  [
+
+              ],
+    "indent":  {
+                   "indent.xlsx":  [
+                                       "general 2 -\u003e alignment 1, indent 2, down -4142/2, up -4142/2",
+                                       "left 2 -\u003e alignment -4131, indent 2, down -4142/2, up -4142/2",
+                                       "center 2 -\u003e alignment -4108, indent 2, down -4142/2, up -4142/2",
+                                       "right 2 -\u003e alignment -4152, indent 2, down -4142/2, up -4142/2",
+                                       "fill 2 -\u003e alignment 5, indent 2, down -4142/2, up -4142/2",
+                                       "justify 2 -\u003e alignment -4130, indent 2, down -4142/2, up -4142/2",
+                                       "centerContinuous 2 -\u003e alignment 7, indent 2, down -4142/2, up -4142/2",
+                                       "distributed 2 -\u003e alignment -4117, indent 2, down -4142/2, up -4142/2",
+                                       "left 1 -\u003e alignment -4131, indent 1, down -4142/2, up -4142/2",
+                                       "left 15 -\u003e alignment -4131, indent 15, down -4142/2, up -4142/2",
+                                       "left 16 -\u003e alignment -4131, indent 16, down -4142/2, up -4142/2",
+                                       "left 250 -\u003e alignment -4131, indent 250, down -4142/2, up -4142/2",
+                                       "left 2, 45 degrees -\u003e alignment -4131, indent 2, down -4142/2, up -4142/2",
+                                       "up -\u003e alignment 1, indent 0, down -4142/2, up 1/-4138",
+                                       "down -\u003e alignment 1, indent 0, down 1/2, up -4142/2",
+                                       "both -\u003e alignment 1, indent 0, down -4119/4, up -4119/4",
+                                       "no direction -\u003e alignment 1, indent 0, down -4142/2, up -4142/2",
+                                       "no line -\u003e alignment 1, indent 0, down -4142/2, up -4142/2",
+                                       "automatic colour -\u003e alignment 1, indent 0, down -4142/2, up 1/1"
+                                   ],
+                   "indent-limits.xlsx":  [
+                                              "251 -\u003e alignment -4131, indent 251, down -4142/2, up -4142/2",
+                                              "255 -\u003e alignment -4131, indent 255, down -4142/2, up -4142/2",
+                                              "256 -\u003e alignment -4131, indent 0, down -4142/2, up -4142/2",
+                                              "-1 -\u003e alignment -4131, indent 0, down -4142/2, up -4142/2",
+                                              "big -\u003e alignment -4131, indent 0, down -4142/2, up -4142/2",
+                                              "1.5 -\u003e alignment -4131, indent 0, down -4142/2, up -4142/2"
+                                          ],
+                   "indent-ods.ods":  [
+                                          "start 0.17cm -\u003e alignment -4131, indent 0, down -4142/2, up -4142/2",
+                                          "start 0.18cm -\u003e alignment -4131, indent 1, down -4142/2, up -4142/2",
+                                          "start 0.529cm -\u003e alignment -4131, indent 1, down -4142/2, up -4142/2",
+                                          "start 0.53cm -\u003e alignment -4131, indent 2, down -4142/2, up -4142/2",
+                                          "start 20pt -\u003e alignment -4131, indent 2, down -4142/2, up -4142/2",
+                                          "start 100cm -\u003e alignment -4131, indent 250, down -4142/2, up -4142/2",
+                                          "start -0.1cm -\u003e alignment -4131, indent 0, down -4142/2, up -4142/2",
+                                          "start -1cm -\u003e alignment -4131, indent 250, down -4142/2, up -4142/2",
+                                          "start 5% -\u003e alignment -4131, indent 36, down -4142/2, up -4142/2",
+                                          "start 0% -\u003e alignment -4131, indent 0, down -4142/2, up -4142/2",
+                                          "start, right margin -\u003e alignment -4131, indent 0, down -4142/2, up -4142/2",
+                                          "start, both margins -\u003e alignment -4131, indent 1, down -4142/2, up -4142/2",
+                                          "end, left margin -\u003e alignment -4152, indent 0, down -4142/2, up -4142/2",
+                                          "end, right margin -\u003e alignment -4152, indent 2, down -4142/2, up -4142/2",
+                                          "end, both margins -\u003e alignment -4152, indent 2, down -4142/2, up -4142/2",
+                                          "no alignment -\u003e alignment 1, indent 2, down -4142/2, up -4142/2",
+                                          "center -\u003e alignment -4108, indent 0, down -4142/2, up -4142/2",
+                                          "justify -\u003e alignment -4130, indent 0, down -4142/2, up -4142/2",
+                                          "fill -\u003e alignment 5, indent 0, down -4142/2, up -4142/2",
+                                          "bl-tr -\u003e alignment 1, indent 0, down -4142/2, up 1/2",
+                                          "tl-br -\u003e alignment 1, indent 0, down 1/-4138, up -4142/2",
+                                          "two lines -\u003e alignment 1, indent 0, down -4119/4, up -4119/4",
+                                          "bl-tr none -\u003e alignment 1, indent 0, down 1/2, up -4142/2"
+                                      ]
+               },
+    "failed":  [
+
+               ]
+}

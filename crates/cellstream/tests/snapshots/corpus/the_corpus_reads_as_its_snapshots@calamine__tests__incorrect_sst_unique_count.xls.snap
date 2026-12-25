@@ -21,20 +21,20 @@ width 0 25 158
 width 0 26 146
 width 0 27..=28 165
 width 0 29..=255 64
-style 0 Style { font: Font { name: Some("Verdana"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 0 Style { font: Font { name: Some("Verdana"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 1 1 String("Title:") None s0
-style 1 Style { font: Font { name: Some("Verdana"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 9, g: 91, b: 166 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 1 Style { font: Font { name: Some("Verdana"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 9, g: 91, b: 166 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 1 2 String("A&E Attendances & Emergency Admission monthly statistics, NHS and independent sector organisations in England") None s1
-style 2 Style { font: Font { name: Some("Verdana"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 9, g: 91, b: 166 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 2 Style { font: Font { name: Some("Verdana"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 9, g: 91, b: 166 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 1 3 Empty None s2
 cell 0 1 4 Empty None s2
-style 3 Style { font: Font { name: Some("Verdana"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 3 Style { font: Font { name: Some("Verdana"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 1 6 Empty None s3
 cell 0 1 7 Empty None s3
 cell 0 1 8 Empty None s3
 cell 0 1 9 Empty None s3
 cell 0 1 10 Empty None s3
-style 4 Style { font: Font { name: Some("Verdana"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 4 Style { font: Font { name: Some("Verdana"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 1 11 Empty None s4
 cell 0 2 1 Empty None s0
 cell 0 2 2 Empty None s1
@@ -47,9 +47,9 @@ cell 0 2 9 Empty None s3
 cell 0 2 10 Empty None s3
 cell 0 2 11 Empty None s4
 cell 0 3 1 String("Summary:") None s0
-style 5 Style { font: Font { name: Some("Verdana"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 5 Style { font: Font { name: Some("Verdana"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 3 2 String("A&E attendances, performance and emergency admissions") None s5
-style 6 Style { font: Font { name: Some("Verdana"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 6 Style { font: Font { name: Some("Verdana"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 3 3 Empty None s6
 cell 0 3 4 Empty None s6
 cell 0 3 6 Empty None s3
@@ -57,7 +57,7 @@ cell 0 3 7 Empty None s3
 cell 0 3 8 Empty None s3
 cell 0 3 9 Empty None s3
 cell 0 3 10 Empty None s3
-style 7 Style { font: Font { name: Some("Verdana"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 7 Style { font: Font { name: Some("Verdana"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 3 11 Empty None s7
 cell 0 4 1 Empty None s0
 cell 0 4 2 Empty None s6
@@ -69,10 +69,10 @@ cell 0 4 8 Empty None s3
 cell 0 4 9 Empty None s3
 cell 0 4 10 Empty None s3
 cell 0 5 1 String("Period:") None s0
-style 8 Style { font: Font { name: Some("Verdana"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 9, g: 91, b: 166 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+style 8 Style { font: Font { name: Some("Verdana"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 9, g: 91, b: 166 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@"), indent: None }
 cell 0 5 2 String("December 2022") None s8
 cell 0 5 3 Empty None s8
-style 9 Style { font: Font { name: Some("Verdana"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 9, g: 91, b: 166 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mmm-yy") }
+style 9 Style { font: Font { name: Some("Verdana"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 9, g: 91, b: 166 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mmm-yy"), indent: None }
 cell 0 5 4 Empty None s9
 cell 0 5 6 Empty None s3
 cell 0 5 7 Empty None s3
@@ -80,7 +80,7 @@ cell 0 5 8 Empty None s3
 cell 0 5 9 Empty None s3
 cell 0 5 10 Empty None s3
 cell 0 6 1 String("Source:") None s0
-style 10 Style { font: Font { name: Some("Verdana"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 10 Style { font: Font { name: Some("Verdana"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 6 2 String("SDCS data collection - MSitAE") None s10
 cell 0 6 3 Empty None s10
 cell 0 6 6 Empty None s3
@@ -89,7 +89,7 @@ cell 0 6 8 Empty None s3
 cell 0 6 9 Empty None s3
 cell 0 6 10 Empty None s3
 cell 0 7 1 String("Basis:") None s0
-style 11 Style { font: Font { name: Some("Verdana"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 11 Style { font: Font { name: Some("Verdana"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 7 2 String("Provider") None s11
 cell 0 7 6 Empty None s3
 cell 0 7 7 Empty None s3
@@ -97,16 +97,16 @@ cell 0 7 8 Empty None s3
 cell 0 7 9 Empty None s3
 cell 0 7 10 Empty None s3
 cell 0 8 1 String("Published:") None s0
-style 12 Style { font: Font { name: Some("Verdana"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy") }
+style 12 Style { font: Font { name: Some("Verdana"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy"), indent: None }
 cell 0 8 2 String("12th January 2023") None s12
-style 13 Style { font: Font { name: Some("Verdana"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00%") }
+style 13 Style { font: Font { name: Some("Verdana"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00%"), indent: None }
 cell 0 8 6 Empty None s13
 cell 0 8 7 Empty None s13
 cell 0 8 8 Empty None s13
 cell 0 8 9 Empty None s13
 cell 0 8 10 Empty None s13
 cell 0 9 1 String("Revised:") None s0
-style 14 Style { font: Font { name: Some("Verdana"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+style 14 Style { font: Font { name: Some("Verdana"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@"), indent: None }
 cell 0 9 2 String("11th May 2023") None s14
 cell 0 9 3 Empty None s14
 cell 0 9 6 Empty None s3
@@ -123,7 +123,7 @@ cell 0 10 9 Empty None s3
 cell 0 10 10 Empty None s3
 cell 0 11 1 String("Contact:") None s0
 cell 0 11 2 String("Chris Evison - England.nhsdata@nhs.net") None s11
-style 15 Style { font: Font { name: Some("Verdana"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0") }
+style 15 Style { font: Font { name: Some("Verdana"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0"), indent: None }
 cell 0 11 3 Empty None s15
 cell 0 11 4 Empty None s15
 cell 0 11 5 Empty None s15
@@ -149,9 +149,9 @@ cell 0 11 24 Empty None s15
 cell 0 11 25 Empty None s15
 cell 0 11 26 Empty None s15
 cell 0 12 1 Empty None s0
-style 16 Style { font: Font { name: Some("Verdana"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 9, g: 91, b: 166 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 16 Style { font: Font { name: Some("Verdana"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 9, g: 91, b: 166 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 13 1 String("System Level Data") None s16
-style 17 Style { font: Font { name: Some("Verdana"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 9, g: 91, b: 166 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0") }
+style 17 Style { font: Font { name: Some("Verdana"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 9, g: 91, b: 166 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0"), indent: None }
 cell 0 13 3 Empty None s17
 cell 0 13 4 Empty None s17
 cell 0 13 5 Empty None s17
@@ -177,16 +177,16 @@ cell 0 13 24 Empty None s17
 cell 0 13 25 Empty None s17
 cell 0 13 26 Empty None s17
 cell 0 14 1 Empty None s16
-style 18 Style { font: Font { name: Some("Verdana"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 9, g: 91, b: 166 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 18 Style { font: Font { name: Some("Verdana"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 9, g: 91, b: 166 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: None }), left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 14 2 Empty None s18
-style 19 Style { font: Font { name: Some("Verdana"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 9, g: 91, b: 166 }) }, fill: Some(Color { r: 237, g: 243, b: 249 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 19 Style { font: Font { name: Some("Verdana"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 9, g: 91, b: 166 }) }, fill: Some(Color { r: 237, g: 243, b: 249 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 14 3 String("A&E attendances") None s19
-style 20 Style { font: Font { name: Some("Verdana"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 9, g: 91, b: 166 }) }, fill: Some(Color { r: 237, g: 243, b: 249 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 20 Style { font: Font { name: Some("Verdana"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 9, g: 91, b: 166 }) }, fill: Some(Color { r: 237, g: 243, b: 249 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: None, diagonal: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 14 4 Empty None s20
 cell 0 14 5 Empty None s20
-style 21 Style { font: Font { name: Some("Verdana"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 9, g: 91, b: 166 }) }, fill: Some(Color { r: 237, g: 243, b: 249 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 21 Style { font: Font { name: Some("Verdana"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 9, g: 91, b: 166 }) }, fill: Some(Color { r: 237, g: 243, b: 249 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None, diagonal: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 14 6 Empty None s21
-style 22 Style { font: Font { name: Some("Verdana"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 9, g: 91, b: 166 }) }, fill: Some(Color { r: 237, g: 243, b: 249 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 22 Style { font: Font { name: Some("Verdana"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 9, g: 91, b: 166 }) }, fill: Some(Color { r: 237, g: 243, b: 249 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 14 7 String("A&E attendances < 4 hours from arrival to admission, transfer or discharge") None s22
 cell 0 14 8 Empty None s22
 cell 0 14 9 Empty None s22
@@ -195,12 +195,12 @@ cell 0 14 11 String("A&E attendances > 4 hours from arrival to admission, transf
 cell 0 14 12 Empty None s22
 cell 0 14 13 Empty None s22
 cell 0 14 14 Empty None s22
-style 23 Style { font: Font { name: Some("Verdana"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 9, g: 91, b: 166 }) }, fill: Some(Color { r: 237, g: 243, b: 249 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 23 Style { font: Font { name: Some("Verdana"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 9, g: 91, b: 166 }) }, fill: Some(Color { r: 237, g: 243, b: 249 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 14 15 String("Percentage of attendances within 4 hours") None s23
-style 24 Style { font: Font { name: Some("Verdana"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 9, g: 91, b: 166 }) }, fill: Some(Color { r: 237, g: 243, b: 249 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 24 Style { font: Font { name: Some("Verdana"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 9, g: 91, b: 166 }) }, fill: Some(Color { r: 237, g: 243, b: 249 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: None, diagonal: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 14 16 Empty None s24
 cell 0 14 17 Empty None s24
-style 25 Style { font: Font { name: Some("Verdana"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 9, g: 91, b: 166 }) }, fill: Some(Color { r: 237, g: 243, b: 249 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 25 Style { font: Font { name: Some("Verdana"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 9, g: 91, b: 166 }) }, fill: Some(Color { r: 237, g: 243, b: 249 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None, diagonal: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 14 18 Empty None s25
 cell 0 14 19 String("Emergency Admissions") None s22
 cell 0 14 20 Empty None s22
@@ -210,10 +210,10 @@ cell 0 14 23 Empty None s22
 cell 0 14 24 Empty None s22
 cell 0 14 25 Empty None s22
 cell 0 14 26 Empty None s22
-style 26 Style { font: Font { name: Some("Verdana"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 9, g: 91, b: 166 }) }, fill: Some(Color { r: 237, g: 243, b: 249 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 26 Style { font: Font { name: Some("Verdana"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 9, g: 91, b: 166 }) }, fill: Some(Color { r: 237, g: 243, b: 249 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 15 1 String("Code") None s26
 cell 0 15 2 String("System") None s26
-style 27 Style { font: Font { name: Some("Verdana"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 9, g: 91, b: 166 }) }, fill: Some(Color { r: 237, g: 243, b: 249 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 27 Style { font: Font { name: Some("Verdana"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 9, g: 91, b: 166 }) }, fill: Some(Color { r: 237, g: 243, b: 249 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 15 3 String("Type 1 Departments - Major A&E") None s27
 cell 0 15 4 String("Type 2 Departments - Single Specialty") None s27
 cell 0 15 5 String("Type 3 Departments - Other A&E/Minor Injury Unit") None s27
@@ -238,10 +238,10 @@ cell 0 15 23 String("Other Emergency admissions (i.e not via A&E)") None s27
 cell 0 15 24 String("Total Emergency Admissions") None s27
 cell 0 15 25 String("Number of patients spending >4 hours from decision to admit to admission") None s27
 cell 0 15 26 String("Number of patients spending >12 hours from decision to admit to admission") None s27
-style 28 Style { font: Font { name: Some("Verdana"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 28 Style { font: Font { name: Some("Verdana"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 16 1 String("-") None s28
 cell 0 16 2 String("-") None s28
-style 29 Style { font: Font { name: Some("Verdana"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0") }
+style 29 Style { font: Font { name: Some("Verdana"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0"), indent: None }
 cell 0 16 3 Number(1437681.0) None s29
 cell 0 16 4 Number(36592.0) None s29
 cell 0 16 5 Number(819806.0) None s29
@@ -251,4 +251,4 @@ cell 0 16 8 Number(29932.0) None s29
 cell 0 16 9 Number(679839.0) None s29
 cell 0 16 10 Number(1333914.0) None s29
 cell 0 16 11 Number(633276.0) None s29
-… 28410 more lines, 28243 Cells, sha256 8809da86ea7a4b920cff7625b4b0f53e97d4dda5551dba96e41141d2f5dbe85b
+… 28410 more lines, 28243 Cells, sha256 8eb4ab1dbda12d4a2098fe0250b7e5afd422e2749fefd7fe54d4ffbfa5046ac5

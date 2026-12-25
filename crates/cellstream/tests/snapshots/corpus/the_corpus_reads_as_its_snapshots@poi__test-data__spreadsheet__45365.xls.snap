@@ -16,7 +16,7 @@ width 0 2..=3 70
 width 0 4..=6 63
 width 0 7..=24 70
 width 0 25..=255 64
-style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("stuff") None s0
 cell 0 0 1 Number(0.0) None s0
 cell 0 0 2 Number(1.0) None s0
@@ -67,7 +67,7 @@ cell 0 1 21 Number(323437.0) None s0
 cell 0 1 22 Number(311310.0) None s0
 cell 0 1 23 Number(256985.0) None s0
 cell 0 1 24 Number(186132.0) None s0
-style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0") }
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0"), indent: None }
 cell 0 2 0 Number(2.0) None s1
 cell 0 2 1 Number(36706.0) None s0
 cell 0 2 2 Number(18737.0) None s0
@@ -218,4 +218,4 @@ cell 0 7 21 Number(2.041362) None s0
 cell 0 7 22 Number(2.329393) None s0
 cell 0 7 23 Number(1.554798) None s0
 cell 0 7 24 Number(0.566131) None s0
-… 3702 more lines, 3701 Cells, sha256 68d8b0311cbf573b4806a9952a880b3765bd7b10f36954b5f3889aba41c8ce2c
+… 3702 more lines, 3701 Cells, sha256 230529bae3e8b4556816cdfead8ea8e4bf9d661be093d5f08d7d6848650d41d2

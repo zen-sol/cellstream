@@ -11,7 +11,7 @@ property last_modified_by Some("microsoft-image@theuniverse.today")
 property created Some(Timestamp { seconds: 1779575646 })
 property modified Some(Timestamp { seconds: 1779607809 })
 sheet 0 Sheet1 Visible
-style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 Number(1.0) None s0
 cell 0 0 1 String("k") None s0
 cell 0 1 0 Number(2.0) None s0
@@ -67,7 +67,7 @@ cell 0 7 3 Error(Num) Some("=PERCENTILE.EXC($A$1:$A$10,B8)") s0
 cell 0 7 6 Number(1.0) Some("=QUARTILE.INC($A$1:$A$10,F8)") s0
 cell 0 7 7 Error(Num) Some("=QUARTILE.EXC($A$1:$A$10,F8)") s0
 cell 0 8 0 Number(9.0) None s0
-style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0%") }
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0%"), indent: None }
 cell 0 8 1 Number(0.8) None s1
 cell 0 8 2 Number(8.2) Some("=PERCENTILE.INC($A$1:$A$10,B9)") s0
 cell 0 8 3 Number(8.8) Some("=PERCENTILE.EXC($A$1:$A$10,B9)") s0

@@ -11,6 +11,10 @@ use crate::{Error, ErrorKind, Result};
 /// Font.fontName) and of xlsx ([MS-OI29500] 2.1.711, Part 1 §18.8.29): 31.
 pub(crate) const MAX_FONT_NAME: usize = 31;
 
+/// The highest indent of every File Format ([MS-XLS] 2.5.108 `extType`
+/// 0x000F; spec §5.3): Excel does not open an xls with a higher one.
+pub(crate) const MAX_INDENT: u8 = 250;
+
 /// The rotation and the vertical text of the one field of xls ([MS-XLS]
 /// 2.5.289 `trot`) and xlsx ([ECMA-376-1] §18.8.1 `textRotation`): 0 to 90
 /// counterclockwise, 91 to 180 clockwise as -1 to -90, 255 vertical text
@@ -75,6 +79,8 @@ pub struct Style {
     pub hidden: Option<bool>,
     /// The Number Format, in Excel syntax (for example `0.00%`).
     pub number_format: Option<String>,
+    /// The levels of indent of the text, from 0 to 250.
+    pub indent: Option<u8>,
 }
 
 /// The font of a [`Style`].
@@ -131,10 +137,12 @@ pub struct Borders {
     pub bottom: Option<Border>,
     /// The left border.
     pub left: Option<Border>,
+    /// The diagonal lines across the Cell.
+    pub diagonal: Option<Diagonal>,
 }
 
 impl Borders {
-    /// The same border on all four sides.
+    /// The same border on all four sides, without diagonal lines.
     pub fn all(style: BorderStyle, color: Option<Color>) -> Self {
         let border = Some(Border::new(style, color));
         Self {
@@ -142,7 +150,82 @@ impl Borders {
             right: border,
             bottom: border,
             left: border,
+            diagonal: None,
         }
+    }
+}
+
+/// The diagonal lines of [`Borders`]: one line style and colour for both
+/// directions, as in Excel.
+///
+/// # Examples
+///
+/// ```
+/// use cellstream::{Border, BorderStyle, Borders, Diagonal, DiagonalDirection};
+///
+/// let mut crossed = Borders::default();
+/// let thin = Border::new(BorderStyle::Thin, None);
+/// crossed.diagonal = Some(Diagonal::new(DiagonalDirection::Both, thin));
+/// ```
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Diagonal {
+    /// Which lines there are.
+    pub direction: DiagonalDirection,
+    /// Their line style and colour.
+    pub border: Border,
+}
+
+impl Diagonal {
+    /// Diagonal lines in this direction, with the style and colour of
+    /// `border`.
+    pub fn new(direction: DiagonalDirection, border: Border) -> Self {
+        Self { direction, border }
+    }
+
+    /// The lines of a file that says of each direction whether it is there;
+    /// none without either.
+    pub(crate) fn of(up: bool, down: bool, border: Border) -> Option<Self> {
+        let direction = match (up, down) {
+            (true, true) => DiagonalDirection::Both,
+            (true, false) => DiagonalDirection::Up,
+            (false, true) => DiagonalDirection::Down,
+            (false, false) => return None,
+        };
+        Some(Self { direction, border })
+    }
+}
+
+/// The direction of a [`Diagonal`], from left to right.
+///
+/// # Examples
+///
+/// ```
+/// use cellstream::{Border, BorderStyle, Diagonal, DiagonalDirection};
+///
+/// let up = Diagonal::new(DiagonalDirection::Up, Border::new(BorderStyle::Hair, None));
+/// assert_eq!(up.direction, DiagonalDirection::Up);
+/// ```
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum DiagonalDirection {
+    /// From the bottom left corner to the top right one.
+    Up,
+    /// From the top left corner to the bottom right one.
+    Down,
+    /// Both lines.
+    Both,
+}
+
+impl DiagonalDirection {
+    /// Whether the line up is there.
+    pub(crate) fn has_up(self) -> bool {
+        self != Self::Down
+    }
+
+    /// Whether the line down is there.
+    pub(crate) fn has_down(self) -> bool {
+        self != Self::Up
     }
 }
 
@@ -445,8 +528,8 @@ impl StyleRegistry {
     /// # Errors
     ///
     /// [`ErrorKind::InvalidValue`] if the rotation is outside -90..=90, if the
-    /// text is both vertical and rotated, or if the font size is not finite
-    /// and greater than 0;
+    /// text is both vertical and rotated, if the indent is above 250, or if
+    /// the font size is not finite and greater than 0;
     /// [`ErrorKind::MemoryBudgetExceeded`] if a new Style does not fit.
     pub(crate) fn add(&mut self, style: Style, budget: &mut MemoryBudget) -> Result<StyleId> {
         validate(&style)?;
@@ -496,6 +579,14 @@ fn validate(style: &Style) -> Result<()> {
             "vertical text cannot also be rotated: xls and xlsx store both in one field",
         ));
     }
+    if let Some(indent) = style.indent
+        && indent > MAX_INDENT
+    {
+        return Err(Error::new(
+            ErrorKind::InvalidValue,
+            format!("indent {indent} is above {MAX_INDENT} levels"),
+        ));
+    }
     if let Some(size) = style.font.size
         && !(size.is_finite() && size > 0.0)
     {
@@ -537,6 +628,7 @@ impl Hash for Key {
             locked,
             hidden,
             number_format,
+            indent,
         } = &self.0;
         let Font {
             name,
@@ -552,13 +644,15 @@ impl Hash for Key {
         (bold, italic, underline, strikethrough, color).hash(state);
         (fill, borders, h_align, v_align, wrap_text, shrink_to_fit).hash(state);
         (rotation, vertical_text, locked, hidden, number_format).hash(state);
+        indent.hash(state);
     }
 }
 
 /// `default` with the neutral value of each property it does not say, so
 /// an explicit neutral value is absent after [`difference`] (spec §5.3,
-/// Phase 9 grilling Q12): false flags, `General`, rotation 0, locked, and
-/// the vertical alignment `v_align` (`Bottom` in xlsx and xls, none in ods).
+/// Phase 9 grilling Q12): false flags, `General`, rotation and indent 0,
+/// locked, and the vertical alignment `v_align` (`Bottom` in xlsx and xls,
+/// none in ods).
 /// No underline is already `None`.
 pub(crate) fn with_neutrals(mut default: Style, v_align: Option<VAlign>) -> Style {
     for flag in [
@@ -575,6 +669,7 @@ pub(crate) fn with_neutrals(mut default: Style, v_align: Option<VAlign>) -> Styl
     default.locked.get_or_insert(true);
     default.h_align.get_or_insert(HAlign::General);
     default.rotation.get_or_insert(0);
+    default.indent.get_or_insert(0);
     default.v_align = default.v_align.or(v_align);
     default
 }
@@ -602,6 +697,7 @@ pub(crate) fn difference(full: Style, default: &Style) -> Style {
     style.borders.right = pick(full.borders.right, default.borders.right.as_ref());
     style.borders.bottom = pick(full.borders.bottom, default.borders.bottom.as_ref());
     style.borders.left = pick(full.borders.left, default.borders.left.as_ref());
+    style.borders.diagonal = pick(full.borders.diagonal, default.borders.diagonal.as_ref());
     style.h_align = pick(full.h_align, default.h_align.as_ref());
     style.v_align = pick(full.v_align, default.v_align.as_ref());
     style.wrap_text = pick(full.wrap_text, default.wrap_text.as_ref());
@@ -611,6 +707,7 @@ pub(crate) fn difference(full: Style, default: &Style) -> Style {
     style.locked = pick(full.locked, default.locked.as_ref());
     style.hidden = pick(full.hidden, default.hidden.as_ref());
     style.number_format = pick(full.number_format, default.number_format.as_ref());
+    style.indent = pick(full.indent, default.indent.as_ref());
     style
 }
 
@@ -739,6 +836,22 @@ mod tests {
             ..Style::default()
         };
         assert!(registry.add(edge, &mut budget).is_ok());
+    }
+
+    // Spec §5.3 (user decision, #827 11.3b): 0 to 250 in every File Format.
+    #[test]
+    fn indent_above_250_is_invalid() {
+        let mut budget = budget();
+        let mut registry = StyleRegistry::new(&mut budget).unwrap();
+        let mut indented = |indent| {
+            let style = Style {
+                indent: Some(indent),
+                ..Style::default()
+            };
+            registry.add(style, &mut budget).map_err(|e| e.kind())
+        };
+        assert!(indented(250).is_ok());
+        assert_eq!(indented(251), Err(ErrorKind::InvalidValue));
     }
 
     #[test]

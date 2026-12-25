@@ -4,8 +4,13 @@
 use std::fmt::{self, Write as _};
 
 use crate::{
-    BorderStyle, Error, ErrorKind, HAlign, Result, Style, StyleFidelity, Underline, VAlign,
+    BorderStyle, DiagonalDirection, Error, ErrorKind, HAlign, Result, Style, StyleFidelity,
+    Underline, VAlign,
 };
+
+/// A level of indent in thousandths of a centimetre, as Excel writes it
+/// whatever the font (spec §5.3).
+pub(super) const INDENT_LEVEL: u32 = 353;
 
 /// The formatting properties of `style` as the children of an ods
 /// `<style:style style:family="table-cell">`: `style:table-cell-properties`,
@@ -24,11 +29,12 @@ pub(crate) fn properties(style: &Style, fidelity: StyleFidelity) -> Result<Strin
         "style:table-cell-properties",
         &cell_properties(style, h_align, fidelity)?,
     );
+    let margins = margins(style, fidelity)?;
     if let Some((text_align, _)) = h_align {
         // §20.223
         let _ = write!(
             out,
-            r#"<style:paragraph-properties fo:text-align="{text_align}"/>"#
+            r#"<style:paragraph-properties fo:text-align="{text_align}"{margins}/>"#
         );
     }
     element(
@@ -37,6 +43,28 @@ pub(crate) fn properties(style: &Style, fidelity: StyleFidelity) -> Result<Strin
         &text_properties(style, fidelity)?,
     );
     Ok(out)
+}
+
+/// The margins of an indent (§20.207, §20.208), which Excel keeps in ods
+/// only for a text to the left or to the right; to the right both, since
+/// Excel reads the right one and LibreOffice the left one (spec §5.3).
+fn margins(style: &Style, fidelity: StyleFidelity) -> Result<String> {
+    let Some(indent) = style.indent.filter(|&indent| indent > 0) else {
+        return Ok(String::new());
+    };
+    let margin = f64::from(u32::from(indent) * INDENT_LEVEL) / 1000.0;
+    let left = format!(r#" fo:margin-left="{margin}cm""#);
+    let (margins, exact) = match style.h_align {
+        Some(HAlign::Left) => (left, true),
+        Some(HAlign::Right) => (format!(r#"{left} fo:margin-right="{margin}cm""#), true),
+        _ => (String::new(), false),
+    };
+    approximate(
+        margins,
+        exact,
+        &format_args!("the indent {indent} of a text not aligned to the left or to the right"),
+        fidelity,
+    )
 }
 
 /// The `fo:text-align` of a horizontal alignment, and whether it repeats
@@ -159,17 +187,29 @@ fn cell_properties(
     Ok(out)
 }
 
-/// The borders side by side, as Excel writes them (§20.183).
+/// The borders side by side, as Excel writes them (§20.183), and the
+/// diagonal lines (§20.259, §20.261).
 fn borders(out: &mut String, style: &Style, fidelity: StyleFidelity) -> Result<()> {
     let borders = &style.borders;
-    for (side, border) in [
-        ("top", borders.top),
-        ("bottom", borders.bottom),
-        ("left", borders.left),
-        ("right", borders.right),
+    let diagonal = |has: fn(DiagonalDirection) -> bool| {
+        borders
+            .diagonal
+            .filter(|diagonal| has(diagonal.direction))
+            .map(|diagonal| diagonal.border)
+    };
+    for (name, border) in [
+        ("fo:border-top", borders.top),
+        ("fo:border-bottom", borders.bottom),
+        ("fo:border-left", borders.left),
+        ("fo:border-right", borders.right),
+        ("style:diagonal-bl-tr", diagonal(DiagonalDirection::has_up)),
+        (
+            "style:diagonal-tl-br",
+            diagonal(DiagonalDirection::has_down),
+        ),
     ] {
         if let Some(border) = border {
-            let _ = write!(out, r#" fo:border-{side}=""#);
+            let _ = write!(out, r#" {name}=""#);
             out.push_str(border_line(border.style, fidelity)?);
             if let Some(color) = border.color {
                 let _ = write!(out, " {color}");
@@ -516,6 +556,66 @@ mod tests {
                 expected,
                 "{align:?}"
             );
+        }
+    }
+
+    // §20.259, §20.261: as Excel writes them.
+    #[test]
+    fn diagonal_lines_are_cell_properties() {
+        let thin = crate::Border::new(BorderStyle::Medium, Some(crate::Color::rgb(0xFF, 0, 0)));
+        let up = r#" style:diagonal-bl-tr="2pt solid #FF0000""#;
+        let down = r#" style:diagonal-tl-br="2pt solid #FF0000""#;
+        for (direction, up, down) in [
+            (DiagonalDirection::Up, up, ""),
+            (DiagonalDirection::Down, "", down),
+            (DiagonalDirection::Both, up, down),
+        ] {
+            let mut style = Style::default();
+            style.borders.diagonal = Some(crate::Diagonal::new(direction, thin));
+            assert_eq!(
+                properties(&style, StyleFidelity::Strict).unwrap(),
+                format!("<style:table-cell-properties{up}{down}/>")
+            );
+        }
+    }
+
+    // §20.207, §20.208; spec §5.3 (user decision, #827 11.3b): 0.353cm a
+    // level as Excel writes it, to the right in both margins; with another
+    // alignment ods has no indent.
+    #[test]
+    fn indents_are_margins() {
+        let indented = |h_align, indent| Style {
+            h_align,
+            indent: Some(indent),
+            ..Style::default()
+        };
+        for (align, indent, paragraph) in [
+            (HAlign::Left, 2, r#""start" fo:margin-left="0.706cm""#),
+            (HAlign::Left, 250, r#""start" fo:margin-left="88.25cm""#),
+            (
+                HAlign::Right,
+                3,
+                r#""end" fo:margin-left="1.059cm" fo:margin-right="1.059cm""#,
+            ),
+            (HAlign::Center, 0, r#""center""#),
+        ] {
+            assert_eq!(
+                properties(&indented(Some(align), indent), StyleFidelity::Strict).unwrap(),
+                format!(
+                    r#"<style:table-cell-properties style:text-align-source="fix"/><style:paragraph-properties fo:text-align={paragraph}/>"#
+                )
+            );
+        }
+        for align in [
+            None,
+            Some(HAlign::General),
+            Some(HAlign::Center),
+            Some(HAlign::Fill),
+        ] {
+            let style = indented(align, 2);
+            assert_eq!(written(&style), written(&indented(align, 0)));
+            let error = properties(&style, StyleFidelity::Strict).unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::InvalidValue);
         }
     }
 

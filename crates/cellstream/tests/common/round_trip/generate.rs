@@ -5,8 +5,9 @@
 use std::collections::BTreeMap;
 
 use cellstream::{
-    ArrayKind, Border, BorderStyle, Borders, CellRange, Color, Date, DateTime, DocumentProperties,
-    Duration, ErrorValue, Font, Format, HAlign, Style, Timestamp, Underline, VAlign,
+    ArrayKind, Border, BorderStyle, Borders, CellRange, Color, Date, DateTime, Diagonal,
+    DiagonalDirection, DocumentProperties, Duration, ErrorValue, Font, Format, HAlign, Style,
+    Timestamp, Underline, VAlign,
 };
 use proptest::prelude::*;
 
@@ -688,6 +689,8 @@ fn style() -> impl Strategy<Value = Style> {
             .prop_filter("vertical text with a rotation", |(rotation, vertical)| {
                 *vertical != Some(true) || rotation.unwrap_or(0) == 0
             }),
+        // §5.3: xls holds up to 15 levels in the XF record.
+        prop::option::of(prop_oneof![0_u8..=16, 0_u8..=250]),
     );
     let protection = (
         prop::option::of(any::<bool>()),
@@ -707,7 +710,7 @@ fn style() -> impl Strategy<Value = Style> {
                 font,
                 fill,
                 borders,
-                (h, v, wrap, shrink, (rotation, vertical)),
+                (h, v, wrap, shrink, (rotation, vertical), indent),
                 (locked, hidden),
                 format,
             )| {
@@ -721,6 +724,7 @@ fn style() -> impl Strategy<Value = Style> {
                 style.shrink_to_fit = shrink;
                 style.rotation = rotation;
                 style.vertical_text = vertical;
+                style.indent = indent;
                 style.locked = locked;
                 style.hidden = hidden;
                 style.number_format = format.map(|(format, _)| format.to_owned());
@@ -798,14 +802,22 @@ fn borders() -> impl Strategy<Value = Borders> {
             (style, prop::option::of(color())).prop_map(|(style, color)| Border::new(style, color)),
         )
     };
-    (border(), border(), border(), border()).prop_map(|(top, right, bottom, left)| {
-        let mut borders = Borders::default();
-        borders.top = top;
-        borders.right = right;
-        borders.bottom = bottom;
-        borders.left = left;
-        borders
-    })
+    let direction = prop::sample::select(vec![
+        DiagonalDirection::Up,
+        DiagonalDirection::Down,
+        DiagonalDirection::Both,
+    ]);
+    (border(), border(), border(), border(), direction, border()).prop_map(
+        |(top, right, bottom, left, direction, diagonal)| {
+            let mut borders = Borders::default();
+            borders.top = top;
+            borders.right = right;
+            borders.bottom = bottom;
+            borders.left = left;
+            borders.diagonal = diagonal.map(|border| Diagonal::new(direction, border));
+            borders
+        },
+    )
 }
 
 /// A Value the writer of `format` accepts.

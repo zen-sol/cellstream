@@ -17,10 +17,10 @@ use crate::color::{apply_tint, indexed_color};
 use crate::memory::{Charge, MemoryBudget};
 use crate::number_format::{built_in_date_kind, built_in_format, date_kind};
 use crate::serial::DateKind;
-use crate::style::{difference, rotation_field, with_neutrals};
+use crate::style::{MAX_INDENT, difference, rotation_field, with_neutrals};
 use crate::xml_reader::{Element, XmlEvent, XmlReader};
 use crate::zip_source::ZipSource;
-use crate::{Border, BorderStyle, Color, HAlign, Result, Style, Underline, VAlign};
+use crate::{Border, BorderStyle, Color, Diagonal, HAlign, Result, Style, Underline, VAlign};
 
 /// The namespace of `DrawingML`, where the Theme keeps its colours.
 const DRAWING_NS: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
@@ -206,9 +206,17 @@ struct FontSpec {
     color: ColorSpec,
 }
 
-/// The borders of `styles.xml` ([ECMA-376-1] §18.8.4): top, right, bottom,
-/// left.
-type BorderSpec = [Option<(Option<BorderStyle>, ColorSpec)>; 4];
+/// The borders of `styles.xml` ([ECMA-376-1] §18.8.4).
+#[derive(Debug, Clone, Default, PartialEq)]
+struct BorderSpec {
+    /// The sides in the order of [`SIDES`].
+    sides: [Option<(Option<BorderStyle>, ColorSpec)>; SIDES.len()],
+    diagonal_up: bool,
+    diagonal_down: bool,
+}
+
+/// The children of `border` that count.
+const SIDES: [&str; 5] = ["top", "right", "bottom", "left", "diagonal"];
 
 /// A `cellXfs` entry ([ECMA-376-1] §18.8.45).
 #[derive(Debug, Clone, PartialEq)]
@@ -227,6 +235,7 @@ struct XfSpec {
     shrink_to_fit: bool,
     rotation: Option<i16>,
     vertical_text: Option<bool>,
+    indent: u8,
     locked: bool,
     hidden: bool,
 }
@@ -369,9 +378,14 @@ fn parse_stylesheet<B: BufRead>(
                             .map_err(|error| error.at_part(part))?;
                     }
                     (3, Section::Borders) if element.is(MAIN_NS, "border") => {
+                        let border = BorderSpec {
+                            diagonal_up: flag(&element, "diagonalUp", part)?.unwrap_or(false),
+                            diagonal_down: flag(&element, "diagonalDown", part)?.unwrap_or(false),
+                            ..BorderSpec::default()
+                        };
                         lists
                             .borders_charge
-                            .push(&mut lists.borders, BorderSpec::default(), budget)
+                            .push(&mut lists.borders, border, budget)
                             .map_err(|error| error.at_part(part))?;
                     }
                     (3, Section::CellXfs) if element.is(MAIN_NS, "xf") => {
@@ -399,12 +413,10 @@ fn parse_stylesheet<B: BufRead>(
                         solid = element.attribute(None, "patternType")?.as_deref() == Some("solid");
                     }
                     (4, Section::Borders) => {
-                        side = ["top", "right", "bottom", "left"]
-                            .iter()
-                            .position(|name| element.is(MAIN_NS, name));
+                        side = SIDES.iter().position(|name| element.is(MAIN_NS, name));
                         let style = element.attribute(None, "style")?;
                         if let (Some(at), Some(border)) = (side, lists.borders.last_mut())
-                            && let Some(slot) = border.get_mut(at)
+                            && let Some(slot) = border.sides.get_mut(at)
                         {
                             *slot = match style.as_deref() {
                                 None | Some("none") => None,
@@ -437,7 +449,7 @@ fn parse_stylesheet<B: BufRead>(
                     (5, Section::Borders) if element.is(MAIN_NS, "color") => {
                         let color = ColorSpec::of(&element, part)?;
                         if let (Some(at), Some(border)) = (side, lists.borders.last_mut())
-                            && let Some(Some((_, slot))) = border.get_mut(at)
+                            && let Some(Some((_, slot))) = border.sides.get_mut(at)
                         {
                             *slot = color;
                         }
@@ -529,6 +541,7 @@ impl XfSpec {
             shrink_to_fit: false,
             rotation: Some(0),
             vertical_text: Some(false),
+            indent: 0,
             locked: true,
             hidden: false,
         })
@@ -545,24 +558,16 @@ impl XfSpec {
             }
             self.wrap_text = flag(element, "wrapText", part)?.unwrap_or(false);
             self.shrink_to_fit = flag(element, "shrinkToFit", part)?.unwrap_or(false);
-            if let Some(text) = element.attribute(None, "textRotation")? {
-                // Spec §9.1 (user decision, #523 8.18 R18): any integer out
-                // of range, even past u32, is no rotation; only a value that
-                // is not an integer is Corrupt.
-                let value = text.trim();
-                let digits = value.strip_prefix(['+', '-']).unwrap_or(value);
-                if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
-                    return Err(corrupt(
-                        part,
-                        &format!("textRotation is {text:?}, not an integer"),
-                    ));
-                }
-                (self.rotation, self.vertical_text) = value
-                    .parse::<i64>()
-                    .ok()
-                    .and_then(|value| u32::try_from(value).ok())
-                    .map_or((None, None), rotation_field);
+            if let Some(value) = integer(element, "textRotation", part)? {
+                (self.rotation, self.vertical_text) = rotation_field(value);
             }
+            // Spec §5.3 (user decision, #827 11.3b): Excel opens an indent up
+            // to 255, but only 250 in every File Format, and reads a higher
+            // one as none.
+            self.indent = match integer(element, "indent", part)?.map(u8::try_from) {
+                Some(Ok(indent)) => indent.min(MAX_INDENT),
+                Some(Err(_)) | None => 0,
+            };
         } else if element.is(MAIN_NS, "protection") {
             self.locked = flag(element, "locked", part)?.unwrap_or(true);
             self.hidden = flag(element, "hidden", part)?.unwrap_or(false);
@@ -645,9 +650,10 @@ fn full_style(xf: &XfSpec, lists: &Lists, theme: &ThemeColors) -> (Style, Option
         .copied()
         .flatten()
         .and_then(resolve);
-    if let Some(sides) = at(xf.border).and_then(|index| lists.borders.get(index)) {
+    if let Some(border) = at(xf.border).and_then(|index| lists.borders.get(index)) {
         let side = |at: usize| {
-            sides
+            border
+                .sides
                 .get(at)
                 .copied()
                 .flatten()
@@ -657,6 +663,8 @@ fn full_style(xf: &XfSpec, lists: &Lists, theme: &ThemeColors) -> (Style, Option
         style.borders.right = side(1);
         style.borders.bottom = side(2);
         style.borders.left = side(3);
+        style.borders.diagonal =
+            side(4).and_then(|line| Diagonal::of(border.diagonal_up, border.diagonal_down, line));
     }
     style.h_align = xf.h_align;
     style.v_align = xf.v_align;
@@ -664,6 +672,7 @@ fn full_style(xf: &XfSpec, lists: &Lists, theme: &ThemeColors) -> (Style, Option
     style.shrink_to_fit = Some(xf.shrink_to_fit);
     style.rotation = xf.rotation;
     style.vertical_text = xf.vertical_text;
+    style.indent = Some(xf.indent);
     style.locked = Some(xf.locked);
     style.hidden = Some(xf.hidden);
     // Spec §5.3.1: a format of the file wins over the built-in one.
@@ -801,6 +810,32 @@ fn number<T: std::str::FromStr>(
             .map(Some)
             .map_err(|_| corrupt(part, &format!("{name} is {text:?}, not a number"))),
     }
+}
+
+/// The integer in the attribute `name`, if any; `u32::MAX` for one that a
+/// `u32` cannot hold, out of range as the caller's other high values (spec
+/// §9.1, user decision, #523 8.18 R18).
+///
+/// # Errors
+///
+/// [`ErrorKind::Corrupt`] for a value that is not an integer.
+fn integer(element: &Element<'_>, name: &str, part: &str) -> Result<Option<u32>> {
+    let Some(text) = element.attribute(None, name)? else {
+        return Ok(None);
+    };
+    let value = text.trim();
+    let digits = value.strip_prefix(['+', '-']).unwrap_or(value);
+    if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return Err(corrupt(
+            part,
+            &format!("{name} is {text:?}, not an integer"),
+        ));
+    }
+    let value = value
+        .parse::<i64>()
+        .ok()
+        .and_then(|v| u32::try_from(v).ok());
+    Ok(Some(value.unwrap_or(u32::MAX)))
 }
 
 /// The xsd:boolean in the attribute `name`, if any.

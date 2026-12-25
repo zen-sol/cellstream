@@ -20,6 +20,7 @@ mod csv_round_trip;
 mod formula_errors;
 mod io_errors;
 mod model;
+mod number_formats;
 #[path = "ods_checklist.rs"]
 mod ods_checklist_excel;
 mod ods_oracle;

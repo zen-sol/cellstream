@@ -114,6 +114,14 @@ enum BorderStyle
     case SlantDashDot;
 }
 
+/** Which diagonals of a Cell have a line: up is from the bottom left corner to the top right one. */
+enum DiagonalDirection
+{
+    case Up;
+    case Down;
+    case Both;
+}
+
 /** The horizontal alignment of a Style. */
 enum HAlign
 {
@@ -695,7 +703,7 @@ final class CsvOptions
 /**
  * The Style of a row or a Cell (spec §5.3): `null` is the default of the File
  * Format. The fill and the colors are `#RRGGBB`, the rotation in degrees, the
- * number format in the syntax of Excel. Nothing is checked here, not even
+ * number format in the syntax of Excel, the indent in levels, 0 to 250. Nothing is checked here, not even
  * UTF-8, in the Style, its Font or its Borders: the Writer checks a Style at
  * the first `addRow()` that uses it.
  */
@@ -714,6 +722,7 @@ final class Style
         public readonly ?bool $locked = null,
         public readonly ?bool $hidden = null,
         public readonly ?string $numberFormat = null,
+        public readonly ?int $indent = null,
     ) {}
 
     /** A copy with the given properties changed; `null` keeps one, a new Style sets one back to `null`. */
@@ -730,6 +739,7 @@ final class Style
         ?bool $locked = null,
         ?bool $hidden = null,
         ?string $numberFormat = null,
+        ?int $indent = null,
     ): self {}
 }
 
@@ -758,7 +768,7 @@ final class Font
     ): self {}
 }
 
-/** The four Borders of a Style; `null` is no border on that side. */
+/** The four Borders of a Style and its Diagonal; `null` is no line there. */
 final class Borders
 {
     public function __construct(
@@ -766,9 +776,10 @@ final class Borders
         public readonly ?Border $right = null,
         public readonly ?Border $bottom = null,
         public readonly ?Border $left = null,
+        public readonly ?Diagonal $diagonal = null,
     ) {}
 
-    /** The same Border on each side. */
+    /** The same Border on each side, without a Diagonal. */
     public static function all(BorderStyle $style, ?string $color = null): self {}
 }
 
@@ -782,4 +793,16 @@ final class Border
 
     /** A copy with the given properties changed; `null` keeps one. */
     public function with(?BorderStyle $style = null, ?string $color = null): self {}
+}
+
+/** The diagonal lines of a Cell: one Border for both directions. */
+final class Diagonal
+{
+    public function __construct(
+        public readonly DiagonalDirection $direction,
+        public readonly Border $border,
+    ) {}
+
+    /** A copy with the given properties changed; `null` keeps one. */
+    public function with(?DiagonalDirection $direction = null, ?Border $border = null): self {}
 }

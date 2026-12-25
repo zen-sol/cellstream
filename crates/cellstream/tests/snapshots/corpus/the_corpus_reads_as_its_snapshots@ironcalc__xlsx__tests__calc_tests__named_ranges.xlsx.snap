@@ -17,14 +17,14 @@ width 0 2 268
 width 0 3 338
 width 0 4..=5 140
 width 0 6 70
-style 0 Style { font: Font { name: None, size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 0 Style { font: Font { name: None, size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("IronCalc #1581 – Named Ranges Test") None s0
-style 1 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 1 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 1 0 String("Passed") None s1
 cell 0 1 1 String("57 / 57") Some("=COUNTIF(G5:G61,\"PASS\")&\" / \"&ROWS(G5:G61)") s1
-style 2 Style { font: Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: Some(Color { r: 89, g: 89, b: 89 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: Some(Color { r: 89, g: 89, b: 89 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 2 0 String("Result uses the named range; Expected uses the equivalent direct cell reference. Status = PASS when they match.") None s2
-style 3 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 31, g: 78, b: 120 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 3 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 31, g: 78, b: 120 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 3 0 String("#") None s3
 cell 0 3 1 String("Category") None s3
 cell 0 3 2 String("Name(s) tested") None s3
@@ -32,10 +32,10 @@ cell 0 3 3 String("Formula") None s3
 cell 0 3 4 String("Result (via name)") None s3
 cell 0 3 5 String("Expected (direct ref)") None s3
 cell 0 3 6 String("Status") None s3
-style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 4 0 Number(1.0) None s4
 cell 0 4 1 String("Single cell") None s4
-style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@"), indent: None }
 cell 0 4 2 String("TaxRate") None s5
 cell 0 4 3 String("=TaxRate") None s5
 cell 0 4 4 Number(0.08) Some("=TaxRate") s4
@@ -59,7 +59,7 @@ cell 0 7 0 Number(4.0) None s4
 cell 0 7 1 String("Single cell (date)") None s4
 cell 0 7 2 String("StartDate") None s5
 cell 0 7 3 String("=StartDate+30") None s5
-style 6 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("yyyy\\-mm\\-dd") }
+style 6 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("yyyy\\-mm\\-dd"), indent: None }
 cell 0 7 4 Date(Date { year: 2026, month: 1, day: 31 }) Some("=StartDate+30") s6
 cell 0 7 5 Date(Date { year: 2026, month: 1, day: 31 }) Some("=Inputs!B5+30") s6
 cell 0 7 6 String("PASS") Some("=IFERROR(IF(E8=F8,\"PASS\",\"FAIL\"),\"FAIL\")") s4
@@ -224,4 +224,4 @@ cell 0 30 3 String("=INDEX(SalesTable,5,2)") None s5
 cell 0 30 4 String("B") Some("=INDEX(SalesTable,5,2)") s4
 cell 0 30 5 String("B") Some("=INDEX(Data!A2:E21,5,2)") s4
 cell 0 30 6 String("PASS") Some("=IFERROR(IF(E31=F31,\"PASS\",\"FAIL\"),\"FAIL\")") s4
-… 613 more lines, 603 Cells, sha256 47fe9ab86024d00154f05a2910b09bd3f7d6514c308a9ab8b80d8b1e17450156
+… 613 more lines, 603 Cells, sha256 c71352f90a157dc50f9f75f6f723a9b6b7a29d2faff19717babda44a10af4826

@@ -7,8 +7,12 @@ use crate::ods::length::Length;
 use crate::ods::{CSS3T_NS, FO_NS, LOEXT_NS, STYLE_NS, SVG_NS};
 use crate::xml_reader::{Attributes, Element, odf_boolean};
 use crate::{
-    Border, BorderStyle, Borders, Color, Error, ErrorKind, HAlign, Result, Style, Underline, VAlign,
+    Border, BorderStyle, Borders, Color, Diagonal, Error, ErrorKind, HAlign, Result, Style,
+    Underline, VAlign,
 };
+
+use super::MAX_INDENT;
+use super::ods::INDENT_LEVEL;
 
 /// The formatting properties of an ods cell style, as its elements of
 /// properties set them. A style starts from a copy of the properties of
@@ -37,6 +41,14 @@ pub(crate) struct Properties {
     /// `loext:vertical-justify="distribute"` of LibreOffice, which
     /// distributes a vertically justified text (user decision, 6.9).
     vertical_distribute: Option<bool>,
+    /// `style:diagonal-bl-tr` (§20.259).
+    diagonal_up: Option<Border>,
+    /// `style:diagonal-tl-br` (§20.261).
+    diagonal_down: Option<Border>,
+    /// `fo:margin-left` (§20.207), in points.
+    margin_left: Option<f64>,
+    /// `fo:margin-right` (§20.208), in points.
+    margin_right: Option<f64>,
 }
 
 /// The name and the font family of a `style:font-face` (§16.23), if
@@ -110,7 +122,16 @@ impl Properties {
                 right: border_of(&line),
                 bottom: border_of(&line),
                 left: border_of(&line),
+                diagonal: None,
             };
+        }
+        for (name, line) in [
+            ("diagonal-bl-tr", &mut self.diagonal_up),
+            ("diagonal-tl-br", &mut self.diagonal_down),
+        ] {
+            if let Some(text) = element.attribute(Some(STYLE_NS), name)? {
+                *line = border_of(&text);
+            }
         }
         for (side, border) in [
             ("border-top", &mut borders.top),
@@ -199,6 +220,27 @@ impl Properties {
             Some(Vertical::Align(align)) => Some(align),
             Some(Vertical::Automatic) | None => None,
         };
+        // Spec §5.3 (user decision, #827 11.3b): of two different lines
+        // Excel shows the one down for both.
+        style.borders.diagonal = self.diagonal_down.or(self.diagonal_up).and_then(|border| {
+            Diagonal::of(
+                self.diagonal_up.is_some(),
+                self.diagonal_down.is_some(),
+                border,
+            )
+        });
+        // To the right Excel writes the right margin, LibreOffice the left
+        // one (user decision, #827 11.3b); a text aligned in another way has
+        // no indent, as in Excel.
+        style.indent = match style.h_align {
+            None | Some(HAlign::General | HAlign::Left) => self.margin_left,
+            Some(HAlign::Right) => self
+                .margin_right
+                .filter(|&points| points != 0.0)
+                .or(self.margin_left),
+            Some(_) => None,
+        }
+        .map(indent_of);
         style
     }
 
@@ -216,6 +258,19 @@ impl Properties {
         }
         if let Some(justify) = element.attribute(Some(CSS3T_NS), "text-justify")? {
             self.distribute = Some(justify == "distribute");
+        }
+        for (name, margin) in [
+            ("margin-left", &mut self.margin_left),
+            ("margin-right", &mut self.margin_right),
+        ] {
+            // §20.207: a length, or a percentage of the parent, which is
+            // ignored as that of a font size; anything else is no indent
+            // (user decision, #827 11.3b).
+            if let Some(text) = element.attribute(Some(FO_NS), name)?
+                && !crate::ods::length::is_percent(&text)
+            {
+                *margin = Some(points(&text).unwrap_or(0.0));
+            }
         }
         Ok(())
     }
@@ -411,6 +466,19 @@ fn color_of(text: &str) -> Option<Color> {
     Some(Color::rgb(r, g, b))
 }
 
+/// The levels of indent of a margin in points, to the nearest, as Excel
+/// reads them (spec §5.3).
+fn indent_of(points: f64) -> u8 {
+    let level = f64::from(INDENT_LEVEL) * 72.0 / 2540.0;
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "clamped to 0..=250"
+    )]
+    let levels = (points / level).round().clamp(0.0, f64::from(MAX_INDENT)) as u8;
+    levels
+}
+
 /// A [`Length`] (§18.3.19) in points.
 fn points(text: &str) -> Option<f64> {
     Length::parse(text)?.points()
@@ -459,7 +527,7 @@ mod tests {
     use super::*;
     use crate::memory::budget;
     use crate::xml_reader::{XmlEvent, XmlReader};
-    use crate::{Font, StyleFidelity};
+    use crate::{DiagonalDirection, Font, StyleFidelity};
 
     const NAMESPACES: &str = concat!(
         r#" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0""#,
@@ -653,6 +721,7 @@ mod tests {
                 right: border(BorderStyle::Dotted, black),
                 bottom: border(BorderStyle::Double, black),
                 left: border(BorderStyle::Thin, Some(Color::rgb(0xFF, 0, 0))),
+                diagonal: None,
             }
         );
     }
@@ -730,8 +799,95 @@ mod tests {
                 right: border(BorderStyle::Thick, None),
                 bottom: border(BorderStyle::Thick, None),
                 left: border(BorderStyle::Dotted, None),
+                diagonal: None,
             }
         );
+    }
+
+    // §20.259, §20.261; spec §5.3 (user decision, #827 11.3b): one line for
+    // both directions, that from the top left when they differ, as Excel
+    // reads them.
+    #[test]
+    fn diagonal_lines() {
+        let blue = Border::new(BorderStyle::Double, Some(Color::rgb(0, 0, 0xFF)));
+        let red = Border::new(BorderStyle::Thin, Some(Color::rgb(0xFF, 0, 0)));
+        let line = |border: Border| match border.style {
+            BorderStyle::Thin => "0.74pt solid #FF0000",
+            _ => "2.49pt double #0000FF",
+        };
+        for (up, down, expected) in [
+            (None, None, None),
+            (Some(red), None, Some((DiagonalDirection::Up, red))),
+            (None, Some(red), Some((DiagonalDirection::Down, red))),
+            (Some(red), Some(blue), Some((DiagonalDirection::Both, blue))),
+            (Some(blue), Some(red), Some((DiagonalDirection::Both, red))),
+        ] {
+            let style = read(&format!(
+                r#"<style:table-cell-properties style:diagonal-bl-tr="{}" style:diagonal-tl-br="{}"/>"#,
+                up.map_or("none", line),
+                down.map_or("none", line)
+            ));
+            let expected = expected.map(|(direction, border)| Diagonal::new(direction, border));
+            assert_eq!(style.borders.diagonal, expected);
+        }
+        // A child style removes the line of its parent.
+        let style = read(concat!(
+            r#"<style:table-cell-properties style:diagonal-bl-tr="thin solid"/>"#,
+            r#"<style:table-cell-properties style:diagonal-bl-tr="none"/>"#,
+        ));
+        assert_eq!(style.borders.diagonal, None);
+    }
+
+    // §20.207, §20.208; spec §5.3 (user decision, #827 11.3b): 0.353cm a
+    // level, to the nearest, up to 250; Excel reads the same levels in
+    // `excel/indent-ods.ods`.
+    #[test]
+    fn margins_are_levels_of_indent() {
+        for (align, margins, indent) in [
+            ("start", r#"fo:margin-left="0cm""#, Some(0)),
+            ("start", r#"fo:margin-left="0.17cm""#, Some(0)),
+            ("start", r#"fo:margin-left="0.18cm""#, Some(1)),
+            ("start", r#"fo:margin-left="0.529cm""#, Some(1)),
+            ("start", r#"fo:margin-left="0.54cm""#, Some(2)),
+            ("start", r#"fo:margin-left="20pt""#, Some(2)),
+            ("start", r#"fo:margin-left="88.25cm""#, Some(250)),
+            ("start", r#"fo:margin-left="100cm""#, Some(250)),
+            ("start", r#"fo:margin-right="0.706cm""#, None),
+            ("end", r#"fo:margin-right="0.706cm""#, Some(2)),
+            ("end", r#"fo:margin-left="0.706cm""#, Some(2)),
+            (
+                "end",
+                r#"fo:margin-left="0.353cm" fo:margin-right="0.706cm""#,
+                Some(2),
+            ),
+            (
+                "end",
+                r#"fo:margin-left="0.353cm" fo:margin-right="0cm""#,
+                Some(1),
+            ),
+            ("center", r#"fo:margin-left="0.706cm""#, None),
+            ("justify", r#"fo:margin-left="0.706cm""#, None),
+            ("start", r#"fo:margin-left="-1cm""#, Some(0)),
+            ("start", r#"fo:margin-left="50%""#, None),
+            // No indent, and the file opens.
+            ("start", r#"fo:margin-left="big""#, Some(0)),
+            ("start", r#"fo:margin-left="""#, Some(0)),
+            ("start", r#"fo:margin-left="1 cm""#, Some(0)),
+            ("start", r#"fo:margin-left="1em""#, Some(0)),
+            ("end", r#"fo:margin-right="big""#, None),
+        ] {
+            let style = read(&format!(
+                r#"<style:paragraph-properties fo:text-align="{align}" {margins}/>"#
+            ));
+            assert_eq!(style.indent, indent, "{align} {margins}");
+        }
+        let style = read(r#"<style:paragraph-properties fo:margin-left="0.706cm"/>"#);
+        assert_eq!(style.indent, Some(2));
+        let style = read(concat!(
+            r#"<style:table-cell-properties style:repeat-content="true"/>"#,
+            r#"<style:paragraph-properties fo:text-align="start" fo:margin-left="0.706cm"/>"#,
+        ));
+        assert_eq!(style.indent, None);
     }
 
     // ODF 1.4 Part 3 §17.18, §17.6: `styles.ods` of Excel, ce9 and
@@ -817,6 +973,7 @@ mod tests {
             shrink_to_fit: Some(false),
             rotation: Some(0),
             vertical_text: Some(false),
+            indent: Some(0),
             ..Style::default()
         };
         assert_eq!(style, expected);
@@ -1044,6 +1201,11 @@ mod tests {
             HAlign::Justify,
             HAlign::Fill,
         ]));
+        let direction = prop::sample::select(vec![
+            DiagonalDirection::Up,
+            DiagonalDirection::Down,
+            DiagonalDirection::Both,
+        ]);
         let v_align = prop::option::of(prop::sample::select(vec![
             VAlign::Top,
             VAlign::Center,
@@ -1052,8 +1214,8 @@ mod tests {
         (
             font,
             prop::option::of(color()),
-            (side(), side(), side(), side()),
-            (h_align, v_align),
+            (side(), side(), side(), side(), direction, side()),
+            (h_align, v_align, prop::option::of(0_u8..=250)),
             (flag(), flag(), flag()),
             prop::option::of(-90_i16..=90),
             (flag(), flag()),
@@ -1062,8 +1224,8 @@ mod tests {
                 |(
                     font,
                     fill,
-                    (top, right, bottom, left),
-                    (h_align, v_align),
+                    (top, right, bottom, left, direction, diagonal),
+                    (h_align, v_align, indent),
                     flags,
                     rotation,
                     (locked, hidden),
@@ -1077,6 +1239,7 @@ mod tests {
                             right,
                             bottom,
                             left,
+                            diagonal: diagonal.map(|border| Diagonal::new(direction, border)),
                         },
                         h_align,
                         v_align,
@@ -1087,6 +1250,10 @@ mod tests {
                         locked,
                         hidden,
                         number_format: None,
+                        // Exact only to the left and to the right.
+                        indent: indent.filter(|&indent| {
+                            indent == 0 || matches!(h_align, Some(HAlign::Left | HAlign::Right))
+                        }),
                     }
                 },
             )
@@ -1111,6 +1278,7 @@ mod tests {
         if style.h_align == Some(HAlign::General) {
             style.h_align = None;
         }
+        style.indent = style.indent.filter(|&indent| indent > 0);
         (style.locked, style.hidden) =
             match (style.locked != Some(false), style.hidden == Some(true)) {
                 (true, false) => (None, None),
@@ -1136,7 +1304,7 @@ mod tests {
 
         // No attribute makes the translation panic.
         #[test]
-        fn properties_never_panic(values in prop::collection::vec(".{0,12}", 25)) {
+        fn properties_never_panic(values in prop::collection::vec(".{0,12}", 29)) {
             let names = [
                 "fo:border", "fo:border-top", "fo:border-right", "fo:border-bottom",
                 "fo:border-left", "fo:background-color", "style:text-align-source",
@@ -1145,7 +1313,8 @@ mod tests {
                 "style:direction", "style:cell-protect", "fo:text-align", "css3t:text-justify",
                 "style:font-name", "fo:font-family", "fo:font-size", "fo:font-weight",
                 "fo:font-style", "style:text-underline-style", "style:text-underline-type",
-                "fo:color",
+                "fo:color", "style:diagonal-bl-tr", "style:diagonal-tl-br", "fo:margin-left",
+                "fo:margin-right",
             ];
             let mut attributes = String::new();
             for (name, value) in names.iter().zip(&values) {

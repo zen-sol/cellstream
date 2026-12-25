@@ -13,7 +13,7 @@
 )]
 
 use crate::coerce::Coerced;
-use crate::enums::{BorderStyle, HAlign, Underline, VAlign};
+use crate::enums::{BorderStyle, DiagonalDirection, HAlign, Underline, VAlign};
 use crate::exception;
 use crate::values::{Bytes, Object, Readonly, utf8};
 use ext_php_rs::flags::ClassFlags;
@@ -26,6 +26,7 @@ pub fn register(module: ModuleBuilder) -> ModuleBuilder {
         .class::<Font>()
         .class::<Borders>()
         .class::<Border>()
+        .class::<Diagonal>()
 }
 
 /// The Style of a row or a Cell (§5.3); `null` is the default of the File
@@ -46,6 +47,7 @@ pub struct Style {
     locked: Option<bool>,
     hidden: Option<bool>,
     number_format: Option<Bytes>,
+    indent: Option<i64>,
 }
 
 impl Style {
@@ -81,6 +83,7 @@ impl Style {
                 right: Border::read(borders.right)?,
                 bottom: Border::read(borders.bottom)?,
                 left: Border::read(borders.left)?,
+                diagonal: Diagonal::read(borders.diagonal)?,
             })?)
         };
         Ok(Some(Object::new(Self {
@@ -96,6 +99,7 @@ impl Style {
             locked: style.locked,
             hidden: style.hidden,
             number_format: style.number_format.as_deref().map(Into::into),
+            indent: style.indent.map(i64::from),
         })?))
     }
 }
@@ -106,8 +110,8 @@ impl Style {
     ///
     /// # Errors
     ///
-    /// `InvalidValue` for a colour that is not hex RGB, or a rotation
-    /// outside an `i16`.
+    /// `InvalidValue` for a colour that is not hex RGB, a rotation outside
+    /// an `i16` or an indent outside a `u8`.
     pub fn write(&self) -> PhpResult<cellstream::Style> {
         let mut style = cellstream::Style::default();
         if let Some(font) = &self.font {
@@ -127,17 +131,20 @@ impl Style {
             let side = |border: &Option<Object<Border>>| -> PhpResult<_> {
                 border
                     .as_ref()
-                    .map(|border| {
-                        let border = border.get()?;
-                        let color = color(border.color.as_ref(), "Border::$color")?;
-                        Ok(cellstream::Border::new(border.style.into(), color))
-                    })
+                    .map(|border| border.get()?.write())
                     .transpose()
             };
             style.borders.top = side(&borders.top)?;
             style.borders.right = side(&borders.right)?;
             style.borders.bottom = side(&borders.bottom)?;
             style.borders.left = side(&borders.left)?;
+            if let Some(diagonal) = &borders.diagonal {
+                let diagonal = diagonal.get()?;
+                style.borders.diagonal = Some(cellstream::Diagonal::new(
+                    diagonal.direction.into(),
+                    diagonal.border.get()?.write()?,
+                ));
+            }
         }
         style.h_align = self.h_align.map(Into::into);
         style.v_align = self.v_align.map(Into::into);
@@ -158,6 +165,16 @@ impl Style {
         style.hidden = self.hidden;
         style.number_format =
             text(self.number_format.as_ref(), "Style::$numberFormat")?.map(str::to_owned);
+        style.indent = self
+            .indent
+            .map(|indent| {
+                u8::try_from(indent).map_err(|_| {
+                    exception::invalid_value(&format!(
+                        "the indent {indent} of Style::$indent is outside a u8, 0 to 255"
+                    ))
+                })
+            })
+            .transpose()?;
         Ok(style)
     }
 }
@@ -191,6 +208,28 @@ impl Border {
             color: border.color.map(|color| color.to_string().as_str().into()),
         })?))
     }
+
+    /// The Border for the Core.
+    fn write(&self) -> PhpResult<cellstream::Border> {
+        let color = color(self.color.as_ref(), "Border::$color")?;
+        Ok(cellstream::Border::new(self.style.into(), color))
+    }
+}
+
+impl Diagonal {
+    /// A Diagonal of the Core as a PHP object.
+    fn read(diagonal: Option<cellstream::Diagonal>) -> PhpResult<Option<Object<Self>>> {
+        let Some(diagonal) = diagonal else {
+            return Ok(None);
+        };
+        let Some(border) = Border::read(Some(diagonal.border))? else {
+            return Ok(None);
+        };
+        Ok(Some(Object::new(Self {
+            direction: diagonal.direction.into(),
+            border,
+        })?))
+    }
 }
 
 #[php_impl]
@@ -209,6 +248,7 @@ impl Style {
         locked: Coerced<Option<bool>>,
         hidden: Coerced<Option<bool>>,
         numberFormat: Coerced<Option<Bytes>>,
+        indent: Coerced<Option<i64>>,
     ) -> Self {
         Self {
             font,
@@ -223,6 +263,7 @@ impl Style {
             locked: locked.0,
             hidden: hidden.0,
             number_format: numberFormat.0,
+            indent: indent.0,
         }
     }
 
@@ -242,6 +283,7 @@ impl Style {
         locked: Coerced<Option<bool>>,
         hidden: Coerced<Option<bool>>,
         numberFormat: Coerced<Option<Bytes>>,
+        indent: Coerced<Option<i64>>,
     ) -> Self {
         Self {
             font: font.or_else(|| self.font.clone()),
@@ -256,6 +298,7 @@ impl Style {
             locked: locked.0.or(self.locked),
             hidden: hidden.0.or(self.hidden),
             number_format: numberFormat.0.or_else(|| self.number_format.clone()),
+            indent: indent.0.or(self.indent),
         }
     }
 
@@ -380,6 +423,17 @@ impl Style {
     #[php(setter)]
     fn set_number_format(&mut self, _: Readonly<Option<Bytes>>) {
         exception::readonly::<Self>("numberFormat");
+    }
+
+    /// In levels, 0 to 250.
+    #[php(getter)]
+    fn get_indent(&self) -> Readonly<Option<i64>> {
+        self.indent.into()
+    }
+
+    #[php(setter)]
+    fn set_indent(&mut self, _: Readonly<Option<i64>>) {
+        exception::readonly::<Self>("indent");
     }
 }
 
@@ -515,7 +569,7 @@ impl Font {
     }
 }
 
-/// The four Borders of a Style.
+/// The four Borders of a Style and its Diagonal.
 #[php_class]
 #[php(name = "CellStream\\Borders")]
 #[php(flags = ClassFlags::Final)]
@@ -524,6 +578,7 @@ pub struct Borders {
     right: Option<Object<Border>>,
     bottom: Option<Object<Border>>,
     left: Option<Object<Border>>,
+    diagonal: Option<Object<Diagonal>>,
 }
 
 #[php_impl]
@@ -533,16 +588,18 @@ impl Borders {
         right: Option<Object<Border>>,
         bottom: Option<Object<Border>>,
         left: Option<Object<Border>>,
+        diagonal: Option<Object<Diagonal>>,
     ) -> Self {
         Self {
             top,
             right,
             bottom,
             left,
+            diagonal,
         }
     }
 
-    /// The same Border on each side.
+    /// The same Border on each side, without a Diagonal.
     ///
     /// # Errors
     ///
@@ -557,6 +614,7 @@ impl Borders {
             right: Some(border.clone()),
             bottom: Some(border.clone()),
             left: Some(border),
+            diagonal: None,
         })
     }
 
@@ -598,6 +656,60 @@ impl Borders {
     #[php(setter)]
     fn set_left(&mut self, _: Readonly<Option<Object<Border>>>) {
         exception::readonly::<Self>("left");
+    }
+
+    #[php(getter)]
+    fn get_diagonal(&self) -> Readonly<Option<Object<Diagonal>>> {
+        self.diagonal.clone().into()
+    }
+
+    #[php(setter)]
+    fn set_diagonal(&mut self, _: Readonly<Option<Object<Diagonal>>>) {
+        exception::readonly::<Self>("diagonal");
+    }
+}
+
+/// The diagonal lines of a Cell: one Border for both directions.
+#[php_class]
+#[php(name = "CellStream\\Diagonal")]
+#[php(flags = ClassFlags::Final)]
+pub struct Diagonal {
+    direction: DiagonalDirection,
+    border: Object<Border>,
+}
+
+#[php_impl]
+impl Diagonal {
+    fn __construct(direction: DiagonalDirection, border: Object<Border>) -> Self {
+        Self { direction, border }
+    }
+
+    /// A copy with the given properties changed; `null` keeps one.
+    fn with(&self, direction: Option<DiagonalDirection>, border: Option<Object<Border>>) -> Self {
+        Self {
+            direction: direction.unwrap_or(self.direction),
+            border: border.unwrap_or_else(|| self.border.clone()),
+        }
+    }
+
+    #[php(getter)]
+    fn get_direction(&self) -> Readonly<DiagonalDirection> {
+        self.direction.into()
+    }
+
+    #[php(setter)]
+    fn set_direction(&mut self, _: Readonly<DiagonalDirection>) {
+        exception::readonly::<Self>("direction");
+    }
+
+    #[php(getter)]
+    fn get_border(&self) -> Readonly<Object<Border>> {
+        self.border.clone().into()
+    }
+
+    #[php(setter)]
+    fn set_border(&mut self, _: Readonly<Object<Border>>) {
+        exception::readonly::<Self>("border");
     }
 }
 

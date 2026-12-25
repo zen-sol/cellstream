@@ -798,8 +798,8 @@ mod tests {
     use super::*;
     use crate::zip_source::tests::zip;
     use crate::{
-        Border, BorderStyle, Color, Date, DateTime, Duration, ErrorValue, HAlign, Timestamp,
-        Underline, VAlign, Value,
+        Border, BorderStyle, Color, Date, DateTime, Diagonal, DiagonalDirection, Duration,
+        ErrorValue, HAlign, Timestamp, Underline, VAlign, Value,
     };
 
     /// A Relationships part: (id, type after the Transitional prefix or a
@@ -1523,6 +1523,71 @@ mod tests {
         assert_eq!(reader.date_kinds[8], None);
         assert_eq!(reader.date_kinds[9], Some(DateKind::Date));
         assert_eq!(reader.date_kinds[0], None);
+    }
+
+    /// The indent of `cellXfs[1]` with the attribute `indent`.
+    fn indent_read(indent: &str) -> Result<Option<u8>> {
+        let styles = format!(
+            "<cellXfs><xf/><xf><alignment horizontal=\"center\" indent=\"{indent}\"/></xf></cellXfs>"
+        );
+        styled(Some(&styles), None).map(|reader| style_of(&reader, 1).indent)
+    }
+
+    // [ECMA-376-1] §18.8.1 `indent`; spec §5.3 (user decision, #827 11.3b):
+    // with any alignment, 251 to 255 as 250, above none as in Excel; a value
+    // that is not an integer is Corrupt (spec §9.1).
+    #[test]
+    fn indents_are_read_up_to_250() {
+        for (indent, expected) in [
+            ("0", None),
+            ("1", Some(1)),
+            ("250", Some(250)),
+            ("251", Some(250)),
+            ("255", Some(250)),
+            ("256", None),
+            ("4294967298", None),
+            ("-1", None),
+        ] {
+            assert_eq!(indent_read(indent).unwrap(), expected, "{indent}");
+        }
+        for indent in ["", "big", "1.5"] {
+            let error = indent_read(indent).unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::Corrupt, "{indent}");
+        }
+    }
+
+    // [ECMA-376-1] §18.8.4 border, §18.8.13 diagonal: a line needs both a
+    // style and a direction, as in Excel.
+    #[test]
+    fn diagonals_need_a_style_and_a_direction() {
+        let line = "<diagonal style=\"medium\"><color rgb=\"FFFF0000\"/></diagonal>";
+        let border = Border::new(BorderStyle::Medium, Some(Color::rgb(0xFF, 0, 0)));
+        for (flags, line, expected) in [
+            ("diagonalUp=\"1\"", line, Some(DiagonalDirection::Up)),
+            ("diagonalDown=\"true\"", line, Some(DiagonalDirection::Down)),
+            (
+                "diagonalUp=\"1\" diagonalDown=\"1\"",
+                line,
+                Some(DiagonalDirection::Both),
+            ),
+            ("diagonalUp=\"0\"", line, None),
+            ("", line, None),
+            ("diagonalUp=\"1\"", "<diagonal/>", None),
+        ] {
+            let styles = format!(
+                "<borders><border/><border {flags}>{line}</border></borders>\
+                 <cellXfs><xf/><xf borderId=\"1\"/></cellXfs>"
+            );
+            let reader = styled(Some(&styles), None).unwrap();
+            assert_eq!(
+                style_of(&reader, 1).borders.diagonal,
+                expected.map(|direction| Diagonal::new(direction, border)),
+                "{flags} {line}"
+            );
+        }
+        let styles = "<borders><border diagonalUp=\"x\"/></borders><cellXfs><xf/></cellXfs>";
+        let error = styled(Some(styles), None).err().unwrap();
+        assert_eq!(error.kind(), ErrorKind::Corrupt);
     }
 
     // Spec §5.3 (Phase 9 grilling, Q12, #392): what cellXfs[0] does not

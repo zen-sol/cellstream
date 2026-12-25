@@ -24,10 +24,10 @@ width 1 9 120
 width 1 10 254
 width 1 11 144
 width 1 12..=255 64
-style 0 Style { font: Font { name: Some("Tahoma"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 0 Style { font: Font { name: Some("Tahoma"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 1 0 7 Empty None s0
 cell 1 0 8 Empty None s0
-style 1 Style { font: Font { name: Some("Tahoma"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 1 Style { font: Font { name: Some("Tahoma"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 1 0 9 Empty None s1
 cell 1 0 10 Empty None s0
 cell 1 0 11 Empty None s0
@@ -36,7 +36,7 @@ cell 1 1 8 Empty None s0
 cell 1 1 9 Empty None s1
 cell 1 1 10 Empty None s0
 cell 1 1 11 Empty None s0
-style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None, indent: None }
 cell 1 2 2 Empty None s2
 cell 1 2 7 Empty None s0
 cell 1 2 8 Empty None s0
@@ -118,7 +118,7 @@ cell 1 17 8 Empty None s0
 cell 1 17 9 Empty None s1
 cell 1 17 10 Empty None s0
 cell 1 17 11 Empty None s0
-style 3 Style { font: Font { name: Some("Tahoma"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+style 3 Style { font: Font { name: Some("Tahoma"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@"), indent: None }
 cell 1 18 0 Empty None s3
 cell 1 18 1 Empty None s3
 cell 1 18 3 Empty None s3
@@ -212,7 +212,7 @@ cell 1 28 4 Empty None s0
 cell 1 28 5 Empty None s0
 cell 1 28 6 Empty None s0
 cell 1 28 7 Empty None s0
-style 4 Style { font: Font { name: Some("Tahoma"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0") }
+style 4 Style { font: Font { name: Some("Tahoma"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0"), indent: None }
 cell 1 28 8 Empty None s4
 cell 1 28 9 Empty None s1
 cell 1 28 10 Empty None s0
@@ -229,4 +229,4 @@ cell 1 29 9 Empty None s1
 cell 1 29 10 Empty None s0
 cell 1 29 11 Empty None s0
 cell 1 30 0 Empty None s3
-… 203585 more lines, 203584 Cells, sha256 60b601f4c240f53faba448ab431c23e3ba398054ffdd285ab418ae4ddf72daf8
+… 203585 more lines, 203584 Cells, sha256 47b6b24ce18500ca5359283cd216759e090c5dafb784793d96e3db420e7b5250

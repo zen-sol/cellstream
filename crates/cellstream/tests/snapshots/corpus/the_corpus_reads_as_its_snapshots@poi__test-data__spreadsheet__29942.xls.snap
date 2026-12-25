@@ -16,7 +16,7 @@ width 0 2 251
 width 0 3 63
 width 0 4 76
 width 0 5..=255 63
-style 0 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+style 0 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@"), indent: None }
 cell 0 0 0 String("CustomerId") None s0
 cell 0 0 1 String("ProductId") None s0
 cell 0 0 2 String("BriefDescription") None s0
@@ -81,12 +81,12 @@ cell 0 0 60 String("SpecialUmType") None s0
 cell 0 0 61 String("UniqueLot") None s0
 cell 0 0 62 String("ControlNumReqd") None s0
 cell 0 0 63 String("ControlNumUnique") None s0
-style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@"), indent: None }
 cell 0 0 64 Empty None s1
 cell 0 1 0 String("AKG") None s1
-style 2 Style { font: Font { name: Some("Times New Roman"), size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+style 2 Style { font: Font { name: Some("Times New Roman"), size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@"), indent: None }
 cell 0 1 1 String("114057") None s2
-style 3 Style { font: Font { name: Some("Times New Roman"), size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: None, left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }) }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+style 3 Style { font: Font { name: Some("Times New Roman"), size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: None, left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), diagonal: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@"), indent: None }
 cell 0 1 2 String("Aluminum Fin Coil 0.15 x 57 mm") None s3
 cell 0 1 3 Empty None s1
 cell 0 1 4 String("A") None s1
@@ -220,4 +220,4 @@ cell 0 3 1 String("114570") None s2
 cell 0 3 2 String("Fin Material 115 mm") None s3
 cell 0 3 3 Empty None s1
 cell 0 3 4 String("A") None s1
-… 5331 more lines, 5325 Cells, sha256 2e13b0bdde75e6518c3ca234f2b519ac0e59bd07715aa92487d9de5257b9c3ff
+… 5331 more lines, 5325 Cells, sha256 eec33a96fdc7ab5c67414a79342d90332676b01a5aec6b57e32e2dd11f041577

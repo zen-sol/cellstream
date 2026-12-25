@@ -12,7 +12,7 @@ property created None
 property modified None
 sheet 0 Sheet1 Visible
 width 0 0..=255 49
-style 0 Style { font: Font { name: Some("Times New Roman"), size: Some(22.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 0 Style { font: Font { name: Some("Times New Roman"), size: Some(22.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 1 3 String("BANK NIAGA") None s0
 cell 0 1 4 Empty None s0
 cell 0 1 5 Empty None s0
@@ -21,7 +21,7 @@ cell 0 2 3 Empty None s0
 cell 0 2 4 Empty None s0
 cell 0 2 5 Empty None s0
 cell 0 2 6 Empty None s0
-style 1 Style { font: Font { name: Some("Times New Roman"), size: Some(16.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 1 Style { font: Font { name: Some("Times New Roman"), size: Some(16.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 2 11 String("Laporan Transaksi") None s1
 cell 0 2 12 Empty None s1
 cell 0 2 13 Empty None s1
@@ -30,12 +30,12 @@ cell 0 3 11 Empty None s1
 cell 0 3 12 Empty None s1
 cell 0 3 13 Empty None s1
 cell 0 3 14 Empty None s1
-style 2 Style { font: Font { name: Some("Times New Roman"), size: Some(13.0), bold: Some(true), italic: Some(true), underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 2 Style { font: Font { name: Some("Times New Roman"), size: Some(13.0), bold: Some(true), italic: Some(true), underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 4 11 String("Account Statement") None s2
 cell 0 4 12 Empty None s2
 cell 0 4 13 Empty None s2
 cell 0 4 14 Empty None s2
-style 3 Style { font: Font { name: Some("Times New Roman"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 3 Style { font: Font { name: Some("Times New Roman"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 7 0 String("Kepada Yth / To") None s3
 cell 0 7 1 Empty None s3
 cell 0 8 0 Empty None s3
@@ -46,7 +46,7 @@ cell 0 8 11 Empty None s3
 cell 0 9 9 Empty None s3
 cell 0 9 10 Empty None s3
 cell 0 9 11 Empty None s3
-style 4 Style { font: Font { name: Some("Arial Narrow"), size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 4 Style { font: Font { name: Some("Arial Narrow"), size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 10 1 String("PT. SINAR SUMATRA") None s4
 cell 0 10 2 Empty None s4
 cell 0 10 3 Empty None s4
@@ -57,9 +57,9 @@ cell 0 10 7 Empty None s4
 cell 0 10 9 Empty None s3
 cell 0 10 10 Empty None s3
 cell 0 10 11 Empty None s3
-style 5 Style { font: Font { name: Some("Arial"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 5 Style { font: Font { name: Some("Arial"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 10 12 String(":") None s5
-style 6 Style { font: Font { name: Some("Arial Narrow"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 6 Style { font: Font { name: Some("Arial Narrow"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 10 13 String("18 Agustus 2007") None s6
 cell 0 10 14 Empty None s6
 cell 0 10 15 Empty None s6
@@ -71,7 +71,7 @@ cell 0 11 4 Empty None s4
 cell 0 11 5 Empty None s4
 cell 0 11 6 Empty None s4
 cell 0 11 7 Empty None s4
-style 7 Style { font: Font { name: Some("Times New Roman"), size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 7 Style { font: Font { name: Some("Times New Roman"), size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 11 9 String("Statement Date") None s7
 cell 0 11 10 Empty None s7
 cell 0 11 11 Empty None s7
@@ -122,7 +122,7 @@ cell 0 16 4 Empty None s6
 cell 0 16 5 Empty None s6
 cell 0 16 6 Empty None s6
 cell 0 16 7 Empty None s6
-style 8 Style { font: Font { name: Some("Arial"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 8 Style { font: Font { name: Some("Arial"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 18 0 String("001-01-42497-00-3 / 0807") None s8
 cell 0 18 1 Empty None s8
 cell 0 18 2 Empty None s8
@@ -136,7 +136,7 @@ cell 0 19 1 Empty None s3
 cell 0 19 2 Empty None s3
 cell 0 19 3 Empty None s3
 cell 0 19 4 Empty None s3
-style 9 Style { font: Font { name: Some("Arial"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 9 Style { font: Font { name: Some("Arial"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 19 5 String(":") None s9
 cell 0 19 6 String("001-01-42497-00-3") None s6
 cell 0 19 7 Empty None s6
@@ -207,7 +207,7 @@ cell 0 26 10 Empty None s7
 cell 0 26 11 Empty None s7
 cell 0 26 12 Empty None s7
 cell 0 26 13 Empty None s7
-style 10 Style { font: Font { name: Some("Arial Narrow"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 10 Style { font: Font { name: Some("Arial Narrow"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 28 0 String("Aktifitas Rekening untuk periode") None s10
 cell 0 28 1 Empty None s10
 cell 0 28 2 Empty None s10
@@ -218,10 +218,10 @@ cell 0 29 1 Empty None s10
 cell 0 29 2 Empty None s10
 cell 0 29 3 Empty None s10
 cell 0 29 4 Empty None s10
-style 11 Style { font: Font { name: Some("Arial Narrow"), size: Some(12.0), bold: None, italic: Some(true), underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 11 Style { font: Font { name: Some("Arial Narrow"), size: Some(12.0), bold: None, italic: Some(true), underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 30 0 String("Account Activity for the period of") None s11
 cell 0 30 1 Empty None s11
 cell 0 30 2 Empty None s11
 cell 0 30 3 Empty None s11
 cell 0 30 4 Empty None s11
-… 205 more lines, 139 Cells, sha256 40a7d7c5c06c33eb36de49efbce080e159241bb693e9f9c4676d5b2244a450e8
+… 205 more lines, 139 Cells, sha256 df19d75ed71e4b73ac9e0ed529c2f5fd14a48916ddcafa13e77c64c5a2c8ac9d

@@ -126,7 +126,7 @@ width 0 177 307
 width 0 178..=184 324
 width 0 185..=192 298
 width 0 193..=194 307
-style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("LanguageCountry") None s0
 cell 0 0 1 String("CodeValue") None s0
 cell 0 0 2 String("Fundname") None s0
@@ -322,7 +322,7 @@ cell 0 0 191 String("KIID_PP_A_1_graphlegendbenchmark8") None s0
 cell 0 0 192 String("KIID_PP_A_1_graphlegendbenchmark9") None s0
 cell 0 0 193 String("KIID_PP_A_1_graphlegendbenchmark10") None s0
 cell 0 0 194 String("KIID_PP_A_1_graphlegendbenchmark11") None s0
-style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 1 0 String("de") None s1
 cell 0 1 1 Number(1148140800.0) None s1
 cell 0 1 2 String("SANTANDER SICAV") None s1

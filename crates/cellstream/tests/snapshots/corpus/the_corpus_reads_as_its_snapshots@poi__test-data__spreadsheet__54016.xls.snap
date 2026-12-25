@@ -41,13 +41,13 @@ width 0 27 128
 width 0 28 94
 width 0 29 78
 width 0 30..=255 64
-style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("Code") None s0
-style 1 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 1 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 1 String("Desc") None s1
-style 2 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 51, g: 102, b: 255 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Right), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 2 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 51, g: 102, b: 255 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Right), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 2 String("Contract#") None s2
-style 3 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 51, g: 102, b: 255 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 3 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 51, g: 102, b: 255 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 3 String("Contract URL") None s3
 cell 0 0 4 String("eLinks") None s3
 cell 0 0 5 String("Contract Thumbnail") None s3
@@ -75,22 +75,22 @@ cell 0 0 26 String("CM Email 1") None s3
 cell 0 0 27 String("Contact Manager 2") None s3
 cell 0 0 28 String("CM Phone 2") None s3
 cell 0 0 29 String("CM Email 2") None s3
-style 4 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 255, b: 153 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 4 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 255, b: 153 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 1 0 Number(10.0) None s4
-style 5 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 255, b: 153 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 5 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 255, b: 153 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 1 1 String("Stationery (Printed), Printed Record Files and Short Run Document Copying Services") None s5
-style 6 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 51, g: 102, b: 255 }) }, fill: Some(Color { r: 255, g: 255, b: 153 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Right), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 6 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 51, g: 102, b: 255 }) }, fill: Some(Color { r: 255, g: 255, b: 153 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Right), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 1 2 Empty None s6
-style 7 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 51, g: 102, b: 255 }) }, fill: Some(Color { r: 255, g: 255, b: 153 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 7 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 51, g: 102, b: 255 }) }, fill: Some(Color { r: 255, g: 255, b: 153 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 1 3 Empty None s7
 cell 0 1 4 Empty None s7
 cell 0 1 5 Empty None s7
 cell 0 1 6 Empty None s7
-style 8 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 51, g: 102, b: 255 }) }, fill: Some(Color { r: 255, g: 255, b: 153 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 8 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 51, g: 102, b: 255 }) }, fill: Some(Color { r: 255, g: 255, b: 153 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 1 7 String("OF") None s8
-style 9 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 51, g: 102, b: 255 }) }, fill: Some(Color { r: 255, g: 255, b: 153 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 9 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 51, g: 102, b: 255 }) }, fill: Some(Color { r: 255, g: 255, b: 153 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 1 8 String("<b>Printed Stationery</b>") None s9
-style 10 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 51, g: 102, b: 255 }) }, fill: Some(Color { r: 255, g: 255, b: 153 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 10 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 51, g: 102, b: 255 }) }, fill: Some(Color { r: 255, g: 255, b: 153 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 1 9 String("For standard and non standard letterhead, business cards and compliment slips available in process colour printing and 1 or 2 colour offset printing.") None s10
 cell 0 1 10 Empty None s7
 cell 0 1 11 String("<b>Printed Record Files</b>") None s9
@@ -108,18 +108,19 @@ cell 0 1 22 Empty None s8
 cell 0 1 23 String("<ul><li>Try to print in black rather than colour, this will save you money.</li>\n<li>Use the CUA for Courier Services (CUA 28109) rather than Suppliers&#39; couriers </li></ul>") None s10
 cell 0 1 24 String("Lucy Sullivan") None s9
 cell 0 1 25 String("(08) 6551 1584") None s9
-style 11 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: Some(Single), strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }) }, fill: Some(Color { r: 255, g: 255, b: 153 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 11 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: Some(Single), strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }) }, fill: Some(Color { r: 255, g: 255, b: 153 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 1 26 String("lucy.sullivan@finance.wa.gov.au") None s11
 cell 0 1 27 Empty None s7
 cell 0 1 28 Empty None s7
 cell 0 1 29 Empty None s7
-style 12 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 128 }) }, fill: Some(Color { r: 255, g: 255, b: 153 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 12 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 128 }) }, fill: Some(Color { r: 255, g: 255, b: 153 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 2 0 Number(1000.0) None s12
-cell 0 2 1 String("Buyers' Guide") None s12
-style 13 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 51, g: 102, b: 255 }) }, fill: Some(Color { r: 255, g: 255, b: 153 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
-cell 0 2 2 String("CUA00303") None s13
-style 14 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: Some(Single), strikethrough: None, color: Some(Color { r: 51, g: 102, b: 255 }) }, fill: Some(Color { r: 255, g: 255, b: 153 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
-cell 0 2 3 String("http://www.contractswa.finance.wa.gov.au/contractinfo.jsp?CuaNo=CUA00303") None s14
+style 13 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 128 }) }, fill: Some(Color { r: 255, g: 255, b: 153 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: Some(1) }
+cell 0 2 1 String("Buyers' Guide") None s13
+style 14 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 51, g: 102, b: 255 }) }, fill: Some(Color { r: 255, g: 255, b: 153 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+cell 0 2 2 String("CUA00303") None s14
+style 15 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: Some(Single), strikethrough: None, color: Some(Color { r: 51, g: 102, b: 255 }) }, fill: Some(Color { r: 255, g: 255, b: 153 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+cell 0 2 3 String("http://www.contractswa.finance.wa.gov.au/contractinfo.jsp?CuaNo=CUA00303") None s15
 cell 0 2 4 String("http://infopage.gem.wa.gov.au/docs/Buying_Guide_-_00303.pdf?") None s8
 cell 0 2 5 String("http://image.ogp.wa.gov.au/portals/1/ContractsWA/BuyersGuide_Generic.gif?") None s8
 cell 0 2 6 String("CUA 00303 Printed Stationery Photocopying Services, Letterheads compliment slips, Business cards, Records files, lexdata quality press ausrecord LitSupport expo salmat success") None s8
@@ -147,9 +148,9 @@ cell 0 2 27 Empty None s7
 cell 0 2 28 Empty None s7
 cell 0 2 29 Empty None s7
 cell 0 3 0 Number(1001.0) None s12
-cell 0 3 1 String("Pricing Schedule - Business Cards") None s12
-cell 0 3 2 String("CUA00303") None s13
-cell 0 3 3 String("http://www.contractswa.finance.wa.gov.au/contractinfo.jsp?CuaNo=CUA00303") None s14
+cell 0 3 1 String("Pricing Schedule - Business Cards") None s13
+cell 0 3 2 String("CUA00303") None s14
+cell 0 3 3 String("http://www.contractswa.finance.wa.gov.au/contractinfo.jsp?CuaNo=CUA00303") None s15
 cell 0 3 4 String("http://infopage.gem.wa.gov.au/docs/Price_Schedule_-_00303_business_cards.xls?") None s8
 cell 0 3 5 String("http://image.ogp.wa.gov.au/portals/1/ContractsWA/PriceSchedule.gif?") None s8
 cell 0 3 6 String("CUA 00303 Printed Stationery Photocopying Services, Letterheads compliment slips, Business cards, Records files, lexdata quality press ausrecord LitSupport expo salmat success") None s8
@@ -177,9 +178,9 @@ cell 0 3 27 Empty None s7
 cell 0 3 28 Empty None s7
 cell 0 3 29 Empty None s7
 cell 0 4 0 Number(1002.0) None s12
-cell 0 4 1 String("Pricing Schedule - Compliment Slips") None s12
-cell 0 4 2 String("CUA00303") None s13
-cell 0 4 3 String("http://www.contractswa.finance.wa.gov.au/contractinfo.jsp?CuaNo=CUA00303") None s14
+cell 0 4 1 String("Pricing Schedule - Compliment Slips") None s13
+cell 0 4 2 String("CUA00303") None s14
+cell 0 4 3 String("http://www.contractswa.finance.wa.gov.au/contractinfo.jsp?CuaNo=CUA00303") None s15
 cell 0 4 4 String("http://infopage.gem.wa.gov.au/docs/Price_Schedule_-_00303_compliment_slips.xls?") None s8
 cell 0 4 5 String("http://image.ogp.wa.gov.au/portals/1/ContractsWA/PriceSchedule.gif?") None s8
 cell 0 4 6 String("CUA 00303 Printed Stationery Photocopying Services, Letterheads compliment slips, Business cards, Records files, lexdata quality press ausrecord LitSupport expo salmat success") None s8
@@ -207,9 +208,9 @@ cell 0 4 27 Empty None s7
 cell 0 4 28 Empty None s7
 cell 0 4 29 Empty None s7
 cell 0 5 0 Number(1003.0) None s12
-cell 0 5 1 String("Pricing Schedule - Letterheads") None s12
-cell 0 5 2 String("CUA00303") None s13
-cell 0 5 3 String("http://www.contractswa.finance.wa.gov.au/contractinfo.jsp?CuaNo=CUA00303") None s14
+cell 0 5 1 String("Pricing Schedule - Letterheads") None s13
+cell 0 5 2 String("CUA00303") None s14
+cell 0 5 3 String("http://www.contractswa.finance.wa.gov.au/contractinfo.jsp?CuaNo=CUA00303") None s15
 cell 0 5 4 String("http://infopage.gem.wa.gov.au/docs/Price_Schedule_-_00303_letterheads.xls?") None s8
 cell 0 5 5 String("http://image.ogp.wa.gov.au/portals/1/ContractsWA/PriceSchedule.gif?") None s8
 cell 0 5 6 String("CUA 00303 Printed Stationery Photocopying Services, Letterheads compliment slips, Business cards, Records files, lexdata quality press ausrecord LitSupport expo salmat success") None s8
@@ -237,9 +238,9 @@ cell 0 5 27 Empty None s7
 cell 0 5 28 Empty None s7
 cell 0 5 29 Empty None s7
 cell 0 6 0 Number(1004.0) None s12
-cell 0 6 1 String("Pricing Schedule - Record Files") None s12
-cell 0 6 2 String("CUA00303") None s13
-cell 0 6 3 String("http://www.contractswa.finance.wa.gov.au/contractinfo.jsp?CuaNo=CUA00303") None s14
+cell 0 6 1 String("Pricing Schedule - Record Files") None s13
+cell 0 6 2 String("CUA00303") None s14
+cell 0 6 3 String("http://www.contractswa.finance.wa.gov.au/contractinfo.jsp?CuaNo=CUA00303") None s15
 cell 0 6 4 String("http://infopage.gem.wa.gov.au/docs/Price_Schedule_-_00303_record_files.xls?") None s8
 cell 0 6 5 String("http://image.ogp.wa.gov.au/portals/1/ContractsWA/PriceSchedule.gif?") None s8
 cell 0 6 6 String("CUA 00303 Printed Stationery Photocopying Services, Letterheads compliment slips, Business cards, Records files, lexdata quality press ausrecord LitSupport expo salmat success") None s8
@@ -256,4 +257,4 @@ cell 0 6 16 Empty None s7
 cell 0 6 17 Empty None s7
 cell 0 6 18 Empty None s7
 cell 0 6 19 Empty None s7
-… 38830 more lines, 38750 Cells, sha256 dc22df2283bd8e00f82bddd12c0104e8f998bd27b75d809f09fe72fa73e954b2
+… 38858 more lines, 38750 Cells, sha256 ab7258989835b32fcebaa631b90a392f9c580216719f524ad579a619662e0957

@@ -19,7 +19,7 @@ width 0 4 258
 width 0 5 253
 width 0 6 128
 width 0 7 187
-style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 0, b: 0 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 0, b: 0 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("Headline A") None s0
 cell 0 0 1 String("Headline B") None s0
 cell 0 0 2 String("Headline C") None s0
@@ -28,7 +28,7 @@ cell 0 0 4 String("Headline E") None s0
 cell 0 0 5 String("Headline F") None s0
 cell 0 0 6 String("Headline G") None s0
 cell 0 0 7 String("Headline H") None s0
-style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None }
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None, indent: None }
 cell 0 1 0 String("Configdential B") None s1
 cell 0 1 1 Empty None s1
 cell 0 1 2 String("Configdential L") None s1
@@ -221,4 +221,4 @@ cell 0 24 4 Empty None s1
 cell 0 24 5 Empty None s1
 cell 0 24 6 Empty None s1
 cell 0 24 7 Empty None s1
-… 3993 more lines, 3893 Cells, sha256 d0267b327fdf4f30dd1ceb4a597077b94bc84001263270bc7de376e40bc096eb
+… 3993 more lines, 3893 Cells, sha256 05a3023cebffbf5e1b7be5b01fbd49d76aef6c9691078cca1c9aa10e0a1374e4

@@ -11,7 +11,7 @@ property last_modified_by Some("Axel Richter")
 property created Some(Timestamp { seconds: 1433528374 })
 property modified Some(Timestamp { seconds: 1660401909 })
 sheet 0 Tabelle1 Visible
-style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 3 2 String("Field 1") None s0
 cell 0 3 3 String("Field 2") None s0
 cell 0 3 4 String("Field 3") None s0
@@ -21,7 +21,7 @@ cell 0 4 2 String("a") None s0
 cell 0 4 3 Number(1.0) None s0
 cell 0 4 4 Number(5.0) None s0
 cell 0 4 5 Number(6.0) Some("=SUM(Tabelle1[[#This Row],[Field 2]:[Field 3]])") s0
-style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0%") }
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0%"), indent: None }
 cell 0 4 6 Number(0.16666666666666666) Some("=Tabelle1[[#This Row],[Field 4 ]]/Tabelle1[[#Totals],[Field 4 ]]") s1
 cell 0 5 2 String("b") None s0
 cell 0 5 3 Number(2.0) None s0

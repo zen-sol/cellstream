@@ -11,7 +11,7 @@ property last_modified_by Some("Jennifer Bryan")
 property created Some(Timestamp { seconds: 1487325610 })
 property modified Some(Timestamp { seconds: 1531194162 })
 sheet 0 list-column Visible
-style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("name") None s0
 cell 0 0 1 String("value") None s0
 cell 0 1 0 String("Name") None s0
@@ -19,7 +19,7 @@ cell 0 1 1 String("Clippy") None s0
 cell 0 2 0 String("Species") None s0
 cell 0 2 1 String("paperclip") None s0
 cell 0 3 0 String("Approx date of death") None s0
-style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy") }
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy"), indent: None }
 cell 0 3 1 Date(Date { year: 2007, month: 1, day: 1 }) None s1
 cell 0 4 0 String("Weight in grams") None s0
 cell 0 4 1 Number(0.9) None s0

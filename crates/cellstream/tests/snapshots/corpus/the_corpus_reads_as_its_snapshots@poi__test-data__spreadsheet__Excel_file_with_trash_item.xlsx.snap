@@ -18,18 +18,18 @@ width 0 3 92
 width 0 4 130
 width 0 5..=6 164
 width 0 7 125
-style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy;@") }
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy;@"), indent: None }
 cell 0 0 0 String("Date") None s0
-style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 1 String("Team1") None s1
-style 2 Style { font: Font { name: Some("Tahoma"), size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 2 Style { font: Font { name: Some("Tahoma"), size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 2 String("Team2") None s2
 cell 0 0 3 String("H or G") None s1
 cell 0 0 4 String("Goals Scored") None s1
 cell 0 0 5 String("Goals Received") None s1
 cell 0 0 6 String("Stage") None s1
 cell 0 0 7 String("Competition name") None s1
-style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy;@") }
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy;@"), indent: None }
 cell 0 1 0 Date(Date { year: 2015, month: 8, day: 22 }) None s3
 cell 0 1 1 String("Atletico Madrid") None s1
 cell 0 1 2 String("Las Palmas") None s2
@@ -222,4 +222,4 @@ cell 0 24 4 Number(0.0) None s1
 cell 0 24 5 Number(1.0) None s1
 cell 0 24 6 String("Rest") None s1
 cell 0 24 7 String("LA Liga") None s1
-… 5252 more lines, 5240 Cells, sha256 26319a1675f33036ce4fc606658cf4824145dd72f37f893997d1519f63916d7e
+… 5252 more lines, 5240 Cells, sha256 e03a4f2eab65e515a8ee0ba496923fd358be9de132f14cda220e0deccd04f9b5

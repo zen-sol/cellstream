@@ -85,7 +85,7 @@ final class Style {
         public readonly ?bool $wrapText = null, public readonly ?bool $shrinkToFit = null,
         public readonly ?int $rotation = null, public readonly ?bool $verticalText = null,
         public readonly ?bool $locked = null, public readonly ?bool $hidden = null,
-        public readonly ?string $numberFormat = null,
+        public readonly ?string $numberFormat = null, public readonly ?int $indent = null,
     ) {}
     public function with(?Font $font = null, ?string $fill = null, /* … ogni proprietà */): self;
 }
@@ -100,12 +100,17 @@ final class Font {
 }
 final class Borders {
     public function __construct(public readonly ?Border $top = null, public readonly ?Border $right = null,
-        public readonly ?Border $bottom = null, public readonly ?Border $left = null) {}
+        public readonly ?Border $bottom = null, public readonly ?Border $left = null,
+        public readonly ?Diagonal $diagonal = null) {}
     public static function all(BorderStyle $style, ?string $color = null): self;
 }
 final class Border {
     public function __construct(public readonly BorderStyle $style, public readonly ?string $color = null) {}
     public function with(?BorderStyle $style = null, ?string $color = null): self;
+}
+final class Diagonal {
+    public function __construct(public readonly DiagonalDirection $direction, public readonly Border $border) {}
+    public function with(?DiagonalDirection $direction = null, ?Border $border = null): self;
 }
 
 enum Format: string { case Csv = 'csv'; case Xls = 'xls'; case Xlsx = 'xlsx'; case Ods = 'ods'; }
@@ -116,6 +121,7 @@ enum FormulaErrorReason { case Syntax; case UnavailableFunction; case ArgumentCo
 enum Underline { case Single; case Double; case SingleAccounting; case DoubleAccounting; }
 enum BorderStyle { case Thin; case Medium; case Dashed; case Dotted; case Thick; case Double; case Hair;
     case MediumDashed; case DashDot; case MediumDashDot; case DashDotDot; case MediumDashDotDot; case SlantDashDot; }
+enum DiagonalDirection { case Up; case Down; case Both; }
 enum HAlign { case General; case Left; case Center; case Right; case Fill; case Justify; case CenterContinuous; case Distributed; }
 enum VAlign { case Top; case Center; case Bottom; case Justify; case Distributed; }
 

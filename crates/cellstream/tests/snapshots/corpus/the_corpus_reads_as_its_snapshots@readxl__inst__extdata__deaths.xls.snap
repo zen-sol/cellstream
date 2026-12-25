@@ -17,7 +17,7 @@ width 0 2 42
 width 0 3 62
 width 0 4 94
 width 0 5 103
-style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("Lots of people") None s0
 cell 0 1 0 String("simply cannot resist writing") None s0
 cell 0 1 5 String("some notes") None s0
@@ -39,7 +39,7 @@ cell 0 5 0 String("David Bowie") None s0
 cell 0 5 1 String("musician") None s0
 cell 0 5 2 Number(69.0) Some("=DATEDIF(E6,F6,\"y\")") s0
 cell 0 5 3 Bool(true) None s0
-style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy") }
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy"), indent: None }
 cell 0 5 4 Date(Date { year: 1947, month: 1, day: 8 }) None s1
 cell 0 5 5 Date(Date { year: 2016, month: 1, day: 10 }) None s1
 cell 0 6 0 String("Carrie Fisher") None s0
@@ -186,7 +186,7 @@ cell 1 15 0 String("This") None s0
 cell 1 16 1 String("has been really fun, but") None s0
 cell 1 17 0 String("we're signing") None s0
 cell 1 18 2 String("off") None s0
-style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 1 18 4 String("now!") None s2
 cell 1 18 5 Empty None s2
 merge 1 CellRange { first_row: 3, last_row: 3, first_column: 1, last_column: 4 }

@@ -14,7 +14,7 @@ sheet 0 ROW_COLUMN Visible
 width 0 9 66
 width 0 10 128
 width 0 11 159
-style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("ROW") None s0
 cell 0 0 1 Number(1.0) Some("=ROW()") s0
 cell 0 0 4 String("REFERENCES") None s0
@@ -85,10 +85,10 @@ cell 0 11 16383 Number(16384.0) Some("=COLUMN()") s0
 cell 0 13 0 Number(1.0) Some("=COLUMN()") s0
 cell 0 13 4 Bool(true) Some("=ISNUMBER(E12)") s0
 cell 0 13 9 String("D:D") None s0
-style 1 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 1 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 13 10 Number(1.0) Some("=ROW(INDIRECT(J14))") s1
 cell 0 13 11 Number(4.0) Some("=COLUMN(INDIRECT(J14))") s1
-style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("h:mm") }
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("h:mm"), indent: None }
 cell 0 14 9 String("5:5") Some("=\"5:5\"") s2
 cell 0 14 10 Number(5.0) Some("=ROW(INDIRECT(J15))") s1
 cell 0 14 11 Number(1.0) Some("=COLUMN(INDIRECT(J15))") s1
@@ -126,7 +126,7 @@ cell 1 0 0 Number(5.0) None s0
 cell 1 0 1 Number(88.0) Some("=OFFSET(A1,3,3)") s0
 cell 1 0 2 String("<=Points to D4") None s0
 cell 1 0 6 Number(1.0) None s0
-style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 97, b: 0 }) }, fill: Some(Color { r: 198, g: 239, b: 206 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 97, b: 0 }) }, fill: Some(Color { r: 198, g: 239, b: 206 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 1 0 7 Number(1.0) None s3
 cell 1 0 8 Empty None s3
 cell 1 0 9 Number(5.7) None s3
@@ -219,4 +219,4 @@ cell 1 35 2 Number(12.0) None s0
 cell 1 35 10 Number(42.0) Some("=OFFSET(K33,-2,-2)") s0
 cell 1 35 11 String("<=Refers to I31") None s0
 cell 1 36 1 String("Friday") None s0
-… 178 more lines, 172 Cells, sha256 48f9216e7b4672bf8ff954190a902774a8ce14db2f7a3b57df24bcfff9041909
+… 178 more lines, 172 Cells, sha256 42fc07c4daa481350d16a94b06770b989952146eb54f921844d2d799f2aef2f2

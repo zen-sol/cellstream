@@ -400,6 +400,8 @@ fn normalized(
     // §9.2: xls writes the size of the font in twips.
     if format == Format::Xls {
         style.font.size = style.font.size.map(|size| (size * 20.0).round() / 20.0);
+        // §5.3: an XF record holds an indent up to 15.
+        style.indent = style.indent.map(|indent| indent.min(15));
     }
     if format == Format::Ods {
         ods::approximated(&mut style);
@@ -502,6 +504,7 @@ fn without_defaults(format: Format, style: Style) -> Style {
         out.v_align = drop(out.v_align, &VAlign::Bottom);
     }
     out.rotation = drop(out.rotation, &0);
+    out.indent = drop(out.indent, &0);
     out.wrap_text = drop(out.wrap_text, &false);
     out.shrink_to_fit = drop(out.shrink_to_fit, &false);
     out.vertical_text = drop(out.vertical_text, &false);

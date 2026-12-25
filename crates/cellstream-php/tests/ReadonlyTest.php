@@ -10,6 +10,8 @@ use CellStream\Borders;
 use CellStream\BorderStyle;
 use CellStream\Cell;
 use CellStream\CsvOptions;
+use CellStream\Diagonal;
+use CellStream\DiagonalDirection;
 use CellStream\DocumentProperties;
 use CellStream\ErrorValue;
 use CellStream\Font;
@@ -35,7 +37,8 @@ final class ReadonlyTest extends TestCase
     public static function properties(): iterable
     {
         $border = new Border(BorderStyle::Thin, '#000000');
-        $borders = new Borders($border, $border, $border, $border);
+        $diagonal = new Diagonal(DiagonalDirection::Both, $border);
+        $borders = new Borders($border, $border, $border, $border, $diagonal);
         $font = new Font('Arial', 11.5, true, false, Underline::Single, true, '#FF0000');
         $style = new Style(
             $font,
@@ -50,6 +53,7 @@ final class ReadonlyTest extends TestCase
             true,
             false,
             'General',
+            2,
         );
         $date = new \DateTimeImmutable('2026-01-02');
         $url = 'data://text/plain;base64,' . base64_encode("a\n");
@@ -63,6 +67,7 @@ final class ReadonlyTest extends TestCase
             Font::class => $font,
             Borders::class => $borders,
             Border::class => $border,
+            Diagonal::class => $diagonal,
         ];
         foreach (get_declared_classes() as $class) {
             $reflection = new \ReflectionClass($class);

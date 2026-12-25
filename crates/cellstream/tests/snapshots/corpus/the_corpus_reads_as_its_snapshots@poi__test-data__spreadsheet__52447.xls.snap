@@ -17,7 +17,7 @@ width 0 2..=10 103
 width 0 11 60
 width 0 12..=13 103
 width 0 14 33
-style 0 Style { font: Font { name: None, size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+style 0 Style { font: Font { name: None, size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@"), indent: None }
 cell 0 0 1 String("Non-AHRI Central Air Conditioner Equipment and Air Source Heat Pump (ASHP) Product List") None s0
 cell 0 0 2 Empty None s0
 cell 0 0 3 Empty None s0
@@ -27,11 +27,11 @@ cell 0 0 6 Empty None s0
 cell 0 0 7 Empty None s0
 cell 0 0 8 Empty None s0
 cell 0 0 9 Empty None s0
-style 1 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+style 1 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@"), indent: None }
 cell 0 1 1 String("List Posted on September 17, 2012") None s1
 cell 0 1 2 Empty None s1
 cell 0 1 3 Empty None s1
-style 2 Style { font: Font { name: None, size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+style 2 Style { font: Font { name: None, size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@"), indent: None }
 cell 0 2 1 String("Below are currently qualified ENERGY STAR models available for sale in the U.S.") None s2
 cell 0 2 2 Empty None s2
 cell 0 2 3 Empty None s2
@@ -40,7 +40,7 @@ cell 0 2 5 Empty None s2
 cell 0 2 6 Empty None s2
 cell 0 2 7 Empty None s2
 cell 0 2 8 Empty None s2
-style 3 Style { font: Font { name: None, size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 3 Style { font: Font { name: None, size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 4 1 String("The below listed products have been submitted to EPA by ENERGY STAR partners that do participate in the AHRI certification program. EPA will continue to update this list with products that are certified by EPA-recognized certification bodies other than AHRI. The majority of ENERGY STAR products, certified by AHRI, can be found on the CEE/AHRI Verified Directory at:") None s3
 cell 0 4 2 Empty None s3
 cell 0 4 3 Empty None s3
@@ -48,15 +48,15 @@ cell 0 4 4 Empty None s3
 cell 0 4 5 Empty None s3
 cell 0 4 6 Empty None s3
 cell 0 4 7 Empty None s3
-style 4 Style { font: Font { name: None, size: Some(9.0), bold: None, italic: None, underline: Some(Single), strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+style 4 Style { font: Font { name: None, size: Some(9.0), bold: None, italic: None, underline: Some(Single), strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@"), indent: None }
 cell 0 6 1 String("http://www.ceedirectory.org/") None s4
-style 5 Style { font: Font { name: None, size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+style 5 Style { font: Font { name: None, size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@"), indent: None }
 cell 0 8 1 String("To see a list of these products, select \"labeled ENERGY STAR\" in the search criteria.") None s5
 cell 0 8 2 Empty None s5
 cell 0 8 3 Empty None s5
 cell 0 8 4 Empty None s5
 cell 0 8 5 Empty None s5
-style 6 Style { font: Font { name: None, size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 6 Style { font: Font { name: None, size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 10 1 String("\n*For units offered with more than one assembly, the indoor unit that is paired with each matched assembly is listed separately.") None s6
 cell 0 10 2 Empty None s6
 cell 0 10 3 Empty None s6
@@ -65,7 +65,7 @@ cell 0 10 5 Empty None s6
 cell 0 10 6 Empty None s6
 cell 0 10 7 Empty None s6
 cell 0 10 8 Empty None s6
-style 7 Style { font: Font { name: None, size: Some(9.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 102, g: 102, b: 153 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }) }, h_align: Some(Center), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+style 7 Style { font: Font { name: None, size: Some(9.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 102, g: 102, b: 153 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@"), indent: None }
 cell 0 12 1 String("ENERGY STAR Partner") None s7
 cell 0 12 2 String("Brand") None s7
 cell 0 12 3 String("Model Name") None s7
@@ -79,7 +79,7 @@ cell 0 12 10 String("HSPF (Btu/Wh)") None s7
 cell 0 12 11 String("Capacity (Btu/h)") None s7
 cell 0 12 12 String("Date Available on Market") None s7
 cell 0 12 13 String("Date Qualified") None s7
-style 8 Style { font: Font { name: None, size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }) }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+style 8 Style { font: Font { name: None, size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@"), indent: None }
 cell 0 13 1 String("Carrier Interamerica Corporation") None s8
 cell 0 13 2 String("CIAC") None s8
 cell 0 13 3 String("Residential CAC - Split System") None s8
@@ -91,7 +91,7 @@ cell 0 13 8 String("21.7") None s8
 cell 0 13 9 String("14.2") None s8
 cell 0 13 10 Empty None s8
 cell 0 13 11 String("9000") None s8
-style 9 Style { font: Font { name: None, size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }) }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m\\/d\\/yyyy") }
+style 9 Style { font: Font { name: None, size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 204, g: 204, b: 255 }) }), diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m\\/d\\/yyyy"), indent: None }
 cell 0 13 12 Date(Date { year: 2011, month: 10, day: 14 }) None s9
 cell 0 13 13 Date(Date { year: 2011, month: 10, day: 12 }) None s9
 cell 0 14 1 String("Carrier Interamerica Corporation") None s8
@@ -227,4 +227,4 @@ cell 0 23 13 Date(Date { year: 2011, month: 11, day: 9 }) None s9
 cell 0 24 1 String("Eair LLC") None s8
 cell 0 24 2 String("Comfort Star") None s8
 cell 0 24 3 String("Split type air conditioner") None s8
-… 1728 more lines, 1697 Cells, sha256 01a29d2791b5d79b1da999e2d525a2f19953b4d9dca755dbe3ed0c1b282e185d
+… 1728 more lines, 1697 Cells, sha256 06394dd66466276cac9543165a4761a7be6f763f2b9138a905f8cfa4367843ae

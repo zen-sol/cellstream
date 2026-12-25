@@ -12,7 +12,7 @@ use super::generate::{Piece, with_case};
 
 /// The custom palette of an xls (§5.3): the first 56 distinct colours, in
 /// the order in which `write` registers the Styles and, in a Style, font,
-/// fill, then the borders top, right, bottom and left.
+/// fill, then the borders top, right, bottom, left and diagonal.
 pub(super) struct Palette(Vec<Color>);
 
 impl Palette {
@@ -72,6 +72,7 @@ impl Palette {
         ]
         .into_iter()
         .flatten()
+        .chain(style.borders.diagonal.as_mut().map(|d| &mut d.border))
         {
             map(&mut border.color);
         }
@@ -85,6 +86,7 @@ fn colors(style: &Style) -> impl Iterator<Item = Color> {
         style.borders.right,
         style.borders.bottom,
         style.borders.left,
+        style.borders.diagonal.map(|diagonal| diagonal.border),
     ];
     [style.font.color, style.fill]
         .into_iter()

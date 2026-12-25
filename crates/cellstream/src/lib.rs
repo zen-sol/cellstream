@@ -59,7 +59,8 @@ pub use reader::{
 };
 pub use row::{Cell, CellRef, Row, RowRef};
 pub use style::{
-    Border, BorderStyle, Borders, Color, Font, HAlign, Style, StyleId, Underline, VAlign,
+    Border, BorderStyle, Borders, Color, Diagonal, DiagonalDirection, Font, HAlign, Style, StyleId,
+    Underline, VAlign,
 };
 pub use temp::spool;
 pub use value::{ArrayKind, CellInput, ErrorValue, Value};

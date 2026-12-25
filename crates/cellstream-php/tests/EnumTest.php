@@ -6,6 +6,7 @@ namespace CellStream\Tests;
 
 use CellStream\ArrayKind;
 use CellStream\BorderStyle;
+use CellStream\DiagonalDirection;
 use CellStream\Format;
 use CellStream\FormulaErrorReason;
 use CellStream\HAlign;
@@ -42,6 +43,7 @@ final class EnumTest extends TestCase
             'Thin', 'Medium', 'Dashed', 'Dotted', 'Thick', 'Double', 'Hair', 'MediumDashed',
             'DashDot', 'MediumDashDot', 'DashDotDot', 'MediumDashDotDot', 'SlantDashDot',
         ]];
+        yield 'DiagonalDirection' => [DiagonalDirection::class, ['Up', 'Down', 'Both']];
         yield 'HAlign' => [HAlign::class, [
             'General', 'Left', 'Center', 'Right', 'Fill', 'Justify', 'CenterContinuous', 'Distributed',
         ]];

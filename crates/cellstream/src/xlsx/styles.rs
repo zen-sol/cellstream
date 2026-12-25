@@ -21,8 +21,8 @@ use crate::style::cell_formats::{self, CellFormat, CellFormatTable, CustomFormat
 use crate::xml::{check_xml_text, push_attribute};
 use crate::zip_archive::ZipArchive;
 use crate::{
-    Border, Borders, Color, Error, ErrorKind, Format, HAlign, Result, Style, StyleId, Underline,
-    VAlign,
+    Border, Borders, Color, Diagonal, Error, ErrorKind, Format, HAlign, Result, Style, StyleId,
+    Underline, VAlign,
 };
 
 /// [MS-OI29500] 2.1.700 (Part 1 §18.8.10): at most 65,430 cell formats,
@@ -109,6 +109,7 @@ struct Alignment {
     /// [ECMA-376-1] §18.8.1 `textRotation`: 1 to 90 counterclockwise, 91 to
     /// 180 clockwise, 255 vertical; 0 for none.
     rotation: u8,
+    indent: u8,
 }
 
 impl Alignment {
@@ -119,6 +120,7 @@ impl Alignment {
             wrap: style.wrap_text == Some(true),
             shrink: style.shrink_to_fit == Some(true),
             rotation: text_rotation(style),
+            indent: style.indent.unwrap_or(0),
         }
     }
 
@@ -184,6 +186,9 @@ impl Xf {
             }
             if a.wrap {
                 out.push_str(" wrapText=\"1\"");
+            }
+            if a.indent != 0 {
+                let _ = write!(out, " indent=\"{}\"", a.indent);
             }
             if a.shrink {
                 out.push_str(" shrinkToFit=\"1\"");
@@ -498,14 +503,27 @@ fn push_color(out: &mut String, element: &str, color: Color) {
     );
 }
 
-/// [ECMA-376-1] §18.8.4 border: the four sides and an empty diagonal.
+/// [ECMA-376-1] §18.8.4 border: the four sides and the diagonal, whose
+/// lines are attributes of the border.
 fn push_borders(out: &mut String, borders: &Borders) {
-    out.push_str("<border>");
+    out.push_str("<border");
+    if let Some(Diagonal { direction, .. }) = borders.diagonal {
+        for (there, name) in [
+            (direction.has_up(), "diagonalUp"),
+            (direction.has_down(), "diagonalDown"),
+        ] {
+            if there {
+                let _ = write!(out, " {name}=\"1\"");
+            }
+        }
+    }
+    out.push('>');
     for (element, side) in [
         ("left", borders.left),
         ("right", borders.right),
         ("top", borders.top),
         ("bottom", borders.bottom),
+        ("diagonal", borders.diagonal.map(|diagonal| diagonal.border)),
     ] {
         match side {
             None => {
@@ -528,13 +546,13 @@ fn push_borders(out: &mut String, borders: &Borders) {
             }
         }
     }
-    out.push_str("<diagonal/></border>");
+    out.push_str("</border>");
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{BorderStyle, StyleId};
+    use crate::{BorderStyle, DiagonalDirection, StyleId};
 
     fn add(styles: &mut Styles, style: &Style) -> Result<u32> {
         let plan = styles.plan(style)?;
@@ -601,6 +619,9 @@ mod tests {
         style.wrap_text = Some(true);
         style.shrink_to_fit = Some(true);
         style.rotation = Some(-45);
+        let hair = Border::new(BorderStyle::Hair, Some(Color::rgb(0, 0xFF, 0)));
+        style.borders.diagonal = Some(Diagonal::new(DiagonalDirection::Both, hair));
+        style.indent = Some(250);
         style.locked = Some(false);
         style.hidden = Some(true);
         style.number_format = Some("0.0\"€\"".into());
@@ -611,12 +632,14 @@ mod tests {
             "<font><i/><strike/><u val=\"double\"/><sz val=\"10.3\"/><color rgb=\"FFC0000A\"/>\
              <name val=\"Arial &amp; Co\"/></font>",
             "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFFFC000\"/></patternFill></fill>",
-            "<border><left style=\"thin\"><color rgb=\"FF0000FF\"/></left><right/><top/>\
-             <bottom style=\"mediumDashDotDot\"/><diagonal/></border>",
+            "<border diagonalUp=\"1\" diagonalDown=\"1\">\
+             <left style=\"thin\"><color rgb=\"FF0000FF\"/></left><right/><top/>\
+             <bottom style=\"mediumDashDotDot\"/>\
+             <diagonal style=\"hair\"><color rgb=\"FF00FF00\"/></diagonal></border>",
             "<xf numFmtId=\"164\" fontId=\"1\" fillId=\"2\" borderId=\"1\" xfId=\"0\" \
              applyNumberFormat=\"1\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" \
              applyAlignment=\"1\" applyProtection=\"1\"><alignment horizontal=\"centerContinuous\" \
-             vertical=\"top\" textRotation=\"135\" wrapText=\"1\" shrinkToFit=\"1\"/>\
+             vertical=\"top\" textRotation=\"135\" wrapText=\"1\" indent=\"250\" shrinkToFit=\"1\"/>\
              <protection locked=\"0\" hidden=\"1\"/></xf>",
         ] {
             assert!(xml.contains(part), "{part}\n{xml}");

@@ -13,6 +13,6 @@ property modified Some(Timestamp { seconds: 1774620080 })
 sheet 0 Sheet1 Visible
 width 0 0 77
 width 0 1..=255 75
-style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("d/mm/yyyy") }
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("d/mm/yyyy"), indent: None }
 cell 0 0 0 Date(Date { year: 2017, month: 2, day: 27 }) None s0
 cell 0 1 0 Date(Date { year: 2017, month: 2, day: 28 }) Some("=A1+1") s0
