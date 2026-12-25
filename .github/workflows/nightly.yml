@@ -1,9 +1,9 @@
 name: Nightly
 
 # The nightly of §13: the 36 builds of build.yml, the fuzz targets ~10
-# minutes each and the memory of #521 (thresholds (a) and (b) of §11). With
-# `weekly`, the weekly of #520: fuzzing ~30 minutes each, on Sundays in
-# place of the nightly.
+# minutes each, the memory of #521 (thresholds (a) and (b) of §11) and the
+# LibreOffice oracles of §12. With `weekly`, the weekly of #520: fuzzing ~30
+# minutes each, on Sundays in place of the nightly.
 on:
   schedule:
     - cron: '17 3 * * 1-6'
@@ -71,3 +71,36 @@ jobs:
 
   memory:
     uses: ./.github/workflows/memory.yml
+
+  libreoffice:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      # The version of the snapshots, not the one of Ubuntu: another version
+      # converts differently. To update it: the version, the SHA-256 beside
+      # the archive, and the snapshots of tests/ods_oracle.rs.
+      VERSION: 26.8.3.1
+      SHA256: e7cd3538e85818ff9dd9bb65386769fde927011242aace5a144989f4000dcabf
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Restore LibreOffice
+        id: libreoffice
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/libreoffice.tar.gz
+          key: libreoffice-${{ env.VERSION }}
+      - name: Fetch LibreOffice
+        if: steps.libreoffice.outputs.cache-hit != 'true'
+        run: >
+          curl -fsSL --retry 3 -o ~/libreoffice.tar.gz
+          "https://downloadarchive.documentfoundation.org/libreoffice/old/$VERSION/deb/x86_64/LibreOffice_${VERSION}_Linux_x86-64_deb.tar.gz"
+      - name: Install LibreOffice
+        run: |
+          echo "$SHA256 $HOME/libreoffice.tar.gz" | sha256sum --check
+          mkdir "$RUNNER_TEMP/libreoffice"
+          tar xzf ~/libreoffice.tar.gz -C "$RUNNER_TEMP/libreoffice" --strip-components=1
+          sudo dpkg -i "$RUNNER_TEMP"/libreoffice/DEBS/*.deb
+          echo "CELLSTREAM_SOFFICE=$(echo /opt/libreoffice*/program/soffice)" >> "$GITHUB_ENV"
+      - run: cargo test -p cellstream --test all -- libreoffice_

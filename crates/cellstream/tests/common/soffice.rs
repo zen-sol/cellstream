@@ -1,5 +1,9 @@
 //! `LibreOffice` headless as a black-box oracle (spec §12): the `soffice`
 //! of `CELLSTREAM_SOFFICE`, shared by the oracle tests.
+#![expect(
+    clippy::unwrap_used,
+    reason = "the helpers of a test crate: a failure is a failing test"
+)]
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};

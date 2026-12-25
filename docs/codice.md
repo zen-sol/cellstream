@@ -120,7 +120,7 @@ Ogni modulo registra le sue funzioni e classi con un proprio `register(module)`:
 | Round trip e matrice dei formati (`pair`, `check_cross`, `normalize_for`) | `round_trip.rs`; il generatore in `round_trip/generate.rs`, i seriali in `round_trip/serial.rs`, ciò che è di un solo File Format in `round_trip/{xlsx,xls,ods,csv}.rs` |
 | Checklist riscritta da cellstream (`report_adding`) | `checklist.rs` |
 | Uno stream xls diviso in record (`split_records`: offset, tipo, dati), anche per i test unitari di `src/xls.rs` | `xls_records.rs` |
-| LibreOffice come oracolo nei test (`Soffice`) | `soffice.rs`; per le conversioni di `cargo xtask`, `xtask/src/soffice.rs` |
+| LibreOffice come oracolo nei test (`Soffice`) | `soffice.rs`, dichiarato solo in `tests/all.rs` (`crate::soffice`), perché il suo lucchetto sia uno; per le conversioni di `cargo xtask`, `xtask/src/soffice.rs` |
 | Le parti di un pacchetto scritto, lette col crate `zip` (`parts`) | `package.rs` |
 | Le Cells di una riga da scrivere (`cells`) e il riferimento A1 di una Cell (`a1`) | `cells.rs` |
 | Allocatore contatore che tiene il picco della memoria viva (`peak`), anche per `fuzz/src/lib.rs` | `blocks.rs` |

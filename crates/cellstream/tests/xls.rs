@@ -19,14 +19,11 @@ use cellstream::{
 #[path = "common/cells.rs"]
 #[expect(dead_code, reason = "only the Cells to write here")]
 mod cells;
-#[path = "common/soffice.rs"]
-#[expect(dead_code, reason = "the profile of the user here")]
-mod soffice;
 #[path = "common/xls_records.rs"]
 mod xls_records;
 
+use crate::soffice::Soffice;
 use cells::cells;
-use soffice::Soffice;
 use xls_records::split_records;
 
 // ---------------------------------------------------------------- decoder
