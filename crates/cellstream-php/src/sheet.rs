@@ -323,7 +323,7 @@ fn cells(row: &RowRef<'_>) -> PhpResult<(Vec<Zval>, Styles)> {
     for (column, cell) in row.cells() {
         cells.resize_with(usize::from(column), Zval::null);
         styles.push((cells.len(), cell.style()));
-        let cell = Cell::read(value(&cell.value())?, &cell);
+        let cell = Cell::read(value(&cell.value())?, &cell)?;
         cells.push(cell.into_zval(false)?);
     }
     Ok((cells, styles))

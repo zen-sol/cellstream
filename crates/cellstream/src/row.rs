@@ -8,8 +8,8 @@ use crate::grid::{MAX_COLUMN, MAX_ROW};
 use crate::memory::{Charge, MemoryBudget};
 use crate::style::Owner;
 use crate::{
-    ArrayKind, CellRange, Date, DateTime, Duration, Error, ErrorKind, ErrorValue, Location, Result,
-    StyleId, Value,
+    ArrayKind, CellRange, Date, DateTime, Duration, Error, ErrorKind, ErrorValue, Font, Location,
+    Result, RichText, StyleId, TextRun, Value,
 };
 
 /// A Value kept in the row buffer: text lives in the buffer's string.
@@ -34,6 +34,16 @@ struct Entry {
     value: Stored,
     style: StyleId,
     formula: Option<Raw>,
+}
+
+/// A run of the Rich Text of a Cell of the row buffer.
+#[derive(Debug, Clone, PartialEq)]
+struct Run {
+    column: u16,
+    /// The bytes of the text of the Cell it takes, after the runs before it.
+    len: usize,
+    /// The Font, but for its name, which lives in the buffer's string.
+    font: Option<(Font, Option<Range<usize>>)>,
 }
 
 /// A Formula as its file holds it, kept in the row buffer until asked.
@@ -102,9 +112,11 @@ pub(crate) struct RowBuffer {
     /// The array Formulas, by column: apart from `cells`, since few rows
     /// have one.
     arrays: Vec<(u16, ArrayKind, CellRange)>,
-    /// The capacity of `text`, `cells`, `bytes` and `arrays` in the budget,
-    /// which goes with the Reader.
-    charges: [Charge; 4],
+    /// The runs of the Rich Texts, by column: apart as `arrays`.
+    runs: Vec<Run>,
+    /// The capacity of `text`, `cells`, `bytes`, `arrays` and `runs` in the
+    /// budget, which goes with the Reader.
+    charges: [Charge; 5],
 }
 
 impl RowBuffer {
@@ -134,6 +146,7 @@ impl RowBuffer {
         self.text.clear();
         self.bytes.clear();
         self.arrays.clear();
+        self.runs.clear();
     }
 
     /// Moves the row, Cells and all, down to `index`: a repeated row of ods
@@ -168,9 +181,8 @@ impl RowBuffer {
             .with_location(Location::default().with_row(self.index).with_column(column)));
         }
         let text_len = match &value {
-            Value::String(text) => text.len(),
             Value::Error(ErrorValue::Other(text)) => text.len(),
-            _ => 0,
+            other => other.text().map_or(0, str::len),
         } + match formula {
             Some(FormulaSource::Xlsx(text, _) | FormulaSource::Ods(text)) => text.len(),
             _ => 0,
@@ -182,6 +194,7 @@ impl RowBuffer {
         self.reserve(text_len, bytes_len, budget)?;
         let value = match value {
             Value::String(text) => Stored::String(self.append(text)),
+            Value::RichText(rich) => Stored::String(self.append(rich.text())),
             Value::Error(ErrorValue::Other(text)) => Stored::ErrorOther(self.append(&text)),
             Value::Error(error) => Stored::Error(error),
             Value::Number(n) => Stored::Number(n),
@@ -227,10 +240,44 @@ impl RowBuffer {
             && range.last_row() <= MAX_ROW
             && range.last_column() <= MAX_COLUMN
         {
-            let [.., arrays] = &mut self.charges;
+            let [.., arrays, _] = &mut self.charges;
             arrays.reserve(&mut self.arrays, 1, budget)?;
             self.arrays.push((last.column, kind, range));
         }
+        Ok(())
+    }
+
+    /// Appends a run to the last Cell pushed, which becomes a Rich Text
+    /// (spec §5.1): the next `len` bytes of its String, with `font`.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::MemoryBudgetExceeded`] if the row outgrows the budget.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "the Readers give the runs from 11.9c")
+    )]
+    pub(crate) fn push_run(
+        &mut self,
+        len: usize,
+        font: Option<Font>,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        let Some(column) = self.cells.last().map(|last| last.column) else {
+            return Ok(());
+        };
+        let [text, .., runs] = &mut self.charges;
+        runs.reserve(&mut self.runs, 1, budget)?;
+        let font = match font {
+            Some(mut font) => {
+                let name = font.name.take();
+                let len = name.as_ref().map_or(0, String::len);
+                text.reserve_str(&mut self.text, len, budget)?;
+                Some((font, name.map(|name| self.append(&name))))
+            }
+            None => None,
+        };
+        self.runs.push(Run { column, len, font });
         Ok(())
     }
 
@@ -260,6 +307,7 @@ impl RowBuffer {
                 text: &self.text,
                 bytes: &self.bytes,
                 arrays: &self.arrays,
+                runs: &self.runs,
                 formulas,
             },
         }
@@ -288,7 +336,7 @@ impl RowBuffer {
         bytes_len: usize,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
-        let [text, cells, bytes, _] = &mut self.charges;
+        let [text, cells, bytes, ..] = &mut self.charges;
         text.reserve_str(&mut self.text, text_len, budget)?;
         cells.reserve(&mut self.cells, 1, budget)?;
         bytes.reserve(&mut self.bytes, bytes_len, budget)
@@ -330,6 +378,7 @@ struct Source<'a> {
     text: &'a str,
     bytes: &'a [u8],
     arrays: &'a [(u16, ArrayKind, CellRange)],
+    runs: &'a [Run],
     /// What translates the Formulas kept as bytes.
     formulas: Option<&'a dyn Translate>,
 }
@@ -386,6 +435,7 @@ impl<'a> RowRef<'a> {
                 .map(|(column, cell)| {
                     let owned = Cell {
                         value: cell.value().into(),
+                        rich_text: cell.rich_text(),
                         style: cell.style(),
                         has_formula: cell.has_formula(),
                         formula: cell.formula().map(Cow::into_owned),
@@ -436,6 +486,38 @@ impl<'a> CellRef<'a> {
             Stored::DateTime(d) => Value::DateTime(*d),
             Stored::Duration(d) => Value::Duration(*d),
         }
+    }
+
+    /// The runs of the String of the Cell, if they have Fonts of their own:
+    /// built at each call, `None` for any other Cell. To write the Cell back
+    /// with them, give this as its Value (spec §5.1).
+    pub fn rich_text(&self) -> Option<RichText> {
+        let column = self.entry.column;
+        let runs = self.source.runs;
+        let start = runs.partition_point(|run| run.column < column);
+        let runs = runs.get(start..)?;
+        if runs.first()?.column != column {
+            return None;
+        }
+        let Stored::String(range) = &self.entry.value else {
+            return None;
+        };
+        let all = self.source.text;
+        let mut rest = all.get(range.clone())?;
+        let runs = runs.iter().take_while(|run| run.column == column);
+        Some(RichText::new(runs.map(|run| {
+            let (text, after) = rest.split_at_checked(run.len).unwrap_or((rest, ""));
+            rest = after;
+            let mut text = TextRun::new(text);
+            text.font = run.font.as_ref().map(|(font, name)| Font {
+                name: name
+                    .as_ref()
+                    .and_then(|name| all.get(name.clone()))
+                    .map(str::to_owned),
+                ..font.clone()
+            });
+            text
+        })))
     }
 
     /// The Style of the Cell.
@@ -589,6 +671,7 @@ impl Row {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Cell {
     value: Owned,
+    rich_text: Option<RichText>,
     style: StyleId,
     has_formula: bool,
     formula: Option<String>,
@@ -602,6 +685,13 @@ impl Cell {
             Owned::String(text) => Value::String(text),
             Owned::Other(value) => value.clone(),
         }
+    }
+
+    /// The runs of the String of the Cell, if they have Fonts of their own;
+    /// `None` for any other Cell. To write the Cell back with them, give
+    /// this as its Value (spec §5.1).
+    pub fn rich_text(&self) -> Option<&RichText> {
+        self.rich_text.as_ref()
     }
 
     /// The Style of the Cell.
@@ -646,6 +736,7 @@ impl From<Value<'_>> for Owned {
     fn from(value: Value<'_>) -> Self {
         match value {
             Value::String(text) => Self::String(text.to_owned()),
+            Value::RichText(rich) => Self::String(rich.text().to_owned()),
             Value::Empty => Self::Other(Value::Empty),
             Value::Number(n) => Self::Other(Value::Number(n)),
             Value::Bool(b) => Self::Other(Value::Bool(b)),
@@ -663,7 +754,7 @@ mod tests {
 
     use super::*;
     use crate::memory::{MemoryBudget, budget};
-    use crate::{ArrayKind, Date, ErrorKind, ErrorValue, StyleId, Value};
+    use crate::{ArrayKind, Date, ErrorKind, ErrorValue, Font, RichText, StyleId, TextRun, Value};
 
     fn style(index: u32) -> StyleId {
         StyleId::from_test(index)
@@ -789,6 +880,91 @@ mod tests {
             .push(1, Value::Number(2.0), style(0), None, &mut budget)
             .unwrap();
         assert_eq!(buffer.as_row().get(1).unwrap().array_kind(), None);
+    }
+
+    // Spec §5.1 (#827 11.9b): a Cell with a Rich Text has its runs, also in
+    // the owned row, and its Value is their text; the others, and the next
+    // row, have none.
+    #[test]
+    fn a_rich_text_has_its_runs() {
+        let mut budget = budget();
+        let mut buffer = RowBuffer::default();
+        let font = Font {
+            name: Some("Arial".into()),
+            bold: Some(true),
+            ..Font::default()
+        };
+        let runs = [TextRun::new("città "), TextRun::new("à").with_font(font)];
+        buffer.start(0);
+        for column in 0..3 {
+            let text = if column == 1 { "città à" } else { "plain" };
+            buffer
+                .push(column, Value::String(text), style(0), None, &mut budget)
+                .unwrap();
+            if column == 1 {
+                for run in &runs {
+                    buffer
+                        .push_run(run.text.len(), run.font.clone(), &mut budget)
+                        .unwrap();
+                }
+            }
+        }
+        let row = buffer.as_row();
+        let owned = row.to_row();
+        for (column, text, rich) in [
+            (0, "plain", None),
+            (1, "città à", Some(RichText::new(runs))),
+            (2, "plain", None),
+        ] {
+            let cell = row.get(column).unwrap();
+            assert_eq!(
+                (cell.value(), cell.rich_text()),
+                (Value::String(text), rich.clone())
+            );
+            let cell = owned.get(column).unwrap();
+            assert_eq!(
+                (cell.value(), cell.rich_text()),
+                (Value::String(text), rich.as_ref())
+            );
+        }
+        buffer.start(1);
+        buffer
+            .push(1, Value::String("next"), style(0), None, &mut budget)
+            .unwrap();
+        assert_eq!(buffer.as_row().get(1).unwrap().rich_text(), None);
+    }
+
+    // Spec §10.1: the runs count in the budget with the names of their
+    // Fonts, which a file can make as long as it likes.
+    #[test]
+    fn the_runs_count_in_the_budget() {
+        let mut budget = budget();
+        let mut buffer = RowBuffer::default();
+        buffer.start(0);
+        buffer
+            .push(0, Value::String("x"), style(0), None, &mut budget)
+            .unwrap();
+        let named = |len| {
+            Some(Font {
+                name: Some("n".repeat(len)),
+                ..Font::default()
+            })
+        };
+        buffer.push_run(1, named(300_000), &mut budget).unwrap();
+        assert!(budget.used() >= 300_000, "used {}", budget.used());
+        let error = buffer
+            .push_run(0, named(2_000_000), &mut budget)
+            .unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
+        let mut runs = 0;
+        let error = loop {
+            match buffer.push_run(0, None, &mut budget) {
+                Ok(()) => runs += 1,
+                Err(error) => break error,
+            }
+        };
+        assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
+        assert!(runs * size_of::<Run>() < 1024 * 1024, "{runs} runs");
     }
 
     // Spec §9.0: a Cell that goes back, or repeats, in the same row is a

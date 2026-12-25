@@ -22,10 +22,12 @@ use CellStream\InvalidValue;
 use CellStream\IoFailure;
 use CellStream\LimitExceeded;
 use CellStream\Reader;
+use CellStream\RichText;
 use CellStream\SheetVisibility;
 use CellStream\SheetWriter;
 use CellStream\Style;
 use CellStream\StyleFidelity;
+use CellStream\TextRun;
 use CellStream\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -443,6 +445,12 @@ final class WriterTest extends TestCase
         yield 'the fill of a Style' => [new Cell(1, style: new Style(fill: "#FF000\xff")), 'Style::$fill is not UTF-8'];
         yield 'the name of a Font' => [new Cell(1, style: new Style(font: new Font(name: "Arial\xff"))), 'Font::$name is not UTF-8'];
         yield 'the colour of a Font' => [new Cell(1, style: new Style(font: new Font(color: "\xff"))), 'Font::$color is not UTF-8'];
+        yield 'a string of a RichText' => [new RichText(['a', "\xff"]), 'a string of RichText::$runs is not UTF-8'];
+        yield 'the text of a TextRun' => [new Cell(new RichText([new TextRun("\xff")])), 'TextRun::$text is not UTF-8'];
+        yield 'the name of the Font of a TextRun' => [
+            new RichText([new TextRun('a', new Font(name: "\xff"))]),
+            'Font::$name is not UTF-8',
+        ];
         yield 'the colour of a Border' => [
             new Cell(1, style: new Style(borders: Borders::all(BorderStyle::Thin, "\xff"))),
             'Border::$color is not UTF-8',
@@ -909,6 +917,51 @@ final class WriterTest extends TestCase
         self::assertSame(42, $formula?->value);
         self::assertSame('=6*7', $formula->formula);
         self::assertSame('next', $next?->value);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function extensions(): iterable
+    {
+        yield 'csv' => ['csv'];
+        yield from self::workbookExtensions();
+    }
+
+    #[DataProvider('extensions')]
+    public function testARichTextReadsAsTheStringOfItsText(string $extension): void
+    {
+        // Spec §5.1 (#827 11.9b): alone, in a Cell, as a Cached Result and
+        // written twice.
+        $rich = new RichText(['Total ', new TextRun('due', new Font(bold: true, color: '#C00000'))]);
+        $path = self::temporary($extension);
+        $writer = Writer::create($path);
+        $sheet = $writer->addSheet('S');
+        $sheet->addRow([$rich, new Cell($rich), new Cell($rich, '=A1'), new RichText([]), 'end']);
+        $sheet->addRow([$rich]);
+        $writer->close();
+
+        $format = $extension === 'csv' ? Format::Csv : null;
+        $rows = iterator_to_array(Reader::open($path, format: $format)->firstSheet()->rows());
+        self::assertSame([1 => ['Total due', 'Total due', 'Total due', null, 'end'], 2 => ['Total due']], $rows);
+    }
+
+    public function testARunThatIsNoStringNorTextRunIsATypeErrorAndTheWriterGoesOn(): void
+    {
+        $path = self::temporary('csv');
+        $writer = Writer::create($path);
+        $sheet = $writer->addSheet('S');
+        foreach ([1, null, ['a'], new Font()] as $run) {
+            try {
+                // @phpstan-ignore argument.type
+                $sheet->addRow([new RichText(['a', $run])]);
+                self::fail('no exception');
+            } catch (\TypeError $e) {
+                self::assertSame('a run of RichText::$runs is not a string or a TextRun', $e->getMessage());
+            }
+        }
+        $sheet->addRow(['next']);
+        $writer->close();
+
+        self::assertSame("next\r\n", file_get_contents($path));
     }
 
     #[DataProvider('workbookExtensions')]

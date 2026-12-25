@@ -21,8 +21,10 @@ use CellStream\Format;
 use CellStream\HAlign;
 use CellStream\Losses;
 use CellStream\Reader;
+use CellStream\RichText;
 use CellStream\Sheet;
 use CellStream\Style;
+use CellStream\TextRun;
 use CellStream\Underline;
 use CellStream\VAlign;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -68,6 +70,8 @@ final class ReadonlyTest extends TestCase
         $objects = [
             Sheet::class => Reader::open($url, format: Format::Csv)->firstSheet(),
             Cell::class => new Cell(1, '=A1', $style, ArrayKind::Classic, 'A1:A2'),
+            RichText::class => new RichText(['a', new TextRun('b', $font)]),
+            TextRun::class => new TextRun('b', $font),
             ErrorValue::class => new ErrorValue('#N/A'),
             DocumentProperties::class => new DocumentProperties('t', 's', 'a', 'k', 'd', 'l', $date, $date, 'c', 'm', 'o', 's', ['n' => 1]),
             CsvOptions::class => new CsvOptions(';', '"', '\\', 'UTF-8', "\r\n", true, true, true, ',', true, DateOrder::DayMonthYear, '/', '.'),

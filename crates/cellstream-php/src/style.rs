@@ -67,15 +67,7 @@ impl Style {
         let font = if *font == cellstream::Font::default() {
             None
         } else {
-            Some(Object::new(Font {
-                name: font.name.as_deref().map(Into::into),
-                size: font.size,
-                bold: font.bold,
-                italic: font.italic,
-                underline: font.underline.map(Into::into),
-                strikethrough: font.strikethrough,
-                color: font.color.map(|color| color.to_string().as_str().into()),
-            })?)
+            Some(Font::read(font)?)
         };
         let borders = style.borders;
         let borders = if borders == cellstream::Borders::default() {
@@ -118,15 +110,7 @@ impl Style {
     pub fn write(&self) -> PhpResult<cellstream::Style> {
         let mut style = cellstream::Style::default();
         if let Some(font) = &self.font {
-            let font = font.get()?;
-            let core = &mut style.font;
-            core.name = text(font.name.as_ref(), "Font::$name")?.map(str::to_owned);
-            core.size = font.size;
-            core.bold = font.bold;
-            core.italic = font.italic;
-            core.underline = font.underline.map(Into::into);
-            core.strikethrough = font.strikethrough;
-            core.color = color(font.color.as_ref(), "Font::$color")?;
+            style.font = font.get()?.write()?;
         }
         style.fill = color(self.fill.as_ref(), "Style::$fill")?;
         if let Some(borders) = &self.borders {
@@ -207,6 +191,43 @@ fn unknown_property<C: RegisteredClass>(name: &Bytes) -> PhpException {
         C::CLASS_NAME,
         String::from_utf8_lossy(&name.0)
     ))
+}
+
+impl Font {
+    /// A Font of the Core as a PHP object.
+    ///
+    /// # Errors
+    ///
+    /// When PHP cannot create the object.
+    pub fn read(font: &cellstream::Font) -> PhpResult<Object<Self>> {
+        Ok(Object::new(Self {
+            name: font.name.as_deref().map(Into::into),
+            size: font.size,
+            bold: font.bold,
+            italic: font.italic,
+            underline: font.underline.map(Into::into),
+            strikethrough: font.strikethrough,
+            color: font.color.map(|color| color.to_string().as_str().into()),
+        })?)
+    }
+
+    /// The Font for the Core.
+    ///
+    /// # Errors
+    ///
+    /// `InvalidValue` for a name that is not UTF-8 or a colour that is not
+    /// hex RGB.
+    pub fn write(&self) -> PhpResult<cellstream::Font> {
+        let mut font = cellstream::Font::default();
+        font.name = text(self.name.as_ref(), "Font::$name")?.map(str::to_owned);
+        font.size = self.size;
+        font.bold = self.bold;
+        font.italic = self.italic;
+        font.underline = self.underline.map(Into::into);
+        font.strikethrough = self.strikethrough;
+        font.color = color(self.color.as_ref(), "Font::$color")?;
+        Ok(font)
+    }
 }
 
 impl Border {

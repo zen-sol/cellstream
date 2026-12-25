@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use cellstream::{
     ArrayKind, Border, BorderStyle, Borders, CellRange, Color, Date, DateTime, Diagonal,
     DiagonalDirection, DocumentProperties, Duration, ErrorValue, Font, Format, HAlign,
-    PropertyValue, SheetVisibility, Style, Timestamp, Underline, VAlign,
+    PropertyValue, RichText, SheetVisibility, Style, TextRun, Timestamp, Underline, VAlign,
 };
 use proptest::prelude::*;
 
@@ -34,12 +34,15 @@ const PLAIN: [&str; 3] = ["Sheet1", "Data", "x"];
 /// index of their Style, the widths with the default one and the merged
 /// ranges.
 type SheetParts = (
-    BTreeMap<(u32, u16), (Owned, Option<usize>, Option<Formula>)>,
+    BTreeMap<(u32, u16), (Content, Option<usize>, Option<Formula>)>,
     BTreeMap<u32, usize>,
     (BTreeMap<u16, f64>, Option<f64>),
     Vec<CellRange>,
     Vec<Array>,
 );
+
+/// The Value of a Cell and its runs, some of the Strings having them (§5.1).
+type Content = (Owned, Option<RichText>);
 
 /// An array Formula: its range, its kind, whether the writer gets the range,
 /// the Cell of the Formula and the Values of the other Cells of the range,
@@ -48,7 +51,7 @@ type Array = (
     CellRange,
     ArrayKind,
     bool,
-    (Owned, Formula),
+    (Content, Formula),
     Vec<Option<Owned>>,
 );
 
@@ -111,10 +114,11 @@ fn workbook_in(format: Formats) -> impl Strategy<Value = Workbook> {
                         let (widths, default_width) = widths;
                         let mut cells: BTreeMap<(u32, u16), Cell> = cells
                             .into_iter()
-                            .map(|(at, (value, style, formula))| {
+                            .map(|(at, ((value, rich_text), style, formula))| {
                                 let style = style.map(|index| styles[index].clone());
                                 let cell = Cell {
                                     value,
+                                    rich_text,
                                     style,
                                     formula,
                                 };
@@ -293,7 +297,7 @@ fn sheet(format: Formats, prefixes: Vec<Piece>) -> impl Strategy<Value = SheetPa
     let column = move || prop_oneof![4 => 0_u16..20, 1 => Just(last_column)];
     let count = style_count(format);
     let cell = (
-        value(format),
+        content(format),
         prop::option::of(0..count),
         prop::option::weighted(0.3, formula(format, prefixes.clone())),
     );
@@ -301,7 +305,7 @@ fn sheet(format: Formats, prefixes: Vec<Piece>) -> impl Strategy<Value = SheetPa
     let cells = prop::collection::btree_map((row(), column()), cell, 0..30).prop_filter(
         "§9.4: a csv does not start with U+FEFF, which would read back as its BOM",
         move |cells| {
-            let first = cells.get(&(0, 0)).map(|(value, ..)| value);
+            let first = cells.get(&(0, 0)).map(|((value, _), ..)| value);
             !(csv && matches!(first, Some(Owned::String(text)) if text.starts_with('\u{FEFF}')))
         },
     );
@@ -337,7 +341,7 @@ fn arrays(format: Formats, prefixes: Vec<Piece>) -> impl Strategy<Value = Vec<Ar
         range(format),
         prop::sample::select(vec![ArrayKind::Dynamic, ArrayKind::Classic]),
         any::<bool>(),
-        (value(format), formula(format, prefixes)),
+        (content(format), formula(format, prefixes)),
         prop::collection::vec(prop::option::of(covered), 8),
     );
     // §9.4: a csv drops the Formulas, so it takes none.
@@ -349,7 +353,7 @@ fn arrays(format: Formats, prefixes: Vec<Piece>) -> impl Strategy<Value = Vec<Ar
 /// before or with `merges`; in their ranges no other Formula stays.
 fn place(cells: &mut BTreeMap<(u32, u16), Cell>, arrays: Vec<Array>, merges: &[CellRange]) {
     let mut taken = merges.to_vec();
-    for (range, kind, ranged, (value, mut formula), covered) in arrays {
+    for (range, kind, ranged, ((value, rich_text), mut formula), covered) in arrays {
         // A Cell alone needs no range.
         let first = (range.first_row(), range.first_column());
         let ranged = ranged.then_some(range);
@@ -364,6 +368,7 @@ fn place(cells: &mut BTreeMap<(u32, u16), Cell>, arrays: Vec<Array>, merges: &[C
         let style = cells.get(&first).and_then(|cell| cell.style.clone());
         let top = Cell {
             value,
+            rich_text,
             style,
             formula: Some(formula),
         };
@@ -374,6 +379,7 @@ fn place(cells: &mut BTreeMap<(u32, u16), Cell>, arrays: Vec<Array>, merges: &[C
                     let style = cells.get(&at).and_then(|cell| cell.style.clone());
                     let cell = Cell {
                         value,
+                        rich_text: None,
                         style,
                         formula: None,
                     };
@@ -882,6 +888,28 @@ fn borders() -> impl Strategy<Value = Borders> {
             borders
         },
     )
+}
+
+/// A Value the writer of `format` accepts, a String in some Cells with up to
+/// 4 runs, also empty ones (§5.1).
+fn content(format: Formats) -> impl Strategy<Value = Content> {
+    let run = (0_usize..6, prop::option::of(font()));
+    let runs = prop::option::weighted(0.3, prop::collection::vec(run, 1..5));
+    (value(format), runs).prop_map(|(value, runs)| {
+        let (Owned::String(text), Some(runs)) = (&value, runs) else {
+            return (value, None);
+        };
+        let mut rest = text.chars();
+        let last = runs.len() - 1;
+        let rich_text =
+            RichText::new(runs.into_iter().enumerate().map(|(index, (count, font))| {
+                let count = if index == last { usize::MAX } else { count };
+                let mut run = TextRun::new(rest.by_ref().take(count).collect::<String>());
+                run.font = font;
+                run
+            }));
+        (value, Some(rich_text))
+    })
 }
 
 /// A Value the writer of `format` accepts.

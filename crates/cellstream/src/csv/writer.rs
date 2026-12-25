@@ -294,20 +294,20 @@ impl<W: Write> Writer<W> {
                     .push(fields, Field::Empty, budget)
                     .map_err(at)?;
             }
-            let text = match &input.value {
-                Value::String(text) => text,
-                value => {
-                    self.scratch.clear();
-                    value_text(value, self.decimal_separator, &mut self.scratch).map_err(at)?;
-                    self.scratch.as_str()
-                }
+            let string = input.value.text();
+            let text = if let Some(text) = string {
+                text
+            } else {
+                self.scratch.clear();
+                value_text(&input.value, self.decimal_separator, &mut self.scratch).map_err(at)?;
+                self.scratch.as_str()
             };
             self.values_charge
                 .push_str(values, text, budget)
                 .map_err(at)?;
             let field = match input.value {
                 Value::Empty => Field::Empty,
-                Value::String(_) => Field::String(values.len()),
+                _ if string.is_some() => Field::String(values.len()),
                 _ => Field::Other(values.len()),
             };
             self.fields_charge.push(fields, field, budget).map_err(at)?;

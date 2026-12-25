@@ -751,8 +751,8 @@ final class SheetWriter
      * string, except in a csv.
      *
      * @param array<int, mixed> $values keyed by 0-based column, in any order;
-     *     `null`, `string` (never inferred), `int`, `float`, `bool`,
-     *     `ErrorValue`, `\DateTimeInterface` (its wall time, always a
+     *     `null`, `string` (never inferred), `RichText`, `int`, `float`,
+     *     `bool`, `ErrorValue`, `\DateTimeInterface` (its wall time, always a
      *     DateTime), `\DateInterval` (a day is 24 hours), or a `Cell` with
      *     one of these as its value, the Cached Result of its Formula
      * @param ?Style $style for the Cells without their own; the Writer keeps
@@ -769,7 +769,8 @@ final class SheetWriter
      *     `$arrayRange` without an `$arrayKind`, an `$at` not after the last
      *     row written, after `addSheet()` started another Sheet or after the
      *     Writer's `close()`
-     * @throws \TypeError for a string key or a value of another type
+     * @throws \TypeError for a string key, a value of another type or a run
+     *     of a `RichText` that is neither a string nor a `TextRun`
      * @throws \ValueError for a negative key, an `$at` below 1 or an
      *     `$arrayRange` not in A1 notation
      */
@@ -867,9 +868,15 @@ final class Losses
  * spills a dynamic one by itself. Both are `null` in a Cell read without an
  * array Formula, and in the other Cells an array fills. Of an array Formula
  * read with `$formula` `null` the Writer writes only the value.
+ *
+ * Of a Cell read whose string has runs with Fonts of their own `$value` is
+ * the text and `$richText` the runs: written back as it is, it keeps them.
  */
 final class Cell
 {
+    /** The runs of the string, if it has them; built here, `$value` if it is a `RichText`. */
+    public readonly ?RichText $richText;
+
     /** Whether the Cell has a Formula; built here, whether `$formula` is given. */
     public readonly bool $hasFormula;
 
@@ -879,6 +886,36 @@ final class Cell
         public readonly ?Style $style = null,
         public readonly ?ArrayKind $arrayKind = null,
         public readonly ?string $arrayRange = null,
+    ) {}
+}
+
+/**
+ * A string made of runs, each with its own Font, to write as the value of a
+ * Cell:
+ *
+ *     $sheet->addRow([new RichText(['Total ', new TextRun('due', new Font(bold: true))])]);
+ *
+ * As the Cached Result of a Formula, and in a csv, only its text is written.
+ * A Cell read has the text as its `$value` and this as its `$richText`, with
+ * every run a `TextRun`. The constructor does not check the runs: `addRow()`
+ * throws a `\TypeError` for one that is neither a string nor a `TextRun`, and
+ * an `InvalidValue` for one that is not UTF-8.
+ */
+final class RichText
+{
+    /** @param list<string|TextRun> $runs in order; a string has the Font of the Cell */
+    public function __construct(public readonly array $runs) {}
+}
+
+/**
+ * A run of a `RichText`. What its Font does not give, and without a Font
+ * everything, is of the Font of the Cell.
+ */
+final class TextRun
+{
+    public function __construct(
+        public readonly string $text,
+        public readonly ?Font $font = null,
     ) {}
 }
 

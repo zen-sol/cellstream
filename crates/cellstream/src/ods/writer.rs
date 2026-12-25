@@ -1400,11 +1400,11 @@ impl Ready {
 /// `in_array` if the range of an array Formula holds the Cell.
 fn prepare(input: &CellInput<'_>, (row, column): (u32, u16), in_array: bool) -> Result<Ready> {
     let formula = input.formula.map(formula::ods_text).transpose()?;
-    let value = match input.value {
+    let value = match input.value.text() {
         // Spec §5.2: an empty String as Cached Result stays a String, an
         // `office:value-type="string"` without text (user decision 6.18).
-        Value::String("") if formula.is_some() => Prepared::String(String::new()),
-        ref value => prepare_value(value)?,
+        Some("") if formula.is_some() => Prepared::String(String::new()),
+        _ => prepare_value(&input.value)?,
     };
     // Spec §9.3 (user decision 6.18): LibreOffice reads an error only as the
     // result of a formula, so an Error Value is the formula of its code, as
@@ -1447,6 +1447,7 @@ fn prepare_value(value: &Value<'_>) -> Result<Prepared> {
             check_xml_text("String", text)?;
             Prepared::String(paragraphs(text))
         }
+        Value::RichText(rich) => prepare_value(&Value::String(rich.text()))?,
         Value::Error(ref code) => Prepared::Error(error_code(code)?),
         Value::Date(date) => Prepared::Date(date_text(date)),
         Value::DateTime(moment) => {

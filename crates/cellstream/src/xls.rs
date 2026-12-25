@@ -492,13 +492,13 @@ impl<W: Write> Writer<W> {
         let compiled = compile(text, &mut self.links, &mut self.budget, holder)?;
         // Spec §5.2: the Cached Result follows the rules of a Value; in xls
         // the empty String and Empty are both a blank string (§9.2).
-        let (result, format) = match &input.value {
-            Value::Empty => (CachedResult::Empty, None),
-            Value::String(text) => {
+        let (result, format) = match (input.value.text(), &input.value) {
+            (_, Value::Empty) => (CachedResult::Empty, None),
+            (Some(text), _) => {
                 check_string_units(text, "xls")?;
                 (CachedResult::String(text), None)
             }
-            value => match prepare_value(value)? {
+            (None, value) => match prepare_value(value)? {
                 (Prepared::Number(n), format) => (CachedResult::Number(n), format),
                 (Prepared::BoolErr(value, false), _) => (CachedResult::Bool(value != 0), None),
                 (Prepared::BoolErr(code, true), _) => (CachedResult::Error(code), None),
@@ -796,6 +796,7 @@ fn prepare_value<'a>(value: &Value<'a>) -> Result<(Prepared<'a>, Option<u16>)> {
                 (Prepared::String(text), None)
             }
         }
+        Value::RichText(rich) => prepare_value(&Value::String(rich.text()))?,
         Value::Number(n) => (Prepared::Number(cell::number(*n)?), None),
         Value::Bool(b) => (Prepared::BoolErr(u8::from(*b), false), None),
         Value::Error(e) => (Prepared::BoolErr(cell::error_code(e)?, true), None),

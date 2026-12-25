@@ -3,7 +3,7 @@
 use std::fmt;
 
 use crate::grid::Grid;
-use crate::{CellRange, Date, DateTime, Duration, Error, ErrorKind, Result, StyleId};
+use crate::{CellRange, Date, DateTime, Duration, Error, ErrorKind, Result, RichText, StyleId};
 
 /// The most UTF-16 code units in a String of xls and xlsx (spec §9.1,
 /// §9.2) and in a Document Property (spec §5.6).
@@ -90,6 +90,21 @@ pub enum Value<'a> {
     DateTime(DateTime),
     /// A signed span of time.
     Duration(Duration),
+    /// Text with runs of different Fonts, only to write. A Reader gives a
+    /// [`String`](Self::String), and the runs with
+    /// [`CellRef::rich_text`](crate::CellRef::rich_text).
+    RichText(&'a RichText),
+}
+
+impl<'a> Value<'a> {
+    /// The text of a String or of a Rich Text.
+    pub(crate) fn text(&self) -> Option<&'a str> {
+        match *self {
+            Self::String(text) => Some(text),
+            Self::RichText(rich) => Some(rich.text()),
+            _ => None,
+        }
+    }
 }
 
 impl<'a> From<&'a str> for Value<'a> {
@@ -331,7 +346,9 @@ pub enum ArrayKind {
 /// [`array_kind`](crate::CellRef::array_kind) and
 /// [`array_range`](crate::CellRef::array_range) only when
 /// [`formula`](crate::CellRef::formula) gives a text: without a Formula they
-/// are an [`ErrorKind::Usage`].
+/// are an [`ErrorKind::Usage`]. Its Value is the text alone: where
+/// [`rich_text`](crate::CellRef::rich_text) gives the runs, write that
+/// instead.
 ///
 /// # Examples
 ///

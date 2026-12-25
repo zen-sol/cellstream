@@ -30,6 +30,7 @@ pub(super) fn normalized(workbook: &Workbook) -> Workbook {
                     };
                     let cell = Cell {
                         value,
+                        rich_text: None,
                         style: Some(Style::default()),
                         formula: None,
                     };
