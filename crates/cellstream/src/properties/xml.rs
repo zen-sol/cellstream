@@ -102,9 +102,8 @@ impl Layout {
         properties.check_custom_xml()
     }
 
-    /// The part for `properties`, which are not empty, after `declaration`
-    /// (spec §5.6): only the properties set, an empty string empty, the
-    /// dates in UTC.
+    /// The part for `properties` after `declaration` (spec §5.6): only the
+    /// properties set, an empty string empty, the dates in UTC.
     pub(crate) fn xml(&self, properties: &DocumentProperties, declaration: &str) -> String {
         let mut xml = declaration.to_owned();
         for (depth, element) in self.path.iter().enumerate() {
