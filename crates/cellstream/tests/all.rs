@@ -32,6 +32,10 @@ mod ods_writer;
 mod reader;
 #[path = "round_trip.rs"]
 mod round_trips;
+// Declared here only: a copy in each file would have a lock of its own, and
+// two `soffice` would run at once.
+#[path = "common/soffice.rs"]
+mod soffice;
 mod spool;
 mod style_id;
 mod temp_dir;

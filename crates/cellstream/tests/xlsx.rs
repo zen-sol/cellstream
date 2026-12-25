@@ -15,13 +15,10 @@ use cellstream::{
 mod cells;
 #[path = "common/package.rs"]
 mod package;
-#[path = "common/soffice.rs"]
-#[expect(dead_code, reason = "the profile of the user here")]
-mod soffice;
 
+use crate::soffice::Soffice;
 use cells::cells;
 use package::parts;
-use soffice::Soffice;
 
 fn part(file: &[u8], name: &str) -> String {
     parts(file)

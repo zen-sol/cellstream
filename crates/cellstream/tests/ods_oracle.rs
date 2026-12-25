@@ -25,11 +25,9 @@ use cellstream::{
 #[path = "common/cells.rs"]
 #[expect(dead_code, reason = "only the A1 reference here")]
 mod cells;
-#[path = "common/soffice.rs"]
-mod soffice;
 
+use crate::soffice::Soffice;
 use cells::a1;
-use soffice::Soffice;
 
 /// Where a fact of a Workbook is: the Sheet by index, rows and columns
 /// from 0.
