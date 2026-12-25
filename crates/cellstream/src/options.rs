@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use crate::csv::Encoding;
 use crate::style::validate;
-use crate::{DocumentProperties, Error, ErrorKind, Font, Format, Result, Style};
+use crate::{DocumentProperties, Error, ErrorKind, Font, Format, Result, SheetVisibility, Style};
 
 /// Options to open a Workbook for Streaming Read.
 ///
@@ -280,6 +280,7 @@ impl WriteOptions {
 pub struct SheetOptions<'a> {
     pub(crate) column_widths: &'a [(u16, f64)],
     pub(crate) default_column_width: Option<f64>,
+    pub(crate) visibility: SheetVisibility,
 }
 
 impl<'a> SheetOptions<'a> {
@@ -297,6 +298,16 @@ impl<'a> SheetOptions<'a> {
     #[must_use]
     pub fn default_column_width(mut self, width: f64) -> Self {
         self.default_column_width = Some(width);
+        self
+    }
+
+    /// Whether the Sheet is shown, as by default, or hidden; ignored in a
+    /// csv. Without a visible Sheet [`Writer::finish`](crate::Writer::finish)
+    /// gives [`ErrorKind::Usage`]. In ods a very hidden Sheet is written as
+    /// hidden, so the user can show it: the format has no other.
+    #[must_use]
+    pub fn visibility(mut self, visibility: SheetVisibility) -> Self {
+        self.visibility = visibility;
         self
     }
 }

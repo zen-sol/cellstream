@@ -13,8 +13,8 @@ use std::path::{Path, PathBuf};
 use cellstream::{
     ArrayKind, BorderStyle, Borders, CellInput, CellRange, ConversionReport, ConvertOptions,
     CsvOptions, DocumentProperties, Error, ErrorKind, ErrorValue, Format, FormulaErrorReason,
-    LossReason, PropertyValue, ReadOptions, SheetOptions, Style, StyleFidelity, Timestamp, Value,
-    WriteOptions, convert_path, create_path, open_path,
+    LossReason, PropertyValue, ReadOptions, SheetInfo, SheetKind, SheetOptions, SheetVisibility,
+    Style, StyleFidelity, Timestamp, Value, WriteOptions, convert_path, create_path, open_path,
 };
 use tempfile::TempDir;
 
@@ -332,6 +332,127 @@ fn a_csv_takes_one_sheet() {
     let missing = ConvertOptions::default().csv_sheet("nothing");
     let error = convert_path(&source, &target, missing).unwrap_err();
     assert_eq!(error.kind(), ErrorKind::Usage);
+}
+
+// #827 11.7a: a hidden Sheet stays hidden.
+#[test]
+fn the_visibility_of_the_sheets_is_kept() {
+    let visibilities = [SheetVisibility::Hidden, SheetVisibility::Visible];
+    for from in WORKBOOKS {
+        for to in WORKBOOKS {
+            let dir = tempfile::tempdir().unwrap();
+            let source = dir.path().join(format!("from.{}", extension(from)));
+            let target = dir.path().join(format!("to.{}", extension(to)));
+            let mut writer = create_path(&source, WriteOptions::default()).unwrap();
+            for (name, visibility) in ["One", "Two"].into_iter().zip(visibilities) {
+                let options = SheetOptions::default().visibility(visibility);
+                writer.start_sheet(name, options).unwrap();
+            }
+            writer.finish().unwrap();
+            assert!(convert(&source, &target).unwrap().is_empty());
+            let mut reader = open_path(&target, ReadOptions::default()).unwrap();
+            let sheets = reader.sheets().unwrap().iter();
+            let read: Vec<_> = sheets.map(SheetInfo::visibility).collect();
+            assert_eq!(read, visibilities, "{from:?} {to:?}");
+        }
+    }
+}
+
+/// An xlsx at `dir/name` with a Sheet of each of `visibilities`, named by its
+/// position.
+fn sheets_file(dir: &TempDir, name: &str, visibilities: &[SheetVisibility]) -> PathBuf {
+    let path = dir.path().join(name);
+    let mut writer = create_path(&path, WriteOptions::default()).unwrap();
+    for (at, &visibility) in visibilities.iter().enumerate() {
+        let options = SheetOptions::default().visibility(visibility);
+        writer.start_sheet(&format!("S{at}"), options).unwrap();
+    }
+    writer.finish().unwrap();
+    path
+}
+
+fn visibilities_of(path: &Path) -> Vec<SheetVisibility> {
+    let mut reader = open_path(path, ReadOptions::default()).unwrap();
+    let sheets = reader.sheets().unwrap().iter();
+    sheets.map(SheetInfo::visibility).collect()
+}
+
+// #827 11.7a: the copy of a Workbook without a visible worksheet shows the
+// first one, which is a loss; a csv has no visibility to lose.
+#[test]
+fn the_first_sheet_is_shown_if_none_is() {
+    use SheetVisibility::{Hidden, VeryHidden, Visible};
+    let dir = tempfile::tempdir().unwrap();
+    let source = sheets_file(&dir, "from.xlsx", &[VeryHidden, Hidden, Visible]);
+    let last = "<sheet name=\"S2\" sheetId=\"3\"";
+    let hidden = format!("{last} state=\"hidden\"");
+    patch(&source, "xl/workbook.xml", (last, &hidden));
+    for to in WORKBOOKS {
+        let target = dir.path().join(format!("to.{}", extension(to)));
+        let strict = ConvertOptions::default().strict(true);
+        let error = convert_path(&source, &target, strict).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::InvalidValue);
+        assert_eq!(place(&error), (Some("S0"), None, None));
+        assert!(!target.exists());
+
+        let report = convert(&source, &target).unwrap();
+        assert_eq!(counts(&report), [(LossReason::Visibility, 1)], "{to:?}");
+        assert_eq!(
+            place(&report.losses()[0].first()[0]),
+            (Some("S0"), None, None)
+        );
+        assert_eq!(visibilities_of(&target), [Visible, Hidden, Hidden]);
+    }
+    let report = convert(&source, &dir.path().join("to.csv")).unwrap();
+    assert_eq!(counts(&report), [(LossReason::Sheet, 2)]);
+}
+
+// #827 11.7a: a chartsheet, which is not copied, is not a visible Sheet of
+// the copy.
+#[test]
+fn a_visible_sheet_that_is_not_copied_does_not_count() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("from.xlsx");
+    std::fs::copy(files::fixture("sheet-kinds.xlsx"), &source).unwrap();
+    let mut reader = open_path(&source, ReadOptions::default()).unwrap();
+    let worksheets: Vec<String> = reader
+        .sheets()
+        .unwrap()
+        .iter()
+        .filter(|sheet| sheet.kind() == SheetKind::Worksheet)
+        .map(|sheet| sheet.name().to_owned())
+        .collect();
+    drop(reader);
+    for name in &worksheets {
+        let old = format!("<sheet name=\"{name}\"");
+        let new = format!("{old} state=\"hidden\"");
+        patch(&source, "xl/workbook.xml", (&old, &new));
+    }
+    let target = dir.path().join("to.xlsx");
+    let report = convert(&source, &target).unwrap();
+    assert!(counts(&report).contains(&(LossReason::Visibility, 1)));
+    assert_eq!(visibilities_of(&target)[0], SheetVisibility::Visible);
+}
+
+// #827 11.7a: ods has no very hidden Sheet: it is hidden, which the user can
+// show again.
+#[test]
+fn a_very_hidden_sheet_is_a_loss_in_ods() {
+    use SheetVisibility::{Hidden, VeryHidden, Visible};
+    let dir = tempfile::tempdir().unwrap();
+    let source = sheets_file(&dir, "from.xlsx", &[Visible, VeryHidden, Hidden]);
+    let target = dir.path().join("to.ods");
+    let report = convert(&source, &target).unwrap();
+    assert_eq!(counts(&report), [(LossReason::Visibility, 1)]);
+    assert_eq!(
+        place(&report.losses()[0].first()[0]),
+        (Some("S1"), None, None)
+    );
+    assert_eq!(visibilities_of(&target), [Visible, Hidden, Hidden]);
+
+    let target = dir.path().join("to.xls");
+    assert!(convert(&source, &target).unwrap().is_empty());
+    assert_eq!(visibilities_of(&target), [Visible, VeryHidden, Hidden]);
 }
 
 // #827 11.7b: the Sheets that are not worksheets are skipped and reported;

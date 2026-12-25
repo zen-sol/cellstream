@@ -17,7 +17,7 @@ Il tipo di uno Sheet: foglio di lavoro (`Worksheet`), foglio grafico (`Chartshee
 _Avoid_: sheet type, tipo di foglio
 
 **Sheet Visibility**:
-Se uno Sheet si vede: visibile, nascosto (l'utente lo può mostrare di nuovo) o molto nascosto (solo una macro o il file lo possono mostrare). Si legge da xls, xlsx e ods; in scrittura gli Sheet sono sempre visibili.
+Se uno Sheet si vede: visibile, nascosto (l'utente lo può mostrare di nuovo) o molto nascosto (solo una macro o il file lo possono mostrare). Si legge e si scrive in xls, xlsx e ods; un csv la ignora.
 _Avoid_: stato, hidden flag
 
 **Cell**:
@@ -125,7 +125,7 @@ Copia di un Workbook da un file a un altro, di qualunque File Format, in una sol
 _Avoid_: export, transcodifica, save as
 
 **Loss**:
-Ciò che cellstream legge dalla sorgente di una Conversion e la destinazione non tiene: una Formula, un Error Value, uno Style, un intervallo di Cell unite, le Document Properties o uno Sheet. Un altro Value non è mai una Loss: se la destinazione non lo tiene, la Conversion fallisce.
+Ciò che cellstream legge dalla sorgente di una Conversion e la destinazione non tiene: una Formula, un Error Value, uno Style, un intervallo di Cell unite, le Document Properties, uno Sheet o la sua visibilità. Un altro Value non è mai una Loss: se la destinazione non lo tiene, la Conversion fallisce.
 _Avoid_: warning, avviso, degradazione
 
 **Conversion Report**:

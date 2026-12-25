@@ -22,6 +22,7 @@ use CellStream\InvalidValue;
 use CellStream\IoFailure;
 use CellStream\LimitExceeded;
 use CellStream\Reader;
+use CellStream\SheetVisibility;
 use CellStream\SheetWriter;
 use CellStream\Style;
 use CellStream\StyleFidelity;
@@ -1031,6 +1032,36 @@ final class WriterTest extends TestCase
         self::assertSame(20.0, $sheet->columnWidths()[0]);
         self::assertNull($reader->sheet('T')->defaultColumnWidth());
         self::assertNull($reader->sheet('U')->defaultColumnWidth());
+    }
+
+    #[DataProvider('workbookExtensions')]
+    public function testTheVisibilityOfAddSheetComesBackFromTheReader(string $extension): void
+    {
+        // Spec §9.0, §9.3 (#827 11.7a): ods has no very hidden Sheet.
+        $path = self::temporary($extension);
+        $writer = Writer::create($path);
+        $writer->addSheet('A', visibility: SheetVisibility::Hidden)->addRow(['x']);
+        $writer->addSheet('B', null, null, SheetVisibility::VeryHidden)->addRow(['x']);
+        $writer->addSheet('C')->addRow(['x']);
+        $writer->close();
+
+        $reader = Reader::open($path);
+        self::assertSame(SheetVisibility::Hidden, $reader->sheet('A')->visibility);
+        $very = $extension === 'ods' ? SheetVisibility::Hidden : SheetVisibility::VeryHidden;
+        self::assertSame($very, $reader->sheet('B')->visibility);
+        self::assertSame(SheetVisibility::Visible, $reader->sheet('C')->visibility);
+    }
+
+    #[DataProvider('workbookExtensions')]
+    public function testAWorkbookWithoutAVisibleSheetIsAnInvalidUsage(string $extension): void
+    {
+        $path = self::temporary($extension);
+        $writer = Writer::create($path);
+        $writer->addSheet('A', visibility: SheetVisibility::Hidden)->addRow(['x']);
+
+        $this->expectException(InvalidUsage::class);
+        $this->expectExceptionMessage('at least one Sheet must be visible');
+        $writer->close();
     }
 
     public function testARejectedDefaultColumnWidthLeavesTheWriterUsable(): void

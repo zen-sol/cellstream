@@ -557,13 +557,21 @@ final class Writer
      *     `null` is `[]`
      * @param float|null $defaultColumnWidth the width in characters of every
      *     other column, 0 to 255 (0 hides them); `null` is the 8.43 of Excel
+     * @param SheetVisibility $visibility ignored in a csv; an ods has no very
+     *     hidden Sheet and writes it as hidden. At least one Sheet must be
+     *     visible, or `close()` throws an `InvalidUsage`
      * @throws Exception an `InvalidValue` for a name that is not UTF-8 or a
      *     width that is not finite or outside 0 to 255, a `LimitExceeded` for
      *     a column past the grid of the File Format
      * @throws \TypeError for a string key or a width that is not an int or a float
      * @throws \ValueError for a negative key
      */
-    public function addSheet(string $name, ?array $columnWidths = null, ?float $defaultColumnWidth = null): SheetWriter {}
+    public function addSheet(
+        string $name,
+        ?array $columnWidths = null,
+        ?float $defaultColumnWidth = null,
+        SheetVisibility $visibility = SheetVisibility::Visible,
+    ): SheetWriter {}
 
     /**
      * Completes the Workbook and closes the stream of a URL, so that a write

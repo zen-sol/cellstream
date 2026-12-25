@@ -537,8 +537,8 @@ impl SheetInfo {
     }
 }
 
-/// The visibility of a Sheet (spec §9.0). Writers always write visible
-/// Sheets.
+/// The visibility of a Sheet (spec §9.0), written with
+/// [`SheetOptions::visibility`](crate::SheetOptions::visibility).
 ///
 /// # Examples
 ///
@@ -548,14 +548,29 @@ impl SheetInfo {
 /// assert_ne!(SheetVisibility::Hidden, SheetVisibility::VeryHidden);
 /// ```
 #[non_exhaustive]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub enum SheetVisibility {
     /// Shown.
+    #[default]
     Visible,
     /// Hidden; the user can show it again.
     Hidden,
     /// Hidden; only a macro or the file can show it again.
     VeryHidden,
+}
+
+impl SheetVisibility {
+    /// The index of the Sheet to write as the active one: the first visible.
+    /// Excel shows the active Sheet of an xlsx even if it is hidden.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] if none is visible (spec §9.0).
+    pub(crate) fn active(mut sheets: impl Iterator<Item = Self>) -> Result<usize> {
+        sheets
+            .position(|sheet| sheet == Self::Visible)
+            .ok_or_else(|| Error::new(ErrorKind::Usage, "at least one Sheet must be visible"))
+    }
 }
 
 /// The kind of a Sheet (spec §6): xls and xlsx have all of them, ods and

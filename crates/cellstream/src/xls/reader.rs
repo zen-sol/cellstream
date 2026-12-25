@@ -38,8 +38,8 @@ const DIALOG: u8 = 0x10;
 /// The `hsState` bits of [MS-XLS] 2.4.28 `BoundSheet8` and its hidden and
 /// very hidden values.
 const HS_STATE: u8 = 0x03;
-const HS_HIDDEN: u8 = 1;
-const HS_VERY_HIDDEN: u8 = 2;
+pub(super) const HS_HIDDEN: u8 = 1;
+pub(super) const HS_VERY_HIDDEN: u8 = 2;
 
 /// Streaming Read of an xls Workbook, one Sheet at a time.
 ///

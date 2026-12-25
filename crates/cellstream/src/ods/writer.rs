@@ -35,13 +35,16 @@ use crate::xml::{check_xml_text, push_attribute, push_text};
 use crate::zip_archive::{Deflated, ZipArchive};
 use crate::{
     CellInput, CellRange, Date, DocumentProperties, Duration, Error, ErrorKind, ErrorValue, Format,
-    Location, Result, SheetOptions, Style, StyleFidelity, StyleId, Value, WriteOptions,
+    Location, Result, SheetOptions, SheetVisibility, Style, StyleFidelity, StyleId, Value,
+    WriteOptions,
 };
 
 /// The XML declaration of every part (spec §9.3).
 const DECLARATION: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
-/// The name of the table style of every table, shown (§17.15, §20.416).
+/// The names of the table styles of the tables, shown and hidden (§17.15,
+/// §20.416).
 const TABLE_STYLE: &str = "ta1";
+const HIDDEN_TABLE_STYLE: &str = "ta2";
 /// The row of a table without rows.
 const EMPTY_ROW: &str = "<table:table-row><table:table-cell/></table:table-row>";
 /// Bytes kept for a Sheet until `finish` besides its name.
@@ -114,6 +117,8 @@ pub struct Writer<W: Write> {
     body_len: u64,
     /// The names of the Sheets, the current one last.
     sheets: Vec<String>,
+    /// The visibility of each of `sheets`.
+    visibilities: Vec<SheetVisibility>,
     current: Option<Sheet>,
     /// The XML of the row being written, reused.
     row: String,
@@ -252,6 +257,7 @@ impl<W: Write> Writer<W> {
             process: Process::current(),
             body_len: 0,
             sheets: Vec::new(),
+            visibilities: Vec::new(),
             current: None,
             row: String::new(),
             row_reserved: 0,
@@ -445,10 +451,16 @@ impl<W: Write> Writer<W> {
             this.close_sheet()?;
             let mut xml = String::from("<table:table table:name=\"");
             push_attribute(&mut xml, name);
-            let _ = write!(xml, "\" table:style-name=\"{TABLE_STYLE}\">");
+            // ods has no very hidden Sheet (spec §9.3).
+            let style = match options.visibility {
+                SheetVisibility::Visible => TABLE_STYLE,
+                SheetVisibility::Hidden | SheetVisibility::VeryHidden => HIDDEN_TABLE_STYLE,
+            };
+            let _ = write!(xml, "\" table:style-name=\"{style}\">");
             this.push_columns(&mut xml, &runs, default);
             this.write_body(xml.as_bytes())?;
             this.sheets.push(name.to_owned());
+            this.visibilities.push(options.visibility);
             this.current = Some(Sheet::default());
             Ok(())
         })
@@ -818,8 +830,9 @@ impl<W: Write> Writer<W> {
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Usage`] if no Sheet was started; [`ErrorKind::Io`] if
-    /// reading the temporary file or writing the sink fails;
+    /// [`ErrorKind::Usage`] if no Sheet was started or none is visible;
+    /// [`ErrorKind::Io`] if reading the temporary file or writing the sink
+    /// fails;
     /// [`ErrorKind::InvalidValue`] if a Formula cites a Sheet
     /// that does not exist, with the first Cell that cites it.
     pub fn finish(mut self) -> Result<W> {
@@ -828,6 +841,11 @@ impl<W: Write> Writer<W> {
         if self.sheets.is_empty() {
             return Err(Error::no_sheet_to_finish());
         }
+        SheetVisibility::active(self.visibilities.iter().copied())?;
+        let any_hidden = self
+            .visibilities
+            .iter()
+            .any(|&visibility| visibility != SheetVisibility::Visible);
         self.close_sheet()?;
         self.cited.check(&self.sheets)?;
         self.write_body(b"</office:spreadsheet></office:body></office:document-content>")?;
@@ -864,6 +882,7 @@ impl<W: Write> Writer<W> {
                 &self.cell_styles,
                 &self.default_order,
                 &self.column_styles,
+                any_hidden,
             )
         );
         // The body is already deflated: only the head is compressed here.
@@ -1067,13 +1086,15 @@ impl CellStyle {
 /// Style but the default, then the automatic column style `con` of each
 /// width in pixels of `columns` (ODF 1.4 Part 3 §3.14, §3.15.3, §16.2,
 /// §17.16; spec §9.3), only those that exist, and last the table style
-/// `ta1` of every table, shown (§17.15, §20.416).
+/// `ta1` of the shown tables and, with `any_hidden`, `ta2` of the hidden ones
+/// (§17.15, §20.416).
 fn automatic_styles(
     fonts: &[String],
     data_styles: &str,
     cell_styles: &[CellStyle],
     defaults: &[CellName],
     columns: &[u16],
+    any_hidden: bool,
 ) -> String {
     let mut xml = String::new();
     if !fonts.is_empty() {
@@ -1127,12 +1148,16 @@ fn automatic_styles(
         );
     }
     // OpenSpout 4.33 does not read a table without a style (spec §9.3).
-    let _ = write!(
-        xml,
-        "<style:style style:name=\"{TABLE_STYLE}\" style:family=\"table\">\
-         <style:table-properties table:display=\"true\"/></style:style>\
-         </office:automatic-styles>",
-    );
+    for (name, display) in [(TABLE_STYLE, true), (HIDDEN_TABLE_STYLE, false)] {
+        if display || any_hidden {
+            let _ = write!(
+                xml,
+                "<style:style style:name=\"{name}\" style:family=\"table\">\
+                 <style:table-properties table:display=\"{display}\"/></style:style>"
+            );
+        }
+    }
+    xml.push_str("</office:automatic-styles>");
     xml
 }
 

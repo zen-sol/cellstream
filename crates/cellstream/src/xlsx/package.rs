@@ -5,10 +5,10 @@
 
 use std::fmt::Write as _;
 
-use crate::CellRange;
 use crate::columns::DigitWidth;
 use crate::number_text::number_text;
 use crate::xml::push_attribute;
+use crate::{CellRange, SheetVisibility};
 
 /// The XML declaration of every part.
 pub(super) const DECLARATION: &str =
@@ -153,18 +153,36 @@ const CALC_FEATURES: &str = "<extLst><ext uri=\"{B58B0392-4F1F-4190-BB64-5DF3571
      <xcalcf:calcFeatures><xcalcf:feature name=\"microsoft.com:LET_WF\"/>\
      <xcalcf:feature name=\"microsoft.com:LAMBDA_WF\"/></xcalcf:calcFeatures></ext></extLst>";
 
-/// `xl/workbook.xml`: only `<sheets>` (spec §9.1, minimal package), and
+/// `xl/workbook.xml`: only `<sheets>` (spec §9.1, minimal package), after
+/// `<bookViews>` if the Sheet at `active` is not the first, and
 /// [`CALC_FEATURES`] with `calc_features`. The Sheet at index `i` has
 /// `sheetId` and relationship `rId` `i + 1`.
-pub(super) fn workbook<'a>(names: impl Iterator<Item = &'a str>, calc_features: bool) -> String {
-    let mut xml = format!(
-        "{DECLARATION}<workbook xmlns=\"{MAIN_NS}\" xmlns:r=\"{RELATIONSHIPS_NS}\"><sheets>"
-    );
-    for (i, name) in names.enumerate() {
+pub(super) fn workbook(
+    sheets: &[(&str, SheetVisibility)],
+    active: usize,
+    calc_features: bool,
+) -> String {
+    let mut xml =
+        format!("{DECLARATION}<workbook xmlns=\"{MAIN_NS}\" xmlns:r=\"{RELATIONSHIPS_NS}\">");
+    // [ECMA-376-1] §18.2.30 workbookView: `activeTab` is 0 by default.
+    if active != 0 {
+        let _ = write!(
+            xml,
+            "<bookViews><workbookView activeTab=\"{active}\"/></bookViews>"
+        );
+    }
+    xml.push_str("<sheets>");
+    for (i, &(name, visibility)) in sheets.iter().enumerate() {
         xml.push_str("<sheet name=\"");
         push_attribute(&mut xml, name);
         let id = i + 1;
-        let _ = write!(xml, "\" sheetId=\"{id}\" r:id=\"rId{id}\"/>");
+        // [ECMA-376-1] §18.18.68 ST_SheetState.
+        let state = match visibility {
+            SheetVisibility::Visible => "",
+            SheetVisibility::Hidden => " state=\"hidden\"",
+            SheetVisibility::VeryHidden => " state=\"veryHidden\"",
+        };
+        let _ = write!(xml, "\" sheetId=\"{id}\"{state} r:id=\"rId{id}\"/>");
     }
     xml.push_str("</sheets>");
     if calc_features {
@@ -341,7 +359,8 @@ mod tests {
     // [ECMA-376-1] §18.2.19 sheet, §18.2.20 sheets (spec §9.1).
     #[test]
     fn workbook_escapes_sheet_names() {
-        let xml = workbook(["a&b", "c\"d"].into_iter(), false);
+        let visible = SheetVisibility::Visible;
+        let xml = workbook(&[("a&b", visible), ("c\"d", visible)], 0, false);
         assert!(
             xml.ends_with(
                 "<sheets><sheet name=\"a&amp;b\" sheetId=\"1\" r:id=\"rId1\"/>\

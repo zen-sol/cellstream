@@ -175,6 +175,17 @@ from_core!(StyleFidelity {
     Strict,
 });
 
+impl ext_php_rs::convert::StubLiteral for SheetVisibility {
+    fn stub_literal(&self) -> String {
+        match self {
+            Self::Visible => "\\CellStream\\SheetVisibility::Visible",
+            Self::Hidden => "\\CellStream\\SheetVisibility::Hidden",
+            Self::VeryHidden => "\\CellStream\\SheetVisibility::VeryHidden",
+        }
+        .into()
+    }
+}
+
 impl ext_php_rs::convert::StubLiteral for StyleFidelity {
     fn stub_literal(&self) -> String {
         match self {
