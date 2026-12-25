@@ -15,7 +15,7 @@ width 0 0..=17 47
 width 0 18..=30 85
 width 0 31 152
 width 0 32 72
-style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 11 0 Number(0.0) Some("=$AF12*A$7") s0
 cell 0 11 16 Number(0.0) Some("=$AF12*Q$7") s0
 cell 0 18 0 Number(0.0) Some("=$AF19*A$7") s0

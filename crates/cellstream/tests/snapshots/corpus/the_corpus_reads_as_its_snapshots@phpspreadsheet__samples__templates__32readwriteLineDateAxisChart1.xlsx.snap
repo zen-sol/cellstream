@@ -12,12 +12,12 @@ property created Some(Timestamp { seconds: 1660976938 })
 property modified Some(Timestamp { seconds: 1660976938 })
 sheet 0 Data Visible
 width 0 0 84
-style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 1 String("date") None s0
 cell 0 0 2 String("metric1") None s0
 cell 0 0 3 String("metric2") None s0
 cell 0 0 4 String("metric3") None s0
-style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("yyyy-mm-dd") }
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("yyyy-mm-dd"), indent: None }
 cell 0 1 0 Date(Date { year: 2021, month: 1, day: 10 }) Some("=DATEVALUE(\"2021-01-10\")") s1
 cell 0 1 1 String("2021-01-10") None s0
 cell 0 1 2 Number(12.1) None s0

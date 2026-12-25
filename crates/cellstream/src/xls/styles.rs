@@ -11,10 +11,11 @@ use std::collections::HashMap;
 
 use super::record::{Record, kind, short_xl_unicode_string, xl_unicode_string};
 use super::stylesheet::{
-    ALC_V, BOLD, BORDER_STYLES, DEFAULT_XF, DG_BOTTOM, DG_LEFT, DG_RIGHT, DG_TOP, ENTRY_ESTIMATE,
-    FIRST_PALETTE_ICV, FLS, H_ALIGNS, HIDDEN, ICV_BACK, ICV_BACKGROUND, ICV_BOTTOM, ICV_FONT_AUTO,
-    ICV_FORE, ICV_FOREGROUND, ICV_LEFT, ICV_RIGHT, ICV_TOP, ITALIC, LOCKED, NO_FONT, NORMAL_WEIGHT,
-    SHRINK_TO_FIT, STRIKE_OUT, ULS_DOUBLE, ULS_DOUBLE_ACCOUNTING, ULS_SINGLE,
+    ALC_V, BOLD, BORDER_STYLES, DEFAULT_XF, DG_BOTTOM, DG_DIAG, DG_LEFT, DG_RIGHT, DG_TOP,
+    DIAGONAL_DOWN, DIAGONAL_UP, ENTRY_ESTIMATE, FIRST_PALETTE_ICV, FLS, GRBIT_DIAG, H_ALIGNS,
+    HIDDEN, ICV_BACK, ICV_BACKGROUND, ICV_BOTTOM, ICV_DIAG, ICV_FONT_AUTO, ICV_FORE,
+    ICV_FOREGROUND, ICV_LEFT, ICV_RIGHT, ICV_TOP, ITALIC, LOCKED, MAX_XF_INDENT, NO_FONT,
+    NORMAL_WEIGHT, SHRINK_TO_FIT, STRIKE_OUT, ULS_DOUBLE, ULS_DOUBLE_ACCOUNTING, ULS_SINGLE,
     ULS_SINGLE_ACCOUNTING, V_ALIGNS, WRAP, XF_SIZE, encode,
 };
 use crate::color::DEFAULT_PALETTE;
@@ -23,7 +24,8 @@ use crate::memory::MemoryBudget;
 use crate::style::MAX_FONT_NAME;
 use crate::style::cell_formats::{self, CellFormat, CellFormatTable, CustomFormats};
 use crate::{
-    Color, Error, ErrorKind, Font, Format, HAlign, Result, Style, StyleFidelity, Underline, VAlign,
+    Color, Diagonal, Error, ErrorKind, Font, Format, HAlign, Result, Style, StyleFidelity,
+    Underline, VAlign,
 };
 
 /// [MS-XLS] 2.5.129: Font records, the four default ones included.
@@ -207,12 +209,13 @@ impl Styles {
         // Spec §5.3.1, §9.2, [MS-XLS] 2.4.126 Format.
         let (format, format_id) = self.formats.plan(style.number_format.as_deref())?;
         let fill = style.fill.map(|c| colors.icv(c)).transpose()?;
-        let mut sides = [Side::default(); 4];
+        let mut sides = [Side::default(); 5];
         let borders = [
             style.borders.top,
             style.borders.right,
             style.borders.bottom,
             style.borders.left,
+            style.borders.diagonal.map(|diagonal| diagonal.border),
         ];
         for (side, border) in sides.iter_mut().zip(borders) {
             if let Some(border) = border {
@@ -225,6 +228,17 @@ impl Styles {
                     icv,
                 };
             }
+        }
+        if self.fidelity == StyleFidelity::Strict
+            && let Some(indent) = style.indent
+            && indent > MAX_XF_INDENT
+        {
+            return Err(Error::new(
+                ErrorKind::InvalidValue,
+                format!(
+                    "indent {indent} is above the {MAX_XF_INDENT} levels of xls (StyleFidelity::Strict)"
+                ),
+            ));
         }
         let xf = cell_xf(style, font_index, format_id, fill, sides);
         if !self.xfs.contains(&xf) && !self.xfs.has_room_for(1) {
@@ -420,9 +434,9 @@ impl Side {
 }
 
 /// The data of the cell XF of a Style ([MS-XLS] 2.4.353 XF, 2.5.20
-/// `CellXF`); the sides are top, right, bottom, left.
-fn cell_xf(style: &Style, font: u16, format: u16, fill: Option<u8>, sides: [Side; 4]) -> XfData {
-    let [top, right, bottom, left] = sides;
+/// `CellXF`); the sides are top, right, bottom, left, diagonal.
+fn cell_xf(style: &Style, font: u16, format: u16, fill: Option<u8>, sides: [Side; 5]) -> XfData {
+    let [top, right, bottom, left, diagonal] = sides;
     let mut xf = default_cell_xf();
     xf[0..2].copy_from_slice(&font.to_le_bytes());
     xf[2..4].copy_from_slice(&format.to_le_bytes());
@@ -448,17 +462,29 @@ fn cell_xf(style: &Style, font: u16, format: u16, fill: Option<u8>, sides: [Side
         SHRINK_TO_FIT
     } else {
         0
-    };
+    } | style.indent.unwrap_or(0).min(MAX_XF_INDENT);
+    let mut directions = 0;
+    if let Some(Diagonal { direction, .. }) = style.borders.diagonal {
+        if direction.has_down() {
+            directions |= DIAGONAL_DOWN;
+        }
+        if direction.has_up() {
+            directions |= DIAGONAL_UP;
+        }
+    }
     let borders = u32::from(left.style) << DG_LEFT
         | u32::from(right.style) << DG_RIGHT
         | u32::from(top.style) << DG_TOP
         | u32::from(bottom.style) << DG_BOTTOM
         | u32::from(left.stored_icv()) << ICV_LEFT
-        | u32::from(right.stored_icv()) << ICV_RIGHT;
+        | u32::from(right.stored_icv()) << ICV_RIGHT
+        | directions << GRBIT_DIAG;
     xf[10..14].copy_from_slice(&borders.to_le_bytes());
     let fls = u32::from(fill.is_some());
     let colors = u32::from(top.stored_icv()) << ICV_TOP
         | u32::from(bottom.stored_icv()) << ICV_BOTTOM
+        | u32::from(diagonal.stored_icv()) << ICV_DIAG
+        | u32::from(diagonal.style) << DG_DIAG
         | fls << FLS;
     xf[14..18].copy_from_slice(&colors.to_le_bytes());
     let pattern = u16::from(fill.unwrap_or(ICV_FOREGROUND)) << ICV_FORE
@@ -534,7 +560,7 @@ mod tests {
     use super::*;
     use crate::memory::budget;
     use crate::number_format::{self, DATE_FORMAT};
-    use crate::{Border, BorderStyle, Borders, StyleId};
+    use crate::{Border, BorderStyle, Borders, DiagonalDirection, StyleId};
 
     fn add(styles: &mut Styles, style: &Style) -> Result<u16> {
         styles.check(style)?;
@@ -748,6 +774,50 @@ mod tests {
         };
         add(&mut styles, &vertical).unwrap();
         assert_eq!(data(&styles, 2)[7], 255);
+    }
+
+    // [MS-XLS] 2.5.20: `grbitDiag`, `icvDiag` and `dgDiag`, 1 down, 2 up.
+    #[test]
+    fn diagonal_lines() {
+        for (direction, bits) in [
+            (DiagonalDirection::Down, 1_u32),
+            (DiagonalDirection::Up, 2),
+            (DiagonalDirection::Both, 3),
+        ] {
+            let mut styles = Styles::new(StyleFidelity::Approximate);
+            let border = Border::new(BorderStyle::Double, None);
+            let mut style = Style::default();
+            style.borders.diagonal = Some(Diagonal::new(direction, border));
+            add(&mut styles, &style).unwrap();
+            let xf = data(&styles, 1);
+            let sides = u32::from_le_bytes(xf[10..14].try_into().unwrap());
+            assert_eq!(sides, bits << 30);
+            let colors = u32::from_le_bytes(xf[14..18].try_into().unwrap());
+            assert_eq!(colors, 0x40 << 14 | 6 << 21);
+        }
+    }
+
+    // Spec §5.3, [MS-XLS] 2.5.20 `cIndent`: 15 levels; more are an error with
+    // `Strict`.
+    #[test]
+    fn indents_above_15() {
+        let indented = |indent| Style {
+            indent: Some(indent),
+            shrink_to_fit: Some(true),
+            ..Style::default()
+        };
+        let mut styles = Styles::new(StyleFidelity::Approximate);
+        for (index, (indent, stored)) in [(3, 3), (15, 15), (16, 15), (250, 15)]
+            .into_iter()
+            .enumerate()
+        {
+            add(&mut styles, &indented(indent)).unwrap();
+            assert_eq!(data(&styles, index + 1)[8], 0x10 | stored, "{indent}");
+        }
+        let strict = Styles::new(StyleFidelity::Strict);
+        assert!(strict.check(&indented(15)).is_ok());
+        let error = strict.check(&indented(16)).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::InvalidValue);
     }
 
     // Spec §5.1: a date without Number Format gets a derived XF, once.

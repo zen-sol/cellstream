@@ -1,0 +1,16 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/excel/indent.ods
+---
+[borders.diagonal]
+0!A19 Some(Diagonal { direction: Up, border: Border { style: Hair, color: None } }) → Some(Diagonal { direction: Up, border: Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) } })
+[h_align]
+0!A7 Some(CenterContinuous) → Some(Left)
+0!A8 Some(Distributed) → Some(Left)
+[indent]
+0!A1 Some(2) → -
+0!A3 Some(2) → -
+0!A5 Some(2) → -
+0!A6 Some(2) → -
+[width]
+0!A:XFD - → 64

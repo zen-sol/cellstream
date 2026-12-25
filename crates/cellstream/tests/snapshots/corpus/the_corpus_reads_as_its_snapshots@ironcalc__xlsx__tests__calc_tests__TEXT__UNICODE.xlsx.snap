@@ -11,7 +11,7 @@ property last_modified_by Some("Bruno Carvalhal")
 property created Some(Timestamp { seconds: 1677967579 })
 property modified Some(Timestamp { seconds: 1731354912 })
 sheet 0 DS_INTERNAL_SETTINGS_STORAGE VeryHidden
-style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 Number(1731246358608.0) None s0
 cell 0 0 1 String("AG2ZEG4Z0JYXGWSRN3TBPZEEXN0F6XTEJ13YWAHX8J442RFT5JMG") None s0
 cell 0 0 2 String("Bruno Carvalhal") None s0
@@ -55,7 +55,7 @@ sheet 4 Sheet1 Visible
 width 4 0 142
 width 4 4 173
 width 4 5 93
-style 1 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 1 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 4 0 0 String("TEXT") None s1
 cell 4 0 1 String("UNICODE") None s1
 cell 4 0 2 Empty None s1
@@ -63,12 +63,12 @@ cell 4 0 3 Empty None s1
 cell 4 0 4 Empty None s1
 cell 4 0 5 Empty None s1
 cell 4 1 0 String(" ") None s0
-style 2 Style { font: Font { name: None, size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 2 Style { font: Font { name: None, size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 4 1 1 Number(32.0) Some("=UNICODE(A2)") s2
-style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00") }
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00"), indent: None }
 cell 4 2 0 Number(1.0) None s3
 cell 4 2 1 Number(49.0) Some("=UNICODE(A3)") s2
-style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@"), indent: None }
 cell 4 3 0 Number(1.0) None s4
 cell 4 3 1 Number(49.0) Some("=UNICODE(A4)") s2
 cell 4 4 0 String("T") None s0
@@ -79,14 +79,14 @@ cell 4 6 0 Bool(true) Some("=(1=1)") s2
 cell 4 6 1 Number(84.0) Some("=UNICODE(A7)") s2
 cell 4 7 0 Bool(false) Some("=(1=2)") s2
 cell 4 7 1 Number(70.0) Some("=UNICODE(A8)") s2
-style 5 Style { font: Font { name: Some("Consolas"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 206, g: 145, b: 120 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 5 Style { font: Font { name: Some("Consolas"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 206, g: 145, b: 120 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 4 8 0 String("の") None s5
 cell 4 8 1 Number(12398.0) Some("=UNICODE(A9)") s2
 cell 4 9 0 String("ꬄ") None s0
 cell 4 9 1 Number(43780.0) Some("=UNICODE(A10)") s2
 cell 4 10 0 String("^") None s0
 cell 4 10 1 Number(94.0) Some("=UNICODE(A11)") s2
-style 6 Style { font: Font { name: None, size: Some(15.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 6 Style { font: Font { name: None, size: Some(15.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 4 11 0 String("ش") None s6
 cell 4 11 1 Number(1588.0) Some("=UNICODE(A12)") s2
 cell 4 12 0 String("صش ") None s6

@@ -13,6 +13,7 @@ pub fn register(module: ModuleBuilder) -> ModuleBuilder {
         .enumeration::<StyleFidelity>()
         .enumeration::<Underline>()
         .enumeration::<BorderStyle>()
+        .enumeration::<DiagonalDirection>()
         .enumeration::<HAlign>()
         .enumeration::<VAlign>()
 }
@@ -140,6 +141,7 @@ from_core!(BorderStyle {
     MediumDashDotDot,
     SlantDashDot,
 });
+from_core!(DiagonalDirection { Up, Down, Both });
 from_core!(HAlign {
     General,
     Left,
@@ -211,6 +213,18 @@ pub enum BorderStyle {
     DashDotDot,
     MediumDashDotDot,
     SlantDashDot,
+}
+
+/// Which diagonals of a Cell have a line.
+#[php_enum]
+#[php(name = "CellStream\\DiagonalDirection")]
+#[derive(Clone, Copy)]
+pub enum DiagonalDirection {
+    /// From the bottom left to the top right corner.
+    Up,
+    /// From the top left to the bottom right corner.
+    Down,
+    Both,
 }
 
 /// The horizontal alignment of a Style.

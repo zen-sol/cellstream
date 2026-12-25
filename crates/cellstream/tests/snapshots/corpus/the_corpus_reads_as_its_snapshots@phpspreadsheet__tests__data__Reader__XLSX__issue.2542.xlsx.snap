@@ -54,7 +54,7 @@ width 0 43 230
 width 0 44 165
 width 0 45 130
 width 0 46 163
-style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 153, b: 0 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 153, b: 0 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("Name (in database)") None s0
 cell 0 0 1 String("Type (item/case/kit)") None s0
 cell 0 0 2 String("Rental/sales") None s0
@@ -92,9 +92,9 @@ cell 0 0 33 String("Webshop SEO description") None s0
 cell 0 0 34 String("Webshop SEO keyword") None s0
 cell 0 0 35 String("Webshop SEO title") None s0
 cell 0 0 36 String("Webshop featured product") None s0
-style 1 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 0, g: 176, b: 240 }), borders: Borders { top: None, right: None, bottom: None, left: Some(Border { style: Thick, color: Some(Color { r: 0, g: 176, b: 240 }) }) }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 1 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 0, g: 176, b: 240 }), borders: Borders { top: None, right: None, bottom: None, left: Some(Border { style: Thick, color: Some(Color { r: 0, g: 176, b: 240 }) }), diagonal: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 37 String("Active\n(serial number)") None s1
-style 2 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 0, g: 176, b: 240 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 2 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 0, g: 176, b: 240 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 38 String("Internal Reference\n(serial number)") None s2
 cell 0 0 39 String("Serial Number\n(serial number)") None s2
 cell 0 0 40 String("QR code(s)\n(serial number)") None s2
@@ -104,7 +104,7 @@ cell 0 0 43 String("Calculate Book value automatically\n(serial number)") None s
 cell 0 0 44 String("Depreciation per month\n(serial number)") None s2
 cell 0 0 45 String("Book value\n(serial number)") None s2
 cell 0 0 46 String("Remark\n(serial number)") None s2
-style 3 Style { font: Font { name: Some("Calibri"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 67, g: 67, b: 67 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 3 Style { font: Font { name: Some("Calibri"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 67, g: 67, b: 67 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 1 0 String("XLR cable (5m)") None s3
 cell 0 1 1 String("test123") None s3
 cell 0 1 2 String("Rental") None s3
@@ -121,7 +121,7 @@ cell 0 1 12 Empty None s3
 cell 0 1 13 Empty None s3
 cell 0 1 14 Empty None s3
 cell 0 1 15 Empty None s3
-style 4 Style { font: Font { name: Some("Calibri"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 67, g: 67, b: 67 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00") }
+style 4 Style { font: Font { name: Some("Calibri"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 67, g: 67, b: 67 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00"), indent: None }
 cell 0 1 16 Number(1.25) None s4
 cell 0 1 17 Number(0.75) None s4
 cell 0 1 18 Number(0.45) None s4
@@ -131,21 +131,21 @@ cell 0 1 21 Number(50.0) None s4
 cell 0 1 22 Empty None s4
 cell 0 1 23 Empty None s4
 cell 0 1 24 Empty None s4
-style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 67, g: 67, b: 67 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00") }
+style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 67, g: 67, b: 67 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00"), indent: None }
 cell 0 1 25 Empty None s5
 cell 0 1 26 Empty None s4
 cell 0 1 27 Empty None s4
 cell 0 1 28 String("No") None s3
 cell 0 1 29 Empty None s3
 cell 0 1 30 String("No") None s3
-style 6 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 67, g: 67, b: 67 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 6 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 67, g: 67, b: 67 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 1 31 Empty None s6
 cell 0 1 32 Empty None s6
 cell 0 1 33 Empty None s6
 cell 0 1 34 Empty None s6
 cell 0 1 35 Empty None s6
 cell 0 1 36 String("No") None s3
-style 7 Style { font: Font { name: Some("Calibri"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 67, g: 67, b: 67 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: Some(Border { style: Thick, color: Some(Color { r: 0, g: 176, b: 240 }) }) }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 7 Style { font: Font { name: Some("Calibri"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 67, g: 67, b: 67 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: Some(Border { style: Thick, color: Some(Color { r: 0, g: 176, b: 240 }) }), diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 1 37 Empty None s7
 cell 0 1 38 Empty None s3
 cell 0 1 39 Empty None s3
@@ -203,7 +203,7 @@ cell 0 2 43 Empty None s3
 cell 0 2 44 Empty None s3
 cell 0 2 45 Empty None s3
 cell 0 2 46 Empty None s6
-style 8 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 67, g: 67, b: 67 }) }, fill: Some(Color { r: 243, g: 243, b: 243 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 8 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 67, g: 67, b: 67 }) }, fill: Some(Color { r: 243, g: 243, b: 243 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 3 0 String("Martin Atomic 3000 DMX") None s8
 cell 0 3 1 String("item") None s8
 cell 0 3 2 String("Rental") None s8
@@ -220,7 +220,7 @@ cell 0 3 12 Empty None s8
 cell 0 3 13 Empty None s8
 cell 0 3 14 Empty None s8
 cell 0 3 15 Empty None s8
-style 9 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 67, g: 67, b: 67 }) }, fill: Some(Color { r: 243, g: 243, b: 243 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00") }
+style 9 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 67, g: 67, b: 67 }) }, fill: Some(Color { r: 243, g: 243, b: 243 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00"), indent: None }
 cell 0 3 16 Number(50.0) None s9
 cell 0 3 17 Number(35.0) None s9
 cell 0 3 18 Number(17.5) None s9
@@ -234,7 +234,7 @@ cell 0 3 25 Number(0.059508) Some("=(V4/100)*(W4/100)*(X4/100)") s9
 cell 0 3 26 Number(3000.0) None s9
 cell 0 3 27 Number(12.5) None s9
 cell 0 3 28 String("No") None s8
-style 10 Style { font: Font { name: Some("Calibri"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 67, g: 67, b: 67 }) }, fill: Some(Color { r: 243, g: 243, b: 243 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 10 Style { font: Font { name: Some("Calibri"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 67, g: 67, b: 67 }) }, fill: Some(Color { r: 243, g: 243, b: 243 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 3 29 Empty None s10
 cell 0 3 30 String("Yes") None s8
 cell 0 3 31 Empty None s8
@@ -243,15 +243,15 @@ cell 0 3 33 Empty None s8
 cell 0 3 34 Empty None s8
 cell 0 3 35 Empty None s8
 cell 0 3 36 String("No") None s8
-style 11 Style { font: Font { name: Some("Calibri"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 67, g: 67, b: 67 }) }, fill: Some(Color { r: 243, g: 243, b: 243 }), borders: Borders { top: None, right: None, bottom: None, left: Some(Border { style: Thick, color: Some(Color { r: 0, g: 176, b: 240 }) }) }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 11 Style { font: Font { name: Some("Calibri"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 67, g: 67, b: 67 }) }, fill: Some(Color { r: 243, g: 243, b: 243 }), borders: Borders { top: None, right: None, bottom: None, left: Some(Border { style: Thick, color: Some(Color { r: 0, g: 176, b: 240 }) }), diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 3 37 String("Yes") None s11
 cell 0 3 38 String("MA3000-001") None s10
-style 12 Style { font: Font { name: Some("Calibri"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 243, g: 243, b: 243 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+style 12 Style { font: Font { name: Some("Calibri"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 243, g: 243, b: 243 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@"), indent: None }
 cell 0 3 39 String("08617184620055") None s12
 cell 0 3 40 String("MA3000-001") None s10
-style 13 Style { font: Font { name: Some("Calibri"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 67, g: 67, b: 67 }) }, fill: Some(Color { r: 243, g: 243, b: 243 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("M/d/yyyy") }
+style 13 Style { font: Font { name: Some("Calibri"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 67, g: 67, b: 67 }) }, fill: Some(Color { r: 243, g: 243, b: 243 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("M/d/yyyy"), indent: None }
 cell 0 3 41 Date(Date { year: 2017, month: 5, day: 24 }) None s13
-style 14 Style { font: Font { name: Some("Calibri"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 67, g: 67, b: 67 }) }, fill: Some(Color { r: 243, g: 243, b: 243 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00") }
+style 14 Style { font: Font { name: Some("Calibri"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 67, g: 67, b: 67 }) }, fill: Some(Color { r: 243, g: 243, b: 243 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00"), indent: None }
 cell 0 3 42 Number(600.0) None s14
 cell 0 3 43 String("Yes") None s10
 cell 0 3 44 Number(20.0) None s14
@@ -269,4 +269,4 @@ cell 0 4 8 Empty None s8
 cell 0 4 9 Empty None s8
 cell 0 4 10 Empty None s8
 cell 0 4 11 Empty None s8
-… 792 more lines, 766 Cells, sha256 7f236787191675a2eee135e908f6b89c25863889f945cfd6897bbf472dcb98a8
+… 792 more lines, 766 Cells, sha256 2f93d75515df37ca3d436ecfb313a3ad3f4c9eeaf5ce7f657148e561fac9e064

@@ -19,6 +19,7 @@ pub(super) fn approximated(style: &mut Style) {
     ]
     .into_iter()
     .flatten()
+    .chain(style.borders.diagonal.as_mut().map(|d| &mut d.border))
     {
         let approximated = match border.style {
             BorderStyle::DashDot | BorderStyle::DashDotDot => BorderStyle::Dashed,
@@ -34,6 +35,10 @@ pub(super) fn approximated(style: &mut Style) {
         Underline::DoubleAccounting => Underline::Double,
         other => other,
     });
+    // Excel keeps an indent in ods only to the left and to the right.
+    if !matches!(style.h_align, Some(HAlign::Left | HAlign::Right)) {
+        style.indent = None;
+    }
     style.h_align = style.h_align.map(|align| match align {
         HAlign::CenterContinuous => HAlign::Center,
         HAlign::Distributed => HAlign::Justify,

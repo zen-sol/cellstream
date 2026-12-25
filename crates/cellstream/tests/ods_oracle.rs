@@ -17,9 +17,9 @@ use std::fmt::Write as _;
 use std::path::Path;
 
 use cellstream::{
-    ArrayKind, BorderStyle, Borders, CellInput, CellRange, Color, Date, DateTime,
-    DocumentProperties, Duration, ErrorValue, HAlign, ReadOptions, Style, Timestamp, Underline,
-    VAlign, Value, WriteOptions, create_path, open_path,
+    ArrayKind, BorderStyle, Borders, CellInput, CellRange, Color, Date, DateTime, Diagonal,
+    DiagonalDirection, DocumentProperties, Duration, ErrorValue, HAlign, ReadOptions, Style,
+    Timestamp, Underline, VAlign, Value, WriteOptions, create_path, open_path,
 };
 
 #[path = "common/cells.rs"]
@@ -130,6 +130,8 @@ fn read(path: &Path, facts: &mut BTreeMap<Key, String>) -> cellstream::Result<()
                     ("borders.right", format!("{:?}", b.right)),
                     ("borders.bottom", format!("{:?}", b.bottom)),
                     ("borders.left", format!("{:?}", b.left)),
+                    ("borders.diagonal", format!("{:?}", b.diagonal)),
+                    ("indent", format!("{:?}", s.indent)),
                     ("h_align", format!("{:?}", s.h_align)),
                     ("v_align", format!("{:?}", s.v_align)),
                     ("wrap_text", format!("{:?}", s.wrap_text)),
@@ -569,6 +571,20 @@ fn write_styles(writer: &mut cellstream::Writer<std::fs::File>) {
         VAlign::Distributed,
     ] {
         add(&|s| s.v_align = Some(align));
+    }
+    for direction in [
+        DiagonalDirection::Up,
+        DiagonalDirection::Down,
+        DiagonalDirection::Both,
+    ] {
+        let border = cellstream::Border::new(BorderStyle::Thin, red);
+        add(&|s| s.borders.diagonal = Some(Diagonal::new(direction, border)));
+    }
+    for (align, indent) in [(HAlign::Left, 1), (HAlign::Right, 2), (HAlign::Left, 15)] {
+        add(&|s| {
+            s.h_align = Some(align);
+            s.indent = Some(indent);
+        });
     }
     add(&|s| s.wrap_text = Some(true));
     add(&|s| s.shrink_to_fit = Some(true));

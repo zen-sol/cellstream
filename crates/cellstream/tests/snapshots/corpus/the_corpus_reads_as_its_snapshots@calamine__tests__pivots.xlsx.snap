@@ -16,7 +16,7 @@ width 0 1 119
 width 0 2 107
 width 0 3 83
 width 0 4 106
-style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("Date") None s0
 cell 0 0 1 String("(Multiple Items)") None s0
 cell 0 2 0 String("Row Labels") None s0
@@ -25,7 +25,7 @@ cell 0 2 2 String("Average of Value") None s0
 cell 0 2 3 String("Count of Size") None s0
 cell 0 2 4 String("Sum of Value x 2") None s0
 cell 0 2 5 String("<------------ calculated field") None s0
-style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 3 0 String("yellow") None s1
 cell 0 3 1 Number(6.255519999999999) None s0
 cell 0 3 2 Number(8.333333333333334) None s0
@@ -51,22 +51,23 @@ cell 1 3 3 String("Grand Total") None s0
 cell 1 4 0 Number(5.0) None s1
 cell 1 4 2 Number(2.22452) None s0
 cell 1 4 3 Number(2.22452) None s0
-cell 1 5 0 Number(5.0) None s1
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: Some(1) }
+cell 1 5 0 Number(5.0) None s2
 cell 1 5 2 Number(2.22452) None s0
 cell 1 5 3 Number(2.22452) None s0
 cell 1 6 0 String("Group1") None s1
 cell 1 6 1 Number(11.067) None s0
 cell 1 6 2 Number(5.0731) None s0
 cell 1 6 3 Number(16.1401) None s0
-cell 1 7 0 Number(10.0) None s1
+cell 1 7 0 Number(10.0) None s2
 cell 1 7 1 Number(4.882) None s0
 cell 1 7 2 Number(0.0) None s0
 cell 1 7 3 Number(4.882) None s0
-cell 1 8 0 Number(15.0) None s1
+cell 1 8 0 Number(15.0) None s2
 cell 1 8 1 Number(3.121) None s0
 cell 1 8 2 Number(5.0731) None s0
 cell 1 8 3 Number(8.1941) None s0
-cell 1 9 0 Number(20.0) None s1
+cell 1 9 0 Number(20.0) None s2
 cell 1 9 1 Number(3.064) None s0
 cell 1 9 3 Number(3.064) None s0
 cell 1 10 0 String("Grand Total") None s1
@@ -134,101 +135,101 @@ cell 4 1 1 String("a") None s0
 cell 4 1 2 String("blue") None s0
 cell 4 1 3 Number(10.0) None s0
 cell 4 1 4 Number(1.78) None s0
-style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy") }
-cell 4 1 5 Date(Date { year: 2024, month: 11, day: 1 }) None s2
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy"), indent: None }
+cell 4 1 5 Date(Date { year: 2024, month: 11, day: 1 }) None s3
 cell 4 1 6 Number(5.617977528089887) Some("=D2/E2") s0
-cell 4 1 7 Bool(true) None s2
-cell 4 1 8 Empty None s2
-cell 4 1 9 Empty None s2
+cell 4 1 7 Bool(true) None s3
+cell 4 1 8 Empty None s3
+cell 4 1 9 Empty None s3
 cell 4 2 0 Number(2.0) None s0
 cell 4 2 1 String("b") None s0
 cell 4 2 2 String("blue") None s0
 cell 4 2 3 Number(20.0) None s0
 cell 4 2 4 Number(2.012) None s0
-cell 4 2 5 Date(Date { year: 2024, month: 1, day: 4 }) None s2
+cell 4 2 5 Date(Date { year: 2024, month: 1, day: 4 }) None s3
 cell 4 2 6 Number(9.940357852882704) Some("=D3/E3") s0
-cell 4 2 7 Bool(true) None s2
-cell 4 2 8 Empty None s2
+cell 4 2 7 Bool(true) None s3
+cell 4 2 8 Empty None s3
 cell 4 2 9 Number(2.012) None s0
 cell 4 3 0 Number(3.0) None s0
 cell 4 3 1 String("c") None s0
 cell 4 3 2 String("blue") None s0
 cell 4 3 3 Number(15.0) None s0
 cell 4 3 4 Number(3.121) None s0
-cell 4 3 5 Date(Date { year: 2024, month: 1, day: 31 }) None s2
+cell 4 3 5 Date(Date { year: 2024, month: 1, day: 31 }) None s3
 cell 4 3 6 Number(4.806151874399231) Some("=D4/E4") s0
-cell 4 3 7 Bool(true) None s2
-cell 4 3 8 Empty None s2
-cell 4 3 9 Date(Date { year: 2024, month: 2, day: 1 }) None s2
+cell 4 3 7 Bool(true) None s3
+cell 4 3 8 Empty None s3
+cell 4 3 9 Date(Date { year: 2024, month: 2, day: 1 }) None s3
 cell 4 4 0 Number(4.0) None s0
 cell 4 4 1 String("d") None s0
 cell 4 4 2 String("blue") None s0
 cell 4 4 3 Number(20.0) None s0
 cell 4 4 4 Number(1.052) None s0
-cell 4 4 5 Date(Date { year: 2024, month: 1, day: 21 }) None s2
+cell 4 4 5 Date(Date { year: 2024, month: 1, day: 21 }) None s3
 cell 4 4 6 Number(19.011406844106464) Some("=D5/E5") s0
-cell 4 4 7 Bool(true) None s2
-cell 4 4 8 Empty None s2
-cell 4 4 9 Error(Div0) Some("=1/0") s2
+cell 4 4 7 Bool(true) None s3
+cell 4 4 8 Empty None s3
+cell 4 4 9 Error(Div0) Some("=1/0") s3
 cell 4 5 0 Number(5.0) None s0
 cell 4 5 1 String("e") None s0
 cell 4 5 2 String("blue") None s0
 cell 4 5 3 Number(10.0) None s0
 cell 4 5 4 Number(3.102) None s0
-cell 4 5 5 Date(Date { year: 2024, month: 2, day: 1 }) None s2
+cell 4 5 5 Date(Date { year: 2024, month: 2, day: 1 }) None s3
 cell 4 5 6 Number(3.2237266279819474) Some("=D6/E6") s0
-cell 4 5 7 Bool(true) None s2
-cell 4 5 8 Empty None s2
+cell 4 5 7 Bool(true) None s3
+cell 4 5 8 Empty None s3
 cell 4 5 9 Number(3.102) None s0
 cell 4 6 0 Number(6.0) None s0
 cell 4 6 1 String("f") None s0
 cell 4 6 2 String("yellow") None s0
 cell 4 6 3 Number(5.0) None s0
 cell 4 6 4 Number(1.02) None s0
-cell 4 6 5 Date(Date { year: 2024, month: 1, day: 1 }) None s2
+cell 4 6 5 Date(Date { year: 2024, month: 1, day: 1 }) None s3
 cell 4 6 6 Number(4.901960784313726) Some("=D7/E7") s0
-cell 4 6 7 Bool(false) None s2
-cell 4 6 8 Empty None s2
+cell 4 6 7 Bool(false) None s3
+cell 4 6 8 Empty None s3
 cell 4 6 9 Number(20.0) None s0
 cell 4 7 0 Number(7.0) None s0
 cell 4 7 1 String("g") None s0
 cell 4 7 2 String("yellow") None s0
 cell 4 7 3 Number(10.0) None s0
 cell 4 7 4 Number(0.0) None s0
-cell 4 7 5 Date(Date { year: 2024, month: 1, day: 11 }) None s2
+cell 4 7 5 Date(Date { year: 2024, month: 1, day: 11 }) None s3
 cell 4 7 6 Error(Div0) Some("=D8/E8") s0
-cell 4 7 7 Bool(false) None s2
-cell 4 7 8 Empty None s2
+cell 4 7 7 Bool(false) None s3
+cell 4 7 8 Empty None s3
 cell 4 7 9 Bool(true) None s0
 cell 4 8 0 Number(8.0) None s0
 cell 4 8 1 String("h") None s0
 cell 4 8 2 String("yellow") None s0
 cell 4 8 3 Number(15.0) None s0
 cell 4 8 4 Number(4.031) None s0
-cell 4 8 5 Date(Date { year: 1999, month: 1, day: 1 }) None s2
+cell 4 8 5 Date(Date { year: 1999, month: 1, day: 1 }) None s3
 cell 4 8 6 Number(3.721161002232697) Some("=D9/E9") s0
-cell 4 8 7 Bool(false) None s2
-cell 4 8 8 Empty None s2
+cell 4 8 7 Bool(false) None s3
+cell 4 8 8 Empty None s3
 cell 4 8 9 Number(5.0) None s0
 cell 4 9 0 Number(9.0) None s0
 cell 4 9 1 String("i") None s0
 cell 4 9 2 String("yellow") None s0
 cell 4 9 3 Number(15.0) None s0
 cell 4 9 4 Number(1.0421) None s0
-cell 4 9 5 Date(Date { year: 2024, month: 12, day: 1 }) None s2
+cell 4 9 5 Date(Date { year: 2024, month: 12, day: 1 }) None s3
 cell 4 9 6 Number(14.394012090970156) Some("=D10/E10") s0
-cell 4 9 7 Bool(false) None s2
-cell 4 9 8 Empty None s2
+cell 4 9 7 Bool(false) None s3
+cell 4 9 8 Empty None s3
 cell 4 9 9 Number(10.0) None s0
 cell 4 10 0 Number(10.0) None s0
 cell 4 10 1 String("j") None s0
 cell 4 10 2 String("yellow") None s0
 cell 4 10 3 Number(5.0) None s0
 cell 4 10 4 Number(1.20452) None s0
-cell 4 10 5 Date(Date { year: 2024, month: 1, day: 1 }) None s2
+cell 4 10 5 Date(Date { year: 2024, month: 1, day: 1 }) None s3
 cell 4 10 6 Number(4.151031116129246) Some("=D11/E11") s0
-cell 4 10 7 Bool(false) None s2
-cell 4 10 8 Empty None s2
+cell 4 10 7 Bool(false) None s3
+cell 4 10 8 Empty None s3
 cell 4 10 9 String("blue") None s0
 sheet 5 DataSheet2 Visible
 cell 5 0 0 String("Id") None s0
@@ -241,4 +242,4 @@ cell 5 0 6 String("Value / Size") None s0
 cell 5 0 7 String("IsBlue") None s0
 cell 5 0 8 String("Null") None s0
 cell 5 0 9 String("Misc") None s0
-… 100 more lines, 100 Cells, sha256 c8d5a0cd0c4020e646af79293cbf1c951fd42c69d0e13b9f42aa00af603023b6
+… 100 more lines, 100 Cells, sha256 a1ffdd8c27ca14358e8c7e0159de4ef9d0050c6fbb892359de416b7652ca1a52

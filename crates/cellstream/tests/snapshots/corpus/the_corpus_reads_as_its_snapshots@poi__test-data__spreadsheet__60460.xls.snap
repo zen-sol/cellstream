@@ -21,13 +21,13 @@ width 0 10 33
 width 0 11 46
 width 0 12 26
 width 0 13..=255 80
-style 0 Style { font: Font { name: Some("Geneva"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 0 Style { font: Font { name: Some("Geneva"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("QUESTION") None s0
-style 1 Style { font: Font { name: Some("Geneva"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0") }
+style 1 Style { font: Font { name: Some("Geneva"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0"), indent: None }
 cell 0 0 1 String("Average") None s1
-style 2 Style { font: Font { name: Some("Geneva"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0%") }
+style 2 Style { font: Font { name: Some("Geneva"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0%"), indent: None }
 cell 0 0 2 String("Figure") None s2
-style 3 Style { font: Font { name: Some("Geneva"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 3 Style { font: Font { name: Some("Geneva"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 4 Number(5.0) None s3
 cell 0 0 5 Number(4.0) None s3
 cell 0 0 6 Number(3.0) None s3
@@ -45,26 +45,26 @@ cell 0 1 7 Empty None s3
 cell 0 1 8 Empty None s3
 cell 0 1 10 Empty None s3
 cell 0 1 11 String("Sum") None s3
-style 4 Style { font: Font { name: Some("Geneva"), size: None, bold: Some(true), italic: Some(true), underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0") }
+style 4 Style { font: Font { name: Some("Geneva"), size: None, bold: Some(true), italic: Some(true), underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: None }), left: None, diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0"), indent: None }
 cell 0 2 1 String("<n>") None s4
-style 5 Style { font: Font { name: Some("Geneva"), size: None, bold: Some(true), italic: Some(true), underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0%") }
+style 5 Style { font: Font { name: Some("Geneva"), size: None, bold: Some(true), italic: Some(true), underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: None }), left: None, diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0%"), indent: None }
 cell 0 2 2 String("F") None s5
-style 6 Style { font: Font { name: Some("Geneva"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 6 Style { font: Font { name: Some("Geneva"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: None }), left: None, diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 2 4 Empty None s6
 cell 0 2 5 Empty None s6
 cell 0 2 6 Empty None s6
 cell 0 2 7 Empty None s6
 cell 0 2 8 Empty None s6
 cell 0 2 10 Empty None s6
-style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: None }), left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: None }), left: None, diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 2 11 Empty None s7
 cell 0 2 12 Empty None s7
 cell 0 4 0 String("Course    Phy-403 (Statistical Physics)") None s0
-style 8 Style { font: Font { name: Some("Geneva"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0%") }
+style 8 Style { font: Font { name: Some("Geneva"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0%"), indent: None }
 cell 0 5 2 Empty None s8
-style 9 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 9 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 6 0 String("Was the subject matter?") None s9
-style 10 Style { font: Font { name: Some("Geneva"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0") }
+style 10 Style { font: Font { name: Some("Geneva"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0"), indent: None }
 cell 0 6 1 Number(3.526315789473684) Some("=IF(SUM(E7:I7)=0,\"\",(5*E7+4*F7+3*G7+2*H7+1*I7)/SUM(E7:I7))") s10
 cell 0 6 2 Number(0.631578947368421) Some("=IF(B7=\"\",\"\",(B7-1)/4)") s8
 cell 0 6 3 String("interesting") None s9
@@ -75,7 +75,7 @@ cell 0 6 7 Number(1.0) None s10
 cell 0 6 8 Number(1.0) None s10
 cell 0 6 9 String("dull") None s9
 cell 0 6 10 Number(0.0) None s10
-style 11 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 11 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 6 11 Number(19.0) Some("=SUM(E7:K7)") s11
 cell 0 6 12 String("") Some("=IF(L7<>$B$55,\"E\",\"\")") s11
 cell 0 7 0 String("Were the topics?") None s9
@@ -233,4 +233,4 @@ cell 0 24 9 String("boring") None s9
 cell 0 24 10 Number(0.0) None s10
 cell 0 24 11 Number(0.0) Some("=SUM(E25:K25)") s11
 cell 0 24 12 String("E") Some("=IF(L25<>$B$55,\"E\",\"\")") s11
-… 821 more lines, 803 Cells, sha256 12e99b9bc59603acefd6336518b1404f476d3eceb330416231b4e9d38d239ac0
+… 821 more lines, 803 Cells, sha256 7d3ea563183d1498dcdbd2440a95d7a0e8c9f34863d690c4693a8d54a58920b7

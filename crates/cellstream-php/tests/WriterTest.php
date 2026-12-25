@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace CellStream\Tests;
 
 use CellStream\ArrayKind;
+use CellStream\Border;
 use CellStream\BorderStyle;
 use CellStream\Borders;
 use CellStream\Cell;
 use CellStream\CsvOptions;
+use CellStream\Diagonal;
+use CellStream\DiagonalDirection;
 use CellStream\DocumentProperties;
 use CellStream\ErrorValue;
 use CellStream\Font;
@@ -487,6 +490,26 @@ final class WriterTest extends TestCase
         self::assertSame($second->style, $empty?->style);
     }
 
+    #[DataProvider('workbookExtensions')]
+    public function testTheIndentAndTheDiagonalReadBack(string $extension): void
+    {
+        // Spec §5.3 (11.3b).
+        $path = self::temporary($extension);
+        $diagonal = new Diagonal(DiagonalDirection::Both, new Border(BorderStyle::Thin, '#0f0'));
+        $writer = Writer::create($path);
+        $writer->addSheet('S')->addRow(['x'], new Style(borders: new Borders(diagonal: $diagonal), hAlign: HAlign::Left, indent: 3));
+        $writer->close();
+
+        $style = Reader::open($path)->firstSheet()->cells()->current()[0]?->style;
+
+        self::assertSame(3, $style?->indent);
+        $read = $style->borders?->diagonal;
+        self::assertSame(
+            [DiagonalDirection::Both, BorderStyle::Thin, '#00FF00'],
+            [$read?->direction, $read?->border->style, $read?->border->color],
+        );
+    }
+
     public function testAColourIs3Or6HexDigitsInAnyCaseWithAnOptionalHash(): void
     {
         // 7.14c, user decision.
@@ -518,6 +541,9 @@ final class WriterTest extends TestCase
             new Style(borders: Borders::all(BorderStyle::Thin, '##fff')),
             'the colour "##fff" of Border::$color is not 3 or 6 hex digits',
         ];
+        // Spec §5.3: up to 250 levels; past a u8 the Binding refuses.
+        yield 'an indent past a u8' => [new Style(indent: 256), 'the indent 256 of Style::$indent is outside a u8, 0 to 255'];
+        yield 'a negative indent' => [new Style(indent: -1), 'the indent -1 of Style::$indent is outside a u8, 0 to 255'];
         // Spec §7.2 (7.14c): the Binding checks only the i16 of the Core.
         yield 'a rotation past an i16' => [
             new Style(rotation: 40000),

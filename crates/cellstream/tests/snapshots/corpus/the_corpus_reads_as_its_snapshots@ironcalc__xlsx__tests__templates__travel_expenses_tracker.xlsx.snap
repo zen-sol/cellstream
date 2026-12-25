@@ -14,7 +14,7 @@ sheet 0 Overview Visible
 width 0 0..=1 23
 width 0 2..=7 76
 width 0 8..=9 23
-style 0 Style { font: Font { name: None, size: Some(22.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 0 Style { font: Font { name: None, size: Some(22.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 1 1 String("Travel expenses tracker") None s0
 cell 0 1 2 Empty None s0
 cell 0 1 3 Empty None s0
@@ -23,7 +23,7 @@ cell 0 1 5 Empty None s0
 cell 0 1 6 Empty None s0
 cell 0 1 7 Empty None s0
 cell 0 1 8 Empty None s0
-style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 149, g: 142, b: 142 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 149, g: 142, b: 142 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 2 1 String("Budget your next trip here and easily track your expenses") None s1
 cell 0 2 2 Empty None s1
 cell 0 2 3 Empty None s1
@@ -32,7 +32,7 @@ cell 0 2 5 Empty None s1
 cell 0 2 6 Empty None s1
 cell 0 2 7 Empty None s1
 cell 0 2 8 Empty None s1
-style 2 Style { font: Font { name: None, size: Some(13.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Thick, color: Some(Color { r: 198, g: 217, b: 168 }) }), left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 2 Style { font: Font { name: None, size: Some(13.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Thick, color: Some(Color { r: 198, g: 217, b: 168 }) }), left: None, diagonal: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 4 1 String("Expenses breakdown") None s2
 cell 0 4 2 Empty None s2
 cell 0 4 3 Empty None s2
@@ -41,42 +41,42 @@ cell 0 4 5 Empty None s2
 cell 0 4 6 Empty None s2
 cell 0 4 7 Empty None s2
 cell 0 4 8 Empty None s2
-style 3 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 248, g: 244, b: 241 }) }, fill: Some(Color { r: 140, g: 179, b: 84 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 3 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 248, g: 244, b: 241 }) }, fill: Some(Color { r: 140, g: 179, b: 84 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 6 1 Empty None s3
-style 4 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 248, g: 244, b: 241 }) }, fill: Some(Color { r: 140, g: 179, b: 84 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 4 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 248, g: 244, b: 241 }) }, fill: Some(Color { r: 140, g: 179, b: 84 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 6 2 String("Expense type") None s4
 cell 0 6 3 Empty None s3
-style 5 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 248, g: 244, b: 241 }) }, fill: Some(Color { r: 140, g: 179, b: 84 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Right), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 5 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 248, g: 244, b: 241 }) }, fill: Some(Color { r: 140, g: 179, b: 84 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Right), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 6 4 String("Cost") None s5
 cell 0 6 5 String("Cost p/day") None s5
-style 6 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 248, g: 244, b: 241 }) }, fill: Some(Color { r: 140, g: 179, b: 84 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 6 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 248, g: 244, b: 241 }) }, fill: Some(Color { r: 140, g: 179, b: 84 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 6 6 String("Breakdown") None s6
 cell 0 6 7 Empty None s6
 cell 0 6 8 Empty None s3
-style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 7 1 String("🚕") None s7
-style 8 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 8 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 7 2 String("Transportation") None s8
 cell 0 7 3 Empty None s8
-style 9 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("\"$\"#,##0.00") }
+style 9 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("\"$\"#,##0.00"), indent: None }
 cell 0 7 4 Number(79.8) Some("=SUMIF(expense_type,Overview!$C8,expense_amount)") s9
 cell 0 7 5 Number(11.4) Some("=E8/(MAX('Expenses log'!$E$2:$E$147)-MIN('Expenses log'!$E$2:$E$147)+1)") s9
-style 10 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0%") }
+style 10 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0%"), indent: None }
 cell 0 7 6 Number(0.012662445851382874) Some("=F8/$E$14") s10
-style 11 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00%") }
+style 11 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00%"), indent: None }
 cell 0 7 7 Number(0.012662445851382874) Some("=G8") s11
 cell 0 7 8 Empty None s7
-style 12 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 12 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 8 1 String("✈\u{fe0f}") None s12
-style 13 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 13 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 8 2 String("Flights/Trains") None s13
 cell 0 8 3 Empty None s13
-style 14 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("\"$\"#,##0.00") }
+style 14 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("\"$\"#,##0.00"), indent: None }
 cell 0 8 4 Number(720.0) Some("=SUMIF(expense_type,Overview!$C9,expense_amount)") s14
 cell 0 8 5 Number(102.85714285714286) Some("=E9/(MAX('Expenses log'!$E$2:$E$147)-MIN('Expenses log'!$E$2:$E$147)+1)") s14
-style 15 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0%") }
+style 15 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0%"), indent: None }
 cell 0 8 6 Number(0.11424763174180036) Some("=F9/$E$14") s15
-style 16 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00%") }
+style 16 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00%"), indent: None }
 cell 0 8 7 Number(0.11424763174180036) Some("=G9") s16
 cell 0 8 8 Empty None s12
 cell 0 9 1 String("🏨") None s7
@@ -114,7 +114,7 @@ cell 0 12 8 Empty None s12
 cell 0 13 1 Empty None s3
 cell 0 13 2 String("TOTAL") None s3
 cell 0 13 3 Empty None s3
-style 17 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 248, g: 244, b: 241 }) }, fill: Some(Color { r: 140, g: 179, b: 84 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Right), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("\"$\"#,##0.00") }
+style 17 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 248, g: 244, b: 241 }) }, fill: Some(Color { r: 140, g: 179, b: 84 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Right), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("\"$\"#,##0.00"), indent: None }
 cell 0 13 4 Number(900.3) None s17
 cell 0 13 5 Number(128.61) None s17
 cell 0 13 6 Empty None s6
@@ -128,7 +128,7 @@ cell 0 15 5 Empty None s2
 cell 0 15 6 Empty None s2
 cell 0 15 7 Empty None s2
 cell 0 15 8 Empty None s2
-style 18 Style { font: Font { name: None, size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Medium, color: Some(Color { r: 186, g: 209, b: 152 }) }), left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 18 Style { font: Font { name: None, size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Medium, color: Some(Color { r: 186, g: 209, b: 152 }) }), left: None, diagonal: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 17 1 String("Top 3 highest expenses") None s18
 cell 0 17 2 Empty None s18
 cell 0 17 3 Empty None s18
@@ -137,22 +137,22 @@ cell 0 17 5 Empty None s18
 cell 0 17 6 Empty None s18
 cell 0 17 7 Empty None s18
 cell 0 17 8 Empty None s18
-style 19 Style { font: Font { name: None, size: Some(10.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 128, g: 128, b: 128 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 19 Style { font: Font { name: None, size: Some(10.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 128, g: 128, b: 128 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 19 1 Number(1.0) None s19
-style 20 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 61, g: 58, b: 58 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("[$€-2]\\ #,##0.00;[Red]\\-[$€-2]\\ #,##0.00") }
+style 20 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 61, g: 58, b: 58 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("[$€-2]\\ #,##0.00;[Red]\\-[$€-2]\\ #,##0.00"), indent: None }
 cell 0 19 2 Number(500.0) Some("=LARGE('Expenses log'!$F$2:$F$147,B20)") s20
-style 21 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 61, g: 58, b: 58 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 21 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 61, g: 58, b: 58 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 19 3 String("Flight Berlin-Beijing") Some("=INDEX('Expenses log'!$B$2:$B$147,MATCH(LARGE('Expenses log'!$F$2:$F$147,B20),'Expenses log'!$F$2:$F$2147,0))") s21
 cell 0 19 4 Empty None s12
 cell 0 19 5 Empty None s12
 cell 0 19 6 Empty None s12
 cell 0 19 7 Empty None s12
 cell 0 19 8 Empty None s12
-style 22 Style { font: Font { name: None, size: Some(10.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 128, g: 128, b: 128 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 22 Style { font: Font { name: None, size: Some(10.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 128, g: 128, b: 128 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 20 1 Number(2.0) None s22
-style 23 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 61, g: 58, b: 58 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("[$€-2]\\ #,##0.00;[Red]\\-[$€-2]\\ #,##0.00") }
+style 23 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 61, g: 58, b: 58 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("[$€-2]\\ #,##0.00;[Red]\\-[$€-2]\\ #,##0.00"), indent: None }
 cell 0 20 2 Number(200.0) Some("=LARGE('Expenses log'!$F$2:$F$147,B21)") s23
-style 24 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 61, g: 58, b: 58 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 24 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 61, g: 58, b: 58 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 20 3 String("Hotel Beijing") Some("=INDEX('Expenses log'!$B$2:$B$147,MATCH(LARGE('Expenses log'!$F$2:$F$147,B21),'Expenses log'!$F$2:$F$2147,0))") s24
 cell 0 20 4 Empty None s7
 cell 0 20 5 Empty None s7
@@ -177,7 +177,7 @@ cell 0 23 7 Empty None s18
 cell 0 23 8 Empty None s18
 cell 0 25 1 Number(1.0) None s19
 cell 0 25 2 Number(770.0) Some("=LARGE(SUMIF('Expenses log'!$E$2:$E$147,UNIQUE(FILTER('Expenses log'!$E$2:$E$147,'Expenses log'!$E$2:$E$147<>\"\")),'Expenses log'!$F$2:$F$147),B26)") s20
-style 25 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 61, g: 58, b: 58 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("d-mmm-yy") }
+style 25 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 61, g: 58, b: 58 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("d-mmm-yy"), indent: None }
 cell 0 25 3 Date(Date { year: 2025, month: 7, day: 1 }) Some("=INDEX(UNIQUE(FILTER('Expenses log'!$E$2:$E$147,'Expenses log'!$E$2:$E$147<>\"\")),MATCH(C26,SUMIF('Expenses log'!$E$2:$E$147,UNIQUE(FILTER('Expenses log'!$E$2:$E$147,'Expenses log'!$E$2:$E$147<>\"\")),'Expenses log'!$F$2:$F$147),0))") s25
 cell 0 25 4 Empty None s12
 cell 0 25 5 Empty None s12
@@ -186,7 +186,7 @@ cell 0 25 7 Empty None s12
 cell 0 25 8 Empty None s12
 cell 0 26 1 Number(2.0) None s22
 cell 0 26 2 Number(387.0) Some("=LARGE(SUMIF('Expenses log'!$E$2:$E$147,UNIQUE(FILTER('Expenses log'!$E$2:$E$147,'Expenses log'!$E$2:$E$147<>\"\")),'Expenses log'!$F$2:$F$147),B27)") s23
-style 26 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 61, g: 58, b: 58 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("d-mmm-yy") }
+style 26 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 61, g: 58, b: 58 }) }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("d-mmm-yy"), indent: None }
 cell 0 26 3 Date(Date { year: 2025, month: 7, day: 5 }) Some("=INDEX(UNIQUE(FILTER('Expenses log'!$E$2:$E$147,'Expenses log'!$E$2:$E$147<>\"\")),MATCH(C27,SUMIF('Expenses log'!$E$2:$E$147,UNIQUE(FILTER('Expenses log'!$E$2:$E$147,'Expenses log'!$E$2:$E$147<>\"\")),'Expenses log'!$F$2:$F$147),0))") s26
 cell 0 26 4 Empty None s7
 cell 0 26 5 Empty None s7
@@ -209,10 +209,10 @@ cell 0 29 5 Empty None s18
 cell 0 29 6 Empty None s18
 cell 0 29 7 Empty None s18
 cell 0 29 8 Empty None s18
-style 27 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 27 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 31 1 String("Total days") None s27
 cell 0 31 2 Empty None s27
-style 28 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 28 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 31 3 Number(7.0) Some("=MAX('Expenses log'!$E$2:$E$147)-MIN('Expenses log'!$E$2:$E$147)+1") s28
 cell 0 31 4 Empty None s27
 cell 0 31 5 Empty None s27
@@ -221,7 +221,7 @@ cell 0 31 7 Empty None s27
 cell 0 31 8 Empty None s27
 cell 0 32 1 String("Start date") None s27
 cell 0 32 2 Empty None s27
-style 29 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("d-mmm-yy") }
+style 29 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("d-mmm-yy"), indent: None }
 cell 0 32 3 Date(Date { year: 2025, month: 7, day: 1 }) Some("=MIN(FILTER('Expenses log'!$E$2:$E$147,'Expenses log'!$E$2:$E$147<>\"\"))") s29
 cell 0 32 4 Empty None s27
 cell 0 32 5 Empty None s27
@@ -244,4 +244,4 @@ cell 0 35 5 Empty None s18
 cell 0 35 6 Empty None s18
 cell 0 35 7 Empty None s18
 cell 0 35 8 Empty None s18
-… 1621 more lines, 1592 Cells, sha256 f9fb834ae559306e663cacfde810aa4332690bd324e35038cc3f7e57bcd8e646
+… 1621 more lines, 1592 Cells, sha256 6b85df1880d63f16b02979e1564326f22ad4737b2d8275993b7ef3f07f8d687a

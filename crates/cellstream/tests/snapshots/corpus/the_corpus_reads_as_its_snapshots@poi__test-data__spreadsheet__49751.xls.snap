@@ -12,9 +12,9 @@ property created Some(Timestamp { seconds: 1214310725 })
 property modified Some(Timestamp { seconds: 1260535545 })
 sheet 0 Sheet1 Visible
 width 0 0..=255 81
-style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 153 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 153 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("Input") None s0
-style 1 Style { font: Font { name: None, size: None, bold: Some(true), italic: Some(true), underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 35, g: 255, b: 35 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 1 Style { font: Font { name: None, size: None, bold: Some(true), italic: Some(true), underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 35, g: 255, b: 35 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 1 0 String("Output") None s1
 sheet 1 Sheet2 Visible
 width 1 0..=255 81

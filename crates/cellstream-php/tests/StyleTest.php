@@ -7,6 +7,8 @@ namespace CellStream\Tests;
 use CellStream\Border;
 use CellStream\Borders;
 use CellStream\BorderStyle;
+use CellStream\Diagonal;
+use CellStream\DiagonalDirection;
 use CellStream\Font;
 use CellStream\HAlign;
 use CellStream\Style;
@@ -134,6 +136,21 @@ final class StyleTest extends TestCase
             self::assertSame([BorderStyle::Dotted, '#123456'], [$border?->style, $border?->color]);
         }
         self::assertNull(Borders::all(BorderStyle::Hair)->top?->color);
+        self::assertNull($borders->diagonal);
+    }
+
+    public function testADiagonalKeepsItsBorderAndWithChangesACopy(): void
+    {
+        $thin = new Border(BorderStyle::Thin);
+        $thick = new Border(BorderStyle::Thick);
+        $diagonal = new Diagonal(DiagonalDirection::Up, $thin);
+
+        self::assertSame($diagonal, (new Borders(diagonal: $diagonal))->diagonal);
+        $down = $diagonal->with(direction: DiagonalDirection::Down);
+        self::assertSame([DiagonalDirection::Down, $thin], [$down->direction, $down->border]);
+        $other = $diagonal->with(border: $thick);
+        self::assertSame([DiagonalDirection::Up, $thick], [$other->direction, $other->border]);
+        self::assertSame([DiagonalDirection::Up, $thin], [$diagonal->direction, $diagonal->border]);
     }
 
     public function testAStyleIsAllNullByDefault(): void
@@ -159,18 +176,19 @@ final class StyleTest extends TestCase
             locked: false,
             hidden: true,
             numberFormat: '0.00 "not closed',
+            indent: 999,
         );
 
         self::assertSame(array_combine(self::STYLE, [
             $font, 'yellow', $borders, HAlign::CenterContinuous, VAlign::Distributed,
-            true, false, 999, true, false, true, '0.00 "not closed',
+            true, false, 999, true, false, true, '0.00 "not closed', 999,
         ]), self::style($style));
     }
 
     public function testWithChangesOnlyTheNamedPropertiesOfANewStyle(): void
     {
         $font = new Font(italic: true);
-        $style = new Style(font: $font, rotation: -90, numberFormat: '0%');
+        $style = new Style(font: $font, rotation: -90, numberFormat: '0%', indent: 3);
         $bold = new Font(bold: true);
         $borders = new Borders();
 
@@ -189,19 +207,19 @@ final class StyleTest extends TestCase
 
         self::assertSame(array_combine(self::STYLE, [
             $bold, '#FFFF00', $borders, HAlign::Left, VAlign::Top,
-            false, true, -90, false, true, false, '0%',
+            false, true, -90, false, true, false, '0%', 3,
         ]), self::style($changed));
         self::assertSame(array_combine(self::STYLE, [
-            $font, null, null, null, null, null, null, -90, null, null, null, '0%',
+            $font, null, null, null, null, null, null, -90, null, null, null, '0%', 3,
         ]), self::style($style));
         self::assertSame(array_combine(self::STYLE, [
-            $font, null, null, null, null, null, null, 45, null, null, null, 'General',
-        ]), self::style($style->with(rotation: 45, numberFormat: 'General')));
+            $font, null, null, null, null, null, null, 45, null, null, null, 'General', 1,
+        ]), self::style($style->with(rotation: 45, numberFormat: 'General', indent: 1)));
     }
 
     private const STYLE = [
         'font', 'fill', 'borders', 'hAlign', 'vAlign', 'wrapText', 'shrinkToFit',
-        'rotation', 'verticalText', 'locked', 'hidden', 'numberFormat',
+        'rotation', 'verticalText', 'locked', 'hidden', 'numberFormat', 'indent',
     ];
 
     /** @return array<string, mixed> */
@@ -209,7 +227,7 @@ final class StyleTest extends TestCase
     {
         return array_combine(self::STYLE, [
             $s->font, $s->fill, $s->borders, $s->hAlign, $s->vAlign, $s->wrapText, $s->shrinkToFit,
-            $s->rotation, $s->verticalText, $s->locked, $s->hidden, $s->numberFormat,
+            $s->rotation, $s->verticalText, $s->locked, $s->hidden, $s->numberFormat, $s->indent,
         ]);
     }
 

@@ -1,0 +1,13 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/excel/indent-ods.ods
+---
+[indent]
+0!A8 Some(250) → -
+0!A9 Some(36) → -
+0!A13 - → Some(2)
+[property]
+created Some(Timestamp { seconds: 1798138955 }) → None
+modified Some(Timestamp { seconds: 1798138955 }) → None
+[width]
+0!A:IV 64 → -

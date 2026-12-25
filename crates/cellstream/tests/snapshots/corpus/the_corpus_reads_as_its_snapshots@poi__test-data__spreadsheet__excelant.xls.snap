@@ -11,14 +11,14 @@ property last_modified_by Some("Dominik Stadler")
 property created Some(Timestamp { seconds: 1294945559 })
 property modified Some(Timestamp { seconds: 1420361228 })
 sheet 0 MortageCalculatorFunction Visible
-style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("Principal") None s0
 cell 0 0 1 Number(100000.0) None s0
 cell 0 1 0 String("Rate") None s0
 cell 0 1 1 Number(0.05) None s0
 cell 0 2 0 String("Term") None s0
 cell 0 2 1 Number(15.0) None s0
-style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("\\$#,##0.00") }
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("\\$#,##0.00"), indent: None }
 cell 0 3 1 Error(Value) Some("=calculatePayment(B1,B2,B3)") s1
 sheet 1 MortgageCalculator Visible
 cell 1 0 0 String("Principal") None s0

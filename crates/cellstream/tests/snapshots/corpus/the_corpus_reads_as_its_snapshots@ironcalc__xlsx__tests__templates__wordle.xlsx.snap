@@ -16,23 +16,23 @@ width 0 12 49
 width 0 13 0
 width 0 14..=16 49
 width 0 17..=26 0
-style 0 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 85, g: 85, b: 85 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 0 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 85, g: 85, b: 85 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 13 String("Word of the day (auto)") None s0
-style 1 Style { font: Font { name: None, size: Some(22.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 1 Style { font: Font { name: None, size: Some(22.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 1 3 String("WORDLE") None s1
 cell 0 1 4 Empty None s1
 cell 0 1 5 Empty None s1
 cell 0 1 6 Empty None s1
 cell 0 1 7 Empty None s1
-style 2 Style { font: Font { name: None, size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 51, g: 51, b: 51 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 2 Style { font: Font { name: None, size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 51, g: 51, b: 51 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 1 13 String("BELOW") Some("=INDEX(FILTER(Words!$A$2:$A$1000,Words!$B$2:$B$1000=TRUE),MOD(TODAY()-DATE(2024,1,1),Words!$C$2)+1)") s2
-style 3 Style { font: Font { name: None, size: Some(20.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: None, borders: Borders { top: Some(Border { style: Medium, color: None }), right: Some(Border { style: Medium, color: None }), bottom: Some(Border { style: Medium, color: None }), left: Some(Border { style: Medium, color: None }) }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 3 Style { font: Font { name: None, size: Some(20.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: None, borders: Borders { top: Some(Border { style: Medium, color: None }), right: Some(Border { style: Medium, color: None }), bottom: Some(Border { style: Medium, color: None }), left: Some(Border { style: Medium, color: None }), diagonal: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 3 3 Empty None s3
 cell 0 3 4 Empty None s3
 cell 0 3 5 Empty None s3
 cell 0 3 6 Empty None s3
 cell 0 3 7 Empty None s3
-style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some(";;;") }
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some(";;;"), indent: None }
 cell 0 3 17 String("") Some("=Engine!A3") s4
 cell 0 3 18 String("") Some("=Engine!B3") s4
 cell 0 3 19 String("") Some("=Engine!C3") s4
@@ -118,15 +118,15 @@ cell 0 8 23 String("") Some("=Engine!H8") s4
 cell 0 8 24 String("") Some("=Engine!I8") s4
 cell 0 8 25 String("") Some("=Engine!J8") s4
 cell 0 8 26 String("") Some("=Engine!K8") s4
-style 5 Style { font: Font { name: None, size: Some(13.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 5 Style { font: Font { name: None, size: Some(13.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 10 2 Empty None s5
-style 6 Style { font: Font { name: None, size: Some(13.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 6 Style { font: Font { name: None, size: Some(13.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 10 3 String("Guess 1 of 6") Some("=IF(OR(COUNTIF(R4:V4,TRUE)=5,COUNTIF(R5:V5,TRUE)=5,COUNTIF(R6:V6,TRUE)=5,COUNTIF(R7:V7,TRUE)=5,COUNTIF(R8:V8,TRUE)=5,COUNTIF(R9:V9,TRUE)=5),\"🎉 Correct! Well done!\",IF(AND(NOT(OR(COUNTIF(R4:V4,TRUE)=5,COUNTIF(R5:V5,TRUE)=5,COUNTIF(R6:V6,TRUE)=5,COUNTIF(R7:V7,TRUE)=5,COUNTIF(R8:V8,TRUE)=5,COUNTIF(R9:V9,TRUE)=5)),D9<>\"\"),\"Game over — the word was \"&UPPER($N$2),\"Guess \"&COUNTA(D4:D9)+1&\" of 6\"))") s6
 cell 0 10 4 Empty None s6
 cell 0 10 5 Empty None s6
 cell 0 10 6 Empty None s6
 cell 0 10 7 Empty None s6
-style 7 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 129, g: 131, b: 132 }), borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 7 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 129, g: 131, b: 132 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 12 1 String("Q") None s7
 cell 0 12 2 String("W") None s7
 cell 0 12 3 String("E") None s7
@@ -146,7 +146,7 @@ cell 0 13 6 String("H") None s7
 cell 0 13 7 String("J") None s7
 cell 0 13 8 String("K") None s7
 cell 0 13 9 String("L") None s7
-style 8 Style { font: Font { name: None, size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 8 Style { font: Font { name: None, size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 13 10 Empty None s8
 cell 0 14 1 Empty None s8
 cell 0 14 2 String("Z") None s7
@@ -158,7 +158,7 @@ cell 0 14 7 String("N") None s7
 cell 0 14 8 String("M") None s7
 cell 0 14 9 Empty None s8
 cell 0 14 10 Empty None s8
-style 9 Style { font: Font { name: None, size: Some(10.0), bold: None, italic: Some(true), underline: None, strikethrough: None, color: Some(Color { r: 102, g: 102, b: 102 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 9 Style { font: Font { name: None, size: Some(10.0), bold: None, italic: Some(true), underline: None, strikethrough: None, color: Some(Color { r: 102, g: 102, b: 102 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 16 1 String("Type one UPPERCASE letter per cell · Green = right spot · Yellow = wrong spot · Grey = not in word") None s9
 cell 0 16 2 Empty None s9
 cell 0 16 3 Empty None s9
@@ -168,7 +168,7 @@ cell 0 16 6 Empty None s9
 cell 0 16 7 Empty None s9
 cell 0 16 8 Empty None s9
 cell 0 16 9 Empty None s9
-style 10 Style { font: Font { name: None, size: Some(10.0), bold: None, italic: Some(true), underline: None, strikethrough: None, color: Some(Color { r: 102, g: 102, b: 102 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 10 Style { font: Font { name: None, size: Some(10.0), bold: None, italic: Some(true), underline: None, strikethrough: None, color: Some(Color { r: 102, g: 102, b: 102 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 16 10 Empty None s10
 cell 0 16 11 Empty None s10
 cell 0 17 1 String("Word changes daily · See the Words sheet to add more words") None s9
@@ -182,7 +182,7 @@ cell 0 17 8 Empty None s9
 cell 0 17 9 Empty None s9
 cell 0 17 10 Empty None s10
 cell 0 17 11 Empty None s10
-style 11 Style { font: Font { name: None, size: Some(10.0), bold: None, italic: Some(true), underline: Some(Single), strikethrough: None, color: Some(Color { r: 5, g: 99, b: 193 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 11 Style { font: Font { name: None, size: Some(10.0), bold: None, italic: Some(true), underline: Some(Single), strikethrough: None, color: Some(Color { r: 5, g: 99, b: 193 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 18 1 String("Inspired by the original Wordle by Josh Wardle · Play the real one at nytimes.com/games/wordle") None s11
 cell 0 18 2 Empty None s9
 cell 0 18 3 Empty None s9
@@ -202,18 +202,18 @@ merge 0 CellRange { first_row: 18, last_row: 18, first_column: 1, last_column: 9
 sheet 1 Words Hidden
 width 1 0..=1 84
 width 1 2 76
-style 12 Style { font: Font { name: None, size: Some(10.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 26, g: 46, b: 74 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 12 Style { font: Font { name: None, size: Some(10.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 26, g: 46, b: 74 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 1 0 0 String("Word List") None s12
-style 13 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 136, g: 136, b: 136 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 13 Style { font: Font { name: None, size: Some(8.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 136, g: 136, b: 136 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 1 0 1 String("Valid?") None s13
-style 14 Style { font: Font { name: None, size: Some(10.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 26, g: 46, b: 74 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 14 Style { font: Font { name: None, size: Some(10.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 26, g: 46, b: 74 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 1 0 2 String("Valid words") None s14
-style 15 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 136, g: 136, b: 136 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 15 Style { font: Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 136, g: 136, b: 136 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 1 0 3 String("(exactly 5 letters)") None s15
-style 16 Style { font: Font { name: None, size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 16 Style { font: Font { name: None, size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 1 1 0 String("CRANE") None s16
 cell 1 1 1 Bool(true) Some("=IF(A2=\"\",\"\",_xlfn.REGEXTEST(A2,\"^[A-Z]{5}$\"))") s16
-style 17 Style { font: Font { name: None, size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 17 Style { font: Font { name: None, size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 1 1 2 Number(365.0) Some("=COUNTIF(B2:B1000,TRUE)") s17
 cell 1 2 0 String("SLATE") None s16
 cell 1 2 1 Bool(true) Some("=IF(A3=\"\",\"\",_xlfn.REGEXTEST(A3,\"^[A-Z]{5}$\"))") s16
@@ -242,4 +242,4 @@ cell 1 13 1 Bool(true) Some("=IF(A14=\"\",\"\",_xlfn.REGEXTEST(A14,\"^[A-Z]{5}$\
 cell 1 14 0 String("GRADE") None s16
 cell 1 14 1 Bool(true) Some("=IF(A15=\"\",\"\",_xlfn.REGEXTEST(A15,\"^[A-Z]{5}$\"))") s16
 cell 1 15 0 String("FRAME") None s16
-… 1398 more lines, 1396 Cells, sha256 ddd58db4d9c8e2cb236eeaf3ca6dbc4c85b1e501691e6851ae7c1bb64c754073
+… 1398 more lines, 1396 Cells, sha256 f38db820cc0c6857eb87c2ba407f702da5691b56a1490a2ee3e252e697e9862b

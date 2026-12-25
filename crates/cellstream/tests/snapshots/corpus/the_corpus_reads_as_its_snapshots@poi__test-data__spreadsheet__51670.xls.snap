@@ -34,7 +34,7 @@ width 0 19..=20 2
 width 0 21 77
 width 0 22 2
 width 0 23 1
-style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 Empty None s0
 cell 0 0 1 Empty None s0
 cell 0 0 2 Empty None s0
@@ -59,14 +59,14 @@ cell 0 0 20 Empty None s0
 cell 0 0 21 Empty None s0
 cell 0 0 22 Empty None s0
 cell 0 0 23 Empty None s0
-style 1 Style { font: Font { name: Some("Times New Roman"), size: Some(8.0), bold: None, italic: Some(true), underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 1 Style { font: Font { name: Some("Times New Roman"), size: Some(8.0), bold: None, italic: Some(true), underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 1 0 String("Date Printed : 01/08/2011") None s1
 cell 0 1 1 Empty None s1
 cell 0 1 2 Empty None s1
 cell 0 1 3 Empty None s0
 cell 0 1 4 Empty None s0
 cell 0 1 5 Empty None s0
-style 2 Style { font: Font { name: Some("Times New Roman"), size: Some(13.95), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 2 Style { font: Font { name: Some("Times New Roman"), size: Some(13.95), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 1 6 String("Share Repurchase Report") None s2
 cell 0 1 7 Empty None s2
 cell 0 1 8 Empty None s2
@@ -89,7 +89,7 @@ cell 0 2 0 Empty None s1
 cell 0 2 1 Empty None s1
 cell 0 2 2 Empty None s1
 cell 0 2 3 Empty None s0
-style 3 Style { font: Font { name: Some("Times New Roman"), size: Some(8.0), bold: None, italic: Some(true), underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 3 Style { font: Font { name: Some("Times New Roman"), size: Some(8.0), bold: None, italic: Some(true), underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 2 4 String("Trading Date (yyyy/mm/dd)") None s3
 cell 0 2 5 Empty None s0
 cell 0 2 6 Empty None s2
@@ -101,10 +101,10 @@ cell 0 2 11 Empty None s2
 cell 0 2 12 Empty None s2
 cell 0 2 13 Empty None s2
 cell 0 2 14 Empty None s0
-style 4 Style { font: Font { name: Some("Times New Roman"), size: Some(8.0), bold: None, italic: Some(true), underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 4 Style { font: Font { name: Some("Times New Roman"), size: Some(8.0), bold: None, italic: Some(true), underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 2 15 String("Purchase\nMethod") None s4
 cell 0 2 16 Empty None s4
-style 5 Style { font: Font { name: Some("Times New Roman"), size: Some(8.0), bold: None, italic: Some(true), underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 5 Style { font: Font { name: Some("Times New Roman"), size: Some(8.0), bold: None, italic: Some(true), underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 2 17 String("Number of such securities purchased on the Exchange in the Year to Date (since Ord. Resolution)") None s5
 cell 0 2 18 Empty None s5
 cell 0 2 19 Empty None s0
@@ -153,10 +153,10 @@ cell 0 4 13 Empty None s4
 cell 0 4 14 Empty None s0
 cell 0 4 15 Empty None s0
 cell 0 4 16 Empty None s0
-style 6 Style { font: Font { name: Some("Times New Roman"), size: Some(8.0), bold: None, italic: Some(true), underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: None }, h_align: Some(Center), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 6 Style { font: Font { name: Some("Times New Roman"), size: Some(8.0), bold: None, italic: Some(true), underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: None, diagonal: None }, h_align: Some(Center), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 4 17 String("(a)") None s6
 cell 0 4 18 Empty None s6
-style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: None, diagonal: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 4 19 Empty None s7
 cell 0 4 20 Empty None s7
 cell 0 4 21 Empty None s7
@@ -210,11 +210,11 @@ cell 0 6 20 Empty None s0
 cell 0 6 21 Empty None s0
 cell 0 6 22 Empty None s0
 cell 0 6 23 Empty None s0
-style 8 Style { font: Font { name: Some("Times New Roman"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 8 Style { font: Font { name: Some("Times New Roman"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 7 0 String("CASH FIN SER GP") None s8
-style 9 Style { font: Font { name: Some("Times New Roman"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Right), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 9 Style { font: Font { name: Some("Times New Roman"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Right), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 7 1 String("510") None s9
-style 10 Style { font: Font { name: Some("Times New Roman"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: Some(Center), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 10 Style { font: Font { name: Some("Times New Roman"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 7 2 String("ORD") None s10
 cell 0 7 3 Empty None s10
 cell 0 7 4 String("2011/07/29") None s8
@@ -245,4 +245,4 @@ cell 0 8 4 String("2011/07/29") None s8
 cell 0 8 5 String("8,500") None s9
 cell 0 8 6 Empty None s9
 cell 0 8 7 String("HKD 7.9547") None s9
-… 357 more lines, 280 Cells, sha256 f98c069ede1c9787450e93f106cf02982fb8112f0c5653693ba39dcc5ef3d42f
+… 357 more lines, 280 Cells, sha256 b55d167966846a9d323fdb86198bd80ff5278541409762ac53250e51acbb40d6

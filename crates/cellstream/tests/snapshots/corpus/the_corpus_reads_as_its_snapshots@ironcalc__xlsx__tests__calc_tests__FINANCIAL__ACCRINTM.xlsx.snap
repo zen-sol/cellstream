@@ -14,7 +14,7 @@ sheet 0 Sheet1 Visible
 width 0 0 181
 width 0 1 464
 width 0 2 384
-style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("Case") None s0
 cell 0 0 1 String("Formula") None s0
 cell 0 0 2 String("Notes") None s0
@@ -53,7 +53,7 @@ cell 0 11 1 Number(0.273972602739726) Some("=ACCRINTM(DATE(2023,2,28), DATE(2023
 cell 0 11 2 String("1 actual day Feb 28→Mar 1, /365") None s0
 cell 0 12 0 String("Basis 0 vs 4 - EU 30/360") None s0
 cell 0 12 1 Number(20.833333333333336) Some("=ACCRINTM(DATE(2023,1,15), DATE(2023,3,31), 0.1, 1000, 4)") s0
-style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 12 2 String("Mar 31→30 under EU convention, 75 days") None s1
 cell 0 13 0 String("Basis 0 Feb 28 leap") None s0
 cell 0 13 1 Number(29.72222222222222) Some("=ACCRINTM(DATE(2024,2,28), DATE(2024,6,15), 0.1, 1000, 0)") s0

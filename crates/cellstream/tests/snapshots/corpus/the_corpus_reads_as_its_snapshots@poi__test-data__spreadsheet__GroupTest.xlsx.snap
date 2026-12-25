@@ -12,7 +12,7 @@ property created Some(Timestamp { seconds: 1385652016 })
 property modified Some(Timestamp { seconds: 1385652334 })
 sheet 0 Sheet1 Visible
 width 0 0 69
-style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("inner") None s0
 cell 0 1 0 String("inner") None s0
 cell 0 2 0 String("expanded") None s0

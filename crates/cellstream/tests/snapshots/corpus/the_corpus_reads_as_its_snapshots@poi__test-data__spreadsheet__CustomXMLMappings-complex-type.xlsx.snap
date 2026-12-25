@@ -13,7 +13,7 @@ property modified Some(Timestamp { seconds: 1517934065 })
 sheet 0 Foglio1 Visible
 width 0 4..=12 80
 width 0 13..=17 87
-style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 3 4 String("ID") None s0
 cell 0 3 5 String("Name") None s0
 cell 0 3 6 String("RootElement") None s0
@@ -29,7 +29,7 @@ cell 0 3 15 String("ConnectionID") None s0
 cell 0 3 16 String("FileBindingName") None s0
 cell 0 3 17 String("DataBindingLoadMode") None s0
 cell 0 4 4 Number(1.0) None s0
-style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@") }
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@"), indent: None }
 cell 0 4 5 Empty None s1
 cell 0 4 6 Empty None s1
 cell 0 4 7 Empty None s1
@@ -94,6 +94,6 @@ cell 1 5 5 Empty None s1
 cell 1 6 2 Number(2.0) None s0
 cell 1 7 2 Number(3.0) None s0
 cell 1 8 2 Number(4.0) None s0
-style 2 Style { font: Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 1 10 3 String("[This text should be cleared if the table expands]") None s2
 sheet 2 Foglio3 Visible

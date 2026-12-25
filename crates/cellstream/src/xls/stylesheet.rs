@@ -23,7 +23,7 @@ use crate::number_format::{built_in_date_kind, built_in_format, date_kind};
 use crate::serial::DateKind;
 use crate::style::{difference, rotation_field, with_neutrals};
 use crate::xlsx::ThemeColors;
-use crate::{Border, BorderStyle, Color, HAlign, Result, Style, Underline, VAlign};
+use crate::{Border, BorderStyle, Color, Diagonal, HAlign, Result, Style, Underline, VAlign};
 
 /// [MS-XLS] 2.5.127 `FillPattern`: the solid fill.
 const SOLID: u32 = 1;
@@ -73,20 +73,30 @@ pub(super) const ALC: u8 = 0x07;
 pub(super) const WRAP: u8 = 0x08;
 pub(super) const ALC_V: u8 = 4;
 pub(super) const SHRINK_TO_FIT: u8 = 0x10;
+/// `cIndent`, the low bits of byte 8 of a `CellXF`: a higher indent is in
+/// the `XFExt`.
+pub(super) const MAX_XF_INDENT: u8 = 0x0F;
 /// The first bit of the fields of a `CellXF` in its little-endian words:
-/// `dgLeft` to `icvRight` at byte 10, `icvTop`, `icvBottom` and `fls` at
-/// byte 14, `icvFore` and `icvBack` at byte 18.
+/// `dgLeft` to `grbitDiag` at byte 10, `icvTop` to `fls` at byte 14,
+/// `icvFore` and `icvBack` at byte 18.
 pub(super) const DG_LEFT: u32 = 0;
 pub(super) const DG_RIGHT: u32 = 4;
 pub(super) const DG_TOP: u32 = 8;
 pub(super) const DG_BOTTOM: u32 = 12;
 pub(super) const ICV_LEFT: u32 = 16;
 pub(super) const ICV_RIGHT: u32 = 23;
+pub(super) const GRBIT_DIAG: u32 = 30;
 pub(super) const ICV_TOP: u32 = 0;
 pub(super) const ICV_BOTTOM: u32 = 7;
+pub(super) const ICV_DIAG: u32 = 14;
+pub(super) const DG_DIAG: u32 = 21;
 pub(super) const FLS: u32 = 26;
 pub(super) const ICV_FORE: u32 = 0;
 pub(super) const ICV_BACK: u32 = 7;
+
+/// The bits of `grbitDiag`.
+pub(super) const DIAGONAL_DOWN: u32 = 0x1;
+pub(super) const DIAGONAL_UP: u32 = 0x2;
 
 /// What a Font record says.
 #[derive(Clone)]
@@ -127,7 +137,7 @@ pub(super) struct StyleRecords {
     palette: [Color; DEFAULT_PALETTE.len()],
     xfs: Vec<[u8; XF_SIZE]>,
     theme: ThemeRecord,
-    /// The exact colours of the `XFExt` records.
+    /// The exact colours and the indents of the `XFExt` records.
     extensions: XfExtensions,
     /// The bytes of the records in the Memory Budget.
     charge: Charge,
@@ -332,7 +342,7 @@ impl StyleRecords {
         theme: &ThemeColors,
     ) -> (Style, Option<DateKind>) {
         let font = self.font(xf).cloned().unwrap_or_default();
-        let exact = self.extensions.colors(index);
+        let exact = self.extensions.of(index);
         let colored = |ext, palette| ext_color(ext, theme, palette, |icv| self.xf_color(icv));
         let mut style = Style::default();
         style.font.name = font.name;
@@ -348,13 +358,14 @@ impl StyleRecords {
         // [MS-XLS] 2.4.353: fLocked, fHidden.
         style.locked = Some(xf[4] & LOCKED != 0);
         style.hidden = Some(xf[4] & HIDDEN != 0);
-        // [MS-XLS] 2.5.20 CellXF: alc, fWrap, alcV, trot, fShrinkToFit; an
-        // unknown alignment is absent (spec §9.1).
+        // [MS-XLS] 2.5.20 CellXF: alc, fWrap, alcV, trot, cIndent,
+        // fShrinkToFit; an unknown alignment is absent (spec §9.1).
         style.h_align = decode(&H_ALIGNS, 0, u32::from(xf[6] & ALC));
         style.wrap_text = Some(xf[6] & WRAP != 0);
         style.v_align = decode(&V_ALIGNS, 0, u32::from(xf[6] >> ALC_V & 0x07));
         (style.rotation, style.vertical_text) = rotation_field(u32::from(xf[7]));
         style.shrink_to_fit = Some(xf[8] & SHRINK_TO_FIT != 0);
+        style.indent = Some(exact.indent.unwrap_or(xf[8] & MAX_XF_INDENT));
         // `width` bits at bit `shift` of the little-endian word at `at`.
         let bits = |at: usize, shift: u32, width: u32| {
             let mut word = [0; 4];
@@ -376,6 +387,15 @@ impl StyleRecords {
             bits(14, ICV_BOTTOM, 7),
             exact.bottom,
         );
+        let directions = bits(10, GRBIT_DIAG, 2);
+        style.borders.diagonal =
+            border(bits(14, DG_DIAG, 4), bits(14, ICV_DIAG, 7), exact.diagonal).and_then(|line| {
+                Diagonal::of(
+                    directions & DIAGONAL_UP != 0,
+                    directions & DIAGONAL_DOWN != 0,
+                    line,
+                )
+            });
         // Spec §5.3: only a solid fill, in its foreground colour.
         style.fill = (bits(14, FLS, 6) == SOLID)
             .then(|| colored(exact.fill, self.xf_color(bits(18, ICV_FORE, 7))))

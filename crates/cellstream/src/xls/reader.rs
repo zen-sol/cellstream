@@ -632,7 +632,10 @@ mod tests {
     use crate::reader::fixture;
     use crate::xls::records::tests::stream;
     use crate::xls::stylesheet::{ICV_BACKGROUND, ICV_FOREGROUND};
-    use crate::{Border, BorderStyle, Borders, Color, HAlign, Underline, VAlign, Value};
+    use crate::{
+        Border, BorderStyle, Borders, Color, Diagonal, DiagonalDirection, HAlign, Underline,
+        VAlign, Value,
+    };
 
     // Spec §9.2, §10.2 (4.26c): the Shared Strings Table loads at the first
     // string asked, after a Sheet is chosen, across its Continue records
@@ -1061,6 +1064,84 @@ mod tests {
     const RED: Option<Color> = Some(Color::rgb(0xFF, 0, 0));
     const YELLOW: Option<Color> = Some(Color::rgb(0xFF, 0xFF, 0));
     const EXACT: Option<Color> = Some(Color::rgb(0x10, 0x20, 0x30));
+
+    // Spec §5.3, [MS-XLS] 2.5.20 CellXF: `cIndent`, `grbitDiag` (1 down,
+    // 2 up), `icvDiag` and `dgDiag`; a line without a direction, or a
+    // direction without a line, is none.
+    #[test]
+    fn xf_records_give_the_indent_and_the_diagonals() {
+        let diagonal = |directions, line| {
+            xf(|xf| {
+                set_bits(xf, 10, 30, directions);
+                set_bits(xf, 14, 14, 0x0A);
+                set_bits(xf, 14, 21, line);
+            })
+        };
+        let reader = with_xfs(&[
+            xf(|xf| xf[8] = 3),
+            xf(|xf| xf[8] = 15 | 1 << 4),
+            diagonal(1, 1),
+            diagonal(2, 1),
+            diagonal(3, 6),
+            diagonal(0, 1),
+            diagonal(3, 0),
+        ]);
+        let style = |index: u32| style_of(&reader, 16 + index);
+        assert_eq!([style(0).indent, style(1).indent], [Some(3), Some(15)]);
+        assert_eq!(style(2).indent, None);
+        assert_eq!(style(1).shrink_to_fit, Some(true));
+        let line = |direction, border| Some(Diagonal::new(direction, Border::new(border, RED)));
+        assert_eq!(
+            [2, 3, 4, 5, 6].map(|index| style(index).borders.diagonal),
+            [
+                line(DiagonalDirection::Down, BorderStyle::Thin),
+                line(DiagonalDirection::Up, BorderStyle::Thin),
+                line(DiagonalDirection::Both, BorderStyle::Double),
+                None,
+                None,
+            ]
+        );
+    }
+
+    // Spec §9.2; [MS-XLS] 2.5.108 ExtProp: 0x000F is the indent, up to 250,
+    // 0x000B the colour of the diagonal lines; a malformed indent leaves that
+    // of the XF.
+    #[test]
+    fn xfext_gives_the_indent_and_the_colour_of_the_diagonal() {
+        let mut globals = default_fonts();
+        globals.extend(default_xfs());
+        let record = xf(|xf| {
+            xf[8] = 15;
+            set_bits(xf, 10, 30, 3);
+            set_bits(xf, 14, 14, 0x0A);
+            set_bits(xf, 14, 21, 1);
+        });
+        globals.push((kind::XF, record.to_vec()));
+        let without_crc = {
+            let mut globals = globals.clone();
+            globals.push(xf_ext(16, &[(0x0F, vec![40, 0])]));
+            globals
+        };
+        globals.push(xf_crc(&globals));
+        let read = |globals: &[(u16, Vec<u8>)]| {
+            let reader = Reader::open(workbook(globals), ReadOptions::default()).unwrap();
+            let style = style_of(&reader, 16);
+            let color = style.borders.diagonal.and_then(|line| line.border.color);
+            (style.indent, color)
+        };
+        assert_eq!(read(&without_crc), (Some(15), RED));
+        for (indent, expected) in [
+            (vec![40, 0], 40),
+            (vec![250, 0], 250),
+            (vec![251, 0], 15),
+            (vec![0, 1], 15),
+            (vec![40], 15),
+        ] {
+            let mut globals = globals.clone();
+            globals.push(xf_ext(16, &[(0x0F, indent.clone()), (0x0B, rgb())]));
+            assert_eq!(read(&globals), (Some(expected), EXACT), "{indent:?}");
+        }
+    }
 
     // Spec §9.2 (user decision 10.6b): XFExt wins over the XF for the fill,
     // the borders and the font; an icv or theme colour is tinted, an
@@ -2590,11 +2671,18 @@ mod tests {
     // Spec §5.3, §9.2: `styles`, `theme-colors` and `underline` saved by Excel
     // desktop as xls and as xlsx give the same Style on every Cell, the
     // colours too: XFExt holds the exact ones, with the theme of the Theme
-    // record.
+    // record. In `indent` XFExt holds the indents above 15 (#827 11.3b).
     #[test]
     fn excel_styles_match_their_xlsx() {
-        for name in ["styles", "theme-colors", "underline"] {
+        for name in ["styles", "theme-colors", "underline", "indent"] {
             xls_matches_xlsx(name, None);
+        }
+        let indents: Vec<_> = fixture_styles("indent.xls")
+            .iter()
+            .filter_map(|style| style.indent)
+            .collect();
+        for indent in [1, 2, 15, 16, 250] {
+            assert!(indents.contains(&indent), "{indent}: {indents:?}");
         }
     }
 

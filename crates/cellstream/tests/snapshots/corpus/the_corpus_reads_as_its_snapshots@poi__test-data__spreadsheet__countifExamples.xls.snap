@@ -12,13 +12,13 @@ property created Some(Timestamp { seconds: 1215659926 })
 property modified Some(Timestamp { seconds: 1328962198 })
 sheet 0 POI Tests Visible
 width 0 4 459
-style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("Criteria") None s0
 cell 0 0 1 String("Range") None s0
 cell 0 0 2 String("Actual") None s0
 cell 0 0 3 String("Expected") None s0
 cell 0 0 4 String("Comments") None s0
-style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 1 0 String(">5") None s1
 cell 0 1 1 Number(4.0) None s1
 cell 0 1 2 Number(0.0) Some("=COUNTIF(B2,A2)") s1
@@ -214,4 +214,4 @@ cell 0 49 0 String("500") None s1
 cell 0 49 1 Number(500.0) None s1
 cell 0 49 2 Number(1.0) Some("=COUNTIF(B50,A50)") s1
 cell 0 49 3 Number(1.0) None s1
-… 98 more lines, 86 Cells, sha256 ffd90a55b6054b453927e1e9c47d6a5d2534ebec88bfcf76fc0e781c6b4a7e37
+… 98 more lines, 86 Cells, sha256 b4eb8a1f661a2c41a314bb61c89b06148501be62244cc1192bf4aba97ff146ef

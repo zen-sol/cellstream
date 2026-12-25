@@ -1,0 +1,36 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/libreoffice/indent-ods.ods
+---
+[indent]
+0!A4 Some(2) → Some(1)
+0!A5 Some(2) → Some(1)
+0!A6 Some(250) → -
+0!A8 Some(250) → -
+0!A9 Some(36) → Some(27)
+0!A14 Some(2) → Some(1)
+0!A15 Some(2) → Some(1)
+0!A16 Some(2) → Some(1)
+[v_align]
+0!A1 - → Some(Bottom)
+0!A2 - → Some(Bottom)
+0!A3 - → Some(Bottom)
+0!A4 - → Some(Bottom)
+0!A5 - → Some(Bottom)
+0!A6 - → Some(Bottom)
+0!A7 - → Some(Bottom)
+0!A8 - → Some(Bottom)
+0!A9 - → Some(Bottom)
+0!A10 - → Some(Bottom)
+0!A11 - → Some(Bottom)
+0!A12 - → Some(Bottom)
+0!A13 - → Some(Bottom)
+0!A14 - → Some(Bottom)
+0!A15 - → Some(Bottom)
+0!A16 - → Some(Bottom)
+0!A17 - → Some(Bottom)
+0!A18 - → Some(Bottom)
+0!A19 - → Some(Bottom)
+[width]
+0!A:IV 64 → 61
+0!IW:XFD - → 58

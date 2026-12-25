@@ -11,7 +11,7 @@ property last_modified_by Some("")
 property created Some(Timestamp { seconds: 1609946916 })
 property modified Some(Timestamp { seconds: 1685401577 })
 sheet 0 Sheet1 Visible
-style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 Date(Date { year: 2024, month: 1, day: 15 }) None s0
 cell 0 0 1 Number(0.5) None s0
 cell 0 0 2 DateTime(DateTime { date: Date { year: 2024, month: 1, day: 15 }, hour: 2, minute: 57, second: 46, microsecond: 666569 }) None s0
@@ -72,34 +72,34 @@ cell 0 18 2 DateTime(DateTime { date: Date { year: 2024, month: 1, day: 15 }, ho
 cell 0 19 0 Number(45306.0) None s0
 cell 0 19 1 Number(0.5) None s0
 cell 0 19 2 Number(45306.123456789) None s0
-style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy") }
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy"), indent: None }
 cell 0 20 0 Date(Date { year: 2024, month: 1, day: 15 }) None s1
 cell 0 20 1 Number(0.5) None s1
 cell 0 20 2 DateTime(DateTime { date: Date { year: 2024, month: 1, day: 15 }, hour: 2, minute: 57, second: 46, microsecond: 666569 }) None s1
-style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("h:mm") }
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("h:mm"), indent: None }
 cell 0 21 0 Duration(Duration { micros: 3914438400000000 }) None s2
 cell 0 21 1 Duration(Duration { micros: 43200000000 }) None s2
 cell 0 21 2 Duration(Duration { micros: 3914449066666570 }) None s2
-style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy h:mm") }
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy h:mm"), indent: None }
 cell 0 22 0 DateTime(DateTime { date: Date { year: 2024, month: 1, day: 15 }, hour: 0, minute: 0, second: 0, microsecond: 0 }) None s3
 cell 0 22 1 Number(0.5) None s3
 cell 0 22 2 DateTime(DateTime { date: Date { year: 2024, month: 1, day: 15 }, hour: 2, minute: 57, second: 46, microsecond: 666569 }) None s3
-style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("[h]:mm:ss") }
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("[h]:mm:ss"), indent: None }
 cell 0 23 0 Duration(Duration { micros: 3914438400000000 }) None s4
 cell 0 23 1 Duration(Duration { micros: 43200000000 }) None s4
 cell 0 23 2 Duration(Duration { micros: 3914449066666570 }) None s4
-style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("yyyy\"年\"m\"月\"d\"日\"") }
+style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("yyyy\"年\"m\"月\"d\"日\""), indent: None }
 cell 0 24 0 Date(Date { year: 2024, month: 1, day: 15 }) None s5
 cell 0 24 1 Number(0.5) None s5
 cell 0 24 2 DateTime(DateTime { date: Date { year: 2024, month: 1, day: 15 }, hour: 2, minute: 57, second: 46, microsecond: 666569 }) None s5
 cell 0 25 0 Duration(Duration { micros: 3914438400000000 }) None s4
 cell 0 25 1 Duration(Duration { micros: 43200000000 }) None s4
 cell 0 25 2 Duration(Duration { micros: 3914449066666570 }) None s4
-style 6 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("hh:mm:ss") }
+style 6 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("hh:mm:ss"), indent: None }
 cell 0 26 0 Duration(Duration { micros: 3914438400000000 }) None s6
 cell 0 26 1 Duration(Duration { micros: 43200000000 }) None s6
 cell 0 26 2 Duration(Duration { micros: 3914449066666570 }) None s6
-style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.000000") }
+style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.000000"), indent: None }
 cell 0 27 0 Number(45306.0) None s7
 cell 0 27 1 Number(0.5) None s7
 cell 0 27 2 Number(45306.123456789) None s7

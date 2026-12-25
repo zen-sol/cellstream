@@ -3265,6 +3265,37 @@ function Build-XfExt {
     Remove-Item $temp -Recurse -Force
 }
 
+# --- indent (#827 11.3b, #40) ----------------------------------------------
+# Indents and diagonal lines, one form per row, in files that Excel did not
+# write (scripts/indent_probes.py), opened and saved by Excel. indent-limits
+# has no xls: with an indent above 250 Excel saves one it cannot open.
+# indent-ods.ods is the hand-written one, its xlsx what Excel reads in it.
+function Build-Indent {
+    $temp = Join-Path $env:TEMP 'cellstream-indent'
+    if (Test-Path $temp) { Remove-Item $temp -Recurse -Force }
+    [void](New-Item -ItemType Directory -Path $temp)
+    & python -I (Join-Path $PSScriptRoot '..\..\..\..\..\scripts\indent_probes.py') $temp
+    if ($LASTEXITCODE -ne 0) { throw "scripts/indent_probes.py failed ($LASTEXITCODE)" }
+    $shown = [ordered]@{}
+    foreach ($source in @('indent.xlsx', @('xlsx', 'xls', 'ods')), @('indent-limits.xlsx', @('xlsx', 'ods')), @('indent-ods.ods', @('xlsx'))) {
+        $wb = $xl.Workbooks.Open((Join-Path $temp $source[0]))
+        $wb.RemovePersonalInformation = $true
+        $wb.CheckCompatibility = $false
+        $ws = $wb.Worksheets.Item(1)
+        $shown[$source[0]] = @(for ($r = 1; $ws.Cells.Item($r, 1).Text -ne ''; $r++) {
+            $c = $ws.Cells.Item($r, 1)
+            # xlDiagonalDown 5, xlDiagonalUp 6.
+            $down = $c.Borders.Item(5); $up = $c.Borders.Item(6)
+            "$($c.Text) -> alignment $($c.HorizontalAlignment), indent $($c.IndentLevel), down $($down.LineStyle)/$($down.Weight), up $($up.LineStyle)/$($up.Weight)"
+        })
+        Save-All $wb ([IO.Path]::GetFileNameWithoutExtension($source[0])) $source[1]
+        $wb.Close($false)
+    }
+    Copy-Item (Join-Path $temp 'indent-ods.ods') (Join-Path $Out 'indent-ods.ods') -Force
+    $log['indent'] = $shown
+    Remove-Item $temp -Recurse -Force
+}
+
 # --- argument-counts (#827 11.1a, #113) -------------------------------------
 # Whether Excel opens a File whose Formula calls a function with a number of
 # arguments, each `D1`: every line of argument-counts.txt is `NAME TEXT COUNT
@@ -3339,6 +3370,7 @@ $builders = [ordered]@{
     'xf-ext' = ${function:Build-XfExt}; 'underline' = ${function:Build-Underline}
     'written-arrays' = ${function:Build-WrittenArrays}; 'external-links' = ${function:Build-ExternalLinks}
     'compact-records' = ${function:Build-CompactRecords}
+    'indent' = ${function:Build-Indent}
 }
 # Not part of a full run: it needs the corpus (`cargo xtask corpus fetch`).
 if ($Only -contains 'corpus-probes') { $builders['corpus-probes'] = ${function:Build-CorpusProbes} }

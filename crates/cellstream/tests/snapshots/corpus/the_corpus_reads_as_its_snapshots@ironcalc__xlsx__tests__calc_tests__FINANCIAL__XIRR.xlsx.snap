@@ -12,7 +12,7 @@ property created Some(Timestamp { seconds: 1677752365 })
 property modified Some(Timestamp { seconds: 1678576698 })
 sheet 0 Sheet1 Visible
 width 0 7 127
-style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("value 1") None s0
 cell 0 0 1 String("value 2") None s0
 cell 0 0 2 String("value 3") None s0
@@ -28,14 +28,14 @@ cell 0 0 12 String("date 6") None s0
 cell 0 0 14 String("rate") None s0
 cell 0 0 16 String("XNPV") None s0
 cell 0 0 17 String("XIRR") None s0
-style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 1 0 Number(-20.0) None s1
 cell 0 1 1 Number(5.0) None s1
 cell 0 1 2 Number(5.0) None s1
 cell 0 1 3 Number(5.0) None s1
 cell 0 1 4 Number(5.0) None s1
 cell 0 1 5 Number(5.0) None s1
-style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("d-mmm-yy") }
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("d-mmm-yy"), indent: None }
 cell 0 1 7 Date(Date { year: 2023, month: 2, day: 1 }) None s2
 cell 0 1 8 Date(Date { year: 2023, month: 3, day: 1 }) None s2
 cell 0 1 9 Date(Date { year: 2023, month: 4, day: 1 }) None s2
@@ -43,7 +43,7 @@ cell 0 1 10 Date(Date { year: 2023, month: 6, day: 1 }) None s2
 cell 0 1 11 Date(Date { year: 2023, month: 7, day: 1 }) None s2
 cell 0 1 12 Date(Date { year: 2023, month: 8, day: 1 }) None s2
 cell 0 1 14 Number(0.1) None s1
-style 3 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }) }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None }
+style 3 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 1 16 Number(4.310013415970243) Some("=XNPV(O2,A2:F2,H2:M2)") s3
 cell 0 1 17 Number(1.1859161972999572) Some("=XIRR(A2:F2,H2:M2)") s3
 cell 0 1 18 Error(Num) Some("=XNPV(0.1, A2:E2,H2:M2)") s1
@@ -83,7 +83,7 @@ cell 0 4 2 Number(5.0) None s1
 cell 0 4 3 Number(7.0) None s1
 cell 0 4 4 Number(-10.0) None s1
 cell 0 4 5 Number(5.0) None s1
-style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy") }
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy"), indent: None }
 cell 0 4 7 Date(Date { year: 2024, month: 1, day: 1 }) None s4
 cell 0 4 8 Date(Date { year: 2024, month: 2, day: 1 }) None s4
 cell 0 4 9 Date(Date { year: 2024, month: 3, day: 2 }) None s4
@@ -173,7 +173,7 @@ cell 0 10 2 Number(8.0) None s1
 cell 0 10 3 Number(8.0) None s1
 cell 0 10 4 Number(8.0) None s1
 cell 0 10 5 Number(8.0) None s1
-style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00") }
+style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00"), indent: None }
 cell 0 10 7 Number(-100.0) None s5
 cell 0 10 8 Number(1.0) None s5
 cell 0 10 9 Number(2.0) None s5
@@ -218,4 +218,4 @@ cell 0 13 1 Number(23.0) None s1
 cell 0 13 2 Number(30.0) None s1
 cell 0 13 3 Number(10.0) None s1
 cell 0 13 4 Number(20.0) None s1
-… 116 more lines, 114 Cells, sha256 651c86cb86e83eff7c7551f6c6e90943745d23de74fea76fb057e4d0a80b3782
+… 116 more lines, 114 Cells, sha256 ea3ad611a4ab614b504d108955725af629e4e0511f7726e597c2b7b44c2b122a
