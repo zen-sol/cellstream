@@ -11,7 +11,8 @@ use super::ast::{
 };
 use super::scope::{self, Arguments, Parameters};
 use super::{
-    ANCHOR_ARRAY, LONG_TEXT, MAX_TEXT_CONSTANT_UNITS, SINGLE, future_function, ods_function_name,
+    ANCHOR_ARRAY, COM_MICROSOFT, FunctionPrefix, LONG_TEXT, MAX_TEXT_CONSTANT_UNITS, SINGLE,
+    future_function, is_listed_function, ods_function_name, strip_prefix_ignore_case,
 };
 use crate::number_text::number_text;
 
@@ -164,7 +165,17 @@ impl Dialect {
                 }
                 out.push_str(name);
             }
-            Self::Ods => out.push_str(ods_function_name(name).unwrap_or(name)),
+            Self::Ods => {
+                // A function newer than the lists (user decision, #827 11.7c).
+                let newer = strip_prefix_ignore_case(name, FunctionPrefix::Xlfn.text())
+                    .filter(|bare| !is_listed_function(bare));
+                if let Some(bare) = newer {
+                    out.push_str(COM_MICROSOFT);
+                    out.push_str(bare);
+                } else {
+                    out.push_str(ods_function_name(name).unwrap_or(name));
+                }
+            }
         }
     }
 }

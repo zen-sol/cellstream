@@ -2050,7 +2050,7 @@ fn a_parameter_must_stay_a_name() {
 // Spec §9.3, user decision 6.6 (fixture ods-reopened): the inverse of the
 // table, with the modern name where two Excel names share an OpenFormula
 // name; `COM.MICROSOFT.X` is `X` for a function of the lists of §9.1, and
-// `ANCHORARRAY` and `SINGLE` are `#` and `@`; the other names stay.
+// `ANCHORARRAY` and `SINGLE` are `#` and `@`; the names of others stay.
 #[test]
 fn from_ods_function_names() {
     assert_eq!(from_ods("=LEGACY.CHIDIST(1;1)"), "=CHISQ.DIST.RT(1,1)");
@@ -2082,12 +2082,37 @@ fn from_ods_function_names() {
         from_ods("=COM.MICROSOFT.LAMBDA(_xlpm.f;_xlpm.f(1))"),
         "=LAMBDA(f,f(1))"
     );
-    assert_eq!(from_ods("=COM.MICROSOFT.NOPE(1)"), "=COM.MICROSOFT.NOPE(1)");
     assert_eq!(
         from_ods("=ORG.LIBREOFFICE.WEEKNUM_OOO(1)"),
         "=ORG.LIBREOFFICE.WEEKNUM_OOO(1)"
     );
     assert_eq!(from_ods("=ACOT(1)+abs(1)"), "=ACOT(1)+ABS(1)");
+}
+
+// Spec §9.3 (user decision, #827 11.7c): a function of Excel outside the lists
+// of §9.1 has `_xlfn.` in the Canonical Formula Syntax and `COM.MICROSOFT.` in
+// ods, as Excel saves `XMATCH`, and comes back the same.
+#[test]
+fn ods_functions_newer_than_the_table() {
+    for (canonical, open_formula) in [
+        (
+            "=_xlfn.XMATCH(1,A1:A2)",
+            "=COM.MICROSOFT.XMATCH(1;[.A1:.A2])",
+        ),
+        ("=1+_xlfn.newFn()", "=1+COM.MICROSOFT.newFn()"),
+        ("=_xlfn._xlws.NEWFN(1)", "=COM.MICROSOFT._xlws.NEWFN(1)"),
+        ("=_xlfn.SINGLE(1,2)", "=COM.MICROSOFT.SINGLE(1;2)"),
+        // `COPY` is a command, no function of the lists.
+        ("=_xlfn.COPY(1)", "=COM.MICROSOFT.COPY(1)"),
+        // A function of the lists, which `COM.MICROSOFT.` would change.
+        ("=_xlfn.ABS(1)", "=_xlfn.ABS(1)"),
+    ] {
+        assert_eq!(ods(canonical), format!("of:{open_formula}"));
+        assert_eq!(from_ods(open_formula), canonical);
+    }
+    // Both prefixes in any case.
+    assert_eq!(ods("=_XLFN.XMATCH(1)"), "of:=COM.MICROSOFT.XMATCH(1)");
+    assert_eq!(from_ods("=com.microsoft.xmatch(1)"), "=_xlfn.xmatch(1)");
 }
 
 // Spec §9.3, user decision 6.6: `BETADIST` with the cumulative argument is

@@ -978,6 +978,25 @@ fn a_formula_that_calls_an_unknown_name_leaves_its_value() {
     }
 }
 
+// #827 11.7c, user decision: ods has `COM.MICROSOFT.` where the other File
+// Formats have `_xlfn.`, so such a function comes back from an ods too.
+#[test]
+fn a_function_newer_than_the_table_goes_to_ods_and_back() {
+    let dir = tempfile::tempdir().unwrap();
+    let formula = "=_xlfn.XMATCH(A5,A6:A9)";
+    let cell = CellInput::new(7.0).with_formula(formula);
+    let source = row_file(&dir, "from.xlsx", vec![cell]);
+    let ods = dir.path().join("to.ods");
+    let back = dir.path().join("back.xlsx");
+    assert_eq!(counts(&convert(&source, &ods).unwrap()), []);
+    let parts = package::parts(&std::fs::read(&ods).unwrap());
+    let content = parts.iter().find(|(name, _)| *name == "content.xml");
+    let written = "\"of:=COM.MICROSOFT.XMATCH([.A5];[.A6:.A9])\"";
+    assert!(content.unwrap().1.contains(written));
+    assert_eq!(counts(&convert(&ods, &back).unwrap()), []);
+    assert_eq!(row_of(&back)[0].2.as_deref(), Some(formula));
+}
+
 // #827 11.7c: a Formula that cites a Sheet the target does not have, such as
 // a chart sheet left out, leaves its Value instead of failing at the end; one
 // that cites a later Sheet, in any case, stays.
