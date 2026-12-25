@@ -90,6 +90,9 @@ pub(super) const ICV_TOP: u32 = 0;
 pub(super) const ICV_BOTTOM: u32 = 7;
 pub(super) const ICV_DIAG: u32 = 14;
 pub(super) const DG_DIAG: u32 = 21;
+/// `fHasXFExt`, in byte 17 of a `CellXF`: an `XFExt` extends the XF. Excel
+/// takes two XFs with the same data and without it for one.
+pub(super) const HAS_XF_EXT: u8 = 0x02;
 pub(super) const FLS: u32 = 26;
 pub(super) const ICV_FORE: u32 = 0;
 pub(super) const ICV_BACK: u32 = 7;

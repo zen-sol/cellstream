@@ -32,6 +32,7 @@ mod theme;
 mod xf_ext;
 
 use std::cell::Cell;
+use std::collections::HashSet;
 use std::io::{self, BufWriter, Read, Seek, SeekFrom, Write};
 use std::marker::PhantomData;
 use std::mem::take;
@@ -47,7 +48,7 @@ use self::sheet::{
     CellRecord, GRID, MAX_COLUMN, MAX_ROW, Sheet, SheetSummary, push_blank, push_number,
 };
 use self::sst::SharedStrings;
-use self::styles::{Styles, XfLookup};
+use self::styles::{CellXf, Styles, XfLookup};
 use self::stylesheet::DEFAULT_XF;
 use self::summary_information::CP_WINUNICODE;
 use crate::cfb::{Stream, write_container};
@@ -170,7 +171,7 @@ impl<W: Write> Writer<W> {
             rename: None,
             budget,
             registry,
-            styles: Styles::new(options.style_fidelity),
+            styles: Styles::new(),
             strings: SharedStrings::new(temp_file(&dir)?),
             links: Links::default(),
             cited: CitedSheets::default(),
@@ -205,9 +206,7 @@ impl<W: Write> Writer<W> {
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::InvalidValue`] for an attribute no File Format accepts or
-    /// a colour beyond the 56 of the palette with
-    /// [`StyleFidelity::Strict`](crate::StyleFidelity::Strict);
+    /// [`ErrorKind::InvalidValue`] for an attribute no File Format accepts;
     /// [`ErrorKind::LimitExceeded`] beyond the 4,034 cell formats, 510 fonts
     /// or 210 custom Number Formats of xls, or for a font or a Number Format
     /// that xls cannot store.
@@ -425,9 +424,7 @@ impl<W: Write> Writer<W> {
                 .map_err(|e| e.with_location(at))?;
         }
         // Two Styles can share an XF: count the distinct new XFs.
-        let mut new_xfs: Vec<[u8; 20]> = pending.iter().map(|p| p.data).collect();
-        new_xfs.sort_unstable();
-        new_xfs.dedup();
+        let new_xfs: HashSet<CellXf> = pending.iter().map(|p| p.data).collect();
         if !self.styles.xfs.has_room_for(new_xfs.len()) {
             return Err(Error::new(
                 ErrorKind::LimitExceeded,
@@ -754,7 +751,7 @@ struct PreparedCell<'a> {
 struct NewDateXf {
     style: StyleId,
     format: u16,
-    data: [u8; 20],
+    data: CellXf,
 }
 
 /// A row that passed the checks of `add_row`, ready for `commit_row`.

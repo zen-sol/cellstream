@@ -11,9 +11,9 @@ use std::collections::BTreeMap;
 use std::io::{Cursor, Read};
 
 use cellstream::{
-    ArrayKind, BorderStyle, Borders, CellInput, CellRange, Color, Date, DateTime,
-    DocumentProperties, Duration, ErrorKind, ErrorValue, Format, HAlign, ReadOptions, Reader,
-    Style, StyleFidelity, Timestamp, Value, WriteOptions, Writer,
+    ArrayKind, Border, BorderStyle, Borders, CellInput, CellRange, Color, Date, DateTime, Diagonal,
+    DiagonalDirection, DocumentProperties, Duration, ErrorKind, ErrorValue, Format, HAlign,
+    ReadOptions, Reader, Style, StyleFidelity, Timestamp, Value, WriteOptions, Writer,
 };
 
 #[path = "common/cells.rs"]
@@ -51,6 +51,8 @@ const RK: u16 = 0x027E;
 const MUL_RK: u16 = 0x00BD;
 const MUL_BLANK: u16 = 0x00BE;
 const XF: u16 = 0x00E0;
+const XF_CRC: u16 = 0x087C;
+const XF_EXT: u16 = 0x087D;
 const COL_INFO: u16 = 0x007D;
 const MERGE_CELLS: u16 = 0x00E5;
 const DIMENSIONS: u16 = 0x0200;
@@ -644,6 +646,95 @@ fn styles_reach_the_xf_records() {
     assert_eq!(u16_at(&xf, 18) & 0x7F, 8);
     let palette = book.globals.iter().find(|(_, k, _)| *k == 0x0092).unwrap();
     assert_eq!(&palette.2[2..6], &[0x12, 0x34, 0x56, 0]);
+}
+
+// Spec §5.3, §9.2 (#812): beyond the 56 colours of the palette, and above
+// the 15 levels of indent of an XF record, the exact value is in an `XFExt`
+// and the XF keeps the nearest one; also for a date, whose XF is derived.
+#[test]
+fn colours_and_indents_beyond_the_xf_read_back_exact() {
+    let mut exact = Style::default();
+    exact.font.color = Some(Color::rgb(1, 1, 200));
+    exact.fill = Some(Color::rgb(2, 2, 200));
+    let border = |blue| Some(Border::new(BorderStyle::Thin, Some(Color::rgb(3, 3, blue))));
+    exact.borders.top = border(201);
+    exact.borders.right = border(202);
+    exact.borders.bottom = border(203);
+    exact.borders.left = border(204);
+    exact.borders.diagonal = border(205).map(|b| Diagonal::new(DiagonalDirection::Both, b));
+    exact.h_align = Some(HAlign::Left);
+    exact.indent = Some(40);
+    // Nothing but the colour of the fill tells it from the first.
+    let mut other = exact.clone();
+    other.fill = Some(Color::rgb(2, 2, 199));
+
+    for fidelity in [StyleFidelity::Approximate, StyleFidelity::Strict] {
+        let options = WriteOptions::default().style_fidelity(fidelity);
+        let mut w = Writer::create(Vec::new(), Format::Xls, options).unwrap();
+        for i in 0..56 {
+            let mut style = Style::default();
+            style.fill = Some(Color::rgb(i * 4, 0, 0));
+            w.add_style(style).unwrap();
+        }
+        let ids = [&exact, &other].map(|style| w.add_style(style.clone()).unwrap());
+        w.start_sheet("S", &[]).unwrap();
+        let day = date(2024, 1, 1);
+        w.add_row(
+            0,
+            [
+                (0, CellInput::new(1.0).with_style(ids[0])),
+                (1, CellInput::new(1.0).with_style(ids[1])),
+                (2, CellInput::new(day).with_style(ids[0])),
+            ],
+            None,
+        )
+        .unwrap();
+        let file = w.finish().unwrap();
+
+        let book = Book::read(&file);
+        // Slot 0, black, is the nearest to every blue here.
+        let xf = book.xf(0, 0, 0);
+        assert_eq!(u16_at(&xf, 18) & 0x7F, 8);
+        assert_eq!(xf[8] & 0x0F, 15);
+        // [MS-XLS] 2.5.20 `fHasXFExt`: without it Excel takes the XFs with
+        // the same data for one, with the colours of the last.
+        assert_eq!((u32_at(&xf, 14) >> 25) & 1, 1);
+        assert_eq!(xf, book.xf(0, 0, 1));
+        // [MS-XLS] 2.1.7.20.3 XFS: at least 16 XFExt after the XFCRC, all
+        // right after the XF records.
+        let kinds: Vec<u16> = book.globals.iter().map(|&(_, kind, _)| kind).collect();
+        let crc = kinds.iter().position(|&kind| kind == XF_CRC).unwrap();
+        assert_eq!(kinds[crc - 1], XF);
+        let extensions = kinds[crc + 1..].iter().take_while(|&&k| k == XF_EXT);
+        assert_eq!(extensions.count(), 16 + 3);
+
+        let mut reader = Reader::open(Cursor::new(file), ReadOptions::default()).unwrap();
+        reader.select_sheet(0).unwrap();
+        let ids: Vec<_> = {
+            let row = reader.next_row().unwrap().unwrap();
+            row.cells().map(|(_, cell)| cell.style()).collect()
+        };
+        for (id, expected) in ids.into_iter().zip([&exact, &other, &exact]) {
+            let read = reader.style(id);
+            assert_eq!(read.font.color, expected.font.color);
+            assert_eq!(read.fill, expected.fill);
+            assert_eq!(read.borders, expected.borders);
+            assert_eq!(read.indent, expected.indent);
+        }
+    }
+}
+
+// [MS-XLS] 2.4.354: an `XFCRC` exists only with an `XFExt`.
+#[test]
+fn a_workbook_within_the_xf_has_no_extension() {
+    let mut w = writer();
+    let mut style = filled();
+    style.indent = Some(15);
+    w.add_style(style).unwrap();
+    w.start_sheet("S", &[]).unwrap();
+    let book = Book::read(&w.finish().unwrap());
+    let extension = |&(_, kind, _): &RawRecord| matches!(kind, XF_CRC | XF_EXT);
+    assert!(!book.globals.iter().any(extension));
 }
 
 // Spec §12: a dump of the BIFF records ([MS-XLS] 2.1.7.20 Workbook

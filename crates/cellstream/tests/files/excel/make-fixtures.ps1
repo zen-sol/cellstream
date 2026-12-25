@@ -3386,6 +3386,26 @@ function Build-ArgumentCountsOds {
     Test-ArgumentCounts 'argument-counts-ods' $xlOpenDocumentSpreadsheet 'content.xml' 'table:formula="of:=ABS([.D1])"' 'table:formula="of:=CALL"' '[.D1]' ';'
 }
 
+# --- palette-checklist (#812, 11.3e) ---------------------------------------
+# Not built by Excel: cellstream writes `04-palette-57.xls` of the phase 1
+# checklist (the `xls_checklist` example), with the XFExt records of the
+# colours beyond the palette, and Excel saves it again.
+function Build-PaletteChecklist {
+    if ($xl.UserName -ne 'cellstream') { throw "Excel user name is '$($xl.UserName)', not cellstream: see Build-OdsChecklist" }
+    $dir = Join-Path $Out 'checklist-xls'
+    $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\..\..')).Path
+    Push-Location $repo
+    try {
+        & cargo run --quiet --release --example xls_checklist -- $dir
+        if ($LASTEXITCODE -ne 0) { throw "cargo run --example xls_checklist failed ($LASTEXITCODE)" }
+    } finally { Pop-Location }
+    $wb = $xl.Workbooks.Open((Join-Path $dir '04-palette-57.xls'))
+    $wb.RemovePersonalInformation = $true
+    Save-As $wb 'excel-04-palette-57.xls' $xlExcel8
+    $wb.Close($false)
+    Remove-Item $dir -Recurse -Force
+}
+
 # --- main ------------------------------------------------------------------
 $builders = [ordered]@{
     'values' = ${function:Build-Values}; 'dates-1904' = ${function:Build-Dates1904}; 'formulas' = ${function:Build-Formulas}; 'formula-probes' = ${function:Build-FormulaProbes}
@@ -3415,6 +3435,7 @@ if ($Only -contains 'corpus-probes') { $builders['corpus-probes'] = ${function:B
 # Not part of a full run: it needs cargo, and it saves files that cellstream
 # wrote (README of the fixtures, phase 6 checklist).
 if ($Only -contains 'ods-checklist') { $builders['ods-checklist'] = ${function:Build-OdsChecklist} }
+if ($Only -contains 'palette-checklist') { $builders['palette-checklist'] = ${function:Build-PaletteChecklist} }
 if ($Only -contains 'xlpm-probes') { $builders['xlpm-probes'] = ${function:Build-XlpmProbes} }
 if ($Only -contains 'spill-probes') { $builders['spill-probes'] = ${function:Build-SpillProbes} }
 if ($Only -contains 'optional-parameters') { $builders['optional-parameters'] = ${function:Build-OptionalParameters} }

@@ -1,11 +1,11 @@
-//! The `XFCRC` and `XFExt` records of an xls when reading ([MS-XLS] 2.4.354,
-//! 2.4.355, 2.5.108, 2.5.155; spec §9.2): the exact colours and the indents
-//! above 15 that Excel 2007 and later write besides the XF records.
+//! The `XFCRC` and `XFExt` records of an xls ([MS-XLS] 2.4.354, 2.4.355,
+//! 2.5.108, 2.5.155; spec §5.3, §9.2): the exact colours and the indents
+//! above 15 that Excel 2007 and later read and write besides the XF records.
 
 use std::collections::BTreeMap;
 use std::io::Read;
 
-use super::record::kind;
+use super::record::{Record, kind};
 use super::records::Records;
 use super::stylesheet::{ENTRY_ESTIMATE, XF_SIZE};
 use crate::le::{u16_at, u32_at};
@@ -26,6 +26,18 @@ const RG_EXT_AT: usize = 20;
 const EXT_PROP_HEADER: usize = 4;
 /// [MS-XLS] 2.5.155: a `FullColorExt` with its `unused` bytes.
 const FULL_COLOR_SIZE: usize = 16;
+
+/// The `extType` of each property ([MS-XLS] 2.5.108).
+const FILL: u16 = 0x04;
+const TOP: u16 = 0x07;
+const BOTTOM: u16 = 0x08;
+const LEFT: u16 = 0x09;
+const RIGHT: u16 = 0x0A;
+const DIAGONAL: u16 = 0x0B;
+const FONT: u16 = 0x0D;
+const INDENT: u16 = 0x0F;
+/// `xclrType` of an RGB colour ([MS-XLS] 2.5.155).
+const XCLR_RGB: u16 = 2;
 
 /// Where the colour of a property comes from ([MS-XLS] 2.5.155 `xclrType`).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -129,14 +141,14 @@ impl XfExtensions {
         let xf = self.xfs.entry(ixfe).or_default();
         for (ext_type, data) in properties {
             let slot = match ext_type {
-                0x04 => &mut xf.fill,
-                0x07 => &mut xf.top,
-                0x08 => &mut xf.bottom,
-                0x09 => &mut xf.left,
-                0x0A => &mut xf.right,
-                0x0B => &mut xf.diagonal,
-                0x0D => &mut xf.font,
-                0x0F => {
+                FILL => &mut xf.fill,
+                TOP => &mut xf.top,
+                BOTTOM => &mut xf.bottom,
+                LEFT => &mut xf.left,
+                RIGHT => &mut xf.right,
+                DIAGONAL => &mut xf.diagonal,
+                FONT => &mut xf.font,
+                INDENT => {
                     xf.indent = indent(data).or(xf.indent);
                     continue;
                 }
@@ -161,6 +173,71 @@ impl XfExtensions {
         self.xfs.clear();
         self.charge.clear(budget);
     }
+}
+
+/// What an XF being written cannot hold exactly: the colours outside the
+/// palette and an indent above 15.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub(super) struct Exact {
+    pub(super) fill: Option<Color>,
+    pub(super) top: Option<Color>,
+    pub(super) bottom: Option<Color>,
+    pub(super) left: Option<Color>,
+    pub(super) right: Option<Color>,
+    pub(super) diagonal: Option<Color>,
+    pub(super) font: Option<Color>,
+    pub(super) indent: Option<u8>,
+}
+
+/// The `XFCRC` of the XF records `xfs`.
+pub(super) fn xf_crc_record<'a>(xfs: impl Iterator<Item = &'a Record>) -> Record {
+    let (count, crc) = xfs.fold((0, 0), |(count, value), xf| {
+        (count + 1, crc(value, &xf.data))
+    });
+    future_record(kind::XF_CRC).u16(count).u32(crc)
+}
+
+/// The `XFExt` of the XF record `ixfe`; without properties if the XF is
+/// already exact.
+pub(super) fn xf_ext_record(ixfe: u16, exact: &Exact) -> Record {
+    let mut count = 0;
+    let mut properties = Record::new(kind::XF_EXT);
+    let colors = [
+        (FILL, exact.fill),
+        (TOP, exact.top),
+        (BOTTOM, exact.bottom),
+        (LEFT, exact.left),
+        (RIGHT, exact.right),
+        (DIAGONAL, exact.diagonal),
+        (FONT, exact.font),
+    ];
+    for (ext_type, color) in colors {
+        if let Some(color) = color {
+            count += 1;
+            properties = properties
+                .u16(ext_type)
+                .u16(20) // cb: the ExtProp header and the FullColorExt
+                .u16(XCLR_RGB)
+                .u16(0) // nTintShade
+                .bytes(&[color.r(), color.g(), color.b(), 0xFF])
+                .bytes(&[0; 8]);
+        }
+    }
+    if let Some(indent) = exact.indent {
+        count += 1;
+        properties = properties.u16(INDENT).u16(6).u16(u16::from(indent));
+    }
+    future_record(kind::XF_EXT)
+        .u16(ixfe)
+        .u16(0)
+        .u16(count)
+        .bytes(&properties.data)
+}
+
+/// A record of `kind` with its `FrtHeader` ([MS-XLS] 2.5.135) and the
+/// reserved bytes after it.
+fn future_record(kind: u16) -> Record {
+    Record::new(kind).u16(kind).bytes(&[0; 12])
 }
 
 /// The `extType` and data of each `ExtProp` of an `XFExt`; none unless
@@ -198,7 +275,7 @@ fn full_color(data: &[u8]) -> Option<ExtColor> {
         0 | 4 => Source::Automatic,
         1 => Source::Indexed(value),
         // LongRGBA: the alpha does not count.
-        2 => {
+        XCLR_RGB => {
             let [r, g, b, _] = value.to_le_bytes();
             Source::Rgb(Color::rgb(r, g, b))
         }

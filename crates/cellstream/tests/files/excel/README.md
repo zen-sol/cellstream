@@ -611,7 +611,7 @@ Per **ogni** file valgono le voci generali qui sopra che lo riguardano, in parti
 | `01-properties.xls` | File > Informazioni: titolo `Titolo è € 日本語`, oggetto con emoji, autore `Autore Àccentato`, parole chiave `uno, due, tre`, commenti su due righe, ultimo autore, creato 01/03/2024 e modificato 21/01/2025 (ora locale). Anche in Esplora file > Proprietà > Dettagli: è la verifica della **CodePage 65001** (§16). |
 | `02-values.xls` | Ogni riga dice cosa c'è in B. Stringhe (a capo, spazi ai bordi, 32.767 caratteri; la stringa vuota in B5 si scrive come Cell vuota, §9.2), numeri, `VERO`/`FALSO`, gli 8 Error Value (`#GETTING_DATA` compreso), date con il formato di data breve, DateTime, durate `[h]:mm:ss` (36:30:00; quella negativa si vede `####`, Q7). B31 vuota ma con bordo. |
 | `03-styles.xls` | Ogni etichetta in A descrive lo Style della cella in B: font, colori, i 13 bordi, allineamenti, a capo, riduci, rotazioni, testo verticale, protezione (Formato celle > Protezione). In fondo i Number Format su `-1234,5` e su una data. |
-| `04-palette-57.xls` | Le prime 56 righe: il colore di B è **esatto** (Formato celle > Riempimento > Altri colori > Personalizzati mostra l'RGB di A). La 57ª prende il colore più vicino della palette. |
+| `04-palette-57.xls` | Le prime 56 righe: il colore di B è **esatto** (Formato celle > Riempimento > Altri colori > Personalizzati mostra l'RGB di A). La 57ª ha il colore esatto grazie all'`XFExt`, e la riga 59 il font `C90101`, i bordi `01C901`–`01CD01` e 20 livelli di rientro; nelle versioni prima di Excel 2007 il colore più vicino della palette e 15 livelli. |
 | `05-widths.xls` | Larghezze di A–J uguali, **in pixel**, a quelle di `column-widths-arial10.xls`: 0 (nascosta), 6, 12, 19, 64, 75, 114, 355, 705, 1790 px. La colonna da 15,5 caratteri mostra 15,57. |
 | `06-merged.xls` | Foglio *Merged*: `A1:D1`, `A3:A6`, `C3:E5`, `A10:Z2000` unite. Foglio *Many merges*: 1.100 coppie `A:B` unite (due record `MergeCells`). |
 | `07-sst-continue.xls` | 5.000 righe con stringhe lunghe (record `Continue`): A5000 = `row 05000 …`. **Ctrl+Trova** di `row 04321` deve trovarla: è la verifica di `cbOffset` di `ExtSST` (§16). |
@@ -763,6 +763,12 @@ Generati il 2026-12-24 con `-Only xf-ext`.
 
 - Excel conferma le regole di §9.2: un `XFCRC` sbagliato, assente o dopo l'`XFExt` lascia il colore della palette, di due ne basta uno che torna, un secondo `XFExt` cambia solo le proprietà che ha, l'automatico è assente, di una sfumatura l'xlsx risalvato ha il `gradientFill`, che cellstream non legge, e l'xls la tinta unita dell'XF.
 - **Font di Normal**: il colore del font di `XFExt` vale solo se l'XF usa un record `Font` diverso dal primo; con `ifnt` 0 (B2 di `cells`) Excel lo ignora, e cellstream con lui (§9.2, 10.9 R17).
+
+**In scrittura** ([Fase 11, 11.3e](https://github.com/zen-sol/cellstream/issues/827), 2026-12-25, `excel-04-palette-57.xls` risalvata con `-Only palette-checklist`):
+
+- Excel mostra i colori esatti dei nostri `XFExt`, font, riempimento, bordi e diagonali, e i livelli di rientro oltre 15; anche con 4.000 riempimenti diversi. Accetta un `XFExt` senza proprietà.
+- **`fHasXFExt`** ([MS-XLS] 2.5.20): senza quel bit Excel prende per uno solo gli XF con gli stessi dati, e dà a tutti i colori dell'ultimo `XFExt`, anche a un XF della palette che non ne ha. Col bit restano distinti, come nei file che salva lui, che ha 300 XF con pochi dati diversi.
+- LibreOffice non legge `XFExt`: mostra il colore più vicino della palette e 15 livelli.
 
 ### Fase 4: `rich-errors` e `theme-colors` (Excel 16.0.20625)
 

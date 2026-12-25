@@ -290,7 +290,6 @@ pub(crate) fn normalize_for(format: Format, workbook: &Workbook) -> Workbook {
     if format == Format::Csv {
         return csv::normalized(workbook);
     }
-    let palette = (format == Format::Xls).then(|| xls::Palette::of(workbook));
     let sheets = workbook
         .sheets
         .iter()
@@ -314,7 +313,7 @@ pub(crate) fn normalize_for(format: Format, workbook: &Workbook) -> Workbook {
                 .iter()
                 .map(|(&at, cell)| {
                     let row_style = sheet.row_styles.get(&at.0);
-                    let mut cell = normalized(format, palette.as_ref(), at, cell, row_style);
+                    let mut cell = normalized(format, at, cell, row_style);
                     // §9.2: there an Empty result is the empty string.
                     if cell.value == Owned::Empty && in_arrays.contains(&at) {
                         cell.value = Owned::String(String::new());
@@ -412,7 +411,6 @@ fn characters(pixels: u16) -> f64 {
 
 fn normalized(
     format: Format,
-    palette: Option<&xls::Palette>,
     (row, column): (u32, u16),
     cell: &Cell,
     row_style: Option<&Style>,
@@ -423,14 +421,9 @@ fn normalized(
         .clone()
         .or_else(|| row_style.cloned())
         .unwrap_or_default();
-    if let Some(palette) = palette {
-        palette.apply(&mut style);
-    }
     // §9.2: xls writes the size of the font in twips.
     if format == Format::Xls {
         style.font.size = style.font.size.map(|size| (size * 20.0).round() / 20.0);
-        // §5.3: an XF record holds an indent up to 15.
-        style.indent = style.indent.map(|indent| indent.min(15));
     }
     if format == Format::Ods {
         ods::approximated(&mut style);
