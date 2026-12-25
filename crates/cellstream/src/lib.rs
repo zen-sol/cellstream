@@ -51,7 +51,9 @@ mod zip_source;
 pub use date::{Date, DateTime, Duration};
 pub use error::{Error, ErrorKind, FormulaError, FormulaErrorReason, Location, Result};
 pub use memory::{DEFAULT_MEMORY_BUDGET, MIN_MEMORY_BUDGET};
-pub use options::{CsvOptions, LineEnding, ReadOptions, SheetOptions, StyleFidelity, WriteOptions};
+pub use options::{
+    CsvOptions, DateOrder, LineEnding, ReadOptions, SheetOptions, StyleFidelity, WriteOptions,
+};
 pub use properties::{DocumentProperties, PropertyValue, Timestamp};
 pub use range::CellRange;
 pub use reader::{

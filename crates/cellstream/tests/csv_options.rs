@@ -4,8 +4,8 @@
 use std::io::Cursor;
 
 use cellstream::{
-    CsvOptions, ErrorKind, Format, LineEnding, ReadOptions, Reader, WriteOptions, Writer,
-    create_path,
+    CsvOptions, DateOrder, ErrorKind, Format, LineEnding, ReadOptions, Reader, WriteOptions,
+    Writer, create_path,
 };
 
 /// The kind of error that `open_csv` gives with `csv`, if any.
@@ -86,6 +86,47 @@ fn a_decimal_separator_other_than_dot_or_comma_is_usage() {
         open_csv_error(CsvOptions::default().decimal_separator(',')),
         VALID
     );
+}
+
+/// The day first, then `separator`.
+fn dates(separator: char) -> CsvOptions {
+    CsvOptions::default().date_order(DateOrder::DayMonthYear, separator)
+}
+
+/// `,` for the decimals and `separator` for the thousands.
+fn thousands(separator: char) -> CsvOptions {
+    CsvOptions::default()
+        .decimal_separator(',')
+        .thousands_separator(separator)
+}
+
+// Spec §9.4 (#323): the separators of the local forms, checked also with
+// Type Inference off; the one of the thousands is not the decimal one.
+#[test]
+fn the_separators_of_the_local_forms_are_checked() {
+    for separator in ['/', '-', '.'] {
+        assert_eq!(open_csv_error(dates(separator)), VALID, "{separator:?}");
+    }
+    for separator in [' ', ',', ':', '1', '\u{2215}'] {
+        assert_eq!(open_csv_error(dates(separator)), USAGE, "{separator:?}");
+    }
+    for separator in ['.', '\'', ' ', '\u{a0}', '\u{202f}'] {
+        assert_eq!(open_csv_error(thousands(separator)), VALID, "{separator:?}");
+    }
+    for separator in [',', '_', '\t', '\u{2009}', '’'] {
+        assert_eq!(open_csv_error(thousands(separator)), USAGE, "{separator:?}");
+    }
+    let dot = CsvOptions::default().thousands_separator('.');
+    assert_eq!(open_csv_error(dot), USAGE);
+    let comma = CsvOptions::default().thousands_separator(',');
+    assert_eq!(open_csv_error(comma), VALID);
+}
+
+// Spec §9.4 (#323): the local forms are for reading only.
+#[test]
+fn writing_ignores_the_local_forms() {
+    assert_eq!(create_csv_error(dates(':')), VALID);
+    assert_eq!(create_csv_error(thousands(',')), VALID);
 }
 
 // Spec §9.4: WHATWG labels, in any case and with spaces at the ends, and

@@ -20,7 +20,8 @@ mod files;
 use cells::a1;
 use cellstream::csv::Reader;
 use cellstream::{
-    Cell, CsvOptions, Date, DateTime, Duration, ErrorKind, ErrorValue, ReadOptions, Row, Value,
+    Cell, CsvOptions, Date, DateOrder, DateTime, Duration, ErrorKind, ErrorValue, ReadOptions, Row,
+    Value,
 };
 use files::fixture;
 use serde_json::Value as Json;
@@ -145,7 +146,10 @@ fn read(probe: &str, open: &str) -> (BTreeMap<String, Seen>, Option<ErrorKind>) 
     if open == "it" {
         // Excel in Italian splits on the list separator `;` without a line
         // `sep=`, while a null delimiter splits on `,`.
-        csv = csv.decimal_separator(',');
+        csv = csv
+            .decimal_separator(',')
+            .date_order(DateOrder::DayMonthYear, '/')
+            .thousands_separator('.');
         if !probe.starts_with("sep-") {
             csv = csv.delimiter(';');
         }
@@ -204,8 +208,6 @@ fn differences() -> Vec<(&'static str, &'static str, Option<Value<'static>>)> {
         ("types", "A25", Some(Value::String(" 1"))),
         ("types", "A26", Some(Value::String("1 "))),
         ("types", "A28", Some(Value::String("01"))),
-        ("types-it", "A6", Some(Value::String("1.000"))),
-        ("types-it", "A7", Some(Value::String("1.000,5"))),
         ("types-it", "A9", Some(Value::String("01"))),
         // `-0` keeps its sign, that Excel drops.
         ("types", "A4", Some(Value::Number(-0.0))),
@@ -240,15 +242,12 @@ fn differences() -> Vec<(&'static str, &'static str, Option<Value<'static>>)> {
             Some(Value::Duration(Duration::from_micros(-131_400_000_000))),
         ),
         ("types-it", "A24", Some(hours(-1))),
-        // Not a Date, a DateTime or a Duration: other orders of the date,
-        // no seconds, the hour 24, a minute 60.
+        // Not a Date, a DateTime or a Duration: no seconds without a date
+        // order, the hour 24, a minute 60.
         ("types", "A53", Some(Value::String("2024-03-01 13:45"))),
         ("types", "A56", Some(Value::String("2024-03-01 24:00:00"))),
         ("types", "A58", Some(Value::String("12:30"))),
         ("types", "A65", Some(Value::String("1:60:00"))),
-        ("types-it", "A17", Some(Value::String("01/03/2024"))),
-        ("types-it", "A18", Some(Value::String("1/3/2024"))),
-        ("types-it", "A20", Some(Value::String("01/03/2024 13:45"))),
         ("types-it", "A21", Some(Value::String("13:45"))),
         // A field is never a Formula.
         ("types", "A67", Some(Value::String("=1+1"))),

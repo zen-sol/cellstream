@@ -145,6 +145,14 @@ enum VAlign
     case Distributed;
 }
 
+/** The order of day, month and year in the dates of a csv, for `CsvOptions`. */
+enum DateOrder
+{
+    case DayMonthYear;
+    case MonthDayYear;
+    case YearMonthDay;
+}
+
 /**
  * Every exception cellstream throws implements this (spec §8.5): a panic is a
  * `\Error` outside it, an invalid option a `\ValueError`. A getter is `null`
@@ -725,6 +733,13 @@ final class DocumentProperties
  *
  * Unlike `fgetcsv()`, the escape is not kept in the value: inside an enclosed
  * field it gives the character after it (`"a\"b"` is `a"b`).
+ *
+ * With `inferTypes`, reading also recognises the local forms declared here,
+ * never guessed: `dateOrder` with `dateSeparator` (`/`, `-` or `.`), always
+ * together, for the dates such as `1/3/2024`, also with `13:45` or `13:45:00`
+ * after a space, and `thousandsSeparator` (`.`, `,`, `'`, a space, U+00A0 or
+ * U+202F, not the `decimalSeparator`) for the numbers such as `1.000,5`.
+ * Writing ignores the three.
  */
 final class CsvOptions
 {
@@ -739,6 +754,9 @@ final class CsvOptions
         public readonly bool $inferTypes = false,
         public readonly string $decimalSeparator = ".",
         public readonly bool $escapeFormulas = false,
+        public readonly ?DateOrder $dateOrder = null,
+        public readonly ?string $dateSeparator = null,
+        public readonly ?string $thousandsSeparator = null,
     ) {}
 }
 

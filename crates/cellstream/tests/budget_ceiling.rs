@@ -120,12 +120,13 @@ fn the_writer_holds_what_the_budget_accounts() {
     }
     // Spec §9.4 (#523 8.17 R77): a field is in the budget of the Reader, and
     // Type Inference copies none outside it: an Error Value is looked up as
-    // it is, a Number with `,` copied within the budget.
+    // it is, a Number with `,` or with thousands copied within the budget.
     // The field takes 4 MiB: a copy of it would go past budget + FIXED.
     let budget = 6 * MIB;
     for (field, decimal_separator) in [
         (format!("#{}", "A".repeat(4_000_000)), '.'),
         (format!("1,{}", "0".repeat(4_000_000)), ','),
+        (format!("1{}", "'000".repeat(1_000_000)), '.'),
     ] {
         let mut error = None;
         let peak = peak(|| error = inferred_csv(&field, decimal_separator, budget));
@@ -180,13 +181,14 @@ fn read_formula(file: &File, budget: usize) -> Option<String> {
     row.get(0)?.formula().map(std::borrow::Cow::into_owned)
 }
 
-/// Reads a csv of one `field` with Type Inference and `decimal_separator`
-/// with a budget of `budget`; gives the kind of the error that stopped it,
+/// Reads a csv of one `field` with Type Inference, `decimal_separator` and
+/// `'` for the thousands, with a budget of `budget`; gives the kind of the error that stopped it,
 /// if any.
 fn inferred_csv(field: &str, decimal_separator: char, budget: usize) -> Option<ErrorKind> {
     let csv = cellstream::CsvOptions::default()
         .infer_types(true)
         .decimal_separator(decimal_separator)
+        .thousands_separator('\'')
         .delimiter(';');
     let options = cellstream::ReadOptions::default()
         .memory_budget(budget)

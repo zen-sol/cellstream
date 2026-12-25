@@ -10,6 +10,7 @@ use CellStream\Borders;
 use CellStream\BorderStyle;
 use CellStream\Cell;
 use CellStream\CsvOptions;
+use CellStream\DateOrder;
 use CellStream\Diagonal;
 use CellStream\DiagonalDirection;
 use CellStream\DocumentProperties;
@@ -62,7 +63,7 @@ final class ReadonlyTest extends TestCase
             Cell::class => new Cell(1, '=A1', $style, ArrayKind::Classic, 'A1:A2'),
             ErrorValue::class => new ErrorValue('#N/A'),
             DocumentProperties::class => new DocumentProperties('t', 's', 'a', 'k', 'd', 'l', $date, $date, 'c', 'm', 'o', 's', ['n' => 1]),
-            CsvOptions::class => new CsvOptions(';', '"', '\\', 'UTF-8', "\r\n", true, true, true, ',', true),
+            CsvOptions::class => new CsvOptions(';', '"', '\\', 'UTF-8', "\r\n", true, true, true, ',', true, DateOrder::DayMonthYear, '/', '.'),
             Style::class => $style,
             Font::class => $font,
             Borders::class => $borders,

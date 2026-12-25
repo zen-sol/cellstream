@@ -324,7 +324,7 @@ impl<'a> From<&'a Vec<(u16, f64)>> for SheetOptions<'a> {
 /// Nothing is detected automatically except the BOM and the `sep=` line.
 /// Opening or creating a csv with invalid options gives
 /// [`ErrorKind::Usage`]; the options for writing only are ignored when
-/// reading, [`infer_types`](Self::infer_types) is ignored when writing.
+/// reading, those for reading only when writing.
 ///
 /// # Examples
 ///
@@ -357,6 +357,9 @@ pub struct CsvOptions {
     pub(crate) infer_types: bool,
     pub(crate) decimal_separator: char,
     pub(crate) escape_formulas: bool,
+    /// The order of a local date and its separator.
+    pub(crate) date_order: Option<(DateOrder, char)>,
+    pub(crate) thousands_separator: Option<char>,
 }
 
 impl Default for CsvOptions {
@@ -372,6 +375,8 @@ impl Default for CsvOptions {
             infer_types: false,
             decimal_separator: '.',
             escape_formulas: false,
+            date_order: None,
+            thousands_separator: None,
         }
     }
 }
@@ -458,6 +463,47 @@ impl CsvOptions {
         self
     }
 
+    /// Type Inference also recognises the dates of a country, with the parts
+    /// in `order` around `separator`, one of `/`, `-` and `.`: day and month
+    /// of one or two digits, the year of four (`1/3/2024`), then optionally a
+    /// space and `h:mm` or `h:mm:ss`. Off by default; reading only.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use cellstream::{CsvOptions, Date, DateOrder, ReadOptions, Value, csv};
+    ///
+    /// let options = CsvOptions::default()
+    ///     .delimiter(';')
+    ///     .infer_types(true)
+    ///     .decimal_separator(',')
+    ///     .thousands_separator('.')
+    ///     .date_order(DateOrder::DayMonthYear, '/');
+    /// let options = ReadOptions::default().csv(options);
+    /// let mut reader = csv::Reader::open(&b"01/03/2024;1.234,5"[..], options)?;
+    /// reader.select_sheet(0)?;
+    /// let row = reader.next_row()?.unwrap();
+    /// let date = Date::new(2024, 3, 1).unwrap();
+    /// assert_eq!(row.get(0).unwrap().value(), Value::Date(date));
+    /// assert_eq!(row.get(1).unwrap().value(), Value::Number(1234.5));
+    /// # Ok::<(), cellstream::Error>(())
+    /// ```
+    #[must_use]
+    pub fn date_order(mut self, order: DateOrder, separator: char) -> Self {
+        self.date_order = Some((order, separator));
+        self
+    }
+
+    /// Type Inference also recognises Numbers with this separator between
+    /// groups of exactly three digits (`1.000.000`): `.`, `,`, `'`, a space,
+    /// U+00A0 or U+202F, and never the decimal separator. Off by default;
+    /// reading only.
+    #[must_use]
+    pub fn thousands_separator(mut self, separator: char) -> Self {
+        self.thousands_separator = Some(separator);
+        self
+    }
+
     /// The delimiter, `,` when it is null: the one written, and the one
     /// read without a `sep=` line (spec §9.4).
     pub(crate) fn delimiter_or_comma(&self) -> char {
@@ -505,6 +551,37 @@ impl CsvOptions {
 
     /// [`Self::validate_read`], giving the encoding of the label.
     pub(crate) fn read_encoding(&self) -> Result<Encoding> {
+        if let Some((_, separator)) = self.date_order
+            && !matches!(separator, '/' | '-' | '.')
+        {
+            return Err(Error::new(
+                ErrorKind::Usage,
+                format!("the csv date separator {separator:?} is not '/', '-' or '.'"),
+            ));
+        }
+        if let Some(separator) = self.thousands_separator {
+            if !matches!(separator, '.' | ',' | '\'' | ' ' | '\u{a0}' | '\u{202f}') {
+                return Err(Error::new(
+                    ErrorKind::Usage,
+                    format!(
+                        "the csv thousands separator {separator:?} is not '.', ',', an \
+                         apostrophe, a space, U+00A0 or U+202F"
+                    ),
+                ));
+            }
+            if separator == self.decimal_separator {
+                return Err(Error::new(
+                    ErrorKind::Usage,
+                    "the csv thousands and decimal separators are the same character",
+                ));
+            }
+        }
+        self.shared_encoding()
+    }
+
+    /// Checks the options that apply to both reading and writing, giving the
+    /// encoding of the label.
+    fn shared_encoding(&self) -> Result<Encoding> {
         if let Some(delimiter) = self.delimiter {
             check_character("delimiter", delimiter)?;
         }
@@ -543,7 +620,7 @@ impl CsvOptions {
 
     /// [`Self::validate_write`], giving the encoding of the label.
     pub(crate) fn write_encoding(&self) -> Result<Encoding> {
-        let encoding = self.read_encoding()?;
+        let encoding = self.shared_encoding()?;
         if self.bom && encoding.bom().is_none() {
             return Err(Error::new(
                 ErrorKind::Usage,
@@ -572,6 +649,28 @@ fn check_character(option: &str, character: char) -> Result<()> {
         ));
     }
     Ok(())
+}
+
+/// The order of day, month and year in the dates of a csv, for
+/// [`CsvOptions::date_order`].
+///
+/// # Examples
+///
+/// ```
+/// use cellstream::{CsvOptions, DateOrder};
+///
+/// let american = CsvOptions::default().date_order(DateOrder::MonthDayYear, '/');
+/// # let _ = american;
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum DateOrder {
+    /// `31/12/2024`.
+    DayMonthYear,
+    /// `12/31/2024`.
+    MonthDayYear,
+    /// `2024/12/31`.
+    YearMonthDay,
 }
 
 /// The end of a written csv record.

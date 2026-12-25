@@ -156,6 +156,7 @@ $reader->close();
 ```
 
 - `inferTypes` turns `1,5` into a number; without it every field is a string.
+- Dates such as `01/03/2024` and numbers such as `1.234,5` stay strings until you say how to read them: add `dateOrder: DateOrder::DayMonthYear, dateSeparator: '/', thousandsSeparator: '.'`.
 - `bom` lets Excel recognize UTF-8, so that accents show right.
 - A csv from an old program may need `encoding: 'Windows-1252'`.
 - If a csv holds text written by your users, add `escapeFormulas: true`: a field that starts with `=` would otherwise run as a formula in Excel.

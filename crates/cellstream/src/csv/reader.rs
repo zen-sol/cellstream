@@ -6,7 +6,7 @@ use std::fmt;
 use std::io::Read;
 use std::marker::PhantomData;
 
-use super::infer::infer;
+use super::infer::{Forms, infer};
 use super::tokenizer::Tokenizer;
 use crate::error::{Error, ErrorKind, Location, Poison, Result};
 use crate::memory::MemoryBudget;
@@ -46,9 +46,9 @@ pub struct Reader<R> {
     /// The default Style, the Style of every Cell.
     style: Style,
     row: RowBuffer,
-    /// With Type Inference on, the decimal separator of a Number; a field
-    /// may then be a Value other than String.
-    inference: Option<char>,
+    /// With Type Inference on, the forms it recognises; a field may then be
+    /// a Value other than String.
+    inference: Option<Forms>,
     /// The error that made the Reader unusable (spec §8.2).
     poisoned: Poison,
     /// Send but not Sync (spec §4.3).
@@ -107,11 +107,7 @@ impl<R: Read> Reader<R> {
             done: false,
             style: Style::default(),
             row: RowBuffer::default(),
-            inference: options
-                .common
-                .csv
-                .infer_types
-                .then_some(options.common.csv.decimal_separator),
+            inference: Forms::new(&options.common.csv),
             poisoned: Poison::default(),
             _not_sync: PhantomData,
         })
@@ -278,7 +274,7 @@ impl<R: Read> Reader<R> {
                     ));
                 };
                 let value = match self.inference {
-                    Some(decimal_separator) => infer(field, decimal_separator, &mut self.budget)?,
+                    Some(forms) => infer(field, forms, &mut self.budget)?,
                     None => Value::String(field),
                 };
                 self.row
