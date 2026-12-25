@@ -811,7 +811,9 @@ fn a_formula_with_a_defined_name_leaves_its_value() {
 
 // #827 11.7c, user decision: a call of a name that is no known function, such
 // as a LAMBDA with a name or a function of a macro, leaves its Value; a call
-// of a parameter in its scope stays, and so do `#`, `@` and a long text.
+// of a parameter in its scope stays, and so do `#`, `@` and a long text. So
+// does a function newer than the table of Microsoft, which a file marks with
+// `_xlfn.`; an xls has none of those.
 #[test]
 fn a_formula_that_calls_an_unknown_name_leaves_its_value() {
     let dir = tempfile::tempdir().unwrap();
@@ -824,14 +826,16 @@ fn a_formula_that_calls_an_unknown_name_leaves_its_value() {
         "=SUM(A5#)",
         "=SUM(@A5:A6)",
         &long,
+        "=_xlfn.XMATCH(A5,A6:A9)",
+        "=_xlfn.XMATCH(A5,A6:A9)+MyFunction(A5)",
     ];
     let cells = formulas.map(|formula| CellInput::new(7.0).with_formula(formula));
     let source = row_file(&dir, "from.xlsx", cells.to_vec());
     for (to, kept) in [
         // What xls and ods do not have is a loss for itself.
         (Format::Xls, &[1][..]),
-        (Format::Xlsx, &[1, 2, 4, 5, 6]),
-        (Format::Ods, &[1, 2]),
+        (Format::Xlsx, &[1, 2, 4, 5, 6, 7]),
+        (Format::Ods, &[1, 2, 7]),
     ] {
         let target = dir.path().join(format!("to.{}", extension(to)));
         let report = convert(&source, &target).unwrap();

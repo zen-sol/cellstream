@@ -348,9 +348,9 @@ pub(crate) fn parse(text: &str) -> Result<Formula> {
 ///
 /// As [`parse`]; [`FormulaErrorReason::UnsupportedReference`] for a defined
 /// name, [`FormulaErrorReason::MissingSheet`] for another Sheet,
-/// [`FormulaErrorReason::UnavailableFunction`] for a call of an unknown name,
-/// which the text does not tell apart: a defined name or a function of a
-/// macro or of an add-in.
+/// [`FormulaErrorReason::UnavailableFunction`] for a call of an unknown name
+/// without `_xlfn.`, which the text does not tell apart: a defined name or a
+/// function of a macro or of an add-in.
 pub(crate) fn check_copy(text: &str, sheets: &HashSet<String>) -> Result<()> {
     let mut formula = parse(text)?;
     let cited = cited_sheets(text, &formula);
@@ -380,11 +380,9 @@ pub(crate) fn check_copy(text: &str, sheets: &HashSet<String>) -> Result<()> {
             Role::Call
                 if !parser::is_known_function(name)
                     && !parameters.has_name(name)
-                    // `#`, `@` and a text constant, outside the lists of
-                    // functions.
-                    && ![ANCHOR_ARRAY, SINGLE, LONG_TEXT]
-                        .iter()
-                        .any(|call| name.eq_ignore_ascii_case(call)) =>
+                    // A function newer than the table; also `#`, `@` and a
+                    // text constant.
+                    && strip_prefix_ignore_case(name, FunctionPrefix::Xlfn.text()).is_none() =>
             {
                 Err(Error::invalid_formula(
                     FormulaErrorReason::UnavailableFunction,
