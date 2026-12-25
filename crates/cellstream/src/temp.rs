@@ -3,9 +3,14 @@
 //! The operating system deletes them even after a crash or a `kill -9`:
 //! dropping the handle is the whole cleanup.
 
+use std::fmt;
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
+
+use aes::Aes256;
+use ctr::cipher::{InnerIvInit, KeyInit, StreamCipher, StreamCipherSeek};
+use ctr::{Ctr128BE, CtrCore};
 
 use crate::{Error, Result};
 
@@ -13,31 +18,39 @@ use crate::{Error, Result};
 /// simulated disk ([`tests::with_full_disk`]), the only portable way to
 /// test a full disk (#304).
 #[derive(Debug)]
-pub(crate) struct TempFile(File);
+pub(crate) struct TempFile {
+    file: File,
+    /// Encrypts what goes to disk, for a Workbook with a password. Every
+    /// byte is written once: the files only grow.
+    cipher: Option<Box<Cipher>>,
+}
 
 impl TempFile {
-    /// The file itself.
-    pub(crate) fn into_file(self) -> File {
-        self.0
-    }
-
     /// Reads up to `buf.len()` bytes at `offset`, for who shares the file.
     pub(crate) fn read_at(&self, buf: &mut [u8], offset: u64) -> io::Result<usize> {
-        let mut file = &self.0;
+        let mut file = &self.file;
         file.seek(SeekFrom::Start(offset))?;
-        file.read(buf)
+        let read = file.read(buf)?;
+        if let Some(cipher) = &self.cipher {
+            cipher.apply(offset, &mut buf[..read])?;
+        }
+        Ok(read)
     }
 }
 
 impl Read for TempFile {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
-        self.0.read(buf)
+        if self.cipher.is_none() {
+            return self.file.read(buf);
+        }
+        let position = self.file.stream_position()?;
+        self.read_at(buf, position)
     }
 }
 
 impl Seek for TempFile {
     fn seek(&mut self, to: SeekFrom) -> io::Result<u64> {
-        self.0.seek(to)
+        self.file.seek(to)
     }
 }
 
@@ -45,27 +58,96 @@ impl Write for TempFile {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
         #[cfg(test)]
         let buf = &buf[..tests::room(buf.len())?];
-        self.0.write(buf)
+        let Some(cipher) = &self.cipher else {
+            return self.file.write(buf);
+        };
+        // At a time, what a `BufWriter` writes.
+        let mut chunk = [0; 8 * 1024];
+        let len = buf.len().min(chunk.len());
+        let chunk = &mut chunk[..len];
+        chunk.copy_from_slice(&buf[..len]);
+        cipher.apply(self.file.stream_position()?, chunk)?;
+        self.file.write(chunk)
     }
 
     fn flush(&mut self) -> io::Result<()> {
-        self.0.flush()
+        self.file.flush()
     }
 }
 
-/// A new anonymous temporary file in `dir`.
+/// The cipher of one temporary file (spec §10.3): AES-256 in counter mode,
+/// which reads and writes at any position. Its random key is only here and
+/// for this file only, so the counter starts from 0.
+struct Cipher(Aes256);
+
+impl Cipher {
+    fn new() -> io::Result<Self> {
+        let mut key = [0; 32];
+        getrandom::fill(&mut key).map_err(io::Error::other)?;
+        Ok(Self(Aes256::new(&key.into())))
+    }
+
+    /// Encrypts or decrypts `bytes`, which are at `offset` of the file.
+    fn apply(&self, offset: u64, bytes: &mut [u8]) -> io::Result<()> {
+        let core = CtrCore::inner_iv_init(self.0.clone(), &[0; 16].into());
+        let mut cipher = Ctr128BE::from_core(core);
+        cipher
+            .try_seek(offset)
+            .and_then(|()| cipher.try_apply_keystream(bytes))
+            .map_err(io::Error::other)
+    }
+}
+
+impl fmt::Debug for Cipher {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Cipher(..)")
+    }
+}
+
+/// Where a Reader or a Writer creates its temporary files, and whether they
+/// are encrypted: they are when the Workbook has a password (spec §9.5).
+#[derive(Debug, Clone)]
+pub(crate) struct TempDir {
+    path: PathBuf,
+    encrypted: bool,
+}
+
+impl TempDir {
+    pub(crate) fn new(path: PathBuf, encrypted: bool) -> Self {
+        Self { path, encrypted }
+    }
+
+    /// A new anonymous temporary file, with a key of its own if encrypted.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`temp_file`], and [`ErrorKind::Io`](crate::ErrorKind::Io)
+    /// if the system gives no random key.
+    pub(crate) fn file(&self) -> Result<TempFile> {
+        let mut file = temp_file(&self.path)?;
+        if self.encrypted {
+            let cipher = Cipher::new()
+                .map_err(|source| Error::io("cannot encrypt a temporary file", source))?;
+            file.cipher = Some(Box::new(cipher));
+        }
+        Ok(file)
+    }
+}
+
+/// A new anonymous temporary file in `dir`, not encrypted.
 ///
 /// # Errors
 ///
 /// [`ErrorKind::Io`](crate::ErrorKind::Io) if `dir` is missing or not
 /// writable: it is never created.
 pub(crate) fn temp_file(dir: &Path) -> Result<TempFile> {
-    tempfile::tempfile_in(dir).map(TempFile).map_err(|source| {
+    let file = tempfile::tempfile_in(dir).map_err(|source| {
         Error::io(
             format!("cannot create a temporary file in '{}'", dir.display()),
             source,
         )
-    })
+    })?;
+    Ok(TempFile { file, cipher: None })
 }
 
 /// Copies an input that cannot seek into an anonymous temporary file in
@@ -97,7 +179,7 @@ pub fn spool(mut source: impl Read, temp_dir: &Path) -> Result<File> {
     io::copy(&mut source, &mut file)
         .and_then(|_| file.seek(SeekFrom::Start(0)))
         .map_err(|source| Error::io("cannot copy the input to a temporary file", source))?;
-    Ok(file.into_file())
+    Ok(file.file)
 }
 
 #[cfg(test)]
@@ -148,6 +230,81 @@ pub(crate) mod tests {
         let file = temp_file(dir.path()).unwrap();
         drop(file);
         assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
+    }
+
+    /// What the disk holds of `file`.
+    fn on_disk(file: &TempFile) -> Vec<u8> {
+        let mut bytes = Vec::new();
+        (&file.file).seek(SeekFrom::Start(0)).unwrap();
+        (&file.file).read_to_end(&mut bytes).unwrap();
+        bytes
+    }
+
+    // Spec §10.3 (#32, user decision): the temporary files of a Workbook
+    // with a password are encrypted, each with a key of its own; without a
+    // password nothing changes.
+    #[test]
+    fn an_encrypted_temp_file_holds_no_clear_text() {
+        // Two equal blocks of 16 bytes must not look equal either.
+        let secret = b"secret of 16 by.".repeat(2_000);
+        let write = |dir: TempDir| {
+            let mut file = dir.file().unwrap();
+            file.write_all(&secret).unwrap();
+            on_disk(&file)
+        };
+        let dir = std::env::temp_dir();
+        assert_eq!(write(TempDir::new(dir.clone(), false)), secret);
+        let first = write(TempDir::new(dir.clone(), true));
+        assert_eq!(first.len(), secret.len());
+        let blocks: std::collections::HashSet<_> = first.chunks(16).collect();
+        assert_eq!(blocks.len(), 2_000);
+        assert!(!blocks.contains(&secret[..16]));
+        assert_ne!(first, write(TempDir::new(dir, true)));
+    }
+
+    // Spec §10.3 (#32, user decision): with random access, and appended to
+    // after a read, as the string store and the sort of the Cells do.
+    #[test]
+    fn an_encrypted_temp_file_reads_back_at_any_position() {
+        let bytes: Vec<u8> = (0..50_000_u32).map(|i| (i * 31 % 251) as u8).collect();
+        let mut file = TempDir::new(std::env::temp_dir(), true).file().unwrap();
+        for piece in [&bytes[..5], &bytes[5..20_000]] {
+            file.write_all(piece).unwrap();
+        }
+        for (at, len) in [(19_990, 10), (0, 1), (4, 3), (8_191, 2), (17, 12_000)] {
+            let mut read = vec![0; len];
+            file.seek(SeekFrom::Start(at as u64)).unwrap();
+            file.read_exact(&mut read).unwrap();
+            assert_eq!(read, bytes[at..at + len], "{len} at {at}");
+        }
+        file.seek(SeekFrom::End(0)).unwrap();
+        file.write_all(&bytes[20_000..]).unwrap();
+        let mut read = [0; 100];
+        assert_eq!(file.read_at(&mut read, 19_950).unwrap(), 100);
+        assert_eq!(read, bytes[19_950..20_050]);
+        let mut all = Vec::new();
+        file.seek(SeekFrom::Start(0)).unwrap();
+        file.read_to_end(&mut all).unwrap();
+        assert!(all == bytes);
+    }
+
+    // A write that the disk takes only in part must not shift the cipher.
+    #[test]
+    fn an_encrypted_temp_file_survives_a_short_write() {
+        let mut file = TempDir::new(std::env::temp_dir(), true).file().unwrap();
+        let written = with_full_disk(7, || file.write(b"0123456789")).unwrap();
+        assert_eq!(written, 7);
+        file.write_all(b"789").unwrap();
+        let mut read = [0; 10];
+        assert_eq!(file.read_at(&mut read, 0).unwrap(), 10);
+        assert_eq!(&read, b"0123456789");
+    }
+
+    // #32, user decision: the key is only in memory, never in a log.
+    #[test]
+    fn debug_never_shows_the_key_of_a_temp_file() {
+        let file = TempDir::new(std::env::temp_dir(), true).file().unwrap();
+        assert!(format!("{file:?}").ends_with("cipher: Some(Cipher(..)) }"));
     }
 
     /// Asserts that `error` is the `Io` of the full disk of [`with_full_disk`].

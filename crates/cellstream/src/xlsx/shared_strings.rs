@@ -4,7 +4,6 @@
 
 use std::borrow::Cow;
 use std::io::{BufRead, BufReader, Read, Seek};
-use std::path::PathBuf;
 
 use super::corrupt;
 use super::package::MAIN_NS;
@@ -12,6 +11,7 @@ use super::xstring::decode_xstring_counted;
 use crate::Result;
 use crate::memory::{Charge, MemoryBudget};
 use crate::string_store::StringStore;
+use crate::temp::TempDir;
 use crate::xml_reader::{XmlEvent, XmlReader};
 use crate::zip_source::ZipSource;
 
@@ -19,14 +19,14 @@ use crate::zip_source::ZipSource;
 pub(super) struct SharedStrings {
     /// The part, none when the Workbook has no Shared Strings Table.
     part: Option<String>,
-    temp_dir: PathBuf,
+    temp_dir: TempDir,
     store: Option<StringStore>,
 }
 
 impl SharedStrings {
     /// The Shared Strings Table at `part`, not loaded yet; it spills to
     /// `temp_dir`.
-    pub(super) fn new(part: Option<String>, temp_dir: PathBuf) -> Self {
+    pub(super) fn new(part: Option<String>, temp_dir: TempDir) -> Self {
         Self {
             part,
             temp_dir,

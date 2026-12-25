@@ -4,7 +4,6 @@
 
 use std::borrow::Cow;
 use std::io::{Read, Seek};
-use std::path::{Path, PathBuf};
 
 use super::record::kind;
 use super::records::{Records, broken};
@@ -12,19 +11,20 @@ use super::strings::xl_unicode_rich_extended_string;
 use crate::Result;
 use crate::memory::MemoryBudget;
 use crate::string_store::StringStore;
+use crate::temp::TempDir;
 
 /// The Shared Strings Table, loaded on demand.
 pub(super) struct StringTable {
     /// The stream position of the SST record, none without one.
     position: Option<u64>,
-    temp_dir: PathBuf,
+    temp_dir: TempDir,
     store: Option<StringStore>,
 }
 
 impl StringTable {
     /// The table of the SST record at `position`, not loaded yet; it spills
     /// to `temp_dir`.
-    pub(super) fn new(position: Option<u64>, temp_dir: PathBuf) -> Self {
+    pub(super) fn new(position: Option<u64>, temp_dir: TempDir) -> Self {
         Self {
             position,
             temp_dir,
@@ -33,7 +33,7 @@ impl StringTable {
     }
 
     /// The directory of the temporary files of the Reader.
-    pub(super) fn temp_dir(&self) -> &Path {
+    pub(super) fn temp_dir(&self) -> &TempDir {
         &self.temp_dir
     }
 

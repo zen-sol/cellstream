@@ -43,7 +43,6 @@ use crate::row::Shift;
 use crate::serial::date_serial_and_format;
 use crate::sheet_name::check_sheet_name;
 use crate::style::StyleRegistry;
-use crate::temp::temp_file;
 use crate::value::{check_finite, check_normal, check_string_units};
 use crate::xml::check_xml_text;
 use crate::xml_reader::{Element, xsd_boolean};
@@ -224,7 +223,7 @@ impl<W: Write> Writer<W> {
         if let Some(normal) = &normal {
             styles = styles.with_normal(&normal.font)?;
         }
-        let dir = options.common.temp_dir.unwrap_or_else(std::env::temp_dir);
+        let dir = options.common.temp_dir(options.common.password.is_some());
         let registry = StyleRegistry::new(&mut budget)?;
         Ok(Self {
             zip: ZipArchive::with_level(BufWriter::new(Owned::new(sink)), level),
@@ -235,7 +234,7 @@ impl<W: Write> Writer<W> {
             styles,
             sheets: Vec::new(),
             current: None,
-            strings: SharedStrings::new(temp_file(&dir)?),
+            strings: SharedStrings::new(dir.file()?),
             row: String::new(),
             row_reserved: 0,
             prepared: Vec::new(),

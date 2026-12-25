@@ -204,14 +204,8 @@ impl<R: Read + Seek> Reader<R> {
             app_part,
             custom_part,
             properties: None,
-            strings: SharedStrings::new(
-                strings_part,
-                options
-                    .common
-                    .temp_dir
-                    .clone()
-                    .unwrap_or_else(std::env::temp_dir),
-            ),
+            // Encrypted when the Workbook is: none opens yet (#32).
+            strings: SharedStrings::new(strings_part, options.common.temp_dir(false)),
             cell_metadata: CellMetadata::new(rich_parts),
             selected: None,
             sheet: None,

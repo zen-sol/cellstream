@@ -231,14 +231,8 @@ impl<R: Read + Seek> Reader<R> {
         Ok(Self {
             stream,
             budget,
-            strings: StringTable::new(
-                strings,
-                options
-                    .common
-                    .temp_dir
-                    .clone()
-                    .unwrap_or_else(std::env::temp_dir),
-            ),
+            // Encrypted when the Workbook is: none opens yet (#32).
+            strings: StringTable::new(strings, options.common.temp_dir(false)),
             styles: stylesheet.styles,
             date_kinds: stylesheet.date_kinds,
             digit: stylesheet.digit,

@@ -31,6 +31,7 @@
 ([File temporanei del Core: compressione, posizione e pulizia](https://github.com/zen-sol/cellstream/issues/26))
 
 - **Solo file anonimi** con `tempfile::tempfile_in(temp_dir)`: il sistema operativo li cancella anche dopo un bailout, un `kill -9` o un crash. Il `Drop` chiude solo gli handle.
+- **Cifrati quando il file ha una password** (decisione dell'utente, [Fase 11, 11.8g](https://github.com/zen-sol/cellstream/issues/827), [#32](https://github.com/zen-sol/cellstream/issues/32)): ogni file temporaneo di quel Reader o Writer (Shared Strings, Cell ordinate, Sheet in scrittura) è cifrato con AES-256 in modo contatore (CTR), che legge e scrive a qualsiasi posizione, con una chiave casuale sua che sta solo in memoria. Ogni byte si scrive una volta sola, quindi il contatore non si ripete. In lettura conta il file, non l'opzione: con una password data per un file in chiaro i temporanei restano in chiaro. Senza password non cambia niente.
 - Cartella: opzione `temp_dir`; default `std::env::temp_dir()` nel Core, INI `cellstream.temp_dir` poi `sys_get_temp_dir()` nel Binding. Il Core non crea la cartella: se manca o non è scrivibile dà `Io`.
 - Un Writer xlsx, xls o ods crea i temporanei già in `create`. Il riversamento della SST in lettura resta lazy (un `Io` lì avvelena il Reader).
 - **Nessuna compressione** nella v1, tranne il corpo di `content.xml` di ods, che va nel temporaneo già nella forma deflate della entry (§9.3).

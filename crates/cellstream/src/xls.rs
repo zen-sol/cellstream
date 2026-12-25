@@ -59,7 +59,7 @@ use crate::process::{Owned, Process};
 use crate::serial::date_serial_and_format;
 use crate::sheet_name::check_sheet_name;
 use crate::style::StyleRegistry;
-use crate::temp::{TempFile, temp_file};
+use crate::temp::TempFile;
 use crate::value::check_string_units;
 use crate::{
     CellInput, CellRange, DocumentProperties, Error, ErrorKind, Format, HAlign, Result,
@@ -169,7 +169,8 @@ impl<W: Write> Writer<W> {
         if let Some(normal) = options.normal_style()? {
             styles = styles.with_normal(&normal.font)?;
         }
-        let dir = options.common.temp_dir.unwrap_or_else(std::env::temp_dir);
+        // An xls has no password to write (spec §9.5).
+        let dir = options.common.temp_dir(false);
         let registry = StyleRegistry::new(&mut budget)?;
         Ok(Self {
             sink,
@@ -177,13 +178,13 @@ impl<W: Write> Writer<W> {
             budget,
             registry,
             styles,
-            strings: SharedStrings::new(temp_file(&dir)?),
+            strings: SharedStrings::new(dir.file()?),
             links: Links::default(),
             cited: CitedSheets::default(),
             prepared: Vec::new(),
             prepared_charge: Charge::default(),
             cells_charge: Charge::default(),
-            body: BufWriter::new(Owned::new(temp_file(&dir)?)),
+            body: BufWriter::new(Owned::new(dir.file()?)),
             process: Process::current(),
             sheets: Vec::new(),
             current: None,

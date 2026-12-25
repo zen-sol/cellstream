@@ -29,7 +29,7 @@ use crate::process::{Owned, Process};
 use crate::serial::{DateKind, date_serial_and_format, duration_serial};
 use crate::sheet_name::same_sheet_name;
 use crate::style::StyleRegistry;
-use crate::temp::{TempFile, temp_file};
+use crate::temp::TempFile;
 use crate::value::check_finite;
 use crate::xml::{check_xml_text, push_attribute, push_text};
 use crate::zip_archive::{Deflated, ZipArchive};
@@ -243,13 +243,13 @@ impl<W: Write> Writer<W> {
         check_font_name(&name)?;
         let normal = (name, font.size.unwrap_or(DEFAULT_SIZE));
         let registry = StyleRegistry::new(&mut budget)?;
-        let dir = options.common.temp_dir.unwrap_or_else(std::env::temp_dir);
+        let dir = options.common.temp_dir(options.common.password.is_some());
         Ok(Self {
             sink,
             rename: None,
             budget,
             level,
-            body: Deflated::new(BufWriter::new(Owned::new(temp_file(&dir)?)), level),
+            body: Deflated::new(BufWriter::new(Owned::new(dir.file()?)), level),
             process: Process::current(),
             body_len: 0,
             sheets: Vec::new(),

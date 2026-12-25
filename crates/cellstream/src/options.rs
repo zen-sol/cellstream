@@ -4,6 +4,7 @@ use std::path::PathBuf;
 
 use crate::csv::Encoding;
 use crate::style::validate;
+use crate::temp::TempDir;
 use crate::{DocumentProperties, Error, ErrorKind, Font, Format, Result, Style};
 
 /// Options to open a Workbook for Streaming Read.
@@ -60,6 +61,15 @@ impl Default for CommonOptions {
             csv: CsvOptions::default(),
             password: None,
         }
+    }
+}
+
+impl CommonOptions {
+    /// Where the temporary files go, `encrypted` for a Workbook with a
+    /// password (spec §9.5, §10.3).
+    pub(crate) fn temp_dir(&self, encrypted: bool) -> TempDir {
+        let path = self.temp_dir.clone();
+        TempDir::new(path.unwrap_or_else(std::env::temp_dir), encrypted)
     }
 }
 

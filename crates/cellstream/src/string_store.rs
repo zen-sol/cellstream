@@ -9,10 +9,9 @@
 
 use std::borrow::Cow;
 use std::io::{BufWriter, Read, Seek, SeekFrom, Write};
-use std::path::{Path, PathBuf};
 
 use crate::memory::{Charge, MemoryBudget, grown};
-use crate::temp::{TempFile, temp_file};
+use crate::temp::{TempDir, TempFile};
 use crate::{Error, ErrorKind, Result};
 
 /// The memory of one string in RAM besides its bytes: its end offset.
@@ -37,7 +36,7 @@ const READ_BUFFER: usize = 8 * 1024;
 pub(crate) struct StringStore {
     text: String,
     ends: Vec<usize>,
-    temp_dir: PathBuf,
+    temp_dir: TempDir,
     spill: Option<Spill>,
     /// The last string read back from disk, in the Memory Budget.
     read_back: String,
@@ -73,9 +72,9 @@ struct SpillFile {
 
 impl SpillFile {
     /// Creates the temporary file in `temp_dir`.
-    fn new(temp_dir: &Path) -> Result<Self> {
+    fn new(temp_dir: &TempDir) -> Result<Self> {
         Ok(Self {
-            file: BufWriter::new(temp_file(temp_dir)?),
+            file: BufWriter::new(temp_dir.file()?),
             at_end: true,
             buffer: Vec::new(),
             buffer_start: 0,
@@ -139,11 +138,11 @@ impl SpillFile {
 
 impl StringStore {
     /// An empty store that spills to `temp_dir`.
-    pub(crate) fn new(temp_dir: &Path) -> Self {
+    pub(crate) fn new(temp_dir: &TempDir) -> Self {
         Self {
             text: String::new(),
             ends: Vec::new(),
-            temp_dir: temp_dir.to_path_buf(),
+            temp_dir: temp_dir.clone(),
             spill: None,
             read_back: String::new(),
             read_back_charge: Charge::default(),
@@ -260,7 +259,7 @@ impl StringStore {
 
 impl Spill {
     /// Creates the two temporary files.
-    fn new(temp_dir: &Path) -> Result<Self> {
+    fn new(temp_dir: &TempDir) -> Result<Self> {
         Ok(Self {
             text: SpillFile::new(temp_dir)?,
             ends: SpillFile::new(temp_dir)?,
@@ -348,14 +347,21 @@ pub(crate) fn long(i: impl std::fmt::Display) -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::path::Path;
+
     use super::*;
     use crate::memory::budget;
+
+    /// A store that spills to `dir`, not encrypted.
+    fn store_in(dir: &Path) -> StringStore {
+        StringStore::new(&TempDir::new(dir.to_path_buf(), false))
+    }
 
     // Spec §10.2: one store for the strings of xlsx and xls, read by index.
     #[test]
     fn get_returns_each_string_by_its_index() {
         let mut budget = budget();
-        let mut store = StringStore::new(&std::env::temp_dir());
+        let mut store = store_in(&std::env::temp_dir());
         assert_eq!(store.push("first", &mut budget).unwrap(), 0);
         assert_eq!(store.push("", &mut budget).unwrap(), 1);
         assert_eq!(store.push("città ✓", &mut budget).unwrap(), 2);
@@ -368,7 +374,7 @@ mod tests {
     #[test]
     fn an_index_past_the_end_is_corrupt() {
         let mut budget = budget();
-        let mut store = StringStore::new(&std::env::temp_dir());
+        let mut store = store_in(&std::env::temp_dir());
         assert_eq!(
             store.get(0, &mut budget).unwrap_err().kind(),
             ErrorKind::Corrupt
@@ -388,7 +394,7 @@ mod tests {
     #[test]
     fn the_budget_counts_the_bytes_and_an_overhead_per_string() {
         let mut budget = budget();
-        let mut store = StringStore::new(&std::env::temp_dir());
+        let mut store = store_in(&std::env::temp_dir());
         store.push(&"x".repeat(1000), &mut budget).unwrap();
         assert!(
             budget.used() >= 1000 + ENTRY_OVERHEAD,
@@ -411,7 +417,7 @@ mod tests {
     #[test]
     fn the_strings_stay_within_half_of_the_budget() {
         let mut budget = budget();
-        let mut store = StringStore::new(&std::env::temp_dir());
+        let mut store = store_in(&std::env::temp_dir());
         let text = "y".repeat(1000);
         for i in 0..450 {
             assert_eq!(store.push(&text, &mut budget).unwrap(), i);
@@ -429,7 +435,7 @@ mod tests {
     #[test]
     fn the_strings_in_ram_stop_at_four_mib() {
         let mut budget = MemoryBudget::new(crate::DEFAULT_MEMORY_BUDGET).unwrap();
-        let mut store = StringStore::new(&std::env::temp_dir());
+        let mut store = store_in(&std::env::temp_dir());
         for i in 0..5_000 {
             store.push(&long(i), &mut budget).unwrap();
             assert!(
@@ -447,7 +453,7 @@ mod tests {
     fn strings_past_half_of_the_budget_spill_and_read_back() {
         let dir = tempfile::tempdir().unwrap();
         let mut budget = budget();
-        let mut store = StringStore::new(dir.path());
+        let mut store = store_in(dir.path());
         for i in 0..1500 {
             assert_eq!(
                 store.push(&long(i), &mut budget).unwrap(),
@@ -472,7 +478,7 @@ mod tests {
     fn a_string_read_back_from_disk_counts_in_the_budget() {
         let dir = tempfile::tempdir().unwrap();
         let mut budget = budget();
-        let mut store = StringStore::new(dir.path());
+        let mut store = store_in(dir.path());
         for i in 0..1000 {
             store.push(&long(i), &mut budget).unwrap();
         }
@@ -489,7 +495,7 @@ mod tests {
     fn strings_read_back_without_room_for_the_read_buffers() {
         let dir = tempfile::tempdir().unwrap();
         let mut budget = budget();
-        let mut store = StringStore::new(dir.path());
+        let mut store = store_in(dir.path());
         for i in 0..1000 {
             store.push(&long(i), &mut budget).unwrap();
         }
@@ -504,12 +510,19 @@ mod tests {
 
     // #551: through the read buffers every string reads back the same, in
     // whatever order: empty, shorter and longer than a buffer, across its
-    // end, and pushed after it was filled.
+    // end, and pushed after it was filled; and so from encrypted files, as
+    // for a Workbook with a password (spec §10.3, #32).
     #[test]
     fn strings_of_every_length_read_back_in_any_order() {
-        let dir = tempfile::tempdir().unwrap();
+        for encrypted in [false, true] {
+            read_back_in_any_order(encrypted);
+        }
+    }
+
+    fn read_back_in_any_order(encrypted: bool) {
+        let dir = TempDir::new(std::env::temp_dir(), encrypted);
         let mut budget = budget();
-        let mut store = StringStore::new(dir.path());
+        let mut store = StringStore::new(&dir);
         for i in 0..600 {
             store.push(&long(i), &mut budget).unwrap();
         }
@@ -537,7 +550,7 @@ mod tests {
     fn after_spilling_the_budget_stops_growing() {
         let dir = tempfile::tempdir().unwrap();
         let mut budget = budget();
-        let mut store = StringStore::new(dir.path());
+        let mut store = store_in(dir.path());
         for i in 0..600 {
             store.push(&long(i), &mut budget).unwrap();
         }
@@ -556,7 +569,7 @@ mod tests {
     fn reads_and_pushes_interleave_after_spilling() {
         let dir = tempfile::tempdir().unwrap();
         let mut budget = budget();
-        let mut store = StringStore::new(dir.path());
+        let mut store = store_in(dir.path());
         let mut index = 0;
         for i in 0..1200 {
             index = store.push(&long(i), &mut budget).unwrap();
@@ -582,7 +595,7 @@ mod tests {
         let parent = tempfile::tempdir().unwrap();
         let missing = parent.path().join("missing");
         let mut budget = budget();
-        let mut store = StringStore::new(&missing);
+        let mut store = store_in(&missing);
         store.push("fits in RAM", &mut budget).unwrap();
         let error = (0..1000)
             .map(|i| store.push(&long(i), &mut budget))

@@ -7,7 +7,6 @@
 
 use std::collections::VecDeque;
 use std::io::{BufReader, Read, Seek};
-use std::path::Path;
 use std::sync::Arc;
 
 use super::cell::{
@@ -28,7 +27,7 @@ use crate::memory::{Charge, MemoryBudget};
 use crate::reader::{WidthRange, sort_widths};
 use crate::row::{FormulaSource, RowBuffer};
 use crate::serial::{DateKind, DateSystem, serial_value};
-use crate::temp::TempFile;
+use crate::temp::{TempDir, TempFile};
 use crate::{
     ArrayKind, CellRange, ColumnWidths, Error, ErrorKind, ErrorValue, Location, Result, Style,
     StyleId, Value,
@@ -290,7 +289,7 @@ impl SheetRows {
     pub(super) fn read_widths<R: Read + Seek>(
         &mut self,
         records: &mut Records<R>,
-        temp_dir: &Path,
+        temp_dir: &TempDir,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
         loop {
@@ -349,7 +348,7 @@ impl SheetRows {
         &mut self,
         record: u16,
         records: &mut Records<R>,
-        temp_dir: &Path,
+        temp_dir: &TempDir,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
         let mut sorter = CellSorter::new(temp_dir, budget)?;
