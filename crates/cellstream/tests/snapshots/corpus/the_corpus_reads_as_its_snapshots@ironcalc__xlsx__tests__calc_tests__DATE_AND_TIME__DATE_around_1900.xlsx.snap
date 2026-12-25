@@ -11,7 +11,7 @@ property last_modified_by Some("microsoft@theuniverse.today")
 property created Some(Timestamp { seconds: 1794676636 })
 property modified Some(Timestamp { seconds: 1794683793 })
 sheet 0 Sheet1 Visible
-default width 0 80
+default width 0 88
 style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 Number(0.0) Some("=WEEKNUM(0)") s0
 cell 0 1 0 Number(1.0) Some("=DAYS360(60,61)") s0
@@ -52,7 +52,7 @@ cell 0 36 0 Error(Num) Some("=EDATE(1,-1)") s0
 cell 0 37 0 Error(Num) Some("=WORKDAY(1,-1)") s0
 cell 0 38 0 Error(Num) Some("=DATE(100000,-12,1)") s1
 sheet 1 Sheet2 Visible
-default width 1 80
+default width 1 88
 cell 1 0 0 Error(Num) Some("=ACCRINT(10,40,50,0.1,1000,2)") s0
 cell 1 1 0 Number(0.0) Some("=AMORLINC(1000,20,50,1000,1,0.2)") s0
 cell 1 2 0 Number(180.0) Some("=COUPDAYS(100,1000,2)") s0

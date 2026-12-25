@@ -81,7 +81,7 @@ pub(crate) fn pair(from: Format, to: Format) -> impl Strategy<Value = Workbook> 
 /// every Value, some with a Style of their own and some in a row with a
 /// Style, taken from a few Styles so that they repeat (in xls more, so that
 /// their colours can pass the 56 of the palette); Formulas that cite the
-/// Sheets; widths, merged ranges and Document Properties.
+/// Sheets; widths, merged ranges, Document Properties and the Normal font.
 pub(crate) fn workbook(format: Format) -> impl Strategy<Value = Workbook> {
     workbook_in(Formats(format, format))
 }
@@ -99,8 +99,8 @@ fn workbook_in(format: Formats) -> impl Strategy<Value = Workbook> {
         let count = style_count(format);
         let sheets = prop::collection::vec(sheet(format, prefixes(&names, format)), names.len());
         let styles = prop::collection::vec(styles(format), count);
-        (Just(names), sheets, styles, properties()).prop_map(
-            |(names, sheets, styles, properties)| {
+        (Just(names), sheets, styles, properties(), normal_font()).prop_map(
+            |(names, sheets, styles, properties, normal_font)| {
                 let sheets = names
                     .into_iter()
                     .zip(sheets)
@@ -133,10 +133,23 @@ fn workbook_in(format: Formats) -> impl Strategy<Value = Workbook> {
                         }
                     })
                     .collect();
-                Workbook { sheets, properties }
+                Workbook {
+                    sheets,
+                    properties,
+                    normal_font,
+                }
             },
         )
     })
+}
+
+/// The Normal font of the options, if any (§5.4): with digits of 8 px, of 7
+/// px, and out of the table; two are fonts that a Style can name too.
+fn normal_font() -> impl Strategy<Value = Option<(&'static str, f64)>> {
+    prop::option::weighted(
+        0.4,
+        prop::sample::select(vec![("Verdana", 10.0), ("Arial", 10.0), ("X", 11.0)]),
+    )
 }
 
 /// One to three names of [`NAMES`] in any order and, sometimes, a name

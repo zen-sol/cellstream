@@ -1,0 +1,8 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/libreoffice/normal-font-no-row-height.ods
+---
+[width]
+0!A - → 72
+0!B 86 → 91
+0!C:XFD - → 72

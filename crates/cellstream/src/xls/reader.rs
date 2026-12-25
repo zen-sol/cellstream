@@ -18,6 +18,7 @@ use super::strings::short_xl_unicode_string;
 use super::stylesheet::StyleRecords;
 use super::summary_information;
 use crate::cfb::{CompoundFile, StreamReader};
+use crate::columns::DigitWidth;
 use crate::error::Poison;
 use crate::memory::{Charge, MemoryBudget};
 use crate::reader::{self, SheetInfo, SheetKind, SheetSelector, SheetVisibility, find_sheet};
@@ -68,6 +69,8 @@ pub struct Reader<R> {
     styles: Vec<Style>,
     /// What the Number Format of each Style makes of a serial (spec §5.1).
     date_kinds: Vec<Option<DateKind>>,
+    /// The digits of the Normal font, for the column widths (spec §5.4).
+    digit: DigitWidth,
     /// Numbers stay Numbers whatever their Number Format (spec §6).
     raw_dates: bool,
     sheets: Vec<SheetInfo>,
@@ -232,6 +235,7 @@ impl<R: Read + Seek> Reader<R> {
             ),
             styles: stylesheet.styles,
             date_kinds: stylesheet.date_kinds,
+            digit: stylesheet.digit,
             raw_dates: options.raw_dates,
             sheets,
             positions,
@@ -312,7 +316,7 @@ impl<R: Read + Seek> Reader<R> {
             Err(error) => return Err(error.with_location(at)),
         }
         // Spec §5.4: the widths come first, read here.
-        let mut rows = SheetRows::new(name, Arc::clone(&self.formulas));
+        let mut rows = SheetRows::new(name, Arc::clone(&self.formulas), self.digit);
         if let Err(error) = rows.read_widths(records, self.strings.temp_dir(), &mut self.budget) {
             rows.release(&mut self.budget);
             return Err(error);

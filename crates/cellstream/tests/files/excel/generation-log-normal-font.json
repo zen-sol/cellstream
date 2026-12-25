@@ -1,0 +1,42 @@
+﻿{
+    "generatedAt":  "2026-12-25T09:11:24Z",
+    "excelVersion":  "16.0",
+    "excelBuild":  20625,
+    "uiLanguage":  1040,
+    "decimalSep":  ",",
+    "listSep":  ";",
+    "standardFont":  "Aptos Narrow 11",
+    "dpi":  96,
+    "columnWidths":  [
+
+                     ],
+    "notes":  [
+
+              ],
+    "normalFont":  [
+                       "normal-font-calibri11 -\u003e 0, 6, 12, 19, 64, 75, 114, 355, 705, 1790 px, default 64 px, row 15 pt",
+                       "normal-font-calibri12 -\u003e 0, 7, 13, 21, 72, 85, 129, 405, 805, 2045 px, default 72 px, row 15.75 pt",
+                       "normal-font-aptosnarrow11 -\u003e 0, 6, 12, 19, 64, 75, 114, 355, 705, 1790 px, default 64 px, row 15 pt",
+                       "normal-font-aptosnarrow12 -\u003e 0, 7, 13, 21, 72, 85, 129, 405, 805, 2045 px, default 72 px, row 15.75 pt",
+                       "normal-font-arial10 -\u003e 0, 6, 12, 19, 64, 75, 114, 355, 705, 1790 px, default 64 px, row 12.75 pt",
+                       "normal-font-arial11 -\u003e 0, 7, 13, 21, 72, 85, 129, 405, 805, 2045 px, default 72 px, row 14.25 pt",
+                       "normal-font-verdana10 -\u003e 0, 7, 13, 21, 72, 85, 129, 405, 805, 2045 px, default 72 px, row 12.75 pt",
+                       "normal-font-calibri20 -\u003e 0, 12, 23, 37, 127, 149, 226, 709, 1409, 3579 px, default 128 px, row 26.25 pt"
+                   ],
+    "normalFontWritten":  [
+                              "normal-font-cell-xf.xls -\u003e A, B: 64, 75 px, row 5 12.75 pt",
+                              "normal-font-default-style.ods -\u003e A, B: 72, 76 px, row 5 12.75 pt",
+                              "normal-font-first-font.xls -\u003e A, B: 72, 86 px, row 5 26.25 pt",
+                              "normal-font-first-font.xlsx -\u003e A, B: 88, 86 px, row 5 26.25 pt",
+                              "normal-font-named-default.ods -\u003e A, B: 72, 76 px, row 5 12.75 pt",
+                              "normal-font-no-font.ods -\u003e A, B: 64, 76 px, row 5 15 pt",
+                              "normal-font-no-row-height.xlsx -\u003e A, B: 72, 86 px, row 5 15 pt",
+                              "normal-font-no-size.xlsx -\u003e A, B: 112, 107 px, row 5 14.25 pt",
+                              "normal-font-style.xlsx -\u003e A, B: 80, 75 px, row 5 26.25 pt",
+                              "normal-font-style-xf.xls -\u003e A, B: 64, 75 px, row 5 26.25 pt",
+                              "normal-font-upper-case.xlsx -\u003e A, B: 88, 86 px, row 5 12.75 pt"
+                          ],
+    "failed":  [
+
+               ]
+}

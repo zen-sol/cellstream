@@ -14,6 +14,7 @@ use super::corrupt;
 use super::package::MAIN_NS;
 use super::xstring::decode_xstring;
 use crate::color::{apply_tint, indexed_color};
+use crate::columns::DigitWidth;
 use crate::memory::{Charge, MemoryBudget};
 use crate::number_format::{built_in_date_kind, built_in_format, date_kind};
 use crate::serial::DateKind;
@@ -49,6 +50,10 @@ pub(super) struct Stylesheet {
     pub(super) styles: Vec<Style>,
     /// What the Number Format of each Style makes of a serial (spec §5.1).
     pub(super) date_kinds: Vec<Option<DateKind>>,
+    /// The digits of the Normal font: for the widths Excel takes the first
+    /// font, whatever the cell style Normal says (spec §5.4;
+    /// `normal-font-style.xlsx`).
+    pub(super) digit: DigitWidth,
 }
 
 impl Stylesheet {
@@ -58,6 +63,7 @@ impl Stylesheet {
         Self {
             styles: vec![Style::default()],
             date_kinds: vec![None],
+            digit: DigitWidth::default(),
         }
     }
 }
@@ -299,7 +305,13 @@ pub(super) fn read_stylesheet<R: Read + Seek>(
     let mut lists = Lists::default();
     let read = parse_stylesheet(&mut xml, part, budget, &mut lists);
     xml.release(budget);
-    let built = read.and_then(|()| build(&lists, theme, part, budget));
+    let built = read.and_then(|()| {
+        let mut stylesheet = build(&lists, theme, part, budget)?;
+        if let Some(font) = lists.fonts.first() {
+            stylesheet.digit = DigitWidth::of(font.name.as_deref(), font.size);
+        }
+        Ok(stylesheet)
+    });
     for charge in [
         &mut lists.charge,
         &mut lists.fonts_charge,
@@ -604,6 +616,7 @@ fn build(
     let mut stylesheet = Stylesheet {
         styles: Vec::new(),
         date_kinds: Vec::new(),
+        digit: DigitWidth::default(),
     };
     for xf in &lists.xfs {
         let [strings, styles, kinds] = &mut charges;

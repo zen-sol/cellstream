@@ -20,6 +20,7 @@ use super::stylesheet::{
 };
 use super::xf_ext::{Exact, xf_crc_record, xf_ext_record};
 use crate::color::DEFAULT_PALETTE;
+use crate::columns::DigitWidth;
 use crate::error::fit;
 use crate::memory::MemoryBudget;
 use crate::style::MAX_FONT_NAME;
@@ -37,12 +38,10 @@ const MAX_CELL_XFS: usize = 4_034;
 /// [MS-XLS] 2.4.122 Font.dyHeight: 20 to 8191 twips.
 const FONT_HEIGHT: std::ops::RangeInclusive<u16> = 20..=8191;
 
-/// The default font of the Normal style (spec §5.4: Arial 10).
+/// The Normal font of a Workbook whose options say nothing (spec §5.4: Arial
+/// 10).
 const DEFAULT_FONT: &str = "Arial";
 const DEFAULT_HEIGHT: u16 = 200;
-/// The four default Font records of [MS-XLS] 2.5.129, as (bold, italic).
-const DEFAULT_FONTS: [(bool, bool); 4] =
-    [(false, false), (true, false), (false, true), (true, true)];
 
 /// [MS-XLS] 2.4.269 Style: `fBuiltIn`, with `ixfe` 0.
 const BUILT_IN_STYLE: u16 = 0x8000;
@@ -87,16 +86,26 @@ struct FontKey {
 }
 
 impl FontKey {
-    fn default_font(bold: bool, italic: bool) -> Self {
+    fn default_font() -> Self {
         Self {
             name: DEFAULT_FONT.into(),
             height: DEFAULT_HEIGHT,
-            bold,
-            italic,
+            bold: false,
+            italic: false,
             underline: 0,
             strikethrough: false,
             icv: ICV_FONT_AUTO,
         }
+    }
+
+    /// The four default Font records of [MS-XLS] 2.5.129, `self` being the
+    /// Normal font: it, in bold, in italic and in both.
+    fn default_fonts(&self) -> [Self; 4] {
+        [(false, false), (true, false), (false, true), (true, true)].map(|(bold, italic)| Self {
+            bold,
+            italic,
+            ..self.clone()
+        })
     }
 
     /// [MS-XLS] 2.4.122 Font.
@@ -143,6 +152,8 @@ pub(crate) type XfLookup = cell_formats::CellFormatLookup<CellXf, u16>;
 
 /// The Style tables of one Workbook being written.
 pub(crate) struct Styles {
+    /// The Normal font (spec §5.4), the first of the four default ones.
+    normal: FontKey,
     /// Fonts after the four default ones.
     fonts: Vec<FontKey>,
     font_ids: HashMap<FontKey, u16>,
@@ -155,16 +166,11 @@ pub(crate) struct Styles {
 impl Styles {
     /// The tables with only the default Style, as [`StyleId`] 0 on XF 15.
     pub(crate) fn new() -> Self {
-        let mut font_ids = HashMap::new();
-        for (index, (bold, italic)) in DEFAULT_FONTS.into_iter().enumerate() {
-            font_ids.insert(
-                FontKey::default_font(bold, italic),
-                u16::try_from(index).unwrap_or(0),
-            );
-        }
+        let normal = FontKey::default_font();
         Self {
             fonts: Vec::new(),
-            font_ids,
+            font_ids: normal.default_fonts().into_iter().zip(0..).collect(),
+            normal,
             formats: CustomFormats::new(MAX_CUSTOM_FORMATS, Format::Xls),
             palette: Vec::new(),
             // XF 15 counts too.
@@ -178,6 +184,24 @@ impl Styles {
                 ENTRY_ESTIMATE,
             ),
         }
+    }
+
+    /// The tables, still with only the default Style, with `font` as the
+    /// Normal font.
+    ///
+    /// # Errors
+    ///
+    /// Those of the font of a Style.
+    pub(crate) fn with_normal(mut self, font: &Font) -> Result<Self> {
+        self.normal = self.font_key(font, None)?;
+        self.font_ids = self.normal.default_fonts().into_iter().zip(0..).collect();
+        Ok(self)
+    }
+
+    /// The digits of the Normal font, for the column widths.
+    pub(crate) fn digit(&self) -> DigitWidth {
+        let size = f64::from(self.normal.height) / 20.0;
+        DigitWidth::of(Some(&self.normal.name), Some(size))
     }
 
     /// Checks that `style`, a new Style, fits the limits of xls.
@@ -272,10 +296,16 @@ impl Styles {
         })
     }
 
-    /// The font of a Style, with the icv of its colour: a new Font record if
-    /// needed, and its index ([MS-XLS] 2.4.122, 2.5.129).
-    fn plan_font(&self, font: &Font, icv: Option<u8>) -> Result<(Option<FontKey>, u16)> {
-        let name = font.name.clone().unwrap_or_else(|| DEFAULT_FONT.into());
+    /// The font of a Style, with the icv of its colour, what it does not say
+    /// taken from the Normal font.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::InvalidValue`] for a name that is empty or has a null
+    /// character; [`ErrorKind::LimitExceeded`] for a name or a size beyond
+    /// the limits of xls.
+    fn font_key(&self, font: &Font, icv: Option<u8>) -> Result<FontKey> {
+        let name = font.name.as_ref().unwrap_or(&self.normal.name).clone();
         let units = name.encode_utf16().count();
         if units == 0 || name.contains('\0') {
             return Err(Error::new(
@@ -290,7 +320,7 @@ impl Styles {
             ));
         }
         let height = match font.size {
-            None => DEFAULT_HEIGHT,
+            None => self.normal.height,
             Some(size) => twips(size).ok_or_else(|| {
                 Error::new(
                     ErrorKind::LimitExceeded,
@@ -298,7 +328,7 @@ impl Styles {
                 )
             })?,
         };
-        let key = FontKey {
+        Ok(FontKey {
             name,
             height,
             bold: font.bold == Some(true),
@@ -312,7 +342,13 @@ impl Styles {
             },
             strikethrough: font.strikethrough == Some(true),
             icv: icv.map_or(ICV_FONT_AUTO, u16::from),
-        };
+        })
+    }
+
+    /// The font of a Style: a new Font record if needed, and its index
+    /// ([MS-XLS] 2.4.122, 2.5.129).
+    fn plan_font(&self, font: &Font, icv: Option<u8>) -> Result<(Option<FontKey>, u16)> {
+        let key = self.font_key(font, icv)?;
         if let Some(&index) = self.font_ids.get(&key) {
             return Ok((None, index));
         }
@@ -331,8 +367,8 @@ impl Styles {
     /// the order of the FORMATTING rule of [MS-XLS] 2.1.7.20.3.
     pub(crate) fn records(&self) -> Result<Vec<Record>> {
         let mut records = Vec::new();
-        for (bold, italic) in DEFAULT_FONTS {
-            records.push(FontKey::default_font(bold, italic).record()?);
+        for font in self.normal.default_fonts() {
+            records.push(font.record()?);
         }
         for font in &self.fonts {
             records.push(font.record()?);

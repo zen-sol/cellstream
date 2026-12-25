@@ -11,7 +11,7 @@ property last_modified_by Some("Alex Ley")
 property created Some(Timestamp { seconds: 1793877656 })
 property modified Some(Timestamp { seconds: 1793877670 })
 sheet 0 Sheet1 Visible
-default width 0 80
+default width 0 88
 style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("Plain") None s0
 cell 0 0 1 Number(1.0) Some("=Plain!$A$1") s0
@@ -74,82 +74,82 @@ cell 0 19 0 String("Q3 SALES") None s0
 cell 0 19 1 Number(3.0) Some("=SUM('Q3 SALES'!$A$1:$A$2)") s0
 cell 0 19 2 String("=SUM('Q3 SALES'!$A$1:$A$2)") None s0
 sheet 1 Plain Visible
-default width 1 80
+default width 1 88
 cell 1 0 0 Number(1.0) None s0
 cell 1 1 0 Number(2.0) None s0
 sheet 2 _under Visible
-default width 2 80
+default width 2 88
 cell 2 0 0 Number(1.0) None s0
 cell 2 1 0 Number(2.0) None s0
 sheet 3 Sales.2024 Visible
-default width 3 80
+default width 3 88
 cell 3 0 0 Number(1.0) None s0
 cell 3 1 0 Number(2.0) None s0
 sheet 4 Ünicode Visible
-default width 4 80
+default width 4 88
 cell 4 0 0 Number(1.0) None s0
 cell 4 1 0 Number(2.0) None s0
 sheet 5 Rates Visible
-default width 5 80
+default width 5 88
 cell 5 0 0 Number(1.0) None s0
 cell 5 1 0 Number(2.0) None s0
 sheet 6 My Sheet Visible
-default width 6 80
+default width 6 88
 cell 6 0 0 Number(1.0) None s0
 cell 6 1 0 Number(2.0) None s0
 sheet 7 Bob's Visible
-default width 7 80
+default width 7 88
 cell 7 0 0 Number(1.0) None s0
 cell 7 1 0 Number(2.0) None s0
 sheet 8 a-b Visible
-default width 8 80
+default width 8 88
 cell 8 0 0 Number(1.0) None s0
 cell 8 1 0 Number(2.0) None s0
 sheet 9 €uro Visible
-default width 9 80
+default width 9 88
 cell 9 0 0 Number(1.0) None s0
 cell 9 1 0 Number(2.0) None s0
 sheet 10 2024 Visible
-default width 10 80
+default width 10 88
 cell 10 0 0 Number(1.0) None s0
 cell 10 1 0 Number(2.0) None s0
 sheet 11 A1 Visible
-default width 11 80
+default width 11 88
 cell 11 0 0 Number(1.0) None s0
 cell 11 1 0 Number(2.0) None s0
 sheet 12 XFD1 Visible
-default width 12 80
+default width 12 88
 cell 12 0 0 Number(1.0) None s0
 cell 12 1 0 Number(2.0) None s0
 sheet 13 XFE1 Visible
-default width 13 80
+default width 13 88
 cell 13 0 0 Number(1.0) None s0
 cell 13 1 0 Number(2.0) None s0
 sheet 14 R Visible
-default width 14 80
+default width 14 88
 cell 14 0 0 Number(1.0) None s0
 cell 14 1 0 Number(2.0) None s0
 sheet 15 C Visible
-default width 15 80
+default width 15 88
 cell 15 0 0 Number(1.0) None s0
 cell 15 1 0 Number(2.0) None s0
 sheet 16 RC Visible
-default width 16 80
+default width 16 88
 cell 16 0 0 Number(1.0) None s0
 cell 16 1 0 Number(2.0) None s0
 sheet 17 R2C3 Visible
-default width 17 80
+default width 17 88
 cell 17 0 0 Number(1.0) None s0
 cell 17 1 0 Number(2.0) None s0
 sheet 18 TRUE Visible
-default width 18 80
+default width 18 88
 cell 18 0 0 Number(1.0) None s0
 cell 18 1 0 Number(2.0) None s0
 sheet 19 SALES Visible
-default width 19 80
+default width 19 88
 cell 19 0 0 Number(1.0) None s0
 cell 19 1 0 Number(2.0) None s0
 sheet 20 Q3 SALES Visible
-default width 20 80
+default width 20 88
 cell 20 0 0 Number(1.0) None s0
 cell 20 1 0 Number(2.0) None s0

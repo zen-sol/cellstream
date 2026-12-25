@@ -11,59 +11,59 @@ property last_modified_by Some("JRGLASSBURN")
 property created Some(Timestamp { seconds: 1244658442 })
 property modified Some(Timestamp { seconds: 1291817945 })
 sheet 0 AllStateCharterData07 Visible
-default width 0 75
-width 0 0 54
-width 0 1 75
-width 0 2..=3 54
-width 0 4 180
-width 0 5 90
-width 0 6 86
-width 0 7 54
-width 0 8 77
-width 0 9 75
-width 0 10 78
-width 0 11 81
-width 0 12..=13 86
-width 0 14 78
-width 0 15 81
-width 0 16 78
-width 0 17 86
-width 0 18..=23 78
-width 0 24 81
-width 0 25..=26 78
-width 0 27 76
-width 0 28..=33 77
-width 0 34 84
-width 0 35..=37 78
-width 0 38 84
-width 0 39..=58 76
-width 0 59 84
-width 0 60..=61 83
-width 0 62 72
-width 0 63..=70 82
-width 0 71 84
-width 0 72 82
-width 0 73 77
-width 0 74 76
-width 0 75..=81 77
-width 0 82 76
-width 0 83 77
-width 0 84..=85 78
-width 0 86..=88 77
-width 0 89..=90 76
-width 0 91..=93 77
-width 0 94 78
-width 0 95 76
-width 0 96 78
-width 0 97 76
-width 0 98..=100 78
-width 0 101 76
-width 0 102..=104 78
-width 0 105..=111 76
-width 0 112 77
-width 0 113 108
-width 0 114 78
-width 0 115..=255 75
+default width 0 86
+width 0 0 62
+width 0 1 86
+width 0 2..=3 62
+width 0 4 206
+width 0 5 103
+width 0 6 98
+width 0 7 62
+width 0 8 88
+width 0 9 86
+width 0 10 89
+width 0 11 93
+width 0 12..=13 98
+width 0 14 89
+width 0 15 93
+width 0 16 89
+width 0 17 98
+width 0 18..=23 89
+width 0 24 93
+width 0 25..=26 89
+width 0 27 87
+width 0 28..=33 88
+width 0 34 96
+width 0 35..=37 89
+width 0 38 96
+width 0 39..=58 87
+width 0 59 96
+width 0 60..=61 95
+width 0 62 82
+width 0 63..=70 94
+width 0 71 96
+width 0 72 94
+width 0 73 88
+width 0 74 87
+width 0 75..=81 88
+width 0 82 87
+width 0 83 88
+width 0 84..=85 89
+width 0 86..=88 88
+width 0 89..=90 87
+width 0 91..=93 88
+width 0 94 89
+width 0 95 87
+width 0 96 89
+width 0 97 87
+width 0 98..=100 89
+width 0 101 87
+width 0 102..=104 89
+width 0 105..=111 87
+width 0 112 88
+width 0 113 123
+width 0 114 89
+width 0 115..=255 86
 style 0 Style { font: Font { name: Some("Arial"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(\"$\"* #,##0.00_);_(\"$\"* \\(#,##0.00\\);_(\"$\"* \"-\"??_);_(@_)"), indent: None }
 cell 0 0 0 String("FY 2006-07 Florida Charter School Revenue Data") None s0
 style 1 Style { font: Font { name: Some("Arial"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(* #,##0.00_);_(* \\(#,##0.00\\);_(* \"-\"??_);_(@_)"), indent: None }
@@ -299,4 +299,4 @@ cell 0 3 74 String("Other State appropriations") None s34
 cell 0 3 75 String("Grants and program Income") None s34
 cell 0 3 76 String("Local Sources") None s34
 cell 0 3 77 String("\"Contributions and Other\" / Operating grants") None s34
-… 61276 more lines, 60805 Cells, sha256 655599a82993a5700a6ec19ec6aafabff87f26f2456a031c9ee1a33435d2b7fe
+… 61276 more lines, 60805 Cells, sha256 8747d9cb34f2bcaacde589b2d493de65fbca6c760d93fad004bae818495599ea

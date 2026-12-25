@@ -3,7 +3,8 @@
 use std::path::PathBuf;
 
 use crate::csv::Encoding;
-use crate::{DocumentProperties, Error, ErrorKind, Format, Result};
+use crate::style::validate;
+use crate::{DocumentProperties, Error, ErrorKind, Font, Format, Result, Style};
 
 /// Options to open a Workbook for Streaming Read.
 ///
@@ -111,6 +112,9 @@ pub struct WriteOptions {
     pub(crate) properties: DocumentProperties,
     /// `None` is level 5 (#833, user decision).
     compression: Option<u8>,
+    /// The Normal font: only the name and the size, each `None` for the one
+    /// of the File Format.
+    normal_font: Font,
 }
 
 impl WriteOptions {
@@ -171,6 +175,67 @@ impl WriteOptions {
                 format!("the compression level must be from 1 to 9, {level} given"),
             ))
         }
+    }
+
+    /// The Normal font of the Workbook, with its size in points: the one of
+    /// the Cells whose Style names no font, and the one that the widths of
+    /// the columns are measured in. By default Calibri 11 in xlsx, Arial 10
+    /// in xls and Liberation Sans 10 in ods; ignored for csv.
+    ///
+    /// The widths are the ones Excel shows with Calibri 11 and 12, Aptos
+    /// Narrow 11 and 12, Arial 10 and 11, and Verdana 10. The digits of any
+    /// other font count as 7 px wide: Excel then shows a width that can
+    /// differ, by up to 0.2 characters in xlsx and xls; in ods, which holds
+    /// lengths, by as much as the digits differ.
+    ///
+    /// Creating fails as [`add_style`](crate::Writer::add_style) does for
+    /// the font of a Style: [`ErrorKind::InvalidValue`] for an empty name or
+    /// a size that is not a finite number greater than 0, and in xlsx and
+    /// xls [`ErrorKind::LimitExceeded`] for a name longer than 31 characters
+    /// or a size outside 1 to 409 points.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use cellstream::{Format, WriteOptions, Writer};
+    ///
+    /// let options = WriteOptions::default().normal_font("Verdana", 10.0);
+    /// let mut writer = Writer::create(Vec::new(), Format::Xlsx, options)?;
+    /// writer.start_sheet("Data", &[(0, 20.0)])?;
+    /// writer.finish()?;
+    /// # Ok::<(), cellstream::Error>(())
+    /// ```
+    #[must_use]
+    pub fn normal_font(self, name: impl Into<String>, size: f64) -> Self {
+        self.normal_font_parts(Some(name.into()), Some(size))
+    }
+
+    /// [`normal_font`](Self::normal_font) for the Binding, where each part
+    /// can be missing: it is then the one of the File Format.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn normal_font_parts(mut self, name: Option<String>, size: Option<f64>) -> Self {
+        self.normal_font.name = name;
+        self.normal_font.size = size;
+        self
+    }
+
+    /// The Normal font as the font of a Style, for the checks that a File
+    /// Format makes of one; `None` if the options say nothing.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::InvalidValue`] for a size no File Format accepts.
+    pub(crate) fn normal_style(&self) -> Result<Option<Style>> {
+        if self.normal_font == Font::default() {
+            return Ok(None);
+        }
+        let style = Style {
+            font: self.normal_font.clone(),
+            ..Style::default()
+        };
+        validate(&style)?;
+        Ok(Some(style))
     }
 
     /// The File Format of the output. With [`create_path`](crate::create_path)

@@ -17,6 +17,7 @@ use super::strings::{short_xl_unicode_string, xl_unicode_string};
 use super::theme::ThemeRecord;
 use super::xf_ext::{ExtColor, Source, XfExtensions};
 use crate::color::{DEFAULT_PALETTE, apply_tint};
+use crate::columns::DigitWidth;
 use crate::le::u16_at;
 use crate::memory::{Charge, MemoryBudget};
 use crate::number_format::{built_in_date_kind, built_in_format, date_kind};
@@ -152,6 +153,10 @@ pub(super) struct Stylesheet {
     pub(super) styles: Vec<Style>,
     /// What the Number Format of each Style makes of a serial (spec §5.1).
     pub(super) date_kinds: Vec<Option<DateKind>>,
+    /// The digits of the Normal font: for the widths Excel takes the first
+    /// Font record, whatever the XF of Normal says (spec §5.4;
+    /// `normal-font-style-xf.xls`).
+    pub(super) digit: DigitWidth,
 }
 
 impl Default for StyleRecords {
@@ -296,6 +301,9 @@ impl StyleRecords {
         let mut stylesheet = Stylesheet {
             styles: Vec::new(),
             date_kinds: Vec::new(),
+            digit: self.fonts.first().map_or_else(DigitWidth::default, |font| {
+                DigitWidth::of(font.name.as_deref(), font.size)
+            }),
         };
         for (index, xf) in self.xfs.iter().enumerate() {
             charge.add(budget, style_len(&self, xf))?;

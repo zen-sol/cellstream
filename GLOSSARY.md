@@ -72,6 +72,10 @@ _Avoid_: testo formattato
 L'aspetto di una Cell (font, colori, bordi, allineamento, Number Format). Si distingue dal valore della Cell.
 _Avoid_: formattazione, format
 
+**Normal Font**:
+Il font delle Cell il cui Style non ne nomina uno, uno solo per Workbook. La larghezza delle sue cifre è l'unità di misura delle larghezze delle colonne.
+_Avoid_: default font, font predefinito, font base
+
 **Number Format**:
 La regola che stabilisce come si visualizza il valore numerico di una Cell (per esempio `0.00%`, `dd/mm/yyyy`). Fa parte dello Style.
 _Avoid_: format, mask

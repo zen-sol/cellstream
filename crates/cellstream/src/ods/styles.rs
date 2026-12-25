@@ -9,6 +9,7 @@ use std::io::{BufRead, BufReader, Read, Seek};
 use super::columns::{ColumnSheet, Written};
 use super::parents::Parents;
 use super::{ENTRY_ESTIMATE, OFFICE_NS, STYLE_NS, corrupt};
+use crate::columns::DigitWidth;
 use crate::memory::{Charge, MemoryBudget};
 use crate::number_format::from_ods::DataStyles;
 use crate::style::from_ods::{Properties, font_face};
@@ -35,6 +36,9 @@ pub(super) struct CellStyles {
     charge: Charge,
     /// The capacity of `styles` in the Memory Budget.
     styles_charge: Charge,
+    /// The digits of the Normal font: for Excel the one of the default of
+    /// the Workbook (`normal-font-*.ods`).
+    digit: DigitWidth,
 }
 
 /// The cell styles while the package opens: the common styles of
@@ -240,7 +244,10 @@ impl StyleSheet {
             ),
             None,
         );
-        let mut styles = CellStyles::default();
+        let mut styles = CellStyles {
+            digit: DigitWidth::of(default.font.name.as_deref(), default.font.size),
+            ..CellStyles::default()
+        };
         styles
             .styles_charge
             .push(&mut styles.styles, Style::default(), budget)?;
@@ -289,6 +296,11 @@ impl StyleSheet {
 }
 
 impl CellStyles {
+    /// The digits of the Normal font, for the column widths.
+    pub(super) fn digit(&self) -> DigitWidth {
+        self.digit
+    }
+
     /// Adds the Style of the cell style `name` as the next [`StyleId`].
     fn push(&mut self, name: &str, style: Style, budget: &mut MemoryBudget) -> Result<()> {
         let strings = style.font.name.as_ref().map_or(0, String::len)

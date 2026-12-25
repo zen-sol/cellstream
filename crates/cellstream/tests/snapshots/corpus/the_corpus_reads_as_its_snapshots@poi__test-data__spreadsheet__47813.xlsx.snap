@@ -11,10 +11,10 @@ property last_modified_by Some("Yegor Kozlov")
 property created Some(Timestamp { seconds: 1252553756 })
 property modified Some(Timestamp { seconds: 1252767470 })
 sheet 0 Numbers Visible
-default width 0 77
-width 0 0 50
-width 0 1 41
-width 0 2 45
+default width 0 88
+width 0 0 57
+width 0 1 47
+width 0 2 51
 style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.000"), indent: None }
 cell 0 0 0 String("Angle") None s0
 cell 0 0 1 String("Sine") None s0
@@ -217,4 +217,4 @@ cell 0 65 1 Number(0.898794046299167) Some("=SIN(RADIANS(A66))") s1
 cell 0 65 2 Number(0.43837114678907746) Some("=COS(RADIANS(A66))") s1
 cell 0 66 0 Number(65.0) None s1
 cell 0 66 1 Number(0.9063077870366499) Some("=SIN(RADIANS(A67))") s1
-… 1969 more lines, 1964 Cells, sha256 6d1fbdd11125ce1dc53ad83718432410f5120f78a7e582d784c28c161b2e44ae
+… 1969 more lines, 1964 Cells, sha256 23a8bb3c635728ea2fe55fb093d6f4b7e8621b1696afb7b4b5abd91bdc90645b

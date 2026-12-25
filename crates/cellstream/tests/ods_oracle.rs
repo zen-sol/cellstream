@@ -262,6 +262,11 @@ fn ods_read_as_their_xlsx() {
                 return;
             }
             let xlsx = ods.parent().unwrap().join(format!("../excel/{name}.xlsx"));
+            // Written by hand to see which font Excel measures: no xlsx says
+            // the same, and `normal_font.rs` reads them.
+            if name.starts_with("normal-font-") && !xlsx.exists() {
+                return;
+            }
             assert!(xlsx.exists(), "{} has no xlsx", ods.display());
             insta::assert_snapshot!(differences(&facts(&xlsx), &facts(ods)));
         });

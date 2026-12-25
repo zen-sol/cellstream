@@ -1,0 +1,18 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/libreoffice/normal-font-verdana10.ods
+---
+[default width]
+0 - → 73
+[property]
+author Some("") → None
+last_modified_by Some("") → None
+[width]
+0!C 13 → 14
+0!D 21 → 22
+0!E - → 73
+0!F 85 → 90
+0!G 129 → 137
+0!H 405 → 429
+0!I 805 → 852
+0!K:XFD - → 73

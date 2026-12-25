@@ -11,7 +11,7 @@ property last_modified_by Some("Nicolas Hatcher")
 property created Some(Timestamp { seconds: 1791024258 })
 property modified Some(Timestamp { seconds: 1791024826 })
 sheet 0 Sheet1 Visible
-default width 0 80
+default width 0 88
 style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 Number(0.0) Some("=MAX(TextCell)") s0
 cell 0 0 1 String("max text name") None s0
@@ -54,7 +54,7 @@ cell 0 16 1 String("max local name") None s0
 cell 0 17 0 Number(3.0) Some("=MIN(LocalText, 3)") s0
 cell 0 17 1 String("min local name with number") None s0
 sheet 1 Sheet2 Visible
-default width 1 80
+default width 1 88
 cell 1 0 0 Number(0.0) Some("=MAX(TextCell)") s0
 cell 1 0 1 String("max text name from other sheet") None s0
 cell 1 1 0 Number(20.0) Some("=MAX(NumCells)") s0

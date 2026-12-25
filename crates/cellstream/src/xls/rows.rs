@@ -22,7 +22,7 @@ use super::sheet::MAX_COLUMN;
 use super::string_table::StringTable;
 use super::strings::xl_unicode_string;
 use super::stylesheet::DEFAULT_XF;
-use crate::columns::{base_width_pixels, stored_width_pixels};
+use crate::columns::DigitWidth;
 use crate::le::{get_u16, u16_at};
 use crate::memory::{Charge, MemoryBudget};
 use crate::reader::{WidthRange, sort_widths};
@@ -118,6 +118,8 @@ pub(super) struct SheetRows {
     widths: Vec<WidthRange>,
     def_col_width: Option<u16>,
     dx_gcol: Option<u16>,
+    /// The digits of the Normal font, which give the pixels.
+    digit: DigitWidth,
     /// The merged ranges, read with the rows (spec §5.5).
     merges: Vec<CellRange>,
     /// The masters of the shared and array Formulas (spec §5.2).
@@ -134,8 +136,8 @@ pub(super) struct SheetRows {
 
 impl SheetRows {
     /// The rows of the Sheet `sheet`, whose records come next, with
-    /// Formulas pointing to `formulas`.
-    pub(super) fn new(sheet: &str, formulas: Arc<FormulaContext>) -> Self {
+    /// Formulas pointing to `formulas` and widths in digits of `digit`.
+    pub(super) fn new(sheet: &str, formulas: Arc<FormulaContext>, digit: DigitWidth) -> Self {
         Self {
             sheet: sheet.to_owned(),
             queue: VecDeque::new(),
@@ -145,6 +147,7 @@ impl SheetRows {
             widths: Vec::new(),
             def_col_width: None,
             dx_gcol: None,
+            digit,
             merges: Vec::new(),
             masters: FormulaMasters::new(formulas),
             last_formula: None,
@@ -371,12 +374,13 @@ impl SheetRows {
     /// `DxGCol` wins, in 1/256 of a character as `coldx`, over the whole
     /// characters of `DefColWidth`.
     pub(super) fn widths(&self) -> ColumnWidths {
-        let precise = |width: u16| stored_width_pixels(f64::from(width) / 256.0);
-        let default = self
-            .dx_gcol
-            .and_then(precise)
-            .or_else(|| self.def_col_width.map(base_width_pixels));
-        ColumnWidths::from_pixels(self.widths.clone(), default)
+        let digit = self.digit;
+        let precise = |width: u16| digit.stored_width_pixels(f64::from(width) / 256.0);
+        let default = self.dx_gcol.and_then(precise).or_else(|| {
+            self.def_col_width
+                .map(|chars| digit.base_width_pixels(chars))
+        });
+        ColumnWidths::from_pixels(self.widths.clone(), default, digit)
     }
 
     /// Reads `record`, the current one of `records`, which gives widths.
@@ -418,7 +422,8 @@ impl SheetRows {
         let pixels = if u16_at(data, 8) & HIDDEN != 0 {
             0
         } else {
-            stored_width_pixels(f64::from(coldx) / 256.0).unwrap_or(0)
+            let width = f64::from(coldx) / 256.0;
+            self.digit.stored_width_pixels(width).unwrap_or(0)
         };
         self.ranges_charge
             .add(budget, WIDTH_ESTIMATE)

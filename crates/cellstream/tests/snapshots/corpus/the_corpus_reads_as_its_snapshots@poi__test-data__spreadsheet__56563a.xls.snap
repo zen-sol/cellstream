@@ -11,7 +11,7 @@ property last_modified_by Some("User")
 property created Some(Timestamp { seconds: 1401086780 })
 property modified Some(Timestamp { seconds: 1401087141 })
 sheet 0 Sheet1 Visible
-width 0 0 149
+width 0 0 170
 style 0 Style { font: Font { name: Some("Tahoma"), size: Some(10.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("Date") None s0
 cell 0 0 1 String("Col2") None s0

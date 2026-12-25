@@ -45,6 +45,7 @@ pub(super) fn normalized(workbook: &Workbook) -> Workbook {
     Workbook {
         sheets,
         properties: DocumentProperties::default(),
+        normal_font: None,
     }
 }
 

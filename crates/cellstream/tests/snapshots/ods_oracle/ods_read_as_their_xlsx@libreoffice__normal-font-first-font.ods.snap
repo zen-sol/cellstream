@@ -1,0 +1,10 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/libreoffice/normal-font-first-font.ods
+---
+[default width]
+0 88 → 79
+[width]
+0!A - → 79
+0!B 86 → 79
+0!C:XFD - → 79

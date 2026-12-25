@@ -19,6 +19,7 @@ use super::sheet::{Context, SheetReader, Strings};
 use super::stylesheet::{read_stylesheet, read_theme};
 use super::xstring::decode_xstring;
 use super::{corrupt, flag};
+use crate::columns::DigitWidth;
 use crate::error::Poison;
 use crate::memory::{Charge, MemoryBudget};
 use crate::reader::{self, SheetInfo, SheetKind, SheetSelector, SheetVisibility, find_sheet};
@@ -66,6 +67,8 @@ pub struct Reader<R> {
     styles: Vec<Style>,
     /// What the Number Format of each Style makes of a serial (spec §5.1).
     date_kinds: Vec<Option<DateKind>>,
+    /// The digits of the Normal font, for the column widths (spec §5.4).
+    digit: DigitWidth,
     /// Serials stay Numbers (spec §5.1).
     raw_dates: bool,
     /// The Core Properties part, maybe missing.
@@ -177,6 +180,7 @@ impl<R: Read + Seek> Reader<R> {
             date1904,
             styles: stylesheet.styles,
             date_kinds: stylesheet.date_kinds,
+            digit: stylesheet.digit,
             raw_dates: options.raw_dates,
             core_part,
             properties: None,
@@ -299,7 +303,7 @@ impl<R: Read + Seek> Reader<R> {
                     .with_location(at.with_part(&part)),
             );
         };
-        let mut sheet = SheetReader::new(entry, &part, name);
+        let mut sheet = SheetReader::new(entry, &part, name, self.digit);
         // Spec §5.4: the widths come before the rows.
         sheet.read_head(&mut self.budget)?;
         self.sheet = Some(sheet);

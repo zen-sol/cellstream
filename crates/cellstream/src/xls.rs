@@ -53,7 +53,6 @@ use self::stylesheet::DEFAULT_XF;
 use self::summary_information::CP_WINUNICODE;
 use crate::cfb::{Stream, write_container};
 use crate::cited_sheets::CitedSheets;
-use crate::columns::check_options;
 use crate::error::{Poison, fit};
 use crate::memory::{Charge, MemoryBudget, recycled};
 use crate::process::{Owned, Process};
@@ -159,11 +158,16 @@ impl<W: Write> Writer<W> {
     /// [`ErrorKind::Usage`] if the Memory Budget is below 1 MiB or the options
     /// declare another File Format; [`ErrorKind::LimitExceeded`] or
     /// [`ErrorKind::InvalidValue`] for Document Properties that no File Format
-    /// can store; [`ErrorKind::Io`] if the temporary files cannot be created.
+    /// can store or a [`WriteOptions::normal_font`] that xls cannot;
+    /// [`ErrorKind::Io`] if the temporary files cannot be created.
     pub fn create(sink: W, options: WriteOptions) -> Result<Self> {
         Format::Xls.check_declared(options.common.format)?;
         let mut budget = MemoryBudget::new(options.common.memory_budget)?;
         options.properties.validate()?;
+        let mut styles = Styles::new();
+        if let Some(normal) = options.normal_style()? {
+            styles = styles.with_normal(&normal.font)?;
+        }
         let dir = options.common.temp_dir.unwrap_or_else(std::env::temp_dir);
         let registry = StyleRegistry::new(&mut budget)?;
         Ok(Self {
@@ -171,7 +175,7 @@ impl<W: Write> Writer<W> {
             rename: None,
             budget,
             registry,
-            styles: Styles::new(),
+            styles,
             strings: SharedStrings::new(temp_file(&dir)?),
             links: Links::default(),
             cited: CitedSheets::default(),
@@ -250,10 +254,11 @@ impl<W: Write> Writer<W> {
             }
             let others = this.sheets.iter().map(|s| s.name.as_str());
             check_sheet_name(name, others.chain(this.current.as_ref().map(Sheet::name)))?;
-            let default = check_options(options, GRID)?;
+            let digit = this.styles.digit();
+            let default = digit.check_options(options, GRID)?;
             this.close_sheet()?;
             let first = this.sheets.is_empty();
-            let sheet = Sheet::new(name.into(), first, options.column_widths, default)?;
+            let sheet = Sheet::new(name.into(), first, options.column_widths, default, digit)?;
             this.budget.reserve(sheet.estimate())?;
             this.current = Some(sheet);
             Ok(())
@@ -922,7 +927,8 @@ mod tests {
     fn start_sheet_refuses_more_than_32767_sheets() {
         let mut writer = Writer::create(Vec::new(), WriteOptions::default()).unwrap();
         for i in 0..32_766 {
-            let sheet = Sheet::new(format!("S{i}"), i == 0, &[], 64).unwrap();
+            let digit = writer.styles.digit();
+            let sheet = Sheet::new(format!("S{i}"), i == 0, &[], 64, digit).unwrap();
             writer.current = Some(sheet);
             writer.close_sheet().unwrap();
         }

@@ -3,7 +3,7 @@
 //!
 //! Fonts, fills, borders, custom Number Formats and cell formats (`cellXfs`)
 //! are deduplicated while Styles are registered, then written at `finish()`
-//! with the fixed entries of spec §9.1: font 0 Calibri 11, fills 0 and 1
+//! with the fixed entries of spec §9.1: font 0 the Normal font, fills 0 and 1
 //! reserved, border 0 empty, one `cellStyleXfs` entry and the Normal cell
 //! style.
 
@@ -13,6 +13,7 @@ use std::io::Write;
 
 use super::package::{CHUNK, DECLARATION, MAIN_NS};
 use super::stylesheet::{BORDER_STYLES, H_ALIGNS, V_ALIGNS, name_of, text_rotation};
+use crate::columns::DigitWidth;
 use crate::error::fit;
 use crate::memory::MemoryBudget;
 use crate::number_text::number_text;
@@ -21,8 +22,8 @@ use crate::style::cell_formats::{self, CellFormat, CellFormatTable, CustomFormat
 use crate::xml::{check_xml_text, push_attribute};
 use crate::zip_archive::ZipArchive;
 use crate::{
-    Border, Borders, Color, Diagonal, Error, ErrorKind, Format, HAlign, Result, Style, StyleId,
-    Underline, VAlign,
+    Border, Borders, Color, Diagonal, Error, ErrorKind, Font, Format, HAlign, Result, Style,
+    StyleId, Underline, VAlign,
 };
 
 /// [MS-OI29500] 2.1.700 (Part 1 §18.8.10): at most 65,430 cell formats,
@@ -33,7 +34,7 @@ const MAX_CELL_XFS: usize = 65_430;
 const MAX_CUSTOM_FORMATS: usize = 206;
 /// The font sizes Excel accepts, in points (spec §9.1).
 const FONT_SIZES: std::ops::RangeInclusive<f64> = 1.0..=409.0;
-/// The Normal font of every Workbook written (spec §5.4).
+/// The Normal font of a Workbook whose options say nothing (spec §5.4).
 const DEFAULT_FONT: &str = "Calibri";
 const DEFAULT_SIZE: f64 = 11.0;
 /// Estimated bytes of one table entry kept in RAM: the entry, its map slot
@@ -225,7 +226,8 @@ pub(super) type XfLookup = cell_formats::CellFormatLookup<Xf, u32>;
 
 /// The Style tables of one Workbook being written.
 pub(super) struct Styles {
-    /// Font 0 is the default font.
+    /// The Normal font (spec §5.4), which is font 0.
+    normal: FontKey,
     fonts: Vec<FontKey>,
     font_ids: HashMap<FontKey, u32>,
     /// Solid fills after the two reserved ones.
@@ -245,6 +247,7 @@ impl Styles {
     pub(super) fn new() -> Self {
         let font = FontKey::default_font();
         Self {
+            normal: font.clone(),
             font_ids: HashMap::from([(font.clone(), 0)]),
             fonts: vec![font],
             fills: Vec::new(),
@@ -254,6 +257,27 @@ impl Styles {
             formats: CustomFormats::new(MAX_CUSTOM_FORMATS, Format::Xlsx),
             xfs: CellFormatTable::new(Xf::default(), 0, MAX_CELL_XFS, ENTRY_ESTIMATE),
         }
+    }
+
+    /// The tables, still with only the default Style, with `font` as the
+    /// Normal font.
+    ///
+    /// # Errors
+    ///
+    /// Those of the font of a Style.
+    pub(super) fn with_normal(mut self, font: &Font) -> Result<Self> {
+        self.normal = self.font_key(font)?;
+        self.font_ids = HashMap::from([(self.normal.clone(), 0)]);
+        self.fonts = vec![self.normal.clone()];
+        Ok(self)
+    }
+
+    /// The digits of the Normal font, for the column widths.
+    pub(super) fn digit(&self) -> DigitWidth {
+        DigitWidth::of(
+            Some(&self.normal.name),
+            Some(f64::from_bits(self.normal.size)),
+        )
     }
 
     /// The cell formats, to look up the one of a Cell.
@@ -357,10 +381,15 @@ impl Styles {
         })
     }
 
-    /// The font of a Style: a new font if needed, and its index.
-    fn plan_font(&self, style: &Style) -> Result<(Option<FontKey>, u32)> {
-        let font = &style.font;
-        let name = font.name.clone().unwrap_or_else(|| DEFAULT_FONT.into());
+    /// The font of a Style, what it does not say taken from the Normal font.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::InvalidValue`] for a name that is empty or that XML
+    /// cannot hold; [`ErrorKind::LimitExceeded`] for a name or a size beyond
+    /// the limits of xlsx.
+    fn font_key(&self, font: &Font) -> Result<FontKey> {
+        let name = font.name.as_ref().unwrap_or(&self.normal.name).clone();
         let units = name.encode_utf16().count();
         if units == 0 {
             return Err(Error::new(ErrorKind::InvalidValue, "font name is empty"));
@@ -373,14 +402,14 @@ impl Styles {
                 format!("font name {name:?} is longer than the {MAX_FONT_NAME} characters of xlsx"),
             ));
         }
-        let size = font.size.unwrap_or(DEFAULT_SIZE);
+        let size = font.size.unwrap_or(f64::from_bits(self.normal.size));
         if !FONT_SIZES.contains(&size) {
             return Err(Error::new(
                 ErrorKind::LimitExceeded,
                 format!("font size {size} is outside the 1 to 409 points of xlsx"),
             ));
         }
-        let key = FontKey {
+        Ok(FontKey {
             name,
             size: size.to_bits(),
             bold: font.bold == Some(true),
@@ -388,7 +417,12 @@ impl Styles {
             underline: font.underline,
             strikethrough: font.strikethrough == Some(true),
             color: font.color,
-        };
+        })
+    }
+
+    /// The font of a Style: a new font if needed, and its index.
+    fn plan_font(&self, style: &Style) -> Result<(Option<FontKey>, u32)> {
+        let key = self.font_key(&style.font)?;
         match self.font_ids.get(&key) {
             Some(&id) => Ok((None, id)),
             None => Ok((Some(key), next_id(self.fonts.len())?)),
