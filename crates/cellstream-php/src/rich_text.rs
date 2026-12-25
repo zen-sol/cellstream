@@ -3,7 +3,7 @@
 use std::cell::OnceCell;
 
 use crate::coerce::Coerced;
-use crate::exception::{self, type_error};
+use crate::exception::{self, Refused, type_error};
 use crate::style::Font;
 use crate::values::{Array, Bytes, Object, Readonly, utf8};
 use ext_php_rs::boxed::ZBox;
@@ -57,7 +57,7 @@ impl RichText {
     /// `\TypeError` for a run that is neither a string nor a `TextRun`;
     /// `InvalidValue` for a string that is not UTF-8 or a colour that is not
     /// hex RGB (§7.1).
-    pub fn write(&self) -> PhpResult<&cellstream::RichText> {
+    pub fn write(&self) -> Result<&cellstream::RichText, Refused> {
         if let Some(core) = self.core.get() {
             return Ok(core);
         }
@@ -68,9 +68,9 @@ impl RichText {
             } else if let Some(run) = <&TextRun>::from_zval(run) {
                 run.write()?
             } else {
-                return Err(type_error(
-                    "a run of RichText::$runs is not a string or a TextRun",
-                ));
+                return Err(
+                    type_error("a run of RichText::$runs is not a string or a TextRun").into(),
+                );
             });
         }
         Ok(self.core.get_or_init(|| cellstream::RichText::new(runs)))
@@ -117,7 +117,7 @@ pub struct TextRun {
 
 impl TextRun {
     /// The run for the Core.
-    fn write(&self) -> PhpResult<cellstream::TextRun> {
+    fn write(&self) -> Result<cellstream::TextRun, Refused> {
         let mut run = cellstream::TextRun::new(utf8(&self.text.0, "TextRun::$text")?);
         if let Some(font) = &self.font {
             run.font = Some(font.get()?.write()?);

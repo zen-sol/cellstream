@@ -233,11 +233,12 @@ impl<W: Write> Writer<W> {
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::LimitExceeded`] for a name that xls does not accept (1 to
-    /// 31 characters, none of `[ ] : * ? / \`, no `'` at either end, unique
-    /// regardless of case), beyond 32,767 Sheets or for a column beyond 256;
-    /// [`ErrorKind::InvalidValue`] for a width that is not a number from 0
-    /// to 255; [`ErrorKind::Usage`] for a column given twice.
+    /// [`ErrorKind::InvalidValue`] for a name that xls does not accept (not
+    /// empty, none of `[ ] : * ? / \`, no `'` at either end, unique
+    /// regardless of case) or a width that is not a number from 0 to 255;
+    /// [`ErrorKind::LimitExceeded`] for a name longer than 31 characters,
+    /// beyond 32,767 Sheets or for a column beyond 256;
+    /// [`ErrorKind::Usage`] for a column given twice.
     pub fn start_sheet<'a>(
         &mut self,
         name: &str,

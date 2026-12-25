@@ -1275,12 +1275,16 @@ fn limits_are_recoverable() {
         kind(w.merge_cells(CellRange::new(1, 0, 2, 0).unwrap())),
         ErrorKind::Usage
     );
-    for name in ["", "a[b", "x".repeat(32).as_str(), "'quoted", "s"] {
-        assert_eq!(
-            kind(w.start_sheet(name, &[])),
-            ErrorKind::LimitExceeded,
-            "{name:?}"
-        );
+    // User decision (#834): only the length is a limit.
+    for (name, expected) in [
+        ("", ErrorKind::InvalidValue),
+        ("a[b", ErrorKind::InvalidValue),
+        ("'quoted", ErrorKind::InvalidValue),
+        ("quoted'", ErrorKind::InvalidValue),
+        ("s", ErrorKind::InvalidValue),
+        ("x".repeat(32).as_str(), ErrorKind::LimitExceeded),
+    ] {
+        assert_eq!(kind(w.start_sheet(name, &[])), expected, "{name:?}");
     }
     assert_eq!(
         kind(w.start_sheet("T", &[(256, 10.0)])),

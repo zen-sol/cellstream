@@ -10,7 +10,7 @@ use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendCallable, ZendObject, Zval};
 use ext_php_rs::zend::ClassEntry;
 
-use crate::exception;
+use crate::exception::{self, Refused};
 use crate::values::instance_of;
 
 /// A `\DateTimeInterface` of the user, kept as the same object: the getter
@@ -171,7 +171,7 @@ fn wall_time_of(date: &ZendObject) -> Option<cellstream::DateTime> {
 ///
 /// `InvalidValue` for a year outside 1..=9999, which a `DateTime` does not
 /// hold.
-pub fn date_time_of(date: &ZendObject) -> PhpResult<cellstream::DateTime> {
+pub fn date_time_of(date: &ZendObject) -> Result<cellstream::DateTime, Refused> {
     if let Some(date_time) = wall_time_of(date) {
         return Ok(date_time);
     }
@@ -195,7 +195,7 @@ pub fn date_time_of(date: &ZendObject) -> PhpResult<cellstream::DateTime> {
         )
     })();
     made.ok_or_else(|| {
-        exception::invalid_value(&format!("the date {text} is outside the years 1 to 9999"))
+        exception::invalid_value(format!("the date {text} is outside the years 1 to 9999"))
     })
 }
 
@@ -206,7 +206,7 @@ pub fn date_time_of(date: &ZendObject) -> PhpResult<cellstream::DateTime> {
 ///
 /// `InvalidValue` for years or months without the days of `diff()`, which
 /// have no fixed length, and for a span beyond the microseconds of an `i64`.
-pub fn duration_of(interval: &ZendObject) -> PhpResult<cellstream::Duration> {
+pub fn duration_of(interval: &ZendObject) -> Result<cellstream::Duration, Refused> {
     // The properties, not format(), whose %h and the like wrap at 32 bits.
     let field = |name: &str| interval.get_property::<i64>(name);
     // days is false for a DateInterval that diff() did not make.

@@ -181,7 +181,7 @@ fn limits_are_recoverable() {
     );
     assert_eq!(
         kind(writer.start_sheet("a/b", &[])),
-        ErrorKind::LimitExceeded
+        ErrorKind::InvalidValue
     );
     assert_eq!(
         kind(writer.start_sheet(&"x".repeat(32), &[])),
@@ -190,7 +190,7 @@ fn limits_are_recoverable() {
     writer.start_sheet("Data", &[]).unwrap();
     assert_eq!(
         kind(writer.start_sheet("DATA", &[])),
-        ErrorKind::LimitExceeded
+        ErrorKind::InvalidValue
     );
     assert_eq!(
         kind(writer.add_row(1_048_576, cells([(0, Value::Number(1.0))]), None)),

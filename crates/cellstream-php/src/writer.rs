@@ -20,7 +20,7 @@ use ext_php_rs::types::{ArrayKey, ZendClassObject, ZendHashTable, Zval};
 use crate::coerce::Coerced;
 use crate::dates;
 use crate::enums::{Format, SheetVisibility, StyleFidelity};
-use crate::exception::{OrThrow, Poison, type_error, value_error};
+use crate::exception::{OrThrow, Poison, Refused, type_error, value_error};
 use crate::rich_text::RichText;
 use crate::stream::{self, Stream, Target};
 use crate::style::Style;
@@ -47,6 +47,8 @@ pub struct Writer {
     pub(crate) next_row: u64,
     /// How many Sheets `addSheet` started: the last is the open one.
     sheets: u32,
+    /// The name of the open one, for the errors of the Binding (§8.3).
+    sheet_name: String,
     /// The last `Style` object seen and its `StyleId`: only one, so the cache
     /// does not grow with the rows (§7.2, Q9).
     style: Option<(Object<Style>, StyleId)>,
@@ -122,6 +124,7 @@ impl Writer {
             poison: None,
             next_row: 0,
             sheets: 0,
+            sheet_name: String::new(),
             style: None,
         })
     }
@@ -166,6 +169,7 @@ impl Writer {
             each!(sink, sink => sink.start_sheet(name, options)).or_throw()?;
             writer.next_row = 0;
             writer.sheets += 1;
+            name.clone_into(&mut writer.sheet_name);
             Ok(writer.sheets)
         })?;
         Ok(SheetWriter {
@@ -251,7 +255,7 @@ impl Writer {
     /// The `StyleId` of `style`, registered each time the Writer sees an
     /// object other than the last one, which `add_style` deduplicates: an
     /// error, such as `Strict`'s, comes from there (§7.2, Q9).
-    fn style_id(&mut self, style: &Object<Style>) -> PhpResult<StyleId> {
+    fn style_id(&mut self, style: &Object<Style>) -> Result<StyleId, Refused> {
         let address = |object: &Object<Style>| object.zval().object().map(std::ptr::from_ref);
         if let Some((last, id)) = &self.style
             && address(last) == address(style)
@@ -341,25 +345,33 @@ fn add_row<'a>(
         })?),
         None => None,
     };
-    cells.reserve(values.len());
-    for (key, value) in values {
-        let column = column(&key, "$values")?;
-        let (input, style) = input_of(value)?;
-        cells.push((column, input, style));
-    }
-    // The keys of an array are unique: no scratch buffer of a stable sort.
-    cells.sort_unstable_by_key(|&(column, _, _)| column);
+    // Before the values, whose errors name it (§8.3).
     let row = match at {
         Some(row) => row,
         None => u32::try_from(writer.next_row).map_err(|_| {
             exception::limit_exceeded("the row after 4,294,967,296 is past the last of the API")
         })?,
     };
-    let row_style = style.map(|style| writer.style_id(&style)).transpose()?;
+    cells.reserve(values.len());
+    for (key, value) in values {
+        let column = column(&key, "$values")?;
+        let (input, style) =
+            input_of(value).map_err(|e| e.at(&writer.sheet_name, row, Some(column)))?;
+        cells.push((column, input, style));
+    }
+    // The keys of an array are unique: no scratch buffer of a stable sort.
+    cells.sort_unstable_by_key(|&(column, _, _)| column);
+    let row_style = style
+        .map(|style| writer.style_id(&style))
+        .transpose()
+        .map_err(|e| e.at(&writer.sheet_name, row, None))?;
     // In column order, as the Styles were always added (§7.2, Q9).
-    for (_, input, style) in cells.iter_mut() {
+    for (column, input, style) in cells.iter_mut() {
         if let Some(style) = style {
-            input.style = Some(writer.style_id(style)?);
+            let id = writer
+                .style_id(style)
+                .map_err(|e| e.at(&writer.sheet_name, row, Some(*column)))?;
+            input.style = Some(id);
         }
     }
     let sink = writer.sink()?;
@@ -404,7 +416,7 @@ fn column(key: &ArrayKey<'_>, array: &str) -> PhpResult<u16> {
 
 /// The Cell of the PHP `value`, a `Cell` or a value of §7.1, and its Style
 /// still to register.
-fn input_of(value: &Zval) -> PhpResult<(CellInput<'_>, Option<&Object<Style>>)> {
+fn input_of(value: &Zval) -> Result<(CellInput<'_>, Option<&Object<Style>>), Refused> {
     let Some(cell) = <&Cell>::from_zval(value.dereference()) else {
         return Ok((CellInput::new(value_of(value)?), None));
     };
@@ -431,7 +443,7 @@ fn a1_range(text: &Bytes) -> PhpResult<CellRange> {
 }
 
 /// The Value of the PHP `value` (§7.1).
-pub(crate) fn value_of(value: &Zval) -> PhpResult<Value<'_>> {
+pub(crate) fn value_of(value: &Zval) -> Result<Value<'_>, Refused> {
     let value = value.dereference();
     if value.is_null() {
         Ok(Value::Empty)
@@ -439,7 +451,7 @@ pub(crate) fn value_of(value: &Zval) -> PhpResult<Value<'_>> {
         utf8(text.as_bytes(), "a string").map(Value::String)
     } else if let Some(number) = value.long() {
         if number.unsigned_abs() > cellstream::csv::MAX_EXACT_INTEGER {
-            return Err(exception::invalid_value(&format!(
+            return Err(exception::invalid_value(format!(
                 "the int {number} is beyond ±2^53"
             )));
         }
@@ -462,9 +474,7 @@ pub(crate) fn value_of(value: &Zval) -> PhpResult<Value<'_>> {
     } else if let Some(interval) = values::instance_of(value, "DateInterval") {
         dates::duration_of(interval).map(Value::Duration)
     } else {
-        Err(type_error(
-            "a value of $values has a type §7.1 does not map",
-        ))
+        Err(type_error("a value of $values has a type §7.1 does not map").into())
     }
 }
 
