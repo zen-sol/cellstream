@@ -148,6 +148,7 @@ Ogni modulo registra le sue funzioni e classi con un proprio `register(module)`:
 | `.specs/` del clone principale, condivisa dai worktree (`specs_dir`) | `scripts/fetch_specs.py`, usata da `generate.py` e `validate_ods.py` |
 | Lo stream `Workbook` di un xls e i suoi record (`workbook_stream`, `records`) | `scripts/xls_formula_dump.py`, usati da `formula_seeds.py` |
 | La copia dell'albero in WSL con rsync e la corsa lì (`in_wsl`), per `scripts/bench`, `scripts/fuzz` e `scripts/php` | `scripts/wsl.sh` |
+| Il grafico dei tempi del README (`assets/benchmark-*.svg`), dalla tabella di `docs/performance.md` | `scripts/readme_chart.py` |
 | Se il branch tocca dei percorsi (`changed`), per saltare php, fuzz e bench | `scripts/check` |
 
 ## Benchmark (`bench/`)

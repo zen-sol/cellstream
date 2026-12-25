@@ -152,6 +152,7 @@ core_checks() {
   step hooks bash .claude/hooks/rs-edits-via-edit.test.sh
   step hooks-bench bash .claude/hooks/bench-vendor.test.sh
   step generated "$py" -I scripts/generate.py --check
+  step chart "$py" -I scripts/readme_chart.py --check
   step licenses same_licenses
   step consts "$py" -I scripts/duplicate_consts.py
   step workflows "$py" -I scripts/actionlint.py
