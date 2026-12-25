@@ -182,6 +182,48 @@ final class WriterTest extends TestCase
         Writer::create(self::temporary('csv'), csv: new CsvOptions(lineEnding: ';'));
     }
 
+    public function testTheCompressionLevelIsThatOfTheCoreAnd5ByDefault(): void
+    {
+        // Spec §7.2 (#833, user decision): from 1 to 9, as in zlib.
+        $file = static function (?int $level): string {
+            $path = self::temporary('xlsx');
+            $writer = $level === null ? Writer::create($path) : Writer::create($path, compression: $level);
+            $sheet = $writer->addSheet('S');
+            for ($i = 0; $i < 2000; $i++) {
+                $sheet->addRow([$i * 1.25, 'order ' . $i * 7919 % 1000]);
+            }
+            $writer->close();
+
+            return (string) file_get_contents($path);
+        };
+        $default = $file(null);
+
+        self::assertTrue($default === $file(5));
+        self::assertFalse($default === $file(6));
+        self::assertGreaterThan(strlen($file(9)), strlen($file(1)));
+    }
+
+    /** @return iterable<string, array{string, int}> */
+    public static function levelsThatAreNone(): iterable
+    {
+        yield '0' => ['xlsx', 0];
+        yield '10' => ['ods', 10];
+        yield 'negative' => ['xlsx', -1];
+        yield '261, 5 in one byte' => ['ods', 261];
+        yield 'in csv, which ignores a valid one' => ['csv', 10];
+        yield 'in xls, which ignores a valid one' => ['xls', 0];
+    }
+
+    #[DataProvider('levelsThatAreNone')]
+    public function testACompressionLevelOutside1To9IsAValueError(string $extension, int $level): void
+    {
+        // Spec §7.2: an invalid option, checked in every File Format as CsvOptions.
+        $this->expectException(\ValueError::class);
+        $this->expectExceptionMessage("\$compression must be from 1 to 9, $level given");
+
+        Writer::create(self::temporary($extension), compression: $level);
+    }
+
     public function testAStringThatIsNotUtf8IsAnInvalidValue(): void
     {
         // Spec §7.1 (7.13a, user decision): the Core takes only UTF-8.

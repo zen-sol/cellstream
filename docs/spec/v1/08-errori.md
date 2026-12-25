@@ -15,7 +15,7 @@
 | `LimitExceeded` | limite del File Format di destinazione; il messaggio nomina il limite | recuperabile |
 | `InvalidValue` | valore che il formato non sa rappresentare | recuperabile |
 | `MemoryBudgetExceeded` | struttura che non può riversarsi su disco oltre il budget | avvelena |
-| `Usage` | uso scorretto dell'API, oggetto avvelenato, opzioni in conflitto in Rust | recuperabile |
+| `Usage` | uso scorretto dell'API, oggetto avvelenato, opzioni non valide o in conflitto in Rust | recuperabile |
 
 ### 8.2 Recuperabili e avvelenanti
 

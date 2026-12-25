@@ -3,7 +3,7 @@
 //! [`zip_source`](crate::zip_source), also ours (spec §4.6).
 //!
 //! Streaming to a plain [`Write`], one entry at a time (APPNOTE 6.3.10):
-//! every entry but the stored `mimetype` is deflated at the default level
+//! every entry but the stored `mimetype` is deflated at the level given
 //! with a data descriptor, every timestamp is 1980-01-01 00:00. An entry
 //! written a piece at a time never uses Zip64: the caller asks
 //! [`ZipArchive::check_room`] before writing, so none reaches 4 GiB
@@ -62,6 +62,7 @@ const VERSION_ZIP64: u16 = 45;
 /// A ZIP archive written to `W` one entry at a time.
 pub(crate) struct ZipArchive<W: Write> {
     sink: Sink<W>,
+    level: Compression,
     /// The entries closed, for the central directory: one per part.
     entries: Vec<Record>,
     /// The open entry, its CRC and sizes still unknown.
@@ -117,13 +118,21 @@ struct Record {
 }
 
 impl<W: Write> ZipArchive<W> {
-    /// An empty archive that writes to `sink`.
+    /// As [`with_level`](Self::with_level), for the tests that do not look at
+    /// the level.
+    #[cfg(test)]
     pub(crate) fn new(sink: W) -> Self {
+        Self::with_level(sink, Compression::default())
+    }
+
+    /// An empty archive that writes to `sink`, deflated at `level`.
+    pub(crate) fn with_level(sink: W, level: Compression) -> Self {
         Self {
             sink: Sink::Plain(Counted {
                 inner: sink,
                 len: 0,
             }),
+            level,
             entries: Vec::new(),
             entry: None,
             entry_len: 0,
@@ -145,7 +154,7 @@ impl<W: Write> ZipArchive<W> {
         let Sink::Plain(out) = std::mem::replace(&mut self.sink, Sink::Broken) else {
             unreachable!("`plain` proved the sink plain");
         };
-        self.sink = Sink::Deflating(Box::new(DeflateEncoder::new(out, Compression::default())));
+        self.sink = Sink::Deflating(Box::new(DeflateEncoder::new(out, self.level)));
         self.entry = Some(Record {
             name: name.to_owned(),
             method: DEFLATED,
@@ -222,7 +231,7 @@ impl<W: Write> ZipArchive<W> {
         let mut crc = Hasher::new();
         crc.update(head);
         crc.combine(rest_crc);
-        let mut deflated_head = DeflateEncoder::new(Vec::new(), Compression::default());
+        let mut deflated_head = DeflateEncoder::new(Vec::new(), self.level);
         // `flush` is a sync flush in `flate2`.
         deflated_head
             .write_all(head)
@@ -423,8 +432,7 @@ impl<W: Write> ZipArchive<W> {
     }
 }
 
-/// A raw deflate stream (RFC 1951) at the default level, with the CRC-32 of
-/// what it holds: an entry compressed ahead of
+/// A raw deflate stream (RFC 1951) with the CRC-32 of what it holds: an entry compressed ahead of
 /// [`ZipArchive::add_deflated_entry`], the body of the ods `content.xml`.
 pub(crate) struct Deflated<W: Write> {
     encoder: DeflateEncoder<W>,
@@ -432,10 +440,10 @@ pub(crate) struct Deflated<W: Write> {
 }
 
 impl<W: Write> Deflated<W> {
-    /// An empty stream that writes to `sink`.
-    pub(crate) fn new(sink: W) -> Self {
+    /// An empty stream that writes to `sink`, deflated at `level`.
+    pub(crate) fn new(sink: W, level: Compression) -> Self {
         Self {
-            encoder: DeflateEncoder::new(sink, Compression::default()),
+            encoder: DeflateEncoder::new(sink, level),
             crc: Hasher::new(),
         }
     }
@@ -689,7 +697,7 @@ mod tests {
     #[test]
     fn deflated_entry_is_its_head_then_the_rest() {
         let text: Vec<u8> = (0..200_000_u32).flat_map(u32::to_le_bytes).collect();
-        let mut rest = Deflated::new(Vec::new());
+        let mut rest = Deflated::new(Vec::new(), Compression::default());
         rest.write(&text).unwrap();
         rest.write(b"</a>").unwrap();
         let (deflated, crc) = rest.finish().unwrap();
@@ -715,10 +723,17 @@ mod tests {
         assert_eq!(entries[2], ("b.xml".to_owned(), b"<b/>".to_vec()));
     }
 
+    /// An empty deflate stream and its CRC.
+    fn empty_stream() -> (Vec<u8>, Hasher) {
+        Deflated::new(Vec::new(), Compression::default())
+            .finish()
+            .unwrap()
+    }
+
     /// The bytes of an archive with only `content.xml`, as if `rest_len`
     /// bytes were in an empty stream: the sizes are what is checked.
     fn deflated_only(head: &[u8], rest_len: u64) -> Vec<u8> {
-        let (deflated, crc) = Deflated::new(Vec::new()).finish().unwrap();
+        let (deflated, crc) = empty_stream();
         let mut zip = ZipArchive::new(Vec::new());
         let deflated_len = deflated.len() as u64;
         zip.add_deflated_entry(
@@ -788,7 +803,7 @@ mod tests {
     // a stream shorter than that would make the archive unreadable.
     #[test]
     fn deflated_entry_shorter_than_said_is_io() {
-        let (deflated, crc) = Deflated::new(Vec::new()).finish().unwrap();
+        let (deflated, crc) = empty_stream();
         let mut zip = ZipArchive::new(Vec::new());
         let error = zip
             .add_deflated_entry("content.xml", b"", &deflated[..], &crc, 0, 100)

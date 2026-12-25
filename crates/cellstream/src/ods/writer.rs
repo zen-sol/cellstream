@@ -12,6 +12,8 @@ use std::io::{BufWriter, Seek, SeekFrom, Write};
 use std::marker::PhantomData;
 use std::mem::take;
 
+use flate2::Compression;
+
 use crate::arrays::ArrayRanges;
 use crate::cited_sheets::CitedSheets;
 use crate::columns::{DEFAULT_PIXELS, check_widths, runs};
@@ -105,6 +107,8 @@ pub struct Writer<W: Write> {
     sink: W,
     rename: Option<Rename<W>>,
     budget: MemoryBudget,
+    /// The deflate level of every entry.
+    level: Compression,
     /// The body of `content.xml`, the `table:table` of the Sheets, deflated.
     body: Deflated<BufWriter<TempFile>>,
     /// The bytes written to `body`.
@@ -214,8 +218,9 @@ impl<W: Write> Writer<W> {
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Usage`] if the Memory Budget is below 1 MiB or the options
-    /// declare another File Format; [`ErrorKind::LimitExceeded`] or
+    /// [`ErrorKind::Usage`] if the Memory Budget is below 1 MiB, the options
+    /// declare another File Format or the compression level is not from 1 to
+    /// 9; [`ErrorKind::LimitExceeded`] or
     /// [`ErrorKind::InvalidValue`] for Document Properties outside the
     /// limits of [`DocumentProperties`](crate::DocumentProperties), or with
     /// a character that XML 1.0 cannot hold; [`ErrorKind::Io`] if the
@@ -224,6 +229,7 @@ impl<W: Write> Writer<W> {
     pub fn create(sink: W, options: WriteOptions) -> Result<Self> {
         Format::Ods.check_declared(options.common.format)?;
         let mut budget = MemoryBudget::new(options.common.memory_budget)?;
+        let level = options.deflate_level()?;
         options.properties.validate()?;
         super::meta::LAYOUT.check(&options.properties)?;
         let registry = StyleRegistry::new(&mut budget)?;
@@ -232,7 +238,8 @@ impl<W: Write> Writer<W> {
             sink,
             rename: None,
             budget,
-            body: Deflated::new(BufWriter::new(temp_file(&dir)?)),
+            level,
+            body: Deflated::new(BufWriter::new(temp_file(&dir)?), level),
             body_len: 0,
             sheets: Vec::new(),
             current: None,
@@ -809,7 +816,7 @@ impl<W: Write> Writer<W> {
             .seek(SeekFrom::End(0))
             .and_then(|len| body.seek(SeekFrom::Start(0)).map(|_| len))
             .map_err(|source| Error::io("cannot read the temporary file of content.xml", source))?;
-        let mut zip = ZipArchive::new(BufWriter::new(self.sink));
+        let mut zip = ZipArchive::with_level(BufWriter::new(self.sink), self.level);
         zip.add_stored_entry("mimetype", super::MEDIA_TYPE.as_bytes())?;
         zip.start_entry("META-INF/manifest.xml")?;
         zip.write(DECLARATION.as_bytes())?;

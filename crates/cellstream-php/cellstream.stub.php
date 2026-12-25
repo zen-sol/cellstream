@@ -492,6 +492,8 @@ final class Writer
      *     `InvalidValue` from the first `addRow()` that passes the object
      * @param ?DocumentProperties $properties a date is written as its instant, `getTimestamp()`
      * @param ?CsvOptions $csv ignored for the other File Formats, but checked
+     * @param int $compression the level of xlsx and ods as in zlib, from 1, the fastest, to 9, the
+     *     smallest file; ignored for csv and xls, but checked
      * @throws \ValueError for an invalid option, or without `$format` an extension that names none
      * @throws Exception when the Workbook cannot be created
      */
@@ -503,6 +505,7 @@ final class Writer
         StyleFidelity $styleFidelity = StyleFidelity::Approximate,
         ?DocumentProperties $properties = null,
         ?CsvOptions $csv = null,
+        int $compression = 5,
     ): self {}
 
     /**
