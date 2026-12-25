@@ -69,6 +69,17 @@ fn future_function(upper: &str) -> Option<&'static (&'static str, FunctionPrefix
         .and_then(|index| functions::FUTURE.get(index))
 }
 
+/// Whether `name`, without prefix and in any case, is a function of the lists
+/// of §9.1: those of ECMA-376 and the future function table.
+fn is_listed_function(name: &str) -> bool {
+    let upper = name.to_ascii_uppercase();
+    functions::FUNCTIONS.binary_search(&upper.as_str()).is_ok() || future_function(&upper).is_some()
+}
+
+/// The prefix of a function of Excel that OpenFormula does not have (spec
+/// §9.3).
+const COM_MICROSOFT: &str = "COM.MICROSOFT.";
+
 /// The OpenFormula name of `name`, an uppercase Excel name without prefix,
 /// when Excel writes it under another name (spec §9.3).
 fn ods_function_name(name: &str) -> Option<&'static str> {
@@ -83,20 +94,19 @@ fn ods_function_name(name: &str) -> Option<&'static str> {
 /// (spec §9.3): the inverse of the table, and where two Excel names give
 /// the same OpenFormula name, the newer, a future function, as Excel reads
 /// it (user decision 6.6); `COM.MICROSOFT.X` is `X` for a function of the
-/// lists of §9.1, and `_xlfn.X` for `ANCHORARRAY` and `SINGLE`, which read
-/// as `#` and `@`. Any other name stays as written.
+/// lists of §9.1, and `_xlfn.X` for any other (user decision, #827 11.7c),
+/// such as `ANCHORARRAY` and `SINGLE`, which read as `#` and `@`. Any other
+/// name stays as written.
 fn excel_function_name(word: &str) -> String {
-    let upper = word.to_ascii_uppercase();
-    if let Some(bare) = upper.strip_prefix("COM.MICROSOFT.") {
-        if functions::FUNCTIONS.binary_search(&bare).is_ok() || future_function(bare).is_some() {
-            return bare.to_owned();
-        }
-        return [ANCHOR_ARRAY, SINGLE]
-            .into_iter()
-            .find(|prefixed| prefixed.strip_prefix(FunctionPrefix::Xlfn.text()) == Some(bare))
-            .unwrap_or(word)
-            .to_owned();
+    if let Some(bare) = strip_prefix_ignore_case(word, COM_MICROSOFT) {
+        let prefix = if is_listed_function(bare) {
+            FunctionPrefix::None
+        } else {
+            FunctionPrefix::Xlfn
+        };
+        return format!("{}{bare}", prefix.text());
     }
+    let upper = word.to_ascii_uppercase();
     let mut excel = ods_functions::RENAMED
         .iter()
         .filter(|(_, open_formula)| *open_formula == upper)
@@ -503,9 +513,7 @@ pub(crate) fn xls_function_name(word: &str) -> Option<String> {
     let known = [FunctionPrefix::XlfnXlws, FunctionPrefix::Xlfn]
         .into_iter()
         .find_map(|prefix| strip_prefix_ignore_case(&upper, prefix.text()))
-        .filter(|bare| {
-            functions::FUNCTIONS.binary_search(bare).is_ok() || future_function(bare).is_some()
-        });
+        .filter(|bare| is_listed_function(bare));
     parser::function_name(known.unwrap_or(word))
 }
 
