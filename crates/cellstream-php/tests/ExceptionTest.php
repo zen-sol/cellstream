@@ -13,6 +13,7 @@ use CellStream\IoFailure;
 use CellStream\LimitExceeded;
 use CellStream\MemoryBudgetExceeded;
 use CellStream\UnsupportedFormat;
+use CellStream\WrongPassword;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
@@ -50,10 +51,24 @@ final class ExceptionTest extends TestCase
     {
         $reflection = new \ReflectionClass($class);
 
-        // InvalidFormula extends InvalidValue (#114).
-        self::assertSame($class !== InvalidValue::class, $reflection->isFinal());
+        // InvalidFormula extends InvalidValue (#114), WrongPassword
+        // EncryptedWorkbook (#32).
+        $parents = [InvalidValue::class, EncryptedWorkbook::class];
+        self::assertSame(!in_array($class, $parents, true), $reflection->isFinal());
         self::assertSame($parent, get_parent_class($class));
         self::assertTrue($reflection->implementsInterface(Exception::class));
+    }
+
+    public function testAWrongPasswordIsAnEncryptedWorkbook(): void
+    {
+        // Spec §8.5 (#32, user decision): existing code keeps working.
+        self::assertSame(EncryptedWorkbook::class, get_parent_class(WrongPassword::class));
+        self::assertTrue((new \ReflectionClass(WrongPassword::class))->isFinal());
+
+        $exception = new WrongPassword('wrong', 7);
+
+        self::assertSame(['wrong', 7], [$exception->getMessage(), $exception->getCode()]);
+        self::assertNull($exception->getPart());
     }
 
     public function testPhpConstructsOneWithTheArgumentsOfException(): void

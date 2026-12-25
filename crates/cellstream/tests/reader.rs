@@ -1107,13 +1107,18 @@ fn excel_xlsx_rows_read_to_the_end() {
         .map(|name| name.to_string_lossy().into_owned())
         .collect();
     assert!(names.len() > 20);
-    // Spec §9.0, [MS-OFFCRYPTO] 2.3.4: the one Excel encrypted is refused.
-    let encrypted = "protection-encrypted.xlsx";
-    assert_eq!(
-        kind(open_path(fixture(encrypted), ReadOptions::default())),
-        ErrorKind::Encrypted
-    );
-    for name in names.iter().filter(|name| *name != encrypted) {
+    // Spec §9.0, [MS-OFFCRYPTO] 2.3.4: those Excel encrypted are refused.
+    let encrypted = ["protection-encrypted.xlsx", "protection-encrypted-255.xlsx"];
+    for name in encrypted {
+        assert_eq!(
+            kind(open_path(fixture(name), ReadOptions::default())),
+            ErrorKind::Encrypted
+        );
+    }
+    for name in names
+        .iter()
+        .filter(|name| !encrypted.contains(&name.as_str()))
+    {
         let mut reader = open_path(fixture(name), ReadOptions::default())
             .unwrap_or_else(|error| panic!("{name}: {error}"));
         let sheets = reader.sheets().unwrap().len();
@@ -1587,7 +1592,7 @@ fn read_all(path: &std::path::Path) -> cellstream::Result<Vec<(String, u32, u16)
 
 /// Reads to the end every fixture with the extension `extension` (spec
 /// §9): gives how many there are, and the Cells whose Formula cannot be
-/// translated, as "file Sheet row column", sorted. The encrypted fixture
+/// translated, as "file Sheet row column", sorted. The encrypted fixtures
 /// must give `Encrypted`; any other error fails.
 fn read_every_fixture(extension: &str) -> (usize, Vec<String>) {
     let mut untranslated = Vec::new();
@@ -1602,7 +1607,7 @@ fn read_every_fixture(extension: &str) -> (usize, Vec<String>) {
                     .into_iter()
                     .map(|(sheet, row, column)| format!("{name} {sheet} {row} {column}")),
             ),
-            Err(error) if name.starts_with("protection-encrypted.") => {
+            Err(error) if name.starts_with("protection-encrypted") => {
                 assert_eq!(error.kind(), ErrorKind::Encrypted);
             }
             Err(error) => panic!("{name}: {error}"),

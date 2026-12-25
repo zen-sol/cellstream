@@ -24,7 +24,7 @@ use crate::exception::OrThrow;
 use crate::sheet::{self, Generation, Generator, Sheet};
 use crate::stream::{self, Target};
 use crate::style::Style;
-use crate::values::{Bytes, Cell, CsvOptions, DocumentProperties, Object};
+use crate::values::{Bytes, Cell, CsvOptions, DocumentProperties, Object, utf8};
 use crate::{exception, ini};
 
 /// Adds the classes of this module.
@@ -68,6 +68,7 @@ impl Reader {
     /// other URL through the streams of PHP (§7.2).
     #[php(optional = format)]
     #[php(defaults(rawDates = false))]
+    #[php(sensitive(password))]
     fn open(
         path: Coerced<Bytes>,
         format: Option<Format>,
@@ -75,11 +76,15 @@ impl Reader {
         tempDir: Coerced<Option<Bytes>>,
         rawDates: Coerced<bool>,
         csv: Option<&CsvOptions>,
+        password: Coerced<Option<Bytes>>,
     ) -> PhpResult<Self> {
         let Coerced(Bytes(path)) = path;
         let memory_budget = ini::memory_budget(memoryBudget.0)?;
         let temp_dir = ini::temp_dir(tempDir.0)?;
-        let options = read_options(format, memory_budget, &temp_dir, rawDates.0, csv)?;
+        let mut options = read_options(format, memory_budget, &temp_dir, rawDates.0, csv)?;
+        if let Some(Bytes(password)) = password.0 {
+            options = options.password(utf8(&password, "$password")?);
+        }
         let reader = match stream::target(path, "$path")? {
             Target::Path(path) => {
                 let path = stream::allowed_path(path).or_throw()?;
