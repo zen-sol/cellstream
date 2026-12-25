@@ -16,7 +16,7 @@ use crate::style::from_ods::{Properties, font_face};
 use crate::style::{difference, with_neutrals};
 use crate::xml_reader::{Element, OwnedElement, XmlEvent, XmlReader};
 use crate::zip_source::ZipSource;
-use crate::{Location, Result, Style, StyleId};
+use crate::{Font, Location, Result, Style, StyleId};
 
 /// The part with the common styles (ODF 1.4 Part 3 §3.1.3.3).
 const STYLES: &str = "styles.xml";
@@ -36,9 +36,9 @@ pub(super) struct CellStyles {
     charge: Charge,
     /// The capacity of `styles` in the Memory Budget.
     styles_charge: Charge,
-    /// The digits of the Normal font: for Excel the one of the default of
-    /// the Workbook (`normal-font-*.ods`).
-    digit: DigitWidth,
+    /// The name and the size of the Normal font: for Excel the one of the
+    /// default of the Workbook (`normal-font-*.ods`).
+    pub(super) normal_font: Font,
 }
 
 /// The cell styles while the package opens: the common styles of
@@ -244,13 +244,17 @@ impl StyleSheet {
             ),
             None,
         );
-        let mut styles = CellStyles {
-            digit: DigitWidth::of(default.font.name.as_deref(), default.font.size),
-            ..CellStyles::default()
-        };
+        let mut styles = CellStyles::default();
         styles
             .styles_charge
             .push(&mut styles.styles, Style::default(), budget)?;
+        let name = default.font.name.as_ref();
+        if let Err(error) = styles.charge.add(budget, name.map_or(0, String::len)) {
+            styles.styles_charge.clear(budget);
+            return Err(error);
+        }
+        styles.normal_font.name = name.cloned();
+        styles.normal_font.size = default.font.size;
         let entries = self
             .common
             .iter()
@@ -298,7 +302,7 @@ impl StyleSheet {
 impl CellStyles {
     /// The digits of the Normal font, for the column widths.
     pub(super) fn digit(&self) -> DigitWidth {
-        self.digit
+        DigitWidth::of_font(&self.normal_font)
     }
 
     /// Adds the Style of the cell style `name` as the next [`StyleId`].

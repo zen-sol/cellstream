@@ -23,8 +23,8 @@ use crate::row::{RowBuffer, RowRef};
 use crate::xml_reader::{Element, XmlEvent, XmlReader, odf_boolean};
 use crate::zip_source::ZipSource;
 use crate::{
-    CellRange, ColumnWidths, DocumentProperties, Error, ErrorKind, Format, Location, ReadOptions,
-    Result, Style, StyleId,
+    CellRange, ColumnWidths, DocumentProperties, Error, ErrorKind, Font, Format, Location,
+    ReadOptions, Result, Style, StyleId,
 };
 
 /// Streaming Read of an ods Workbook, one Sheet at a time.
@@ -280,6 +280,11 @@ impl<R> Reader<R> {
     pub fn style(&self, id: StyleId) -> Result<&Style> {
         self.row.check_owner(id)?;
         Ok(self.styles.style(id).unwrap_or(&DEFAULT_STYLE))
+    }
+
+    /// The name and the size of the Normal font.
+    pub(crate) fn normal_font(&self) -> &Font {
+        &self.styles.normal_font
     }
 
     /// The [`StyleId`] of the cell style `name`, the default for a style

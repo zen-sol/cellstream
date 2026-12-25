@@ -8,6 +8,7 @@ mod cfb;
 mod cited_sheets;
 mod color;
 mod columns;
+mod convert;
 pub mod csv;
 mod date;
 mod deflate;
@@ -48,6 +49,7 @@ mod xml_reader;
 mod zip_archive;
 mod zip_source;
 
+pub use convert::{ConversionReport, ConvertOptions, LossReason, Losses, convert_path};
 pub use date::{Date, DateTime, Duration};
 pub use error::{Error, ErrorKind, FormulaError, FormulaErrorReason, Location, Result};
 pub use memory::{DEFAULT_MEMORY_BUDGET, MIN_MEMORY_BUDGET};

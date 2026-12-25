@@ -31,8 +31,8 @@ use crate::serial::{DateKind, DateSystem};
 use crate::xml_reader::{XmlEvent, XmlReader};
 use crate::zip_source::ZipSource;
 use crate::{
-    CellRange, ColumnWidths, DocumentProperties, Error, ErrorKind, Format, Location, ReadOptions,
-    Result, Style, StyleId,
+    CellRange, ColumnWidths, DocumentProperties, Error, ErrorKind, Font, Format, Location,
+    ReadOptions, Result, Style, StyleId,
 };
 
 /// The Style of a Cell without format, for an id that names no Style.
@@ -72,6 +72,8 @@ pub struct Reader<R> {
     styles: Vec<Style>,
     /// What the Number Format of each Style makes of a serial (spec §5.1).
     date_kinds: Vec<Option<DateKind>>,
+    /// The name and the size of the Normal font.
+    pub(crate) normal_font: Font,
     /// The digits of the Normal font, for the column widths (spec §5.4).
     digit: DigitWidth,
     /// Serials stay Numbers (spec §5.1).
@@ -198,7 +200,8 @@ impl<R: Read + Seek> Reader<R> {
             strict,
             styles: stylesheet.styles,
             date_kinds: stylesheet.date_kinds,
-            digit: stylesheet.digit,
+            digit: DigitWidth::of_font(&stylesheet.normal_font),
+            normal_font: stylesheet.normal_font,
             raw_dates: options.raw_dates,
             core_part,
             app_part,

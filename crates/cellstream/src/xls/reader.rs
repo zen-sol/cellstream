@@ -26,8 +26,8 @@ use crate::reader::{self, SheetInfo, SheetKind, SheetSelector, SheetVisibility, 
 use crate::row::{RowBuffer, RowRef};
 use crate::serial::{DateKind, DateSystem};
 use crate::{
-    CellRange, ColumnWidths, DocumentProperties, Error, ErrorKind, Format, Location, ReadOptions,
-    Result, Style, StyleId,
+    CellRange, ColumnWidths, DocumentProperties, Error, ErrorKind, Font, Format, Location,
+    ReadOptions, Result, Style, StyleId,
 };
 
 /// The Style of an id that names no XF (spec §8.4).
@@ -70,6 +70,8 @@ pub struct Reader<R> {
     styles: Vec<Style>,
     /// What the Number Format of each Style makes of a serial (spec §5.1).
     date_kinds: Vec<Option<DateKind>>,
+    /// The name and the size of the Normal font.
+    pub(crate) normal_font: Font,
     /// The digits of the Normal font, for the column widths (spec §5.4).
     digit: DigitWidth,
     /// Numbers stay Numbers whatever their Number Format (spec §6).
@@ -241,7 +243,8 @@ impl<R: Read + Seek> Reader<R> {
             ),
             styles: stylesheet.styles,
             date_kinds: stylesheet.date_kinds,
-            digit: stylesheet.digit,
+            digit: DigitWidth::of_font(&stylesheet.normal_font),
+            normal_font: stylesheet.normal_font,
             raw_dates: options.raw_dates,
             sheets,
             positions,

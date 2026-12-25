@@ -1,7 +1,7 @@
 //! Column widths in characters, shared by the writers (spec §5.4).
 
 use crate::grid::Grid;
-use crate::{Error, ErrorKind, Location, Result, SheetOptions};
+use crate::{Error, ErrorKind, Font, Location, Result, SheetOptions};
 
 /// Spec §5.4: widths from 0 to 255 characters, columns inside `grid` and
 /// given once.
@@ -81,6 +81,11 @@ impl DigitWidth {
             name.is_some_and(|name| name.eq_ignore_ascii_case(wide)) && size == Some(points)
         });
         if wide { Self(8) } else { Self::default() }
+    }
+
+    /// The one of the Normal font `font` of a file.
+    pub(crate) fn of_font(font: &Font) -> Self {
+        Self::of(font.name.as_deref(), font.size)
     }
 
     /// The pixels of a column 1 character wide, below which a width has no
