@@ -42,6 +42,8 @@ Ogni cartella di lavoro si costruisce in xlsx e poi si salva negli altri formati
 | `properties` | xlsx, xls, ods | Titolo, oggetto, parole chiave, descrizione con è, €, 日本語, emoji e a capo; le date le imposta Excel. Autore e autore dell'ultima modifica restano vuoti: lo script attiva "rimuovi informazioni personali" per non pubblicare il nome dell'account Office | Document Properties, CodePage che usa Excel in xls |
 | `custom-properties` | xlsx, xls, ods | Una proprietà personalizzata per tipo di Excel: testo, intero, decimale, sì/no, data, testo vuoto e di 300 caratteri. Nel log `generation-log-custom-properties.json` anche ciò che Excel legge delle forme di `scripts/custom_property_probes.py`, un file ciascuna, e dei file di cellstream (esempio `custom_properties`) | Proprietà personalizzate ([#47](https://github.com/zen-sol/cellstream/issues/47), vedi sotto) |
 | `office-properties` | xlsx, xls, ods | Categoria, responsabile, azienda e stato, con è, 日本語, emoji, `&`, `<` e a capo. L'autore è `cellstream`: con "rimuovi informazioni personali" Excel salva vuoti responsabile e azienda, quindi lo script lo disattiva, controlla il nome utente e salva da una cartella senza il nome dell'utente | Proprietà di Office ([#48](https://github.com/zen-sol/cellstream/issues/48), vedi sotto) |
+| `strict` (e `strict-transitional`) | xlsx | Lo stesso Workbook salvato come xlsx Strict (formato 61) e Transitional: String, Rich Text, Number, Bool, `#DIV/0!`, `#SPILL!`, una matrice dinamica, bordi, colore del tema, celle unite, larghezze, un foglio nascosto, un grafico, le Document Properties, anche di Office e personalizzate; log in `generation-log-strict.json` | Lo Strict si legge come la copia Transitional (`tests/strict.rs`) |
+| `strict-dates` (e `strict-dates-transitional`) | xlsx | Gli stessi seriali con formati di data, data e ora, ora e tempo trascorso, salvati come Strict e Transitional; nel foglio `early` quelli prima del 1° marzo 1900, che Excel mostra diversi nei due | Date `t="d"` e base delle date dello Strict (`tests/strict.rs`) |
 | `sheets` | xlsx, xls | Sheet con spazi e non ASCII nel nome, vuoto, nascosto, molto nascosto; Cell agli angoli (`XFD1048576` in xlsx, `IV65536` in xls) | Elenco e selezione degli Sheet, limiti |
 | `protection-encrypted` | xlsx, xls | Password di apertura `cellstream` | La v1 li riconosce e li rifiuta con un errore chiaro |
 | `protection-sheet` | xlsx, xls | Sheet protetto (password `cellstream`), file non cifrato | Si legge normalmente |
@@ -606,6 +608,17 @@ Generate il 2026-12-25 con `make-fixtures.ps1 -Only office-properties` ([#827](h
 - **Dove le scrive**: xlsx `cp:category` e `cp:contentStatus` in `core.xml`, dopo le date, `Manager` e `Company` in `app.xml`; xls la prima sezione di `DocumentSummaryInformation`, identificatori 0x02, 0x0E, 0x0F e 0x1B, con CodePage 1252 o 65001 se il testo lo richiede; in ods le perde. Senza valore scrive `Manager` e `Company` vuoti.
 - **`app.xml` in lettura**: legge anche la parte coi soli `Manager` e `Company`, in ogni ordine e con un prefisso; non apre il file se l'XML è rotto, se la radice è un'altra o se `Company` c'è due volte. Un `_xHHHH_` è il carattere, qui e in `core.xml`.
 - **I file di cellstream** si aprono nei tre formati; in ods le quattro sono proprietà personalizzate.
+
+### xlsx Strict (`strict`, Excel 16.0.20625)
+
+Provato il 2026-12-25 ([#827](https://github.com/zen-sol/cellstream/issues/827) 11.6a).
+
+- **Bordi**: `start` ed `end` al posto di `left` e `right`.
+- **Date**: un seriale non negativo con un formato data o ora è `t="d"`, uno negativo resta un numero. Una data intera è `2026-12-24`, anche col formato `yyyy-mm-dd hh:mm:ss`; con un'ora `2026-12-24T10:30:00.000`, fino a 16 cifre di frazione; un seriale fra 0 e 1 è un'ora sola, `06:00:00.000`.
+- **Base 1900**: il giorno 0 è il 1899-12-30, senza il 29/02/1900 finto. Il seriale 1 è scritto e mostrato `1899-12-31`, il 60 `1900-02-28`, dal 61 è come in Transitional. Vale anche per un seriale scritto come numero in un file Strict. La mezzanotte `0:00` è `1899-12-30`.
+- **Durate** (`[h]:mm:ss`): `PT36H0M0.000S`; Excel legge anche `P1DT2H`, e non apre il file con una durata negativa. Nel Date System 1904 ci aggiunge 1.462 giorni e le rilegge così: un difetto di Excel.
+- **In un xlsx Transitional** Excel legge `t="d"` con la base solita (`1900-01-01` è 1, `1900-02-29` è 60), `PT…` compreso; una data prima del 1900 è `#VALUE!`.
+- **LibreOffice** (26.8.3.1) legge le date allo stesso modo, e come testo una durata `PT…` e un'ora sola (`06:00:00.000`).
 
 ## Checklist di apertura dell'output di cellstream
 

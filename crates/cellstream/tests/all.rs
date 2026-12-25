@@ -37,6 +37,7 @@ mod round_trips;
 #[path = "common/soffice.rs"]
 mod soffice;
 mod spool;
+mod strict;
 mod style_id;
 mod temp_dir;
 mod xls;

@@ -15,11 +15,14 @@ use crate::iso8601;
 use crate::memory::{Charge, MemoryBudget};
 use crate::reader::{WidthRange, sort_widths};
 use crate::row::{FormulaSource, RowBuffer, Shift};
-use crate::serial::{DateKind, DateSystem, SECONDS_PER_HOUR, SECONDS_PER_MINUTE, serial_value};
+use crate::serial::{
+    DateKind, DateSystem, SECONDS_PER_HOUR, SECONDS_PER_MINUTE, date_time, serial_value,
+    text_date_value,
+};
 use crate::xml_reader::{Element, XmlEvent, XmlReader, xsd_boolean};
 use crate::zip_source::{ZipEntry, ZipSource};
 use crate::{
-    ArrayKind, CellRange, ColumnWidths, DateTime, Duration, Error, ErrorKind, ErrorValue, Location,
+    ArrayKind, CellRange, ColumnWidths, Date, Duration, Error, ErrorKind, ErrorValue, Location,
     Result, Style, StyleId, Value,
 };
 
@@ -28,6 +31,8 @@ pub(super) struct Context<'a> {
     pub(super) styles: &'a [Style],
     pub(super) date_kinds: &'a [Option<DateKind>],
     pub(super) system: DateSystem,
+    /// The Workbook is an xlsx Strict.
+    pub(super) strict: bool,
     pub(super) raw_dates: bool,
 }
 
@@ -760,6 +765,11 @@ fn finish_cell<R: Read + Seek>(
         );
         error.with_location(place)
     };
+    // What the Number Format of the Cell makes of a serial.
+    let date_kind = || {
+        let style = usize::try_from(state.style).ok()?;
+        *context.date_kinds.get(style)?
+    };
     let decoded;
     let shared;
     // [ECMA-376-1] §18.18.11 ST_CellType; spec §9.1: any other `t` is
@@ -785,13 +795,7 @@ fn finish_cell<R: Read + Seek>(
                 .ok()
                 .filter(|number: &f64| number.is_finite())
                 .ok_or_else(|| at(&format!("the number {text:?} cannot be read")))?;
-            let kind = usize::try_from(state.style)
-                .ok()
-                .and_then(|style| context.date_kinds.get(style))
-                .copied()
-                .flatten()
-                .filter(|_| !context.raw_dates);
-            match kind {
+            match date_kind().filter(|_| !context.raw_dates) {
                 Some(kind) => serial_value(number, kind, context.system),
                 None => Value::Number(number),
             }
@@ -802,7 +806,7 @@ fn finish_cell<R: Read + Seek>(
         ),
         // Spec §9.1: a new Error Value is a Rich Value, `<v>` a fallback.
         "e" => Value::Error(error_value(state, text, place_of, strings, budget)?),
-        "d" => iso_value(text.trim())
+        "d" => iso_value(text.trim(), date_kind(), context)
             .ok_or_else(|| at(&format!("the date {text:?} is not ISO 8601")))?,
         // Spec §9.1, §10.2: an index of the Shared Strings Table, loaded at
         // the first Cell that uses it.
@@ -1068,9 +1072,32 @@ fn parse_reference(reference: &str) -> Option<(u32, u32)> {
 }
 
 /// The Value of an ISO 8601 date of a `t="d"` Cell (spec §5.1): a date, a
-/// date with time, or a time alone as a Duration; none with a time zone or
-/// anything else.
-fn iso_value(text: &str) -> Option<Value<'static>> {
+/// date with time, or a time alone or a duration as a Duration; none with a
+/// time zone, for a negative duration or anything else. In an xlsx Strict
+/// `kind`, of the Number Format, gives the type.
+fn iso_value(text: &str, kind: Option<DateKind>, context: &Context<'_>) -> Option<Value<'static>> {
+    let (date, micros) = iso_parts(text)?;
+    if context.strict {
+        // Excel writes up to 17 digits of the second: rounded, as the serial
+        // of the same date, not truncated.
+        let digits = text.split_once('.').map_or("", |(_, digits)| digits);
+        let up = matches!(digits.as_bytes().get(6), Some(b'5'..=b'9'));
+        let micros = micros.unwrap_or(0).checked_add(i64::from(up))?;
+        return Some(text_date_value(date, micros, kind, context.system));
+    }
+    match (date, micros) {
+        (Some(date), Some(micros)) => date_time(date, micros).map(Value::DateTime),
+        (Some(date), None) => Some(Value::Date(date)),
+        (None, micros) => micros.map(|micros| Value::Duration(Duration::from_micros(micros))),
+    }
+}
+
+/// The date of a `t="d"` Cell, and the microseconds of its time or of its
+/// duration.
+fn iso_parts(text: &str) -> Option<(Option<Date>, Option<i64>)> {
+    if text.starts_with('P') {
+        return Some((None, Some(iso8601::duration(text)?.as_micros())));
+    }
     let (date, time) = match text.split_once('T') {
         // Spec §5.1 (user decision): a date and time in UTC drops its `Z`;
         // any other zone stays unread.
@@ -1083,21 +1110,14 @@ fn iso_value(text: &str) -> Option<Value<'static>> {
         None => None,
     };
     let time = match time {
-        Some(time) => Some(iso8601::time(time)?),
-        None => None,
-    };
-    Some(match (date, time) {
-        (Some(date), None) => Value::Date(date),
-        (Some(date), Some((hour, minute, second, micros))) => {
-            Value::DateTime(DateTime::new(date, hour, minute, second, micros)?)
-        }
-        (None, Some((hour, minute, second, micros))) => {
+        Some(time) => {
+            let (hour, minute, second, micros) = iso8601::time(time)?;
             let seconds = i64::from(hour) * i64::from(SECONDS_PER_HOUR)
                 + i64::from(minute) * i64::from(SECONDS_PER_MINUTE)
                 + i64::from(second);
-            let total = seconds * 1_000_000 + i64::from(micros);
-            Value::Duration(Duration::from_micros(total))
+            Some(seconds * 1_000_000 + i64::from(micros))
         }
-        (None, None) => return None,
-    })
+        None => None,
+    };
+    Some((date, time))
 }

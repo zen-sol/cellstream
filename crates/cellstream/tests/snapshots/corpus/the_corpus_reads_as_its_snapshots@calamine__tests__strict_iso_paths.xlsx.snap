@@ -2,4 +2,222 @@
 source: crates/cellstream/tests/corpus.rs
 input_file: corpus/files/calamine/tests/strict_iso_paths.xlsx
 ---
-error UnsupportedFormat: the Workbook is xlsx Strict, which cellstream does not read
+property title None
+property subject None
+property author Some("Ronny Jonckheere")
+property keywords None
+property description None
+property last_modified_by Some("DUMAREY Walter")
+property created Some(Timestamp { seconds: 1620161319 })
+property modified Some(Timestamp { seconds: 1620212368 })
+property company Some("")
+sheet 0 ml_out Visible
+default width 0 90
+width 0 0 170
+width 0 1..=17 101
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+cell 0 0 0 String("Item") None s0
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+cell 0 0 1 String("Thickness") None s1
+cell 0 0 2 String("Number Off Bends") None s1
+cell 0 0 3 String("Number Off Fold Tracks") None s1
+cell 0 0 4 String("Number Off Bend Downs") None s1
+cell 0 0 5 String("Number Off Bend Ups") None s1
+cell 0 0 6 String("Minimal Fold Length") None s1
+cell 0 0 7 String("Maximal Fold Length") None s1
+cell 0 0 8 String("Average Fold Length") None s1
+cell 0 0 9 String("FlatSurface Area") None s1
+cell 0 0 10 String("FlatBox X") None s1
+cell 0 0 11 String("FlatBox Y") None s1
+cell 0 0 12 String("PartBox X") None s1
+cell 0 0 13 String("PartBox Y") None s1
+cell 0 0 14 String("PartBox Z") None s1
+cell 0 0 15 String("Weight") None s1
+cell 0 0 16 String("Volume") None s1
+cell 0 0 17 String("GoldenRun") None s1
+cell 0 1 0 String("150-031260-001_B") None s0
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00"), indent: None }
+cell 0 1 1 Number(1.5) None s2
+cell 0 1 2 Number(7.0) None s1
+cell 0 1 3 Number(4.0) None s1
+cell 0 1 4 Number(5.0) None s1
+cell 0 1 5 Number(2.0) None s1
+cell 0 1 6 Number(78.46) None s2
+cell 0 1 7 Number(2153.93) None s2
+cell 0 1 8 Number(1516.12) None s2
+cell 0 1 9 Number(1051527.3933333333) None s2
+cell 0 1 10 Number(2190.0) None s2
+cell 0 1 11 Number(496.64) None s2
+cell 0 1 12 Number(2158.0) None s2
+cell 0 1 13 Number(244.0) None s2
+cell 0 1 14 Number(269.56) None s2
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0000"), indent: None }
+cell 0 1 15 Number(12.618328720000001) None s3
+cell 0 1 16 Number(1577291.09) None s2
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+cell 0 1 17 Number(104.0) None s4
+cell 0 2 0 Number(1625593500.0) None s0
+cell 0 2 1 Number(2.0) None s2
+cell 0 2 2 Number(3.0) None s1
+cell 0 2 3 Number(2.0) None s1
+cell 0 2 4 Number(2.0) None s1
+cell 0 2 5 Number(1.0) None s1
+cell 0 2 6 Number(97.91) None s2
+cell 0 2 7 Number(98.5) None s2
+cell 0 2 8 Number(98.3) None s2
+cell 0 2 9 Number(56969.955) None s2
+cell 0 2 10 Number(429.5) None s2
+cell 0 2 11 Number(552.16) None s2
+cell 0 2 12 Number(371.16) None s2
+cell 0 2 13 Number(395.5) None s2
+cell 0 2 14 Number(185.0) None s2
+cell 0 2 15 Number(0.91151928) None s3
+cell 0 2 16 Number(113939.91) None s2
+cell 0 2 17 Number(24.0) None s4
+cell 0 3 0 Number(1626889046.0) None s0
+cell 0 3 1 Number(1.5) None s2
+cell 0 3 2 Number(6.0) None s1
+cell 0 3 3 Number(3.0) None s1
+cell 0 3 4 Number(4.0) None s1
+cell 0 3 5 Number(2.0) None s1
+cell 0 3 6 Number(220.0) None s2
+cell 0 3 7 Number(1104.86) None s2
+cell 0 3 8 Number(536.47) None s2
+cell 0 3 9 Number(287459.0733333333) None s2
+cell 0 3 10 Number(1106.86) None s2
+cell 0 3 11 Number(327.38) None s2
+cell 0 3 12 Number(153.5) None s2
+cell 0 3 13 Number(1228.0) None s2
+cell 0 3 14 Number(120.0) None s2
+cell 0 3 15 Number(3.4495088799999998) None s3
+cell 0 3 16 Number(431188.61) None s2
+cell 0 3 17 Number(33.0) None s4
+cell 0 4 0 Number(1626889052.0) None s0
+cell 0 4 1 Number(1.5) None s2
+cell 0 4 2 Number(2.0) None s1
+cell 0 4 3 Number(1.0) None s1
+cell 0 4 4 Number(0.0) None s1
+cell 0 4 5 Number(2.0) None s1
+cell 0 4 6 Number(293.0) None s2
+cell 0 4 7 Number(296.58) None s2
+cell 0 4 8 Number(294.79) None s2
+cell 0 4 9 Number(44333.920000000006) None s2
+cell 0 4 10 Number(159.0) None s2
+cell 0 4 11 Number(395.0) None s2
+cell 0 4 12 Number(30.0) None s2
+cell 0 4 13 Number(395.0) None s2
+cell 0 4 14 Number(115.0) None s2
+cell 0 4 15 Number(0.53200704) None s3
+cell 0 4 16 Number(66500.88) None s2
+cell 0 4 17 Number(12.0) None s4
+cell 0 5 0 String("150-030771-001_MID") None s0
+cell 0 5 1 Number(1.5) None s2
+cell 0 5 2 Number(2.0) None s1
+cell 0 5 3 Number(2.0) None s1
+cell 0 5 4 Number(0.0) None s1
+cell 0 5 5 Number(2.0) None s1
+cell 0 5 6 Number(100.0) None s2
+cell 0 5 7 Number(100.0) None s2
+cell 0 5 8 Number(100.0) None s2
+cell 0 5 9 Number(12044.653333333334) None s2
+cell 0 5 10 Number(144.75) None s2
+cell 0 5 11 Number(100.08) None s2
+cell 0 5 12 Number(91.0) None s2
+cell 0 5 13 Number(100.67) None s2
+cell 0 5 14 Number(31.71) None s2
+cell 0 5 15 Number(0.14453584) None s3
+cell 0 5 16 Number(18066.98) None s2
+cell 0 5 17 Number(11.0) None s4
+cell 0 6 0 Number(1622755200.0) None s0
+cell 0 6 1 Number(1.25) None s2
+cell 0 6 2 Number(2.0) None s1
+cell 0 6 3 Number(2.0) None s1
+cell 0 6 4 Number(1.0) None s1
+cell 0 6 5 Number(1.0) None s1
+cell 0 6 6 Number(640.0) None s2
+cell 0 6 7 Number(643.0) None s2
+cell 0 6 8 Number(641.5) None s2
+cell 0 6 9 Number(498153.22400000005) None s2
+cell 0 6 10 Number(675.0) None s2
+cell 0 6 11 Number(886.6) None s2
+cell 0 6 12 Number(675.0) None s2
+cell 0 6 13 Number(851.21) None s2
+cell 0 6 14 Number(50.29) None s2
+cell 0 6 15 Number(4.98153224) None s3
+cell 0 6 16 Number(622691.53) None s2
+cell 0 6 17 Number(18.0) None s4
+cell 0 7 0 Number(1626889044.0) None s0
+cell 0 7 1 Number(1.5) None s2
+cell 0 7 2 Number(3.0) None s1
+cell 0 7 3 Number(2.0) None s1
+cell 0 7 4 Number(3.0) None s1
+cell 0 7 5 Number(0.0) None s1
+cell 0 7 6 Number(732.11) None s2
+cell 0 7 7 Number(746.0) None s2
+cell 0 7 8 Number(741.37) None s2
+cell 0 7 9 Number(295364.08666666667) None s2
+cell 0 7 10 Number(746.0) None s2
+cell 0 7 11 Number(399.15) None s2
+cell 0 7 12 Number(746.0) None s2
+cell 0 7 13 Number(322.28) None s2
+cell 0 7 14 Number(77.57) None s2
+cell 0 7 15 Number(3.54436904) None s3
+cell 0 7 16 Number(443046.13) None s2
+cell 0 7 17 Number(27.0) None s4
+cell 0 8 0 String("150-029726-004") None s0
+cell 0 8 1 Number(1.5) None s2
+cell 0 8 2 Number(10.0) None s1
+cell 0 8 3 Number(6.0) None s1
+cell 0 8 4 Number(8.0) None s1
+cell 0 8 5 Number(2.0) None s1
+cell 0 8 6 Number(245.03) None s2
+cell 0 8 7 Number(2875.03) None s2
+cell 0 8 8 Number(1210.38) None s2
+cell 0 8 9 Number(1301635.0733333335) None s2
+cell 0 8 10 Number(3075.5) None s2
+cell 0 8 11 Number(446.5) None s2
+cell 0 8 12 Number(2880.0) None s2
+cell 0 8 13 Number(273.5) None s2
+cell 0 8 14 Number(80.0) None s2
+cell 0 8 15 Number(15.619620880000001) None s3
+cell 0 8 16 Number(1952452.61) None s2
+cell 0 8 17 Number(144.0) None s4
+cell 0 9 0 Number(1625883400.0) None s0
+cell 0 9 1 Number(1.25) None s2
+cell 0 9 2 Number(4.0) None s1
+cell 0 9 3 Number(3.0) None s1
+cell 0 9 4 Number(3.0) None s1
+cell 0 9 5 Number(1.0) None s1
+cell 0 9 6 Number(31.0) None s2
+cell 0 9 7 Number(930.0) None s2
+cell 0 9 8 Number(693.0) None s2
+cell 0 9 9 Number(381791.048) None s2
+cell 0 9 10 Number(930.0) None s2
+cell 0 9 11 Number(412.04) None s2
+cell 0 9 12 Number(930.0) None s2
+cell 0 9 13 Number(339.83) None s2
+cell 0 9 14 Number(71.59) None s2
+cell 0 9 15 Number(3.81791048) None s3
+cell 0 9 16 Number(477238.81) None s2
+cell 0 9 17 Number(23.0) None s4
+cell 0 10 0 Number(1625591300.0) None s0
+cell 0 10 1 Number(2.0) None s2
+cell 0 10 2 Number(4.0) None s1
+cell 0 10 3 Number(4.0) None s1
+cell 0 10 4 Number(4.0) None s1
+cell 0 10 5 Number(0.0) None s1
+cell 0 10 6 Number(79.0) None s2
+cell 0 10 7 Number(1009.0) None s2
+cell 0 10 8 Number(544.0) None s2
+cell 0 10 9 Number(166330.775) None s2
+cell 0 10 10 Number(1088.0) None s2
+cell 0 10 11 Number(158.0) None s2
+cell 0 10 12 Number(86.0) None s2
+cell 0 10 13 Number(40.0) None s2
+cell 0 10 14 Number(1021.0) None s2
+cell 0 10 15 Number(2.6612924) None s3
+cell 0 10 16 Number(332661.55) None s2
+cell 0 10 17 Number(46.0) None s4
+cell 0 11 0 String("CBCBSS15AF01") None s0
+cell 0 11 1 Number(2.5) None s2
+… 1168 more lines, 1168 Cells, sha256 05d28c3c7e368f5d068b4980e4ca0334260bbc962c506664ef6989a99110e754

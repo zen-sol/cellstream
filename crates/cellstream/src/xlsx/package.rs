@@ -73,9 +73,6 @@ pub(super) const RICH_VALUES_REL: &str =
     "http://schemas.microsoft.com/office/2017/06/relationships/rdRichValue";
 pub(super) const RICH_STRUCTURES_REL: &str =
     "http://schemas.microsoft.com/office/2017/06/relationships/rdRichValueStructure";
-/// The start of every namespace and relationship type of Strict
-/// ([ECMA-376-1] §12.3.23), which the v1 does not read (spec §9.1).
-pub(super) const STRICT: &str = "http://purl.oclc.org/ooxml/";
 
 /// The name of the Worksheet part of the Sheet at `index` (0-based).
 pub(super) fn sheet_part(index: usize) -> String {

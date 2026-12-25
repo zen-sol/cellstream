@@ -1,5 +1,5 @@
-//! xlsx: `SpreadsheetML` Transitional in an OPC package ([ECMA-376-1],
-//! [MS-OI29500]).
+//! xlsx: `SpreadsheetML` in an OPC package ([ECMA-376-1], [MS-OI29500]),
+//! read as Transitional and as Strict, written as Transitional.
 //!
 //! The Streaming Write compresses each Sheet straight into the ZIP archive
 //! while its rows come; the other parts are written at
@@ -13,6 +13,7 @@ mod reader;
 mod shared_strings;
 mod sheet;
 mod sst;
+mod strict;
 mod styles;
 mod stylesheet;
 mod xstring;
@@ -26,6 +27,7 @@ use std::mem::take;
 use self::package::CHUNK;
 pub use self::reader::Reader;
 use self::sst::{SharedStrings, si_len};
+pub(crate) use self::strict::transitional_namespace;
 use self::styles::{Styles, Xf, XfLookup};
 pub(crate) use self::stylesheet::{ThemeColors, read_theme};
 use self::xstring::{decode_xstring, push_xstring};

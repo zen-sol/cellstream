@@ -448,7 +448,7 @@ pub enum ErrorKind {
     /// directory.
     Io,
     /// The content is not recognised, or it is a recognised format outside
-    /// the supported ones (xlsb, fods, xlsx Strict, BIFF5 and earlier).
+    /// the supported ones (xlsb, fods, BIFF5 and earlier).
     UnsupportedFormat,
     /// The Workbook is encrypted or protected by a password.
     Encrypted,

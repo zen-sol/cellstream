@@ -196,7 +196,7 @@ final class IoFailure extends \RuntimeException implements Exception
     public function __construct(string $message = "", int $code = 0, ?\Throwable $previous = null) {}
 }
 
-/** The content is not recognised, or it is a File Format cellstream does not support (xlsb, fods, xlsx Strict, BIFF5 and earlier). */
+/** The content is not recognised, or it is a File Format cellstream does not support (xlsb, fods, BIFF5 and earlier). */
 final class UnsupportedFormat extends \RuntimeException implements Exception
 {
     public function __construct(string $message = "", int $code = 0, ?\Throwable $previous = null) {}

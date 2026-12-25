@@ -23,8 +23,9 @@ use crate::xml_reader::{Element, XmlEvent, XmlReader};
 use crate::zip_source::ZipSource;
 use crate::{Border, BorderStyle, Color, Diagonal, HAlign, Result, Style, Underline, VAlign};
 
-/// The namespace of `DrawingML`, where the Theme keeps its colours.
-const DRAWING_NS: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
+/// The namespace of `DrawingML`, where the Theme keeps its colours,
+/// Transitional.
+pub(super) const DRAWING_NS: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
 
 /// The colours of `clrScheme` ([ECMA-376-1] §20.1.6.2) in the order of the
 /// `theme` attribute of `SpreadsheetML`: Excel swaps the first two pairs, so
@@ -221,8 +222,15 @@ struct BorderSpec {
     diagonal_down: bool,
 }
 
-/// The children of `border` that count.
-const SIDES: [&str; 5] = ["top", "right", "bottom", "left", "diagonal"];
+/// The children of `border` that count; Excel writes `start` and `end` for
+/// `left` and `right` in Strict (`strict.xlsx`, [ECMA-376-1] §18.8.4).
+const SIDES: [&[&str]; 5] = [
+    &["top"],
+    &["right", "end"],
+    &["bottom"],
+    &["left", "start"],
+    &["diagonal"],
+];
 
 /// A `cellXfs` entry ([ECMA-376-1] §18.8.45).
 #[derive(Debug, Clone, PartialEq)]
@@ -425,7 +433,9 @@ fn parse_stylesheet<B: BufRead>(
                         solid = element.attribute(None, "patternType")?.as_deref() == Some("solid");
                     }
                     (4, Section::Borders) => {
-                        side = SIDES.iter().position(|name| element.is(MAIN_NS, name));
+                        side = SIDES
+                            .iter()
+                            .position(|names| names.iter().any(|name| element.is(MAIN_NS, name)));
                         let style = element.attribute(None, "style")?;
                         if let (Some(at), Some(border)) = (side, lists.borders.last_mut())
                             && let Some(slot) = border.sides.get_mut(at)

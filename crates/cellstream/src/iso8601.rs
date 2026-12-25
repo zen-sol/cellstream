@@ -2,10 +2,10 @@
 //! `t="d"` Cell of xlsx ([ECMA-376-1] §18.17.4.1), of the W3CDTF dates of
 //! `docProps/core.xml` ([ECMA-376-2] §8.3.4), of the Type Inference of csv
 //! (spec §9.4) and of the `office:date-value` and the dates of `meta.xml`
-//! of ods (spec §9.3).
+//! of ods (spec §9.3), and the durations of xlsx and ods.
 
 use crate::serial::{SECONDS_PER_DAY, SECONDS_PER_HOUR, SECONDS_PER_MINUTE, days_from_unix_epoch};
-use crate::{Date, Timestamp};
+use crate::{Date, Duration, Timestamp};
 
 /// The date of `YYYY-MM-DD`; with `partial`, also `YYYY` and `YYYY-MM`,
 /// the start of their period.
@@ -74,6 +74,64 @@ pub(super) fn micros(fraction: &str) -> Option<u32> {
         .take(6)
         .collect();
     kept.parse().ok()
+}
+
+/// The Duration of an `office:time-value` or of a `t="d"` Cell, an ISO 8601
+/// duration `[-]PnDTnHnMnS` (ODF 1.4 Part 3 §19.386, XML Schema `duration`;
+/// spec §5.1, §9.3, Q8): years and months, which have no fixed length, and a
+/// Duration past the `i64` of microseconds give `None`.
+pub(super) fn duration(text: &str) -> Option<Duration> {
+    const SECOND: i128 = 1_000_000;
+    let whole = |digits: &str| -> Option<i128> {
+        if digits.is_empty() || !digits.bytes().all(|digit| digit.is_ascii_digit()) {
+            return None;
+        }
+        digits.parse::<u64>().ok().map(i128::from)
+    };
+    let (negative, rest) = match text.strip_prefix('-') {
+        Some(rest) => (true, rest),
+        None => (false, text),
+    };
+    let rest = rest.strip_prefix('P')?;
+    let (days, clock) = match rest.split_once('T') {
+        Some((days, clock)) => (days, Some(clock)),
+        None => (rest, None),
+    };
+    let mut total = 0_i128;
+    let mut parts = 0;
+    if !days.is_empty() {
+        total += whole(days.strip_suffix('D')?)? * i128::from(SECONDS_PER_DAY) * SECOND;
+        parts += 1;
+    }
+    if let Some(mut clock) = clock {
+        // Hours, minutes and seconds, each at most once and in this order.
+        let mut units = [('H', 3_600 * SECOND), ('M', 60 * SECOND), ('S', SECOND)].iter();
+        let mut in_clock = 0;
+        while !clock.is_empty() {
+            let at = clock.find(|c: char| !c.is_ascii_digit() && c != '.')?;
+            let (number, unit) = (&clock[..at], clock[at..].chars().next()?);
+            let &(_, scale) = units.find(|(name, _)| *name == unit)?;
+            let amount = match number.split_once('.') {
+                Some((integer, fraction)) if unit == 'S' => {
+                    whole(integer)? * SECOND + i128::from(micros(fraction)?)
+                }
+                Some(_) => return None,
+                None => whole(number)? * scale,
+            };
+            total += amount;
+            in_clock += 1;
+            clock = &clock[at + unit.len_utf8()..];
+        }
+        if in_clock == 0 {
+            return None;
+        }
+        parts += in_clock;
+    }
+    if parts == 0 {
+        return None;
+    }
+    let micros = i64::try_from(if negative { -total } else { total }).ok()?;
+    Some(Duration::from_micros(micros))
 }
 
 /// The instant of a W3CDTF date (spec §5.6, §9.1, §9.3): `YYYY`,

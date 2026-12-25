@@ -1,0 +1,39 @@
+//! xlsx Strict ([ECMA-376-1]) in reading: its namespaces and relationship
+//! types as the Transitional ones, which the Reader looks for (spec §9.1).
+
+use super::core::EXTENDED_NS;
+use super::custom::{CUSTOM_NS, VT_NS};
+use super::package::{CUSTOM_PROPERTIES, EXTENDED_PROPERTIES, MAIN_NS, RELATIONSHIPS_NS};
+use super::stylesheet::DRAWING_NS;
+
+/// The start of every namespace and relationship type of Strict.
+const STRICT: &str = "http://purl.oclc.org/ooxml/";
+/// The start of the relationship types of Strict, after [`STRICT`].
+const RELATIONSHIPS: &str = "officeDocument/relationships/";
+
+/// The Transitional namespace of the Strict `uri`; none for a URI that is
+/// not Strict, or of a namespace that the Reader does not look for.
+pub(crate) fn transitional_namespace(uri: &str) -> Option<&'static str> {
+    Some(match uri.strip_prefix(STRICT)? {
+        "spreadsheetml/main" => MAIN_NS,
+        "officeDocument/relationships" => RELATIONSHIPS_NS,
+        "drawingml/main" => DRAWING_NS,
+        "officeDocument/extendedProperties" => EXTENDED_NS,
+        "officeDocument/customProperties" => CUSTOM_NS,
+        "officeDocument/docPropsVTypes" => VT_NS,
+        _ => return None,
+    })
+}
+
+/// The relationship type `kind`, as Transitional if it is Strict.
+pub(super) fn transitional_relationship(kind: String) -> String {
+    match kind
+        .strip_prefix(STRICT)
+        .and_then(|rest| rest.strip_prefix(RELATIONSHIPS))
+    {
+        Some("extendedProperties") => EXTENDED_PROPERTIES.relationship.to_owned(),
+        Some("customProperties") => CUSTOM_PROPERTIES.relationship.to_owned(),
+        Some(name) => format!("{RELATIONSHIPS_NS}/{name}"),
+        None => kind,
+    }
+}

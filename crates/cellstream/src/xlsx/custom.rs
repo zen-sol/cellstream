@@ -17,9 +17,11 @@ use crate::zip_source::ZipSource;
 use crate::{PropertyValue, Result, iso8601};
 
 /// The namespace of the part ([ECMA-376-1] §22.3), Transitional.
-const CUSTOM_NS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/custom-properties";
+pub(super) const CUSTOM_NS: &str =
+    "http://schemas.openxmlformats.org/officeDocument/2006/custom-properties";
 /// The namespace of the values ([ECMA-376-1] §22.4), Transitional.
-const VT_NS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes";
+pub(super) const VT_NS: &str =
+    "http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes";
 
 /// The part with `properties`: each number is a `vt:r8`, since Excel loses a
 /// `vt:i4` when it saves as ods, and each text escapes as an `ST_Xstring`,
