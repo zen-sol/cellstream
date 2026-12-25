@@ -1,0 +1,2 @@
+{"library":"cellstream","version":"0.2.0","format":"xlsx","dataset":"M","operation":"write","rss_net":null,"median":1.945484426,"repetitions":[1.945484426,1.891517504,1.928106657,1.980186417,1.987739098],"temp":12799699}
+{"library":"cellstream","version":"0.2.0","format":"ods","dataset":"M","operation":"write","rss_net":null,"median":1.750751839,"repetitions":[1.728171585,1.784602309,1.749225106,1.750751839,1.752910727],"temp":14323487}

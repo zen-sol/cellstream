@@ -17,6 +17,10 @@ use crate::{
 /// [`finish`](Self::finish) is mandatory: dropping the Writer without it
 /// discards the work, temporary files included.
 ///
+/// A Writer belongs to the process that created it: used by the child of a
+/// `fork` it gives [`ErrorKind::Io`], at a later row or at
+/// [`finish`](Self::finish), and the parent can still complete it.
+///
 /// # Examples
 ///
 /// ```
@@ -223,6 +227,7 @@ pub fn create_path(path: impl AsRef<Path>, options: WriteOptions) -> Result<Writ
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::process::tests::in_a_child;
 
     #[test]
     fn formats_from_extensions() {
@@ -238,6 +243,104 @@ mod tests {
                     .map(|e| e.kind()),
                 Some(ErrorKind::Usage)
             );
+        }
+    }
+
+    /// Writes `rows` of a String and a Number, from row `first`.
+    fn add_rows(writer: &mut Writer<File>, first: u32, rows: u32) -> Result<()> {
+        for row in first..first + rows {
+            let text = format!("text {row}");
+            let cells = [
+                (0, CellInput::new(text.as_str())),
+                (1, CellInput::new(f64::from(row))),
+            ];
+            writer.add_row(row, cells, None)?;
+        }
+        Ok(())
+    }
+
+    /// A Writer in `dir` with `rows` rows, in the File Format of `extension`.
+    fn started(dir: &Path, extension: &str, rows: u32) -> Writer<File> {
+        let path = dir.join(format!("out.{extension}"));
+        let mut writer = create_path(path, WriteOptions::default()).unwrap();
+        writer.start_sheet("S", &[]).unwrap();
+        add_rows(&mut writer, 0, rows).unwrap();
+        writer
+    }
+
+    /// The names and the bytes of the files in `dir`.
+    fn files(dir: &Path) -> Vec<(String, Vec<u8>)> {
+        std::fs::read_dir(dir)
+            .unwrap()
+            .map(|entry| {
+                let entry = entry.unwrap();
+                let name = entry.file_name().to_string_lossy().into_owned();
+                (name, std::fs::read(entry.path()).unwrap())
+            })
+            .collect()
+    }
+
+    /// A few rows, all in the buffers, and enough for the thread of deflate.
+    const ROWS: [u32; 2] = [3, 20_000];
+    const EXTENSIONS: [&str; 4] = ["csv", "xls", "xlsx", "ods"];
+
+    fn assert_other_process(error: &Error, case: &str) {
+        assert_eq!(error.kind(), ErrorKind::Io, "{case}: {error}");
+        let message = error.to_string();
+        for part in ["the process that created it", "in the child process"] {
+            assert!(message.contains(part), "{case}: {message}");
+        }
+    }
+
+    // Spec §6 (#563): the child of a `fork` cannot complete the Writer of its
+    // parent, however short, and the error says why.
+    #[test]
+    fn a_child_process_cannot_finish() {
+        for extension in EXTENSIONS {
+            for rows in ROWS {
+                let dir = tempfile::tempdir().unwrap();
+                let writer = started(dir.path(), extension, rows);
+                let before = files(dir.path());
+                let error = in_a_child(|| writer.finish()).unwrap_err();
+                assert_other_process(&error, &format!("{extension}, {rows}"));
+                // The sibling file is of the parent, which completes it.
+                assert!(files(dir.path()) == before, "{extension}, {rows}");
+            }
+        }
+    }
+
+    // Spec §6 (#563): nor can it write on: the error comes at one of the
+    // writes, not of each row, and nothing reaches the file of the parent.
+    #[test]
+    fn a_child_process_cannot_write_on() {
+        for extension in EXTENSIONS {
+            for rows in ROWS {
+                let dir = tempfile::tempdir().unwrap();
+                let mut writer = started(dir.path(), extension, rows);
+                let before = files(dir.path());
+                let written = in_a_child(|| {
+                    let written = add_rows(&mut writer, rows, 60_000);
+                    drop(writer);
+                    written
+                });
+                assert_other_process(&written.unwrap_err(), &format!("{extension}, {rows}"));
+                assert!(files(dir.path()) == before, "{extension}, {rows}");
+            }
+        }
+    }
+
+    // Spec §10.4 (#563): the child that ends drops its copy of the Writer,
+    // which leaves the file of the parent as it is.
+    #[test]
+    fn a_child_process_that_ends_leaves_the_file_to_its_parent() {
+        for extension in EXTENSIONS {
+            for rows in ROWS {
+                let dir = tempfile::tempdir().unwrap();
+                let writer = started(dir.path(), extension, rows);
+                let before = files(dir.path());
+                in_a_child(|| drop(writer));
+                assert!(files(dir.path()) == before, "{extension}, {rows}");
+            }
         }
     }
 }

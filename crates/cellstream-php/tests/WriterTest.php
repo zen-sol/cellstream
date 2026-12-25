@@ -25,6 +25,7 @@ use CellStream\StyleFidelity;
 use CellStream\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
 
 use function CellStream\Internal\panic_in;
@@ -1124,6 +1125,74 @@ final class WriterTest extends TestCase
         );
         self::assertSame(['closed.csv'], array_values(array_diff((array) scandir($dir), ['.', '..'])));
         unlink("$dir/closed.csv");
+        rmdir($dir);
+    }
+
+    /** @return iterable<string, array{string, int}> */
+    public static function forkedWriters(): iterable
+    {
+        foreach (['csv', 'xls', 'xlsx', 'ods'] as $extension) {
+            // All in the buffers, and enough for the thread that compresses.
+            yield "$extension, 3 rows" => [$extension, 3];
+            yield "$extension, 20000 rows" => [$extension, 20000];
+        }
+    }
+
+    #[DataProvider('forkedWriters')]
+    #[RequiresPhpExtension('pcntl')]
+    public function testAWriterBelongsToTheProcessThatCreatedIt(string $extension, int $rows): void
+    {
+        // Spec §7.2 (#563): a child of pcntl_fork that uses the Writer gets an
+        // error, at a row or at close(), without waiting forever; the parent
+        // goes on and closes, whatever the children did.
+        $dir = self::emptyDirectory();
+
+        $output = self::php(<<<PHP
+            \$writer = CellStream\\Writer::create('$dir/out.$extension');
+            \$sheet = \$writer->addSheet('S');
+            \$write = function (int \$from) use (\$sheet): void {
+                for (\$i = \$from; \$i < \$from + $rows; \$i++) {
+                    \$sheet->addRow([\$i, "text \$i"]);
+                }
+            };
+            \$write(0);
+            foreach (['exits', 'closes', 'writes'] as \$child) {
+                if (pcntl_fork() === 0) {
+                    pcntl_alarm(30);
+                    try {
+                        if (\$child === 'writes') {
+                            \$write($rows);
+                        }
+                        if (\$child !== 'exits') {
+                            \$writer->close();
+                            echo "\$child: no error\\n";
+                        }
+                    } catch (CellStream\\IoFailure \$error) {
+                        echo "\$child: {\$error->getMessage()}\\n";
+                    }
+                    exit(0);
+                }
+                pcntl_wait(\$status);
+                echo "\$child: status \$status\\n";
+            }
+            \$write($rows);
+            \$writer->close();
+            PHP);
+
+        $error = 'the Writer belongs to the process that created it: create another one in the child process';
+        self::assertStringContainsString("closes: $error", $output);
+        self::assertStringContainsString("writes: $error", $output);
+        self::assertSame(3, substr_count($output, ': status 0'), $output);
+        self::assertStringNotContainsString('no error', $output);
+        self::assertSame(["out.$extension"], array_values(array_diff((array) scandir($dir), ['.', '..'])));
+        $reader = Reader::open("$dir/out.$extension", format: $extension === 'csv' ? Format::Csv : null);
+        $texts = [];
+        foreach ($reader->firstSheet()->rows() as $row) {
+            $texts[] = $row[1];
+        }
+        $reader->close();
+        self::assertSame(array_map(static fn(int $i): string => "text $i", range(0, 2 * $rows - 1)), $texts);
+        unlink("$dir/out.$extension");
         rmdir($dir);
     }
 

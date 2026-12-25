@@ -110,6 +110,8 @@ Rows and columns are 0-based. `finish()` is required: without it the output is d
 
 The PHP extension installs with PIE (see [Installation](#installation)). Its API is described in [§7 of the spec](https://github.com/zen-sol/cellstream/blob/main/docs/spec/v1/07-api-php.md) (in Italian).
 
+Use a `Writer` in the process that created it. After `pcntl_fork()`, a child that uses the `Writer` of its parent gets an `IoFailure`, at a later `addRow()` or at `close()`: create another `Writer` in the child. The parent goes on writing and closes its own.
+
 ## Out of scope
 
 Editing an existing file, charts and images, pivot tables, macros, a calculation engine, encrypted files (detected and rejected), xlsb, fods, xlsx Strict, rich text. The full list, with the reasons, is in the issues labelled [`futuro`](https://github.com/zen-sol/cellstream/issues?q=is%3Aissue+label%3Afuturo).

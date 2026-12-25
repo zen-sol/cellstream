@@ -474,6 +474,10 @@ final class Sheets implements \Iterator
 /**
  * A Workbook open for Streaming Write. `close()` is mandatory: it completes
  * the file; until then `$path` keeps what it had.
+ *
+ * A Writer belongs to the process that created it: used by the child of a
+ * `pcntl_fork()` it throws an `IoFailure`, at a later `addRow()` or at
+ * `close()`, and the parent can still complete it.
  */
 final class Writer
 {

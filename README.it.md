@@ -110,6 +110,8 @@ Righe e colonne partono da 0. `finish()` è obbligatorio: senza, l'output si sca
 
 L'estensione PHP si installa con PIE (vedi [Installazione](#installazione)). La sua API è descritta in [§7 della spec](docs/spec/v1/07-api-php.md).
 
+Un `Writer` si usa nel processo che l'ha creato. Dopo `pcntl_fork()`, un figlio che usa il `Writer` del padre riceve un `IoFailure`, a una delle `addRow()` seguenti o a `close()`: nel figlio se ne crea un altro. Il padre continua a scrivere e chiude il suo.
+
 ## Fuori perimetro
 
 Modifica di un file esistente, grafici e immagini, tabelle pivot, macro, motore di calcolo, file cifrati (riconosciuti e rifiutati), xlsb, fods, xlsx Strict, Rich Text. L'elenco completo, con il motivo, è nelle issue con l'etichetta [`futuro`](https://github.com/zen-sol/cellstream/issues?q=is%3Aissue+label%3Afuturo).
