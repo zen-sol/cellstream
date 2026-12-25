@@ -144,6 +144,7 @@ Ogni modulo registra le sue funzioni e classi con un proprio `register(module)`:
 | `libreoffice fixtures`: le fixture xlsx di Excel convertite in ods | `xtask/src/fixtures.rs` |
 | `libreoffice written-formulas`: le Formule scritte in ods da cellstream e convertite in xlsx | `xtask/src/written.rs` |
 | `stub --check`: lo stub PHP scritto a mano contro quello generato | `xtask/src/stub.rs` |
+| Il pacchetto Composer `cellstream/stubs`: `composer.json` e README, invio al suo repo, prova con Composer e PHPStan | `crates/cellstream-php/stubs/`, `scripts/stubs`, `scripts/stubs_test` |
 | LibreOffice headless per le conversioni di xtask (`Soffice`, `CELLSTREAM_SOFFICE`) | `xtask/src/soffice.rs`; per i test, `tests/common/soffice.rs` |
 | `.specs/` del clone principale, condivisa dai worktree (`specs_dir`) | `scripts/fetch_specs.py`, usata da `generate.py` e `validate_ods.py` |
 | Lo stream `Workbook` di un xls e i suoi record (`workbook_stream`, `records`) | `scripts/xls_formula_dump.py`, usati da `formula_seeds.py` |

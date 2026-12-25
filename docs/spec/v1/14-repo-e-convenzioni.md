@@ -6,7 +6,7 @@
 Cargo.toml              workspace (crates/*, xtask), rust-toolchain.toml, deny.toml, cliff.toml
 composer.json           solo metadati PIE
 crates/cellstream/      Core: src/, tests/ (integrazione, memory.rs), tests/files/ (file nostri)
-crates/cellstream-php/  Binding: src/, config.m4, Makefile.frag, cellstream.stub.php, tests/ (PHPUnit), composer.json di sviluppo
+crates/cellstream-php/  Binding: src/, config.m4, Makefile.frag, cellstream.stub.php, stubs/ (pacchetto Composer degli stub, §13), tests/ (PHPUnit), composer.json di sviluppo
 xtask/                  script di servizio
 corpus/manifest.toml    manifesto; corpus/files/ ignorata
 fuzz/                   cargo-fuzz, fuori dal workspace
