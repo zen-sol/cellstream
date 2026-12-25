@@ -20,7 +20,9 @@ use crate::serial::DateKind;
 use crate::style::{MAX_INDENT, difference, rotation_field, with_neutrals};
 use crate::xml_reader::{Element, XmlEvent, XmlReader};
 use crate::zip_source::ZipSource;
-use crate::{Border, BorderStyle, Color, Diagonal, Font, HAlign, Result, Style, Underline, VAlign};
+use crate::{
+    Border, BorderStyle, Color, Diagonal, Font, HAlign, Result, Script, Style, Underline, VAlign,
+};
 
 /// The namespace of `DrawingML`, where the Theme keeps its colours,
 /// Transitional.
@@ -210,6 +212,7 @@ struct FontSpec {
     underline: Option<Underline>,
     strikethrough: bool,
     color: ColorSpec,
+    script: Option<Script>,
 }
 
 /// The borders of `styles.xml` ([ECMA-376-1] §18.8.4).
@@ -530,6 +533,13 @@ impl FontSpec {
                 Some("doubleAccounting") => Some(Underline::DoubleAccounting),
                 Some(_) => None,
             };
+        } else if is("vertAlign") {
+            // [ECMA-376-1] §22.9.2.17 ST_VerticalAlignRun.
+            self.script = match element.attribute(None, "val")?.as_deref() {
+                Some("superscript") => Some(Script::Superscript),
+                Some("subscript") => Some(Script::Subscript),
+                _ => None,
+            };
         } else if is("sz") {
             // [ECMA-376-1] §18.4.11 sz; spec §9.1: a size that is not a
             // finite number of points above 0 cannot be read.
@@ -671,6 +681,7 @@ fn full_style(xf: &XfSpec, lists: &Lists, theme: &ThemeColors) -> (Style, Option
     style.font.underline = font.underline;
     style.font.strikethrough = Some(font.strikethrough);
     style.font.color = resolve(font.color);
+    style.font.script = font.script;
     // [MS-OI29500] 2.1.705 b: Excel ignores what fills 0 and 1 say.
     style.fill = at(xf.fill)
         .filter(|&index| index >= 2)

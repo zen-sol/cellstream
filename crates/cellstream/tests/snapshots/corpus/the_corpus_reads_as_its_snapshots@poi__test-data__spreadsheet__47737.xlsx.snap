@@ -29,34 +29,34 @@ width 0 12 23
 width 0 13 104
 width 0 14 23
 width 0 15 84
-style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 13 String("") None s0
-style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 1 0 Empty None s1
 cell 0 2 0 Empty None s1
-style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: Some(90), vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: Some(90), vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 4 0 String("Heading") None s2
 cell 0 4 1 String("Heading") None s2
 cell 0 4 2 String("Heading") None s2
 cell 0 4 3 String("Heading") None s2
 cell 0 4 4 String("Heading") None s2
 cell 0 4 5 String("Heading") None s2
-style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 4 6 String("Heading") None s3
 cell 0 4 7 String("Heading") None s3
-style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 4 8 String("Heading") None s4
 cell 0 4 9 String("Heading") None s3
-style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: Some(90), vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: Some(90), vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 4 10 String("Heading") None s5
 cell 0 4 11 String("Heading") None s3
 cell 0 4 12 String("Heading") None s5
 cell 0 4 13 String("Heading") None s3
 cell 0 4 14 String("Heading") None s5
 cell 0 4 15 String("Heading") None s3
-style 6 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 6 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 5 0 Empty None s6
-style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: None, left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: None, left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 5 6 Empty None s7
 cell 0 5 7 Empty None s7
 cell 0 5 8 Empty None s7
@@ -87,7 +87,7 @@ cell 0 7 11 Empty None s7
 cell 0 7 12 Empty None s7
 cell 0 7 13 Empty None s7
 cell 0 7 14 Empty None s7
-style 8 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: None, left: None, diagonal: None }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy"), indent: None }
+style 8 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: None, left: None, diagonal: None }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy"), indent: None }
 cell 0 7 15 String("") None s8
 cell 0 8 6 Empty None s7
 cell 0 8 7 Empty None s7
@@ -112,9 +112,9 @@ cell 0 9 15 Empty None s7
 cell 0 10 6 Empty None s7
 cell 0 10 7 Empty None s7
 cell 0 10 8 Empty None s7
-style 9 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), diagonal: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0"), indent: None }
+style 9 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), diagonal: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0"), indent: None }
 cell 0 10 9 Empty None s9
-style 10 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: None, left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0"), indent: None }
+style 10 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: None, left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0"), indent: None }
 cell 0 10 10 String("B1") None s10
 cell 0 10 11 Empty None s9
 cell 0 10 12 String("B1") None s7
@@ -141,18 +141,18 @@ cell 0 12 12 String("") None s7
 cell 0 12 13 Number(0.0) Some("=L13") s9
 cell 0 12 14 String("") None s7
 cell 0 12 15 String("") None s10
-style 11 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: None, bottom: Some(Border { style: Double, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 11 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: None, bottom: Some(Border { style: Double, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 13 0 Empty None s11
 cell 0 13 1 Empty None s11
 cell 0 13 2 Empty None s11
 cell 0 13 3 Empty None s11
 cell 0 13 4 Empty None s11
 cell 0 13 5 Empty None s11
-style 12 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: None, bottom: Some(Border { style: Double, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 12 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: None, bottom: Some(Border { style: Double, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 13 6 Empty None s12
 cell 0 13 7 Empty None s12
 cell 0 13 8 Empty None s12
-style 13 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Double, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0"), indent: None }
+style 13 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Double, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) }), diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0"), indent: None }
 cell 0 13 9 Number(0.0) Some("=SUM(J11:J13)") s13
 cell 0 13 10 String("") None s13
 cell 0 13 11 Number(0.0) Some("=SUM(L11:L13)") s13
@@ -196,7 +196,7 @@ cell 0 16 12 String("") None s11
 cell 0 16 13 Number(0.0) Some("=IF(SUM(N11:N13)=SUM(N15:N16),SUM(N15:N16),\"ERROR: Line 7 <> Line 12\")") s13
 cell 0 16 14 String("") None s11
 cell 0 16 15 String("") None s13
-style 14 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 14 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 149 0 String("End of File") None s14
 merge 0 CellRange { first_row: 0, last_row: 0, first_column: 13, last_column: 15 }
 merge 0 CellRange { first_row: 1, last_row: 1, first_column: 0, last_column: 14 }
@@ -207,11 +207,11 @@ width 1 1 650
 width 1 2 30
 cell 1 1 1 Empty None s1
 cell 1 2 1 Empty None s1
-style 15 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: Some(Single), strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 15 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: Some(Single), strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 1 6 1 Empty None s15
-style 16 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 16 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 1 8 0 Empty None s16
-style 17 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 17 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 1 8 1 Empty None s17
 cell 1 9 0 Empty None s16
 cell 1 9 1 Empty None s17
@@ -226,5 +226,5 @@ cell 1 15 0 Empty None s16
 cell 1 15 1 Empty None s17
 cell 1 17 0 Empty None s16
 cell 1 17 1 Empty None s17
-style 18 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 18 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 1 18 0 Empty None s18

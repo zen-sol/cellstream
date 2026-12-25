@@ -21,7 +21,7 @@ width 0 8 268
 width 0 11 90
 width 0 12 79
 width 0 13 190
-style 0 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 0 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("x") None s0
 cell 0 0 1 String("alpha") None s0
 cell 0 0 2 String("beta") None s0
@@ -31,16 +31,16 @@ cell 0 0 5 String("B") None s0
 cell 0 0 6 String("BETADIST") None s0
 cell 0 0 7 String("BETAINV") None s0
 cell 0 0 8 String("NOTES") None s0
-style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 1 0 Number(3.0) None s1
 cell 0 1 1 Number(2.0) None s1
 cell 0 1 2 Number(3.0) None s1
 cell 0 1 3 Bool(true) None s1
 cell 0 1 4 Number(1.0) None s1
 cell 0 1 5 Number(10.0) None s1
-style 2 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), diagonal: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0000"), indent: None }
+style 2 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }), script: None }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), diagonal: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0000"), indent: None }
 cell 0 1 6 Number(0.21582075903063558) Some("=BETA.DIST(A2,B2,C2,D2,E2,F2)") s2
-style 3 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), diagonal: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 3 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }), script: None }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), diagonal: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 1 7 Number(3.0) Some("=BETA.INV(G2,B2,C2,E2,F2)") s3
 cell 0 1 8 String("Smoke test") None s1
 cell 0 2 0 Number(3.0) None s1
@@ -52,15 +52,15 @@ cell 0 2 5 Number(10.0) None s1
 cell 0 2 6 Number(0.17924096936442618) Some("=BETA.DIST(A3,B3,C3,D3,E3,F3)") s2
 cell 0 2 7 Number(2.79085340092616) Some("=BETA.INV(G3,B3,C3,E3,F3)") s3
 cell 0 2 8 String("Smoke test") None s1
-style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.000"), indent: None }
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.000"), indent: None }
 cell 0 3 0 Number(0.234) None s4
 cell 0 3 1 Number(1.7) None s1
 cell 0 3 2 Number(2.5) None s1
-style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0"), indent: None }
+style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0"), indent: None }
 cell 0 3 3 Bool(true) None s5
-style 6 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00"), indent: None }
+style 6 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00"), indent: None }
 cell 0 3 4 Number(0.15) None s6
-style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0"), indent: None }
+style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0"), indent: None }
 cell 0 3 5 Number(1.2) None s7
 cell 0 3 6 Number(0.04773722139554878) Some("=BETA.DIST(A4,B4,C4,D4,E4,F4)") s2
 cell 0 3 7 Number(0.23400000000000004) Some("=BETA.INV(G4,B4,C4,E4,F4)") s3
@@ -101,7 +101,7 @@ cell 0 7 5 Number(1.2) None s7
 cell 0 7 6 Number(1.0) Some("=BETA.DIST(A8,B8,C8,D8,E8,F8)") s2
 cell 0 7 7 Error(Num) Some("=BETA.INV(G8,B8,C8,E8,F8)") s3
 cell 0 7 8 String("x at upper interval bound") None s1
-style 8 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.000000"), indent: None }
+style 8 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.000000"), indent: None }
 cell 0 8 0 Number(0.234001) None s8
 cell 0 8 1 Number(2.0) None s1
 cell 0 8 2 Number(2.5) None s1
@@ -111,7 +111,7 @@ cell 0 8 5 Number(1.2) None s7
 cell 0 8 6 Number(4.688385940594357e-12) Some("=BETA.DIST(A9,B9,C9,D9,E9,F9)") s2
 cell 0 8 7 Number(0.234001) Some("=BETA.INV(G9,B9,C9,E9,F9)") s3
 cell 0 8 8 String("x very close to lower bound") None s1
-style 9 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0000000"), indent: None }
+style 9 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0000000"), indent: None }
 cell 0 9 0 Number(1.199999) None s9
 cell 0 9 1 Number(2.0) None s1
 cell 0 9 2 Number(2.5) None s1
@@ -121,7 +121,7 @@ cell 0 9 5 Number(1.2) None s7
 cell 0 9 6 Number(0.9999999999999962) Some("=BETA.DIST(A10,B10,C10,D10,E10,F10)") s2
 cell 0 9 7 Number(1.199999004352299) Some("=BETA.INV(G10,B10,C10,E10,F10)") s3
 cell 0 9 8 String("x very close to upper bound") None s1
-style 10 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00E+00"), indent: None }
+style 10 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00E+00"), indent: None }
 cell 0 10 0 Number(1e-12) None s10
 cell 0 10 1 Number(2.0) None s1
 cell 0 10 2 Number(2.5) None s1
@@ -219,7 +219,7 @@ cell 0 20 3 Bool(true) None s5
 cell 0 20 4 Number(0.0) None s1
 cell 0 20 5 Number(1.0) None s7
 cell 0 20 6 Number(0.9999999999985647) Some("=BETA.DIST(A21,B21,C21,D21,E21,F21)") s2
-style 11 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 255, g: 242, b: 202 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), diagonal: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 11 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }), script: None }, fill: Some(Color { r: 255, g: 242, b: 202 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), diagonal: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 20 7 String("=BETA.INV(G21,B21,C21,E21,F21)") None s11
 cell 0 20 8 String("Skewed distribution") None s1
 cell 0 21 0 Number(0.234) None s4
@@ -233,4 +233,4 @@ cell 0 21 7 Number(0.234) Some("=BETA.INV(G22,B22,C22,E22,F22)") s3
 cell 0 21 8 String("Alpha and beta = 1") None s1
 cell 0 22 0 Number(-0.234) None s4
 cell 0 22 1 Number(2.0) None s1
-… 463 more lines, 459 Cells, sha256 a29e1b296f9034dc5cb47abfc8ee961e08894d3912acbbb03af8a284ab306e9d
+… 463 more lines, 459 Cells, sha256 69bfab9c6fb75b5766d3ccbd1f035c760be7924804ed1118eddc0c46e7ce613e

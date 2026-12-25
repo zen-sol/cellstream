@@ -14,7 +14,7 @@ property company Some("smile")
 sheet 0 questions Visible
 width 0 0 112
 width 0 1 310
-style 0 Style { font: Font { name: Some("Times New Roman"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 0 Style { font: Font { name: Some("Times New Roman"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("QUESTIONID") None s0
 cell 0 0 1 String("QUESTION") None s0
 cell 0 0 2 String("OP_A") None s0
@@ -23,21 +23,21 @@ cell 0 0 4 String("OP_C") None s0
 cell 0 0 5 String("OP_D") None s0
 cell 0 0 6 String("OP_E") None s0
 cell 0 0 7 String("ANS") None s0
-style 1 Style { font: Font { name: Some("Times New Roman"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@"), indent: None }
+style 1 Style { font: Font { name: Some("Times New Roman"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@"), indent: None }
 cell 0 0 8 String("LEVELID_LIST") None s1
 cell 0 0 9 String("CATID_LIST") None s1
 cell 0 0 10 String("TOPICID_LIST") None s0
-style 2 Style { font: Font { name: None, size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Hair, color: None }), right: Some(Border { style: Hair, color: None }), bottom: Some(Border { style: Hair, color: None }), left: Some(Border { style: Hair, color: None }), diagonal: None }, h_align: Some(Left), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 2 Style { font: Font { name: None, size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: Some(Border { style: Hair, color: None }), right: Some(Border { style: Hair, color: None }), bottom: Some(Border { style: Hair, color: None }), left: Some(Border { style: Hair, color: None }), diagonal: None }, h_align: Some(Left), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 1 0 Number(1.0) None s2
-style 3 Style { font: Font { name: None, size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Hair, color: None }), right: Some(Border { style: Hair, color: None }), bottom: Some(Border { style: Hair, color: None }), left: Some(Border { style: Hair, color: None }), diagonal: None }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 3 Style { font: Font { name: None, size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: Some(Border { style: Hair, color: None }), right: Some(Border { style: Hair, color: None }), bottom: Some(Border { style: Hair, color: None }), left: Some(Border { style: Hair, color: None }), diagonal: None }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 1 1 String("以下哪一項說法是對的？") None s3
 cell 0 1 2 String("「婆婆買了十兩蘿蔔」一句中的「兩」是量詞。") None s3
 cell 0 1 3 String("「婆婆買了兩斤蘿蔔」一句中的「兩」是量詞。") None s3
 cell 0 1 4 Empty None s3
 cell 0 1 5 Empty None s3
-style 4 Style { font: Font { name: None, size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Hair, color: None }), right: Some(Border { style: Hair, color: None }), bottom: Some(Border { style: Hair, color: None }), left: Some(Border { style: Hair, color: None }), diagonal: None }, h_align: Some(Center), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 4 Style { font: Font { name: None, size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: Some(Border { style: Hair, color: None }), right: Some(Border { style: Hair, color: None }), bottom: Some(Border { style: Hair, color: None }), left: Some(Border { style: Hair, color: None }), diagonal: None }, h_align: Some(Center), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 1 6 Empty None s4
-style 5 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Hair, color: None }), right: Some(Border { style: Hair, color: None }), bottom: Some(Border { style: Hair, color: None }), left: Some(Border { style: Hair, color: None }), diagonal: None }, h_align: Some(Center), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 5 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: Some(Border { style: Hair, color: None }), right: Some(Border { style: Hair, color: None }), bottom: Some(Border { style: Hair, color: None }), left: Some(Border { style: Hair, color: None }), diagonal: None }, h_align: Some(Center), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 1 7 String("A") None s5
 cell 0 1 8 Number(1.0) None s4
 cell 0 1 9 Number(1.0) None s4
@@ -115,7 +115,7 @@ cell 0 8 3 String("海浪") None s3
 cell 0 8 4 Empty None s3
 cell 0 8 5 Empty None s3
 cell 0 8 6 Empty None s4
-style 6 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Hair, color: None }), right: Some(Border { style: Hair, color: None }), bottom: Some(Border { style: Hair, color: None }), left: Some(Border { style: Hair, color: None }), diagonal: None }, h_align: Some(Center), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 6 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: Some(Border { style: Hair, color: None }), right: Some(Border { style: Hair, color: None }), bottom: Some(Border { style: Hair, color: None }), left: Some(Border { style: Hair, color: None }), diagonal: None }, h_align: Some(Center), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 8 7 String("A") None s6
 cell 0 8 8 Number(1.0) None s4
 cell 0 8 9 Number(2.0) None s4
@@ -221,4 +221,4 @@ cell 0 17 9 Number(3.0) None s4
 cell 0 17 10 Number(1.0) None s4
 cell 0 18 0 Number(18.0) None s2
 cell 0 18 1 String("以下哪個句子運用了誇張手法？") None s2
-… 919 more lines, 902 Cells, sha256 a806dc194bd1e690f59995c0cabd2fb91bef80faac37a79c4772ec6c7c1042f3
+… 919 more lines, 902 Cells, sha256 27aea028ccfcb93c0b9e7c4d628844aea14598bdc1f0f4ea75dc5ca45fd9b6d8

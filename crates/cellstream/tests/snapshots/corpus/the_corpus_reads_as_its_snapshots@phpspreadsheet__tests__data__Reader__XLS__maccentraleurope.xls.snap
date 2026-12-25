@@ -23,7 +23,7 @@ width 0 7..=13 119
 width 0 14 184
 width 0 15 119
 width 0 16..=255 62
-style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 255, g: 255, b: 255 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 255, g: 255, b: 255 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 255, g: 255, b: 255 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 255, g: 255, b: 255 }) }), diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@"), indent: None }
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 255, g: 255, b: 255 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 255, g: 255, b: 255 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 255, g: 255, b: 255 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 255, g: 255, b: 255 }) }), diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@"), indent: None }
 cell 0 0 0 String("NumerPolisy") None s0
 cell 0 0 1 String("NumerWyceny") None s0
 cell 0 0 2 String("NrRejestracyjny") None s0
@@ -41,7 +41,7 @@ cell 0 0 13 String("RokProdukcji") None s0
 cell 0 0 14 String("DataPierwszejRejestracji") None s0
 cell 0 0 15 String("WycenaPojazdu") None s0
 cell 0 1 0 String("JG1Y1250043") None s0
-style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 255, g: 255, b: 255 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 255, g: 255, b: 255 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 255, g: 255, b: 255 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 255, g: 255, b: 255 }) }), diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 255, g: 255, b: 255 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 255, g: 255, b: 255 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 255, g: 255, b: 255 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 255, g: 255, b: 255 }) }), diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 1 1 String("0000001") None s1
 cell 0 1 2 String("NO7963M") None s1
 cell 0 1 3 String("WK0S0002400189599") None s1

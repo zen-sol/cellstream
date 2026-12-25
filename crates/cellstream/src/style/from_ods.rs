@@ -7,7 +7,7 @@ use crate::ods::length::Length;
 use crate::ods::{CSS3T_NS, FO_NS, LOEXT_NS, STYLE_NS, SVG_NS};
 use crate::xml_reader::{Attributes, Element, odf_boolean};
 use crate::{
-    Border, BorderStyle, Borders, Color, Diagonal, Error, ErrorKind, HAlign, Result, Style,
+    Border, BorderStyle, Borders, Color, Diagonal, Error, ErrorKind, HAlign, Result, Script, Style,
     Underline, VAlign,
 };
 
@@ -25,6 +25,9 @@ pub(crate) struct Properties {
     underline: Option<bool>,
     /// `style:text-underline-type` `double` (§20.391).
     double_underline: Option<bool>,
+    /// The first value of `style:text-position` (§20.384): above the line
+    /// if positive, below it if negative.
+    text_position: Option<f64>,
     /// `fo:text-align` (§20.223), as the alignment it gives with
     /// `style:text-align-source="fix"`.
     text_align: Option<HAlign>,
@@ -204,6 +207,11 @@ impl Properties {
             (Some(true), _) => Some(Underline::Single),
             _ => None,
         };
+        style.font.script = match self.text_position {
+            Some(position) if position > 0.0 => Some(Script::Superscript),
+            Some(position) if position < 0.0 => Some(Script::Subscript),
+            _ => None,
+        };
         style.h_align = if self.repeat == Some(true) {
             Some(HAlign::Fill)
         } else if self.by_value_type == Some(true) {
@@ -340,6 +348,15 @@ impl Properties {
         if let Some(color) = element.attribute(Some(FO_NS), "color")? {
             // §20.187
             font.color = color_of(&color).or(font.color);
+        }
+        if let Some(text) = element.attribute(Some(STYLE_NS), "text-position")? {
+            // §20.384: the font height that may follow does not count.
+            self.text_position = match text.split_whitespace().next() {
+                Some("super") => Some(1.0),
+                Some("sub") => Some(-1.0),
+                Some(position) => crate::ods::length::percent(position).or(self.text_position),
+                None => self.text_position,
+            };
         }
         Ok(())
     }
@@ -1181,9 +1198,13 @@ mod tests {
                 Underline::Double,
             ])),
             prop::option::of(color()),
+            prop::option::of(prop::sample::select(vec![
+                Script::Superscript,
+                Script::Subscript,
+            ])),
         )
             .prop_map(
-                |(name, size, (bold, italic, strikethrough), underline, color)| Font {
+                |(name, size, (bold, italic, strikethrough), underline, color, script)| Font {
                     name,
                     size,
                     bold,
@@ -1191,6 +1212,7 @@ mod tests {
                     underline,
                     strikethrough,
                     color,
+                    script,
                 },
             );
         let h_align = prop::option::of(prop::sample::select(vec![
@@ -1304,7 +1326,7 @@ mod tests {
 
         // No attribute makes the translation panic.
         #[test]
-        fn properties_never_panic(values in prop::collection::vec(".{0,12}", 29)) {
+        fn properties_never_panic(values in prop::collection::vec(".{0,12}", 30)) {
             let names = [
                 "fo:border", "fo:border-top", "fo:border-right", "fo:border-bottom",
                 "fo:border-left", "fo:background-color", "style:text-align-source",
@@ -1314,7 +1336,7 @@ mod tests {
                 "style:font-name", "fo:font-family", "fo:font-size", "fo:font-weight",
                 "fo:font-style", "style:text-underline-style", "style:text-underline-type",
                 "fo:color", "style:diagonal-bl-tr", "style:diagonal-tl-br", "fo:margin-left",
-                "fo:margin-right",
+                "fo:margin-right", "style:text-position",
             ];
             let mut attributes = String::new();
             for (name, value) in names.iter().zip(&values) {
@@ -1326,6 +1348,42 @@ mod tests {
                 "<style:table-cell-properties{attributes}/><style:paragraph-properties{attributes}/><style:text-properties{attributes}/>"
             ), &BTreeMap::new());
             let _ = face(&format!(r#"<style:font-face style:name="N" svg:font-family="{}"/>"#, values[0].replace(['"', '&', '<'], "")));
+        }
+    }
+
+    // §20.384: `super`, `sub` or a percentage of the font height, above the
+    // line if positive, below it if negative; the height that may follow does
+    // not count. What Excel desktop reads in the same ods (#827 11.9a).
+    #[test]
+    fn text_positions_are_superscript_and_subscript() {
+        for (position, script) in [
+            ("super", Some(Script::Superscript)),
+            ("super 58%", Some(Script::Superscript)),
+            ("33%", Some(Script::Superscript)),
+            ("33% 58%", Some(Script::Superscript)),
+            ("0.4% 100%", Some(Script::Superscript)),
+            (" super  58%", Some(Script::Superscript)),
+            ("sub", Some(Script::Subscript)),
+            ("sub 58%", Some(Script::Subscript)),
+            ("-33%", Some(Script::Subscript)),
+            ("-10% 100%", Some(Script::Subscript)),
+            ("0%", None),
+            ("0% 100%", None),
+            ("-0%", None),
+            ("", None),
+            ("33", None),
+            ("big", None),
+        ] {
+            let xml = format!(r#"<style:text-properties style:text-position="{position}"/>"#);
+            assert_eq!(read(&xml).font.script, script, "{position:?}");
+            // On a parent in subscript: 0 puts the text back on its line,
+            // a value that cannot be read keeps the inherited one.
+            let inherited = match position {
+                "" | "33" | "big" => Some(Script::Subscript),
+                _ => script,
+            };
+            let xml = format!(r#"<style:text-properties style:text-position="sub"/>{xml}"#);
+            assert_eq!(read(&xml).font.script, inherited, "{position:?}");
         }
     }
 

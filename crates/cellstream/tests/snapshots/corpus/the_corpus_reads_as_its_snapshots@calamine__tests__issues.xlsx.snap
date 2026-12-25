@@ -13,13 +13,13 @@ property modified Some(Timestamp { seconds: 1492506604 })
 property company Some("SOCIETE GENERALE")
 sheet 0 datatypes Visible
 width 0 0 75
-style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 Number(1.0) None s0
 cell 0 1 0 Number(1.5) None s0
 cell 0 2 0 String("ab") Some("=CONCATENATE(\"a\",\"b\")") s0
 cell 0 3 0 Bool(false) Some("=A1>A2") s0
 cell 0 4 0 String("test") None s0
-style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy"), indent: None }
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy"), indent: None }
 cell 0 5 0 Date(Date { year: 2016, month: 10, day: 20 }) None s1
 sheet 1 Sheet1 Visible
 cell 1 1 0 Number(0.0) Some("=B1+OneRange") s0
@@ -31,7 +31,7 @@ cell 2 1 1 String("b") None s0
 cell 2 2 0 Number(3.0) None s0
 cell 2 2 1 String("c") None s0
 sheet 3 issue5 Visible
-style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0"), indent: None }
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0"), indent: None }
 cell 3 0 0 Number(0.5) None s2
 sheet 4 issue6 Visible
 width 4 0 75
@@ -47,8 +47,8 @@ cell 5 1 0 String("<") None s0
 cell 5 2 0 String(">") None s0
 cell 5 3 0 String("aaa ' aaa") None s0
 cell 5 4 0 String("\"") None s0
-style 3 Style { font: Font { name: Some("U2400"), size: Some(14.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 3 Style { font: Font { name: Some("U2400"), size: Some(14.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }), script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 5 5 0 String("☺") None s3
-style 4 Style { font: Font { name: Some("U0400"), size: Some(14.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 4 Style { font: Font { name: Some("U0400"), size: Some(14.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }), script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 5 6 0 String("֍") None s4
 cell 5 7 0 String("àâéêèçöïî«»") None s0

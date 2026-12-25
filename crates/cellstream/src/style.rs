@@ -115,6 +115,8 @@ pub struct Font {
     pub strikethrough: Option<bool>,
     /// The colour of the text.
     pub color: Option<Color>,
+    /// Superscript or subscript.
+    pub script: Option<Script>,
 }
 
 /// The borders of a [`Style`], one per side.
@@ -360,6 +362,26 @@ pub enum Underline {
     SingleAccounting,
     /// Two lines, the accounting kind.
     DoubleAccounting,
+}
+
+/// The position of the text of a [`Font`] above or below its line, in
+/// smaller characters.
+///
+/// # Examples
+///
+/// ```
+/// use cellstream::{Font, Script};
+///
+/// let mut font = Font::default();
+/// font.script = Some(Script::Superscript);
+/// ```
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Script {
+    /// Above the line, as the 2 of m².
+    Superscript,
+    /// Below the line, as the 2 of H₂O.
+    Subscript,
 }
 
 /// The line style of a [`Border`]: the 13 styles of Excel.
@@ -703,10 +725,11 @@ impl Hash for Key {
             underline,
             strikethrough,
             color,
+            script,
         } = font;
         name.hash(state);
         size.map(f64::to_bits).hash(state);
-        (bold, italic, underline, strikethrough, color).hash(state);
+        (bold, italic, underline, strikethrough, color, script).hash(state);
         (fill, borders, h_align, v_align, wrap_text, shrink_to_fit).hash(state);
         (rotation, vertical_text, locked, hidden, number_format).hash(state);
         indent.hash(state);
@@ -718,7 +741,7 @@ impl Hash for Key {
 /// Phase 9 grilling Q12): false flags, `General`, rotation and indent 0,
 /// locked, and the vertical alignment `v_align` (`Bottom` in xlsx and xls,
 /// none in ods).
-/// No underline is already `None`.
+/// No underline and no script are already `None`.
 pub(crate) fn with_neutrals(mut default: Style, v_align: Option<VAlign>) -> Style {
     for flag in [
         &mut default.font.bold,
@@ -757,6 +780,7 @@ pub(crate) fn difference(full: Style, default: &Style) -> Style {
     style.font.underline = pick(full.font.underline, default.font.underline.as_ref());
     style.font.strikethrough = pick(full.font.strikethrough, default.font.strikethrough.as_ref());
     style.font.color = pick(full.font.color, default.font.color.as_ref());
+    style.font.script = pick(full.font.script, default.font.script.as_ref());
     style.fill = pick(full.fill, default.fill.as_ref());
     style.borders.top = pick(full.borders.top, default.borders.top.as_ref());
     style.borders.right = pick(full.borders.right, default.borders.right.as_ref());

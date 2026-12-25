@@ -14,9 +14,9 @@ sheet 0 FAM Visible
 default width 0 70
 width 0 0 10
 width 0 1..=97 58
-style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 169, g: 196, b: 233 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@"), indent: None }
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: Some(Color { r: 169, g: 196, b: 233 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@"), indent: None }
 cell 0 0 0 Empty None s0
-style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 211, g: 220, b: 233 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: Some(Color { r: 211, g: 220, b: 233 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 1 String("Cycle") None s1
 cell 0 0 2 String("A1") None s1
 cell 0 0 3 String("A2") None s1
@@ -114,9 +114,9 @@ cell 0 0 94 String("H9") None s1
 cell 0 0 95 String("H10") None s1
 cell 0 0 96 String("H11") None s1
 cell 0 0 97 String("H12") None s1
-style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(true), hidden: None, number_format: Some("###0;-###0"), indent: None }
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(true), hidden: None, number_format: Some("###0;-###0"), indent: None }
 cell 0 1 1 Number(1.0) None s2
-style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(true), hidden: None, number_format: Some("###0.00;-###0.00"), indent: None }
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(true), hidden: None, number_format: Some("###0.00;-###0.00"), indent: None }
 cell 0 1 2 Number(11698.2415270953) None s3
 cell 0 1 3 Number(10700.2063482) None s3
 cell 0 1 4 Number(11499.8515340183) None s3

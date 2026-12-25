@@ -15,7 +15,7 @@ default width 0 80
 width 0 0 90
 width 0 1 92
 width 0 2..=255 72
-style 0 Style { font: Font { name: None, size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 205, g: 205, b: 205 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 205, g: 205, b: 205 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 205, g: 205, b: 205 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 205, g: 205, b: 205 }) }), diagonal: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 0 Style { font: Font { name: None, size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 205, g: 205, b: 205 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 205, g: 205, b: 205 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 205, g: 205, b: 205 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 205, g: 205, b: 205 }) }), diagonal: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("Sum of Numbers") None s0
 cell 0 0 1 String("Max of Numbers") None s0
 cell 0 0 2 String("Dates?") None s0
@@ -26,7 +26,7 @@ cell 0 0 6 Empty None s0
 cell 0 0 7 Empty None s0
 cell 0 1 0 Number(1.0) None s0
 cell 0 1 1 Number(1.0) None s0
-style 1 Style { font: Font { name: None, size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 205, g: 205, b: 205 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 205, g: 205, b: 205 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 205, g: 205, b: 205 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 205, g: 205, b: 205 }) }), diagonal: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mmm d, yyyy"), indent: None }
+style 1 Style { font: Font { name: None, size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 205, g: 205, b: 205 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 205, g: 205, b: 205 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 205, g: 205, b: 205 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 205, g: 205, b: 205 }) }), diagonal: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mmm d, yyyy"), indent: None }
 cell 0 1 2 Date(Date { year: 2009, month: 1, day: 1 }) None s1
 cell 0 1 3 Empty None s0
 cell 0 1 4 Empty None s0

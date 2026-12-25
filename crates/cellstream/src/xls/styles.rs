@@ -15,8 +15,8 @@ use super::stylesheet::{
     DIAGONAL_DOWN, DIAGONAL_UP, ENTRY_ESTIMATE, FIRST_PALETTE_ICV, FLS, GRBIT_DIAG, H_ALIGNS,
     HAS_XF_EXT, HIDDEN, ICV_BACK, ICV_BACKGROUND, ICV_BOTTOM, ICV_DIAG, ICV_FONT_AUTO, ICV_FORE,
     ICV_FOREGROUND, ICV_LEFT, ICV_RIGHT, ICV_TOP, ITALIC, LOCKED, MAX_XF_INDENT, NO_FONT,
-    NORMAL_WEIGHT, SHRINK_TO_FIT, STRIKE_OUT, ULS_DOUBLE, ULS_DOUBLE_ACCOUNTING, ULS_SINGLE,
-    ULS_SINGLE_ACCOUNTING, V_ALIGNS, WRAP, XF_SIZE, encode,
+    NORMAL_WEIGHT, SHRINK_TO_FIT, SSS_SUBSCRIPT, SSS_SUPERSCRIPT, STRIKE_OUT, ULS_DOUBLE,
+    ULS_DOUBLE_ACCOUNTING, ULS_SINGLE, ULS_SINGLE_ACCOUNTING, V_ALIGNS, WRAP, XF_SIZE, encode,
 };
 use super::xf_ext::{Exact, xf_crc_record, xf_ext_record};
 use crate::color::DEFAULT_PALETTE;
@@ -26,7 +26,8 @@ use crate::memory::MemoryBudget;
 use crate::style::MAX_FONT_NAME;
 use crate::style::cell_formats::{self, CellFormat, CellFormatTable, CustomFormats};
 use crate::{
-    Color, Diagonal, Error, ErrorKind, Font, Format, HAlign, Result, Style, Underline, VAlign,
+    Color, Diagonal, Error, ErrorKind, Font, Format, HAlign, Result, Script, Style, Underline,
+    VAlign,
 };
 
 /// [MS-XLS] 2.5.129: Font records, the four default ones included.
@@ -82,6 +83,7 @@ struct FontKey {
     italic: bool,
     underline: u8,
     strikethrough: bool,
+    sss: u16,
     icv: u16,
 }
 
@@ -94,6 +96,7 @@ impl FontKey {
             italic: false,
             underline: 0,
             strikethrough: false,
+            sss: 0,
             icv: ICV_FONT_AUTO,
         }
     }
@@ -127,7 +130,7 @@ impl FontKey {
             .u16(flags)
             .u16(self.icv)
             .u16(if self.bold { BOLD } else { NORMAL_WEIGHT })
-            .u16(0) // sss: normal script
+            .u16(self.sss)
             .u8(self.underline)
             .u8(if swiss { 2 } else { 0 }) // bFamily
             .u8(0) // bCharSet: ANSI
@@ -341,6 +344,11 @@ impl Styles {
                 None => 0,
             },
             strikethrough: font.strikethrough == Some(true),
+            sss: match font.script {
+                Some(Script::Superscript) => SSS_SUPERSCRIPT,
+                Some(Script::Subscript) => SSS_SUBSCRIPT,
+                None => 0,
+            },
             icv: icv.map_or(ICV_FONT_AUTO, u16::from),
         })
     }

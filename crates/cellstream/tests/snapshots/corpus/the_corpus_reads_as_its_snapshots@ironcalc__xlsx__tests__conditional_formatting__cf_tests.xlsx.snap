@@ -20,7 +20,7 @@ width 0 8 117
 width 0 9 133
 width 0 11 112
 width 0 12 175
-style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("Greater than 2") None s0
 cell 0 0 1 String("Equal to B8") None s0
 cell 0 0 2 String("Duplicates") None s0
@@ -141,7 +141,7 @@ cell 0 21 6 Number(12.0) None s0
 cell 0 25 0 String("Between 2 and 4") None s0
 cell 0 25 1 String("Dates ocurring yesterday") None s0
 cell 0 26 0 Number(1.0) None s0
-style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy"), indent: None }
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy"), indent: None }
 cell 0 26 1 Date(Date { year: 2026, month: 5, day: 17 }) Some("=TODAY()") s1
 cell 0 27 0 Number(2.0) None s0
 cell 0 27 1 Date(Date { year: 2026, month: 5, day: 16 }) Some("=B27-1") s1
@@ -226,4 +226,4 @@ cell 1 17 1 Number(3.0) None s0
 cell 1 17 2 Number(3.0) None s0
 cell 1 17 3 Number(3.0) None s0
 cell 1 19 0 String("Ratings") None s0
-… 172 more lines, 159 Cells, sha256 d125c4f14c639e13a0333e44700b12dd1ad04da0554ece6209b7b51894aa8f85
+… 172 more lines, 159 Cells, sha256 8f6319e7bab224768fc1c2f4fc305e67127af8b5fe60d3de6fd64595ba159ec1

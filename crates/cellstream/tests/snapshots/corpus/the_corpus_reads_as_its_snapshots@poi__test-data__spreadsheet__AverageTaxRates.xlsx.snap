@@ -19,12 +19,12 @@ width 0 1 0
 width 0 2..=10 63
 width 0 11 67
 width 0 12..=16383 64
-style 0 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 0 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 1 Empty None s0
-style 1 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 1 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 2 String("(iii) AVERAGE TAX RATES ON ANNUAL EARNINGS IN % TERMS*") None s1
 cell 0 0 3 Empty None s0
-style 2 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 2 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 4 Empty None s2
 cell 0 0 5 Empty None s2
 cell 0 0 6 Empty None s0
@@ -40,7 +40,7 @@ cell 0 0 16 Empty None s0
 cell 0 0 17 Empty None s0
 cell 0 0 18 Empty None s0
 cell 0 0 19 Empty None s0
-style 3 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 3 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 1 0 Empty None s3
 cell 0 1 1 Empty None s0
 cell 0 1 2 Empty None s0
@@ -49,7 +49,7 @@ cell 0 1 4 Empty None s0
 cell 0 1 5 Empty None s0
 cell 0 1 6 Empty None s0
 cell 0 1 7 Empty None s0
-style 4 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0%"), indent: None }
+style 4 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0%"), indent: None }
 cell 0 1 8 Empty None s4
 cell 0 1 9 Empty None s0
 cell 0 1 10 Empty None s0
@@ -62,13 +62,13 @@ cell 0 1 16 Empty None s0
 cell 0 1 17 Empty None s0
 cell 0 1 18 Empty None s0
 cell 0 1 19 Empty None s0
-style 5 Style { font: Font { name: Some("Times New Roman"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 5 Style { font: Font { name: Some("Times New Roman"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 2 0 String("FULL RATE PRSI") None s5
-style 6 Style { font: Font { name: Some("Times New Roman"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 6 Style { font: Font { name: Some("Times New Roman"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 2 1 Empty None s6
-style 7 Style { font: Font { name: Some("Times New Roman"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 7 Style { font: Font { name: Some("Times New Roman"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 2 2 String("SINGLE") None s7
-style 8 Style { font: Font { name: Some("Times New Roman"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: None, diagonal: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 8 Style { font: Font { name: Some("Times New Roman"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: None, diagonal: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 2 3 Empty None s8
 cell 0 2 4 Empty None s8
 cell 0 2 5 Empty None s8
@@ -78,43 +78,43 @@ cell 0 2 8 Empty None s8
 cell 0 2 9 Empty None s8
 cell 0 2 10 Empty None s8
 cell 0 2 11 Empty None s8
-style 9 Style { font: Font { name: Some("Times New Roman"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None, diagonal: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 9 Style { font: Font { name: Some("Times New Roman"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None, diagonal: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 2 12 Empty None s9
-style 10 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: None, left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 10 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: None, left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 3 0 String("€") None s10
-style 11 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 11 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 3 1 String("£") None s11
-style 12 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: None, left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 12 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: None, left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 3 2 Number(1997.0) None s12
 cell 0 3 3 Number(1998.0) None s12
 cell 0 3 4 Number(1999.0) None s12
 cell 0 3 5 Number(2000.0) None s12
 cell 0 3 6 Number(2001.0) None s12
-style 13 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 13 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 3 7 Number(2002.0) None s13
 cell 0 3 8 Number(2003.0) None s10
 cell 0 3 9 Number(2004.0) None s10
 cell 0 3 10 Number(2005.0) None s10
 cell 0 3 11 Number(2006.0) None s10
 cell 0 3 12 Number(2007.0) None s10
-style 14 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: None, left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0"), indent: None }
+style 14 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: None, left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0"), indent: None }
 cell 0 4 0 Number(6000.0) None s14
-style 15 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0"), indent: None }
+style 15 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0"), indent: None }
 cell 0 4 1 Number(4726.0) None s15
-style 16 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: None, left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0%"), indent: None }
+style 16 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: None, left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0%"), indent: None }
 cell 0 4 2 Number(0.0617) None s16
 cell 0 4 3 Number(0.0393) None s16
 cell 0 4 4 Number(0.0) None s16
 cell 0 4 5 Number(0.0) None s16
 cell 0 4 6 Number(0.0) None s16
-style 17 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0%"), indent: None }
+style 17 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0%"), indent: None }
 cell 0 4 7 Number(0.0) None s17
 cell 0 4 8 Empty None s16
 cell 0 4 9 Empty None s16
 cell 0 4 10 Empty None s16
 cell 0 4 11 Empty None s16
 cell 0 4 12 Empty None s16
-style 18 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: Some(true), italic: Some(true), underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: None, left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 18 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: Some(true), italic: Some(true), underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: None, left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 5 0 String("€") None s18
 cell 0 5 2 Number(1997.0) None s12
 cell 0 5 3 Number(1998.0) None s12
@@ -206,7 +206,7 @@ cell 0 11 10 Number(0.311) None s16
 cell 0 11 11 Number(0.298) None s17
 cell 0 11 12 Number(0.281) None s16
 cell 0 12 0 Number(100000.0) None s14
-style 19 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 19 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 12 1 Empty None s19
 cell 0 12 2 Number(0.465) None s16
 cell 0 12 3 Number(0.444) None s16
@@ -215,17 +215,17 @@ cell 0 12 5 Number(0.411) None s16
 cell 0 12 6 Number(0.379) None s16
 cell 0 12 7 Number(0.371) None s16
 cell 0 12 8 Number(0.37) None s16
-style 20 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: None, left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0%"), indent: None }
+style 20 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: None, left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0%"), indent: None }
 cell 0 12 9 Number(0.369) None s20
-style 21 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0%"), indent: None }
+style 21 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0%"), indent: None }
 cell 0 12 10 Number(0.3633) None s21
 cell 0 12 11 Number(0.356) None s21
 cell 0 12 12 Number(0.342) None s21
-style 22 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0"), indent: None }
+style 22 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0"), indent: None }
 cell 0 13 0 Number(120000.0) None s22
-style 23 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: None }), left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 23 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: None }), left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 13 1 Empty None s23
-style 24 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0%"), indent: None }
+style 24 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0%"), indent: None }
 cell 0 13 2 Number(0.4712) None s24
 cell 0 13 3 Number(0.4509) None s24
 cell 0 13 4 Number(0.446) None s24
@@ -236,7 +236,7 @@ cell 0 13 8 Number(0.382) None s24
 cell 0 13 9 Number(0.381) None s24
 cell 0 13 10 Number(0.376) None s24
 cell 0 13 11 Number(0.37) None s24
-style 25 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0%"), indent: None }
+style 25 Style { font: Font { name: Some("Times New Roman"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0%"), indent: None }
 cell 0 13 12 Number(0.357) None s25
 cell 0 14 0 Empty None s15
 cell 0 14 1 Empty None s19
@@ -245,4 +245,4 @@ cell 0 14 3 Empty None s4
 cell 0 14 4 Empty None s4
 cell 0 14 5 Empty None s4
 cell 0 14 6 Empty None s4
-… 1193 more lines, 1160 Cells, sha256 97bd6fcc6cec3500f16b91b501d05c52e2468d67b6d95405db791739c58f5d49
+… 1193 more lines, 1160 Cells, sha256 689e99c448640888aaf76759d913182f8acfd327d758bd6b8041470b380dd16f

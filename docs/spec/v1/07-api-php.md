@@ -127,7 +127,7 @@ final class Font {
         public readonly ?string $name = null, public readonly ?float $size = null,
         public readonly ?bool $bold = null, public readonly ?bool $italic = null,
         public readonly ?Underline $underline = null, public readonly ?bool $strikethrough = null,
-        public readonly ?string $color = null,
+        public readonly ?string $color = null, public readonly ?Script $script = null,
     ) {}
     public function with(?string $name = null, ?float $size = null, /* … ogni proprietà */): self;
     public function without(string ...$properties): self;
@@ -158,6 +158,7 @@ enum LossReason { case Formula; case ErrorValue; case Style; case MergedRange; c
 enum StyleFidelity { case Approximate; case Strict; }
 enum FormulaErrorReason { case Syntax; case UnavailableFunction; case ArgumentCount; case UnsupportedReference; case MissingSheet; case Unsupported; }  // §8.5
 enum Underline { case Single; case Double; case SingleAccounting; case DoubleAccounting; }
+enum Script { case Superscript; case Subscript; }
 enum BorderStyle { case Thin; case Medium; case Dashed; case Dotted; case Thick; case Double; case Hair;
     case MediumDashed; case DashDot; case MediumDashDot; case DashDotDot; case MediumDashDotDot; case SlantDashDot; }
 enum DiagonalDirection { case Up; case Down; case Both; }

@@ -4,7 +4,7 @@
 use std::fmt::{self, Write as _};
 
 use crate::{
-    BorderStyle, DiagonalDirection, Error, ErrorKind, HAlign, Result, Style, StyleFidelity,
+    BorderStyle, DiagonalDirection, Error, ErrorKind, HAlign, Result, Script, Style, StyleFidelity,
     Underline, VAlign,
 };
 
@@ -338,6 +338,13 @@ fn text_properties(style: &Style, fidelity: StyleFidelity) -> Result<String> {
     if let Some(color) = font.color {
         let _ = write!(out, r#" fo:color="{color}""#);
     }
+    if let Some(script) = font.script {
+        // §20.384: as LibreOffice writes it, which Excel reads too.
+        out.push_str(match script {
+            Script::Superscript => r#" style:text-position="super 58%""#,
+            Script::Subscript => r#" style:text-position="sub 58%""#,
+        });
+    }
     Ok(out)
 }
 
@@ -390,6 +397,22 @@ mod tests {
                 r#" style:text-underline-type="single"/>"#
             )
         );
+    }
+
+    // ODF 1.4 Part 3 §20.384; spec §5.3: as LibreOffice writes them.
+    #[test]
+    fn superscript_and_subscript_are_text_positions() {
+        for (script, position) in [
+            (Script::Superscript, "super 58%"),
+            (Script::Subscript, "sub 58%"),
+        ] {
+            let mut style = Style::default();
+            style.font.script = Some(script);
+            assert_eq!(
+                properties(&style, StyleFidelity::Strict).unwrap(),
+                format!(r#"<style:text-properties style:text-position="{position}"/>"#)
+            );
+        }
     }
 
     // Spec §5.3: ODF has no accounting underline (#193).

@@ -14,6 +14,7 @@ pub fn register(module: ModuleBuilder) -> ModuleBuilder {
         .enumeration::<FormulaErrorReason>()
         .enumeration::<StyleFidelity>()
         .enumeration::<Underline>()
+        .enumeration::<Script>()
         .enumeration::<BorderStyle>()
         .enumeration::<DiagonalDirection>()
         .enumeration::<HAlign>()
@@ -179,6 +180,10 @@ from_core!(Underline {
     SingleAccounting,
     DoubleAccounting,
 });
+from_core!(Script {
+    Superscript,
+    Subscript,
+});
 from_core!(BorderStyle {
     Thin,
     Medium,
@@ -257,6 +262,15 @@ pub enum Underline {
     Double,
     SingleAccounting,
     DoubleAccounting,
+}
+
+/// The position of the text of a Font above or below its line.
+#[php_enum]
+#[php(name = "CellStream\\Script")]
+#[derive(Clone, Copy)]
+pub enum Script {
+    Superscript,
+    Subscript,
 }
 
 /// The line of a Border.

@@ -19,10 +19,10 @@ width 0 6 133
 width 0 7..=8 210
 width 0 9 168
 width 0 10 210
-style 0 Style { font: Font { name: None, size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@"), indent: None }
+style 0 Style { font: Font { name: None, size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@"), indent: None }
 cell 0 1 0 String("СПАРК - Список ") None s0
 cell 0 1 10 Empty None s0
-style 1 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@"), indent: None }
+style 1 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@"), indent: None }
 cell 0 3 0 String("ФИО") None s1
 cell 0 3 1 String("Дата регистрации") None s1
 cell 0 3 2 String("Отрасль") None s1
@@ -34,7 +34,7 @@ cell 0 3 7 String("ОКФС") None s1
 cell 0 3 8 String("ОКОПФ") None s1
 cell 0 3 9 String("Регион") None s1
 cell 0 3 10 String("Важная информация") None s1
-style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@"), indent: Some(1) }
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@"), indent: Some(1) }
 cell 0 4 0 String("Аббасов Илал Газанфар Оглы") None s2
 cell 0 4 1 String("27.05.2004") None s2
 cell 0 4 2 String("Розничная торговля фруктами, овощами и картофелем") None s2
@@ -222,4 +222,4 @@ cell 0 20 7 String("Частная собственность") None s2
 cell 0 20 8 String("") None s2
 cell 0 20 9 String("Свердловская область") None s2
 cell 0 20 10 String("") None s2
-… 23919 more lines, 23916 Cells, sha256 7343158b20f024a88f1e06a96de1ac3de95cf67cfcda72b93dbdca36e010abbc
+… 23919 more lines, 23916 Cells, sha256 e9fb587210073030d7d958e4c9c39214aa67cc3369f0133575d68dc103975394

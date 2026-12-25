@@ -13,16 +13,16 @@ property modified Some(Timestamp { seconds: 1465602769 })
 property company Some("SSL")
 sheet 0 Formula Visible
 width 0 3 107
-style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 2 0 String("Big City Average Location") None s0
 cell 0 2 3 String("Total city proper population in world's 12 largest cities") Some("=\"Total city proper population in world's \"&COUNTA(BigCity[City])&\" largest cities\"") s0
 cell 0 3 0 String("Latitude") None s0
 cell 0 3 1 String("Longitude") None s0
 cell 0 3 3 String("Source: https://en.wikipedia.org/wiki/World%27s_largest_cities") None s0
-style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00\"°\""), indent: None }
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00\"°\""), indent: None }
 cell 0 4 0 Number(25.396666666666672) Some("=BigCity[[#Totals],[Latitude]]") s1
 cell 0 4 1 Number(70.46666666666665) Some("=BigCity[[#Totals],[Longitude]]") s1
-style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(* #,##0_);_(* \\(#,##0\\);_(* \"-\"??_);_(@_)"), indent: None }
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_(* #,##0_);_(* \\(#,##0\\);_(* \"-\"??_);_(@_)"), indent: None }
 cell 0 4 3 Number(198905700.0) Some("=BigCity[[#Totals],[Population]]") s2
 cell 0 6 0 String("Big City Average Location") None s0
 cell 0 6 3 String("Total city population in 12 random cities") Some("=\"Total city population in \"&COUNTA(BigCity[City])&\" random cities\"") s0
@@ -167,7 +167,7 @@ cell 2 4 1 String("Row Labels") None s0
 cell 2 4 2 String("Sum of Latitude") None s0
 cell 2 4 3 String("Sum of Longitude") None s0
 cell 2 4 4 String("Sum of Population") None s0
-style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 2 5 1 String("Beijing, China") None s3
 cell 2 5 2 Number(39.93) None s0
 cell 2 5 3 Number(116.4) None s0

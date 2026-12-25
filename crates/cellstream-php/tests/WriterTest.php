@@ -23,6 +23,7 @@ use CellStream\IoFailure;
 use CellStream\LimitExceeded;
 use CellStream\Reader;
 use CellStream\RichText;
+use CellStream\Script;
 use CellStream\SheetVisibility;
 use CellStream\SheetWriter;
 use CellStream\Style;
@@ -707,6 +708,29 @@ final class WriterTest extends TestCase
             [DiagonalDirection::Both, BorderStyle::Thin, '#00FF00'],
             [$read?->direction, $read?->border->style, $read?->border->color],
         );
+    }
+
+    #[DataProvider('workbookExtensions')]
+    public function testSuperscriptAndSubscriptReadBack(string $extension): void
+    {
+        // Spec §5.3 (11.9a).
+        $path = self::temporary($extension);
+        $script = static fn(Script $script): Style => new Style(font: new Font(script: $script));
+        $writer = Writer::create($path);
+        $writer->addSheet('S')->addRow([
+            new Cell('m2', style: $script(Script::Superscript)),
+            new Cell(2, style: $script(Script::Subscript)),
+            'x',
+        ]);
+        $writer->close();
+
+        $cells = Reader::open($path)->firstSheet()->cells()->current();
+
+        self::assertSame(
+            [Script::Superscript, Script::Subscript, null],
+            array_map(static fn(?Cell $cell): ?Script => $cell?->style?->font?->script, $cells),
+        );
+        unlink($path);
     }
 
     public function testAColourIs3Or6HexDigitsInAnyCaseWithAnOptionalHash(): void

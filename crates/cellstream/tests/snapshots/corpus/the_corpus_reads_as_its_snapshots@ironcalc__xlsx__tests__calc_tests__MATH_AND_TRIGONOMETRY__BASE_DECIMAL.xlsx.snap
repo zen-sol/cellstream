@@ -19,17 +19,17 @@ width 0 2 80
 width 0 3..=4 237
 width 0 5 373
 width 0 6..=8 118
-style 0 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 0 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("Number") None s0
 cell 0 0 1 String("Radix") None s0
 cell 0 0 2 String("Min Length") None s0
 cell 0 0 3 String("BASE(Number, Radix)") None s0
 cell 0 0 4 String("BASE(Number, Radix, Min Length)") None s0
 cell 0 0 5 String("NOTES") None s0
-style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 1 0 Number(10.0) None s1
 cell 0 1 1 Number(2.0) None s1
-style 2 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }) }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 2 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 250, g: 125, b: 0 }), script: None }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 1 3 String("1010") Some("=BASE(A2,B2)") s2
 cell 0 1 4 String("1010") Some("=BASE(A2,B2,C2)") s2
 cell 0 1 5 String("Basic conversion") None s1
@@ -215,7 +215,7 @@ cell 0 38 1 Number(16.0) None s1
 cell 0 38 3 Error(Num) Some("=BASE(A39,B39)") s2
 cell 0 38 4 Error(Num) Some("=BASE(A39,B39,C39)") s2
 cell 0 38 5 String("Larger negative number") None s1
-style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00E+00"), indent: None }
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00E+00"), indent: None }
 cell 0 39 0 Number(1000000000000000.0) None s3
 cell 0 39 1 Number(2.0) None s1
 cell 0 39 3 String("11100011010111111010100100110001101000000000000000") Some("=BASE(A40,B40)") s2
@@ -223,4 +223,4 @@ cell 0 39 4 String("11100011010111111010100100110001101000000000000000") Some("=
 cell 0 40 0 Number(10.0) None s1
 cell 0 40 1 Number(1000000000000000.0) None s3
 cell 0 40 3 Error(Num) Some("=BASE(A41,B41)") s2
-… 912 more lines, 859 Cells, sha256 5a69b6d204f98b04a5453c8bcacb8dfb95fff161e89638637fb3c9d4c097036d
+… 912 more lines, 859 Cells, sha256 12b99b16eafee9be4b1ab9df081c6e3c0479cbae4ca980d91c575652e0e81810

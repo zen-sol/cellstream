@@ -20,7 +20,7 @@ property custom "MSIP_Label_d5a3b3d1-43a1-4cb9-bcfb-f51bbaaf59e2_ActionId" Strin
 property custom "MSIP_Label_d5a3b3d1-43a1-4cb9-bcfb-f51bbaaf59e2_ContentBits" String("2")
 sheet 0 Sheet1 Visible
 default width 0 88
-style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("yes") None s0
 cell 0 1 0 String("no") None s0
 cell 0 2 0 String("yes") None s0

@@ -19,7 +19,7 @@ width 0 5..=8 77
 width 0 9 90
 width 0 10 89
 width 0 11..=12 84
-style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 79, g: 129, b: 189 }), borders: Borders { top: None, right: Some(Border { style: Thin, color: Some(Color { r: 255, g: 255, b: 255 }) }), bottom: Some(Border { style: Thick, color: Some(Color { r: 255, g: 255, b: 255 }) }), left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }), script: None }, fill: Some(Color { r: 79, g: 129, b: 189 }), borders: Borders { top: None, right: Some(Border { style: Thin, color: Some(Color { r: 255, g: 255, b: 255 }) }), bottom: Some(Border { style: Thick, color: Some(Color { r: 255, g: 255, b: 255 }) }), left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 45 2 String("Entity Name") None s0
 cell 0 45 3 String("Compliance Level") None s0
 cell 0 45 4 String("Security Risk Score") None s0
@@ -29,9 +29,9 @@ cell 0 45 7 String("Column6") None s0
 cell 0 45 8 String("Column7") None s0
 cell 0 45 9 String("Column8") None s0
 cell 0 45 10 String("Column9") None s0
-style 1 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 79, g: 129, b: 189 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Thick, color: Some(Color { r: 255, g: 255, b: 255 }) }), left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 1 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }), script: None }, fill: Some(Color { r: 79, g: 129, b: 189 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Thick, color: Some(Color { r: 255, g: 255, b: 255 }) }), left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 45 11 String("Column10") None s1
-style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 184, g: 204, b: 228 }), borders: Borders { top: None, right: Some(Border { style: Thin, color: Some(Color { r: 255, g: 255, b: 255 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 255, g: 255, b: 255 }) }), left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: Some(Color { r: 184, g: 204, b: 228 }), borders: Borders { top: None, right: Some(Border { style: Thin, color: Some(Color { r: 255, g: 255, b: 255 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 255, g: 255, b: 255 }) }), left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 46 2 Empty None s2
 cell 0 46 3 Empty None s2
 cell 0 46 4 Empty None s2
@@ -41,9 +41,9 @@ cell 0 46 7 Empty None s2
 cell 0 46 8 Empty None s2
 cell 0 46 9 Empty None s2
 cell 0 46 10 Empty None s2
-style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 184, g: 204, b: 228 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: Some(Color { r: 255, g: 255, b: 255 }) }), left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: Some(Color { r: 184, g: 204, b: 228 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: Some(Color { r: 255, g: 255, b: 255 }) }), left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 46 11 Empty None s3
-style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 220, g: 230, b: 241 }), borders: Borders { top: None, right: Some(Border { style: Thin, color: Some(Color { r: 255, g: 255, b: 255 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 255, g: 255, b: 255 }) }), left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: Some(Color { r: 220, g: 230, b: 241 }), borders: Borders { top: None, right: Some(Border { style: Thin, color: Some(Color { r: 255, g: 255, b: 255 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 255, g: 255, b: 255 }) }), left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 47 2 Empty None s4
 cell 0 47 3 Empty None s4
 cell 0 47 4 Empty None s4
@@ -53,7 +53,7 @@ cell 0 47 7 Empty None s4
 cell 0 47 8 Empty None s4
 cell 0 47 9 Empty None s4
 cell 0 47 10 Empty None s4
-style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 220, g: 230, b: 241 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: Some(Color { r: 255, g: 255, b: 255 }) }), left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: Some(Color { r: 220, g: 230, b: 241 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: Some(Color { r: 255, g: 255, b: 255 }) }), left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 47 11 Empty None s5
 cell 0 48 2 Empty None s2
 cell 0 48 3 Empty None s2
@@ -175,7 +175,7 @@ cell 0 59 8 Empty None s4
 cell 0 59 9 Empty None s4
 cell 0 59 10 Empty None s4
 cell 0 59 11 Empty None s5
-style 6 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 184, g: 204, b: 228 }), borders: Borders { top: None, right: Some(Border { style: Thin, color: Some(Color { r: 255, g: 255, b: 255 }) }), bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 6 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: Some(Color { r: 184, g: 204, b: 228 }), borders: Borders { top: None, right: Some(Border { style: Thin, color: Some(Color { r: 255, g: 255, b: 255 }) }), bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 60 2 Empty None s6
 cell 0 60 3 Empty None s6
 cell 0 60 4 Empty None s6
@@ -185,7 +185,7 @@ cell 0 60 7 Empty None s6
 cell 0 60 8 Empty None s6
 cell 0 60 9 Empty None s6
 cell 0 60 10 Empty None s6
-style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 184, g: 204, b: 228 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: Some(Color { r: 184, g: 204, b: 228 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 60 11 Empty None s7
 sheet 1 Metadata Visible
 width 1 0 273
@@ -193,13 +193,13 @@ width 1 1 617
 width 1 2 95
 width 1 3 107
 width 1 4 212
-style 8 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 8 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 1 0 0 String("Target Range Name") None s8
 cell 1 0 1 String("Data Source (Report URI)") None s8
 cell 1 0 2 String("Preprocessor") None s8
 cell 1 0 3 String("Postprocessor") None s8
 cell 1 0 4 String("Comment") None s8
-style 9 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 9 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 1 1 0 String("ComplianceByDivision") None s9
 cell 1 1 1 String("/Shared Reports/System/Entity Distribution/Compliance by Division") None s9
 cell 1 1 4 String("Top N, stacked column chart") None s9
@@ -215,7 +215,7 @@ cell 1 4 4 String("Detail, tabular") None s9
 cell 1 5 0 String("EntityDistributionByCriticality") None s9
 cell 1 5 1 String("/Shared Reports/System/Entity Distribution/Entity Distribution by Criticality") None s9
 cell 1 5 4 String("Summary, column chart") None s9
-style 10 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@"), indent: None }
+style 10 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@"), indent: None }
 cell 1 7 1 Empty None s10
 sheet 2 Datasheet1 Visible
 sheet 3 Datasheet2 Visible

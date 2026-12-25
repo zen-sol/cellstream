@@ -230,6 +230,13 @@ enum Underline
     case DoubleAccounting;
 }
 
+/** The position of the text of a Font above or below its line, in smaller characters. */
+enum Script
+{
+    case Superscript;
+    case Subscript;
+}
+
 /** The line of a Border. */
 enum BorderStyle
 {
@@ -1069,6 +1076,7 @@ final class Font
         public readonly ?Underline $underline = null,
         public readonly ?bool $strikethrough = null,
         public readonly ?string $color = null,
+        public readonly ?Script $script = null,
     ) {}
 
     /** A copy with the given properties changed; `null` keeps one. */
@@ -1080,6 +1088,7 @@ final class Font
         ?Underline $underline = null,
         ?bool $strikethrough = null,
         ?string $color = null,
+        ?Script $script = null,
     ): self {}
 
     /**

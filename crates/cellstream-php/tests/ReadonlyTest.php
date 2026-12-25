@@ -22,6 +22,7 @@ use CellStream\HAlign;
 use CellStream\Losses;
 use CellStream\Reader;
 use CellStream\RichText;
+use CellStream\Script;
 use CellStream\Sheet;
 use CellStream\Style;
 use CellStream\TextRun;
@@ -46,7 +47,7 @@ final class ReadonlyTest extends TestCase
         $border = new Border(BorderStyle::Thin, '#000000');
         $diagonal = new Diagonal(DiagonalDirection::Both, $border);
         $borders = new Borders($border, $border, $border, $border, $diagonal);
-        $font = new Font('Arial', 11.5, true, false, Underline::Single, true, '#FF0000');
+        $font = new Font('Arial', 11.5, true, false, Underline::Single, true, '#FF0000', Script::Superscript);
         $style = new Style(
             $font,
             '#00FF00',

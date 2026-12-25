@@ -13,7 +13,7 @@ property modified Some(Timestamp { seconds: 1790947461 })
 property company Some("")
 sheet 0 Sheet1 Visible
 default width 0 88
-style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 Number(8.0) Some("=POWER(2, 3)") s0
 cell 0 0 3 Error(Num) Some("=POWER(0, 0)") s0
 cell 0 0 5 String("base ") None s0
@@ -31,7 +31,7 @@ cell 0 3 3 Error(Value) Some("=POWER(\"a\", 2)") s0
 cell 0 3 5 Number(-2.0) None s0
 cell 0 3 6 Number(0.02040816326530612) Some("=1/49") s0
 cell 0 4 0 Number(-8.0) Some("=POWER(-2, 3)") s0
-style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@"), indent: None }
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@"), indent: None }
 cell 0 4 3 Empty None s1
 cell 0 4 5 Number(-8.0) None s0
 cell 0 4 6 Number(0.333333333333333) None s0

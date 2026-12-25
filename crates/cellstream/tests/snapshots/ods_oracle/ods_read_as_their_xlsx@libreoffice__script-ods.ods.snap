@@ -1,0 +1,68 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/libreoffice/script-ods.ods
+---
+[custom property]
+AppVersion - → String("16.0300")
+[default width]
+0 - → 58
+[font.color]
+0!A1 - → Some(Color { r: 0, g: 0, b: 0 })
+0!A2 - → Some(Color { r: 0, g: 0, b: 0 })
+0!A3 - → Some(Color { r: 0, g: 0, b: 0 })
+0!A4 - → Some(Color { r: 0, g: 0, b: 0 })
+0!A5 - → Some(Color { r: 0, g: 0, b: 0 })
+0!A6 - → Some(Color { r: 0, g: 0, b: 0 })
+0!A7 - → Some(Color { r: 0, g: 0, b: 0 })
+0!A8 - → Some(Color { r: 0, g: 0, b: 0 })
+0!A9 - → Some(Color { r: 0, g: 0, b: 0 })
+0!A10 - → Some(Color { r: 0, g: 0, b: 0 })
+0!A11 - → Some(Color { r: 0, g: 0, b: 0 })
+0!A12 - → Some(Color { r: 0, g: 0, b: 0 })
+0!A13 - → Some(Color { r: 0, g: 0, b: 0 })
+0!A14 - → Some(Color { r: 0, g: 0, b: 0 })
+[font.name]
+0!A1 - → Some("Aptos Narrow")
+0!A2 - → Some("Aptos Narrow")
+0!A3 - → Some("Aptos Narrow")
+0!A4 - → Some("Aptos Narrow")
+0!A5 - → Some("Aptos Narrow")
+0!A6 - → Some("Aptos Narrow")
+0!A7 - → Some("Aptos Narrow")
+0!A8 - → Some("Aptos Narrow")
+0!A9 - → Some("Aptos Narrow")
+0!A10 - → Some("Aptos Narrow")
+0!A11 - → Some("Aptos Narrow")
+0!A12 - → Some("Aptos Narrow")
+0!A13 - → Some("Aptos Narrow")
+0!A14 - → Some("Aptos Narrow")
+[font.script]
+0!A1 Some(Superscript) → -
+0!A2 Some(Subscript) → -
+0!A3 Some(Superscript) → -
+0!A4 Some(Subscript) → -
+0!A5 Some(Superscript) → -
+0!A6 Some(Subscript) → -
+0!A7 Some(Superscript) → -
+0!A8 Some(Subscript) → -
+0!A9 Some(Superscript) → -
+0!A10 Some(Superscript) → -
+0!A11 Some(Superscript) → -
+[font.size]
+0!A1 - → Some(11.0)
+0!A2 - → Some(11.0)
+0!A3 - → Some(11.0)
+0!A4 - → Some(11.0)
+0!A5 - → Some(11.0)
+0!A6 - → Some(11.0)
+0!A7 - → Some(11.0)
+0!A8 - → Some(11.0)
+0!A9 - → Some(11.0)
+0!A10 - → Some(11.0)
+0!A11 - → Some(11.0)
+0!A12 - → Some(11.0)
+0!A13 - → Some(11.0)
+0!A14 - → Some(11.0)
+[width]
+0!A:IV 64 → 61
+0!IW:XFD - → 58

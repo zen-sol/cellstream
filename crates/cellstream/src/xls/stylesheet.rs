@@ -23,7 +23,9 @@ use crate::number_format::{built_in_date_kind, built_in_format, date_kind};
 use crate::serial::DateKind;
 use crate::style::{difference, rotation_field, with_neutrals};
 use crate::xlsx::ThemeColors;
-use crate::{Border, BorderStyle, Color, Diagonal, Font, HAlign, Result, Style, Underline, VAlign};
+use crate::{
+    Border, BorderStyle, Color, Diagonal, Font, HAlign, Result, Script, Style, Underline, VAlign,
+};
 
 /// [MS-XLS] 2.5.127 `FillPattern`: the solid fill.
 const SOLID: u32 = 1;
@@ -57,6 +59,9 @@ pub(super) const ICV_BACKGROUND: u8 = 0x41;
 /// The `bls` of [MS-XLS] 2.4.122 Font for bold text, and for normal text.
 pub(super) const BOLD: u16 = 700;
 pub(super) const NORMAL_WEIGHT: u16 = 400;
+/// The `sss` of [MS-XLS] 2.4.122 Font.
+pub(super) const SSS_SUPERSCRIPT: u16 = 1;
+pub(super) const SSS_SUBSCRIPT: u16 = 2;
 /// The `uls` of [MS-XLS] 2.4.122 Font: single and double, then the
 /// accounting ones.
 pub(super) const ULS_SINGLE: u8 = 0x01;
@@ -111,6 +116,7 @@ struct FontRecord {
     italic: bool,
     underline: Option<Underline>,
     strikethrough: bool,
+    script: Option<Script>,
     /// An [MS-XLS] 2.5.163 `IcvFont`.
     icv: u16,
 }
@@ -125,6 +131,7 @@ impl Default for FontRecord {
             italic: false,
             underline: None,
             strikethrough: false,
+            script: None,
             icv: ICV_FONT_AUTO,
         }
     }
@@ -220,6 +227,11 @@ impl StyleRecords {
                         _ => None,
                     },
                     strikethrough: fixed[2] & STRIKE_OUT != 0,
+                    script: match u16_at(&fixed, 8) {
+                        SSS_SUPERSCRIPT => Some(Script::Superscript),
+                        SSS_SUBSCRIPT => Some(Script::Subscript),
+                        _ => None,
+                    },
                     icv: u16_at(&fixed, 4),
                 });
             }
@@ -366,6 +378,7 @@ impl StyleRecords {
         style.font.italic = Some(font.italic);
         style.font.underline = font.underline;
         style.font.strikethrough = Some(font.strikethrough);
+        style.font.script = font.script;
         // Spec §9.2: with `ifnt` 0, the Font of Normal, Excel ignores the
         // font colour of XFExt.
         let exact_font = exact.font.filter(|_| u16_at(xf, 0) != 0);

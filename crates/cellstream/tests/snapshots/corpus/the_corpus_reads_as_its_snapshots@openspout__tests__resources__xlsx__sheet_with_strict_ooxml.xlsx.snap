@@ -13,7 +13,7 @@ property modified Some(Timestamp { seconds: 1589292967 })
 property company Some("")
 sheet 0 ae1 Visible
 default width 0 88
-style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("UNIQUE_ACCOUNT_IDENTIFIER") None s0
 cell 0 0 1 String("ACTIVITY_PERIOD") None s0
 cell 0 0 2 String("SALES_CHANNEL") None s0
@@ -113,7 +113,7 @@ cell 0 1 3 String("amazon.es") None s0
 cell 0 1 4 String("SALE") None s0
 cell 0 1 5 String("408-9590879-6335512") None s0
 cell 0 1 6 String("DcsTwLyp7") None s0
-style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy"), indent: None }
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy"), indent: None }
 cell 0 1 8 Date(Date { year: 2020, month: 3, day: 31 }) None s1
 cell 0 1 10 Date(Date { year: 2020, month: 3, day: 31 }) None s1
 cell 0 1 11 String("HC-CG-UK") None s0

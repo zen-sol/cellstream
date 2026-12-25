@@ -23,7 +23,7 @@ width 0 23 89
 width 0 24 97
 width 0 27 89
 width 0 28 97
-style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("x") None s0
 cell 0 0 1 String("y") None s0
 cell 0 0 2 String("suffix") None s0
@@ -48,7 +48,7 @@ cell 0 0 31 String("IMLOG10") None s0
 cell 0 0 33 String("IMLOG2") None s0
 cell 0 0 35 String("IMEXP") None s0
 cell 0 0 37 String("IMSQRT") None s0
-style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 1 0 Number(12.0) None s1
 cell 0 1 1 Number(6.0) None s1
 cell 0 1 2 String("i") None s1
@@ -225,4 +225,4 @@ cell 0 5 16 Number(0.0) Some("=IMAGINARY(IMSINH(D6))") s1
 cell 0 5 17 Number(74.2099485247878) Some("=IMREAL(IMCOSH(D6))") s1
 cell 0 5 18 Number(0.0) Some("=IMAGINARY(IMCOSH(D6))") s1
 cell 0 5 19 Number(-0.295812915532746) Some("=IMREAL(IMCOT(D6))") s1
-… 866 more lines, 861 Cells, sha256 0f5bca076be38b14506ebec0a6242583f311244c486f3a9f1e59b21ad68f6446
+… 866 more lines, 861 Cells, sha256 6d3a31f4af0606b43f13596597f6345340f6adc2a5d1f005f5da2ebacc6af6f7

@@ -13,7 +13,7 @@ property modified Some(Timestamp { seconds: 1373878843 })
 property company Some("Licensed Company")
 sheet 0 Sheet1 Visible
 width 0 0..=31 210
-style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("Channel Name = Cartoon Network RSE") None s0
 cell 0 0 1 String("Start Date = 2021-05-17") None s0
 cell 0 0 2 String("End Date = 2021-07-17") None s0
@@ -50,7 +50,7 @@ cell 0 1 28 String("Is Hard Of Hearing") None s0
 cell 0 1 29 String("Sign Language") None s0
 cell 0 1 30 String("First Transmission") None s0
 cell 0 1 31 String("Program Ref Id") None s0
-style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 2 0 String("CNRS") None s1
 cell 0 2 1 Number(5859649.0) None s1
 cell 0 2 2 String("2021-05-17 03:00") None s1

@@ -1,7 +1,8 @@
 """Writes by hand the sources of the fixtures `indent`, `indent-limits` and
-`indent-ods` (#827 11.3b): one form of indent or of diagonal lines per row,
-in the Style of the Cell in column A, which says the form. Excel opens them
-and saves them again: what it keeps decides how the Readers read them.
+`indent-ods` (#827 11.3b) and `script-ods` (#827 11.9a): one form of indent,
+of diagonal lines or of text position per row, in the Style of the Cell in
+column A, which says the form. Excel opens them and saves them again: what it
+keeps decides how the Readers read them.
 
 Usage: python -I scripts/indent_probes.py DIRECTORY
 """
@@ -69,6 +70,13 @@ ODS |= {
         "bl-tr none": f'{BL}="none" {TL}="0.74pt solid #FF0000"',
     }.items()
 }
+TEXT_POSITIONS = {
+    f"position [{position}]": f'<style:text-properties style:text-position="{position}"/>'
+    for position in (
+        "super", "sub", "super 58%", "sub 58%", "33%", "-33%", "33% 58%", "-33% 58%", "0.4% 100%", "150%",
+        " super  58%", "0%", "0% 100%", "-0%", "", "33", "big",
+    )
+}  # fmt: skip
 
 
 def save(path, parts):
@@ -107,11 +115,11 @@ def xlsx(path, alignments, diagonals):
     })  # fmt: skip
 
 
-def ods(path):
-    styles = "".join(f'<style:style style:name="p{at}" style:family="table-cell">{form}</style:style>' for at, form in enumerate(ODS.values()))
+def ods(path, forms):
+    styles = "".join(f'<style:style style:name="p{at}" style:family="table-cell">{form}</style:style>' for at, form in enumerate(forms.values()))
     rows = "".join(
         f'<table:table-row><table:table-cell table:style-name="p{at}" office:value-type="string"><text:p>{escape(label)}</text:p></table:table-cell></table:table-row>'
-        for at, label in enumerate(ODS)
+        for at, label in enumerate(forms)
     )
     names = " ".join(f'xmlns:{name}="{ODF}:{name}:1.0"' for name in ("office", "table", "text", "style"))
     save(path, {
@@ -129,4 +137,5 @@ if __name__ == "__main__":
     directory = Path(sys.argv[1])
     xlsx(directory / "indent.xlsx", XLSX, DIAGONALS)
     xlsx(directory / "indent-limits.xlsx", LIMITS, {})
-    ods(directory / "indent-ods.ods")
+    ods(directory / "indent-ods.ods", ODS)
+    ods(directory / "script-ods.ods", TEXT_POSITIONS)

@@ -15,7 +15,7 @@ property company Some("")
 property status Some("")
 sheet 0 Orders Visible
 default width 0 80
-style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("Created on") None s0
 cell 0 0 1 String("Created by") None s0
 cell 0 0 2 String("Customer") None s0
@@ -31,7 +31,7 @@ cell 0 0 11 String("Service Location") None s0
 cell 0 0 12 String("Timeframe at Location - start") None s0
 cell 0 0 13 String("Timeframe at Location - end") None s0
 cell 0 0 14 String("Tags") None s0
-style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("yyyy\\-mm\\-dd\\ h:mm"), indent: None }
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("yyyy\\-mm\\-dd\\ h:mm"), indent: None }
 cell 0 1 0 DateTime(DateTime { date: Date { year: 2015, month: 12, day: 15 }, hour: 22, minute: 50, second: 8, microsecond: 0 }) None s1
 cell 0 1 1 String("Justin VanDervort") None s0
 cell 0 1 2 String("Bob dipshit") None s0

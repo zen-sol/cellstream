@@ -20,7 +20,7 @@ width 0 1 108
 width 0 2 87
 width 0 5 98
 width 0 7 83
-style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("ISSUE") None s0
 cell 0 0 1 String("FIRST_INTEREST") None s0
 cell 0 0 2 String("SETTLEMENT") None s0
@@ -58,7 +58,7 @@ cell 0 4 3 Number(0.1) None s0
 cell 0 4 4 Number(1000.0) None s0
 cell 0 4 5 Number(4.0) None s0
 cell 0 4 8 Number(16.944444444444446) Some("=ACCRINT(A5,B5,C5,D5,E5,F5)") s0
-style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy"), indent: None }
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("m/d/yyyy"), indent: None }
 cell 0 5 0 Date(Date { year: 2008, month: 3, day: 1 }) None s1
 cell 0 5 1 Date(Date { year: 2008, month: 8, day: 31 }) None s1
 cell 0 5 2 Date(Date { year: 2008, month: 5, day: 1 }) None s1
