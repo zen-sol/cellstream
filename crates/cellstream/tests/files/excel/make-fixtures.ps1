@@ -33,6 +33,7 @@ $Missing = [Type]::Missing
 $xlOpenXMLWorkbook = 51
 $xlOpenXMLWorkbookMacroEnabled = 52
 $xlExcel8 = 56
+$xlOpenXMLStrictWorkbook = 61
 $xlOpenDocumentSpreadsheet = 60
 $xlCSV = 6
 $xlCSVUTF8 = 62
@@ -3423,6 +3424,88 @@ function Build-OfficeProperties {
     } finally { Remove-Item $Out -Recurse -Force }
 }
 
+# --- strict (#827 11.6a, #51) -----------------------------------------------
+# The same workbook saved as xlsx Strict (format 61) and Transitional, so that
+# the second says how the first must read. The dates are not here: Excel
+# writes them with another base in Strict (README).
+function Build-Strict {
+    $wb = New-Book; $ws = $wb.Worksheets.Item(1); $ws.Name = 'cells'
+    # As office-properties: the manager and the company need the personal
+    # information, and then the path of the folder must have no user name.
+    if ($xl.UserName -ne 'cellstream') { throw "Excel user name is '$($xl.UserName)', not cellstream" }
+    $wb.RemovePersonalInformation = $false
+    Set-Value $ws.Range('A1') ("testo è 日本語")
+    Set-Value $ws.Range('A2') ('bold and red'); $ws.Range('A2').Characters(1, 4).Font.Bold = $true
+    Set-Value $ws.Range('A3') (-7.25)
+    Set-Value $ws.Range('A4') ($true)
+    $ws.Range('A5').Formula = '=1/0'
+    $ws.Range('A6').Formula2 = '=SEQUENCE(2)'
+    $ws.Range('A8').Formula2 = '=SEQUENCE(2)'; Set-Value $ws.Range('A9') ('x')   # #SPILL!
+    $ws.Range('A10').Formula = '=A3*2'
+    $c = $ws.Range('C2'); Set-Value $c ('borders')
+    $at = 0
+    foreach ($edge in $xlEdgeLeft, $xlEdgeRight, $xlEdgeTop, $xlEdgeBottom) {
+        $c.Borders.Item($edge).LineStyle = ($xlContinuous, $xlDouble, $xlDash, $xlDot)[$at]
+        $c.Borders.Item($edge).Color = (0x0000FF, 0x00FF00, 0xFF0000, 0x808080)[$at]
+        $at++
+    }
+    $c = $ws.Range('C4'); Set-Value $c ('font'); $c.Font.ThemeColor = 5; $c.Font.Italic = $true; $c.Font.Size = 14
+    $c = $ws.Range('C5'); Set-Value $c ('fill'); $c.Interior.Color = 0x00FFFF; $c.HorizontalAlignment = -4152; $c.WrapText = $true
+    $c = $ws.Range('C6'); Set-NumberFormat $c '#,##0.00 "kg"'; Set-Value $c (1234.5); $c.Locked = $false
+    $ws.Range('E1:F2').Merge(); Set-Value $ws.Range('E1') ('merged')
+    $ws.Columns.Item(3).ColumnWidth = 20; $ws.Columns.Item(8).Hidden = $true
+    $hidden = $wb.Worksheets.Add($Missing, $ws); $hidden.Name = 'hidden'; $hidden.Visible = $xlSheetHidden
+    $chart = $wb.Charts.Add($Missing, $wb.Sheets.Item($wb.Sheets.Count)); $chart.Name = 'chart'
+    foreach ($property in @(@('Title', 'Titolo'), @('Category', 'Categoria'), @('Manager', 'Responsabile'), @('Company', 'Azienda'))) {
+        $item = [System.__ComObject].InvokeMember('Item', [Reflection.BindingFlags]::GetProperty, $null, $wb.BuiltinDocumentProperties, @($property[0]))
+        [void][System.__ComObject].InvokeMember('Value', [Reflection.BindingFlags]::SetProperty, $null, $item, @($property[1]))
+    }
+    foreach ($property in @(@('Text', 4, 'testo'), @('Integer', 1, 42), @('Yes', 2, $true))) {
+        [void][System.__ComObject].InvokeMember('Add', [Reflection.BindingFlags]::InvokeMethod, $null, $wb.CustomDocumentProperties, @($property[0], $false, $property[1], $property[2]))
+    }
+    $final = $Out; $Out = 'C:\cellstream-fixtures-strict'
+    [void](New-Item -ItemType Directory -Path $Out)
+    try {
+        Save-As $wb 'strict-transitional.xlsx' $xlOpenXMLWorkbook
+        Save-As $wb 'strict.xlsx' $xlOpenXMLStrictWorkbook
+        $wb.Close($false)
+        Move-Item (Join-Path $Out 'strict*.xlsx') $final -Force
+    } finally { Remove-Item $Out -Recurse -Force }
+}
+
+# --- strict-dates (#827 11.6a, #51) -----------------------------------------
+# The same dates saved as xlsx Strict and Transitional. `same` must read the
+# same in the two; in `early`, before 1 March 1900, Excel shows other dates in
+# Strict (README).
+function Build-StrictDates {
+    $wb = New-Book; $ws = $wb.Worksheets.Item(1); $ws.Name = 'same'
+    $row = 1
+    foreach ($serial in 61, 61.25, 46380, 46380.4375, 46380.123456789, 46380.99999999, 2958465, -3, -0.5) {
+        $column = 1
+        foreach ($format in 'yyyy-mm-dd', 'yyyy-mm-dd hh:mm:ss', 'hh:mm:ss', 'General') {
+            $c = $ws.Cells.Item($row, $column); Set-NumberFormat $c $format; Set-Value $c ([double]$serial); $column++
+        }
+        $c = $ws.Cells.Item($row, 5); Set-NumberFormat $c 'yyyy-mm-dd hh:mm:ss'; $c.Formula = "=D$row+0"
+        $row++
+    }
+    # Excel writes the elapsed times to the millisecond.
+    foreach ($serial in 0, 0.25, 1, 1.5, 60, 46380.4375, -0.5) {
+        $c = $ws.Cells.Item($row, 1); Set-NumberFormat $c 'hh:mm:ss'; Set-Value $c ([double]$serial)
+        $c = $ws.Cells.Item($row, 2); Set-NumberFormat $c '[h]:mm:ss'; Set-Value $c ([double]$serial)
+        $row++
+    }
+    $early = $wb.Worksheets.Add($Missing, $ws); $early.Name = 'early'
+    $row = 1
+    foreach ($serial in 0, 0.25, 1, 1.5, 59, 60, 60.5) {
+        $c = $early.Cells.Item($row, 1); Set-NumberFormat $c 'yyyy-mm-dd'; Set-Value $c ([double]$serial)
+        $c = $early.Cells.Item($row, 2); Set-NumberFormat $c 'yyyy-mm-dd hh:mm:ss'; Set-Value $c ([double]$serial)
+        $row++
+    }
+    Save-As $wb 'strict-dates-transitional.xlsx' $xlOpenXMLWorkbook
+    Save-As $wb 'strict-dates.xlsx' $xlOpenXMLStrictWorkbook
+    $wb.Close($false)
+}
+
 # --- argument-counts (#827 11.1a, #113) -------------------------------------
 # Whether Excel opens a File whose Formula calls a function with a number of
 # arguments, each `D1`: every line of argument-counts.txt is `NAME TEXT COUNT
@@ -3569,6 +3652,8 @@ $builders = [ordered]@{
     'normal-font' = ${function:Build-NormalFont}
     'custom-properties' = ${function:Build-CustomProperties}
     'office-properties' = ${function:Build-OfficeProperties}
+    'strict' = ${function:Build-Strict}
+    'strict-dates' = ${function:Build-StrictDates}
 }
 # Not part of a full run: it needs the corpus (`cargo xtask corpus fetch`).
 if ($Only -contains 'corpus-probes') { $builders['corpus-probes'] = ${function:Build-CorpusProbes} }

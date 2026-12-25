@@ -2,4 +2,4 @@
 source: crates/cellstream/tests/corpus.rs
 input_file: corpus/files/poi/test-data/spreadsheet/sample-beta.xlsx
 ---
-error Corrupt: the xlsx is broken: the root is not a Transitional workbook (part 'xl/workbook.xml')
+error Corrupt: the xlsx is broken: the root is not a Transitional or Strict workbook (part 'xl/workbook.xml')

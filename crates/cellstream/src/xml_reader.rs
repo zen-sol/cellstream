@@ -16,6 +16,7 @@ use quick_xml::events::{BytesRef, BytesStart, Event};
 use quick_xml::name::{NamespaceResolver, PrefixDeclaration, QName, ResolveResult};
 
 use crate::memory::{Charge, MemoryBudget};
+use crate::xlsx::transitional_namespace;
 use crate::{Error, ErrorKind, Location, Result};
 
 /// The most elements open at once (spec §9.1): the stack of open elements
@@ -306,6 +307,13 @@ impl Element<'_> {
         name.as_ref() == local && in_namespace(&resolved, Some(namespace))
     }
 
+    /// Whether the namespace of the element is one of xlsx Strict.
+    pub(crate) fn is_strict(&self) -> bool {
+        let (resolved, _) = self.resolver.resolve_element(self.start.name());
+        matches!(resolved, ResolveResult::Bound(found)
+            if transitional_namespace(found.as_ref()).is_some())
+    }
+
     /// The value of the attribute `local` in the namespace `namespace` (none
     /// for an attribute without prefix), normalized as XML 1.0 §3.3.3 says.
     ///
@@ -509,10 +517,13 @@ impl Attributes for OwnedElement {
     }
 }
 
-/// Whether a resolved name is in `namespace` (none: without namespace).
+/// Whether a resolved name is in `namespace` (none: without namespace); a
+/// namespace of xlsx Strict is its Transitional one (spec §9.1).
 fn in_namespace(resolved: &ResolveResult<'_>, namespace: Option<&str>) -> bool {
     match (resolved, namespace) {
-        (ResolveResult::Bound(found), Some(wanted)) => found.as_ref() == wanted,
+        (ResolveResult::Bound(found), Some(wanted)) => {
+            found.as_ref() == wanted || transitional_namespace(found.as_ref()) == Some(wanted)
+        }
         (ResolveResult::Unbound, None) => true,
         _ => false,
     }

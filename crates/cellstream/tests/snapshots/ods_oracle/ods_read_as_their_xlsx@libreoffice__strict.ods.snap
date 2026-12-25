@@ -1,0 +1,26 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/libreoffice/strict.ods
+---
+[custom property]
+Integer Number(42.0) → -
+Text String("testo") → -
+Yes Bool(true) → -
+[default width]
+0 - → 58
+1 - → 57
+2 - → 58
+[formula]
+0!A4 - → Some("=TRUE()")
+[number_format]
+0!C6 Some("#,##0.00\\ \"kg\"") → Some("#,##0.00\" kg\"")
+[property]
+company Some("Azienda") → None
+manager Some("Responsabile") → None
+[width]
+0!A:B - → 58
+0!C 145 → 138
+0!D:G - → 58
+0!I:XFD - → 58
+1!A:XFD - → 57
+2!A:XFD - → 58

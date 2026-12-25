@@ -9,7 +9,7 @@
 | `ErrorKind` | Quando | Effetto |
 |---|---|---|
 | `Io` | errore del sistema operativo su input, output o cartella temporanea | avvelena |
-| `UnsupportedFormat` | contenuto non riconosciuto, o formato fuori perimetro riconosciuto (xlsb, fods, xlsx Strict, BIFF5 e precedenti) | (in apertura) |
+| `UnsupportedFormat` | contenuto non riconosciuto, o formato fuori perimetro riconosciuto (xlsb, fods, BIFF5 e precedenti) | (in apertura) |
 | `Encrypted` | file cifrato o protetto da password in apertura | (in apertura) |
 | `Corrupt` | violazione della specifica che non tolleriamo (§8.4) | avvelena |
 | `LimitExceeded` | limite del File Format di destinazione; il messaggio nomina il limite | recuperabile |

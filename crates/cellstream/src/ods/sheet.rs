@@ -17,7 +17,7 @@ use crate::serial::{DateKind, DateSystem, serial_value};
 use crate::xml_reader::{Attribute, Element, XmlEvent, XmlReader, xsd_boolean};
 use crate::zip_source::{ZipEntry, ZipSource};
 use crate::{
-    ArrayKind, CellRange, ColumnWidths, DateTime, Duration, Location, Result, Style, StyleId, Value,
+    ArrayKind, CellRange, ColumnWidths, DateTime, Location, Result, Style, StyleId, Value,
 };
 use crate::{iso8601, number_format};
 
@@ -1043,7 +1043,7 @@ fn cell_value<'a>(state: &'a CellState, text: &'a str) -> Result<Value<'a>> {
         // §19.386 office:time-value.
         Some("time") => {
             let text = state.time.as_deref().unwrap_or_default();
-            let duration = duration_value(text.trim())
+            let duration = iso8601::duration(text.trim())
                 .ok_or_else(|| broken(format!("the duration {text:?} cannot be read")))?;
             Value::Duration(duration)
         }
@@ -1096,65 +1096,6 @@ fn date_value(text: &str) -> Option<Value<'static>> {
             DateTime::new(date, hour, minute, second, micros).map(Value::DateTime)
         }
     }
-}
-
-/// The Duration of an `office:time-value`, an ISO 8601 duration
-/// `[-]PnDTnHnMnS` (ODF 1.4 Part 3 §19.386, XML Schema `duration`; spec
-/// §9.3, Q8): years and months, which have no fixed length, and a Duration
-/// past the `i64` of microseconds give `None`.
-fn duration_value(text: &str) -> Option<Duration> {
-    const SECOND: i128 = 1_000_000;
-    let whole = |digits: &str| -> Option<i128> {
-        if digits.is_empty() || !digits.bytes().all(|digit| digit.is_ascii_digit()) {
-            return None;
-        }
-        digits.parse::<u64>().ok().map(i128::from)
-    };
-    let (negative, rest) = match text.strip_prefix('-') {
-        Some(rest) => (true, rest),
-        None => (false, text),
-    };
-    let rest = rest.strip_prefix('P')?;
-    let (days, clock) = match rest.split_once('T') {
-        Some((days, clock)) => (days, Some(clock)),
-        None => (rest, None),
-    };
-    let mut total = 0_i128;
-    let mut parts = 0;
-    if !days.is_empty() {
-        total +=
-            whole(days.strip_suffix('D')?)? * i128::from(crate::serial::SECONDS_PER_DAY) * SECOND;
-        parts += 1;
-    }
-    if let Some(mut clock) = clock {
-        // Hours, minutes and seconds, each at most once and in this order.
-        let mut units = [('H', 3_600 * SECOND), ('M', 60 * SECOND), ('S', SECOND)].iter();
-        let mut in_clock = 0;
-        while !clock.is_empty() {
-            let at = clock.find(|c: char| !c.is_ascii_digit() && c != '.')?;
-            let (number, unit) = (&clock[..at], clock[at..].chars().next()?);
-            let &(_, scale) = units.find(|(name, _)| *name == unit)?;
-            let amount = match number.split_once('.') {
-                Some((integer, fraction)) if unit == 'S' => {
-                    whole(integer)? * SECOND + i128::from(iso8601::micros(fraction)?)
-                }
-                Some(_) => return None,
-                None => whole(number)? * scale,
-            };
-            total += amount;
-            in_clock += 1;
-            clock = &clock[at + unit.len_utf8()..];
-        }
-        if in_clock == 0 {
-            return None;
-        }
-        parts += in_clock;
-    }
-    if parts == 0 {
-        return None;
-    }
-    let micros = i64::try_from(if negative { -total } else { total }).ok()?;
-    Some(Duration::from_micros(micros))
 }
 
 /// Repeated empty Cells with a Style, waiting for a present Cell after them

@@ -13,10 +13,11 @@ use super::package::{
     CHARTSHEET_REL, CORE_PROPERTIES, CUSTOM_PROPERTIES, DIALOGSHEET_REL, EXTENDED_PROPERTIES,
     INTL_MACROSHEET_REL, MACROSHEET_REL, MAIN_NS, METADATA_REL, OFFICE_DOCUMENT_REL,
     PACKAGE_RELATIONSHIPS, PACKAGE_RELATIONSHIPS_NS, RELATIONSHIPS_NS, RICH_STRUCTURES_REL,
-    RICH_VALUES_REL, SHARED_STRINGS_REL, STRICT, STYLES_REL, THEME_REL, WORKSHEET_REL,
+    RICH_VALUES_REL, SHARED_STRINGS_REL, STYLES_REL, THEME_REL, WORKSHEET_REL,
 };
 use super::shared_strings::SharedStrings;
 use super::sheet::{Context, SheetReader, Strings};
+use super::strict::transitional_relationship;
 use super::stylesheet::{read_stylesheet, read_theme};
 use super::xstring::decode_xstring;
 use super::{corrupt, flag};
@@ -65,6 +66,8 @@ pub struct Reader<R> {
     parts: Vec<Option<String>>,
     /// The Workbook uses the 1904 date system ([ECMA-376-1] §18.2.28).
     date1904: bool,
+    /// The Workbook part is Strict, which has dates of its own (spec §5.1).
+    strict: bool,
     /// One Style per `cellXfs` entry, never empty (spec §5.3).
     styles: Vec<Style>,
     /// What the Number Format of each Style makes of a serial (spec §5.1).
@@ -132,7 +135,6 @@ impl<R: Read + Seek> Reader<R> {
     ///
     /// - [`ErrorKind::Usage`] for a Memory Budget below 1 MiB, or a format
     ///   other than xlsx declared in `options`;
-    /// - [`ErrorKind::UnsupportedFormat`] for an xlsx Strict Workbook;
     /// - [`ErrorKind::Corrupt`] for a ZIP or a part that cannot be read, or a
     ///   missing Workbook part or relationships;
     /// - [`ErrorKind::MemoryBudgetExceeded`] if the Sheets do not fit in the
@@ -182,6 +184,7 @@ impl<R: Read + Seek> Reader<R> {
             sheets,
             parts,
             date1904,
+            strict,
         } = read?;
         // Spec §9.1: missing Theme and styles.xml are tolerated.
         let theme = read_theme(&mut zip, theme_part.as_deref(), &mut budget)?;
@@ -192,6 +195,7 @@ impl<R: Read + Seek> Reader<R> {
             sheets,
             parts,
             date1904,
+            strict,
             styles: stylesheet.styles,
             date_kinds: stylesheet.date_kinds,
             digit: stylesheet.digit,
@@ -237,11 +241,12 @@ impl<R: Read + Seek> Reader<R> {
         let context = Context {
             styles: &self.styles,
             date_kinds: &self.date_kinds,
-            system: if self.date1904 {
-                DateSystem::Base1904
-            } else {
-                DateSystem::Base1900
+            system: match (self.date1904, self.strict) {
+                (true, _) => DateSystem::Base1904,
+                (false, true) => DateSystem::Strict1900,
+                (false, false) => DateSystem::Base1900,
             },
+            strict: self.strict,
             raw_dates: self.raw_dates,
         };
         let mut strings = Strings {
@@ -514,7 +519,9 @@ impl Relationships {
                     }
                     if depth == 2 && element.is(PACKAGE_RELATIONSHIPS_NS, "Relationship") {
                         let id = element.attribute(None, "Id")?.map(String::from);
-                        let kind = element.attribute(None, "Type")?.map(String::from);
+                        let kind = element
+                            .attribute(None, "Type")?
+                            .map(|kind| transitional_relationship(kind.into_owned()));
                         let external = element
                             .attribute(None, "TargetMode")?
                             .is_some_and(|mode| mode == "External");
@@ -572,8 +579,7 @@ impl Relationships {
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::UnsupportedFormat`] for Strict, [`ErrorKind::Corrupt`]
-    /// if the relationship is missing.
+    /// [`ErrorKind::Corrupt`] if the relationship is missing.
     fn office_document(&self) -> Result<String> {
         if let Some(relationship) = self.list.iter().find(|r| r.kind == OFFICE_DOCUMENT_REL) {
             return relationship.target.clone().ok_or_else(|| {
@@ -582,13 +588,6 @@ impl Relationships {
                     "the Workbook part is outside the package",
                 )
             });
-        }
-        if self
-            .list
-            .iter()
-            .any(|r| r.kind.starts_with(STRICT) && r.kind.ends_with("/officeDocument"))
-        {
-            return Err(strict());
         }
         Err(corrupt(
             PACKAGE_RELATIONSHIPS,
@@ -608,6 +607,7 @@ struct WorkbookPart {
     sheets: Vec<SheetInfo>,
     parts: Vec<Option<String>>,
     date1904: bool,
+    strict: bool,
 }
 
 /// Reads the Workbook part `part` ([ECMA-376-1] §18.2): its worksheets with
@@ -624,6 +624,7 @@ fn read_workbook<R: Read + Seek>(
         sheets: Vec::new(),
         parts: Vec::new(),
         date1904: false,
+        strict: false,
     };
     // The Sheets stay with the Reader: the charges, of the strings and of
     // the capacity of the two lists, are given back only if reading fails.
@@ -661,9 +662,16 @@ fn parse_workbook<B: std::io::BufRead>(
             XmlEvent::Start(element) => {
                 depth += 1;
                 match depth {
-                    1 if element.is(MAIN_NS, "workbook") => None,
-                    1 if is_strict_workbook(&element) => return Err(strict()),
-                    1 => return Err(corrupt(part, "the root is not a Transitional workbook")),
+                    1 if element.is(MAIN_NS, "workbook") => {
+                        workbook.strict = element.is_strict();
+                        None
+                    }
+                    1 => {
+                        return Err(corrupt(
+                            part,
+                            "the root is not a Transitional or Strict workbook",
+                        ));
+                    }
                     2 if element.is(MAIN_NS, "workbookPr") => {
                         // [ECMA-376-1] §18.2.28 date1904, an xsd:boolean.
                         if let Some(value) = flag(&element, "date1904", |why| corrupt(part, why))? {
@@ -746,11 +754,6 @@ fn parse_workbook<B: std::io::BufRead>(
     }
 }
 
-/// Whether `element`, the root of the Workbook part, is a Strict workbook.
-fn is_strict_workbook(element: &crate::xml_reader::Element<'_>) -> bool {
-    element.is(&format!("{STRICT}spreadsheetml/main"), "workbook")
-}
-
 /// The name of the Relationships part of the part `source` ([ECMA-376-2]
 /// §6.5.2.3): `xl/workbook.xml` has `xl/_rels/workbook.xml.rels`.
 fn relationships_part(source: &str) -> String {
@@ -812,14 +815,6 @@ fn segments_of<'a>(
 /// The error for the missing part `part`.
 fn missing(part: &str) -> Error {
     Error::new(ErrorKind::Corrupt, "a part of the package is missing").at_part(part)
-}
-
-/// The error for an xlsx Strict Workbook (spec §9.1).
-fn strict() -> Error {
-    Error::new(
-        ErrorKind::UnsupportedFormat,
-        "the Workbook is xlsx Strict, which cellstream does not read",
-    )
 }
 
 #[cfg(test)]
@@ -1289,38 +1284,32 @@ mod tests {
         }
     }
 
-    // Spec §9.1, [ECMA-376-1] §12.3.23: xlsx Strict is recognised from the
-    // relationship type or the namespace of the Workbook part, and refused.
+    // Spec §9.1: a part is Strict by its own namespaces, whatever the
+    // others are; `strict.xlsx` of tests/strict.rs is a whole Workbook. A
+    // Strict namespace of something else is not `SpreadsheetML`.
     #[test]
-    fn strict_is_unsupported() {
-        let strict_rel = "http://purl.oclc.org/ooxml/officeDocument/relationships/officeDocument";
-        let by_relationship = zip(&[
-            ("[Content_Types].xml", "<Types/>".to_owned()),
-            (
-                "_rels/.rels",
-                rels(&[("rId1", strict_rel, "xl/workbook.xml")]),
-            ),
-        ]);
-        assert_eq!(
-            open_error(by_relationship).kind(),
-            ErrorKind::UnsupportedFormat
-        );
-        let by_namespace = zip(&[
-            ("[Content_Types].xml", "<Types/>".to_owned()),
-            (
-                "_rels/.rels",
-                rels(&[("rId1", "officeDocument", "xl/workbook.xml")]),
-            ),
-            (
-                "xl/workbook.xml",
-                "<workbook xmlns=\"http://purl.oclc.org/ooxml/spreadsheetml/main\"/>".to_owned(),
-            ),
-            ("xl/_rels/workbook.xml.rels", rels(&[])),
-        ]);
-        assert_eq!(
-            open_error(by_namespace).kind(),
-            ErrorKind::UnsupportedFormat
-        );
+    fn strict_and_transitional_parts_read_together() {
+        let with_root = |namespace: &str| {
+            open(zip(&[
+                ("[Content_Types].xml", "<Types/>".to_owned()),
+                (
+                    "_rels/.rels",
+                    rels(&[("rId1", "officeDocument", "xl/workbook.xml")]),
+                ),
+                (
+                    "xl/workbook.xml",
+                    format!(
+                        "<workbook xmlns=\"http://purl.oclc.org/ooxml/{namespace}\">\
+                         <sheets><sheet name=\"S\"/></sheets></workbook>"
+                    ),
+                ),
+                ("xl/_rels/workbook.xml.rels", rels(&[])),
+            ]))
+        };
+        let mut reader = with_root("spreadsheetml/main").unwrap();
+        assert_eq!(reader.sheets().unwrap()[0].name(), "S");
+        let error = with_root("wordprocessingml/main").err().unwrap();
+        assert_eq!(error.kind(), ErrorKind::Corrupt);
     }
 
     // Spec §6: the options of `xlsx::Reader::open` cannot declare another
@@ -2348,6 +2337,9 @@ mod tests {
             "<row r=\"1\"><c r=\"A1\" t=\"d\"><v>10:00:00Z</v></c></row>",
             "<row r=\"1\"><c r=\"A1\" t=\"d\"><v>2024-03-01Z</v></c></row>",
             "<row r=\"1\"><c r=\"A1\" t=\"d\"><v>2024-02-30</v></c></row>",
+            // Excel does not open a file with a negative duration.
+            "<row r=\"1\"><c r=\"A1\" t=\"d\"><v>-PT1H</v></c></row>",
+            "<row r=\"1\"><c r=\"A1\" t=\"d\"><v>P1M</v></c></row>",
             "<row r=\"1\"><c r=\"A1\" t=\"x\"><v>1</v></c></row>",
             // Spec §9.1: an unknown `t` is Corrupt also without a value.
             "<row r=\"1\"><c r=\"A1\" t=\"x\"/></row>",
@@ -2398,6 +2390,134 @@ mod tests {
                     0
                 )]
             )]
+        );
+    }
+
+    /// The Values of the first row, `data`, of a Workbook whose
+    /// `workbook.xml` is Strict, with `workbook_pr` and [`ROW_STYLES`].
+    fn strict_values(data: &str, workbook_pr: &str, options: ReadOptions) -> Vec<String> {
+        let source = zip(&[
+            ("[Content_Types].xml", "<Types/>".to_owned()),
+            (
+                "_rels/.rels",
+                rels(&[("rId1", "officeDocument", "xl/workbook.xml")]),
+            ),
+            (
+                "xl/workbook.xml",
+                workbook(&format!(
+                    "{workbook_pr}<sheets><sheet name=\"S\" r:id=\"rId1\"/></sheets>"
+                ))
+                .replace(MAIN_NS, "http://purl.oclc.org/ooxml/spreadsheetml/main"),
+            ),
+            (
+                "xl/_rels/workbook.xml.rels",
+                rels(&[
+                    ("rId1", "worksheet", "worksheets/sheet1.xml"),
+                    ("rId2", "styles", "styles.xml"),
+                ]),
+            ),
+            (
+                "xl/styles.xml",
+                format!("<styleSheet xmlns=\"{MAIN_NS}\">{ROW_STYLES}</styleSheet>"),
+            ),
+            (
+                "xl/worksheets/sheet1.xml",
+                format!(
+                    "<worksheet xmlns=\"{MAIN_NS}\"><sheetData><row r=\"1\">{data}</row></sheetData></worksheet>"
+                ),
+            ),
+        ]);
+        let mut reader = crate::Reader::open(source, options).unwrap();
+        reader.select_sheet(0).unwrap();
+        let mut rows = all_rows(&mut reader).unwrap();
+        let (_, cells) = rows.remove(0);
+        cells.into_iter().map(|(_, value, _)| value).collect()
+    }
+
+    fn debug(values: &[Value<'_>]) -> Vec<String> {
+        values.iter().map(|value| format!("{value:?}")).collect()
+    }
+
+    // Spec §5.1 (#827 11.6a, user decision): in a Strict Workbook the
+    // Number Format gives the type of a date written as text, and serial 0
+    // is 1899-12-30, also for a serial written as a number. Style 2 is
+    // `m/d/yy`, 3 `m/d/yy h:mm`, 4 `[h]:mm:ss`. What Excel shows of each is
+    // in the README of the fixtures.
+    #[test]
+    fn the_dates_of_a_strict_workbook_take_the_type_of_their_format() {
+        let date = |y, m, d| Date::new(y, m, d).unwrap();
+        let time = |date, hour| Value::DateTime(DateTime::new(date, hour, 0, 0, 0).unwrap());
+        let hours = |hours: i64| Value::Duration(Duration::from_micros(hours * 3_600_000_000));
+        let cells = "<c r=\"A1\" s=\"3\" t=\"d\"><v>2026-12-24</v></c>\
+             <c r=\"B1\" s=\"2\" t=\"d\"><v>2026-12-24T00:00:00.000</v></c>\
+             <c r=\"C1\" s=\"4\" t=\"d\"><v>1899-12-30</v></c>\
+             <c r=\"D1\" t=\"d\"><v>2026-12-24T12:00:00</v></c>\
+             <c r=\"E1\" s=\"2\" t=\"d\"><v>06:00:00.000</v></c>\
+             <c r=\"F1\" s=\"4\" t=\"d\"><v>P1DT2H</v></c>\
+             <c r=\"G1\" s=\"3\" t=\"d\"><v>PT36H0M0.000S</v></c>\
+             <c r=\"H1\" s=\"2\" t=\"d\"><v>1850-06-15</v></c>\
+             <c r=\"I1\" s=\"2\"><v>0</v></c><c r=\"J1\" s=\"2\"><v>60</v></c>\
+             <c r=\"K1\" s=\"2\"><v>61</v></c><c r=\"L1\" s=\"2\"><v>-3</v></c>\
+             <c r=\"M1\" s=\"4\"><v>-0.5</v></c>\
+             <c r=\"N1\" s=\"4\" t=\"d\"><v>PT0.0000019S</v></c>";
+        let expected = debug(&[
+            time(date(2026, 12, 24), 0),
+            Value::Date(date(2026, 12, 24)),
+            hours(0),
+            Value::Number(46380.5),
+            time(date(1899, 12, 30), 6),
+            hours(26),
+            time(date(1899, 12, 31), 12),
+            Value::Date(date(1850, 6, 15)),
+            Value::Date(date(1899, 12, 30)),
+            Value::Date(date(1900, 2, 28)),
+            Value::Date(date(1900, 3, 1)),
+            Value::Number(-3.0),
+            hours(-12),
+            Value::Duration(Duration::from_micros(2)),
+        ]);
+        assert_eq!(strict_values(cells, "", ReadOptions::default()), expected);
+        // `raw_dates` is about serials: a date written as text has none.
+        let raw = strict_values(cells, "", ReadOptions::default().raw_dates(true));
+        assert_eq!(raw[..8], expected[..8]);
+        assert_eq!(raw[8], "Number(0.0)");
+        // The 1904 Date System, as Excel writes the serials 0, 0.25 and 1.
+        let values = strict_values(
+            "<c r=\"A1\" s=\"2\" t=\"d\"><v>1904-01-01</v></c>\
+             <c r=\"B1\" s=\"3\" t=\"d\"><v>06:00:00.000</v></c>\
+             <c r=\"C1\" s=\"4\" t=\"d\"><v>1904-01-02</v></c>\
+             <c r=\"D1\" s=\"2\"><v>0</v></c>",
+            "<workbookPr date1904=\"1\"/>",
+            ReadOptions::default(),
+        );
+        let start = date(1904, 1, 1);
+        assert_eq!(
+            values,
+            debug(&[
+                Value::Date(start),
+                time(start, 6),
+                hours(24),
+                Value::Date(start)
+            ])
+        );
+    }
+
+    // Spec §5.1 (#827 11.6a, user decision): a duration `PT…` reads in a
+    // Transitional Workbook too, whatever the Number Format, as a time alone.
+    #[test]
+    fn an_iso_duration_reads_as_a_duration() {
+        let rows = rows_of(
+            "<row r=\"1\"><c r=\"A1\" s=\"4\" t=\"d\"><v>PT36H0M0.000S</v></c>\
+             <c r=\"B1\" t=\"d\"><v>PT1.5S</v></c></row>",
+        )
+        .unwrap();
+        let micros = |micros| Value::Duration(Duration::from_micros(micros));
+        assert_eq!(
+            rows[0].1,
+            [
+                cell(0, micros(36 * 3_600_000_000), 4),
+                cell(1, micros(1_500_000), 0)
+            ]
         );
     }
 

@@ -135,6 +135,9 @@ pub(crate) enum DateSystem {
     /// Serial 1 is 1900-01-01, and serial 60 is the 29 February 1900 that
     /// does not exist.
     Base1900,
+    /// The 1900 Date System of an xlsx Strict: serial 0 is 1899-12-30, and
+    /// every day exists.
+    Strict1900,
     /// Serial 0 is 1904-01-01.
     Base1904,
 }
@@ -153,6 +156,10 @@ pub(crate) enum DateKind {
 /// Days from 1970-01-01 to 1899-12-31, serial 0 of the 1900 Date System.
 const UNIX_DAYS_OF_1899_12_31: i64 = -25_568;
 
+/// Days from 1970-01-01 to 1899-12-30, serial 0 of the 1900 Date System of
+/// an xlsx Strict.
+const UNIX_DAYS_OF_1899_12_30: i64 = UNIX_DAYS_OF_1899_12_31 - 1;
+
 /// Days from 1970-01-01 to 1904-01-01, serial 0 of the 1904 Date System.
 const UNIX_DAYS_OF_1904_01_01: i64 = -24_107;
 
@@ -165,17 +172,48 @@ const UNIX_DAYS_OF_1904_01_01: i64 = -24_107;
 pub(crate) fn serial_value(serial: f64, kind: DateKind, system: DateSystem) -> Value<'static> {
     let value = match kind {
         DateKind::Duration => duration_from_serial(serial).map(Value::Duration),
-        DateKind::Date | DateKind::DateTime => {
-            date_time_from_serial(serial, system).and_then(|(date, micros)| {
-                if kind == DateKind::Date && micros == 0 {
-                    Some(Value::Date(date))
-                } else {
-                    date_time(date, micros).map(Value::DateTime)
-                }
-            })
-        }
+        DateKind::Date | DateKind::DateTime => date_time_from_serial(serial, system)
+            .and_then(|(date, micros)| dated(date, micros, kind)),
     };
     value.unwrap_or(Value::Number(serial))
+}
+
+/// The Value of a date that an xlsx Strict writes as text, `date` (none for
+/// a time alone or a duration, from serial 0) and `micros` after it: its
+/// type is that of a serial under a Number Format of `kind`, a Number
+/// without one (spec §5.1).
+pub(crate) fn text_date_value(
+    date: Option<Date>,
+    micros: i64,
+    kind: Option<DateKind>,
+    system: DateSystem,
+) -> Value<'static> {
+    const DAY: i64 = SECONDS_PER_DAY * 1_000_000;
+    let start = match system {
+        DateSystem::Base1900 => UNIX_DAYS_OF_1899_12_31,
+        DateSystem::Strict1900 => UNIX_DAYS_OF_1899_12_30,
+        DateSystem::Base1904 => UNIX_DAYS_OF_1904_01_01,
+    };
+    let days = date.map_or(0, |date| days_from_unix_epoch(date) - start);
+    // At most 3,700,000 days with a date, whose `micros` are below two days.
+    let elapsed = Duration::from_micros(days * DAY + micros);
+    let value = match kind {
+        Some(DateKind::Duration) => Some(Value::Duration(elapsed)),
+        Some(kind) => date_from_unix_days(start + elapsed.as_micros().div_euclid(DAY))
+            .and_then(|date| dated(date, elapsed.as_micros().rem_euclid(DAY), kind)),
+        None => None,
+    };
+    value.unwrap_or_else(|| Value::Number(duration_serial(elapsed)))
+}
+
+/// `date` at `micros` microseconds after midnight, under a Number Format of
+/// `kind`: a Date only at midnight and without a time in the format.
+fn dated(date: Date, micros: i64, kind: DateKind) -> Option<Value<'static>> {
+    if kind == DateKind::Date && micros == 0 {
+        Some(Value::Date(date))
+    } else {
+        date_time(date, micros).map(Value::DateTime)
+    }
 }
 
 /// `serial` days as a Duration, rounded to the microsecond; `None` if not
@@ -219,6 +257,7 @@ fn date_time_from_serial(serial: f64, system: DateSystem) -> Option<(Date, i64)>
             ..60 => UNIX_DAYS_OF_1899_12_31 + days,
             _ => UNIX_DAYS_OF_1899_12_31 + days - 1,
         },
+        DateSystem::Strict1900 => UNIX_DAYS_OF_1899_12_30 + days,
         DateSystem::Base1904 => UNIX_DAYS_OF_1904_01_01 + days,
     };
     Some((date_from_unix_days(unix_days)?, micros))
@@ -256,7 +295,7 @@ pub(crate) fn civil_from_days(days: i64) -> (i64, i64, i64) {
 }
 
 /// `date` at `micros` microseconds after midnight; `None` past one day.
-fn date_time(date: Date, micros: i64) -> Option<DateTime> {
+pub(crate) fn date_time(date: Date, micros: i64) -> Option<DateTime> {
     let (seconds, microsecond) = (micros / 1_000_000, micros % 1_000_000);
     let (hour, minute, second) = clock(seconds);
     let parts = (
