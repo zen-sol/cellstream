@@ -5,7 +5,8 @@
 #   scripts/php                 on Linux, for PHP 8.3 and 8.5: clippy, build,
 #                               `php` loading the extension and PHPUnit; then
 #                               the stub check against `cargo php stubs`,
-#                               PHPStan and PER-CS once
+#                               PHPStan, PER-CS and the Composer package of
+#                               the stubs once
 #   scripts/php --windows       on Windows, for PHP 8.3 and 8.5: clippy, build,
 #                               `php -m` and PHPUnit
 #   scripts/php --here          with the PHP on PATH, on any platform: build,
@@ -263,3 +264,5 @@ php8.3 vendor/bin/phpstan analyse --no-progress -q
 echo "ok   phpstan"
 php8.3 vendor/bin/php-cs-fixer check -q
 echo "ok   per-cs"
+../../scripts/stubs_test php8.3 "$(command -v composer)"
+echo "ok   stubs package"

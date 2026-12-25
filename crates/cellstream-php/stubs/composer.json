@@ -1,0 +1,11 @@
+{
+    "name": "cellstream/stubs",
+    "description": "PHP stubs of the cellstream extension, for IDEs and PHPStan",
+    "keywords": ["cellstream", "stubs", "static analysis"],
+    "homepage": "https://github.com/zen-sol/cellstream",
+    "license": ["MIT", "Apache-2.0"],
+    "support": {
+        "issues": "https://github.com/zen-sol/cellstream/issues",
+        "source": "https://github.com/zen-sol/cellstream"
+    }
+}

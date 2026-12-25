@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# scripts/stubs on a local repository, then the package installed by Composer
+# and read by PHPStan as its README says. On Linux, from scripts/php, which
+# installs PHPStan:
+#
+#   scripts/stubs_test PHP COMPOSER
+set -euo pipefail
+cd "$(dirname "$0")/.."
+php=$1
+composer=$2
+root=$PWD
+stub=crates/cellstream-php/cellstream.stub.php
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+remote=$work/remote.git
+
+fail() {
+  echo "error: stubs: $1" >&2
+  exit 1
+}
+
+# An empty repository, as the first time; the same tag again; a new version
+# with the same stub.
+git init -q --bare -b main "$remote"
+scripts/stubs v0.1.0 "$stub" "$remote" >/dev/null 2>&1 || fail "the first version is not sent"
+first=$(git -C "$remote" rev-parse main)
+scripts/stubs v0.1.0 /dev/null "$remote" >/dev/null
+[ "$(git -C "$remote" rev-parse main 'v0.1.0^{commit}')" = "$first"$'\n'"$first" ] ||
+  fail "a second run changes a version already sent"
+scripts/stubs v0.1.1 "$stub" "$remote" >/dev/null
+[ "$(git -C "$remote" rev-parse main~1 'v0.1.1~1')" = "$first"$'\n'"$first" ] ||
+  fail "the second version is not on top of the first"
+
+mkdir "$work/app"
+cd "$work/app"
+cat >composer.json <<JSON
+{
+    "repositories": [{"type": "vcs", "url": "$remote"}, {"packagist.org": false}],
+    "require-dev": {"cellstream/stubs": "^0.1"}
+}
+JSON
+"$php" "$composer" install -q --no-interaction --no-progress
+[ -f vendor/cellstream/stubs/LICENSE-MIT ] || fail "no license in the package"
+
+# The configuration of the README, as it is.
+sed -n '/^```neon$/,/^```$/p' vendor/cellstream/stubs/README.md | sed '/^```/d' >phpstan.neon
+cat >good.php <<'PHP'
+<?php
+
+foreach (CellStream\Reader::open('a.xlsx')->firstSheet()->rows() as $row) {
+    echo count($row);
+}
+echo CellStream\memory_usage() + 1;
+PHP
+cat >bad.php <<'PHP'
+<?php
+
+CellStream\Reader::open(1);
+PHP
+phpstan() {
+  "$php" "$root/crates/cellstream-php/vendor/bin/phpstan" analyse \
+    --no-progress --error-format=raw -l max -c phpstan.neon "$1"
+}
+phpstan good.php || fail "PHPStan does not know the API"
+if errors=$(phpstan bad.php 2>/dev/null); then
+  fail "PHPStan does not see a wrong argument"
+fi
+[[ $errors == *"CellStream\\Reader::open() expects"* ]] || fail "$errors"

@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Sends the Composer package cellstream/stubs (§13) to its repository:
+#
+#   scripts/stubs TAG STUB REMOTE
+#
+# A commit on main and the tag TAG, with the stub file STUB, the files of
+# crates/cellstream-php/stubs/ and the licenses. A tag that REMOTE already has
+# is left as it is, so a second run does nothing. Run by published.yml;
+# scripts/stubs_test tries it on a local repository.
+set -euo pipefail
+tag=$1
+stub=$(realpath "$2")
+remote=$3
+cd "$(dirname "$0")/.."
+
+# Not in the `if`: a failed request must not look like a missing tag.
+found=$(git ls-remote "$remote" "refs/tags/$tag")
+if [ -n "$found" ]; then
+  echo "cellstream/stubs $tag is already there"
+  exit 0
+fi
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+git clone -q "$remote" "$work"
+git -C "$work" rm -rq --ignore-unmatch .
+cp crates/cellstream-php/stubs/* LICENSE-MIT LICENSE-APACHE "$work"
+cp "$stub" "$work/cellstream.stub.php"
+cd "$work"
+git config user.name "github-actions[bot]"
+git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+git add -A
+# A version can leave the stub as it was.
+git commit -q --allow-empty -m "cellstream $tag"
+git tag -a "$tag" -m "$tag"
+git push -q --atomic origin HEAD:refs/heads/main "refs/tags/$tag"
+echo "cellstream/stubs $tag sent"

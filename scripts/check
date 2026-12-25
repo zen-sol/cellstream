@@ -179,7 +179,8 @@ php_checks() {
   fi
   # Skipped when the branch changes neither the Core nor the Binding nor their
   # build (§7.3).
-  if changed crates/ Cargo.toml Cargo.lock .cargo/ rust-toolchain.toml scripts/php scripts/wsl.sh \
+  if changed crates/ Cargo.toml Cargo.lock .cargo/ rust-toolchain.toml scripts/php \
+    scripts/stubs scripts/stubs_test scripts/wsl.sh \
     rust-toolchain-windows scripts/windows-php.ps1; then
     step php scripts/php
     # On Windows also the Binding built for Windows itself (#470).
