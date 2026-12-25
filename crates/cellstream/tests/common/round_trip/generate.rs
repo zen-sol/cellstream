@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use cellstream::{
     ArrayKind, Border, BorderStyle, Borders, CellRange, Color, Date, DateTime, Diagonal,
     DiagonalDirection, DocumentProperties, Duration, ErrorValue, Font, Format, HAlign,
-    PropertyValue, RichText, SheetVisibility, Style, TextRun, Timestamp, Underline, VAlign,
+    PropertyValue, RichText, Script, SheetVisibility, Style, TextRun, Timestamp, Underline, VAlign,
 };
 use proptest::prelude::*;
 
@@ -831,9 +831,13 @@ fn font() -> impl Strategy<Value = Font> {
         ])),
         prop::option::of(any::<bool>()),
         prop::option::of(color()),
+        prop::option::of(prop::sample::select(vec![
+            Script::Superscript,
+            Script::Subscript,
+        ])),
     )
         .prop_map(
-            |(name, size, bold, italic, underline, strikethrough, color)| {
+            |(name, size, bold, italic, underline, strikethrough, color, script)| {
                 let mut font = Font::default();
                 font.name = name.map(str::to_owned);
                 font.size = size;
@@ -842,6 +846,7 @@ fn font() -> impl Strategy<Value = Font> {
                 font.underline = underline;
                 font.strikethrough = strikethrough;
                 font.color = color;
+                font.script = script;
                 font
             },
         )

@@ -16,5 +16,5 @@ width 0 0 177
 width 0 1 61
 width 0 2 90
 width 0 3 56
-style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("Foo") None s0

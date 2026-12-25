@@ -865,7 +865,7 @@ mod tests {
     use crate::zip_source::tests::zip;
     use crate::{
         Border, BorderStyle, Color, Date, DateTime, Diagonal, DiagonalDirection, Duration,
-        ErrorValue, HAlign, Timestamp, Underline, VAlign, Value,
+        ErrorValue, HAlign, Script, Timestamp, Underline, VAlign, Value,
     };
 
     /// A Relationships part: (id, type after the Transitional prefix or a
@@ -1584,6 +1584,29 @@ mod tests {
         assert_eq!(reader.date_kinds[8], None);
         assert_eq!(reader.date_kinds[9], Some(DateKind::Date));
         assert_eq!(reader.date_kinds[0], None);
+    }
+
+    // [ECMA-376-1] §18.4.14 vertAlign, §22.9.2.17: `baseline`, a value that
+    // is not of the schema and none are no script (spec §9.1).
+    #[test]
+    fn vert_align_gives_superscript_and_subscript() {
+        for (element, expected) in [
+            (
+                "<vertAlign val=\"superscript\"/>",
+                Some(Script::Superscript),
+            ),
+            ("<vertAlign val=\"subscript\"/>", Some(Script::Subscript)),
+            ("<vertAlign val=\"baseline\"/>", None),
+            ("<vertAlign val=\"middle\"/>", None),
+            ("<vertAlign/>", None),
+        ] {
+            let styles = format!(
+                "<fonts>{DEFAULT_FONT}<font>{element}<sz val=\"11\"/></font></fonts>\
+                 <cellXfs><xf/><xf fontId=\"1\"/></cellXfs>"
+            );
+            let reader = styled(Some(&styles), None).unwrap();
+            assert_eq!(style_of(&reader, 1).font.script, expected, "{element}");
+        }
     }
 
     /// The indent of `cellXfs[1]` with the attribute `indent`.

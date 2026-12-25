@@ -13,7 +13,7 @@ property modified Some(Timestamp { seconds: 1679410182 })
 property company Some("")
 sheet 0 WithHeaders Visible
 default width 0 88
-style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("Jan") None s0
 cell 0 0 1 String("Feb") None s0
 cell 0 0 2 String("Mar") None s0
@@ -155,24 +155,24 @@ cell 3 11 1 Number(17.0) Some("=SUM(INDIRECT(\"B2\"):INDIRECT(\"B6\"))") s0
 cell 3 11 2 Number(4.0) Some("=SUBTOTAL(109, INDIRECT(\"B2\"):INDIRECT(\"B6\"))") s0
 sheet 4 Functions Filters Visible
 default width 4 88
-style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0"), indent: None }
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0"), indent: None }
 cell 4 0 0 String("Region") None s1
 cell 4 0 1 String("Rep") None s1
-style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 4 0 2 String("Item") None s2
-style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None, indent: None }
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None, indent: None }
 cell 4 0 3 String("Units") None s3
 cell 4 0 4 String("Unit Cost") None s2
 cell 4 0 5 String("Total") None s2
-style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 4 1 0 String("UK") None s4
 cell 4 1 1 String("Lowel") None s4
 cell 4 1 2 String("TV") None s2
-style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None, indent: None }
+style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None, indent: None }
 cell 4 1 3 Number(95.0) None s5
-style 6 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_-* #,##0.00_-;\\-* #,##0.00_-;_-* \"-\"??_-;_-@_-"), indent: None }
+style 6 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_-* #,##0.00_-;\\-* #,##0.00_-;_-* \"-\"??_-;_-@_-"), indent: None }
 cell 4 1 4 Number(1.99) None s6
-style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_-* #,##0.00_-;\\-* #,##0.00_-;_-* \"-\"??_-;_-@_-"), indent: None }
+style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("_-* #,##0.00_-;\\-* #,##0.00_-;_-* \"-\"??_-;_-@_-"), indent: None }
 cell 4 1 5 Number(189.05) Some("=Table16[[#This Row],[Units]]*Table16[[#This Row],[Unit Cost]]") s7
 cell 4 2 0 String("Germany") None s4
 cell 4 2 1 String("Andres") None s4
@@ -229,4 +229,4 @@ cell 4 10 1 String("Lowel") None s4
 cell 4 10 2 String("Computer") None s2
 cell 4 10 3 Number(60.0) None s5
 cell 4 10 4 Number(8.99) None s6
-… 661 more lines, 633 Cells, sha256 962025b66c5dd6c6ee5501d4ff0f12d8e39b82ff6be54224f86e83d5a6b04b8f
+… 661 more lines, 633 Cells, sha256 eaf8f0cc3b2c6982a78249f93391d8a9741d82007b4f48cf1dd2736b30035000

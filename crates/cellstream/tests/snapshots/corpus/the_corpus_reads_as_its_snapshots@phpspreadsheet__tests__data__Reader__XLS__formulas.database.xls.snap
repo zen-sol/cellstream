@@ -12,7 +12,7 @@ property created Some(Timestamp { seconds: 1675395977 })
 property modified Some(Timestamp { seconds: 1676495414 })
 property company Some("Fair Isaac Corporation")
 sheet 0 Sheet1 Visible
-style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("Tree") None s0
 cell 0 0 1 String("Height") None s0
 cell 0 0 2 String("Yield") None s0
@@ -72,7 +72,7 @@ cell 0 24 0 Number(4.666666666666667) Some("=DVARP(A1:E7,\"height\",A10:E11)") s
 cell 0 25 0 Number(3.0) Some("=DCOUNTA(A1:E7,\"height\",A10:E11)") s0
 cell 0 26 0 Number(9.0) Some("=DGET(A1:E7,\"height\",A13:E14)") s0
 cell 0 28 0 Number(18.0) Some("=INDIRECT(\"b2\")") s0
-style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: Some(Single), strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: Some(Single), strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }), script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 30 0 String("http://www.example.com/") Some("=HYPERLINK(\"http://www.example.com/\")") s1
 cell 0 32 0 Number(0.7063994361328128) Some("=BINOMDIST(3,8,0.35,TRUE())") s0
 cell 0 33 0 Number(0.2591817793182822) Some("=EXPONDIST(3,0.1,1)") s0

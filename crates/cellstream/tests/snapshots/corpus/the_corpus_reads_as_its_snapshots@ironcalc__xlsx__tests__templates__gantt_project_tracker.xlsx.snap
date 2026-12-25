@@ -18,7 +18,7 @@ width 0 1 87
 width 0 2 267
 width 0 3..=7 87
 width 0 8..=127 16
-style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 51, g: 51, b: 51 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }), script: None }, fill: Some(Color { r: 51, g: 51, b: 51 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("IronCalc v1.0  ·  PROJECT PLAN") Some("=Settings!B3&\"  ·  PROJECT PLAN\"") s0
 cell 0 0 1 Empty None s0
 cell 0 0 2 Empty None s0
@@ -147,7 +147,7 @@ cell 0 0 124 Empty None s0
 cell 0 0 125 Empty None s0
 cell 0 0 126 Empty None s0
 cell 0 0 127 Empty None s0
-style 1 Style { font: Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: Some(Color { r: 149, g: 142, b: 142 }) }, fill: Some(Color { r: 51, g: 51, b: 51 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: Some(Color { r: 149, g: 142, b: 142 }), script: None }, fill: Some(Color { r: 51, g: 51, b: 51 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 1 0 String("Read-only sheet. Edit data in 'Tasks' and 'Settings'") None s1
 cell 0 1 1 Empty None s1
 cell 0 1 2 Empty None s1
@@ -156,7 +156,7 @@ cell 0 1 4 Empty None s1
 cell 0 1 5 Empty None s1
 cell 0 1 6 Empty None s1
 cell 0 1 7 Empty None s1
-style 2 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }) }, fill: Some(Color { r: 51, g: 51, b: 51 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mmm"), indent: None }
+style 2 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 255, b: 255 }), script: None }, fill: Some(Color { r: 51, g: 51, b: 51 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mmm"), indent: None }
 cell 0 1 8 Date(Date { year: 2026, month: 10, day: 14 }) Some("=I3") s2
 cell 0 1 9 String("") Some("=IF(DAY(J3)=1,J3,\"\")") s2
 cell 0 1 10 String("") Some("=IF(DAY(K3)=1,K3,\"\")") s2
@@ -221,4 +221,4 @@ cell 0 1 68 String("") Some("=IF(DAY(BQ3)=1,BQ3,\"\")") s2
 cell 0 1 69 String("") Some("=IF(DAY(BR3)=1,BR3,\"\")") s2
 cell 0 1 70 String("") Some("=IF(DAY(BS3)=1,BS3,\"\")") s2
 cell 0 1 71 String("") Some("=IF(DAY(BT3)=1,BT3,\"\")") s2
-… 966 more lines, 924 Cells, sha256 863501d50ab3cbbf8b1bab761a9f1a7002c1d42c99ea388468202fcfb036cbd2
+… 966 more lines, 924 Cells, sha256 d108083553c31c3d6466dde3aea5df10e102a6da8fa306559dd8417a411f1771

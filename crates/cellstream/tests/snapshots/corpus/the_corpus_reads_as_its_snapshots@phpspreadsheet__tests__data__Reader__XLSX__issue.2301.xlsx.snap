@@ -329,13 +329,13 @@ width 0 16129 12
 width 0 16130..=16193 11
 width 0 16194 26
 width 0 16195 62
-style 0 Style { font: Font { name: Some("Arial CE"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: Some(true), number_format: None, indent: None }
+style 0 Style { font: Font { name: Some("Arial CE"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: Some(true), number_format: None, indent: None }
 cell 0 0 0 Empty None s0
-style 1 Style { font: Font { name: Some("Arial CE"), size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Double, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: None, bottom: None, left: Some(Border { style: Double, color: Some(Color { r: 0, g: 0, b: 0 }) }), diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: Some(true), number_format: None, indent: None }
+style 1 Style { font: Font { name: Some("Arial CE"), size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Double, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: None, bottom: None, left: Some(Border { style: Double, color: Some(Color { r: 0, g: 0, b: 0 }) }), diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: Some(true), number_format: None, indent: None }
 cell 0 0 1 Empty None s1
-style 2 Style { font: Font { name: Some("Arial CE"), size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Double, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: Some(true), number_format: None, indent: None }
+style 2 Style { font: Font { name: Some("Arial CE"), size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Double, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: Some(true), number_format: None, indent: None }
 cell 0 0 2 String("Pracovní lístek") None s2
-style 3 Style { font: Font { name: Some("Arial CE"), size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Double, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: Some(true), number_format: None, indent: None }
+style 3 Style { font: Font { name: Some("Arial CE"), size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Double, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: Some(true), number_format: None, indent: None }
 cell 0 0 3 Empty None s3
 cell 0 0 4 Empty None s3
 cell 0 0 5 Empty None s3
@@ -352,10 +352,10 @@ cell 0 0 15 Empty None s3
 cell 0 0 16 Empty None s3
 cell 0 0 17 Empty None s3
 cell 0 0 18 Empty None s3
-style 4 Style { font: Font { name: Some("Arial CE"), size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Double, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: Some(true), number_format: None, indent: None }
+style 4 Style { font: Font { name: Some("Arial CE"), size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Double, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: Some(true), number_format: None, indent: None }
 cell 0 0 19 String("měsíc:") None s4
 cell 0 0 20 String(" srpen") Some("=IF(F57<7,IF(F57=1,\" leden\",IF(F57=2,\" únor\",IF(F57=3,\" březen\",IF(F57=4,\" duben\",IF(F57=5,\" květen\",\" červen\"))))),IF(F57=7,\"červenec\",IF(F57=8,\" srpen\",IF(F57=9,\" září\",IF(F57=10,\" říjen\",IF(F57=11,\"listopad\",\"prosinec\"))))))") s2
-style 5 Style { font: Font { name: Some("Arial CE"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Double, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: Some(true), number_format: None, indent: None }
+style 5 Style { font: Font { name: Some("Arial CE"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Double, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: Some(true), number_format: None, indent: None }
 cell 0 0 21 Empty None s5
 cell 0 0 22 Empty None s5
 cell 0 0 23 Empty None s5
@@ -366,7 +366,7 @@ cell 0 0 27 Empty None s5
 cell 0 0 28 Empty None s3
 cell 0 0 29 Empty None s3
 cell 0 0 30 String("rok:") None s4
-style 6 Style { font: Font { name: Some("Arial CE"), size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Double, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: Some(true), number_format: None, indent: None }
+style 6 Style { font: Font { name: Some("Arial CE"), size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Double, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: Some(true), number_format: None, indent: None }
 cell 0 0 31 Number(2021.0) Some("=P57") s6
 cell 0 0 32 Empty None s6
 cell 0 0 33 Empty None s6
@@ -382,7 +382,7 @@ cell 0 0 42 Empty None s3
 cell 0 0 43 Empty None s3
 cell 0 0 44 Empty None s3
 cell 0 0 45 String("jméno a příjmení:") None s4
-style 7 Style { font: Font { name: Some("Arial CE"), size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Double, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: Some(true), number_format: Some("@"), indent: None }
+style 7 Style { font: Font { name: Some("Arial CE"), size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Double, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: Some(true), number_format: Some("@"), indent: None }
 cell 0 0 46 String("Xyz Xyz") Some("=L55") s7
 cell 0 0 47 Empty None s3
 cell 0 0 48 Empty None s3
@@ -401,13 +401,13 @@ cell 0 0 60 Empty None s3
 cell 0 0 61 Empty None s3
 cell 0 0 62 Empty None s3
 cell 0 0 63 Empty None s3
-style 8 Style { font: Font { name: Some("Arial CE"), size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Double, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Double, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: Some(true), number_format: None, indent: None }
+style 8 Style { font: Font { name: Some("Arial CE"), size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Double, color: Some(Color { r: 0, g: 0, b: 0 }) }), right: Some(Border { style: Double, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: Some(true), number_format: None, indent: None }
 cell 0 0 64 Empty None s8
-style 9 Style { font: Font { name: Some("Arial CE"), size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: Some(true), number_format: None, indent: None }
+style 9 Style { font: Font { name: Some("Arial CE"), size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: Some(true), number_format: None, indent: None }
 cell 0 0 65 Empty None s9
 cell 0 0 66 Empty None s0
 cell 0 0 67 Empty None s0
-style 10 Style { font: Font { name: Some("Arial CE"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: Some(true), number_format: None, indent: None }
+style 10 Style { font: Font { name: Some("Arial CE"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: Some(true), number_format: None, indent: None }
 cell 0 0 68 Empty None s10
 cell 0 0 69 Empty None s10
 cell 0 0 70 Empty None s10
@@ -441,9 +441,9 @@ cell 0 0 97 Empty None s10
 cell 0 0 98 Empty None s10
 cell 0 0 99 Empty None s10
 cell 0 1 0 Empty None s0
-style 11 Style { font: Font { name: Some("Arial CE"), size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Double, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Double, color: Some(Color { r: 0, g: 0, b: 0 }) }), diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: Some(true), number_format: None, indent: None }
+style 11 Style { font: Font { name: Some("Arial CE"), size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Double, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: Some(Border { style: Double, color: Some(Color { r: 0, g: 0, b: 0 }) }), diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: Some(true), number_format: None, indent: None }
 cell 0 1 1 Empty None s11
-style 12 Style { font: Font { name: Some("Arial CE"), size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Double, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: Some(true), number_format: None, indent: None }
+style 12 Style { font: Font { name: Some("Arial CE"), size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Double, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: Some(true), number_format: None, indent: None }
 cell 0 1 2 Empty None s12
 cell 0 1 3 Empty None s12
 cell 0 1 4 Empty None s12
@@ -506,7 +506,7 @@ cell 0 1 60 Empty None s12
 cell 0 1 61 Empty None s12
 cell 0 1 62 Empty None s12
 cell 0 1 63 Empty None s12
-style 13 Style { font: Font { name: Some("Arial CE"), size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: Some(Border { style: Double, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Double, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: Some(true), number_format: None, indent: None }
+style 13 Style { font: Font { name: Some("Arial CE"), size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: Some(Color { r: 255, g: 255, b: 255 }), borders: Borders { top: None, right: Some(Border { style: Double, color: Some(Color { r: 0, g: 0, b: 0 }) }), bottom: Some(Border { style: Double, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: Some(true), number_format: None, indent: None }
 cell 0 1 64 Empty None s13
 cell 0 1 65 Empty None s9
 cell 0 1 66 Empty None s0
@@ -543,4 +543,4 @@ cell 0 1 96 Empty None s10
 cell 0 1 97 Empty None s10
 cell 0 1 98 Empty None s10
 cell 0 1 99 Empty None s10
-… 18763 more lines, 17933 Cells, sha256 92e87ada3fec3bfc787e7bcf94e872f7b5be1b5e70b6aa09a0b1bf69c59c35be
+… 18763 more lines, 17933 Cells, sha256 55e6ea65ca59108dcd9854e8a86b1dd01aeb64b2e8ce62863cb9c1b2910b890b

@@ -37,7 +37,7 @@ width 0 14 20
 width 0 15 11
 width 0 16 84
 width 0 17..=255 48
-style 0 Style { font: Font { name: Some("Arial"), size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 0 Style { font: Font { name: Some("Arial"), size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 1 String("Expiring contracts") None s0
 cell 0 0 2 Empty None s0
 cell 0 0 3 Empty None s0
@@ -49,7 +49,7 @@ cell 0 0 8 Empty None s0
 cell 0 0 9 Empty None s0
 cell 0 0 10 Empty None s0
 cell 0 0 11 Empty None s0
-style 1 Style { font: Font { name: Some("Arial"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 1 Style { font: Font { name: Some("Arial"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 1 1 String("in next 0 months starting from 08.08.2007") None s1
 cell 0 1 2 Empty None s1
 cell 0 1 3 Empty None s1
@@ -61,9 +61,9 @@ cell 0 1 8 Empty None s1
 cell 0 1 9 Empty None s1
 cell 0 1 10 Empty None s1
 cell 0 1 11 Empty None s1
-style 2 Style { font: Font { name: Some("Arial"), size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 2 Style { font: Font { name: Some("Arial"), size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 2 1 String("Datum:") None s2
-style 3 Style { font: Font { name: None, size: Some(9.0), bold: None, italic: Some(true), underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("dd\\/mm\\/yy"), indent: None }
+style 3 Style { font: Font { name: None, size: Some(9.0), bold: None, italic: Some(true), underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("dd\\/mm\\/yy"), indent: None }
 cell 0 2 2 Date(Date { year: 2007, month: 8, day: 8 }) None s3
 cell 0 2 3 Empty None s3
 cell 0 2 4 Empty None s3
@@ -76,25 +76,25 @@ cell 0 4 6 Empty None s1
 cell 0 4 7 Empty None s1
 cell 0 4 8 Empty None s1
 cell 0 4 9 Empty None s1
-style 4 Style { font: Font { name: Some("Arial"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Right), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 4 Style { font: Font { name: Some("Arial"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Right), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 4 13 String("Actual rent") None s4
 cell 0 4 14 Empty None s4
 cell 0 4 16 String("Potential rent") None s4
-style 5 Style { font: Font { name: Some("Arial"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 5 Style { font: Font { name: Some("Arial"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 6 5 String("Unit") None s5
 cell 0 6 6 Empty None s5
 cell 0 6 8 String("Type of usage") None s5
 cell 0 6 9 Empty None s5
 cell 0 6 10 Empty None s5
 cell 0 6 11 String("Surface") None s5
-style 6 Style { font: Font { name: Some("Arial"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 6 Style { font: Font { name: Some("Arial"), size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 8 4 String(", ") None s6
 cell 0 8 5 Empty None s6
 cell 0 8 6 Empty None s6
 cell 0 8 7 Empty None s6
 cell 0 8 8 Empty None s6
 cell 0 8 9 Empty None s6
-style 7 Style { font: Font { name: Some("Arial"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Right), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 7 Style { font: Font { name: Some("Arial"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Right), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 13 9 String("Total:") None s7
 cell 0 13 10 Empty None s7
 cell 0 17 13 String("Page:1/1") None s4

@@ -12,7 +12,7 @@ property created Some(Timestamp { seconds: 1152580658 })
 property modified Some(Timestamp { seconds: 1152580676 })
 property company Some("NUIX")
 sheet 0 Sheet1 Visible
-style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("\"$\"#,##0;[Red]\\-\"$\"#,##0"), indent: None }
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("\"$\"#,##0;[Red]\\-\"$\"#,##0"), indent: None }
 cell 0 0 0 Number(53000.0) None s0
 cell 0 1 0 Number(5300.0) Some("=A1*10%") s0
 sheet 1 Sheet2 Visible

@@ -16,7 +16,7 @@ width 0 0 76
 width 0 4 69
 width 0 6 74
 width 0 7 77
-style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: Some(Single), strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 0 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: Some(Single), strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("Date") None s0
 cell 0 0 1 String("Purchase Price") None s0
 cell 0 0 2 String("Purchase Quantity") None s0
@@ -25,19 +25,19 @@ cell 0 0 4 String("Difference") None s0
 cell 0 0 5 String("% Return") None s0
 cell 0 0 6 String("Profit / Loss") None s0
 cell 0 0 7 String("Stdev") None s0
-style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("d-mmm"), indent: None }
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("d-mmm"), indent: None }
 cell 0 1 0 Date(Date { year: 2022, month: 5, day: 21 }) None s1
-style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("[$€-413]\\ #,##0.00"), indent: None }
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("[$€-413]\\ #,##0.00"), indent: None }
 cell 0 1 1 Number(27.57) None s2
-style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 1 2 Number(500.0) None s3
 cell 0 2 0 Date(Date { year: 2022, month: 5, day: 24 }) None s1
 cell 0 2 3 Number(27.8) None s2
-style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00"), indent: None }
+style 4 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00"), indent: None }
 cell 0 2 4 Number(0.23000000000000043) Some("=$D3-$B$2") s4
-style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00%"), indent: None }
+style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.00%"), indent: None }
 cell 0 2 5 Number(0.008342401160681917) Some("=($D3-$B$2)/$B$2") s5
-style 6 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("[$€-413]\\ #,##0.00;[Red][$€-413]\\ \\-#,##0.00"), indent: None }
+style 6 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("[$€-413]\\ #,##0.00;[Red][$€-413]\\ \\-#,##0.00"), indent: None }
 cell 0 2 6 Number(115.00000000000021) Some("=$E3*$C$2") s6
 cell 0 3 0 Date(Date { year: 2022, month: 6, day: 1 }) None s1
 cell 0 3 3 Number(27.34) None s2
@@ -112,7 +112,7 @@ width 1 6 77
 width 1 7 76
 width 1 8 77
 width 1 9 80
-style 7 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 7 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 1 0 0 String("Symbol") None s7
 cell 1 0 1 String("Purchase Date") None s7
 cell 1 0 2 String("Purchase Price") None s7
@@ -123,7 +123,7 @@ cell 1 0 6 String("% Return") None s7
 cell 1 0 7 String("Profit / Loss") None s7
 cell 1 0 8 String("Stdev") None s7
 cell 1 1 0 String("MHP") None s3
-style 8 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("dd\\-mmm\\-yyyy"), indent: None }
+style 8 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("dd\\-mmm\\-yyyy"), indent: None }
 cell 1 1 1 Date(Date { year: 2022, month: 5, day: 21 }) None s8
 cell 1 1 2 Number(27.57) None s2
 cell 1 1 3 Number(500.0) None s3
@@ -131,7 +131,7 @@ cell 1 1 4 Number(27.86) None s2
 cell 1 1 5 Number(0.28999999999999915) Some("=$E2-$C2") s3
 cell 1 1 6 Number(0.010518679724338018) Some("=$F2/$C2") s5
 cell 1 1 7 Number(144.99999999999957) Some("=$F2*$D2") s6
-style 9 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("[$€-2]\\ #,##0.00;[Red]\\-[$€-2]\\ #,##0.00"), indent: None }
+style 9 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("[$€-2]\\ #,##0.00;[Red]\\-[$€-2]\\ #,##0.00"), indent: None }
 cell 1 1 9 Empty None s9
 cell 1 2 0 String("ADCT") None s3
 cell 1 2 1 Date(Date { year: 2022, month: 7, day: 7 }) None s8
@@ -213,9 +213,9 @@ cell 1 11 4 Number(16.78) None s2
 cell 1 11 5 Number(-0.509999999999998) Some("=$E12-$C12") s3
 cell 1 11 6 Number(-0.029496818970503068) Some("=$F12/$C12") s5
 cell 1 11 7 Number(-458.9999999999982) Some("=$F12*$D12") s6
-style 10 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.000"), indent: None }
+style 10 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.000"), indent: None }
 cell 1 11 8 Number(0.1737856686564799) Some("=STDEV(G2:G12)") s10
-style 11 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 11 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 1 12 6 String("Total Profit/Loss") None s11
-style 12 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("[$€-413]\\ #,##0.00;[Red][$€-413]\\ \\-#,##0.00"), indent: None }
+style 12 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("[$€-413]\\ #,##0.00;[Red][$€-413]\\ \\-#,##0.00"), indent: None }
 cell 1 12 7 Number(16069.999999999998) Some("=SUM($H$2:$H$12)") s12

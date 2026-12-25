@@ -3,13 +3,13 @@ source: crates/cellstream/tests/ods_oracle.rs
 expression: "differences(&facts(&ods), &facts(&dir.join(\"written.xlsx\")))"
 ---
 [borders.bottom]
-2!A16 Some(Border { style: Double, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Thin, color: Some(Color { r: 192, g: 0, b: 0 }) })
+2!A18 Some(Border { style: Double, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Thin, color: Some(Color { r: 192, g: 0, b: 0 }) })
 [borders.left]
-2!A16 Some(Border { style: Double, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Thin, color: Some(Color { r: 192, g: 0, b: 0 }) })
+2!A18 Some(Border { style: Double, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Thin, color: Some(Color { r: 192, g: 0, b: 0 }) })
 [borders.right]
-2!A16 Some(Border { style: Double, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Thin, color: Some(Color { r: 192, g: 0, b: 0 }) })
+2!A18 Some(Border { style: Double, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Thin, color: Some(Color { r: 192, g: 0, b: 0 }) })
 [borders.top]
-2!A16 Some(Border { style: Double, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Thin, color: Some(Color { r: 192, g: 0, b: 0 }) })
+2!A18 Some(Border { style: Double, color: Some(Color { r: 192, g: 0, b: 0 }) }) → Some(Border { style: Thin, color: Some(Color { r: 192, g: 0, b: 0 }) })
 [default width]
 0 - → 81
 1 - → 81
@@ -19,6 +19,9 @@ expression: "differences(&facts(&ods), &facts(&dir.join(\"written.xlsx\")))"
 5 - → 81
 [font.name]
 2!A1 Some("Arial") → -
+[font.script]
+2!A10 Some(Superscript) → -
+2!A11 Some(Subscript) → -
 [formula]
 0!A5 - → Some("=#NULL!")
 0!B5 - → Some("=#DIV/0!")
@@ -43,7 +46,7 @@ expression: "differences(&facts(&ods), &facts(&dir.join(\"written.xlsx\")))"
 3!B18 Some("hh:mm AM/PM") → Some("hh:mm\\ AM/PM")
 3!B21 Some("[$€-410] #,##0.00") → Some("[$€-410]\\ #,##0.00")
 [v_align]
-2!A35 Some(Bottom) → -
+2!A37 Some(Bottom) → -
 [value]
 0!D1 Number(1.2345678901234567e300) → Number(1.23456789012346e300)
 0!E1 Number(9007199254740992.0) → Number(9007199254740990.0)

@@ -52,10 +52,20 @@ impl Length {
     }
 }
 
-/// Whether `text`, spaces around ignored, is a `percent` of the schema,
-/// `-?([0-9]+(\.[0-9]*)?|\.[0-9]+)%` (user decision, 8.17i).
+/// The number of `text`, spaces around ignored, if it is a `percent` of the
+/// schema, `-?([0-9]+(\.[0-9]*)?|\.[0-9]+)%` (user decision, 8.17i).
+pub(crate) fn percent(text: &str) -> Option<f64> {
+    let (number, unit) = split_number(text)?;
+    if unit == "%" {
+        number.parse().ok()
+    } else {
+        None
+    }
+}
+
+/// Whether `text` is a [`percent`].
 pub(crate) fn is_percent(text: &str) -> bool {
-    split_number(text).is_some_and(|(_, rest)| rest == "%")
+    percent(text).is_some()
 }
 
 /// `text` without the spaces around split after the number of the schema

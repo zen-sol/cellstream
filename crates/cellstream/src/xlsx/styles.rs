@@ -22,8 +22,8 @@ use crate::style::cell_formats::{self, CellFormat, CellFormatTable, CustomFormat
 use crate::xml::{check_xml_text, push_attribute};
 use crate::zip_archive::ZipArchive;
 use crate::{
-    Border, Borders, Color, Diagonal, Error, ErrorKind, Font, Format, HAlign, Result, Style,
-    StyleId, Underline, VAlign,
+    Border, Borders, Color, Diagonal, Error, ErrorKind, Font, Format, HAlign, Result, Script,
+    Style, StyleId, Underline, VAlign,
 };
 
 /// [MS-OI29500] 2.1.700 (Part 1 §18.8.10): at most 65,430 cell formats,
@@ -52,6 +52,7 @@ struct FontKey {
     underline: Option<Underline>,
     strikethrough: bool,
     color: Option<Color>,
+    script: Option<Script>,
 }
 
 impl FontKey {
@@ -64,6 +65,7 @@ impl FontKey {
             underline: None,
             strikethrough: false,
             color: None,
+            script: None,
         }
     }
 
@@ -84,6 +86,11 @@ impl FontKey {
             Some(Underline::Double) => out.push_str("<u val=\"double\"/>"),
             Some(Underline::SingleAccounting) => out.push_str("<u val=\"singleAccounting\"/>"),
             Some(Underline::DoubleAccounting) => out.push_str("<u val=\"doubleAccounting\"/>"),
+            None => {}
+        }
+        match self.script {
+            Some(Script::Superscript) => out.push_str("<vertAlign val=\"superscript\"/>"),
+            Some(Script::Subscript) => out.push_str("<vertAlign val=\"subscript\"/>"),
             None => {}
         }
         let _ = write!(
@@ -417,6 +424,7 @@ impl Styles {
             underline: font.underline,
             strikethrough: font.strikethrough == Some(true),
             color: font.color,
+            script: font.script,
         })
     }
 
@@ -645,6 +653,7 @@ mod tests {
         style.font.underline = Some(Underline::Double);
         style.font.strikethrough = Some(true);
         style.font.color = Some(Color::rgb(0xC0, 0, 0x0A));
+        style.font.script = Some(Script::Subscript);
         style.fill = Some(Color::rgb(0xFF, 0xC0, 0));
         style.borders.left = Some(Border::new(BorderStyle::Thin, Some(Color::rgb(0, 0, 0xFF))));
         style.borders.bottom = Some(Border::new(BorderStyle::MediumDashDotDot, None));
@@ -663,8 +672,8 @@ mod tests {
         let xml = xml(&styles);
         for part in [
             "<numFmts count=\"1\"><numFmt numFmtId=\"164\" formatCode=\"0.0&quot;€&quot;\"/></numFmts>",
-            "<font><i/><strike/><u val=\"double\"/><sz val=\"10.3\"/><color rgb=\"FFC0000A\"/>\
-             <name val=\"Arial &amp; Co\"/></font>",
+            "<font><i/><strike/><u val=\"double\"/><vertAlign val=\"subscript\"/><sz val=\"10.3\"/>\
+             <color rgb=\"FFC0000A\"/><name val=\"Arial &amp; Co\"/></font>",
             "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFFFC000\"/></patternFill></fill>",
             "<border diagonalUp=\"1\" diagonalDown=\"1\">\
              <left style=\"thin\"><color rgb=\"FF0000FF\"/></left><right/><top/>\

@@ -1,0 +1,38 @@
+﻿{
+    "generatedAt":  "2026-12-25T23:45:15Z",
+    "excelVersion":  "16.0",
+    "excelBuild":  20625,
+    "uiLanguage":  1040,
+    "decimalSep":  ",",
+    "listSep":  ";",
+    "standardFont":  "Aptos Narrow 11",
+    "dpi":  96,
+    "columnWidths":  [
+
+                     ],
+    "notes":  [
+
+              ],
+    "script":  [
+                   "position [super] -\u003e superscript True, subscript False",
+                   "position [sub] -\u003e superscript False, subscript True",
+                   "position [super 58%] -\u003e superscript True, subscript False",
+                   "position [sub 58%] -\u003e superscript False, subscript True",
+                   "position [33%] -\u003e superscript True, subscript False",
+                   "position [-33%] -\u003e superscript False, subscript True",
+                   "position [33% 58%] -\u003e superscript True, subscript False",
+                   "position [-33% 58%] -\u003e superscript False, subscript True",
+                   "position [0.4% 100%] -\u003e superscript True, subscript False",
+                   "position [150%] -\u003e superscript True, subscript False",
+                   "position [ super 58%] -\u003e superscript True, subscript False",
+                   "position [0%] -\u003e superscript False, subscript False",
+                   "position [0% 100%] -\u003e superscript False, subscript False",
+                   "position [-0%] -\u003e superscript False, subscript False",
+                   "position [] -\u003e superscript False, subscript False",
+                   "position [33] -\u003e superscript False, subscript False",
+                   "position [big] -\u003e superscript False, subscript False"
+               ],
+    "failed":  [
+
+               ]
+}

@@ -46,7 +46,7 @@ width 0 31 29
 width 0 32 62
 width 0 33 1
 width 0 34 10
-style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }), script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 Empty None s0
 cell 0 0 1 Empty None s0
 cell 0 0 2 Empty None s0
@@ -187,7 +187,7 @@ cell 0 3 31 Empty None s0
 cell 0 3 32 Empty None s0
 cell 0 3 33 Empty None s0
 cell 0 3 34 Empty None s0
-style 1 Style { font: Font { name: Some("Tahoma"), size: Some(13.95), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 1 Style { font: Font { name: Some("Tahoma"), size: Some(13.95), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }), script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 4 0 String("Auction Summary (Public Issues Only)") None s1
 cell 0 4 1 Empty None s1
 cell 0 4 2 Empty None s1
@@ -248,4 +248,4 @@ cell 0 5 21 Empty None s0
 cell 0 5 22 Empty None s0
 cell 0 5 23 Empty None s0
 cell 0 5 24 Empty None s0
-… 1268 more lines, 990 Cells, sha256 4408616eab32639c36aec5661136d3de2c3957d71b076db611797a642ec9b096
+… 1268 more lines, 990 Cells, sha256 84d988efca662e8048696d6baf94aade73021908fa535ef17f2399462e840afb

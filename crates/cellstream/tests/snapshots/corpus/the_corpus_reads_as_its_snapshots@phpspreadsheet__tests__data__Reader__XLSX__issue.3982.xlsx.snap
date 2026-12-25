@@ -14,7 +14,7 @@ sheet 0 Foglio1 Visible
 default width 0 88
 width 0 13 261
 width 0 18 130
-style 0 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 0 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("Nr fattura") None s0
 cell 0 0 1 String("Identificativo testata") None s0
 cell 0 0 2 String("Azienda") None s0
@@ -39,7 +39,7 @@ cell 0 0 20 String("ID esterno") None s0
 cell 0 0 21 String("EUR Importo") None s0
 cell 0 0 22 String("EUR Importo Ivato") None s0
 cell 0 0 23 String("EUR Prezzo unitario") None s0
-style 1 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 1 Style { font: Font { name: Some("Calibri"), size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 24 Empty None s1
 cell 0 0 25 Empty None s1
 cell 0 0 26 Empty None s1
@@ -216,4 +216,4 @@ cell 0 0 196 Empty None s1
 cell 0 0 197 Empty None s1
 cell 0 0 198 Empty None s1
 cell 0 0 199 Empty None s1
-… 5947 more lines, 5944 Cells, sha256 c5c22b393574b182c8f9fd6b846b8382ee233e2ce83107e66a3d53d23bfd88e3
+… 5947 more lines, 5944 Cells, sha256 c45b43dd2382c98f0364e5a6bf1107e6d03ee573d1f8975927b2a07a19c052f5

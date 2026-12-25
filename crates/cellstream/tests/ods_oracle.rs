@@ -19,7 +19,8 @@ use std::path::Path;
 use cellstream::{
     ArrayKind, BorderStyle, Borders, CellInput, CellRange, Color, ColumnWidths, Date, DateTime,
     Diagonal, DiagonalDirection, DocumentProperties, Duration, ErrorValue, HAlign, ReadOptions,
-    SheetOptions, Style, Timestamp, Underline, VAlign, Value, WriteOptions, create_path, open_path,
+    Script, SheetOptions, Style, Timestamp, Underline, VAlign, Value, WriteOptions, create_path,
+    open_path,
 };
 
 #[path = "common/cells.rs"]
@@ -144,6 +145,7 @@ fn read(path: &Path, facts: &mut BTreeMap<Key, String>) -> cellstream::Result<()
                     ("font.underline", format!("{:?}", f.underline)),
                     ("font.strikethrough", format!("{:?}", f.strikethrough)),
                     ("font.color", format!("{:?}", f.color)),
+                    ("font.script", format!("{:?}", f.script)),
                     ("fill", format!("{:?}", s.fill)),
                     ("borders.top", format!("{:?}", b.top)),
                     ("borders.right", format!("{:?}", b.right)),
@@ -556,6 +558,8 @@ fn write_styles(writer: &mut cellstream::Writer<std::fs::File>) {
     add(&|s| s.font.underline = Some(Underline::Double));
     add(&|s| s.font.strikethrough = Some(true));
     add(&|s| s.font.color = red);
+    add(&|s| s.font.script = Some(Script::Superscript));
+    add(&|s| s.font.script = Some(Script::Subscript));
     add(&|s| s.fill = Some(Color::rgb(0xFF, 0xFF, 0)));
     for border in [
         BorderStyle::Thin,

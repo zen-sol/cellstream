@@ -99,6 +99,7 @@ Ogni cartella di lavoro si costruisce in xlsx e poi si salva negli altri formati
 | `limits/` | xlsx, xls, ods | File scritti dallo script (`concat.xls` e `conditions.xls` salvati da Excel, il secondo coi Number Format cambiati nei byte) ai limiti dei Writer: `<f>` di 8.192 e 8.193 caratteri coi prefissi (`prefixed-`) e prima dell'escape (`escaped-`), ods con la Formula di 8.191–8.193, i numeri di condizione (`condition-`), `<mergeCells>` prima e dopo `<sheetData>` (`merge-`), `CONCAT` con 30 e 31 argomenti; ciò che Excel apre, in `limits` di `generation-log-limits.json` | Il Writer accetta e rifiuta ciò che dice il log ([#792](https://github.com/zen-sol/cellstream/issues/792) 10.9 R16; vedi sotto) |
 | `xf-ext/` | xls, xlsx | Un xls salvato da Excel coi record cambiati da `scripts/xf_ext_probes.py`, e l'xlsx che Excel ne risalva: `XFCRC` col crc (`crc`) o il conteggio (`count`) sbagliato, assente (`no-crc`), dopo l'`XFExt` di B1 (`ext-first`), due (`two-crc-bad-first`, `-last`); `Theme` vuoto con le versioni 124226 e 123820; in `cells` le righe 2–3 con un secondo `XFExt` dello stesso XF, in B2 anche un colore del font per il font di Normal, 4–5 l'automatico, 6 una sfumatura | Gli stessi colori dall'xls e dall'xlsx (§9.2, [#792](https://github.com/zen-sol/cellstream/issues/792) 10.9 R17; vedi sotto) |
 | `underline` | xlsx, ods, xls | Foglio `underline`: in A il nome e in B 12,5, con le quattro sottolineature una per riga (singola, doppia, singola contabile, doppia contabile) | L'xls dà gli stessi Style dell'xlsx; l'ods di Excel, e quello di LibreOffice dall'xlsx, salvano le contabili come `single` e `double` (§5.3, [#792](https://github.com/zen-sol/cellstream/issues/792) 10.9 R18) |
+| `script`, `script-ods` | xlsx, ods, xls; xlsx, ods | Foglio `script`: in A il nome e in B 12,5, in apice, in pedice, in apice sottolineato e barrato, e normale; `script-ods.ods` è scritto a mano da `scripts/indent_probes.py`, una forma di `style:text-position` per riga, il suo xlsx ciò che Excel ne legge | Apice e pedice ([#827](https://github.com/zen-sol/cellstream/issues/827) 11.9a, [#35](https://github.com/zen-sol/cellstream/issues/35)) |
 
 ## Fatti ricavati dalle fixture
 
@@ -575,6 +576,14 @@ Generate il 2026-12-24 con `make-fixtures.ps1 -Only indent` ([#827](https://gith
 - **xls**: `cIndent` arriva a 15; oltre, il valore vero è in `XFExt` (`extType` 0x000F). Con un rientro sopra 250 Excel salva un xls che poi non riapre, quindi `indent-limits` non ha l'xls.
 - **ods**: un livello è 0,353 cm, arrotondato al più vicino (0,17 cm è 0, 0,18 cm è 1, 0,53 cm è 2), al massimo 250. A sinistra e con `General` conta solo `fo:margin-left`, a destra solo `fo:margin-right`; con centro, giustificato e riempi nessuno dei due. Salvando, Excel tiene il rientro solo a sinistra e a destra; `centerContinuous` e `distributed` diventano sinistra. `-0.1cm` è 0, ma `-1cm` è 250 e `5%` è 36.
 - **Diagonali**: un solo bordo per i due versi. Senza verso o senza linea non c'è niente. Due diagonali diverse in ods prendono tutte e due quella di `style:diagonal-tl-br`; `hair` salvato in ods torna sottile.
+
+### Apice e pedice (`script`, Excel 16.0.20625)
+
+Generate il 2026-12-26 con `make-fixtures.ps1 -Only script` ([#827](https://github.com/zen-sol/cellstream/issues/827) 11.9a); log in `script`. I test sono `excel_styles_match_their_xlsx` (`src/xls/reader.rs`) e `ods_read_as_their_xlsx` (`tests/ods_oracle.rs`).
+
+- **xlsx**: `<vertAlign val="superscript"/>` o `subscript`, dopo `<u/>` e prima di `<sz/>`; una Cell normale non ha l'elemento.
+- **ods**: Excel scrive `style:text-position="33%"` e `-33%` nello stile della Cell. In lettura guarda solo il primo valore: `super` e una percentuale positiva (anche `0.4%`) sono l'apice, `sub` e una negativa il pedice, `0%`, `-0%`, vuoto, `33` e `big` nessuno dei due.
+- **LibreOffice** dall'xlsx scrive `super 58%` e `sub 58%` in un `text:span`, non nello stile della Cell, e li perde in una Cell numerica; quelli nello stile di una Cell ods li ignora, anche nel file di Excel.
 
 ### Larghezza di default dello Sheet (`default-width`, Excel 16.0.20625)
 

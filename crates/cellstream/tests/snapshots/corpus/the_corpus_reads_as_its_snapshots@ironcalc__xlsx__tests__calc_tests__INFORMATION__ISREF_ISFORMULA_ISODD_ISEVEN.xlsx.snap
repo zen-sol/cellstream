@@ -13,7 +13,7 @@ property modified Some(Timestamp { seconds: 1679391472 })
 property company Some("")
 sheet 0 ISREF_ISFORMULA Visible
 default width 0 88
-style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("value") Some("=\"value\"") s0
 cell 0 0 1 String("ISREF") None s0
 cell 0 0 2 String("ISFORMULA") None s0
@@ -77,7 +77,7 @@ cell 1 10 2 Bool(true) Some("=ISEVEN(A11)") s0
 cell 1 11 0 String("11") None s0
 cell 1 11 1 Bool(true) Some("=ISODD(A12)") s0
 cell 1 11 2 Bool(false) Some("=ISEVEN(A12)") s0
-style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0%"), indent: None }
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0%"), indent: None }
 cell 1 12 0 Number(1.5) None s1
 cell 1 12 1 Bool(true) Some("=ISODD(A13)") s0
 cell 1 12 2 Bool(false) Some("=ISEVEN(A13)") s0

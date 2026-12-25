@@ -705,8 +705,8 @@ mod tests {
     use crate::xls::records::tests::stream;
     use crate::xls::stylesheet::{ICV_BACKGROUND, ICV_FOREGROUND};
     use crate::{
-        Border, BorderStyle, Borders, Color, Diagonal, DiagonalDirection, HAlign, Underline,
-        VAlign, Value,
+        Border, BorderStyle, Borders, Color, Diagonal, DiagonalDirection, HAlign, Script,
+        Underline, VAlign, Value,
     };
 
     // Spec §9.2, §10.2 (4.26c): the Shared Strings Table loads at the first
@@ -933,6 +933,11 @@ mod tests {
     #[test]
     fn fonts_give_their_attributes() {
         use super::super::stylesheet::{ITALIC, STRIKE_OUT};
+        let script = |sss| {
+            let (kind, mut data) = font("Arial", 10, 400, 0, 0x7FFF, 0);
+            data[8] = sss;
+            (kind, data)
+        };
         let reader = with_fonts(vec![
             font(
                 "Times New Roman",
@@ -953,8 +958,11 @@ mod tests {
             font("Arial", 10, 400, 0, 0x0A, 0),
             font("Arial", 10, 400, 0, 0x3F, 0),
             font("Arial", 10, 400, 0, 0x51, 0),
+            script(1),
+            script(2),
+            script(3),
         ]);
-        let mut expected = vec![Style::default(); 10];
+        let mut expected = vec![Style::default(); 13];
         expected[0].font.name = Some("Times New Roman".into());
         expected[0].font.size = Some(14.0);
         expected[0].font.italic = Some(true);
@@ -967,6 +975,9 @@ mod tests {
         expected[6].font.color = Some(Color::rgb(0xFF, 0, 0));
         expected[7].font.color = Some(Color::rgb(0xFF, 0, 0));
         expected[8].font.color = Some(Color::rgb(0x33, 0x33, 0x33));
+        // Spec §9.2: an unknown `sss` is absent.
+        expected[10].font.script = Some(Script::Superscript);
+        expected[11].font.script = Some(Script::Subscript);
         for (index, style) in expected.iter().enumerate() {
             let index = u32::try_from(index).unwrap() + 16;
             assert_eq!(&style_of(&reader, index), style, "XF {index}");
@@ -2741,14 +2752,21 @@ mod tests {
         );
     }
 
-    // Spec §5.3, §9.2: `styles`, `theme-colors` and `underline` saved by Excel
-    // desktop as xls and as xlsx give the same Style on every Cell, the
-    // colours too: XFExt holds the exact ones, with the theme of the Theme
+    // Spec §5.3, §9.2: `styles`, `theme-colors`, `underline` and `script` saved
+    // by Excel desktop as xls and as xlsx give the same Style on every Cell,
+    // the colours too: XFExt holds the exact ones, with the theme of the Theme
     // record. In `indent` XFExt holds the indents above 15 (#827 11.3b).
     #[test]
     fn excel_styles_match_their_xlsx() {
-        for name in ["styles", "theme-colors", "underline", "indent"] {
+        for name in ["styles", "theme-colors", "underline", "indent", "script"] {
             xls_matches_xlsx(name, None);
+        }
+        let scripts: Vec<_> = fixture_styles("script.xls")
+            .iter()
+            .filter_map(|style| style.font.script)
+            .collect();
+        for script in [Script::Superscript, Script::Subscript] {
+            assert!(scripts.contains(&script), "{script:?}: {scripts:?}");
         }
         let indents: Vec<_> = fixture_styles("indent.xls")
             .iter()

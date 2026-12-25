@@ -18,7 +18,7 @@ width 0 3 102
 width 0 4 177
 width 0 5 65
 width 0 6 177
-style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) }), left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("AssetUnique") None s0
 cell 0 0 1 String("Domain") None s0
 cell 0 0 2 String("OSname") None s0
@@ -26,12 +26,12 @@ cell 0 0 3 String("Description") None s0
 cell 0 0 4 String("Lastchanged") None s0
 cell 0 0 5 String("EventID") None s0
 cell 0 0 6 String("TimeGenerated") None s0
-style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 1 0 String("Dc05") None s1
 cell 0 1 1 String("PRIDEDALLAS") None s1
 cell 0 1 2 String("Win 2003") None s1
 cell 0 1 3 String("") None s1
-style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("yyyy-m-d hh:mm"), indent: None }
+style 2 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("yyyy-m-d hh:mm"), indent: None }
 cell 0 1 4 DateTime(DateTime { date: Date { year: 2013, month: 11, day: 3 }, hour: 22, minute: 0, second: 28, microsecond: 0 }) None s2
 cell 0 1 5 Number(1030.0) None s1
 cell 0 1 6 DateTime(DateTime { date: Date { year: 2013, month: 11, day: 14 }, hour: 6, minute: 34, second: 48, microsecond: 0 }) None s2

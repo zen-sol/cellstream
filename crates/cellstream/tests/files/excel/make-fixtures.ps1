@@ -3297,6 +3297,44 @@ function Build-Indent {
     Remove-Item $temp -Recurse -Force
 }
 
+# --- script (#827 11.9a, #35) ------------------------------------------------
+# Superscripts and subscripts of whole Cells; `script-ods.ods`, written by hand
+# (scripts/indent_probes.py), has one form of style:text-position per row and
+# script-ods.xlsx is what Excel reads in it.
+function Build-Script {
+    $wb = New-Book; $ws = $wb.Worksheets.Item(1); $ws.Name = 'script'
+    $scripts = [ordered]@{ 'superscript' = 'Superscript'; 'subscript' = 'Subscript'; 'superscript, underlined and struck out' = 'Superscript'; 'none' = '' }
+    $r = 0
+    foreach ($k in $scripts.Keys) {
+        $r++
+        Set-Value $ws.Cells.Item($r, 1) ($k)
+        Set-Value $ws.Cells.Item($r, 2) (12.5)
+        foreach ($column in 1, 2) {
+            $font = $ws.Cells.Item($r, $column).Font
+            if ($scripts[$k]) { $font.($scripts[$k]) = $true }
+            if ($r -eq 3) { $font.Underline = 2; $font.Strikethrough = $true }
+        }
+    }
+    Save-All $wb 'script' @('xlsx', 'ods', 'xls')
+    $wb.Close($false)
+    $temp = Join-Path $env:TEMP 'cellstream-script'
+    if (Test-Path $temp) { Remove-Item $temp -Recurse -Force }
+    [void](New-Item -ItemType Directory -Path $temp)
+    & python -I (Join-Path $PSScriptRoot '..\..\..\..\..\scripts\indent_probes.py') $temp
+    if ($LASTEXITCODE -ne 0) { throw "scripts/indent_probes.py failed ($LASTEXITCODE)" }
+    $wb = $xl.Workbooks.Open((Join-Path $temp 'script-ods.ods'))
+    $wb.RemovePersonalInformation = $true
+    $ws = $wb.Worksheets.Item(1)
+    $log['script'] = @(for ($r = 1; $ws.Cells.Item($r, 1).Text -ne ''; $r++) {
+        $c = $ws.Cells.Item($r, 1)
+        "$($c.Text) -> superscript $($c.Font.Superscript), subscript $($c.Font.Subscript)"
+    })
+    Save-All $wb 'script-ods' @('xlsx')
+    $wb.Close($false)
+    Copy-Item (Join-Path $temp 'script-ods.ods') (Join-Path $Out 'script-ods.ods') -Force
+    Remove-Item $temp -Recurse -Force
+}
+
 # --- default-width (#827 11.3d, #175) ---------------------------------------
 # The default column width, one form per Sheet, in files that Excel did not
 # write (scripts/default_width_probes.py), opened and saved by Excel:
@@ -3745,6 +3783,7 @@ $builders = [ordered]@{
     'strict' = ${function:Build-Strict}
     'strict-dates' = ${function:Build-StrictDates}
     'unread-contents' = ${function:Build-UnreadContents}
+    'script' = ${function:Build-Script}
 }
 # Not part of a full run: it needs the corpus (`cargo xtask corpus fetch`).
 if ($Only -contains 'corpus-probes') { $builders['corpus-probes'] = ${function:Build-CorpusProbes} }

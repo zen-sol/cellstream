@@ -13,7 +13,7 @@ property modified Some(Timestamp { seconds: 1478657643 })
 property company Some("Oracle USA")
 property custom "SV_QUERY_LIST_4F35BF76-6C0D-4D9B-82B2-816C12CF3733" String("empty_477D106A-C0D6-4607-AEBD-E2C9D60EA279")
 sheet 0 Sheet1 Visible
-style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 192, g: 192, b: 192 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 192, g: 192, b: 192 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 192, g: 192, b: 192 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 192, g: 192, b: 192 }) }), diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None, indent: None }
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 192, g: 192, b: 192 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 192, g: 192, b: 192 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 192, g: 192, b: 192 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 192, g: 192, b: 192 }) }), diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None, indent: None }
 cell 0 0 0 Empty None s0
 cell 0 0 1 String("Product") None s0
 cell 0 0 2 String("Market") None s0
@@ -23,7 +23,7 @@ cell 0 1 1 String("Measures") None s0
 cell 0 1 2 Empty None s0
 cell 0 1 3 Empty None s0
 cell 0 2 0 String("Year") None s0
-style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 128, g: 255, b: 128 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 192, g: 192, b: 192 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 192, g: 192, b: 192 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 192, g: 192, b: 192 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 192, g: 192, b: 192 }) }), diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None, indent: None }
+style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: Some(Color { r: 128, g: 255, b: 128 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 192, g: 192, b: 192 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 192, g: 192, b: 192 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 192, g: 192, b: 192 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 192, g: 192, b: 192 }) }), diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None, indent: None }
 cell 0 2 1 String("#Missing") None s1
 cell 0 2 2 Empty None s0
 cell 0 2 3 Empty None s0

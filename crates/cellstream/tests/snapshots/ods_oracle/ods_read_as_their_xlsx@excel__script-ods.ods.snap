@@ -1,0 +1,9 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/excel/script-ods.ods
+---
+[property]
+created Some(Timestamp { seconds: 1798242316 }) → None
+modified Some(Timestamp { seconds: 1798242317 }) → None
+[width]
+0!A:IV 64 → -

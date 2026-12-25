@@ -12,6 +12,7 @@ use CellStream\Format;
 use CellStream\FormulaErrorReason;
 use CellStream\HAlign;
 use CellStream\LossReason;
+use CellStream\Script;
 use CellStream\SheetKind;
 use CellStream\SheetVisibility;
 use CellStream\StyleFidelity;
@@ -49,6 +50,7 @@ final class EnumTest extends TestCase
         ]];
         yield 'StyleFidelity' => [StyleFidelity::class, ['Approximate', 'Strict']];
         yield 'Underline' => [Underline::class, ['Single', 'Double', 'SingleAccounting', 'DoubleAccounting']];
+        yield 'Script' => [Script::class, ['Superscript', 'Subscript']];
         yield 'BorderStyle' => [BorderStyle::class, [
             'Thin', 'Medium', 'Dashed', 'Dotted', 'Thick', 'Double', 'Hair', 'MediumDashed',
             'DashDot', 'MediumDashDot', 'DashDotDot', 'MediumDashDotDot', 'SlantDashDot',

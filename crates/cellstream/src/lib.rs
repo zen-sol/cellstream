@@ -66,8 +66,8 @@ pub use reader::{
 pub use rich_text::{RichText, TextRun};
 pub use row::{Cell, CellRef, Row, RowRef};
 pub use style::{
-    Border, BorderStyle, Borders, Color, Diagonal, DiagonalDirection, Font, HAlign, Style, StyleId,
-    Underline, VAlign,
+    Border, BorderStyle, Borders, Color, Diagonal, DiagonalDirection, Font, HAlign, Script, Style,
+    StyleId, Underline, VAlign,
 };
 pub use temp::spool;
 pub use unread::UnreadContent;

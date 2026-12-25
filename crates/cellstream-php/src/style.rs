@@ -14,7 +14,7 @@
 )]
 
 use crate::coerce::{Coerced, refuse_named_arguments};
-use crate::enums::{BorderStyle, DiagonalDirection, HAlign, Underline, VAlign};
+use crate::enums::{BorderStyle, DiagonalDirection, HAlign, Script, Underline, VAlign};
 use crate::exception;
 use crate::values::{Bytes, Object, Readonly, utf8};
 use ext_php_rs::class::RegisteredClass;
@@ -208,6 +208,7 @@ impl Font {
             underline: font.underline.map(Into::into),
             strikethrough: font.strikethrough,
             color: font.color.map(|color| color.to_string().as_str().into()),
+            script: font.script.map(Into::into),
         })?)
     }
 
@@ -226,6 +227,7 @@ impl Font {
         font.underline = self.underline.map(Into::into);
         font.strikethrough = self.strikethrough;
         font.color = color(self.color.as_ref(), "Font::$color")?;
+        font.script = self.script.map(Into::into);
         Ok(font)
     }
 }
@@ -513,10 +515,12 @@ pub struct Font {
     underline: Option<Underline>,
     strikethrough: Option<bool>,
     color: Option<Bytes>,
+    script: Option<Script>,
 }
 
 #[php_impl]
 impl Font {
+    #[expect(clippy::too_many_arguments, reason = "the constructor of §7")]
     fn __construct(
         name: Coerced<Option<Bytes>>,
         size: Coerced<Option<f64>>,
@@ -525,6 +529,7 @@ impl Font {
         underline: Option<Underline>,
         strikethrough: Coerced<Option<bool>>,
         color: Coerced<Option<Bytes>>,
+        script: Option<Script>,
     ) -> Self {
         Self {
             name: name.0,
@@ -534,6 +539,7 @@ impl Font {
             underline,
             strikethrough: strikethrough.0,
             color: color.0,
+            script,
         }
     }
 
@@ -548,6 +554,7 @@ impl Font {
         underline: Option<Underline>,
         strikethrough: Coerced<Option<bool>>,
         color: Coerced<Option<Bytes>>,
+        script: Option<Script>,
     ) -> Self {
         Self {
             name: name.0.or_else(|| self.name.clone()),
@@ -557,6 +564,7 @@ impl Font {
             underline: underline.or(self.underline),
             strikethrough: strikethrough.0.or(self.strikethrough),
             color: color.0.or_else(|| self.color.clone()),
+            script: script.or(self.script),
         }
     }
 
@@ -578,6 +586,7 @@ impl Font {
                 b"underline" => copy.underline = None,
                 b"strikethrough" => copy.strikethrough = None,
                 b"color" => copy.color = None,
+                b"script" => copy.script = None,
                 _ => return Err(unknown_property::<Self>(&property.0)),
             }
         }
@@ -654,6 +663,16 @@ impl Font {
     #[php(setter)]
     fn set_color(&mut self, _: Readonly<Option<Bytes>>) {
         exception::readonly::<Self>("color");
+    }
+
+    #[php(getter)]
+    fn get_script(&self) -> Readonly<Option<Script>> {
+        self.script.into()
+    }
+
+    #[php(setter)]
+    fn set_script(&mut self, _: Readonly<Option<Script>>) {
+        exception::readonly::<Self>("script");
     }
 }
 

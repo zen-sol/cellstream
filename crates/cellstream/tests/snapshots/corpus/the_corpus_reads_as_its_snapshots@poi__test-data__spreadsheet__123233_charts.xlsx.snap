@@ -13,11 +13,11 @@ property modified None
 property company Some("IBM Incorporated")
 sheet 0 Page1_1 Visible
 width 0 0..=15 64
-style 0 Style { font: Font { name: Some("Andale WT"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mmm\\ d\\,\\ yyyy"), indent: None }
+style 0 Style { font: Font { name: Some("Andale WT"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("mmm\\ d\\,\\ yyyy"), indent: None }
 cell 0 44 0 Date(Date { year: 2013, month: 8, day: 20 }) None s0
-style 1 Style { font: Font { name: Some("Andale WT"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0"), indent: None }
+style 1 Style { font: Font { name: Some("Andale WT"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("#,##0"), indent: None }
 cell 0 44 6 Number(1.0) None s1
-style 2 Style { font: Font { name: Some("Andale WT"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Right), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("h:mm:ss\\ AM/PM"), indent: None }
+style 2 Style { font: Font { name: Some("Andale WT"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Right), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("h:mm:ss\\ AM/PM"), indent: None }
 cell 0 44 11 Duration(Duration { micros: 55817999424 }) None s2
 merge 0 CellRange { first_row: 1, last_row: 21, first_column: 0, last_column: 7 }
 merge 0 CellRange { first_row: 1, last_row: 21, first_column: 8, last_column: 15 }
@@ -27,7 +27,7 @@ merge 0 CellRange { first_row: 44, last_row: 44, first_column: 0, last_column: 5
 merge 0 CellRange { first_row: 44, last_row: 44, first_column: 6, last_column: 10 }
 merge 0 CellRange { first_row: 44, last_row: 44, first_column: 11, last_column: 15 }
 sheet 1 data_Page1_1_1 Hidden
-style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+style 3 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 1 0 1 String("Camping Equipment") None s3
 cell 1 0 2 String("Golf Equipment") None s3
 cell 1 0 3 String("Mountaineering Equipment") None s3

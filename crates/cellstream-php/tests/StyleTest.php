@@ -11,6 +11,7 @@ use CellStream\Diagonal;
 use CellStream\DiagonalDirection;
 use CellStream\Font;
 use CellStream\HAlign;
+use CellStream\Script;
 use CellStream\Style;
 use CellStream\Underline;
 use CellStream\VAlign;
@@ -66,7 +67,8 @@ final class StyleTest extends TestCase
     public function testWithoutSetsThePropertiesOfANewFontBackToNull(): void
     {
         $values = ['name' => 'Arial', 'size' => 10.0, 'bold' => true, 'italic' => false,
-            'underline' => Underline::Single, 'strikethrough' => false, 'color' => '#00FF00'];
+            'underline' => Underline::Single, 'strikethrough' => false, 'color' => '#00FF00',
+            'script' => Script::Superscript];
         $font = new Font(...$values);
 
         foreach (array_keys($values) as $name) {
@@ -167,7 +169,7 @@ final class StyleTest extends TestCase
     {
         self::assertSame(
             ['name' => null, 'size' => null, 'bold' => null, 'italic' => null,
-                'underline' => null, 'strikethrough' => null, 'color' => null],
+                'underline' => null, 'strikethrough' => null, 'color' => null, 'script' => null],
             self::font(new Font()),
         );
     }
@@ -182,11 +184,13 @@ final class StyleTest extends TestCase
             underline: Underline::Double,
             strikethrough: true,
             color: 'red',
+            script: Script::Subscript,
         );
 
         self::assertSame(
             ['name' => '', 'size' => -1.5, 'bold' => false, 'italic' => true,
-                'underline' => Underline::Double, 'strikethrough' => true, 'color' => 'red'],
+                'underline' => Underline::Double, 'strikethrough' => true, 'color' => 'red',
+                'script' => Script::Subscript],
             self::font($font),
         );
     }
@@ -205,23 +209,25 @@ final class StyleTest extends TestCase
 
         self::assertSame(
             ['name' => 'Arial', 'size' => 12.0, 'bold' => true, 'italic' => null,
-                'underline' => Underline::Single, 'strikethrough' => null, 'color' => null],
+                'underline' => Underline::Single, 'strikethrough' => null, 'color' => null, 'script' => null],
             self::font($bold),
         );
         self::assertSame(
             ['name' => 'Arial', 'size' => 10.0, 'bold' => null, 'italic' => null,
-                'underline' => Underline::Single, 'strikethrough' => null, 'color' => null],
+                'underline' => Underline::Single, 'strikethrough' => null, 'color' => null, 'script' => null],
             self::font($font),
         );
         self::assertSame(
             ['name' => 'Calibri', 'size' => 10.0, 'bold' => null, 'italic' => false,
-                'underline' => Underline::Double, 'strikethrough' => false, 'color' => '#00FF00'],
+                'underline' => Underline::Double, 'strikethrough' => false, 'color' => '#00FF00',
+                'script' => Script::Subscript],
             self::font($font->with(
                 name: 'Calibri',
                 italic: false,
                 underline: Underline::Double,
                 strikethrough: false,
                 color: '#00FF00',
+                script: Script::Subscript,
             )),
         );
     }
@@ -357,6 +363,7 @@ final class StyleTest extends TestCase
         return [
             'name' => $f->name, 'size' => $f->size, 'bold' => $f->bold, 'italic' => $f->italic,
             'underline' => $f->underline, 'strikethrough' => $f->strikethrough, 'color' => $f->color,
+            'script' => $f->script,
         ];
     }
 }

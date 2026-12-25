@@ -14,9 +14,9 @@ property company Some("COV")
 sheet 0 Data Visible
 width 0 0..=1 43
 width 0 2..=255 64
-style 0 Style { font: Font { name: None, size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: Some(Border { style: Medium, color: None }), diagonal: None }, h_align: Some(Center), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: Some("#,##0"), indent: None }
+style 0 Style { font: Font { name: None, size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }), script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: Some(Border { style: Medium, color: None }), diagonal: None }, h_align: Some(Center), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: Some("#,##0"), indent: None }
 cell 0 0 0 Number(1.0) None s0
-style 1 Style { font: Font { name: None, size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: Some("0.0"), indent: None }
+style 1 Style { font: Font { name: None, size: Some(9.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }), script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: Some(Top), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: Some("0.0"), indent: None }
 cell 0 0 1 Number(44.5) None s1
 cell 0 1 0 Number(2.0) None s0
 cell 0 1 1 Number(45.5) None s1
@@ -216,4 +216,4 @@ cell 0 98 0 Number(99.0) None s0
 cell 0 98 1 Number(61.3) None s1
 cell 0 99 0 Number(100.0) None s0
 cell 0 99 1 Number(60.0) None s1
-… 7007 more lines, 6998 Cells, sha256 3b866c3f0a7d26922602163f0e02e33814d4e37726d5a90ee1c1eedc07b45c40
+… 7007 more lines, 6998 Cells, sha256 b6829a13563afff971f6c8cd3cdb1ee38bd944efb73127f000bdda791261e55c
