@@ -33,6 +33,7 @@ mod process;
 mod properties;
 mod range;
 mod reader;
+mod rich_text;
 mod row;
 mod serial;
 mod sheet_name;
@@ -62,6 +63,7 @@ pub use range::CellRange;
 pub use reader::{
     ColumnWidths, Reader, Rows, SheetInfo, SheetKind, SheetSelector, SheetVisibility, open_path,
 };
+pub use rich_text::{RichText, TextRun};
 pub use row::{Cell, CellRef, Row, RowRef};
 pub use style::{
     Border, BorderStyle, Borders, Color, Diagonal, DiagonalDirection, Font, HAlign, Style, StyleId,

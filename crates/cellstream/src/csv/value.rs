@@ -23,6 +23,7 @@ pub(super) fn value_text(
     match value {
         Value::Empty => {}
         Value::String(text) => out.push_str(text),
+        Value::RichText(rich) => out.push_str(rich.text()),
         Value::Number(number) => {
             check_finite(*number)?;
             number_into(*number, decimal_separator, out);

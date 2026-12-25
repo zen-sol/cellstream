@@ -31,6 +31,7 @@ mod ods_oracle;
 mod ods_reader;
 mod ods_writer;
 mod reader;
+mod rich_text;
 #[path = "round_trip.rs"]
 mod round_trips;
 mod sheet_visibility;

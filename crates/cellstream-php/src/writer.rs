@@ -21,6 +21,7 @@ use crate::coerce::Coerced;
 use crate::dates;
 use crate::enums::{Format, SheetVisibility, StyleFidelity};
 use crate::exception::{OrThrow, Poison, type_error, value_error};
+use crate::rich_text::RichText;
 use crate::stream::{self, Stream, Target};
 use crate::style::Style;
 use crate::values::{self, Bytes, Cell, CsvOptions, DocumentProperties, ErrorValue, Object, utf8};
@@ -454,6 +455,8 @@ pub(crate) fn value_of(value: &Zval) -> PhpResult<Value<'_>> {
         Ok(Value::Bool(flag))
     } else if let Some(error) = <&ErrorValue>::from_zval(value) {
         error.write().map(Value::Error)
+    } else if let Some(rich_text) = <&RichText>::from_zval(value) {
+        rich_text.write().map(Value::RichText)
     } else if let Some(date) = values::instance_of(value, "DateTimeInterface") {
         dates::date_time_of(date).map(Value::DateTime)
     } else if let Some(interval) = values::instance_of(value, "DateInterval") {

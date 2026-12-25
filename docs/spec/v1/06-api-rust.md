@@ -51,6 +51,7 @@ impl<'a> RowRef<'a> {
 }
 impl CellRef<'_> {
     pub fn value(&self) -> Value<'_>;
+    pub fn rich_text(&self) -> Option<RichText>;    // i tratti di una String, se ha un Font suo in qualche tratto (§5.1)
     pub fn style(&self) -> StyleId;
     pub fn has_formula(&self) -> bool;
     pub fn formula(&self) -> Option<Cow<'_, str>>;  // tradotta solo qui
@@ -100,6 +101,16 @@ impl Losses {  // una per motivo
 #[non_exhaustive]
 pub struct CellInput<'a> { pub value: Value<'a>, pub formula: Option<&'a str>, pub style: Option<StyleId>,
                            pub array_kind: Option<ArrayKind>, pub array_range: Option<CellRange> }  // e i builder with_*
+
+// Rich Text (§5.1)
+pub struct RichText { /* il testo e i tratti */ }
+impl RichText {
+    pub fn new(runs: impl IntoIterator<Item = TextRun>) -> Self;
+    pub fn text(&self) -> &str;
+    pub fn runs(&self) -> &[TextRun];
+}
+#[non_exhaustive] pub struct TextRun { pub text: String, pub font: Option<Font> }  // new(text), with_font(font)
+writer.add_row(0, [(0, CellInput::new(&RichText::new([TextRun::new("Totale "), TextRun::new("importante").with_font(bold)])))], None)?;
 
 // =SORT(A1:A3) in E1, che Excel espande su E1:E3; senza il tipo mostrerebbe =@SORT(A1:A3), con un solo valore
 writer.add_row(0, [(4, CellInput::new(1.0).with_formula("=SORT(A1:A3)").with_array_kind(ArrayKind::Dynamic))], None)?;

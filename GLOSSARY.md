@@ -65,8 +65,12 @@ L'epoca da cui un Workbook conta i giorni delle date seriali: 1900 oppure 1904.
 _Avoid_: epoca, base date
 
 **Rich Text**:
-Una stringa composta da più tratti con aspetto diverso all'interno della stessa Cell.
+Una stringa composta da più tratti con aspetto diverso all'interno della stessa Cell. In lettura il Value della Cell è la stringa intera, e i tratti si chiedono a parte.
 _Avoid_: testo formattato
+
+**Text Run**:
+Un tratto di un Rich Text: un pezzo della stringa e il suo font. Ciò che il font non dice è del font della Cell.
+_Avoid_: span, segmento, run (da solo)
 
 **Style**:
 L'aspetto di una Cell (font, colori, bordi, allineamento, Number Format). Si distingue dal valore della Cell.

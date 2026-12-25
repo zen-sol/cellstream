@@ -15,6 +15,7 @@ mod ini;
 mod internal;
 mod memory;
 mod reader;
+mod rich_text;
 mod sheet;
 mod stream;
 mod style;
@@ -44,7 +45,7 @@ pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
             memory::register(module.name("cellstream")),
         )))),
     ))));
-    let module = convert::register(module);
+    let module = rich_text::register(convert::register(module));
     #[cfg(feature = "test-hooks")]
     let module = internal::register(module);
     module

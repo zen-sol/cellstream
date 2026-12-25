@@ -27,6 +27,7 @@ use crate::coerce::Coerced;
 use crate::dates::Date;
 use crate::enums::{ArrayKind, DateOrder};
 use crate::exception::{self, type_error, value_error};
+use crate::rich_text::RichText;
 use crate::style::Style;
 use crate::{sheet, writer};
 
@@ -45,6 +46,9 @@ pub fn register(module: ModuleBuilder) -> ModuleBuilder {
 #[php(flags = ClassFlags::Final)]
 pub struct Cell {
     value: Zval,
+    /// The runs of the value: read, it is their text; given to the
+    /// constructor, it is this object.
+    rich_text: Option<Object<RichText>>,
     formula: Option<Bytes>,
     /// `true` with `formula` `None` for a Formula that cannot be translated.
     has_formula: bool,
@@ -57,9 +61,14 @@ pub struct Cell {
 impl Cell {
     /// The Cell `cell` read from a Workbook, whose Formula may have no text,
     /// with its Value as the PHP `value`.
-    pub fn read(value: Zval, cell: &CellRef<'_>) -> Self {
-        Self {
+    ///
+    /// # Errors
+    ///
+    /// When PHP cannot create an object.
+    pub fn read(value: Zval, cell: &CellRef<'_>) -> PhpResult<Self> {
+        Ok(Self {
             value,
+            rich_text: cell.rich_text().map(RichText::read).transpose()?,
             formula: cell.formula().map(|formula| (*formula).into()),
             has_formula: cell.has_formula(),
             style: None,
@@ -67,13 +76,15 @@ impl Cell {
             array_range: cell
                 .array_range()
                 .map(|range| range.to_string().as_str().into()),
-        }
+        })
     }
 
-    /// The value, the Formula and the Style to write; a Formula without
-    /// text, read and written back, leaves only the value.
+    /// The value, with its runs if it has them, the Formula and the Style to
+    /// write; a Formula without text, read and written back, leaves only the
+    /// value.
     pub fn written(&self) -> (&Zval, Option<&Bytes>, Option<&Object<Style>>) {
-        (&self.value, self.formula.as_ref(), self.style.as_ref())
+        let value = self.rich_text.as_ref().map_or(&self.value, Object::zval);
+        (value, self.formula.as_ref(), self.style.as_ref())
     }
 
     /// The kind and the range of the array Formula to write: none for a
@@ -104,6 +115,7 @@ impl Cell {
         let Coerced(formula) = formula;
         Self {
             value: value.map_or_else(Zval::null, Zval::shallow_clone),
+            rich_text: value.and_then(|value| Object::from_zval(value.dereference())),
             has_formula: formula.is_some(),
             formula,
             style,
@@ -120,6 +132,17 @@ impl Cell {
     #[php(setter)]
     fn set_value(&mut self, _: Readonly<Zval>) {
         exception::readonly::<Self>("value");
+    }
+
+    /// The runs of a string with Fonts of its own.
+    #[php(getter)]
+    fn get_rich_text(&self) -> Readonly<Option<Object<RichText>>> {
+        self.rich_text.clone().into()
+    }
+
+    #[php(setter)]
+    fn set_rich_text(&mut self, _: Readonly<Option<Object<RichText>>>) {
+        exception::readonly::<Self>("richText");
     }
 
     /// In Canonical Formula Syntax, with its `=`.
@@ -646,6 +669,11 @@ impl Array {
     /// When PHP cannot create an item.
     pub fn list<T: IntoZval>(items: Vec<T>) -> PhpResult<Self> {
         Ok(Self(items.into_zval(false)?))
+    }
+
+    /// The values, in order.
+    pub fn values(&self) -> impl Iterator<Item = &Zval> {
+        self.0.array().into_iter().flat_map(ZendHashTable::values)
     }
 }
 

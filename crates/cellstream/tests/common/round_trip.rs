@@ -24,8 +24,8 @@ use std::io::Cursor;
 
 use cellstream::{
     ArrayKind, CellInput, CellRange, CsvOptions, Date, DateTime, DocumentProperties, Duration,
-    ErrorValue, Format, HAlign, ReadOptions, Reader, SheetOptions, SheetVisibility, Style, VAlign,
-    Value, WriteOptions, Writer,
+    ErrorValue, Format, HAlign, ReadOptions, Reader, RichText, SheetOptions, SheetVisibility,
+    Style, VAlign, Value, WriteOptions, Writer,
 };
 use proptest::prelude::*;
 use proptest::test_runner::TestCaseError;
@@ -82,6 +82,8 @@ impl Owned {
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Cell {
     pub(crate) value: Owned,
+    /// The runs of a String (§5.1), whose text is `value`.
+    pub(crate) rich_text: Option<RichText>,
     pub(crate) style: Option<Style>,
     pub(crate) formula: Option<Formula>,
 }
@@ -200,7 +202,10 @@ fn write(format: Format, workbook: &Workbook) -> cellstream::Result<Vec<u8>> {
         }
         let mut rows: BTreeMap<u32, Vec<(u16, CellInput<'_>)>> = BTreeMap::new();
         for (&(row, column), cell) in &sheet.cells {
-            let mut input = CellInput::new(cell.value.as_value());
+            let mut input = match &cell.rich_text {
+                Some(rich_text) => CellInput::new(rich_text),
+                None => CellInput::new(cell.value.as_value()),
+            };
             if let Some(formula) = &cell.formula {
                 input = input.with_formula(&formula.text);
                 if let Some((kind, range)) = formula.array {
@@ -265,14 +270,16 @@ fn read(format: Format, bytes: Vec<u8>) -> Result<Workbook, String> {
                 } else {
                     None
                 };
-                cells.push(((row.index(), column), value, cell.style(), formula));
+                let content = (value, cell.rich_text());
+                cells.push(((row.index(), column), content, cell.style(), formula));
             }
         }
         let cells = cells
             .into_iter()
-            .map(|(at, value, style, formula)| {
+            .map(|(at, (value, rich_text), style, formula)| {
                 let cell = Cell {
                     value,
+                    rich_text,
                     style: Some(reader.style(style).map_err(text)?.clone()),
                     formula,
                 };
@@ -331,6 +338,7 @@ pub(crate) fn normalize_for(format: Format, workbook: &Workbook) -> Workbook {
             for &at in &in_arrays {
                 written.entry(at).or_insert_with(|| Cell {
                     value: Owned::Empty,
+                    rich_text: None,
                     style: Some(Style::default()),
                     formula: None,
                 });
@@ -536,6 +544,8 @@ fn normalized(
     });
     Cell {
         value,
+        // The Writers write the plain text until 11.9c and 11.9d (#827).
+        rich_text: None,
         style: Some(without_defaults(format, normal, style)),
         formula,
     }
@@ -616,6 +626,7 @@ fn same(expected: &Workbook, read: &Workbook, formats: &[Format]) -> Result<(), 
         for ((at, expected), read) in expected.cells.iter().zip(read.cells.values()) {
             prop_assert_eq!(&expected.style, &read.style, "Cell {:?}", at);
             prop_assert_eq!(&expected.formula, &read.formula, "Cell {:?}", at);
+            prop_assert_eq!(&expected.rich_text, &read.rich_text, "Cell {:?}", at);
             let serial = formats.iter().any(|&f| is_serial(f, &expected.value));
             let same = if serial {
                 same_value(&expected.value, &read.value)
@@ -687,6 +698,7 @@ pub(crate) fn last_date_time() -> Owned {
 pub(crate) fn one_cell(value: Owned) -> Workbook {
     let cell = Cell {
         value,
+        rich_text: None,
         style: None,
         formula: None,
     };

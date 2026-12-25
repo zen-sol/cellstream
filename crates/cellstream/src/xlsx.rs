@@ -862,9 +862,9 @@ fn prepare<'a>(
     let formula = crate::formula::xlsx_text(text)?;
     // Spec §5.2: the Cached Result follows the rules of a Value, but an empty
     // String stays a String.
-    let (result, format) = match input.value {
-        Value::String("") => (Prepared::String(""), None),
-        ref value => prepare_value(value)?,
+    let (result, format) = match input.value.text() {
+        Some("") => (Prepared::String(""), None),
+        _ => prepare_value(&input.value)?,
     };
     Ok((
         Prepared::Formula(PreparedFormula {
@@ -890,6 +890,7 @@ fn prepare_value<'a>(value: &Value<'a>) -> Result<(Prepared<'a>, Option<u16>)> {
             check_string_units(text, "xlsx")?;
             (Prepared::String(text), None)
         }
+        Value::RichText(rich) => prepare_value(&Value::String(rich.text()))?,
         Value::Number(n) => {
             check_finite(*n)?;
             // Spec §9.1: Excel reads a subnormal as 0, which would invent a value.

@@ -11,7 +11,9 @@ use CellStream\Cell;
 use CellStream\DocumentProperties;
 use CellStream\ErrorValue;
 use CellStream\Font;
+use CellStream\RichText;
 use CellStream\Style;
+use CellStream\TextRun;
 use PHPUnit\Framework\TestCase;
 
 final class ValueObjectTest extends TestCase
@@ -37,6 +39,31 @@ final class ValueObjectTest extends TestCase
 
         self::assertSame([null, null], [$formula->arrayKind, $formula->arrayRange]);
         self::assertSame([ArrayKind::Dynamic, "\xe9"], [$array->arrayKind, $array->arrayRange]);
+    }
+
+    public function testARichTextKeepsItsRunsWithoutValidatingThem(): void
+    {
+        // Spec §5.1, §7.2 (#827 11.9b): the Writer checks them when it writes them.
+        $font = new Font(bold: true);
+        $run = new TextRun("\xe9", $font);
+        $plain = new TextRun(text: 'plain');
+        $text = 'Total ';
+        // @phpstan-ignore argument.type
+        $rich = new RichText([3 => &$text, 'a' => $run, 5 => 1]);
+        $text = 'changed';
+
+        self::assertSame(['Total ', $run, 1], $rich->runs);
+        self::assertSame(["\xe9", $font, 'plain', null], [$run->text, $run->font, $plain->text, $plain->font]);
+        self::assertSame([], (new RichText([]))->runs);
+    }
+
+    public function testACellHasTheRichTextItIsGiven(): void
+    {
+        $rich = new RichText(['a']);
+        $cell = new Cell($rich);
+
+        self::assertSame([$rich, $rich], [$cell->value, $cell->richText]);
+        self::assertNull((new Cell('a'))->richText);
     }
 
     public function testAnErrorValueKeepsAnyCodeWithoutValidatingIt(): void
