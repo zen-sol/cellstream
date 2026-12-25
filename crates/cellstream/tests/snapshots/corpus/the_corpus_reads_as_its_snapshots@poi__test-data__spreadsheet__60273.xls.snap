@@ -10,6 +10,9 @@ property description Some("")
 property last_modified_by Some("Allison, Timothy B.")
 property created Some(Timestamp { seconds: 1071773320 })
 property modified Some(Timestamp { seconds: 1476813891 })
+property category Some("")
+property manager Some("")
+property company Some("U.S. Department of Education")
 sheet 0 1.3_General_Combined Visible
 default width 0 62
 width 0 0 307

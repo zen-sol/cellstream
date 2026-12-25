@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("Yegor Kozlov")
 property created Some(Timestamp { seconds: 1108946406 })
 property modified Some(Timestamp { seconds: 1233999904 })
+property company Some("DTTN Limited")
 sheet 0 Test Visible
 width 0 0 99
 width 0 1 146

@@ -10,5 +10,6 @@ property description None
 property last_modified_by Some("Laird A. Trimble")
 property created Some(Timestamp { seconds: 1231792133 })
 property modified Some(Timestamp { seconds: 1231792525 })
+property company Some("Merck & Co., Inc.")
 sheet 0 PK Parameters Visible
 sheet 1 Structure Visible

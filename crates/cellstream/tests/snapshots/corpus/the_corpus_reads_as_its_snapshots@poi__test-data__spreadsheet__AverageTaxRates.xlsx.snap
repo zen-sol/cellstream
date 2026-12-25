@@ -10,6 +10,9 @@ property description Some(" ")
 property last_modified_by Some("slevinv")
 property created Some(Timestamp { seconds: 1165362836 })
 property modified Some(Timestamp { seconds: 1165391123 })
+property category Some(" ")
+property manager Some(" ")
+property company Some(" ")
 sheet 0 Avgtxfull Visible
 width 0 0 103
 width 0 1 0

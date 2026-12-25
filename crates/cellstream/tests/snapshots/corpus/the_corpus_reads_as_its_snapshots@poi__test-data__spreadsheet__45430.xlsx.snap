@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("Thinstall Portable")
 property created Some(Timestamp { seconds: 1216371522 })
 property modified Some(Timestamp { seconds: 1216372103 })
+property company Some("N/A")
 sheet 0 SheetA Visible
 sheet 1 SheetB Visible
 sheet 2 SheetC Visible

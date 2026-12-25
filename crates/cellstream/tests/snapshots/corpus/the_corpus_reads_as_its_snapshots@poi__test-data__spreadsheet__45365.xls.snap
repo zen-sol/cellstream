@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some(" ")
 property created Some(Timestamp { seconds: 1048621695 })
 property modified Some(Timestamp { seconds: 1214931632 })
+property company Some("Sprint")
 property custom "_AdHocReviewCycleID" Number(1218647312.0)
 property custom "_EmailSubject" String("NEW DAILY")
 property custom "_AuthorEmail" String("dnuhri01@sprintspectrum.com")

@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("madhuks")
 property created Some(Timestamp { seconds: 1114692655 })
 property modified Some(Timestamp { seconds: 1114692796 })
+property company Some("Itellix Software Solutions (P) Ltd")
 property custom "_AdHocReviewCycleID" Number(-1105890124.0)
 property custom "_EmailSubject" String("Files")
 property custom "_AuthorEmail" String("madhukar.srivastava@itellix.com")

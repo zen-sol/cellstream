@@ -74,6 +74,8 @@ final class DocumentProperties {
         public readonly ?string $author = null, public readonly ?string $keywords = null,
         public readonly ?string $description = null, public readonly ?string $lastModifiedBy = null,
         public readonly ?\DateTimeInterface $created = null, public readonly ?\DateTimeInterface $modified = null,
+        public readonly ?string $category = null, public readonly ?string $manager = null,
+        public readonly ?string $company = null, public readonly ?string $status = null,
         public readonly array $custom = [],   // proprietà personalizzate, nome => string|int|float|bool|\DateTimeInterface|null (§5.6, §7.1)
     ) {}
 }

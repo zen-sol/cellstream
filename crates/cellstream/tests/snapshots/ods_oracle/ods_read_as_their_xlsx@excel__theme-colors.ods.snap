@@ -26,5 +26,7 @@ input_file: crates/cellstream/tests/files/excel/theme-colors.ods
 0!R11 Some(Color { r: 217, g: 241, b: 207 }) → Some(Color { r: 218, g: 242, b: 208 })
 0!O12 Some(Color { r: 103, g: 159, b: 175 }) → Some(Color { r: 104, g: 160, b: 176 })
 0!O13 Some(Color { r: 177, g: 133, b: 156 }) → Some(Color { r: 179, g: 134, b: 157 })
+[property]
+company Some("") → None
 [width]
 0!A:XFD - → 64

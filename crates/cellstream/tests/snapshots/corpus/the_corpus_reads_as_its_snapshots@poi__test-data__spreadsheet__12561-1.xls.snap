@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("kawamoto")
 property created Some(Timestamp { seconds: 1025757805 })
 property modified Some(Timestamp { seconds: 1026269176 })
+property company Some("アクチュエイトジャパン（株）")
 sheet 0 作業リスト Visible
 width 0 0..=2 52
 width 0 3 149

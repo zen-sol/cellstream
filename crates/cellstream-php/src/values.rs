@@ -344,6 +344,10 @@ pub struct DocumentProperties {
     last_modified_by: Option<Bytes>,
     created: Option<Date>,
     modified: Option<Date>,
+    category: Option<Bytes>,
+    manager: Option<Bytes>,
+    company: Option<Bytes>,
+    status: Option<Bytes>,
     custom: Array,
 }
 
@@ -361,6 +365,10 @@ impl DocumentProperties {
         lastModifiedBy: Coerced<Option<Bytes>>,
         created: Option<Date>,
         modified: Option<Date>,
+        category: Coerced<Option<Bytes>>,
+        manager: Coerced<Option<Bytes>>,
+        company: Coerced<Option<Bytes>>,
+        status: Coerced<Option<Bytes>>,
         custom: Array,
     ) -> Self {
         Self {
@@ -372,6 +380,10 @@ impl DocumentProperties {
             last_modified_by: lastModifiedBy.0,
             created,
             modified,
+            category: category.0,
+            manager: manager.0,
+            company: company.0,
+            status: status.0,
             custom,
         }
     }
@@ -459,6 +471,47 @@ impl DocumentProperties {
         exception::readonly::<Self>("modified");
     }
 
+    #[php(getter)]
+    fn get_category(&self) -> Readonly<Option<Bytes>> {
+        self.category.clone().into()
+    }
+
+    #[php(setter)]
+    fn set_category(&mut self, _: Readonly<Option<Bytes>>) {
+        exception::readonly::<Self>("category");
+    }
+
+    #[php(getter)]
+    fn get_manager(&self) -> Readonly<Option<Bytes>> {
+        self.manager.clone().into()
+    }
+
+    #[php(setter)]
+    fn set_manager(&mut self, _: Readonly<Option<Bytes>>) {
+        exception::readonly::<Self>("manager");
+    }
+
+    #[php(getter)]
+    fn get_company(&self) -> Readonly<Option<Bytes>> {
+        self.company.clone().into()
+    }
+
+    #[php(setter)]
+    fn set_company(&mut self, _: Readonly<Option<Bytes>>) {
+        exception::readonly::<Self>("company");
+    }
+
+    /// The status, such as "Draft" or "Final".
+    #[php(getter)]
+    fn get_status(&self) -> Readonly<Option<Bytes>> {
+        self.status.clone().into()
+    }
+
+    #[php(setter)]
+    fn set_status(&mut self, _: Readonly<Option<Bytes>>) {
+        exception::readonly::<Self>("status");
+    }
+
     /// The custom properties, by name.
     #[php(getter)]
     fn get_custom(&self) -> Readonly<Array> {
@@ -503,6 +556,10 @@ impl DocumentProperties {
             last_modified_by: bytes(core.last_modified_by),
             created: core.created.map(Date::utc).transpose()?,
             modified: core.modified.map(Date::utc).transpose()?,
+            category: bytes(core.category),
+            manager: bytes(core.manager),
+            company: bytes(core.company),
+            status: bytes(core.status),
         })
     }
 
@@ -533,6 +590,10 @@ impl DocumentProperties {
         )?;
         properties.created = self.created.as_ref().map(Date::timestamp).transpose()?;
         properties.modified = self.modified.as_ref().map(Date::timestamp).transpose()?;
+        properties.category = text(&self.category, "DocumentProperties::$category")?;
+        properties.manager = text(&self.manager, "DocumentProperties::$manager")?;
+        properties.company = text(&self.company, "DocumentProperties::$company")?;
+        properties.status = text(&self.status, "DocumentProperties::$status")?;
         for (name, value) in self.custom.0.array().into_iter().flatten() {
             let value = value.dereference();
             // A null is not set, as for a null title (user decision, #827 11.4a).

@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("St. Paul Fire & Marine Insurance")
 property created Some(Timestamp { seconds: 1078178544 })
 property modified Some(Timestamp { seconds: 1078179246 })
+property company Some("St. Paul Fire & Marine Insurance Company")
 sheet 0 TEST Visible
 style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 Number(3.0) Some("=VLOOKUP(1, $A$8:$B$10, 2)") s0

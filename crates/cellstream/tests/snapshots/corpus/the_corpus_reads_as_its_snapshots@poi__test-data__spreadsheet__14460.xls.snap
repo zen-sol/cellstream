@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("Dennis Doubleday")
 property created Some(Timestamp { seconds: 1035385909 })
 property modified Some(Timestamp { seconds: 1037059847 })
+property company Some("Right Hand Manager")
 property custom "_AdHocReviewCycleID" Number(261367832.0)
 property custom "_EmailSubject" String("Portable SpendMetrix Report Template")
 property custom "_AuthorEmail" String("sam@righthandmanager.com")

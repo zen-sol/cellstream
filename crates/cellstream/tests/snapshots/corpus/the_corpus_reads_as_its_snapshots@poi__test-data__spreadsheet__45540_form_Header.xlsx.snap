@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("XPVMWARE01")
 property created Some(Timestamp { seconds: 1152157281 })
 property modified Some(Timestamp { seconds: 1213880582 })
+property company Some("CEIBS")
 property custom "_AdHocReviewCycleID" Number(836808220.0)
 property custom "_EmailSubject" String("Suggested amended CEP application for 2007")
 property custom "_AuthorEmail" String("gwendy@ceibs.edu")

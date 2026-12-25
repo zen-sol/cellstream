@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("Daniel González-Albo Campillo")
 property created Some(Timestamp { seconds: 1784629933 })
 property modified Some(Timestamp { seconds: 1791989806 })
+property company Some("")
 sheet 0 Crossword Visible
 default width 0 88
 width 0 0..=10 27

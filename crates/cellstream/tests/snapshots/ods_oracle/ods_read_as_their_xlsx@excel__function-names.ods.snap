@@ -51,6 +51,8 @@ input_file: crates/cellstream/tests/files/excel/function-names.ods
 0!C447 Some("#,##0.00\\ \"€\";[Red]\\-#,##0.00\\ \"€\"") → Some("#,##0.00 [$€];[Red]-#,##0.00 [$€]")
 0!C478 Some("m/d/yyyy") → Some("dd/mm/yyyy")
 0!C500 Some("#,##0.00\\ \"€\";[Red]\\-#,##0.00\\ \"€\"") → Some("#,##0.00 [$€];[Red]-#,##0.00 [$€]")
+[property]
+company Some("") → None
 [value]
 0!C24 Error(Spill) → Error(Value)
 0!C25 Error(Spill) → Error(Value)

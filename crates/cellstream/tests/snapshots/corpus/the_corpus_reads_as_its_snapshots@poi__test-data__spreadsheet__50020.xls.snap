@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("Yegor Kozlov")
 property created Some(Timestamp { seconds: 1286132854 })
 property modified Some(Timestamp { seconds: 1286133143 })
+property company Some("Dinom LLC")
 sheet 0 Sheet1 Visible
 sheet 1 Sheet2 Visible
 sheet 2 Sheet3 Visible

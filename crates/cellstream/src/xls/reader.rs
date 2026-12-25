@@ -366,9 +366,11 @@ impl<R: Read + Seek> Reader<R> {
     }
 
     /// The Document Properties of the Workbook (spec §5.6), read the first
-    /// time from the `SummaryInformation` stream, all `None` without it, and
-    /// the custom ones from the `DocumentSummaryInformation`, none if it is
-    /// broken: `None` for a field that cannot be read.
+    /// time from the `SummaryInformation` stream, and the category, the
+    /// manager, the company, the status and the custom ones from the
+    /// `DocumentSummaryInformation`: none from a stream that is missing, or
+    /// from the second if it is broken, and `None` for a field that cannot
+    /// be read.
     ///
     /// # Errors
     ///
@@ -461,27 +463,33 @@ impl<R: Read + Seek> Reader<R> {
 /// # Errors
 ///
 /// [`ErrorKind::Corrupt`] for a `SummaryInformation` whose structure cannot
-/// be read: a broken `DocumentSummaryInformation` gives no custom property;
+/// be read: a broken `DocumentSummaryInformation` gives no property;
 /// [`ErrorKind::MemoryBudgetExceeded`] if a stream does not fit;
 /// [`ErrorKind::Io`] if reading fails.
 fn read_properties<R: Read + Seek>(
     compound_file: &mut CompoundFile<R>,
     budget: &mut MemoryBudget,
 ) -> Result<DocumentProperties> {
-    let mut properties = read_stream(
+    let summary = read_stream(
         compound_file,
         summary_information::STREAM_NAME,
         budget,
         |bytes, _| summary_information::decode(bytes),
     )?;
-    let custom = read_stream(
+    let document = none_if_broken(read_stream(
         compound_file,
         summary_information::DOCUMENT_STREAM_NAME,
         budget,
-        summary_information::decode_custom,
-    );
-    properties.custom = none_if_broken(custom)?;
-    Ok(properties)
+        summary_information::decode_document,
+    ))?;
+    Ok(DocumentProperties {
+        category: document.category,
+        manager: document.manager,
+        company: document.company,
+        status: document.status,
+        custom: document.custom,
+        ..summary
+    })
 }
 
 /// What `decode` makes of the stream `name`, the default without it. The
@@ -3426,7 +3434,7 @@ mod tests {
             last_modified_by: Some("cellstream".into()),
             created: Some(crate::Timestamp::from_unix_seconds(1_709_296_496)),
             modified: Some(crate::Timestamp::from_unix_seconds(1_795_115_967)),
-            custom: Vec::new(),
+            ..DocumentProperties::default()
         };
         assert_eq!(reader.properties().unwrap(), expected);
 

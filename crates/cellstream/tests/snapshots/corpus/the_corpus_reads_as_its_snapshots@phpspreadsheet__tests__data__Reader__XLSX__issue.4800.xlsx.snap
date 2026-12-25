@@ -10,6 +10,9 @@ property description Some("")
 property last_modified_by Some("Unknown Creator")
 property created Some(Timestamp { seconds: 1770413311 })
 property modified Some(Timestamp { seconds: 1770413311 })
+property category Some("")
+property manager Some("")
+property company Some("")
 sheet 0 test_px Visible
 sheet 1 test_pt Visible
 sheet 2 test_in Visible

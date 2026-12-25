@@ -65,7 +65,7 @@ final class ValueObjectTest extends TestCase
         self::assertSame([
             'title' => null, 'subject' => null, 'author' => null, 'keywords' => null,
             'description' => null, 'lastModifiedBy' => null, 'created' => null, 'modified' => null,
-            'custom' => [],
+            'category' => null, 'manager' => null, 'company' => null, 'status' => null, 'custom' => [],
         ], self::properties(new DocumentProperties()));
     }
 
@@ -84,7 +84,8 @@ final class ValueObjectTest extends TestCase
         self::assertSame([
             'title' => 'Budget', 'subject' => '', 'author' => 'Ada', 'keywords' => 'a, b',
             'description' => str_repeat('x', 40_000), 'lastModifiedBy' => "\u{0}",
-            'created' => null, 'modified' => null, 'custom' => [],
+            'created' => null, 'modified' => null,
+            'category' => null, 'manager' => null, 'company' => null, 'status' => null, 'custom' => [],
         ], self::properties($properties));
     }
 
@@ -130,7 +131,8 @@ final class ValueObjectTest extends TestCase
             'title' => $p->title, 'subject' => $p->subject, 'author' => $p->author,
             'keywords' => $p->keywords, 'description' => $p->description,
             'lastModifiedBy' => $p->lastModifiedBy, 'created' => $p->created, 'modified' => $p->modified,
-            'custom' => $p->custom,
+            'category' => $p->category, 'manager' => $p->manager, 'company' => $p->company,
+            'status' => $p->status, 'custom' => $p->custom,
         ];
     }
 }

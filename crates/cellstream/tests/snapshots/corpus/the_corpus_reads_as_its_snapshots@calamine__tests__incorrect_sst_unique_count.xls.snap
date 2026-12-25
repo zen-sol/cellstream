@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("charlotte adams")
 property created Some(Timestamp { seconds: 1059747133 })
 property modified Some(Timestamp { seconds: 1682691185 })
+property company Some("Department of Health")
 property custom "ContentTypeId" String("0x0101007B3BB9CF23C28F40815860AD19EBF8D8")
 property custom "MediaServiceImageTags" String("")
 property custom "_ip_UnifiedCompliancePolicyUIAction" String("")

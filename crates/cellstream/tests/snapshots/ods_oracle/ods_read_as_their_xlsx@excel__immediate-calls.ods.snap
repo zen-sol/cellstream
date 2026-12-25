@@ -30,6 +30,8 @@ input_file: crates/cellstream/tests/files/excel/immediate-calls.ods
 0!C25 Some("=LAMBDA(x,x)(1)%") → -
 0!C26 Some("=LAMBDA(x,x)(1)") → -
 0!C28 Some("=LET(area,LAMBDA(x,y,x*y),area(3,4))") → -
+[property]
+company Some("") → None
 [value]
 0!C17 Error(Calc) → Error(Value)
 [width]

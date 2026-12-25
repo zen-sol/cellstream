@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("Artem Bondar")
 property created Some(Timestamp { seconds: 1456988534 })
 property modified Some(Timestamp { seconds: 1456990780 })
+property company Some("NetCracker Technology Ltd.")
 sheet 0 Test Visible
 width 0 0 88
 width 0 1 73

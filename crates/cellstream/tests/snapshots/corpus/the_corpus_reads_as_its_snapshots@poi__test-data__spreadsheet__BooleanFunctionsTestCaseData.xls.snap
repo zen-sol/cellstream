@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("Zimmermann Patrick")
 property created Some(Timestamp { seconds: 1203280472 })
 property modified Some(Timestamp { seconds: 1674057269 })
+property company Some("")
 sheet 0 Read Me Visible
 width 0 0 760
 width 0 1..=255 64

@@ -31,7 +31,13 @@ macro_rules! document_properties {
             )*
             /// The custom properties, each with its name, in the order of
             /// the file. Their names are free, also those of the standard
-            /// properties.
+            /// properties, but for four in ods, which holds there the
+            /// category, the manager, the company and the status:
+            /// `OOXMLCorePropertyCategory`, `Manager`, `Company` and
+            /// `OOXMLCorePropertyContentStatus`, as LibreOffice names them.
+            /// A text with one of these names reads back as that property,
+            /// and with that property set too, creating an ods Writer fails
+            /// with [`ErrorKind::InvalidValue`](crate::ErrorKind::InvalidValue).
             ///
             /// Creating a Writer fails with
             /// [`ErrorKind::InvalidValue`](crate::ErrorKind::InvalidValue)
@@ -57,6 +63,14 @@ macro_rules! document_properties {
             pub(crate) fn name(self) -> &'static str {
                 match self {
                     $(Self::$variant => stringify!($field),)*
+                }
+            }
+
+            /// `true` if the field is set in `properties`.
+            pub(crate) fn is_set(self, properties: &DocumentProperties) -> bool {
+                match self.of(properties) {
+                    FieldValue::Text(value) => value.is_some(),
+                    FieldValue::Date(value) => value.is_some(),
                 }
             }
 
@@ -117,6 +131,14 @@ document_properties! {
         created: Option<Timestamp> => Created,
         /// When the Workbook was last modified.
         modified: Option<Timestamp> => Modified,
+        /// The category.
+        category: Option<String> => Category,
+        /// The manager.
+        manager: Option<String> => Manager,
+        /// The company.
+        company: Option<String> => Company,
+        /// The status, such as "Draft" or "Final".
+        status: Option<String> => Status,
     }
 }
 
@@ -196,14 +218,12 @@ impl CustomProperties {
     }
 }
 
-/// The custom properties `read` from a part of their own: none if it is
-/// broken, so that the standard ones still read (spec §5.6, user decision
-/// in #827 11.4a).
-pub(crate) fn none_if_broken(
-    read: Result<Vec<(String, PropertyValue)>>,
-) -> Result<Vec<(String, PropertyValue)>> {
+/// The properties `read` from a part other than the main one: none if it is
+/// broken, so that the others still read (spec §5.6, user decision in #827
+/// 11.4a for the custom ones).
+pub(crate) fn none_if_broken<T: Default>(read: Result<T>) -> Result<T> {
     match read {
-        Err(error) if error.kind() == ErrorKind::Corrupt => Ok(Vec::new()),
+        Err(error) if error.kind() == ErrorKind::Corrupt => Ok(T::default()),
         read => read,
     }
 }
@@ -248,16 +268,7 @@ impl DocumentProperties {
     /// `true` if no property is set: then no part of the properties is
     /// written at all.
     pub(crate) fn is_empty(&self) -> bool {
-        self.custom.is_empty() && !self.has_fields()
-    }
-
-    /// `true` if a standard property is set: xlsx and xls write them in a
-    /// part of their own.
-    pub(crate) fn has_fields(&self) -> bool {
-        Field::ALL.iter().any(|field| match field.of(self) {
-            FieldValue::Text(value) => value.is_some(),
-            FieldValue::Date(value) => value.is_some(),
-        })
+        self.custom.is_empty() && !Field::ALL.iter().any(|field| field.is_set(self))
     }
 
     /// Checks the limits shared by every File Format, when the Writer is

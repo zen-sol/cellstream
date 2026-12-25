@@ -10,6 +10,10 @@ property description Some("")
 property last_modified_by Some("")
 property created Some(Timestamp { seconds: 1433528240 })
 property modified Some(Timestamp { seconds: 1764615109 })
+property category Some("")
+property manager Some("")
+property company Some("")
+property status Some("")
 sheet 0 MROUND Visible
 default width 0 103
 width 0 2 116

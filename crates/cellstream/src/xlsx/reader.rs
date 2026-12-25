@@ -7,13 +7,13 @@ use std::io::{BufReader, Read, Seek};
 use std::marker::PhantomData;
 
 use super::cell_metadata::{CellMetadata, RichParts};
-use super::core::CORE;
+use super::core::{APP, CORE};
 use super::custom;
 use super::package::{
-    CHARTSHEET_REL, CORE_PROPERTIES, CUSTOM_PROPERTIES, DIALOGSHEET_REL, INTL_MACROSHEET_REL,
-    MACROSHEET_REL, MAIN_NS, METADATA_REL, OFFICE_DOCUMENT_REL, PACKAGE_RELATIONSHIPS,
-    PACKAGE_RELATIONSHIPS_NS, RELATIONSHIPS_NS, RICH_STRUCTURES_REL, RICH_VALUES_REL,
-    SHARED_STRINGS_REL, STRICT, STYLES_REL, THEME_REL, WORKSHEET_REL,
+    CHARTSHEET_REL, CORE_PROPERTIES, CUSTOM_PROPERTIES, DIALOGSHEET_REL, EXTENDED_PROPERTIES,
+    INTL_MACROSHEET_REL, MACROSHEET_REL, MAIN_NS, METADATA_REL, OFFICE_DOCUMENT_REL,
+    PACKAGE_RELATIONSHIPS, PACKAGE_RELATIONSHIPS_NS, RELATIONSHIPS_NS, RICH_STRUCTURES_REL,
+    RICH_VALUES_REL, SHARED_STRINGS_REL, STRICT, STYLES_REL, THEME_REL, WORKSHEET_REL,
 };
 use super::shared_strings::SharedStrings;
 use super::sheet::{Context, SheetReader, Strings};
@@ -75,6 +75,8 @@ pub struct Reader<R> {
     raw_dates: bool,
     /// The Core Properties part, maybe missing.
     core_part: String,
+    /// The Extended File Properties part, maybe missing.
+    app_part: String,
     /// The Custom File Properties part, maybe missing.
     custom_part: String,
     /// The Document Properties, once read.
@@ -142,11 +144,12 @@ impl<R: Read + Seek> Reader<R> {
         let package = Relationships::read(&mut zip, PACKAGE_RELATIONSHIPS, "", &mut budget)?;
         let workbook = package.office_document();
         // Spec §5.6: without the relationship, where Excel writes the part.
-        let [core_part, custom_part] = [&CORE_PROPERTIES, &CUSTOM_PROPERTIES].map(|part| {
-            package
-                .target_of(part.relationship)
-                .unwrap_or_else(|| part.name.to_owned())
-        });
+        let [core_part, app_part, custom_part] =
+            [&CORE_PROPERTIES, &EXTENDED_PROPERTIES, &CUSTOM_PROPERTIES].map(|part| {
+                package
+                    .target_of(part.relationship)
+                    .unwrap_or_else(|| part.name.to_owned())
+            });
         package.release(&mut budget);
         let workbook = workbook?;
         // The Workbook part first, so that the error names it when both it
@@ -189,6 +192,7 @@ impl<R: Read + Seek> Reader<R> {
             digit: stylesheet.digit,
             raw_dates: options.raw_dates,
             core_part,
+            app_part,
             custom_part,
             properties: None,
             strings: SharedStrings::new(
@@ -319,9 +323,10 @@ impl<R: Read + Seek> Reader<R> {
     }
 
     /// The Document Properties of the Workbook (spec §5.6), read the first
-    /// time: all `None` without `docProps/core.xml`, no custom one without
-    /// `docProps/custom.xml` or if it is broken, and `None` for a field that
-    /// cannot be read.
+    /// time, from `docProps/core.xml`, the manager and the company from
+    /// `docProps/app.xml` and the custom ones from `docProps/custom.xml`:
+    /// none from a part that is missing, or from one of the last two if it
+    /// is broken, and `None` for a field that cannot be read.
     ///
     /// # Errors
     ///
@@ -338,6 +343,10 @@ impl<R: Read + Seek> Reader<R> {
         let read = CORE
             .read(&mut self.zip, &self.core_part, &mut self.budget)
             .and_then(|mut properties| {
+                let app = APP.read(&mut self.zip, &self.app_part, &mut self.budget);
+                let app = none_if_broken(app)?;
+                properties.manager = app.manager;
+                properties.company = app.company;
                 let custom = custom::read(&mut self.zip, &self.custom_part, &mut self.budget);
                 properties.custom = none_if_broken(custom)?;
                 Ok(properties)

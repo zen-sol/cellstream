@@ -157,6 +157,7 @@ AppVersion - → String("16.0300")
 0!F88 Some("[$-1010409]d/m/yyyy") → Some("[$-409]d/m/yyyy")
 [property]
 author Some("") → None
+company Some("") → None
 last_modified_by Some("") → None
 [value]
 0!D40 Number(-1234.5678) → DateTime(DateTime { date: Date { year: 1896, month: 8, day: 12 }, hour: 10, minute: 22, second: 22, microsecond: 80000 })

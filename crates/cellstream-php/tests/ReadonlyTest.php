@@ -61,7 +61,7 @@ final class ReadonlyTest extends TestCase
             Sheet::class => Reader::open($url, format: Format::Csv)->firstSheet(),
             Cell::class => new Cell(1, '=A1', $style, ArrayKind::Classic, 'A1:A2'),
             ErrorValue::class => new ErrorValue('#N/A'),
-            DocumentProperties::class => new DocumentProperties('t', 's', 'a', 'k', 'd', 'l', $date, $date, ['n' => 1]),
+            DocumentProperties::class => new DocumentProperties('t', 's', 'a', 'k', 'd', 'l', $date, $date, 'c', 'm', 'o', 's', ['n' => 1]),
             CsvOptions::class => new CsvOptions(';', '"', '\\', 'UTF-8', "\r\n", true, true, true, ',', true),
             Style::class => $style,
             Font::class => $font,

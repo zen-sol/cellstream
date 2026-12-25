@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("Bárány Szilárd")
 property created Some(Timestamp { seconds: 869847489 })
 property modified Some(Timestamp { seconds: 1120147397 })
+property company Some("")
 sheet 0 Standard Regional Visible
 width 0 0 10
 width 0 1 44

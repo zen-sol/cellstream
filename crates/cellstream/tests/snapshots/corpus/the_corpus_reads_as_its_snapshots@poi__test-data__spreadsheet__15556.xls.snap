@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("고스트")
 property created Some(Timestamp { seconds: 997324218 })
 property modified Some(Timestamp { seconds: 1040193178 })
+property company Some("SYMC")
 sheet 0 2270-170-1 Visible
 width 0 0..=91 9
 width 0 92..=255 23

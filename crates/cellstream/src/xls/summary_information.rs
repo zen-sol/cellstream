@@ -1,7 +1,8 @@
 //! The `\x05SummaryInformation` stream with the Document Properties
 //! ([MS-OLEPS] 2.21 `PropertySetStream`, 2.25.1 `SummaryInformation`), and
-//! the `\x05DocumentSummaryInformation` one with the custom ones
-//! ([MS-OSHARED] 2.3.3.2.3 User Defined Property Set).
+//! the `\x05DocumentSummaryInformation` one with those of Office
+//! ([MS-OSHARED] 2.3.3.2.2) and the custom ones (2.3.3.2.3 User Defined
+//! Property Set).
 //!
 //! Always `CodePage` 65001, with `VT_LPSTR` strings in UTF-8, and only the
 //! properties that are set.
@@ -11,23 +12,22 @@ use encoding_rs::Encoding;
 use crate::error::fit;
 use crate::le::{get_u16, get_u32};
 use crate::memory::MemoryBudget;
-use crate::properties::CustomProperties;
+use crate::properties::{CustomProperties, none_if_broken};
 use crate::{DocumentProperties, Error, ErrorKind, PropertyValue, Result};
 
 /// The name of the stream in the container ([MS-OLEPS] 2.23).
 pub(crate) const STREAM_NAME: &str = "\u{5}SummaryInformation";
 
-/// The name of the stream with the custom properties ([MS-OLEPS] 2.23).
+/// The name of the stream with the category, the manager, the company, the
+/// status and the custom properties ([MS-OLEPS] 2.23).
 pub(crate) const DOCUMENT_STREAM_NAME: &str = "\u{5}DocumentSummaryInformation";
 
-/// The stream of `properties`, or `None` when none is set: then the stream
-/// is not written at all. The custom ones are in [`encode_custom`].
+/// The stream of `properties`, or `None` when none that it holds is set:
+/// then the stream is not written at all. The others are in
+/// [`encode_document`].
 ///
 /// `properties` must have passed [`DocumentProperties::validate`].
 pub(crate) fn encode(properties: &DocumentProperties) -> Result<Option<Vec<u8>>> {
-    if !properties.has_fields() {
-        return Ok(None);
-    }
     // [MS-OLEPS] 2.18.2: every property set has a CodePage property.
     let mut values: Vec<(u32, Vec<u8>)> = vec![(CODEPAGE, code_page_value())];
     // [MS-OLEPS] 2.25.1: the identifiers of SummaryInformation, ascending.
@@ -53,19 +53,45 @@ pub(crate) fn encode(properties: &DocumentProperties) -> Result<Option<Vec<u8>>>
             values.push((id, filetime_value(timestamp)));
         }
     }
+    if values.len() == 1 {
+        return Ok(None);
+    }
     stream(&[(FMTID_SUMMARY_INFORMATION, values)]).map(Some)
 }
 
-/// The `DocumentSummaryInformation` stream of the custom properties
-/// `custom`, or `None` without any ([MS-OSHARED] 2.3.3.2.3). The User
-/// Defined Property Set is the second of the stream (2.3.3.2.2), after the
-/// one of the Document Summary Information, here with its `CodePage` alone.
+/// The `DocumentSummaryInformation` stream of `properties`, or `None` when
+/// none that it holds is set: the category, the manager, the company and the
+/// status in the Document Summary Information Property Set ([MS-OSHARED]
+/// 2.3.3.2.2), always there with its `CodePage`, and the custom ones, if
+/// any, in the User Defined one, the second (2.3.3.2.3).
 ///
-/// `custom` must have passed [`DocumentProperties::validate`].
-pub(crate) fn encode_custom(custom: &[(String, PropertyValue)]) -> Result<Option<Vec<u8>>> {
-    if custom.is_empty() {
+/// `properties` must have passed [`DocumentProperties::validate`].
+pub(crate) fn encode_document(properties: &DocumentProperties) -> Result<Option<Vec<u8>>> {
+    let mut values: Values = vec![(CODEPAGE, code_page_value())];
+    let strings = [
+        (GKPIDDSI_CATEGORY, &properties.category),
+        (GKPIDDSI_MANAGER, &properties.manager),
+        (GKPIDDSI_COMPANY, &properties.company),
+        (GKPIDDSI_CONTENTSTATUS, &properties.status),
+    ];
+    for (id, value) in strings {
+        if let Some(text) = value {
+            values.push((id, lpstr_value(text)?));
+        }
+    }
+    let custom = &properties.custom;
+    if values.len() == 1 && custom.is_empty() {
         return Ok(None);
     }
+    let mut sets = vec![(FMTID_DOC_SUMMARY_INFORMATION, values)];
+    if !custom.is_empty() {
+        sets.push((FMTID_USER_DEFINED_PROPERTIES, custom_values(custom)?));
+    }
+    stream(&sets).map(Some)
+}
+
+/// The values of the User Defined Property Set with `custom`.
+fn custom_values(custom: &[(String, PropertyValue)]) -> Result<Values> {
     // [MS-OLEPS] 2.17 Dictionary: the count, then for each the identifier,
     // the length with the null terminator and the name, unpadded.
     let mut dictionary = Vec::new();
@@ -98,14 +124,7 @@ pub(crate) fn encode_custom(custom: &[(String, PropertyValue)]) -> Result<Option
     dictionary.resize(dictionary.len().div_ceil(4) * 4, 0);
     values.insert(0, (DICTIONARY, dictionary));
     values.insert(1, (CODEPAGE, code_page_value()));
-    stream(&[
-        (
-            FMTID_DOC_SUMMARY_INFORMATION,
-            vec![(CODEPAGE, code_page_value())],
-        ),
-        (FMTID_USER_DEFINED_PROPERTIES, values),
-    ])
-    .map(Some)
+    Ok(values)
 }
 
 /// The values of a property set, each with its identifier.
@@ -173,17 +192,7 @@ pub(crate) fn decode(stream: &[u8]) -> Result<DocumentProperties> {
         ));
     }
     let (set, count) = read_property_set(stream, get_u32(stream, 44), STREAM_NAME)?;
-    // Spec §5.6: the first of two properties with the same identifier
-    // wins, even when its value cannot be read. One pass over the pairs
-    // for each of the few identifiers read: linear in the pairs.
-    let value = |id: u32| {
-        (0..count)
-            .map(|pair| 8 + 8 * pair)
-            .find(|&at| get_u32(set, at) == Some(id))
-            .and_then(|at| get_u32(set, at + 4))
-            .and_then(|offset| usize::try_from(offset).ok())
-            .and_then(|offset| set.get(offset..))
-    };
+    let value = |id: u32| find_value(set, count, id);
     // [MS-OLEPS] 2.18.2: without it the strings cannot be read (user
     // decision 4.30).
     let code_page = value(CODEPAGE).and_then(code_page);
@@ -198,34 +207,76 @@ pub(crate) fn decode(stream: &[u8]) -> Result<DocumentProperties> {
         last_modified_by: text(PIDSI_LASTAUTHOR),
         created: time(PIDSI_CREATE_DTM),
         modified: time(PIDSI_LASTSAVE_DTM),
-        custom: Vec::new(),
+        ..DocumentProperties::default()
     })
 }
 
-/// The custom properties of the `DocumentSummaryInformation` stream `stream`
-/// (spec §5.6), none without the User Defined Property Set ([MS-OSHARED]
-/// 2.3.3.2.3), one of the first two of the stream. Each name of the
-/// Dictionary gives its property, in that order; one whose name or value
-/// cannot be read, or of another type, is not there.
+/// The bytes from the value of the property `id` of `set`, which has `count`
+/// properties. Spec §5.6: the first of two with the same identifier wins,
+/// even when its value cannot be read. One pass over the pairs for each of
+/// the few identifiers read: linear in the pairs.
+fn find_value(set: &[u8], count: usize, id: u32) -> Option<&[u8]> {
+    let at = (0..count)
+        .map(|pair| 8 + 8 * pair)
+        .find(|&at| get_u32(set, at) == Some(id))?;
+    set.get(usize::try_from(get_u32(set, at + 4)?).ok()?..)
+}
+
+/// The properties of the `DocumentSummaryInformation` stream `stream` (spec
+/// §5.6): the category, the manager, the company, the status and the custom
+/// ones, none from a property set that is missing or broken.
 ///
 /// # Errors
 ///
-/// [`ErrorKind::Corrupt`] for a stream whose structure cannot be read, as in
-/// [`decode`]; [`ErrorKind::MemoryBudgetExceeded`] if the properties do not
-/// fit.
-pub(crate) fn decode_custom(
+/// [`ErrorKind::Corrupt`] for a header that cannot be read;
+/// [`ErrorKind::MemoryBudgetExceeded`] if the custom properties do not fit.
+pub(crate) fn decode_document(
     stream: &[u8],
     budget: &mut MemoryBudget,
-) -> Result<Vec<(String, PropertyValue)>> {
+) -> Result<DocumentProperties> {
     check_header(stream, DOCUMENT_STREAM_NAME)?;
+    let mut properties = none_if_broken(decode_office(stream))?;
+    properties.custom = none_if_broken(decode_custom(stream, budget))?;
+    Ok(properties)
+}
+
+/// The property set `fmtid` of the `DocumentSummaryInformation` stream
+/// `stream`, one of its first two, and the number of its properties; `None`
+/// without it.
+fn document_set<'a>(stream: &'a [u8], fmtid: &[u8; 16]) -> Result<Option<(&'a [u8], usize)>> {
     let sets = if get_u32(stream, 24) == Some(1) { 1 } else { 2 };
-    let Some(at) = (0..sets)
+    (0..sets)
         .map(|set| 28 + 20 * set)
-        .find(|&at| stream.get(at..at + 16) == Some(&FMTID_USER_DEFINED_PROPERTIES))
-    else {
+        .find(|&at| stream.get(at..at + 16) == Some(fmtid))
+        .map(|at| read_property_set(stream, get_u32(stream, at + 16), DOCUMENT_STREAM_NAME))
+        .transpose()
+}
+
+/// The properties of the Document Summary Information Property Set
+/// ([MS-OSHARED] 2.3.3.2.2).
+fn decode_office(stream: &[u8]) -> Result<DocumentProperties> {
+    let Some((set, count)) = document_set(stream, &FMTID_DOC_SUMMARY_INFORMATION)? else {
+        return Ok(DocumentProperties::default());
+    };
+    let code_page = find_value(set, count, CODEPAGE).and_then(code_page);
+    let text = |id: u32| find_value(set, count, id).and_then(|v| string_value(v, code_page));
+    Ok(DocumentProperties {
+        category: text(GKPIDDSI_CATEGORY),
+        manager: text(GKPIDDSI_MANAGER),
+        company: text(GKPIDDSI_COMPANY),
+        status: text(GKPIDDSI_CONTENTSTATUS),
+        ..DocumentProperties::default()
+    })
+}
+
+/// The custom properties, in the User Defined Property Set ([MS-OSHARED]
+/// 2.3.3.2.3). Each name of the Dictionary gives its property, in that
+/// order; one whose name or value cannot be read, or of another type, is not
+/// there.
+fn decode_custom(stream: &[u8], budget: &mut MemoryBudget) -> Result<Vec<(String, PropertyValue)>> {
+    let Some((set, count)) = document_set(stream, &FMTID_USER_DEFINED_PROPERTIES)? else {
         return Ok(Vec::new());
     };
-    let (set, count) = read_property_set(stream, get_u32(stream, at + 16), DOCUMENT_STREAM_NAME)?;
     let mut custom = CustomProperties::default();
     let read = read_dictionary(set, count, &mut custom, budget);
     custom.charge.clear(budget);
@@ -478,6 +529,12 @@ const PIDSI_COMMENTS: u32 = 0x0000_0006;
 const PIDSI_LASTAUTHOR: u32 = 0x0000_0008;
 const PIDSI_CREATE_DTM: u32 = 0x0000_000C;
 const PIDSI_LASTSAVE_DTM: u32 = 0x0000_000D;
+
+// [MS-OSHARED] 2.3.3.2.2.1, the names of the specification.
+const GKPIDDSI_CATEGORY: u32 = 0x0000_0002;
+const GKPIDDSI_MANAGER: u32 = 0x0000_000E;
+const GKPIDDSI_COMPANY: u32 = 0x0000_000F;
+const GKPIDDSI_CONTENTSTATUS: u32 = 0x0000_001B;
 
 // [MS-OLEPS] 2.2 PropertyType.
 const VT_I2: u16 = 0x0002;
@@ -859,34 +916,52 @@ mod tests {
         assert_eq!(custom_of(values).unwrap(), [], "no Dictionary");
     }
 
-    // Spec §5.6, §8.2: a structure that cannot be read is Corrupt; without
-    // the User Defined Property Set there are no custom properties.
+    // Spec §5.6, §8.2: a header that cannot be read is Corrupt, and of the
+    // two property sets a broken or missing one leaves the other.
     #[test]
-    fn a_broken_document_summary_information_is_corrupt() {
-        let custom = [string("a", "b")];
-        let good = encode_custom(&custom).unwrap().unwrap();
+    fn a_broken_property_set_leaves_the_other() {
+        let company = DocumentProperties {
+            company: Some("C".into()),
+            ..DocumentProperties::default()
+        };
+        let custom = DocumentProperties {
+            custom: vec![string("a", "b")],
+            ..DocumentProperties::default()
+        };
+        let both = DocumentProperties {
+            custom: custom.custom.clone(),
+            ..company.clone()
+        };
+        let good = encode_document(&both).unwrap().unwrap();
         let mut budget = MemoryBudget::new(1 << 20).unwrap();
-        assert_eq!(decode_custom(&good, &mut budget).unwrap(), custom);
+        assert_eq!(decode_document(&good, &mut budget).unwrap(), both);
         let mut wrong_order = good.clone();
         wrong_order[0] = 0xFF;
-        let mut set_past = good.clone();
-        set_past[64] = 0xF0;
-        // The offset of the User Defined Property Set: its Size, then the
-        // number of its pairs.
-        let set = usize::try_from(u32_at(&good, 64)).unwrap();
-        let mut pairs_past = good.clone();
-        pairs_past[set + 4] = 0xF0;
-        for stream in [&good[..40], &wrong_order, &set_past, &pairs_past] {
-            let error = decode_custom(stream, &mut budget).unwrap_err();
+        for stream in [&good[..40], &wrong_order] {
+            let error = decode_document(stream, &mut budget).unwrap_err();
             assert_eq!(error.kind(), ErrorKind::Corrupt, "{error}");
         }
+        // Each set: where its offset is, and what is left without it.
+        for (at, left) in [(44, &custom), (64, &company)] {
+            let set = usize::try_from(u32_at(&good, at)).unwrap();
+            let mut set_past = good.clone();
+            set_past[at + 1] = 0xF0;
+            let mut pairs_past = good.clone();
+            pairs_past[set + 4] = 0xF0;
+            let mut missing = good.clone();
+            missing[at - 1] ^= 1;
+            for stream in [set_past, pairs_past, missing] {
+                assert_eq!(decode_document(&stream, &mut budget).unwrap(), *left);
+            }
+        }
         // `NoGutsRecords.xls` of the corpus says 4 bytes too many.
+        let set = usize::try_from(u32_at(&good, 64)).unwrap();
         let mut size_past = good.clone();
         size_past[set] += 4;
-        assert_eq!(decode_custom(&size_past, &mut budget).unwrap(), custom);
+        assert_eq!(decode_document(&size_past, &mut budget).unwrap(), both);
         let mut one_set = good.clone();
         one_set[24] = 1;
-        assert_eq!(decode_custom(&one_set, &mut budget).unwrap(), []);
+        assert_eq!(decode_document(&one_set, &mut budget).unwrap(), company);
         assert_eq!(budget.used(), 0);
     }
 

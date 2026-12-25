@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("cuwang")
 property created Some(Timestamp { seconds: 1273564067 })
 property modified Some(Timestamp { seconds: 1285741660 })
+property company Some("Microstrategy, Inc.")
 sheet 0 Sheet1 Visible
 width 0 2 84
 width 0 3 83

@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("Gerhard Wilhelms")
 property created Some(Timestamp { seconds: 1329723582 })
 property modified Some(Timestamp { seconds: 1329729323 })
+property company Some("Universität Augsburg")
 sheet 0 Tabelle1 Visible
 default width 0 80
 style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: Some(Single), strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }

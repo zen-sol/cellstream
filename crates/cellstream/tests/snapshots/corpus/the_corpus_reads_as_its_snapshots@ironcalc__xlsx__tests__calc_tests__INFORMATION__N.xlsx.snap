@@ -10,6 +10,10 @@ property description Some("")
 property last_modified_by Some("")
 property created Some(Timestamp { seconds: 1433528240 })
 property modified Some(Timestamp { seconds: 1763334551 })
+property category Some("")
+property manager Some("")
+property company Some("")
+property status Some("")
 sheet 0 hidden Hidden
 sheet 1 N Visible
 default width 1 62

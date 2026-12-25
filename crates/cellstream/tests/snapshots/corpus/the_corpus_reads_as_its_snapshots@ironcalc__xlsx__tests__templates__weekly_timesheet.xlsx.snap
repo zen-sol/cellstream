@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("Daniel González-Albo Campillo")
 property created Some(Timestamp { seconds: 1784715495 })
 property modified Some(Timestamp { seconds: 1791991994 })
+property company Some("")
 sheet 0 Timesheet Visible
 default width 0 88
 width 0 0..=1 67

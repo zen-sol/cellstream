@@ -10,6 +10,10 @@ property description Some("")
 property last_modified_by Some("Elsa Minsut")
 property created Some(Timestamp { seconds: 1632745851 })
 property modified Some(Timestamp { seconds: 1786355561 })
+property category Some("")
+property manager Some("")
+property company Some("")
+property status Some("")
 sheet 0 Sheet1 Visible
 width 0 0 136
 width 0 1..=3 75

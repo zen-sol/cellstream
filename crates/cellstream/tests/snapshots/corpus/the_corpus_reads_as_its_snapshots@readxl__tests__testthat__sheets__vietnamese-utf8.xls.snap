@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("Microsoft Office User")
 property created Some(Timestamp { seconds: 1487992109 })
 property modified Some(Timestamp { seconds: 1490315333 })
+property company Some("flatgeo")
 property custom "WorkbookGuid" String("abbde0cc-16f4-4f79-a72d-2db20c53ad13")
 sheet 0 Sheet1 Visible
 default width 0 63

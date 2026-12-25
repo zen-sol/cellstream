@@ -51,6 +51,7 @@ AppVersion - → String("16.0300")
 0!B55 Some("#,##0.00;[Red]\\-#,##0.00;\"zero\";\"text: \"@") → Some("#,##0.00;[Red]-#,##0.00;\"zero\";\"text: \"@")
 [property]
 author Some("") → None
+company Some("") → None
 last_modified_by Some("") → None
 [value]
 0!B54 Number(-1234.5) → DateTime(DateTime { date: Date { year: 1896, month: 8, day: 12 }, hour: 12, minute: 0, second: 0, microsecond: 0 })

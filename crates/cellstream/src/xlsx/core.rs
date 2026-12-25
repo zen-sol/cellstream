@@ -1,6 +1,7 @@
 //! `docProps/core.xml`, the Core File Properties part ([ECMA-376-2] §8,
 //! spec §5.6), with the elements in the order Excel writes them (fixture
-//! `properties.xlsx`).
+//! `properties.xlsx`), and `docProps/app.xml` with the manager and the
+//! company.
 
 use super::corrupt;
 use crate::properties::Field;
@@ -30,10 +31,37 @@ pub(super) const CORE: Layout = Layout {
         (Field::LastModifiedBy, "cp:lastModifiedBy"),
         (Field::Created, "dcterms:created"),
         (Field::Modified, "dcterms:modified"),
+        (Field::Category, "cp:category"),
+        (Field::Status, "cp:contentStatus"),
     ],
     date_attributes: " xsi:type=\"dcterms:W3CDTF\"",
     // In `docProps/custom.xml`.
     custom: None,
+    named: &[],
+    keywords: Keywords::First,
+    corrupt,
+};
+
+/// `docProps/app.xml`, the Extended File Properties part ([ECMA-376-1]
+/// §15.2.12.3, §22.2), Transitional, with only the properties of
+/// [`DocumentProperties`](crate::DocumentProperties), in the order Excel
+/// writes them.
+pub(super) const APP: Layout = Layout {
+    path: &["Properties"],
+    namespaces: &[(
+        "",
+        "http://schemas.openxmlformats.org/officeDocument/2006/extended-properties",
+    )],
+    root_attributes: "",
+    properties: &[
+        // §22.2.2.15.
+        (Field::Manager, "Manager"),
+        // §22.2.2.5.
+        (Field::Company, "Company"),
+    ],
+    date_attributes: "",
+    custom: None,
+    named: &[],
     keywords: Keywords::First,
     corrupt,
 };

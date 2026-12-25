@@ -698,7 +698,7 @@ impl<W: Write> Writer<W> {
             ),
             (
                 summary_information::DOCUMENT_STREAM_NAME,
-                summary_information::encode_custom(&self.properties.custom)?,
+                summary_information::encode_document(&self.properties)?,
             ),
         ];
         let mut streams = vec![workbook];

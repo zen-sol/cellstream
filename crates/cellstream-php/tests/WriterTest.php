@@ -121,6 +121,40 @@ final class WriterTest extends TestCase
     }
 
     #[DataProvider('workbookExtensions')]
+    public function testTheOfficePropertiesComeBackFromTheReader(string $extension): void
+    {
+        // Spec §5.6: also in ods, which holds them among the custom ones.
+        $path = self::temporary($extension);
+        $written = new DocumentProperties(
+            category: 'Cat è',
+            manager: '',
+            company: 'Rossi & C.',
+            status: 'Draft',
+            custom: ['n' => 1],
+        );
+        $writer = Writer::create($path, properties: $written);
+        $writer->addSheet('S');
+        $writer->close();
+
+        $read = Reader::open($path)->properties();
+
+        self::assertSame(
+            ['Cat è', '', 'Rossi & C.', 'Draft', ['n' => 1]],
+            [$read->category, $read->manager, $read->company, $read->status, $read->custom],
+        );
+    }
+
+    public function testACustomPropertyWithTheNameOfTheCompanyInOdsIsAnInvalidValue(): void
+    {
+        // Spec §5.6: in ods the two would be the same.
+        $properties = new DocumentProperties(company: 'C', custom: ['Company' => 'other']);
+
+        $this->expectException(InvalidValue::class);
+        $this->expectExceptionMessage('custom document property "Company" has the name of the property company in this File Format');
+        Writer::create(self::temporary('ods'), properties: $properties);
+    }
+
+    #[DataProvider('workbookExtensions')]
     public function testANullCustomPropertyIsNotSet(string $extension): void
     {
         // Spec §7.1: as for a null title, also with a name another one has.
@@ -170,7 +204,10 @@ final class WriterTest extends TestCase
     /** @return iterable<string, array{string}> */
     public static function propertyStrings(): iterable
     {
-        foreach (['title', 'subject', 'author', 'keywords', 'description', 'lastModifiedBy'] as $name) {
+        foreach ([
+            'title', 'subject', 'author', 'keywords', 'description', 'lastModifiedBy',
+            'category', 'manager', 'company', 'status',
+        ] as $name) {
             yield $name => [$name];
         }
     }

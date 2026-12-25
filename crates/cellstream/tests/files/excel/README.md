@@ -41,6 +41,7 @@ Ogni cartella di lavoro si costruisce in xlsx e poi si salva negli altri formati
 | `column-widths-aptosnarrow11` | xlsx | Stesse larghezze con Aptos Narrow 11, il default di Microsoft 365 | MDW di Aptos |
 | `properties` | xlsx, xls, ods | Titolo, oggetto, parole chiave, descrizione con è, €, 日本語, emoji e a capo; le date le imposta Excel. Autore e autore dell'ultima modifica restano vuoti: lo script attiva "rimuovi informazioni personali" per non pubblicare il nome dell'account Office | Document Properties, CodePage che usa Excel in xls |
 | `custom-properties` | xlsx, xls, ods | Una proprietà personalizzata per tipo di Excel: testo, intero, decimale, sì/no, data, testo vuoto e di 300 caratteri. Nel log `generation-log-custom-properties.json` anche ciò che Excel legge delle forme di `scripts/custom_property_probes.py`, un file ciascuna, e dei file di cellstream (esempio `custom_properties`) | Proprietà personalizzate ([#47](https://github.com/zen-sol/cellstream/issues/47), vedi sotto) |
+| `office-properties` | xlsx, xls, ods | Categoria, responsabile, azienda e stato, con è, 日本語, emoji, `&`, `<` e a capo. L'autore è `cellstream`: con "rimuovi informazioni personali" Excel salva vuoti responsabile e azienda, quindi lo script lo disattiva, controlla il nome utente e salva da una cartella senza il nome dell'utente | Proprietà di Office ([#48](https://github.com/zen-sol/cellstream/issues/48), vedi sotto) |
 | `sheets` | xlsx, xls | Sheet con spazi e non ASCII nel nome, vuoto, nascosto, molto nascosto; Cell agli angoli (`XFD1048576` in xlsx, `IV65536` in xls) | Elenco e selezione degli Sheet, limiti |
 | `protection-encrypted` | xlsx, xls | Password di apertura `cellstream` | La v1 li riconosce e li rifiuta con un errore chiaro |
 | `protection-sheet` | xlsx, xls | Sheet protetto (password `cellstream`), file non cifrato | Si legge normalmente |
@@ -597,6 +598,14 @@ Generate il 2026-12-24 con `make-fixtures.ps1 -Only custom-properties` ([#827](h
 - **`_xHHHH_`** nei testi, non nei nomi, è il carattere: in xlsx, ma anche in ods, dove Excel scrive un ritorno a capo come `_x000d_` e LibreOffice mostra l'escape com'è.
 - **`vt:i4`**: salvando in ods Excel la perde, una `vt:r8` no.
 - **I file di cellstream** si aprono nei tre formati, coi valori scritti; in ods il testo `a_x0041_b` si legge `aAb`. LibreOffice li legge tutti giusti, tranne la data in xls, che sposta del fuso.
+
+### Proprietà di Office (`office-properties`, Excel 16.0.20625)
+
+Generate il 2026-12-25 con `make-fixtures.ps1 -Only office-properties` ([#827](https://github.com/zen-sol/cellstream/issues/827) 11.4b). Il test è `office_properties_of_excel_are_read` in `tests/custom_properties.rs`.
+
+- **Dove le scrive**: xlsx `cp:category` e `cp:contentStatus` in `core.xml`, dopo le date, `Manager` e `Company` in `app.xml`; xls la prima sezione di `DocumentSummaryInformation`, identificatori 0x02, 0x0E, 0x0F e 0x1B, con CodePage 1252 o 65001 se il testo lo richiede; in ods le perde. Senza valore scrive `Manager` e `Company` vuoti.
+- **`app.xml` in lettura**: legge anche la parte coi soli `Manager` e `Company`, in ogni ordine e con un prefisso; non apre il file se l'XML è rotto, se la radice è un'altra o se `Company` c'è due volte. Un `_xHHHH_` è il carattere, qui e in `core.xml`.
+- **I file di cellstream** si aprono nei tre formati; in ods le quattro sono proprietà personalizzate.
 
 ## Checklist di apertura dell'output di cellstream
 

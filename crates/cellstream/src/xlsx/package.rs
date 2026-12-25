@@ -285,6 +285,14 @@ pub(super) const CORE_PROPERTIES: Part = Part {
     content_type: "application/vnd.openxmlformats-package.core-properties+xml",
 };
 
+/// The Extended File Properties part ([ECMA-376-1] §15.2.12.3),
+/// Transitional, where Excel writes it (spec §5.6).
+pub(super) const EXTENDED_PROPERTIES: Part = Part {
+    name: "docProps/app.xml",
+    relationship: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties",
+    content_type: "application/vnd.openxmlformats-officedocument.extended-properties+xml",
+};
+
 /// The Custom File Properties part ([ECMA-376-1] §15.2.12.2), Transitional,
 /// where Excel writes it (spec §5.6).
 pub(super) const CUSTOM_PROPERTIES: Part = Part {

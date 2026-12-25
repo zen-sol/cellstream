@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("Kamil Sienkiewicz")
 property created Some(Timestamp { seconds: 1672832675 })
 property modified Some(Timestamp { seconds: 1673359603 })
+property company Some("")
 sheet 0 NamedCells Visible
 default width 0 88
 width 0 0 153

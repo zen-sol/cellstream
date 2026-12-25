@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("267450")
 property created Some(Timestamp { seconds: 1154600474 })
 property modified Some(Timestamp { seconds: 1166437095 })
+property company Some("BNP Paribas")
 sheet 0 file load sequence Visible
 default width 0 80
 width 0 0 109

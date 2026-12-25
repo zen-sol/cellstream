@@ -3398,6 +3398,31 @@ function Read-CustomProperties([string] $path) {
     $wb.Close($false)
 }
 
+# --- office-properties (#827 11.4b, #48) ------------------------------------
+# The category, manager, company and status, saved in the three formats: Excel
+# loses them in ods.
+function Build-OfficeProperties {
+    $wb = New-Book; $ws = $wb.Worksheets.Item(1); $ws.Name = 'office-properties'
+    # Without personal information Excel saves the manager and the company empty:
+    # the author is then the user name, which must not be a person's.
+    if ($xl.UserName -ne 'cellstream') { throw "Excel user name is '$($xl.UserName)', not cellstream" }
+    $wb.RemovePersonalInformation = $false
+    Set-Value $ws.Range('A1') ('see document properties')
+    foreach ($property in @(@('Category', 'Categoria è'), @('Manager', '日本語 😀'), @('Company', "Rossi & C. <srl>`nMilano"), @('Content status', 'Bozza'))) {
+        $item = [System.__ComObject].InvokeMember('Item', [Reflection.BindingFlags]::GetProperty, $null, $wb.BuiltinDocumentProperties, @($property[0]))
+        [void][System.__ComObject].InvokeMember('Value', [Reflection.BindingFlags]::SetProperty, $null, $item, @($property[1]))
+    }
+    # Then Excel writes also the folder in the xlsx (x15ac:absPath): one whose
+    # path has no user name. Save-All reads this $Out.
+    $final = $Out; $Out = 'C:\cellstream-fixtures-office'
+    [void](New-Item -ItemType Directory -Path $Out)
+    try {
+        Save-All $wb 'office-properties' @('xlsx', 'ods', 'xls')
+        $wb.Close($false)
+        Move-Item (Join-Path $Out 'office-properties.*') $final -Force
+    } finally { Remove-Item $Out -Recurse -Force }
+}
+
 # --- argument-counts (#827 11.1a, #113) -------------------------------------
 # Whether Excel opens a File whose Formula calls a function with a number of
 # arguments, each `D1`: every line of argument-counts.txt is `NAME TEXT COUNT
@@ -3543,6 +3568,7 @@ $builders = [ordered]@{
     'indent' = ${function:Build-Indent}; 'default-width' = ${function:Build-DefaultWidth}
     'normal-font' = ${function:Build-NormalFont}
     'custom-properties' = ${function:Build-CustomProperties}
+    'office-properties' = ${function:Build-OfficeProperties}
 }
 # Not part of a full run: it needs the corpus (`cargo xtask corpus fetch`).
 if ($Only -contains 'corpus-probes') { $builders['corpus-probes'] = ${function:Build-CorpusProbes} }

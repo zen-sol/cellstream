@@ -10,6 +10,9 @@ property description Some("")
 property last_modified_by Some("")
 property created None
 property modified None
+property category Some("")
+property manager Some("")
+property company Some("")
 sheet 0 MIDCON-PJM Visible
 width 0 0 116
 width 0 1 48

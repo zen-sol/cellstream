@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("Oliver Frank")
 property created Some(Timestamp { seconds: 1382509042 })
 property modified Some(Timestamp { seconds: 1382509182 })
+property company Some("IVU Traffic Technologies AG")
 sheet 0 Tabelle1 Visible
 default width 0 80
 style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: Some(true), rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }

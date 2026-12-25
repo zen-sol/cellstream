@@ -38,6 +38,8 @@ input_file: crates/cellstream/tests/files/excel/styles.ods
 0!B53 Some("#,##0.00\\ [$€-410]") → Some("#,##0.00 [$€-410]")
 0!B54 Some("[$-410]dddd\\ d\\ mmmm\\ yyyy") → Some("[$-410]dddd d mmmm yyyy")
 0!B55 Some("#,##0.00;[Red]\\-#,##0.00;\"zero\";\"text: \"@") → Some("#,##0.00;[Red]-#,##0.00;\"zero\";\"text: \"@")
+[property]
+company Some("") → None
 [v_align]
 0!B37 Some(Justify) → -
 0!B38 Some(Distributed) → -

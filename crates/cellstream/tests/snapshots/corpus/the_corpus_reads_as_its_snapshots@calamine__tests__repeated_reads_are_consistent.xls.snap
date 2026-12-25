@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("NTKO")
 property created Some(Timestamp { seconds: 1590576444 })
 property modified Some(Timestamp { seconds: 1663897653 })
+property company Some("")
 property custom "KSOProductBuildVer" String("2052-10.1.0.7698")
 sheet 0 sheet1 Visible
 default width 0 63

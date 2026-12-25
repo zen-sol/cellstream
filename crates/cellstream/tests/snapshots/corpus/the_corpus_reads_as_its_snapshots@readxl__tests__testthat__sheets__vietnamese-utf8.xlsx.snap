@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("Le Minh Son")
 property created Some(Timestamp { seconds: 1487992109 })
 property modified Some(Timestamp { seconds: 1487994059 })
+property company Some("flatgeo")
 property custom "WorkbookGuid" String("abbde0cc-16f4-4f79-a72d-2db20c53ad13")
 sheet 0 Sheet1 Visible
 width 0 0 168

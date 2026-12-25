@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("i00069")
 property created Some(Timestamp { seconds: 1031278962 })
 property modified Some(Timestamp { seconds: 1080270733 })
+property company Some("GridNode Pte. Ltd.")
 sheet 0 Excel Test Visible
 width 0 9 50
 width 0 16 123

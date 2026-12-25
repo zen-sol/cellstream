@@ -10,6 +10,9 @@ property description Some("")
 property last_modified_by Some("xcopy")
 property created Some(Timestamp { seconds: 1425929829 })
 property modified Some(Timestamp { seconds: 1672298372 })
+property category Some("")
+property manager Some("")
+property company Some("")
 sheet 0 25 Year Non-Renewal Plan Visible
 width 0 0 124
 width 0 1 271

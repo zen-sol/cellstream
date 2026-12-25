@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("David Lantier")
 property created Some(Timestamp { seconds: 1621262039 })
 property modified Some(Timestamp { seconds: 1621432495 })
+property company Some("")
 sheet 0 Feuil1 Visible
 default width 0 88
 width 0 0 177
