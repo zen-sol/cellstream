@@ -1,52 +1,113 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 408" width="800" height="408" role="img" aria-label="Times of cellstream and of the other libraries" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="13">
-<text x="96" y="20" fill="#59636e">Seconds for 100,000 rows (65,536 in xls) of 20 columns, from PHP: less is better</text>
-<text x="788" y="20" fill="#59636e" text-anchor="end">times faster</text>
-<text x="84" y="66" fill="#16202e" text-anchor="end">xlsx read</text>
-<path d="M96 48h42.6q4 0 4 4v5q0 4-4 4H96z" fill="#f0475a"/>
-<path d="M96 63h215.2q4 0 4 4v5q0 4-4 4H96z" fill="#b4bcc6"/>
-<text x="150.6" y="59" fill="#16202e" font-weight="600">cellstream 2.62</text>
-<text x="323.2" y="74" fill="#59636e">OpenSpout 12.31</text>
-<text x="788" y="68" fill="#16202e" font-size="17" font-weight="600" text-anchor="end">4.7×</text>
-<text x="84" y="110" fill="#16202e" text-anchor="end">xlsx write</text>
-<path d="M96 92h41.2q4 0 4 4v5q0 4-4 4H96z" fill="#f0475a"/>
-<path d="M96 107h195.8q4 0 4 4v5q0 4-4 4H96z" fill="#b4bcc6"/>
-<text x="149.2" y="103" fill="#16202e" font-weight="600">cellstream 2.54</text>
-<text x="303.8" y="118" fill="#59636e">OpenSpout 11.22</text>
-<text x="788" y="112" fill="#16202e" font-size="17" font-weight="600" text-anchor="end">4.4×</text>
-<text x="84" y="154" fill="#16202e" text-anchor="end">ods read</text>
-<path d="M96 136h84.3q4 0 4 4v5q0 4-4 4H96z" fill="#f0475a"/>
-<path d="M96 151h104.4q4 0 4 4v5q0 4-4 4H96z" fill="#b4bcc6"/>
-<text x="192.3" y="147" fill="#16202e" font-weight="600">cellstream 4.96</text>
-<text x="212.4" y="162" fill="#59636e">OpenSpout 6.09</text>
-<text x="788" y="156" fill="#16202e" font-size="17" font-weight="600" text-anchor="end">1.2×</text>
-<text x="84" y="198" fill="#16202e" text-anchor="end">ods write</text>
-<path d="M96 180h35.2q4 0 4 4v5q0 4-4 4H96z" fill="#f0475a"/>
-<path d="M96 195h202.9q4 0 4 4v5q0 4-4 4H96z" fill="#b4bcc6"/>
-<text x="143.2" y="191" fill="#16202e" font-weight="600">cellstream 2.20</text>
-<text x="310.9" y="206" fill="#59636e">OpenSpout 11.62</text>
-<text x="788" y="200" fill="#16202e" font-size="17" font-weight="600" text-anchor="end">5.3×</text>
-<text x="84" y="242" fill="#16202e" text-anchor="end">xls read</text>
-<path d="M96 224h7.0q4 0 4 4v5q0 4-4 4H96z" fill="#f0475a"/>
-<path d="M96 239h178.7q4 0 4 4v5q0 4-4 4H96z" fill="#b4bcc6"/>
-<text x="115.0" y="235" fill="#16202e" font-weight="600">cellstream 0.62</text>
-<text x="286.7" y="250" fill="#59636e">PhpSpreadsheet 10.26</text>
-<text x="788" y="244" fill="#16202e" font-size="17" font-weight="600" text-anchor="end">17×</text>
-<text x="84" y="286" fill="#16202e" text-anchor="end">xls write</text>
-<path d="M96 268h12.6q4 0 4 4v5q0 4-4 4H96z" fill="#f0475a"/>
-<path d="M96 283h466.0q4 0 4 4v5q0 4-4 4H96z" fill="#b4bcc6"/>
-<text x="120.6" y="279" fill="#16202e" font-weight="600">cellstream 0.93</text>
-<text x="574.0" y="294" fill="#59636e">PhpSpreadsheet 26.40</text>
-<text x="788" y="288" fill="#16202e" font-size="17" font-weight="600" text-anchor="end">28×</text>
-<text x="84" y="330" fill="#16202e" text-anchor="end">csv read</text>
-<path d="M96 312h1.5q4 0 4 4v5q0 4-4 4H96z" fill="#f0475a"/>
-<path d="M96 327h10.2q4 0 4 4v5q0 4-4 4H96z" fill="#b4bcc6"/>
-<text x="109.5" y="323" fill="#16202e" font-weight="600">cellstream 0.31</text>
-<text x="118.2" y="338" fill="#59636e">fgetcsv 0.80</text>
-<text x="788" y="332" fill="#16202e" font-size="17" font-weight="600" text-anchor="end">2.6×</text>
-<text x="84" y="374" fill="#16202e" text-anchor="end">csv write</text>
-<path d="M96 356h18.6q4 0 4 4v5q0 4-4 4H96z" fill="#f0475a"/>
-<path d="M96 371h21.6q4 0 4 4v5q0 4-4 4H96z" fill="#b4bcc6"/>
-<text x="126.6" y="367" fill="#16202e" font-weight="600">cellstream 1.27</text>
-<text x="129.6" y="382" fill="#59636e">fputcsv 1.44</text>
-<text x="788" y="376" fill="#16202e" font-size="17" font-weight="600" text-anchor="end">1.1×</text>
-<path d="M96 42V400" stroke="#c2c8cf"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 488" width="800" height="488" role="img" aria-label="Time and memory of cellstream, OpenSpout and PhpSpreadsheet" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12">
+<rect x="88" y="7" width="11" height="11" rx="2" fill="#f0475a"/>
+<text x="105" y="17" fill="#16202e" font-size="13">cellstream</text>
+<rect x="205.0" y="7" width="11" height="11" rx="2" fill="#7d8794"/>
+<text x="222" y="17" fill="#16202e" font-size="13">OpenSpout</text>
+<rect x="314.8" y="7" width="11" height="11" rx="2" fill="#b9c0c9"/>
+<text x="331.8" y="17" fill="#16202e" font-size="13">PhpSpreadsheet</text>
+<text x="796" y="17" fill="#59636e" text-anchor="end">100,000 rows (65,536 in xls), less is better</text>
+<text x="88" y="52" fill="#16202e" font-size="14" font-weight="600">Time</text>
+<text x="76" y="94" fill="#16202e" font-size="13" text-anchor="end">xlsx read</text>
+<path d="M88 72h2.5q2.51201 0 2.51201 2.51201v5.97597q0 2.51201-2.51201 2.51201H88z" fill="#f0475a"/>
+<text x="99" y="82" fill="#16202e" font-weight="600">1.84 s</text>
+<path d="M88 85h33.0q3 0 3 3v5q0 3-3 3H88z" fill="#7d8794"/>
+<text x="130" y="95" fill="#59636e">13 s</text>
+<path d="M88 98h49.2q3 0 3 3v5q0 3-3 3H88z" fill="#b9c0c9"/>
+<text x="146.2" y="108" fill="#59636e">19 s</text>
+<text x="76" y="146" fill="#16202e" font-size="13" text-anchor="end">xlsx write</text>
+<path d="M88 124h2.8q2.75775 0 2.75775 2.75775v5.48449q0 2.75775-2.75775 2.75775H88z" fill="#f0475a"/>
+<text x="99.5" y="134" fill="#16202e" font-weight="600">2.02 s</text>
+<path d="M88 137h28.7q3 0 3 3v5q0 3-3 3H88z" fill="#7d8794"/>
+<text x="125.7" y="147" fill="#59636e">12 s</text>
+<path d="M88 150h122.4q3 0 3 3v5q0 3-3 3H88z" fill="#b9c0c9"/>
+<text x="219.4" y="160" fill="#59636e">46 s</text>
+<text x="76" y="198" fill="#16202e" font-size="13" text-anchor="end">ods read</text>
+<path d="M88 176h4.9q3 0 3 3v5q0 3-3 3H88z" fill="#f0475a"/>
+<text x="101.9" y="186" fill="#16202e" font-weight="600">2.91 s</text>
+<path d="M88 189h14.7q3 0 3 3v5q0 3-3 3H88z" fill="#7d8794"/>
+<text x="111.7" y="199" fill="#59636e">6.48 s</text>
+<path d="M88 202h247.0q3 0 3 3v5q0 3-3 3H88z" fill="#b9c0c9"/>
+<text x="344" y="212" fill="#59636e">92 s</text>
+<text x="76" y="250" fill="#16202e" font-size="13" text-anchor="end">ods write</text>
+<path d="M88 228h2.4q2.44375 0 2.44375 2.44375v6.11249q0 2.44375-2.44375 2.44375H88z" fill="#f0475a"/>
+<text x="98.9" y="238" fill="#16202e" font-weight="600">1.79 s</text>
+<path d="M88 241h29.6q3 0 3 3v5q0 3-3 3H88z" fill="#7d8794"/>
+<text x="126.6" y="251" fill="#59636e">12 s</text>
+<path d="M88 254h174.2q3 0 3 3v5q0 3-3 3H88z" fill="#b9c0c9"/>
+<text x="271.2" y="264" fill="#59636e">65 s</text>
+<text x="76" y="302" fill="#16202e" font-size="13" text-anchor="end">xls read</text>
+<path d="M88 280h1.0q1 0 1 1v9q0 1-1 1H88z" fill="#f0475a"/>
+<text x="96" y="290" fill="#16202e" font-weight="600">0.45 s</text>
+<text x="94" y="303" fill="#59636e" font-style="italic">not supported</text>
+<path d="M88 306h23.5q3 0 3 3v5q0 3-3 3H88z" fill="#b9c0c9"/>
+<text x="120.5" y="316" fill="#59636e">9.72 s</text>
+<text x="76" y="354" fill="#16202e" font-size="13" text-anchor="end">xls write</text>
+<path d="M88 332h1.4q1.36522 0 1.36522 1.36522v8.26955q0 1.36522-1.36522 1.36522H88z" fill="#f0475a"/>
+<text x="96.7" y="342" fill="#16202e" font-weight="600">1.00 s</text>
+<text x="94" y="355" fill="#59636e" font-style="italic">not supported</text>
+<path d="M88 358h72.1q3 0 3 3v5q0 3-3 3H88z" fill="#b9c0c9"/>
+<text x="169.1" y="368" fill="#59636e">28 s</text>
+<text x="76" y="406" fill="#16202e" font-size="13" text-anchor="end">csv read</text>
+<path d="M88 384h1.0q1 0 1 1v9q0 1-1 1H88z" fill="#f0475a"/>
+<text x="96" y="394" fill="#16202e" font-weight="600">0.34 s</text>
+<path d="M88 397h2.2q2.22532 0 2.22532 2.22532v6.54937q0 2.22532-2.22532 2.22532H88z" fill="#7d8794"/>
+<text x="98.5" y="407" fill="#59636e">1.63 s</text>
+<path d="M88 410h36.9q3 0 3 3v5q0 3-3 3H88z" fill="#b9c0c9"/>
+<text x="133.9" y="420" fill="#59636e">15 s</text>
+<text x="76" y="458" fill="#16202e" font-size="13" text-anchor="end">csv write</text>
+<path d="M88 436h1.9q1.92497 0 1.92497 1.92497v7.15007q0 1.92497-1.92497 1.92497H88z" fill="#f0475a"/>
+<text x="97.8" y="446" fill="#16202e" font-weight="600">1.41 s</text>
+<path d="M88 449h3.7q3 0 3 3v5q0 3-3 3H88z" fill="#7d8794"/>
+<text x="100.7" y="459" fill="#59636e">2.45 s</text>
+<path d="M88 462h107.7q3 0 3 3v5q0 3-3 3H88z" fill="#b9c0c9"/>
+<text x="204.7" y="472" fill="#59636e">41 s</text>
+<path d="M88 67V480" stroke="#c2c8cf"/>
+<text x="448" y="52" fill="#16202e" font-size="14" font-weight="600">Memory</text>
+<path d="M448 72h1.0q1 0 1 1v9q0 1-1 1H448z" fill="#f0475a"/>
+<text x="456" y="82" fill="#16202e" font-weight="600">6.8 MB</text>
+<path d="M448 85h1.0q1 0 1 1v9q0 1-1 1H448z" fill="#7d8794"/>
+<text x="456" y="95" fill="#59636e">3.9 MB</text>
+<path d="M448 98h267.0q3 0 3 3v5q0 3-3 3H448z" fill="#b9c0c9"/>
+<text x="724" y="108" fill="#59636e">4.4 GB</text>
+<path d="M448 124h1.0q1 0 1 1v9q0 1-1 1H448z" fill="#f0475a"/>
+<text x="456" y="134" fill="#16202e" font-weight="600">6.4 MB</text>
+<path d="M448 137h1.0q1 0 1 1v9q0 1-1 1H448z" fill="#7d8794"/>
+<text x="456" y="147" fill="#59636e">2.1 MB</text>
+<path d="M448 150h73.8q3 0 3 3v5q0 3-3 3H448z" fill="#b9c0c9"/>
+<text x="530.8" y="160" fill="#59636e">1.2 GB</text>
+<path d="M448 176h1.0q1 0 1 1v9q0 1-1 1H448z" fill="#f0475a"/>
+<text x="456" y="186" fill="#16202e" font-weight="600">2.7 MB</text>
+<path d="M448 189h1.0q1 0 1 1v9q0 1-1 1H448z" fill="#7d8794"/>
+<text x="456" y="199" fill="#59636e">1.6 MB</text>
+<path d="M448 202h162.1q3 0 3 3v5q0 3-3 3H448z" fill="#b9c0c9"/>
+<text x="619.1" y="212" fill="#59636e">2.7 GB</text>
+<path d="M448 228h1.0q1 0 1 1v9q0 1-1 1H448z" fill="#f0475a"/>
+<text x="456" y="238" fill="#16202e" font-weight="600">3.2 MB</text>
+<path d="M448 241h1.0q1 0 1 1v9q0 1-1 1H448z" fill="#7d8794"/>
+<text x="456" y="251" fill="#59636e">1.5 MB</text>
+<path d="M448 254h92.8q3 0 3 3v5q0 3-3 3H448z" fill="#b9c0c9"/>
+<text x="549.8" y="264" fill="#59636e">1.6 GB</text>
+<path d="M448 280h1.0q1 0 1 1v9q0 1-1 1H448z" fill="#f0475a"/>
+<text x="456" y="290" fill="#16202e" font-weight="600">6.5 MB</text>
+<text x="454" y="303" fill="#59636e" font-style="italic">not supported</text>
+<path d="M448 306h46.9q3 0 3 3v5q0 3-3 3H448z" fill="#b9c0c9"/>
+<text x="503.9" y="316" fill="#59636e">832 MB</text>
+<path d="M448 332h1.0q1 0 1 1v9q0 1-1 1H448z" fill="#f0475a"/>
+<text x="456" y="342" fill="#16202e" font-weight="600">5.5 MB</text>
+<text x="454" y="355" fill="#59636e" font-style="italic">not supported</text>
+<path d="M448 358h45.0q3 0 3 3v5q0 3-3 3H448z" fill="#b9c0c9"/>
+<text x="502" y="368" fill="#59636e">800 MB</text>
+<path d="M448 384h1.0q1 0 1 1v9q0 1-1 1H448z" fill="#f0475a"/>
+<text x="456" y="394" fill="#16202e" font-weight="600">1.9 MB</text>
+<path d="M448 397h1.0q1 0 1 1v9q0 1-1 1H448z" fill="#7d8794"/>
+<text x="456" y="407" fill="#59636e">0.7 MB</text>
+<path d="M448 410h61.0q3 0 3 3v5q0 3-3 3H448z" fill="#b9c0c9"/>
+<text x="518" y="420" fill="#59636e">1.0 GB</text>
+<path d="M448 436h1.0q1 0 1 1v9q0 1-1 1H448z" fill="#f0475a"/>
+<text x="456" y="446" fill="#16202e" font-weight="600">2.6 MB</text>
+<path d="M448 449h1.0q1 0 1 1v9q0 1-1 1H448z" fill="#7d8794"/>
+<text x="456" y="459" fill="#59636e">0.7 MB</text>
+<path d="M448 462h61.7q3 0 3 3v5q0 3-3 3H448z" fill="#b9c0c9"/>
+<text x="518.7" y="472" fill="#59636e">1.1 GB</text>
+<path d="M448 67V480" stroke="#c2c8cf"/>
+</svg>

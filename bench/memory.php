@@ -24,13 +24,21 @@ require __DIR__ . '/runner.php';
  */
 function measure(string $extension, array $arguments): ?array
 {
-    $process = proc_open(measure_command($extension, $arguments), [1 => ['pipe', 'w']], $pipes);
+    $command = measure_command($extension, $arguments);
+    $limited = $arguments[0] === 'phpspreadsheet';
+    if ($limited) {
+        // Its DOM of an ods is outside memory_limit: past the same size Linux kills the process.
+        $command = ['systemd-run', '--user', '--scope', '--quiet', '-p', 'MemoryMax=' . PHPSPREADSHEET_LIMIT . 'G', '-p', 'MemorySwapMax=0', ...$command];
+    }
+    $process = proc_open($command, [1 => ['pipe', 'w']], $pipes);
     if ($process === false) {
         throw new RuntimeException('cannot start measure.php ' . implode(' ', $arguments));
     }
     $output = (string) stream_get_contents($pipes[1]);
-    if (proc_close($process) !== 0) {
-        if (str_contains($output, 'Allowed memory size of')) {
+    $status = proc_close($process);
+    if ($status !== 0) {
+        // A fatal error of PHP is 255, any other status without output the kill.
+        if (str_contains($output, 'Allowed memory size of') || ($limited && $status !== 255 && $output === '')) {
             return null;
         }
         throw new RuntimeException('failed: ' . implode(' ', $arguments));
