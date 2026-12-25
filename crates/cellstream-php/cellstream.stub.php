@@ -785,7 +785,7 @@ final class Style
         public readonly ?int $indent = null,
     ) {}
 
-    /** A copy with the given properties changed; `null` keeps one, a new Style sets one back to `null`. */
+    /** A copy with the given properties changed; `null` keeps one, `without()` sets one back to `null`. */
     public function with(
         ?Font $font = null,
         ?string $fill = null,
@@ -801,6 +801,14 @@ final class Style
         ?string $numberFormat = null,
         ?int $indent = null,
     ): self {}
+
+    /**
+     * A copy with the named properties back to `null`.
+     *
+     * @throws \ValueError for an unknown name
+     * @throws \ArgumentCountError for an argument by name
+     */
+    public function without(string ...$properties): self {}
 }
 
 /** The Font of a Style; the size is in points, the color `#RRGGBB`. */
@@ -826,6 +834,14 @@ final class Font
         ?bool $strikethrough = null,
         ?string $color = null,
     ): self {}
+
+    /**
+     * A copy with the named properties back to `null`.
+     *
+     * @throws \ValueError for an unknown name
+     * @throws \ArgumentCountError for an argument by name
+     */
+    public function without(string ...$properties): self {}
 }
 
 /** The four Borders of a Style and its Diagonal; `null` is no line there. */
@@ -841,6 +857,14 @@ final class Borders
 
     /** The same Border on each side, without a Diagonal. */
     public static function all(BorderStyle $style, ?string $color = null): self {}
+
+    /**
+     * A copy with the named properties back to `null`.
+     *
+     * @throws \ValueError for an unknown name
+     * @throws \ArgumentCountError for an argument by name
+     */
+    public function without(string ...$properties): self {}
 }
 
 /** One side of the Borders of a Style; the color is `#RRGGBB`. */
@@ -853,6 +877,14 @@ final class Border
 
     /** A copy with the given properties changed; `null` keeps one. */
     public function with(?BorderStyle $style = null, ?string $color = null): self {}
+
+    /**
+     * A copy with the named properties back to `null`.
+     *
+     * @throws \ValueError for an unknown name, and for `style`, which is never `null`
+     * @throws \ArgumentCountError for an argument by name
+     */
+    public function without(string ...$properties): self {}
 }
 
 /** The diagonal lines of a Cell: one Border for both directions. */

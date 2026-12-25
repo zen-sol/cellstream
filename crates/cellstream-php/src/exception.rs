@@ -188,6 +188,11 @@ pub fn type_error(message: impl Into<String>) -> PhpException {
     PhpException::new(message.into(), 0, ce::type_error())
 }
 
+/// PHP's `\ArgumentCountError`, for an argument no parameter takes (§7.2).
+pub fn argument_count_error(message: impl Into<String>) -> PhpException {
+    PhpException::new(message.into(), 0, ce::argument_count_error())
+}
+
 /// The exception of `kind`, without location, of an error the Binding
 /// catches itself.
 fn own(kind: ErrorKind, message: &str) -> PhpException {

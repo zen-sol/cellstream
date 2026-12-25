@@ -1,5 +1,6 @@
 //! The Style of the PHP API (§7): value objects like those of `values.rs`,
-//! with `with()` for a copy with some properties changed (Q15).
+//! with `with()` for a copy with some properties changed (Q15) and `without()`
+//! for one with some back to `null` (#469).
 
 // On the module: the lint fires in the code `#[php_impl]` generates beside
 // the impl block, for `hAlign` and the others of `Style`.
@@ -12,10 +13,11 @@
     reason = "ext-php-rs calls a setter on the object, and these only throw"
 )]
 
-use crate::coerce::Coerced;
+use crate::coerce::{Coerced, refuse_named_arguments};
 use crate::enums::{BorderStyle, DiagonalDirection, HAlign, Underline, VAlign};
 use crate::exception;
 use crate::values::{Bytes, Object, Readonly, utf8};
+use ext_php_rs::class::RegisteredClass;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 
@@ -34,6 +36,7 @@ pub fn register(module: ModuleBuilder) -> ModuleBuilder {
 #[php_class]
 #[php(name = "CellStream\\Style")]
 #[php(flags = ClassFlags::Final)]
+#[derive(Clone)]
 pub struct Style {
     font: Option<Object<Font>>,
     fill: Option<Bytes>,
@@ -197,6 +200,15 @@ fn color(bytes: Option<&Bytes>, property: &str) -> PhpResult<Option<cellstream::
     })
 }
 
+/// The `\ValueError` of `without()` for a name that is no property of `C`.
+fn unknown_property<C: RegisteredClass>(name: &Bytes) -> PhpException {
+    exception::value_error(format!(
+        "{} has no property \"{}\"",
+        C::CLASS_NAME,
+        String::from_utf8_lossy(&name.0)
+    ))
+}
+
 impl Border {
     /// A Border of the Core as a PHP object.
     fn read(border: Option<cellstream::Border>) -> PhpResult<Option<Object<Self>>> {
@@ -300,6 +312,36 @@ impl Style {
             number_format: numberFormat.0.or_else(|| self.number_format.clone()),
             indent: indent.0.or(self.indent),
         }
+    }
+
+    /// A copy with the named properties back to `null`.
+    ///
+    /// # Errors
+    ///
+    /// `\ValueError` for an unknown name, `\ArgumentCountError` for an argument
+    /// by name.
+    fn without(&self, properties: &[Coerced<Bytes>]) -> PhpResult<Self> {
+        refuse_named_arguments::<Self>("without")?;
+        let mut copy = self.clone();
+        for property in properties {
+            match property.0.0.as_slice() {
+                b"font" => copy.font = None,
+                b"fill" => copy.fill = None,
+                b"borders" => copy.borders = None,
+                b"hAlign" => copy.h_align = None,
+                b"vAlign" => copy.v_align = None,
+                b"wrapText" => copy.wrap_text = None,
+                b"shrinkToFit" => copy.shrink_to_fit = None,
+                b"rotation" => copy.rotation = None,
+                b"verticalText" => copy.vertical_text = None,
+                b"locked" => copy.locked = None,
+                b"hidden" => copy.hidden = None,
+                b"numberFormat" => copy.number_format = None,
+                b"indent" => copy.indent = None,
+                _ => return Err(unknown_property::<Self>(&property.0)),
+            }
+        }
+        Ok(copy)
     }
 
     #[php(getter)]
@@ -441,6 +483,7 @@ impl Style {
 #[php_class]
 #[php(name = "CellStream\\Font")]
 #[php(flags = ClassFlags::Final)]
+#[derive(Clone)]
 pub struct Font {
     name: Option<Bytes>,
     size: Option<f64>,
@@ -494,6 +537,30 @@ impl Font {
             strikethrough: strikethrough.0.or(self.strikethrough),
             color: color.0.or_else(|| self.color.clone()),
         }
+    }
+
+    /// A copy with the named properties back to `null`.
+    ///
+    /// # Errors
+    ///
+    /// `\ValueError` for an unknown name, `\ArgumentCountError` for an argument
+    /// by name.
+    fn without(&self, properties: &[Coerced<Bytes>]) -> PhpResult<Self> {
+        refuse_named_arguments::<Self>("without")?;
+        let mut copy = self.clone();
+        for property in properties {
+            match property.0.0.as_slice() {
+                b"name" => copy.name = None,
+                b"size" => copy.size = None,
+                b"bold" => copy.bold = None,
+                b"italic" => copy.italic = None,
+                b"underline" => copy.underline = None,
+                b"strikethrough" => copy.strikethrough = None,
+                b"color" => copy.color = None,
+                _ => return Err(unknown_property::<Self>(&property.0)),
+            }
+        }
+        Ok(copy)
     }
 
     #[php(getter)]
@@ -573,6 +640,7 @@ impl Font {
 #[php_class]
 #[php(name = "CellStream\\Borders")]
 #[php(flags = ClassFlags::Final)]
+#[derive(Clone)]
 pub struct Borders {
     top: Option<Object<Border>>,
     right: Option<Object<Border>>,
@@ -616,6 +684,28 @@ impl Borders {
             left: Some(border),
             diagonal: None,
         })
+    }
+
+    /// A copy with the named properties back to `null`.
+    ///
+    /// # Errors
+    ///
+    /// `\ValueError` for an unknown name, `\ArgumentCountError` for an argument
+    /// by name.
+    fn without(&self, properties: &[Coerced<Bytes>]) -> PhpResult<Self> {
+        refuse_named_arguments::<Self>("without")?;
+        let mut copy = self.clone();
+        for property in properties {
+            match property.0.0.as_slice() {
+                b"top" => copy.top = None,
+                b"right" => copy.right = None,
+                b"bottom" => copy.bottom = None,
+                b"left" => copy.left = None,
+                b"diagonal" => copy.diagonal = None,
+                _ => return Err(unknown_property::<Self>(&property.0)),
+            }
+        }
+        Ok(copy)
     }
 
     #[php(getter)]
@@ -717,6 +807,7 @@ impl Diagonal {
 #[php_class]
 #[php(name = "CellStream\\Border")]
 #[php(flags = ClassFlags::Final)]
+#[derive(Clone)]
 pub struct Border {
     style: BorderStyle,
     color: Option<Bytes>,
@@ -737,6 +828,30 @@ impl Border {
             style: style.unwrap_or(self.style),
             color: color.0.or_else(|| self.color.clone()),
         }
+    }
+
+    /// A copy with the named properties back to `null`.
+    ///
+    /// # Errors
+    ///
+    /// `\ValueError` for an unknown name and for `style`, never `null`,
+    /// `\ArgumentCountError` for an argument by name.
+    fn without(&self, properties: &[Coerced<Bytes>]) -> PhpResult<Self> {
+        refuse_named_arguments::<Self>("without")?;
+        let mut copy = self.clone();
+        for property in properties {
+            match property.0.0.as_slice() {
+                b"style" => {
+                    return Err(exception::value_error(format!(
+                        "{}::$style cannot be null",
+                        Self::CLASS_NAME
+                    )));
+                }
+                b"color" => copy.color = None,
+                _ => return Err(unknown_property::<Self>(&property.0)),
+            }
+        }
+        Ok(copy)
     }
 
     #[php(getter)]
