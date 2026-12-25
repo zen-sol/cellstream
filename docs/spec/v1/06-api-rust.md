@@ -59,7 +59,7 @@ impl CellRef<'_> {
 
 // ── Streaming Write
 #[non_exhaustive] #[derive(Default)]
-pub struct WriteOptions { /* memory_budget, temp_dir, style_fidelity, properties, compression, format, csv */ }
+pub struct WriteOptions { /* memory_budget, temp_dir, style_fidelity, properties, compression, normal_font, format, csv */ }
 
 #[non_exhaustive]
 pub enum Writer<W: Write> { Csv(..), Xlsx(..), Xls(..), Ods(..) }
@@ -106,4 +106,5 @@ Regole di comportamento:
 - **`StyleId` di un altro oggetto**: **Decisione dell'utente** ([Fase 11, 11.4e](https://github.com/zen-sol/cellstream/issues/827), [#55](https://github.com/zen-sol/cellstream/issues/55)): uno `StyleId` porta l'identità del Reader o del Writer che l'ha dato, e usarlo altrove dà `Usage`, purché tempo e memoria non peggiorino (`scripts/bench`).
 - **Opzioni**: `ReadOptions` e `WriteOptions` sono `#[non_exhaustive]`, con `Default` e metodi builder. Opzioni in conflitto danno `Usage`.
 - **Livello di compressione** (decisioni dell'utente, [Fase 11, 11.5g](https://github.com/zen-sol/cellstream/issues/827), [#833](https://github.com/zen-sol/cellstream/issues/833)): `WriteOptions::compression(u8)` è il livello deflate di xlsx e ods, un numero da 1 (più veloce) a 9 (file più piccolo) come in zlib; il default è 5, che rispetto al 6 di zlib scrive xlsx in circa l'11% di tempo in meno e ods nel 6%, con file più grandi dello 0% e del 2% (con molti Style, fino al 6% in ods). Un altro numero dà `Usage` in `create` e `create_path`, come le altre opzioni non valide; csv e xls, che non comprimono, lo ignorano senza controllarlo, come `CsvOptions` negli altri formati (§9.4).
+- **Font Normal** (decisione dell'utente, [Fase 11, 11.3c](https://github.com/zen-sol/cellstream/issues/827), [#39](https://github.com/zen-sol/cellstream/issues/39)): `WriteOptions::normal_font(nome, punti)`, con le regole di §5.4; un font che il formato non accetta in uno Style dà lo stesso errore in `create` e `create_path` (`InvalidValue`, `LimitExceeded`).
 - **`SheetOptions`** (**Decisione dell'utente** ([Fase 11, 11.3d](https://github.com/zen-sol/cellstream/issues/827), [#175](https://github.com/zen-sol/cellstream/issues/175))): il secondo argomento di `start_sheet`, con le larghezze delle colonne (`column_widths`) e quella di default (`default_column_width`); ci si aggiungeranno le altre opzioni dello Sheet senza rompere chi chiama. Le sole larghezze (`&[(u16, f64)]`, un array o un `Vec` per riferimento) si convertono in `SheetOptions`.

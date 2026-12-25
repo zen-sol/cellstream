@@ -11,13 +11,13 @@ property last_modified_by Some("Daniel González-Albo Campillo")
 property created Some(Timestamp { seconds: 1758961668 })
 property modified Some(Timestamp { seconds: 1794495187 })
 sheet 0 Sheet1 Visible
-default width 0 77
-width 0 0 85
-width 0 1..=3 77
-width 0 4 108
-width 0 5..=7 77
-width 0 8 259
-width 0 9..=16383 77
+default width 0 88
+width 0 0 97
+width 0 1..=3 88
+width 0 4 124
+width 0 5..=7 88
+width 0 8 296
+width 0 9..=16383 88
 style 0 Style { font: Font { name: Some("Calibri"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("HOUR") None s0
 cell 0 0 1 String("MINUTE") None s0
@@ -225,4 +225,4 @@ cell 0 23 0 Bool(true) None s2
 cell 0 23 1 Bool(false) None s2
 cell 0 23 2 Bool(true) None s2
 cell 0 23 3 Duration(Duration { micros: 3601000000 }) Some("=TIME(A24,B24,C24)") s3
-… 286 more lines, 277 Cells, sha256 6194ce82da0dcb7e7af531db7e31581bc6b121b2faa14d507a9123833f324b9e
+… 286 more lines, 277 Cells, sha256 f35789332b1d7632c20373edbe4cf0c6300b3f7dc316808e21c43bb92b39ce7d

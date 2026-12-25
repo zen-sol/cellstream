@@ -3406,6 +3406,54 @@ function Build-PaletteChecklist {
     Remove-Item $dir -Recurse -Force
 }
 
+# --- normal-font (#827 11.3c, #39) ------------------------------------------
+# The Normal font decides the pixels of a width: the fonts of spec §5.4 as
+# Excel saves them, one below and one past the table, then Workbooks that name
+# more than one font (scripts/normal_font_probes.py), kept as written. The log
+# says the pixels that Excel shows.
+function Build-NormalFont {
+    $log['normalFont'] = @(foreach ($f in @('Calibri', 11), @('Calibri', 12), @('Aptos Narrow', 11), @('Aptos Narrow', 12), @('Arial', 10), @('Arial', 11), @('Verdana', 10), @('Calibri', 20)) {
+        $wb = New-Book; $ws = $wb.Worksheets.Item(1); $wb.CheckCompatibility = $false
+        Set-NormalFont $wb $f[0] $f[1]
+        Set-Value $ws.Range('A1') ('x')
+        $i = 1
+        $shown = foreach ($w in 0, 0.5, 1, 2, 8.43, 10, 15.5, 50, 100, 255) {
+            $column = $ws.Columns.Item($i); $column.ColumnWidth = [double]$w; $i++
+            [math]::Round($column.Width * 96 / 72, 2)
+        }
+        $base = "normal-font-$($f[0] -replace ' ', '')$($f[1])".ToLowerInvariant()
+        "$base -> $($shown -join ', ') px, default $([math]::Round($ws.Columns.Item(20).Width * 96 / 72, 2)) px, row $($ws.StandardHeight) pt"
+        Save-All $wb $base @(if ($f[0] -eq 'Verdana') { 'xlsx', 'xls', 'ods' } else { 'xlsx' })
+        $wb.Close($false)
+    })
+    $temp = Join-Path $env:TEMP 'cellstream-normal-font'
+    if (Test-Path $temp) { Remove-Item $temp -Recurse -Force }
+    [void](New-Item -ItemType Directory -Path $temp)
+    $script = Join-Path $PSScriptRoot '..\..\..\..\..\scripts\normal_font_probes.py'
+    $wb = New-Book; $ws = $wb.Worksheets.Item(1); $wb.CheckCompatibility = $false
+    Set-NormalFont $wb 'Calibri' 11
+    Set-Value $ws.Range('A1') ('x')
+    Set-Value $ws.Range('B1') ('x'); $ws.Range('B1').Font.Name = 'Verdana'; $ws.Range('B1').Font.Size = 10
+    Set-Value $ws.Range('C1') ('x'); $ws.Range('C1').Font.Size = 20
+    $ws.Columns.Item(2).ColumnWidth = 10.0
+    $base = Join-Path $temp 'base.xls'
+    $wb.SaveAs($base, $xlExcel8)
+    $wb.Close($false)
+    foreach ($arguments in @($temp), @($temp, $base)) {
+        & python -I $script @arguments
+        if ($LASTEXITCODE -ne 0) { throw "scripts/normal_font_probes.py failed ($LASTEXITCODE)" }
+    }
+    $log['normalFontWritten'] = @(foreach ($file in Get-ChildItem (Join-Path $temp 'normal-font-*') | Sort-Object Name) {
+        $wb = $xl.Workbooks.Open($file.FullName)
+        $ws = $wb.Worksheets.Item(1)
+        $shown = foreach ($c in 1, 2) { [math]::Round($ws.Columns.Item($c).Width * 96 / 72, 2) }
+        "$($file.Name) -> A, B: $($shown -join ', ') px, row 5 $($ws.Rows.Item(5).Height) pt"
+        $wb.Close($false)
+        Copy-Item $file.FullName (Join-Path $Out $file.Name) -Force
+    })
+    Remove-Item $temp -Recurse -Force
+}
+
 # --- main ------------------------------------------------------------------
 $builders = [ordered]@{
     'values' = ${function:Build-Values}; 'dates-1904' = ${function:Build-Dates1904}; 'formulas' = ${function:Build-Formulas}; 'formula-probes' = ${function:Build-FormulaProbes}
@@ -3429,6 +3477,7 @@ $builders = [ordered]@{
     'written-arrays' = ${function:Build-WrittenArrays}; 'external-links' = ${function:Build-ExternalLinks}
     'compact-records' = ${function:Build-CompactRecords}
     'indent' = ${function:Build-Indent}; 'default-width' = ${function:Build-DefaultWidth}
+    'normal-font' = ${function:Build-NormalFont}
 }
 # Not part of a full run: it needs the corpus (`cargo xtask corpus fetch`).
 if ($Only -contains 'corpus-probes') { $builders['corpus-probes'] = ${function:Build-CorpusProbes} }

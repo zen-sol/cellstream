@@ -85,6 +85,8 @@ impl Writer {
         properties: Option<&DocumentProperties>,
         csv: Option<&CsvOptions>,
         compression: Coerced<i64>,
+        normalFont: Coerced<Option<Bytes>>,
+        normalFontSize: Coerced<Option<f64>>,
     ) -> PhpResult<Self> {
         let Coerced(Bytes(path)) = path;
         let mut options = WriteOptions::default()
@@ -102,14 +104,28 @@ impl Writer {
             Some(format) => Ok(format.into()),
             None => format_of(path),
         };
+        let with_normal_font = |options: WriteOptions, format| {
+            // The csv ignores the Normal font, even one that is not UTF-8
+            // (§5.4).
+            if format == cellstream::Format::Csv {
+                return Ok(options);
+            }
+            let name = match normalFont.0 {
+                Some(Bytes(name)) => Some(utf8(&name, "$normalFont")?.to_owned()),
+                None => None,
+            };
+            PhpResult::Ok(options.normal_font_parts(name, normalFontSize.0))
+        };
         let sink = match stream::target(path)? {
             Target::Path(path) => {
                 let path = stream::allowed_path(path).or_throw()?;
-                let options = options.format(format(&path)?);
+                let format = format(&path)?;
+                let options = with_normal_font(options, format)?.format(format);
                 Sink::File(cellstream::create_path(&path, options).or_throw()?)
             }
             Target::Url(url) => {
                 let format = format(Path::new(&*url.to_string_lossy()))?;
+                let options = with_normal_font(options, format)?;
                 let stream = Stream::open(&url, c"wb").or_throw()?;
                 Sink::Stream(cellstream::Writer::create(stream, format, options).or_throw()?)
             }

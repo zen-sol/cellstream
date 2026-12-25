@@ -8,6 +8,7 @@ use super::columns::{ColumnStyles, Width};
 use super::error_codes::error_value;
 use super::styles::CellStyles;
 use super::{CALCEXT_NS, CONTENT, OF_NS, OFFICE_NS, TABLE_NS, TEXT_NS, corrupt};
+use crate::columns::DigitWidth;
 use crate::grid::{MAX_COLUMN, MAX_ROW};
 use crate::memory::{Charge, MemoryBudget};
 use crate::reader::WidthRange;
@@ -480,9 +481,9 @@ impl<R: Read + Seek> SheetReader<R> {
         ]
     }
 
-    /// The column widths read by `open`.
-    pub(super) fn widths(&self) -> ColumnWidths {
-        ColumnWidths::from_pixels(self.widths.clone(), self.default_width)
+    /// The column widths read by `open`, with the digits of the Normal font.
+    pub(super) fn widths(&self, digit: DigitWidth) -> ColumnWidths {
+        ColumnWidths::from_pixels(self.widths.clone(), self.default_width, digit)
     }
 
     /// Reads up to the start of the table at `position`.

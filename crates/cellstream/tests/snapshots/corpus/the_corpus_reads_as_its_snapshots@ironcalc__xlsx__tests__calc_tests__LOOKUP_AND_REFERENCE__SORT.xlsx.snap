@@ -11,7 +11,7 @@ property last_modified_by Some("microsoft-image@theuniverse.today")
 property created Some(Timestamp { seconds: 1776861057 })
 property modified Some(Timestamp { seconds: 1776938598 })
 sheet 0 Sheet1 Visible
-default width 0 80
+default width 0 88
 style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 Number(1.0) None s0
 cell 0 0 1 String("abra") None s0
@@ -213,4 +213,4 @@ cell 0 18 9 Number(0.0) None s0
 cell 0 18 10 Number(0.0) None s0
 cell 0 18 12 Number(0.0) None s0
 cell 0 18 13 Number(0.0) None s0
-… 86 more lines, 82 Cells, sha256 0bc4ee122361daac8ce76a562f3b16d68305815ecf690a5a9dc4228722e4f21a
+… 86 more lines, 82 Cells, sha256 29742d8a670bef6dbcdb9d73146593a24b14ff6394205f672e990fc0db4a0ddd

@@ -564,7 +564,12 @@ impl StyleRegistry {
     }
 }
 
-fn validate(style: &Style) -> Result<()> {
+/// Checks what no File Format accepts in `style`.
+///
+/// # Errors
+///
+/// [`ErrorKind::InvalidValue`] as [`StyleRegistry::add`].
+pub(crate) fn validate(style: &Style) -> Result<()> {
     if let Some(rotation) = style.rotation
         && !(-90..=90).contains(&rotation)
     {

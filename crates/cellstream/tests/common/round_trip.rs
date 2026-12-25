@@ -129,6 +129,8 @@ impl Sheet {
 pub(crate) struct Workbook {
     pub(crate) sheets: Vec<Sheet>,
     pub(crate) properties: DocumentProperties,
+    /// Written, the Normal font of the options, if any; a Reader gives none.
+    pub(crate) normal_font: Option<(&'static str, f64)>,
 }
 
 /// Writes `workbook` in `format`, reads it back and compares what it reads
@@ -179,7 +181,10 @@ fn fail(step: &str, error: &cellstream::Error) -> TestCaseError {
 }
 
 fn write(format: Format, workbook: &Workbook) -> cellstream::Result<Vec<u8>> {
-    let options = WriteOptions::default().properties(workbook.properties.clone());
+    let mut options = WriteOptions::default().properties(workbook.properties.clone());
+    if let Some((name, size)) = workbook.normal_font {
+        options = options.normal_font(name, size);
+    }
     let mut writer = Writer::create(Vec::new(), format, options)?;
     for sheet in &workbook.sheets {
         let widths: Vec<(u16, f64)> = sheet.widths.iter().map(|(&c, &w)| (c, w)).collect();
@@ -281,7 +286,11 @@ fn read(format: Format, bytes: Vec<u8>) -> Result<Workbook, String> {
             ..Sheet::new(name)
         });
     }
-    Ok(Workbook { sheets, properties })
+    Ok(Workbook {
+        sheets,
+        properties,
+        normal_font: None,
+    })
 }
 
 /// `workbook` with the losses of `format` that spec §12 declares: what it
@@ -290,6 +299,20 @@ pub(crate) fn normalize_for(format: Format, workbook: &Workbook) -> Workbook {
     if format == Format::Csv {
         return csv::normalized(workbook);
     }
+    let normal = workbook.normal_font.unwrap_or(match format {
+        Format::Xls => ("Arial", 10.0),
+        Format::Ods => ("Liberation Sans", 10.0),
+        _ => ("Calibri", 11.0),
+    });
+    // §5.4: the digits of the generated fonts, in pixels.
+    let digit = if normal == ("Verdana", 10.0) {
+        8.0
+    } else {
+        7.0
+    };
+    let pixels = |chars| pixels(chars, digit);
+    let characters = |pixels| characters(pixels, digit);
+    let usual = if digit > 7.0 { 72 } else { 64 };
     let sheets = workbook
         .sheets
         .iter()
@@ -313,7 +336,7 @@ pub(crate) fn normalize_for(format: Format, workbook: &Workbook) -> Workbook {
                 .iter()
                 .map(|(&at, cell)| {
                     let row_style = sheet.row_styles.get(&at.0);
-                    let mut cell = normalized(format, at, cell, row_style);
+                    let mut cell = normalized(format, normal, at, cell, row_style);
                     // §9.2: there an Empty result is the empty string.
                     if cell.value == Owned::Empty && in_arrays.contains(&at) {
                         cell.value = Owned::String(String::new());
@@ -330,8 +353,9 @@ pub(crate) fn normalize_for(format: Format, workbook: &Workbook) -> Workbook {
                 })
                 .collect();
             // §5.4: a width reads back at the pixel, and a column as wide
-            // as the default (64 px, if no other is given) is not written.
-            let default = sheet.default_width.map_or(64, pixels);
+            // as the default (64 px, or 72 with digits of 8 px, if no other
+            // is given) is not written.
+            let default = sheet.default_width.map_or(usual, pixels);
             let mut widths: BTreeMap<u16, f64> = sheet
                 .widths
                 .iter()
@@ -339,7 +363,9 @@ pub(crate) fn normalize_for(format: Format, workbook: &Workbook) -> Workbook {
                 .filter(|&(_, pixels)| pixels != default)
                 .map(|(column, pixels)| (column, characters(pixels)))
                 .collect();
-            let mut default_width = Some(default).filter(|&pixels| pixels != 64).map(characters);
+            let mut default_width = Some(default)
+                .filter(|&pixels| pixels != usual)
+                .map(characters);
             // §9.3: in ods the default is the width of the last columns, if
             // they are more than half of the grid; else they only have it.
             let last = widths.last_key_value().map_or(0, |(&column, _)| column);
@@ -365,7 +391,11 @@ pub(crate) fn normalize_for(format: Format, workbook: &Workbook) -> Workbook {
     if format == Format::Ods {
         properties.keywords = properties.keywords.map(|text| text.trim().to_owned());
     }
-    Workbook { sheets, properties }
+    Workbook {
+        sheets,
+        properties,
+        normal_font: None,
+    }
 }
 
 /// The Cells in the ranges of the array Formulas of `sheet`.
@@ -385,32 +415,34 @@ fn positions(range: CellRange) -> impl Iterator<Item = (u32, u16)> {
     })
 }
 
-/// The pixels of a width of `chars` characters (§5.4).
+/// The pixels of a width of `chars` characters, with digits of `digit` pixels
+/// (§5.4).
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
-    reason = "at most 255 characters, 1790 pixels"
+    reason = "at most 255 characters, 2045 pixels"
 )]
-fn pixels(chars: f64) -> u16 {
+fn pixels(chars: f64, digit: f64) -> u16 {
     if chars >= 1.0 {
-        (chars * 7.0).round() as u16 + 5
+        (chars * digit).round() as u16 + 5
     } else {
-        (chars * 12.0).round() as u16
+        (chars * (digit + 5.0)).round() as u16
     }
 }
 
 /// The characters of `pixels`, their exact inverse (§5.4).
-fn characters(pixels: u16) -> f64 {
+fn characters(pixels: u16, digit: f64) -> f64 {
     let pixels = f64::from(pixels);
-    if pixels >= 12.0 {
-        (pixels - 5.0) / 7.0
+    if pixels >= digit + 5.0 {
+        (pixels - 5.0) / digit
     } else {
-        pixels / 12.0
+        pixels / (digit + 5.0)
     }
 }
 
 fn normalized(
     format: Format,
+    normal: (&str, f64),
     (row, column): (u32, u16),
     cell: &Cell,
     row_style: Option<&Style>,
@@ -495,24 +527,19 @@ fn normalized(
     });
     Cell {
         value,
-        style: Some(without_defaults(format, style)),
+        style: Some(without_defaults(format, normal, style)),
         formula,
     }
 }
 
 /// `style` without the attributes equal to the default of a Workbook that
-/// cellstream wrote in `format` (§5.3): in xlsx `cellXfs[0]` with the font
-/// Calibri 11 (§9.1), in xls the XF 15 with the font Arial 10 (§9.2); the
+/// cellstream wrote in `format` (§5.3) with the Normal font of name `font` and
+/// `size` points: in xlsx `cellXfs[0]` (§9.1), in xls the XF 15 (§9.2); the
 /// defaults of the format for the rest.
-fn without_defaults(format: Format, style: Style) -> Style {
+fn without_defaults(format: Format, (font, size): (&str, f64), style: Style) -> Style {
     fn drop<T: PartialEq>(value: Option<T>, default: &T) -> Option<T> {
         value.filter(|value| value != default)
     }
-    let (font, size) = match format {
-        Format::Xls => ("Arial", 10.0),
-        Format::Ods => ("Liberation Sans", 10.0),
-        _ => ("Calibri", 11.0),
-    };
     let mut out = style;
     out.font.name = out.font.name.filter(|name| name != font);
     out.font.size = drop(out.font.size, &size);
@@ -660,5 +687,6 @@ pub(crate) fn one_cell(value: Owned) -> Workbook {
             ..Sheet::new("Sheet1".to_owned())
         }],
         properties: DocumentProperties::default(),
+        normal_font: None,
     }
 }

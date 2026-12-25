@@ -15,7 +15,7 @@ use super::record::{Record, kind};
 use super::rows::RK_REC;
 use super::stylesheet::{DEFAULT_XF, ICV_FOREGROUND};
 use crate::arrays::ArrayRanges;
-use crate::columns::{DEFAULT_PIXELS, runs, width_256ths};
+use crate::columns::DigitWidth;
 use crate::error::fit;
 use crate::grid::Grid;
 use crate::memory::MemoryBudget;
@@ -306,6 +306,8 @@ pub(crate) struct Sheet {
     col_infos: Vec<Record>,
     /// The pixels of the columns without a `ColInfo`.
     default_width: u16,
+    /// The digits of the Normal font, which the pixels are written in.
+    digit: DigitWidth,
     merges: MergedRanges,
     /// The ranges of array Formulas that rows not yet written can be in
     /// (spec §9.2).
@@ -320,7 +322,8 @@ pub(crate) struct Sheet {
 
 impl Sheet {
     /// A new Sheet. `selected` is true for the first Sheet of the Workbook.
-    /// `widths` are already validated, `default_width` is in pixels.
+    /// `widths` are already validated, `default_width` is in pixels, of the
+    /// Normal font of digits `digit`.
     ///
     /// # Errors
     ///
@@ -331,12 +334,14 @@ impl Sheet {
         selected: bool,
         widths: &[(u16, f64)],
         default_width: u16,
+        digit: DigitWidth,
     ) -> Result<Self> {
         Ok(Self {
             name,
             selected,
-            col_infos: col_infos(widths, default_width)?,
+            col_infos: col_infos(widths, default_width, digit)?,
             default_width,
+            digit,
             merges: MergedRanges::default(),
             arrays: ArrayRanges::default(),
             block: Block::default(),
@@ -607,10 +612,11 @@ impl Sheet {
             .u16(0);
         window2.write_to(&mut tail).map_err(failed)?;
         // [MS-XLS] 2.4.98 DxGCol: as Excel, only when the default width is
-        // not the one of DefColWidth, 64 px (spec §9.2).
-        if self.default_width != DEFAULT_PIXELS {
+        // not the one of DefColWidth, 64 or 72 px (spec §9.2).
+        if self.default_width != self.digit.default_pixels() {
+            let width = self.digit.width_256ths(self.default_width);
             Record::new(kind::DX_GCOL)
-                .u16(fit(width_256ths(self.default_width), "dxgCol")?)
+                .u16(fit(width, "dxgCol")?)
                 .write_to(&mut tail)
                 .map_err(failed)?;
         }
@@ -642,10 +648,10 @@ impl Sheet {
 
 /// Spec §5.4: the `ColInfo` records of the widths in characters, adjacent
 /// equal columns in one record, the default width, in pixels, left out.
-fn col_infos(widths: &[(u16, f64)], default: u16) -> Result<Vec<Record>> {
+fn col_infos(widths: &[(u16, f64)], default: u16, digit: DigitWidth) -> Result<Vec<Record>> {
     let mut records = Vec::new();
-    for (first, last, px) in runs(widths, default) {
-        let coldx: u16 = fit(width_256ths(px), "coldx")?;
+    for (first, last, px) in digit.runs(widths, default) {
+        let coldx: u16 = fit(digit.width_256ths(px), "coldx")?;
         // [MS-XLS] 2.4.53: fHidden for 0 characters, fUserSet always.
         let flags = if px == 0 {
             COL_INFO_HIDDEN | COL_INFO_USER_SET
@@ -707,7 +713,7 @@ mod tests {
             (8, 100.0),
             (9, 255.0),
         ];
-        let records = col_infos(&widths, DEFAULT_PIXELS).unwrap();
+        let records = col_infos(&widths, 64, DigitWidth::default()).unwrap();
         let coldx: Vec<(u16, u16, u16)> = records
             .iter()
             .map(|r| {
@@ -735,9 +741,13 @@ mod tests {
     #[test]
     fn equal_adjacent_widths_share_a_record() {
         let widths = [(3, 10.0), (1, 10.0), (2, 10.0), (5, 10.0)];
-        let records = col_infos(&widths, DEFAULT_PIXELS).unwrap();
+        let records = col_infos(&widths, 64, DigitWidth::default()).unwrap();
         let ranges: Vec<(u8, u8)> = records.iter().map(|r| (r.data[0], r.data[2])).collect();
         assert_eq!(ranges, [(1, 3), (5, 5)]);
+    }
+
+    fn sheet(selected: bool, widths: &[(u16, f64)]) -> Sheet {
+        Sheet::new("S".into(), selected, widths, 64, DigitWidth::default()).unwrap()
     }
 
     fn cell(column: u16) -> CellRecord {
@@ -752,7 +762,7 @@ mod tests {
     #[test]
     fn row_blocks_and_db_cells() {
         let mut budget = budget();
-        let mut sheet = Sheet::new("S".into(), true, &[], DEFAULT_PIXELS).unwrap();
+        let mut sheet = sheet(true, &[]);
         let mut out = Vec::new();
         sheet
             .add_row(0, vec![cell(0), cell(3)], &mut out, &mut budget)
@@ -790,7 +800,7 @@ mod tests {
     #[test]
     fn a_row_beyond_rgdb_gets_offset_0() {
         let mut budget = MemoryBudget::new(crate::DEFAULT_MEMORY_BUDGET).unwrap();
-        let mut sheet = Sheet::new("S".into(), true, &[], DEFAULT_PIXELS).unwrap();
+        let mut sheet = sheet(true, &[]);
         let mut out = Vec::new();
         let mut long = cell(0);
         for _ in 0..8 {
@@ -817,7 +827,7 @@ mod tests {
     #[test]
     fn merges_are_checked() {
         let mut budget = budget();
-        let mut sheet = Sheet::new("S".into(), false, &[], DEFAULT_PIXELS).unwrap();
+        let mut sheet = sheet(false, &[]);
         let range = |r0, c0, r1, c1| CellRange::new(r0, c0, r1, c1).unwrap();
         sheet.check_merge(range(1, 0, 2, 1)).unwrap();
         sheet.add_merge(range(1, 0, 2, 1), &mut budget).unwrap();
@@ -856,7 +866,7 @@ mod tests {
     #[test]
     fn index_points_into_the_stream() {
         let mut budget = budget();
-        let mut sheet = Sheet::new("S".into(), true, &[(1, 20.0)], DEFAULT_PIXELS).unwrap();
+        let mut sheet = sheet(true, &[(1, 20.0)]);
         let mut out = Vec::new();
         for row in [0, 33] {
             sheet

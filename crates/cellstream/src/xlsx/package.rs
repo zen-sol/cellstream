@@ -6,7 +6,7 @@
 use std::fmt::Write as _;
 
 use crate::CellRange;
-use crate::columns::{DEFAULT_PIXELS, width_256ths};
+use crate::columns::DigitWidth;
 use crate::number_text::number_text;
 use crate::xml::push_attribute;
 
@@ -90,17 +90,26 @@ pub(super) fn sheet_part(index: usize) -> String {
 /// the `defaultColWidth` of `default` pixels, if they are not the usual ones,
 /// and the `<cols>` of the (first column, last column, pixels) runs of spec
 /// §5.4 ([ECMA-376-1] §18.3.1.81 sheetFormatPr, §18.3.1.13 col, §18.3.1.17
-/// cols). `defaultRowHeight`, which the schema requires, is the one of
-/// Excel for Calibri 11.
-pub(super) fn sheet_head(runs: &[(u16, u16, u16)], default: u16) -> String {
+/// cols), in digits of `digit`. `defaultRowHeight`, which the schema
+/// requires, is the one of Excel for Calibri 11: Excel takes the one of the
+/// Normal font instead, but only if the element is there, so with a font that
+/// the options choose it always is (spec §9.1).
+pub(super) fn sheet_head(
+    runs: &[(u16, u16, u16)],
+    default: u16,
+    digit: DigitWidth,
+    normal_chosen: bool,
+) -> String {
     let mut xml = format!("{DECLARATION}<worksheet xmlns=\"{MAIN_NS}\">");
-    if default != DEFAULT_PIXELS {
-        let width = f64::from(width_256ths(default)) / 256.0;
+    if default != digit.default_pixels() {
+        let width = f64::from(digit.width_256ths(default)) / 256.0;
         let _ = write!(
             xml,
             "<sheetFormatPr defaultColWidth=\"{}\" defaultRowHeight=\"15\"/>",
             number_text(width)
         );
+    } else if normal_chosen {
+        xml.push_str("<sheetFormatPr defaultRowHeight=\"15\"/>");
     }
     if !runs.is_empty() {
         xml.push_str("<cols>");
@@ -113,7 +122,7 @@ pub(super) fn sheet_head(runs: &[(u16, u16, u16)], default: u16) -> String {
                 );
             } else {
                 // Exact in an f64.
-                let width = f64::from(width_256ths(px)) / 256.0;
+                let width = f64::from(digit.width_256ths(px)) / 256.0;
                 let _ = write!(
                     xml,
                     "<col min=\"{min}\" max=\"{max}\" width=\"{}\" customWidth=\"1\"/>",

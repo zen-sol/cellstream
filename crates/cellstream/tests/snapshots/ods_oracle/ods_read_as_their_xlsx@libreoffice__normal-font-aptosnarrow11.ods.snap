@@ -1,0 +1,19 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/libreoffice/normal-font-aptosnarrow11.ods
+---
+[default width]
+0 - → 58
+[property]
+author Some("") → None
+last_modified_by Some("") → None
+[width]
+0!C 12 → 11
+0!D 19 → 18
+0!E - → 58
+0!F 75 → 71
+0!G 114 → 109
+0!H 355 → 338
+0!I 705 → 671
+0!J 1790 → 1705
+0!K:XFD - → 58

@@ -8,33 +8,31 @@ use super::length::Length;
 use super::parents::Parents;
 use super::{ENTRY_ESTIMATE, STYLE_NS};
 use crate::Result;
-use crate::columns::MAX_PIXELS;
 use crate::memory::{Charge, MemoryBudget};
 use crate::xml_reader::Element;
 
 /// The width of a column style.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) enum Width {
-    /// Pixels at 96 DPI, at most [`MAX_PIXELS`].
+    /// Pixels at 96 DPI, at most `u16::MAX`.
     Pixels(u16),
     /// A `style:column-width` that cannot be read, as written: Corrupt for
     /// a column that uses it (spec §9.3, user decision in 6.14).
     Unreadable(String),
 }
 
-/// The pixels at 96 DPI of an ODF [`Length`], rounded to the pixel and at
-/// most [`MAX_PIXELS`] (spec §5.4, §9.3); a negative length, or one that is
-/// not a [`Length`], cannot be read.
+/// The pixels at 96 DPI of an ODF [`Length`], rounded to the pixel (spec
+/// §5.4, §9.3); a negative length, or one that is not a [`Length`], cannot be
+/// read.
 pub(super) fn width(text: &str) -> Width {
     match Length::parse(text).map(Length::pixels) {
         Some(pixels) if !pixels.is_sign_negative() => {
-            let pixels = pixels.round().min(f64::from(MAX_PIXELS));
             #[expect(
                 clippy::cast_possible_truncation,
                 clippy::cast_sign_loss,
-                reason = "pixels is not negative and capped at MAX_PIXELS"
+                reason = "pixels is not negative, and the cast saturates"
             )]
-            let pixels = pixels as u16;
+            let pixels = pixels.round() as u16;
             Width::Pixels(pixels)
         }
         _ => Width::Unreadable(text.to_owned()),
@@ -244,13 +242,13 @@ mod tests {
     use super::*;
 
     // Spec §9.3 (Q11; user decision in 6.14): every unit of ODF in pixels
-    // at 96 DPI, rounded and capped at 255 characters; the rest unreadable.
+    // at 96 DPI, rounded; the rest unreadable.
     #[test]
     fn lengths_are_pixels_at_96_dpi() {
         assert_eq!(width("2.54cm"), Width::Pixels(96));
         assert_eq!(width(" 0.5in "), Width::Pixels(48));
         assert_eq!(width("0cm"), Width::Pixels(0));
-        assert_eq!(width("1000in"), Width::Pixels(1790));
+        assert_eq!(width("1000in"), Width::Pixels(u16::MAX));
         for text in [
             "", "cm", "1", "1em", "1%", "-1cm", "-0cm", "+1cm", "1.2.3cm", "1 cm", "1CM",
         ] {

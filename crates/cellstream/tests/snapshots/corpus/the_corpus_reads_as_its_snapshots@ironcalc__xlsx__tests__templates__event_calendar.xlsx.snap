@@ -11,8 +11,8 @@ property last_modified_by Some("Daniel González-Albo Campillo")
 property created Some(Timestamp { seconds: 1784561783 })
 property modified Some(Timestamp { seconds: 1791991762 })
 sheet 0 Event calendar Visible
-default width 0 80
-width 0 0..=96 23
+default width 0 88
+width 0 0..=96 27
 style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 Empty None s0
 cell 0 0 1 Empty None s0
@@ -215,4 +215,4 @@ cell 0 2 22 Empty None s0
 cell 0 2 23 Empty None s0
 cell 0 2 24 Empty None s0
 cell 0 2 25 Empty None s0
-… 4744 more lines, 4320 Cells, sha256 fac11a347f53965c9d8f2ec9092135c778e7f92ce3635370e69e6c765e4f7144
+… 4744 more lines, 4320 Cells, sha256 e4ca8436807115c2616d6b20b8d1348ef951f0602cbe4e1054b4a9eab8f5b95c

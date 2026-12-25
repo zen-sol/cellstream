@@ -16,7 +16,7 @@ use flate2::Compression;
 
 use crate::arrays::ArrayRanges;
 use crate::cited_sheets::CitedSheets;
-use crate::columns::{DEFAULT_PIXELS, check_options, runs};
+use crate::columns::DigitWidth;
 use crate::error::Poison;
 use crate::formula::{self, WrittenFormula};
 use crate::grid::{GRID, MAX_COLUMN, MAX_ROW};
@@ -147,6 +147,11 @@ pub struct Writer<W: Write> {
     /// The widths in pixels of the automatic column styles: `con` is
     /// the width at `n - 1`, each once, in order of first use.
     column_styles: Vec<u16>,
+    /// The Normal font, the one of the default style of the cells (spec
+    /// §5.4), and its size in points.
+    normal: (String, f64),
+    /// The digits of the Normal font.
+    digit: DigitWidth,
     /// The Sheets the Formulas cite, checked at `finish` (spec §5.2).
     cited: CitedSheets,
     /// Written to `meta.xml` if not empty.
@@ -225,7 +230,8 @@ impl<W: Write> Writer<W> {
     /// 9; [`ErrorKind::LimitExceeded`] or
     /// [`ErrorKind::InvalidValue`] for Document Properties outside the
     /// limits of [`DocumentProperties`](crate::DocumentProperties), or with
-    /// a character that XML 1.0 cannot hold; [`ErrorKind::Io`] if the
+    /// a character that XML 1.0 cannot hold, as for the name of
+    /// [`WriteOptions::normal_font`]; [`ErrorKind::Io`] if the
     /// temporary file of the body cannot be created in
     /// [`WriteOptions::temp_dir`].
     pub fn create(sink: W, options: WriteOptions) -> Result<Self> {
@@ -234,6 +240,10 @@ impl<W: Write> Writer<W> {
         let level = options.deflate_level()?;
         options.properties.validate()?;
         super::meta::LAYOUT.check(&options.properties)?;
+        let font = options.normal_style()?.unwrap_or_default().font;
+        let name = font.name.unwrap_or_else(|| DEFAULT_FONT.into());
+        check_font_name(&name)?;
+        let normal = (name, font.size.unwrap_or(DEFAULT_SIZE));
         let registry = StyleRegistry::new(&mut budget)?;
         let dir = options.common.temp_dir.unwrap_or_else(std::env::temp_dir);
         Ok(Self {
@@ -260,6 +270,8 @@ impl<W: Write> Writer<W> {
             defaults: HashSet::new(),
             fonts: Vec::new(),
             column_styles: Vec::new(),
+            digit: DigitWidth::of(Some(&normal.0), Some(normal.1)),
+            normal,
             cited: CitedSheets::default(),
             properties: options.properties,
             poisoned: Poison::default(),
@@ -303,10 +315,7 @@ impl<W: Write> Writer<W> {
                 return Ok(id);
             }
             if let Some(name) = &style.font.name {
-                if name.is_empty() {
-                    return Err(Error::new(ErrorKind::InvalidValue, "font name is empty"));
-                }
-                check_xml_text("font name", name)?;
+                check_font_name(name)?;
             }
             let index = this.cell_styles.len();
             let mut general = false;
@@ -426,12 +435,12 @@ impl<W: Write> Writer<W> {
         self.guard(|this| {
             check_xml_text("Sheet name", name)?;
             check_name(name, &this.sheets)?;
-            let default = check_options(options, GRID)?;
-            let runs = runs(options.column_widths, default);
+            let default = this.digit.check_options(options, GRID)?;
+            let runs = this.digit.runs(options.column_widths, default);
             let new_styles = runs
                 .iter()
                 .map(|&(_, _, px)| px)
-                .chain((default != DEFAULT_PIXELS).then_some(default))
+                .chain((default != this.digit.default_pixels()).then_some(default))
                 .filter(|&px| px != 0 && !this.column_styles.contains(&px))
                 .count();
             this.budget
@@ -453,7 +462,7 @@ impl<W: Write> Writer<W> {
     /// §5.4, §9.3): they cover the grid, since the schema of `table:table`
     /// (ODF 1.4 Part 3 §9.1.2) asks for at least one.
     fn push_columns(&mut self, xml: &mut String, runs: &[(u16, u16, u16)], default: u16) {
-        let other = Some(default).filter(|&px| px != DEFAULT_PIXELS);
+        let other = Some(default).filter(|&px| px != self.digit.default_pixels());
         let mut next: u32 = 0;
         for &(first, last, px) in runs {
             self.push_column(xml, other, u32::from(first) - next);
@@ -852,7 +861,7 @@ impl<W: Write> Writer<W> {
         }
         zip.write(MANIFEST_END.as_bytes())?;
         zip.start_entry("styles.xml")?;
-        zip.write(styles().as_bytes())?;
+        zip.write(styles(&self.normal, self.digit).as_bytes())?;
         let head = format!(
             "{DECLARATION}<office:document-content{} office:version=\"1.4\">{}\
              <office:body><office:spreadsheet>",
@@ -891,22 +900,42 @@ impl<W: Write> Writer<W> {
     }
 }
 
-/// `styles.xml`: only the default styles of cells, with Liberation Sans 10
-/// (spec §5.4), and of columns, 64 px wide (spec §9.3, Q13, Q29).
-fn styles() -> String {
+/// The Normal font of a Workbook whose options say nothing (spec §5.4).
+const DEFAULT_FONT: &str = "Liberation Sans";
+const DEFAULT_SIZE: f64 = 10.0;
+
+/// Checks the name of a font.
+///
+/// # Errors
+///
+/// [`ErrorKind::InvalidValue`] for one that is empty or that XML 1.0 cannot
+/// hold.
+fn check_font_name(name: &str) -> Result<()> {
+    if name.is_empty() {
+        return Err(Error::new(ErrorKind::InvalidValue, "font name is empty"));
+    }
+    check_xml_text("font name", name)
+}
+
+/// `styles.xml`: only the default styles of cells, with the Normal font of
+/// digits `digit` (spec §5.4), and of columns, as wide as its default (spec
+/// §9.3, Q13, Q29).
+fn styles((name, size): &(String, f64), digit: DigitWidth) -> String {
+    let mut attribute = String::new();
+    push_attribute(&mut attribute, name);
     format!(
         "{DECLARATION}<office:document-styles{namespaces} office:version=\"1.4\">\
          <office:font-face-decls>{}</office:font-face-decls>\
          <office:styles>\
          <style:default-style style:family=\"table-cell\">\
-         <style:text-properties style:font-name=\"Liberation Sans\" fo:font-size=\"10pt\"/>\
+         <style:text-properties style:font-name=\"{attribute}\" fo:font-size=\"{size}pt\"/>\
          </style:default-style>\
          <style:default-style style:family=\"table-column\">\
          <style:table-column-properties style:column-width=\"{}\"/>\
          </style:default-style>\
          </office:styles></office:document-styles>",
-        crate::style::ods::font_face("Liberation Sans"),
-        centimetres(DEFAULT_PIXELS),
+        crate::style::ods::font_face(name),
+        centimetres(digit.default_pixels()),
         namespaces = namespaces(),
     )
 }

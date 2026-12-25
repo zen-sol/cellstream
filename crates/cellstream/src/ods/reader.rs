@@ -216,7 +216,7 @@ impl<R: Read + Seek> Reader<R> {
         self.poisoned.check()?;
         self.sheet
             .as_ref()
-            .map(SheetReader::widths)
+            .map(|sheet| sheet.widths(self.styles.digit()))
             .ok_or_else(|| Error::no_selected_sheet("column_widths"))
     }
 

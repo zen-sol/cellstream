@@ -1,0 +1,20 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/libreoffice/normal-font-calibri20.ods
+---
+[default width]
+0 - → 113
+[property]
+author Some("") → None
+last_modified_by Some("") → None
+[width]
+0!B 6 → 12
+0!C 11 → 22
+0!D 18 → 36
+0!E 63 → 123
+0!F 74 → 144
+0!G 113 → 218
+0!H 354 → 685
+0!I 704 → 1362
+0!J 1789 → 1790
+0!K:XFD - → 113

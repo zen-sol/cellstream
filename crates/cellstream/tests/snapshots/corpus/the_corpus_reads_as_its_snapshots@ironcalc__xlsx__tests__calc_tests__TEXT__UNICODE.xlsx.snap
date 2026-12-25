@@ -52,10 +52,10 @@ cell 3 0 1 String("AG2ZEG4Z0JYXGWSRN3TBPZEEXN0F6XTEJ13YWAHX8J442RFT5JMG") None s
 cell 3 0 2 String("Bruno Carvalhal") None s0
 cell 3 0 3 Number(0.0) None s0
 sheet 4 Sheet1 Visible
-default width 4 78
-width 4 0 142
-width 4 4 173
-width 4 5 93
+default width 4 90
+width 4 0 162
+width 4 4 198
+width 4 5 106
 style 1 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 4 0 0 String("TEXT") None s1
 cell 4 0 1 String("UNICODE") None s1

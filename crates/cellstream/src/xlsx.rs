@@ -30,7 +30,6 @@ pub(crate) use self::stylesheet::{ThemeColors, read_theme};
 use self::xstring::{decode_xstring, push_xstring};
 use crate::arrays::ArrayRanges;
 use crate::cited_sheets::{self, CitedSheet, CitedSheets};
-use crate::columns::{check_options, runs};
 use crate::error::{Poison, column_name};
 use crate::grid::{GRID, MAX_COLUMN, MAX_ROW};
 use crate::memory::{Charge, MemoryBudget, recycled};
@@ -158,6 +157,8 @@ pub struct Writer<W: Write> {
     calc_features: bool,
     /// Whether a Cell written is a dynamic array (spec §9.1).
     dynamic_arrays: bool,
+    /// Whether the options choose the Normal font (spec §9.1).
+    normal_chosen: bool,
     properties: DocumentProperties,
     poisoned: Poison,
     /// Send but not Sync (spec §4.3).
@@ -203,7 +204,8 @@ impl<W: Write> Writer<W> {
     /// declare another File Format or the compression level is not from 1 to
     /// 9; [`ErrorKind::LimitExceeded`] or
     /// [`ErrorKind::InvalidValue`] for Document Properties that no File Format
-    /// can store or with a character that XML 1.0 cannot hold;
+    /// can store or with a character that XML 1.0 cannot hold, or a
+    /// [`WriteOptions::normal_font`] that xlsx cannot store;
     /// [`ErrorKind::Io`] if the temporary file of the Shared Strings Table
     /// cannot be created in [`WriteOptions::temp_dir`].
     pub fn create(sink: W, options: WriteOptions) -> Result<Self> {
@@ -212,6 +214,11 @@ impl<W: Write> Writer<W> {
         let level = options.deflate_level()?;
         options.properties.validate()?;
         core::CORE.check(&options.properties)?;
+        let normal = options.normal_style()?;
+        let mut styles = Styles::new();
+        if let Some(normal) = &normal {
+            styles = styles.with_normal(&normal.font)?;
+        }
         let dir = options.common.temp_dir.unwrap_or_else(std::env::temp_dir);
         let registry = StyleRegistry::new(&mut budget)?;
         Ok(Self {
@@ -220,7 +227,7 @@ impl<W: Write> Writer<W> {
             rename: None,
             budget,
             registry,
-            styles: Styles::new(),
+            styles,
             sheets: Vec::new(),
             current: None,
             strings: SharedStrings::new(temp_file(&dir)?),
@@ -232,6 +239,7 @@ impl<W: Write> Writer<W> {
             cited: CitedSheets::default(),
             calc_features: false,
             dynamic_arrays: false,
+            normal_chosen: normal.is_some(),
             properties: options.properties,
             poisoned: Poison::default(),
             _not_sync: PhantomData,
@@ -300,12 +308,14 @@ impl<W: Write> Writer<W> {
         self.guard(|this| {
             check_xml_text("Sheet name", name)?;
             check_sheet_name(name, this.sheets.iter().map(String::as_str))?;
-            let default = check_options(options, GRID)?;
+            let digit = this.styles.digit();
+            let default = digit.check_options(options, GRID)?;
             this.budget.reserve(name.len() + SHEET_ESTIMATE)?;
             this.close_sheet()?;
             this.zip
                 .start_entry(&package::sheet_part(this.sheets.len()))?;
-            let head = package::sheet_head(&runs(options.column_widths, default), default);
+            let runs = digit.runs(options.column_widths, default);
+            let head = package::sheet_head(&runs, default, digit, this.normal_chosen);
             this.zip.write(head.as_bytes())?;
             this.sheets.push(name.to_owned());
             this.current = Some(Sheet {

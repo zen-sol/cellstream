@@ -1,0 +1,7 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/excel/normal-font-verdana10.ods
+---
+[width]
+0!E - → 72
+0!K:XFD - → 72

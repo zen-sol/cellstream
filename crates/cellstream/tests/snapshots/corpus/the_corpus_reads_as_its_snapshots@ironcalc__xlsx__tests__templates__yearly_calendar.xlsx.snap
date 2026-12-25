@@ -11,8 +11,8 @@ property last_modified_by Some("Daniel González-Albo Campillo")
 property created Some(Timestamp { seconds: 1784561783 })
 property modified Some(Timestamp { seconds: 1791989316 })
 sheet 0 Yearly calendar Visible
-default width 0 80
-width 0 0..=32 23
+default width 0 88
+width 0 0..=32 27
 style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: Some(Color { r: 253, g: 250, b: 246 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 Empty None s0
 cell 0 0 1 Empty None s0
@@ -223,4 +223,4 @@ cell 0 5 31 Number(5.0) None s9
 cell 0 5 32 Empty None s1
 cell 0 6 0 Empty None s0
 cell 0 6 1 Number(5.0) None s8
-… 799 more lines, 792 Cells, sha256 b4920e2ae7890786b79b7368daa7ab72de5235e355f5db00c1b7b4ff698727d5
+… 799 more lines, 792 Cells, sha256 50bdf63b9c32faf2f0153bcf04ea184825d343aa2c37c47fcc3e1ae6da325354

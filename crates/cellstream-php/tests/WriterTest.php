@@ -228,6 +228,88 @@ final class WriterTest extends TestCase
         Writer::create(self::temporary($extension), compression: $level);
     }
 
+    /** @return iterable<string, array{string, ?string, ?float, float}> */
+    public static function normalFonts(): iterable
+    {
+        // The pixels of 15.5 characters are 114 with digits of 7 px and 129
+        // with 8 px (spec §5.4); they read back as characters.
+        yield 'none, Calibri 11' => ['xlsx', null, null, 109 / 7];
+        yield 'both' => ['xlsx', 'Verdana', 10.0, 15.5];
+        yield 'both in xls' => ['xls', 'Verdana', 10.0, 15.5];
+        yield 'both in ods' => ['ods', 'Verdana', 10.0, 15.5];
+        yield 'only the size, Calibri 12' => ['xlsx', null, 12.0, 15.5];
+        yield 'only the size, Arial 11' => ['xls', null, 11.0, 15.5];
+        yield 'only the name, Verdana 10' => ['ods', 'Verdana', null, 15.5];
+        yield 'only the name, Verdana 11' => ['xlsx', 'Verdana', null, 109 / 7];
+    }
+
+    #[DataProvider('normalFonts')]
+    public function testTheNormalFontDecidesTheWidths(string $extension, ?string $name, ?float $size, float $width): void
+    {
+        // Spec §5.4, §7.2 (#39, user decision): what is missing is the
+        // default of the File Format.
+        $path = self::temporary($extension);
+        $writer = Writer::create($path, normalFont: $name, normalFontSize: $size);
+        $style = new Style(font: new Font(name: $name, size: $size, bold: true));
+        $writer->addSheet('S', [0 => 15.5])->addRow([new Cell('x', style: $style)]);
+        $writer->close();
+
+        $sheet = Reader::open($path)->sheet('S');
+        self::assertSame($width, $sheet->columnWidths()[0]);
+        $font = iterator_to_array($sheet->cells())[1][0]?->style?->font;
+        self::assertTrue($font?->bold);
+        self::assertNull($font->name);
+        self::assertNull($font->size);
+    }
+
+    /** @return iterable<string, array{string, ?string, ?float, class-string<\Throwable>, string}> */
+    public static function normalFontsThatAreRejected(): iterable
+    {
+        yield 'an empty name' => ['xlsx', '', null, InvalidValue::class, 'font name is empty'];
+        yield 'not UTF-8' => ['ods', "\xFF", null, InvalidValue::class, '$normalFont is not UTF-8'];
+        yield 'a long name' => [
+            'xls',
+            str_repeat('n', 32),
+            null,
+            LimitExceeded::class,
+            'font name "' . str_repeat('n', 32) . '" is longer than the 31 characters of xls',
+        ];
+        yield 'a size of 0' => [
+            'ods',
+            null,
+            0.0,
+            InvalidValue::class,
+            'font size 0 is not a finite number of points greater than 0',
+        ];
+        yield 'a large size' => [
+            'xlsx',
+            null,
+            410.0,
+            LimitExceeded::class,
+            'font size 410 is outside the 1 to 409 points of xlsx',
+        ];
+    }
+
+    /** @param class-string<\Throwable> $class */
+    #[DataProvider('normalFontsThatAreRejected')]
+    public function testANormalFontIsRejectedAsTheOneOfAStyle(string $extension, ?string $name, ?float $size, string $class, string $message): void
+    {
+        $this->expectException($class);
+        $this->expectExceptionMessage($message);
+
+        Writer::create(self::temporary($extension), normalFont: $name, normalFontSize: $size);
+    }
+
+    public function testACsvIgnoresTheNormalFont(): void
+    {
+        $path = self::temporary('csv');
+        $writer = Writer::create($path, normalFont: "\xFF", normalFontSize: -1.0);
+        $writer->addSheet('S')->addRow(['x']);
+        $writer->close();
+
+        self::assertSame("x\r\n", file_get_contents($path));
+    }
+
     public function testAStringThatIsNotUtf8IsAnInvalidValue(): void
     {
         // Spec §7.1 (7.13a, user decision): the Core takes only UTF-8.

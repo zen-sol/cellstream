@@ -21,6 +21,7 @@ mod default_width;
 mod formula_errors;
 mod io_errors;
 mod model;
+mod normal_font;
 mod number_formats;
 #[path = "ods_checklist.rs"]
 mod ods_checklist_excel;

@@ -6,7 +6,7 @@ use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 
 use crate::cfb::{CFB_SIGNATURE, CompoundFile};
-use crate::columns::{DEFAULT_PIXELS, characters};
+use crate::columns::DigitWidth;
 use crate::memory::MemoryBudget;
 use crate::sheet_name::same_sheet_name;
 use crate::zip_source::ZipSource;
@@ -613,6 +613,10 @@ impl<'a> From<&'a str> for SheetSelector<'a> {
 /// hidden column, and a column without an explicit width has none: it takes
 /// the default width of the Sheet, given here too.
 ///
+/// Characters and pixels depend on the digits of the Normal font of the
+/// Workbook: 8 px wide in Calibri 12, Aptos Narrow 12, Arial 11 and Verdana
+/// 10, and counted as 7 px in every other font.
+///
 /// # Examples
 ///
 /// ```
@@ -629,8 +633,10 @@ pub struct ColumnWidths {
     /// one entry.
     ranges: Vec<WidthRange>,
     /// The pixels of the columns without an explicit width, if they are not
-    /// [`DEFAULT_PIXELS`].
+    /// the usual ones of the Normal font.
     default: Option<u16>,
+    /// The digits of the Normal font, which give the characters.
+    digit: DigitWidth,
 }
 
 /// The columns `first` to `last` (0-based) of one width in pixels.
@@ -652,12 +658,24 @@ pub(crate) fn sort_widths(ranges: &mut [WidthRange]) -> Option<WidthRange> {
 }
 
 impl ColumnWidths {
-    /// The widths of a file, in increasing columns without overlaps, and the
-    /// default width it gives.
-    pub(crate) fn from_pixels(ranges: Vec<WidthRange>, default: Option<u16>) -> Self {
+    /// The widths of a file whose Normal font has the digits `digit`, in
+    /// increasing columns without overlaps, and the default width it gives:
+    /// past 255 characters they are 255 (spec §9.1).
+    pub(crate) fn from_pixels(
+        mut ranges: Vec<WidthRange>,
+        default: Option<u16>,
+        digit: DigitWidth,
+    ) -> Self {
+        let most = digit.max_pixels();
+        for range in &mut ranges {
+            range.pixels = range.pixels.min(most);
+        }
         Self {
             ranges,
-            default: default.filter(|&pixels| pixels != DEFAULT_PIXELS),
+            default: default
+                .map(|pixels| pixels.min(most))
+                .filter(|&pixels| pixels != digit.default_pixels()),
+            digit,
         }
     }
 
@@ -665,11 +683,12 @@ impl ColumnWidths {
     /// without an explicit width, 0 if they are hidden. `None` when the file
     /// gives none, or gives the 8.43 of Excel.
     pub fn default_width(&self) -> Option<f64> {
-        self.default.map(characters)
+        self.default.map(|pixels| self.digit.characters(pixels))
     }
 
     /// As [`default_width`](Self::default_width), in pixels at 96 DPI;
-    /// `None` stands for 64.
+    /// `None` stands for 64, or for 72 with a Normal font whose digits are 8
+    /// px wide: Calibri 12, Aptos Narrow 12, Arial 11, Verdana 10.
     pub fn default_width_pixels(&self) -> Option<u16> {
         self.default
     }
@@ -677,7 +696,8 @@ impl ColumnWidths {
     /// The width of `column` (0-based) in characters, or `None` without an
     /// explicit one.
     pub fn get(&self, column: u16) -> Option<f64> {
-        self.get_pixels(column).map(characters)
+        self.get_pixels(column)
+            .map(|pixels| self.digit.characters(pixels))
     }
 
     /// The width of `column` (0-based) in pixels at 96 DPI, or `None`
@@ -694,7 +714,7 @@ impl ColumnWidths {
     /// increasing columns.
     pub fn iter(&self) -> impl Iterator<Item = (u16, f64)> + '_ {
         self.iter_pixels()
-            .map(|(column, pixels)| (column, characters(pixels)))
+            .map(|(column, pixels)| (column, self.digit.characters(pixels)))
     }
 
     /// Each column with an explicit width and its width in pixels at 96 DPI,
@@ -1137,9 +1157,10 @@ mod tests {
             range(0, 0, 0),
             range(2, 4, 114),
             range(6, 6, 7),
-            range(16_383, 16_383, 1790),
+            // Past 255 characters the width stops at 255 (spec §9.1).
+            range(16_383, 16_383, 2000),
         ];
-        let widths = ColumnWidths::from_pixels(ranges, None);
+        let widths = ColumnWidths::from_pixels(ranges, None, DigitWidth::default());
         assert_eq!(widths.get(0), Some(0.0));
         assert_eq!(widths.get(1), None);
         // Spec §5.4: the characters come from the pixels, (px - 5) / 7 from

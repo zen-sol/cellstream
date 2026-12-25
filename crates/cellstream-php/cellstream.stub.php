@@ -517,8 +517,16 @@ final class Writer
      * @param ?CsvOptions $csv ignored for the other File Formats, but checked
      * @param int $compression the level of xlsx and ods as in zlib, from 1, the fastest, to 9, the
      *     smallest file; ignored for csv and xls, but checked
+     * @param ?string $normalFont the font of the Cells whose Style names none, which the column
+     *     widths are measured in; `null` is the default of the File Format: `Calibri` in xlsx,
+     *     `Arial` in xls, `Liberation Sans` in ods; ignored for csv. The widths are the ones Excel
+     *     shows with Calibri 11 and 12, Aptos Narrow 11 and 12, Arial 10 and 11, and Verdana 10;
+     *     any other font counts as one with digits of 7 pixels
+     * @param ?float $normalFontSize the size of that font in points; `null` is the default of the
+     *     File Format: 11 in xlsx, 10 in xls and ods; ignored for csv
      * @throws \ValueError for an invalid option, or without `$format` an extension that names none
-     * @throws Exception when the Workbook cannot be created
+     * @throws Exception when the Workbook cannot be created: an `InvalidValue` or a `LimitExceeded`
+     *     for a Normal font that the File Format would refuse in a Style
      */
     public static function create(
         string $path,
@@ -529,6 +537,8 @@ final class Writer
         ?DocumentProperties $properties = null,
         ?CsvOptions $csv = null,
         int $compression = 5,
+        ?string $normalFont = null,
+        ?float $normalFontSize = null,
     ): self {}
 
     /**

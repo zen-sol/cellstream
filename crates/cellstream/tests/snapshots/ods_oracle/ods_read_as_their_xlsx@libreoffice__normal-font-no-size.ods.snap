@@ -1,0 +1,10 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/libreoffice/normal-font-no-size.ods
+---
+[default width]
+0 80 → 98
+[width]
+0!A - → 98
+0!B 75 → 100
+0!C:XFD - → 98

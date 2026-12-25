@@ -9,7 +9,7 @@ use super::package::MAIN_NS;
 use super::shared_strings::SharedStrings;
 use super::xstring::decode_xstring_counted;
 use super::{broken, flag};
-use crate::columns::{base_width_pixels, stored_width_pixels};
+use crate::columns::DigitWidth;
 use crate::grid::{MAX_COLUMN, MAX_ROW};
 use crate::iso8601;
 use crate::memory::{Charge, MemoryBudget};
@@ -72,6 +72,8 @@ pub(super) struct SheetReader<R> {
     widths: Vec<WidthRange>,
     /// The pixels that `<sheetFormatPr>` gives to the other columns.
     default_width: Option<u16>,
+    /// The digits of the Normal font, which give the pixels.
+    digit: DigitWidth,
     /// The merged ranges of `<mergeCells>`, complete after the rows.
     merges: Vec<CellRange>,
     merges_read: bool,
@@ -129,8 +131,9 @@ struct Master {
 }
 
 impl<R: Read + Seek> SheetReader<R> {
-    /// A reader of the Worksheet part `part`, the Sheet `sheet`.
-    pub(super) fn new(entry: ZipEntry<R>, part: &str, sheet: &str) -> Self {
+    /// A reader of the Worksheet part `part`, the Sheet `sheet`, with widths
+    /// in digits of `digit`.
+    pub(super) fn new(entry: ZipEntry<R>, part: &str, sheet: &str, digit: DigitWidth) -> Self {
         Self {
             xml: XmlReader::new(BufReader::new(entry), part),
             part: part.to_owned(),
@@ -149,6 +152,7 @@ impl<R: Read + Seek> SheetReader<R> {
             at_end: false,
             widths: Vec::new(),
             default_width: None,
+            digit,
             merges: Vec::new(),
             merges_read: false,
             widths_charge: Charge::default(),
@@ -574,12 +578,12 @@ impl<R: Read + Seek> SheetReader<R> {
                             // Spec §9.1: of two, the first counts.
                             if !has_format && element.is(MAIN_NS, "sheetFormatPr") {
                                 has_format = true;
-                                self.default_width = default_width(&element);
+                                self.default_width = default_width(&element, self.digit);
                             }
                         }
                         3 if in_cols && element.is(MAIN_NS, "col") => {
                             let at = place(&self.sheet, &self.part, None, None);
-                            if let Some(range) = col_range(&element, &at)? {
+                            if let Some(range) = col_range(&element, &at, self.digit)? {
                                 self.widths_charge
                                     .push(&mut self.widths, range, budget)
                                     .map_err(|error| error.with_location(at))?;
@@ -640,7 +644,7 @@ impl<R: Read + Seek> SheetReader<R> {
 
     /// The widths of `<cols>` and of `<sheetFormatPr>` (spec §5.4).
     pub(super) fn widths(&self) -> ColumnWidths {
-        ColumnWidths::from_pixels(self.widths.clone(), self.default_width)
+        ColumnWidths::from_pixels(self.widths.clone(), self.default_width, self.digit)
     }
 
     /// The merged ranges of `<mergeCells>` ([ECMA-376-1] §18.3.1.55), after
@@ -708,13 +712,15 @@ impl<R: Read + Seek> SheetReader<R> {
 /// #827 11.3d; `default-width-written.xlsx`): `defaultColWidth`, else
 /// `baseColWidth` from 1 to 254 characters; an attribute that cannot be read
 /// counts as not given, so that no file stops opening for it.
-fn default_width(element: &Element<'_>) -> Option<u16> {
+fn default_width(element: &Element<'_>, digit: DigitWidth) -> Option<u16> {
     let attribute = |name| element.attribute(None, name).ok().flatten();
     attribute("defaultColWidth")
-        .and_then(|width| stored_width_pixels(width.parse().ok()?))
+        .and_then(|width| digit.stored_width_pixels(width.parse().ok()?))
         .or_else(|| {
             let chars = attribute("baseColWidth")?.parse().ok()?;
-            (1..=254).contains(&chars).then(|| base_width_pixels(chars))
+            (1..=254)
+                .contains(&chars)
+                .then(|| digit.base_width_pixels(chars))
         })
 }
 
@@ -916,7 +922,11 @@ struct Where<'a> {
 /// [`ErrorKind::Corrupt`] at `at` for a `min` or `max` missing, not a
 /// number or 0, a `hidden` that is not a boolean, a width that cannot be
 /// read.
-fn col_range(element: &Element<'_>, at: &Location) -> Result<Option<WidthRange>> {
+fn col_range(
+    element: &Element<'_>,
+    at: &Location,
+    digit: DigitWidth,
+) -> Result<Option<WidthRange>> {
     let fail = |why: &str| broken(why).with_location(at.clone());
     let number = |name: &str| -> Result<Option<u32>> {
         element.attribute(None, name)?.map_or(Ok(None), |text| {
@@ -943,7 +953,7 @@ fn col_range(element: &Element<'_>, at: &Location) -> Result<Option<WidthRange>>
             text.trim()
                 .parse::<f64>()
                 .ok()
-                .and_then(stored_width_pixels)
+                .and_then(|width| digit.stored_width_pixels(width))
                 .ok_or_else(|| fail(&format!("the width {text:?} cannot be read")))?,
         ),
     };
