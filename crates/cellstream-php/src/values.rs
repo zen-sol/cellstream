@@ -25,7 +25,7 @@ use std::marker::PhantomData;
 
 use crate::coerce::Coerced;
 use crate::dates::Date;
-use crate::enums::ArrayKind;
+use crate::enums::{ArrayKind, DateOrder};
 use crate::exception::{self, type_error, value_error};
 use crate::style::Style;
 use crate::{sheet, writer};
@@ -742,6 +742,9 @@ pub struct CsvOptions {
     infer_types: bool,
     decimal_separator: Bytes,
     escape_formulas: bool,
+    date_order: Option<DateOrder>,
+    date_separator: Option<Bytes>,
+    thousands_separator: Option<Bytes>,
 }
 
 #[php_impl]
@@ -770,6 +773,9 @@ impl CsvOptions {
         inferTypes: Coerced<bool>,
         decimalSeparator: Coerced<Bytes>,
         escapeFormulas: Coerced<bool>,
+        dateOrder: Option<DateOrder>,
+        dateSeparator: Coerced<Option<Bytes>>,
+        thousandsSeparator: Coerced<Option<Bytes>>,
     ) -> Self {
         Self {
             delimiter: delimiter.0,
@@ -782,6 +788,9 @@ impl CsvOptions {
             infer_types: inferTypes.0,
             decimal_separator: decimalSeparator.0,
             escape_formulas: escapeFormulas.0,
+            date_order: dateOrder,
+            date_separator: dateSeparator.0,
+            thousands_separator: thousandsSeparator.0,
         }
     }
 
@@ -895,6 +904,41 @@ impl CsvOptions {
     fn set_escape_formulas(&mut self, _: Readonly<bool>) {
         exception::readonly::<Self>("escapeFormulas");
     }
+
+    /// The order of the local dates that Type Inference recognises; reading
+    /// only.
+    #[php(getter)]
+    fn get_date_order(&self) -> Readonly<Option<DateOrder>> {
+        self.date_order.into()
+    }
+
+    #[php(setter)]
+    fn set_date_order(&mut self, _: Readonly<Option<DateOrder>>) {
+        exception::readonly::<Self>("dateOrder");
+    }
+
+    /// The separator of the local dates: `/`, `-` or `.`; reading only.
+    #[php(getter)]
+    fn get_date_separator(&self) -> Readonly<Option<Bytes>> {
+        self.date_separator.clone().into()
+    }
+
+    #[php(setter)]
+    fn set_date_separator(&mut self, _: Readonly<Option<Bytes>>) {
+        exception::readonly::<Self>("dateSeparator");
+    }
+
+    /// The separator of the thousands that Type Inference recognises;
+    /// reading only.
+    #[php(getter)]
+    fn get_thousands_separator(&self) -> Readonly<Option<Bytes>> {
+        self.thousands_separator.clone().into()
+    }
+
+    #[php(setter)]
+    fn set_thousands_separator(&mut self, _: Readonly<Option<Bytes>>) {
+        exception::readonly::<Self>("thousandsSeparator");
+    }
 }
 
 impl CsvOptions {
@@ -904,7 +948,29 @@ impl CsvOptions {
     ///
     /// `\ValueError` for an invalid option.
     pub fn read_options(&self) -> PhpResult<cellstream::CsvOptions> {
-        let options = self.core()?;
+        let mut options = self.core()?;
+        match (self.date_order, &self.date_separator) {
+            (Some(order), Some(separator)) => {
+                options = options.date_order(order.into(), character("dateSeparator", separator)?);
+            }
+            (None, None) => {}
+            _ => {
+                return Err(value_error(
+                    "CsvOptions::$dateOrder and CsvOptions::$dateSeparator must be given together",
+                ));
+            }
+        }
+        if let Some(separator) = &self.thousands_separator {
+            // Not `character`: U+00A0 and U+202F are more than one byte.
+            let text = std::str::from_utf8(&separator.0).unwrap_or_default();
+            let mut characters = text.chars();
+            let (Some(separator), None) = (characters.next(), characters.next()) else {
+                return Err(value_error(
+                    "CsvOptions::$thousandsSeparator must be one UTF-8 character",
+                ));
+            };
+            options = options.thousands_separator(separator);
+        }
         options
             .validate_read()
             .map_err(|error| value_error(error.to_string()))?;
@@ -934,7 +1000,8 @@ impl CsvOptions {
         Ok(options)
     }
 
-    /// The options of the Core but the line ending, which reading ignores.
+    /// The options of the Core but those that only reading or only writing
+    /// checks: the local forms and the line ending.
     fn core(&self) -> PhpResult<cellstream::CsvOptions> {
         let mut options = cellstream::CsvOptions::default()
             .enclosure(character("enclosure", &self.enclosure)?)

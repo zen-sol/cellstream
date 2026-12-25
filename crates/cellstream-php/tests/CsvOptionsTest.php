@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace CellStream\Tests;
 
 use CellStream\CsvOptions;
+use CellStream\DateOrder;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
@@ -21,6 +22,7 @@ final class CsvOptionsTest extends TestCase
             'delimiter' => null, 'enclosure' => '"', 'escape' => null, 'encoding' => 'UTF-8',
             'lineEnding' => "\r\n", 'sepLine' => false, 'bom' => false, 'inferTypes' => false,
             'decimalSeparator' => '.', 'escapeFormulas' => false,
+            'dateOrder' => null, 'dateSeparator' => null, 'thousandsSeparator' => null,
         ], self::properties(new CsvOptions()));
     }
 
@@ -38,12 +40,16 @@ final class CsvOptionsTest extends TestCase
             inferTypes: true,
             decimalSeparator: '',
             escapeFormulas: true,
+            dateOrder: DateOrder::YearMonthDay,
+            dateSeparator: '',
+            thousandsSeparator: "\xA0",
         );
 
         self::assertSame([
             'delimiter' => 'ab', 'enclosure' => "\xFF", 'escape' => '', 'encoding' => "\xE9t\xE9",
             'lineEnding' => "\t", 'sepLine' => true, 'bom' => true, 'inferTypes' => true,
             'decimalSeparator' => '', 'escapeFormulas' => true,
+            'dateOrder' => DateOrder::YearMonthDay, 'dateSeparator' => '', 'thousandsSeparator' => "\xA0",
         ], self::properties($options));
     }
 
@@ -104,6 +110,43 @@ final class CsvOptionsTest extends TestCase
         }
     }
 
+    /** @return iterable<string, array{CsvOptions, string}> */
+    public static function invalidLocalForms(): iterable
+    {
+        // Spec §9.4 (#323).
+        $together = 'CsvOptions::$dateOrder and CsvOptions::$dateSeparator must be given together';
+        $character = 'CsvOptions::$thousandsSeparator must be one UTF-8 character';
+        yield 'an order alone' => [new CsvOptions(dateOrder: DateOrder::DayMonthYear), $together];
+        yield 'a date separator alone' => [new CsvOptions(dateSeparator: '/'), $together];
+        yield 'date separator' => [
+            new CsvOptions(dateOrder: DateOrder::DayMonthYear, dateSeparator: ' '),
+            "the csv date separator ' ' is not '/', '-' or '.'",
+        ];
+        yield 'two-character date separator' => [
+            new CsvOptions(dateOrder: DateOrder::DayMonthYear, dateSeparator: '//'),
+            'CsvOptions::$dateSeparator must be one ASCII character, 2 bytes given',
+        ];
+        yield 'empty thousands separator' => [new CsvOptions(thousandsSeparator: ''), $character];
+        yield 'two-character thousands separator' => [new CsvOptions(thousandsSeparator: ',,'), $character];
+        yield 'thousands separator not UTF-8' => [new CsvOptions(thousandsSeparator: "\xA0"), $character];
+        yield 'thousands separator' => [new CsvOptions(thousandsSeparator: '_'), "the csv thousands separator '_' is not"];
+        yield 'thousands like decimals' => [
+            new CsvOptions(thousandsSeparator: '.'),
+            'the csv thousands and decimal separators are the same character',
+        ];
+    }
+
+    #[DataProvider('invalidLocalForms')]
+    #[Group('test-hooks')]
+    public function testTheLocalFormsAreCheckedOnlyForReading(CsvOptions $options, string $message): void
+    {
+        csv_write_options($options);
+
+        $this->expectException(\ValueError::class);
+        $this->expectExceptionMessage($message);
+        csv_read_options($options);
+    }
+
     #[Group('test-hooks')]
     public function testEveryLineEndingOfTheSpecIsValid(): void
     {
@@ -123,6 +166,8 @@ final class CsvOptionsTest extends TestCase
             'lineEnding' => $options->lineEnding, 'sepLine' => $options->sepLine,
             'bom' => $options->bom, 'inferTypes' => $options->inferTypes,
             'decimalSeparator' => $options->decimalSeparator, 'escapeFormulas' => $options->escapeFormulas,
+            'dateOrder' => $options->dateOrder, 'dateSeparator' => $options->dateSeparator,
+            'thousandsSeparator' => $options->thousandsSeparator,
         ];
     }
 }

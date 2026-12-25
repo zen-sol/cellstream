@@ -6,6 +6,7 @@ namespace CellStream\Tests;
 
 use CellStream\ArrayKind;
 use CellStream\BorderStyle;
+use CellStream\DateOrder;
 use CellStream\DiagonalDirection;
 use CellStream\Format;
 use CellStream\FormulaErrorReason;
@@ -48,6 +49,7 @@ final class EnumTest extends TestCase
             'General', 'Left', 'Center', 'Right', 'Fill', 'Justify', 'CenterContinuous', 'Distributed',
         ]];
         yield 'VAlign' => [VAlign::class, ['Top', 'Center', 'Bottom', 'Justify', 'Distributed']];
+        yield 'DateOrder' => [DateOrder::class, ['DayMonthYear', 'MonthDayYear', 'YearMonthDay']];
     }
 
     /**

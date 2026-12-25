@@ -118,8 +118,8 @@ fn number_into(number: f64, decimal_separator: char, out: &mut String) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::csv::infer::infer;
-    use crate::{DateTime, Duration, ErrorKind, ErrorValue};
+    use crate::csv::infer::{Forms, infer};
+    use crate::{CsvOptions, DateTime, Duration, ErrorKind, ErrorValue};
 
     /// The text of `value` with `decimal_separator`.
     fn written(value: &Value<'_>, decimal_separator: char) -> Result<String> {
@@ -307,9 +307,13 @@ mod tests {
             }
         }
         for decimal_separator in ['.', ','] {
+            let options = CsvOptions::default()
+                .infer_types(true)
+                .decimal_separator(decimal_separator);
+            let forms = Forms::new(&options).unwrap();
             for value in &values {
                 let text = written(value, decimal_separator).unwrap();
-                let back = infer(&text, decimal_separator, &mut crate::memory::budget()).unwrap();
+                let back = infer(&text, forms, &mut crate::memory::budget()).unwrap();
                 match (value, &back) {
                     // -0 and 0 are equal as f64: the bits tell the sign.
                     (Value::Number(a), Value::Number(b)) => {

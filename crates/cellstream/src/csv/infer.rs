@@ -1,28 +1,60 @@
 //! Type Inference: the Value of a csv field from its text, recognising only
-//! the forms the csv writer produces (spec §9.4).
+//! the forms the csv writer produces and the local ones the options declare
+//! (spec §9.4).
 
 use super::MAX_EXACT_INTEGER;
 use crate::error::Result;
 use crate::iso8601::{self, digits};
 use crate::memory::MemoryBudget;
-use crate::{DateTime, Duration, ErrorValue, Value};
+use crate::{CsvOptions, Date, DateOrder, DateTime, Duration, ErrorValue, Value};
 
-/// The Value of the non-empty `field`: a Number (with `decimal_separator`),
-/// Bool, Error Value, Date, [`DateTime`] or Duration if the whole text has the
-/// form the csv writer gives it, else a String (spec §9.4).
+/// The forms that Type Inference recognises, beside the fixed ones.
+#[derive(Clone, Copy)]
+pub(super) struct Forms {
+    decimal_separator: char,
+    /// The order of a local date and its separator.
+    date_order: Option<(DateOrder, char)>,
+    thousands_separator: Option<char>,
+}
+
+impl Forms {
+    /// The forms of `options`, `None` with Type Inference off.
+    pub(super) fn new(options: &CsvOptions) -> Option<Self> {
+        options.infer_types.then_some(Self {
+            decimal_separator: options.decimal_separator,
+            date_order: options.date_order,
+            thousands_separator: options.thousands_separator,
+        })
+    }
+}
+
+/// The Value of the non-empty `field`: a Number, Bool, Error Value, Date,
+/// [`DateTime`] or Duration if the whole text has the form the csv writer
+/// gives it or a local one of `forms`, else a String (spec §9.4).
 ///
 /// # Errors
 ///
 /// [`ErrorKind::MemoryBudgetExceeded`](crate::ErrorKind::MemoryBudgetExceeded)
-/// if the copy of a Number with a `decimal_separator` other than `.` does
-/// not fit in `budget`.
+/// if the copy of a Number with thousands, or a decimal separator other than
+/// `.`, does not fit in `budget`.
 pub(super) fn infer<'a>(
     field: &'a str,
-    decimal_separator: char,
+    forms: Forms,
     budget: &mut MemoryBudget,
 ) -> Result<Value<'a>> {
-    Ok(number(field, decimal_separator, budget)?
+    let decimal_separator = forms.decimal_separator;
+    let mut parsed = number(field, decimal_separator, budget)?;
+    if parsed.is_none()
+        && let Some(thousands_separator) = forms.thousands_separator
+    {
+        parsed = grouped(field, thousands_separator, decimal_separator, budget)?;
+    }
+    Ok(parsed
         .map(Value::Number)
+        .or_else(|| {
+            let (order, separator) = forms.date_order?;
+            local_date(field, order, separator)
+        })
         .or_else(|| boolean(field).map(Value::Bool))
         // Spec §9.4 Q8: a known Error Value in any case.
         .or_else(|| ErrorValue::known_ignoring_case(field).map(Value::Error))
@@ -30,6 +62,80 @@ pub(super) fn infer<'a>(
         .or_else(|| date_time(field).map(Value::DateTime))
         .or_else(|| duration(field).map(Value::Duration))
         .unwrap_or(Value::String(field)))
+}
+
+/// The Date of day, month and year in `order` around `separator`, or the
+/// [`DateTime`] with a space and `h:mm` or `h:mm:ss` after it (spec §9.4,
+/// #323).
+fn local_date(text: &str, order: DateOrder, separator: char) -> Option<Value<'static>> {
+    let (date, time) = match text.split_once(' ') {
+        Some((date, time)) => (date, Some(time)),
+        None => (text, None),
+    };
+    let mut parts = date.split(separator);
+    let (first, second, third) = (parts.next()?, parts.next()?, parts.next()?);
+    if parts.next().is_some() {
+        return None;
+    }
+    let (year, month, day) = match order {
+        DateOrder::DayMonthYear => (third, second, first),
+        DateOrder::MonthDayYear => (third, first, second),
+        DateOrder::YearMonthDay => (first, second, third),
+    };
+    let year = u16::try_from(digits(year, 4)?).ok()?;
+    let date = Date::new(year, one_or_two_digits(month)?, one_or_two_digits(day)?)?;
+    let Some(time) = time else {
+        return Some(Value::Date(date));
+    };
+    let (hours, minute, second, micros) = if let Some(clock) = clock(time) {
+        clock
+    } else {
+        let (hours, minute) = time.split_once(':')?;
+        (hours, u8::try_from(digits(minute, 2)?).ok()?, 0, 0)
+    };
+    let hour = one_or_two_digits(hours)?;
+    DateTime::new(date, hour, minute, second, micros).map(Value::DateTime)
+}
+
+/// The number in one or two ASCII digits.
+fn one_or_two_digits(text: &str) -> Option<u8> {
+    let number = digits(text, 1).or_else(|| digits(text, 2))?;
+    u8::try_from(number).ok()
+}
+
+/// The Number of `text` with `thousands_separator` between groups of three
+/// digits, the first of one to three without a leading zero, then optional
+/// decimals and no exponent (spec §9.4, #323). The copy without separators
+/// is held in `budget` while it is parsed.
+fn grouped(
+    text: &str,
+    thousands_separator: char,
+    decimal_separator: char,
+    budget: &mut MemoryBudget,
+) -> Result<Option<f64>> {
+    let magnitude = text.strip_prefix('-').unwrap_or(text);
+    let (integer, decimals) = match magnitude.split_once(decimal_separator) {
+        Some((integer, decimals)) => (integer, Some(decimals)),
+        None => (magnitude, None),
+    };
+    let all_digits = |text: &str| text.bytes().all(|byte| byte.is_ascii_digit());
+    let mut groups = integer.split(thousands_separator);
+    let first = groups.next().unwrap_or_default();
+    if !(1..=3).contains(&first.len())
+        || !all_digits(first)
+        || first.starts_with('0')
+        || !groups.all(|group| group.len() == 3 && all_digits(group))
+        || decimals.is_some_and(|decimals| !all_digits(decimals))
+    {
+        return Ok(None);
+    }
+    budget.reserve(text.len())?;
+    let mut copy = String::with_capacity(text.len());
+    copy.extend(text.chars().filter(|&c| c != thousands_separator));
+    let parsed = number(&copy, decimal_separator, budget);
+    drop(copy);
+    budget.release(text.len());
+    parsed
 }
 
 /// The Duration of `h:mm:ss` with an optional `-` and fraction, `None`
@@ -184,7 +290,7 @@ fn strip_digits(text: &[u8]) -> Option<&[u8]> {
 #[cfg(test)]
 mod tests {
     use crate::csv::Reader;
-    use crate::{CsvOptions, Date, DateTime, Duration, ErrorValue, ReadOptions, Value};
+    use crate::{CsvOptions, Date, DateOrder, DateTime, Duration, ErrorValue, ReadOptions, Value};
 
     /// The Value of a field, owned.
     #[derive(Debug, PartialEq)]
@@ -201,10 +307,15 @@ mod tests {
     /// The Value of the one field in `input`, read with Type Inference,
     /// `decimal_separator` and `;` as delimiter.
     fn field_with(input: &str, decimal_separator: char) -> Field {
-        let csv = CsvOptions::default()
-            .infer_types(true)
-            .decimal_separator(decimal_separator)
-            .delimiter(';');
+        field_of(
+            input,
+            CsvOptions::default().decimal_separator(decimal_separator),
+        )
+    }
+
+    /// As [`field_with`], with the options of `csv`.
+    fn field_of(input: &str, csv: CsvOptions) -> Field {
+        let csv = csv.infer_types(true).delimiter(';');
         let mut reader = Reader::open(input.as_bytes(), ReadOptions::default().csv(csv)).unwrap();
         reader.select_sheet(0).unwrap();
         let row = reader.next_row().unwrap().unwrap();
@@ -402,6 +513,144 @@ mod tests {
             "２０２４-03-01",
         ] {
             assert_eq!(field(text), Field::String(text.into()), "{text:?}");
+        }
+    }
+
+    /// Italian forms: the day first after `/`, `.` for the thousands and `,`
+    /// for the decimals.
+    fn italian() -> CsvOptions {
+        CsvOptions::default()
+            .decimal_separator(',')
+            .date_order(DateOrder::DayMonthYear, '/')
+            .thousands_separator('.')
+    }
+
+    // Spec §9.4 (#323): the local forms are off by default.
+    #[test]
+    fn local_forms_are_off_by_default() {
+        for text in ["01/03/2024", "01/03/2024 13:45", "1.000", "1.000,5"] {
+            assert_eq!(field_with(text, ','), Field::String(text.into()));
+        }
+    }
+
+    // Spec §9.4 (#323): day and month of 1 or 2 digits, the year of 4, in
+    // the order and with the separator declared; the ISO form is still read.
+    #[test]
+    fn a_local_date_follows_the_order_and_the_separator() {
+        let first_of_march = Field::Date(Date::new(2024, 3, 1).unwrap());
+        for (order, separator, text) in [
+            (DateOrder::DayMonthYear, '/', "01/03/2024"),
+            (DateOrder::DayMonthYear, '/', "1/3/2024"),
+            (DateOrder::DayMonthYear, '.', "1.3.2024"),
+            (DateOrder::DayMonthYear, '-', "01-03-2024"),
+            (DateOrder::DayMonthYear, '-', "2024-03-01"),
+            (DateOrder::MonthDayYear, '/', "3/1/2024"),
+            (DateOrder::MonthDayYear, '/', "2024-03-01"),
+            (DateOrder::YearMonthDay, '/', "2024/03/01"),
+            (DateOrder::YearMonthDay, '-', "2024-3-1"),
+        ] {
+            let csv = CsvOptions::default().date_order(order, separator);
+            assert_eq!(field_of(text, csv), first_of_march, "{text:?}");
+        }
+        for text in [
+            "01/03/24",
+            "1/3/24",
+            "01-03-2024",
+            "01.03.2024",
+            "2024/03/01",
+            "31/02/2024",
+            "13/13/2024",
+            "03/2024",
+            "01/03",
+            "001/3/2024",
+            "/3/2024",
+            "01/03/2024/",
+            "01/03/02024",
+            "01/03/0000",
+            " 01/03/2024",
+            "2024-3-1",
+            "٠١/03/2024",
+        ] {
+            assert_eq!(field_of(text, italian()), Field::String(text.into()));
+        }
+    }
+
+    // Spec §9.4 (#323): after a space `hh:mm` or `hh:mm:ss`, the hour also of
+    // one digit, the fraction after `.`.
+    #[test]
+    fn a_local_date_can_have_a_time() {
+        for (text, expected) in [
+            ("01/03/2024 13:45", date_time(13, 45, 0, 0)),
+            ("1/3/2024 1:45", date_time(1, 45, 0, 0)),
+            ("01/03/2024 13:45:07", date_time(13, 45, 7, 0)),
+            ("01/03/2024 1:45:00.5", date_time(1, 45, 0, 500_000)),
+            ("2024-03-01T13:45:00", date_time(13, 45, 0, 0)),
+        ] {
+            assert_eq!(field_of(text, italian()), expected, "{text:?}");
+        }
+        for text in [
+            "01/03/2024 13:45:00,5",
+            "01/03/2024T13:45:00",
+            "01/03/2024 24:00",
+            "01/03/2024 13:60",
+            "01/03/2024 13:4",
+            "01/03/2024 013:45",
+            "01/03/2024 13:45.5",
+            "01/03/2024  13:45",
+            "01/03/2024 13",
+            "01/03/2024 ",
+            "2024-03-01 13:45",
+            "13:45",
+        ] {
+            assert_eq!(field_of(text, italian()), Field::String(text.into()));
+        }
+    }
+
+    // Spec §9.4 (#323): groups of exactly three digits after a first one of
+    // one to three without a leading zero, then optional decimals.
+    #[test]
+    fn thousands_are_groups_of_three_digits() {
+        for (text, expected) in [
+            ("1.000", 1000.0),
+            ("-1.000,5", -1000.5),
+            ("1.000.000", 1_000_000.0),
+            ("123.456,75", 123_456.75),
+            ("1234,5", 1234.5),
+            ("1000", 1000.0),
+            ("1,5e3", 1500.0),
+            ("9.007.199.254.740.992", 9_007_199_254_740_992.0),
+        ] {
+            assert_eq!(field_of(text, italian()), Field::Number(expected));
+        }
+        for text in [
+            "1.00",
+            "1.0000",
+            "1.000000",
+            "1.000.00",
+            "1234.567",
+            "01.000",
+            "0.000",
+            ".000",
+            "1.",
+            "1.000.",
+            "1..000",
+            "1.000,",
+            "1.000,5,5",
+            "1.000,500.000",
+            "1.000e3",
+            "1.000,5E+3",
+            "+1.000",
+            "--1.000",
+            "1 000",
+            "1.٠٠٠",
+            "9.007.199.254.740.993",
+        ] {
+            assert_eq!(field_of(text, italian()), Field::String(text.into()));
+        }
+        for separator in [',', '\'', ' ', '\u{a0}', '\u{202f}'] {
+            let csv = CsvOptions::default().thousands_separator(separator);
+            let text = format!("12{separator}345.5");
+            assert_eq!(field_of(&text, csv), Field::Number(12345.5));
         }
     }
 

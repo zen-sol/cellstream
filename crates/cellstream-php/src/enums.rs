@@ -16,6 +16,7 @@ pub fn register(module: ModuleBuilder) -> ModuleBuilder {
         .enumeration::<DiagonalDirection>()
         .enumeration::<HAlign>()
         .enumeration::<VAlign>()
+        .enumeration::<DateOrder>()
 }
 
 /// Whether a Sheet shows in the tabs.
@@ -253,6 +254,22 @@ pub enum VAlign {
     Justify,
     Distributed,
 }
+
+/// The order of day, month and year in the dates of a csv.
+#[php_enum]
+#[php(name = "CellStream\\DateOrder")]
+#[derive(Clone, Copy)]
+pub enum DateOrder {
+    DayMonthYear,
+    MonthDayYear,
+    YearMonthDay,
+}
+
+from_core!(DateOrder {
+    DayMonthYear,
+    MonthDayYear,
+    YearMonthDay,
+});
 
 /// A File Format, backed by its extension.
 #[php_enum]

@@ -9,6 +9,7 @@ use CellStream\BorderStyle;
 use CellStream\Cell;
 use CellStream\CorruptWorkbook;
 use CellStream\CsvOptions;
+use CellStream\DateOrder;
 use CellStream\ErrorValue;
 use CellStream\Font;
 use CellStream\Format;
@@ -120,6 +121,25 @@ final class SheetTest extends TestCase
         $rows = self::csv("3,3.5,9007199254740992,-9007199254740992,9.007199254740994E+15,1E+21\n", inferTypes: true)->rows();
 
         self::assertSame([1 => [3, 3.5, 9007199254740992, -9007199254740992, 9007199254740994.0, 1.0E+21]], iterator_to_array($rows));
+    }
+
+    public function testTheLocalFormsOfACsvAreReadAsDeclared(): void
+    {
+        // Spec §9.4 (#323): U+202F is more than one byte.
+        foreach (['.' => '1.234,5', "\u{202F}" => "1\u{202F}234,5"] as $separator => $number) {
+            $row = self::csvWith("01/03/2024 13:45;$number\n", new CsvOptions(
+                delimiter: ';',
+                inferTypes: true,
+                decimalSeparator: ',',
+                dateOrder: DateOrder::DayMonthYear,
+                dateSeparator: '/',
+                thousandsSeparator: $separator,
+            ))->rows()->current();
+
+            self::assertInstanceOf(\DateTimeImmutable::class, $row[0]);
+            self::assertSame('2024-03-01 13:45:00', $row[0]->format('Y-m-d H:i:s'));
+            self::assertSame(1234.5, $row[1]);
+        }
     }
 
     public function testAnErrorIsAnErrorValueWithItsCode(): void
@@ -393,8 +413,13 @@ final class SheetTest extends TestCase
     /** The one Sheet of the csv `$text`. */
     private static function csv(string $text, bool $inferTypes = false): \CellStream\Sheet
     {
+        return self::csvWith($text, new CsvOptions(inferTypes: $inferTypes));
+    }
+
+    private static function csvWith(string $text, CsvOptions $options): \CellStream\Sheet
+    {
         $url = 'data://text/plain;base64,' . base64_encode($text);
 
-        return Reader::open($url, format: Format::Csv, csv: new CsvOptions(inferTypes: $inferTypes))->firstSheet();
+        return Reader::open($url, format: Format::Csv, csv: $options)->firstSheet();
     }
 }
