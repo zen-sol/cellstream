@@ -2,6 +2,8 @@
 source: crates/cellstream/tests/ods_oracle.rs
 input_file: crates/cellstream/tests/files/libreoffice/xlpm-probes-excel-dynamic-forms.ods
 ---
+[custom property]
+AppVersion - → String("16.0300")
 [value]
 0!B4 Error(Ref) → Error(Name)
 0!B5 Error(Ref) → Error(Name)

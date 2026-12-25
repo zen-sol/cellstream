@@ -10,6 +10,13 @@ property description Some("")
 property last_modified_by Some("")
 property created Some(Timestamp { seconds: 1672795939 })
 property modified Some(Timestamp { seconds: 1672795977 })
+property custom "MSIP_Label_b002e552-5bac-4e77-a8f2-1e8fdcadcedf_Enabled" String("true")
+property custom "MSIP_Label_b002e552-5bac-4e77-a8f2-1e8fdcadcedf_SetDate" String("2023-01-04T01:32:57Z")
+property custom "MSIP_Label_b002e552-5bac-4e77-a8f2-1e8fdcadcedf_Method" String("Standard")
+property custom "MSIP_Label_b002e552-5bac-4e77-a8f2-1e8fdcadcedf_Name" String("defa4170-0d19-0005-0004-bc88714345d2")
+property custom "MSIP_Label_b002e552-5bac-4e77-a8f2-1e8fdcadcedf_SiteId" String("f9465cb1-7889-4d9a-b552-fdd0addf0eb1")
+property custom "MSIP_Label_b002e552-5bac-4e77-a8f2-1e8fdcadcedf_ActionId" String("43a29b8b-cfaa-4953-89de-3bb88812ecdd")
+property custom "MSIP_Label_b002e552-5bac-4e77-a8f2-1e8fdcadcedf_ContentBits" String("0")
 sheet 0 Week1 Visible
 default width 0 101
 width 0 0 161

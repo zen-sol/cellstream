@@ -10,6 +10,12 @@ property description None
 property last_modified_by Some("Chiara Marcheschi")
 property created Some(Timestamp { seconds: 1480701677 })
 property modified Some(Timestamp { seconds: 1490688739 })
+property custom "TGK_DBID" String("TGK_01")
+property custom "TGK_VERSION" String("5.2.3.0-SNAPSHOT")
+property custom "TGK_DOCID" String("e17fade1-4cef-4b39-aed3-569c9c98551b")
+property custom "TGK_STATUS" String("DB_NAV")
+property custom "TGK_HIDDEN_RC" String("{2B0EC025-287A-42C9-90F3-9FD04AC8F706}")
+property custom "TGK_CUSTOM_XML" String("{20A5F204-C67D-477C-B772-C48FB5F2D05E}")
 sheet 0 Sheet1 Visible
 sheet 1 Sales Plan Visible
 width 1 0 114

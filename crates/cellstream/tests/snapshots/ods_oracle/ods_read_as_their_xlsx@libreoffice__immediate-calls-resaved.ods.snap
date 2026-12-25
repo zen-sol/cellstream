@@ -2,6 +2,8 @@
 source: crates/cellstream/tests/ods_oracle.rs
 input_file: crates/cellstream/tests/files/libreoffice/immediate-calls-resaved.ods
 ---
+[custom property]
+AppVersion - → String("16.0300")
 [formula]
 0!C1 Some("=LAMBDA(x,x)(1)") → None
 0!C2 Some("=(LAMBDA(x,x))(1)") → None

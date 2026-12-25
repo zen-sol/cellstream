@@ -680,9 +680,18 @@ final class ErrorValue
  * is set and empty. The constructor checks nothing, and keeps a string that is
  * not UTF-8: the Writer does in `create()`. A date stays the object passed
  * in. Writing a property throws an `\Exception` and leaves it as it is.
+ *
+ * `$custom` holds the custom properties by name, each a string, an int, a
+ * float, a bool or a date, which comes back in UTC. A name such as `42` is an
+ * int key, as in any array of PHP. A null is a property that is not set, and
+ * is not written. `create()` throws `InvalidValue` for two names equal
+ * regardless of case, an empty name and a number that is not finite,
+ * `LimitExceeded` for a name over 255 characters, and a `\TypeError` for a
+ * value of another type.
  */
 final class DocumentProperties
 {
+    /** @param array<array-key, string|int|float|bool|\DateTimeInterface|null> $custom */
     public function __construct(
         public readonly ?string $title = null,
         public readonly ?string $subject = null,
@@ -692,6 +701,7 @@ final class DocumentProperties
         public readonly ?string $lastModifiedBy = null,
         public readonly ?\DateTimeInterface $created = null,
         public readonly ?\DateTimeInterface $modified = null,
+        public readonly array $custom = [],
     ) {}
 }
 

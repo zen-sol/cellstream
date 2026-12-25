@@ -65,6 +65,7 @@ final class ValueObjectTest extends TestCase
         self::assertSame([
             'title' => null, 'subject' => null, 'author' => null, 'keywords' => null,
             'description' => null, 'lastModifiedBy' => null, 'created' => null, 'modified' => null,
+            'custom' => [],
         ], self::properties(new DocumentProperties()));
     }
 
@@ -83,7 +84,7 @@ final class ValueObjectTest extends TestCase
         self::assertSame([
             'title' => 'Budget', 'subject' => '', 'author' => 'Ada', 'keywords' => 'a, b',
             'description' => str_repeat('x', 40_000), 'lastModifiedBy' => "\u{0}",
-            'created' => null, 'modified' => null,
+            'created' => null, 'modified' => null, 'custom' => [],
         ], self::properties($properties));
     }
 
@@ -108,6 +109,20 @@ final class ValueObjectTest extends TestCase
         new DocumentProperties(created: new \stdClass());
     }
 
+    public function testTheCustomPropertiesAreTheArrayPassedInCopiedAsInPhp(): void
+    {
+        // Spec §7.2 (Q7): pure data, not even the types are checked.
+        $custom = ['Client' => 'Rossi', 'Empty' => null, "\xe9" => new \stdClass()];
+        // @phpstan-ignore argument.type
+        $properties = new DocumentProperties(custom: $custom);
+        $expected = $custom;
+        $custom['Client'] = 'Bianchi';
+        $read = $properties->custom;
+        $read['Client'] = 'Verdi';
+
+        self::assertSame($expected, $properties->custom);
+    }
+
     /** @return array<string, mixed> */
     private static function properties(DocumentProperties $p): array
     {
@@ -115,6 +130,7 @@ final class ValueObjectTest extends TestCase
             'title' => $p->title, 'subject' => $p->subject, 'author' => $p->author,
             'keywords' => $p->keywords, 'description' => $p->description,
             'lastModifiedBy' => $p->lastModifiedBy, 'created' => $p->created, 'modified' => $p->modified,
+            'custom' => $p->custom,
         ];
     }
 }

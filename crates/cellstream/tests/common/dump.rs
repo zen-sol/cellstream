@@ -42,6 +42,9 @@ pub(crate) fn dump_reader<R: Read + Seek>(
     ));
     line(format!("property created {:?}", p.created));
     line(format!("property modified {:?}", p.modified));
+    for (name, value) in p.custom {
+        line(format!("property custom {name:?} {value:?}"));
+    }
     // The text of each Style, made once: that of every Cell was most of the
     // time of the corpus tests.
     let mut styles = HashMap::new();

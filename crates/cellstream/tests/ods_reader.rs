@@ -1890,6 +1890,11 @@ fn the_properties_of_excel_and_libreoffice_read() {
         expected.last_modified_by = author;
         expected.created = Some(Timestamp::from_unix_seconds(1_795_035_066));
         expected.modified = Some(Timestamp::from_unix_seconds(1_795_035_066));
+        // LibreOffice keeps the version of `docProps/app.xml` there.
+        if folder == "libreoffice" {
+            let version = cellstream::PropertyValue::String("16.0300".to_owned());
+            expected.custom = vec![("AppVersion".to_owned(), version)];
+        }
         assert_eq!(read, expected, "{folder}");
     }
 }

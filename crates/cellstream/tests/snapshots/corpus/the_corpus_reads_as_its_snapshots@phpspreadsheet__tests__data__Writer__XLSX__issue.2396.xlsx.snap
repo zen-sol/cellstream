@@ -10,6 +10,13 @@ property description None
 property last_modified_by Some("Microsoft Office User")
 property created Some(Timestamp { seconds: 1636819907 })
 property modified Some(Timestamp { seconds: 1636819954 })
+property custom "MSIP_Label_d5a3b3d1-43a1-4cb9-bcfb-f51bbaaf59e2_Enabled" String("true")
+property custom "MSIP_Label_d5a3b3d1-43a1-4cb9-bcfb-f51bbaaf59e2_SetDate" String("2021-11-13T16:11:48Z")
+property custom "MSIP_Label_d5a3b3d1-43a1-4cb9-bcfb-f51bbaaf59e2_Method" String("Standard")
+property custom "MSIP_Label_d5a3b3d1-43a1-4cb9-bcfb-f51bbaaf59e2_Name" String("Proprietary")
+property custom "MSIP_Label_d5a3b3d1-43a1-4cb9-bcfb-f51bbaaf59e2_SiteId" String("9d1d17d8-372b-4b23-a9fc-1e5d895c89a1")
+property custom "MSIP_Label_d5a3b3d1-43a1-4cb9-bcfb-f51bbaaf59e2_ActionId" String("d0d0c1d5-5b38-4446-b6b9-980e231a1f19")
+property custom "MSIP_Label_d5a3b3d1-43a1-4cb9-bcfb-f51bbaaf59e2_ContentBits" String("2")
 sheet 0 Sheet1 Visible
 default width 0 88
 sheet 1 Sheet2 Visible

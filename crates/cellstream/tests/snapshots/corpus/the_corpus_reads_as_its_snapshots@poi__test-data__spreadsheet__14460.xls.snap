@@ -10,6 +10,12 @@ property description None
 property last_modified_by Some("Dennis Doubleday")
 property created Some(Timestamp { seconds: 1035385909 })
 property modified Some(Timestamp { seconds: 1037059847 })
+property custom "_AdHocReviewCycleID" Number(261367832.0)
+property custom "_EmailSubject" String("Portable SpendMetrix Report Template")
+property custom "_AuthorEmail" String("sam@righthandmanager.com")
+property custom "_AuthorEmailDisplayName" String("Sam Kinney")
+property custom "_PreviousAdHocReviewCycleID" Number(1490761309.0)
+property custom "_ReviewingToolsShownOnce" String("")
 sheet 0 Summary Visible
 width 0 0..=1 73
 width 0 2..=4 89

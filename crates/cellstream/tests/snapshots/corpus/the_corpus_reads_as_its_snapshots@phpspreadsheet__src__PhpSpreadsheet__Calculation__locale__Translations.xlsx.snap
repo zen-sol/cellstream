@@ -10,6 +10,13 @@ property description Some("Test document for PhpSpreadsheet, generated using PHP
 property last_modified_by Some("")
 property created Some(Timestamp { seconds: 1619868195 })
 property modified Some(Timestamp { seconds: 1762731282 })
+property custom "MSIP_Label_b002e552-5bac-4e77-a8f2-1e8fdcadcedf_ActionId" String("89018290-b311-4f5c-8da2-264b96594610")
+property custom "MSIP_Label_b002e552-5bac-4e77-a8f2-1e8fdcadcedf_ContentBits" String("0")
+property custom "MSIP_Label_b002e552-5bac-4e77-a8f2-1e8fdcadcedf_Enabled" String("true")
+property custom "MSIP_Label_b002e552-5bac-4e77-a8f2-1e8fdcadcedf_Method" String("Standard")
+property custom "MSIP_Label_b002e552-5bac-4e77-a8f2-1e8fdcadcedf_Name" String("defa4170-0d19-0005-0004-bc88714345d2")
+property custom "MSIP_Label_b002e552-5bac-4e77-a8f2-1e8fdcadcedf_SetDate" String("2022-09-14T07:50:17Z")
+property custom "MSIP_Label_b002e552-5bac-4e77-a8f2-1e8fdcadcedf_SiteId" String("f9465cb1-7889-4d9a-b552-fdd0addf0eb1")
 sheet 0 Excel Localisation Visible
 default width 0 60
 width 0 0 73

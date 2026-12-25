@@ -10,6 +10,8 @@ property description None
 property last_modified_by Some("Administrator")
 property created Some(Timestamp { seconds: 1646119866 })
 property modified Some(Timestamp { seconds: 1646184012 })
+property custom "ICV" String("9DF0DAF8AAF848C381FEF03A736C6D48")
+property custom "KSOProductBuildVer" String("2052-11.1.0.11365")
 sheet 0 橱柜柜体 Visible
 width 0 0 35
 width 0 1 43

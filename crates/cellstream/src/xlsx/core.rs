@@ -32,6 +32,8 @@ pub(super) const CORE: Layout = Layout {
         (Field::Modified, "dcterms:modified"),
     ],
     date_attributes: " xsi:type=\"dcterms:W3CDTF\"",
+    // In `docProps/custom.xml`.
+    custom: None,
     keywords: Keywords::First,
     corrupt,
 };

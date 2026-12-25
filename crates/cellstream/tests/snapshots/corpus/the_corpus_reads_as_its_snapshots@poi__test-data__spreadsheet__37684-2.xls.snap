@@ -10,6 +10,8 @@ property description None
 property last_modified_by Some("ezzeldeen")
 property created Some(Timestamp { seconds: 1046250082 })
 property modified Some(Timestamp { seconds: 1170837357 })
+property custom "OI$DOCKEY" String("ETQ$APPLICATION_NAME=DOCWORK&ETQ$FORM_NAME=DOCWORK_DOCUMENT&ETQ$KEY_NAME=DOCWORK_ID&ETQ$KEY_VALUE=1697")
+property custom "OI$ORIGINAL_DOC_ID" String("1697")
 sheet 0 Page1 Visible
 width 0 2 75
 width 0 9 79

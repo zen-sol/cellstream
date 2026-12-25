@@ -10,6 +10,8 @@ input_file: crates/cellstream/tests/files/libreoffice/excel-02-values.ods
 0!B35 Some(Border { style: Thin, color: None }) → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
 [borders.top]
 0!B35 Some(Border { style: Thin, color: None }) → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+[custom property]
+AppVersion - → String("16.0300")
 [formula]
 0!B17 - → Some("=TRUE()")
 0!B18 - → Some("=FALSE()")

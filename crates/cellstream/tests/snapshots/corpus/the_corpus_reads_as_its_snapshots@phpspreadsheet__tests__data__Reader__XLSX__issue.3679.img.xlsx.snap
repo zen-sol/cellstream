@@ -10,4 +10,11 @@ property description None
 property last_modified_by Some("Owen Leibman")
 property created Some(Timestamp { seconds: 1692517077 })
 property modified Some(Timestamp { seconds: 1692517139 })
+property custom "MSIP_Label_b002e552-5bac-4e77-a8f2-1e8fdcadcedf_Enabled" String("true")
+property custom "MSIP_Label_b002e552-5bac-4e77-a8f2-1e8fdcadcedf_SetDate" String("2023-08-20T07:38:59Z")
+property custom "MSIP_Label_b002e552-5bac-4e77-a8f2-1e8fdcadcedf_Method" String("Standard")
+property custom "MSIP_Label_b002e552-5bac-4e77-a8f2-1e8fdcadcedf_Name" String("defa4170-0d19-0005-0004-bc88714345d2")
+property custom "MSIP_Label_b002e552-5bac-4e77-a8f2-1e8fdcadcedf_SiteId" String("f9465cb1-7889-4d9a-b552-fdd0addf0eb1")
+property custom "MSIP_Label_b002e552-5bac-4e77-a8f2-1e8fdcadcedf_ActionId" String("54be6b73-bd88-482f-8c24-02abba235d21")
+property custom "MSIP_Label_b002e552-5bac-4e77-a8f2-1e8fdcadcedf_ContentBits" String("0")
 sheet 0 Sheet1 Visible

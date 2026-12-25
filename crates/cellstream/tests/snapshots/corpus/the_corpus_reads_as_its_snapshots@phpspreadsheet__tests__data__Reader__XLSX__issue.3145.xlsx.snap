@@ -10,6 +10,14 @@ property description None
 property last_modified_by Some("Microsoft Office User")
 property created Some(Timestamp { seconds: 1444636647 })
 property modified Some(Timestamp { seconds: 1666870921 })
+property custom "ContentTypeId" String("0x01010025F62E729827564FBF14680B450B1552")
+property custom "MSIP_Label_5ca10afa-1f94-4bc7-b2f2-080ba3b0bcd3_Enabled" String("true")
+property custom "MSIP_Label_5ca10afa-1f94-4bc7-b2f2-080ba3b0bcd3_SetDate" String("2021-04-16T11:09:38Z")
+property custom "MSIP_Label_5ca10afa-1f94-4bc7-b2f2-080ba3b0bcd3_Method" String("Privileged")
+property custom "MSIP_Label_5ca10afa-1f94-4bc7-b2f2-080ba3b0bcd3_Name" String("5ca10afa-1f94-4bc7-b2f2-080ba3b0bcd3")
+property custom "MSIP_Label_5ca10afa-1f94-4bc7-b2f2-080ba3b0bcd3_SiteId" String("d2007bef-127d-4591-97ac-10d72fe28031")
+property custom "MSIP_Label_5ca10afa-1f94-4bc7-b2f2-080ba3b0bcd3_ActionId" String("0377eaab-d0ed-4eb1-9c4b-4637a4f80130")
+property custom "MSIP_Label_5ca10afa-1f94-4bc7-b2f2-080ba3b0bcd3_ContentBits" String("0")
 sheet 0 Import Template Visible
 default width 0 80
 width 0 0 260

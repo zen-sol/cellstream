@@ -10,4 +10,10 @@ property description Some("Open Source is a development methodology; Free Softwa
 property last_modified_by Some("Mark Baker")
 property created Some(Timestamp { seconds: 1560162477 })
 property modified Some(Timestamp { seconds: 1561202693 })
+property custom "Checked by" String("PHPUnit")
+property custom "Publisher" String("PHPOffice Suite")
+property custom "Tested" Bool(true)
+property custom "Counter" Number(15.0)
+property custom "Refactor Date" Timestamp(Timestamp { seconds: 1560160800 })
+property custom "Rate" Number(1.15)
 sheet 0 Sheet1 Visible

@@ -10,6 +10,16 @@ property description None
 property last_modified_by Some("Montague, Cherise")
 property created Some(Timestamp { seconds: 1396885732 })
 property modified Some(Timestamp { seconds: 1468504858 })
+property custom "_Version" String("01")
+property custom "Effective Date" String("2014-11-24T00:00:00Z")
+property custom "Topic" String("Reference Documents")
+property custom "Sequence" String("02")
+property custom "Document Type" String("05: Data Entry and Governance Rules")
+property custom "_DCDateModified" String("")
+property custom "Document Owner" String("")
+property custom "Today" String("2016-07-14T09:45:51Z")
+property custom "_Status" String("")
+property custom "Last Review Date" String("")
 sheet 0 Instructions Visible
 width 0 0 53
 width 0 1 61

@@ -10,6 +10,13 @@ property description None
 property last_modified_by Some("JOYE Lionel")
 property created Some(Timestamp { seconds: 1340403783 })
 property modified Some(Timestamp { seconds: 1398272613 })
+property custom "_AdHocReviewCycleID" Number(1877134353.0)
+property custom "_NewReviewCycle" String("")
+property custom "_EmailSubject" String("OMUR : pb calcul B52 lié à carto")
+property custom "_AuthorEmail" String("regis.macaluso@renault.com")
+property custom "_AuthorEmailDisplayName" String("MACALUSO Regis")
+property custom "_PreviousAdHocReviewCycleID" Number(-191176361.0)
+property custom "_ReviewingToolsShownOnce" String("")
 sheet 0 Sheet Visible
 default width 0 80
 width 0 0..=1 135

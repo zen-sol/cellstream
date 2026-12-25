@@ -10,6 +10,15 @@ property description None
 property last_modified_by Some("Rui Baptista")
 property created Some(Timestamp { seconds: 1316683913 })
 property modified Some(Timestamp { seconds: 1353894829 })
+property custom "Ind_Nao" Number(0.0)
+property custom "Ind_Sim" Number(0.0)
+property custom "int_c" Number(0.0)
+property custom "int_f" Number(0.0)
+property custom "int_i" Number(0.0)
+property custom "int_min" Number(0.0)
+property custom "int1_f" Number(0.0)
+property custom "int1_i" Number(0.0)
+property custom "int1_min" Number(0.0)
 sheet 0 QuadroDB Visible
 default width 0 80
 width 0 0..=255 80

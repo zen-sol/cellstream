@@ -10,6 +10,7 @@ property description None
 property last_modified_by Some("Nail")
 property created Some(Timestamp { seconds: 1270035480 })
 property modified Some(Timestamp { seconds: 1625162955 })
+property custom "KSOProductBuildVer" String("2052-10.1.0.5973")
 sheet 0 My sheet Visible
 width 0 0 164
 width 0 1..=16383 64

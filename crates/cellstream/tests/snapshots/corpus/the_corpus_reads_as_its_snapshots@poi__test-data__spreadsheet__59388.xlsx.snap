@@ -10,6 +10,8 @@ property description None
 property last_modified_by Some("ryoii")
 property created Some(Timestamp { seconds: 1625882003 })
 property modified Some(Timestamp { seconds: 1626077050 })
+property custom "ICV" String("771BF913EDCE4D2FA4F6E1299CA52AFA")
+property custom "KSOProductBuildVer" String("2052-11.1.0.10667")
 sheet 0 Sheet1 Visible
 default width 0 63
 style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }

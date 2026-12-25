@@ -74,6 +74,7 @@ final class DocumentProperties {
         public readonly ?string $author = null, public readonly ?string $keywords = null,
         public readonly ?string $description = null, public readonly ?string $lastModifiedBy = null,
         public readonly ?\DateTimeInterface $created = null, public readonly ?\DateTimeInterface $modified = null,
+        public readonly array $custom = [],   // proprietà personalizzate, nome => string|int|float|bool|\DateTimeInterface|null (§5.6, §7.1)
     ) {}
 }
 
@@ -160,7 +161,7 @@ function memory_peak_usage(): int {}
 
 Le stringhe degli oggetti valore (`ErrorValue::$code`, `Cell::$formula`, le stringhe di `DocumentProperties`, `Style`, `Font` e `Border`) e il `$message` di un'eccezione costruita da PHP tengono i byte così come sono, anche non UTF-8, e i getter li restituiscono uguali: il costruttore non dà mai `\TypeError` per l'encoding. Il controllo arriva quando l'oggetto si usa: `addRow` dà `InvalidValue` per un `ErrorValue`, una Formula o uno Style non UTF-8, `create` per delle `DocumentProperties`, col messaggio che nomina la proprietà (`Cell::$formula is not UTF-8`); il `$message` non si controlla mai ([Fase 7, 7.16 R9](https://github.com/zen-sol/cellstream/issues/471), decisione dell'utente).
 
-Document Properties: in lettura le date sono `DateTimeImmutable` in UTC; in scrittura un `DateTimeInterface` vale il suo istante, `getTimestamp()`: il fuso conta e i microsecondi si scartano ([Fase 7, 7.14a](https://github.com/zen-sol/cellstream/issues/471), decisione dell'utente).
+Document Properties: in lettura le date sono `DateTimeImmutable` in UTC; in scrittura un `DateTimeInterface` vale il suo istante, `getTimestamp()`: il fuso conta e i microsecondi si scartano ([Fase 7, 7.14a](https://github.com/zen-sol/cellstream/issues/471), decisione dell'utente). Le proprietà personalizzate (`$custom`) sono un array nome => valore: un numero intero si legge `int` come nelle Cell, un nome come `"42"` è la chiave intera 42, come in ogni array PHP. In scrittura `null` vuol dire "non impostata" e si salta, come per `title`; un array o un altro oggetto dà `\TypeError` da `create`, un nome o un testo non UTF-8 e un `int` oltre ±2^53 `InvalidValue` (decisione dell'utente, [Fase 11, 11.4a](https://github.com/zen-sol/cellstream/issues/827)).
 
 ### 7.2 Comportamento
 

@@ -96,6 +96,77 @@ final class WriterTest extends TestCase
         self::assertSame('2026-12-02 09:30:00', $properties->created?->format('Y-m-d H:i:s'));
     }
 
+    #[DataProvider('workbookExtensions')]
+    public function testTheCustomPropertiesComeBackFromTheReader(string $extension): void
+    {
+        // Spec §5.6, §7.1: a whole number is an int, a date its instant in
+        // UTC; a numeric name is an int key.
+        $path = self::temporary($extension);
+        $flag = true;
+        $date = new \DateTimeImmutable('2026-12-02 10:30:00', new \DateTimeZone('Europe/Rome'));
+        $custom = ['Text è' => 'à €', 'Empty' => '', 'Int' => 42, 'Whole' => 3.0, 'Float' => 0.1, 'Bool' => &$flag, 7 => false];
+        $writer = Writer::create($path, properties: new DocumentProperties(custom: [...$custom, 'Date' => $date]));
+        $writer->addSheet('S');
+        $writer->close();
+
+        $read = Reader::open($path)->properties()->custom;
+
+        $date = array_pop($read);
+        self::assertInstanceOf(\DateTimeImmutable::class, $date);
+        self::assertSame('2026-12-02 09:30:00 UTC', $date->format('Y-m-d H:i:s e'));
+        self::assertSame(
+            ['Text è' => 'à €', 'Empty' => '', 'Int' => 42, 'Whole' => 3, 'Float' => 0.1, 'Bool' => true, 0 => false],
+            $read,
+        );
+    }
+
+    #[DataProvider('workbookExtensions')]
+    public function testANullCustomPropertyIsNotSet(string $extension): void
+    {
+        // Spec §7.1: as for a null title, also with a name another one has.
+        $path = self::temporary($extension);
+        $null = null;
+        $custom = ['A' => null, 'n' => 1, 'N' => null, 'R' => &$null];
+        $writer = Writer::create($path, properties: new DocumentProperties(custom: $custom));
+        $writer->addSheet('S');
+        $writer->close();
+
+        self::assertSame(['n' => 1], Reader::open($path)->properties()->custom);
+    }
+
+    /** @return iterable<string, array{array<array-key, mixed>, class-string<\Throwable>, string}> */
+    public static function wrongCustomProperties(): iterable
+    {
+        $types = 'is not a string, an int, a float, a bool or a DateTimeInterface';
+        yield 'array' => [['n' => []], \TypeError::class, "DocumentProperties::\$custom[\"n\"] $types"];
+        yield 'object' => [['n' => new \stdClass()], \TypeError::class, "DocumentProperties::\$custom[\"n\"] $types"];
+        yield 'text' => [['n' => "\xe9"], InvalidValue::class, 'DocumentProperties::$custom["n"] is not UTF-8'];
+        yield 'name' => [["\xe9" => 1], InvalidValue::class, 'a key of DocumentProperties::$custom is not UTF-8'];
+        yield 'int' => [['n' => 2 ** 53 + 1], InvalidValue::class, 'the int 9007199254740993 is beyond ±2^53'];
+        yield 'NAN' => [['n' => \NAN], InvalidValue::class, 'custom document property "n" is not a finite number'];
+        yield 'case' => [['n' => 1, 'N' => 2], InvalidValue::class, 'custom document property "N" has the name of another, regardless of case'];
+    }
+
+    /**
+     * @param array<array-key, mixed> $custom
+     * @param class-string<\Throwable> $class
+     */
+    #[DataProvider('wrongCustomProperties')]
+    public function testAWrongCustomPropertyIsAnErrorOfCreate(array $custom, string $class, string $message): void
+    {
+        $path = self::temporary('xlsx');
+        // @phpstan-ignore argument.type
+        $properties = new DocumentProperties(custom: $custom);
+
+        try {
+            Writer::create($path, properties: $properties);
+            self::fail('no exception');
+        } catch (\Throwable $e) {
+            self::assertSame([$class, $message], [$e::class, $e->getMessage()]);
+        }
+        self::assertFileDoesNotExist($path);
+    }
+
     /** @return iterable<string, array{string}> */
     public static function propertyStrings(): iterable
     {

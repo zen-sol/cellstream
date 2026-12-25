@@ -10,6 +10,11 @@ property description None
 property last_modified_by Some("XPVMWARE01")
 property created Some(Timestamp { seconds: 1152157281 })
 property modified Some(Timestamp { seconds: 1213880582 })
+property custom "_AdHocReviewCycleID" Number(836808220.0)
+property custom "_EmailSubject" String("Suggested amended CEP application for 2007")
+property custom "_AuthorEmail" String("gwendy@ceibs.edu")
+property custom "_AuthorEmailDisplayName" String("Wendy Gao")
+property custom "_ReviewingToolsShownOnce" String("")
 sheet 0 Application Form (CEP) Visible
 default width 0 63
 width 0 0 33

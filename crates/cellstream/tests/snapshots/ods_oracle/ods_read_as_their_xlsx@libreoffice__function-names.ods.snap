@@ -2,6 +2,8 @@
 source: crates/cellstream/tests/ods_oracle.rs
 input_file: crates/cellstream/tests/files/libreoffice/function-names.ods
 ---
+[custom property]
+AppVersion - → String("16.0300")
 [default width]
 0 - → 58
 [formula]

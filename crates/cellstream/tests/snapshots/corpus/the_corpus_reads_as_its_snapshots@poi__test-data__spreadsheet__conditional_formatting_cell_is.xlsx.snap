@@ -10,6 +10,12 @@ property description None
 property last_modified_by Some("Chiara Marcheschi")
 property created Some(Timestamp { seconds: 1480701677 })
 property modified Some(Timestamp { seconds: 1489406239 })
+property custom "TGK_DBID" String("TGK_01")
+property custom "TGK_VERSION" String("5.2.3.0-SNAPSHOT")
+property custom "TGK_DOCID" String("e17fade1-4cef-4b39-aed3-569c9c98551b")
+property custom "TGK_STATUS" String("DB_NAV")
+property custom "TGK_HIDDEN_RC" String("{2B0EC025-287A-42C9-90F3-9FD04AC8F706}")
+property custom "TGK_CUSTOM_XML" String("{20A5F204-C67D-477C-B772-C48FB5F2D05E}")
 sheet 0 _TGK_HIDDEN Visible
 style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("Template00") None s0

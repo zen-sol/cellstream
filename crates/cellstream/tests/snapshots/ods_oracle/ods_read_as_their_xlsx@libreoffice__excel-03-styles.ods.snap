@@ -58,6 +58,8 @@ input_file: crates/cellstream/tests/files/libreoffice/excel-03-styles.ods
 0!B47 Some(Border { style: DashDotDot, color: None }) → Some(Border { style: DashDotDot, color: Some(Color { r: 0, g: 0, b: 0 }) })
 0!B49 Some(Border { style: MediumDashDotDot, color: None }) → Some(Border { style: MediumDashDotDot, color: Some(Color { r: 0, g: 0, b: 0 }) })
 0!B51 Some(Border { style: SlantDashDot, color: None }) → Some(Border { style: MediumDashed, color: Some(Color { r: 0, g: 0, b: 0 }) })
+[custom property]
+AppVersion - → String("16.0300")
 [font.size]
 0!B13 Some(10.3) → Some(10.3000001907349)
 [h_align]

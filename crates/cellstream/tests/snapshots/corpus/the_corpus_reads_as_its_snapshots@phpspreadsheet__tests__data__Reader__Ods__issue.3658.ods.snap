@@ -10,6 +10,14 @@ property description None
 property last_modified_by None
 property created Some(Timestamp { seconds: 1692839063 })
 property modified Some(Timestamp { seconds: 1692877037 })
+property custom "AppVersion" String("16.0300")
+property custom "MSIP_Label_b002e552-5bac-4e77-a8f2-1e8fdcadcedf_ActionId" String("7c91c978-1f69-4a5e-869b-3571e812b58a")
+property custom "MSIP_Label_b002e552-5bac-4e77-a8f2-1e8fdcadcedf_ContentBits" String("0")
+property custom "MSIP_Label_b002e552-5bac-4e77-a8f2-1e8fdcadcedf_Enabled" String("true")
+property custom "MSIP_Label_b002e552-5bac-4e77-a8f2-1e8fdcadcedf_Method" String("Standard")
+property custom "MSIP_Label_b002e552-5bac-4e77-a8f2-1e8fdcadcedf_Name" String("defa4170-0d19-0005-0004-bc88714345d2")
+property custom "MSIP_Label_b002e552-5bac-4e77-a8f2-1e8fdcadcedf_SetDate" String("2023-08-24T01:05:41Z")
+property custom "MSIP_Label_b002e552-5bac-4e77-a8f2-1e8fdcadcedf_SiteId" String("f9465cb1-7889-4d9a-b552-fdd0addf0eb1")
 sheet 0 Sheet1 Visible
 default width 0 63
 width 0 0..=16383 63
