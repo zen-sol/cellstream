@@ -22,6 +22,7 @@ mod writer;
 pub use self::reader::Reader;
 pub(crate) use self::sheet::open_formula;
 pub use self::writer::Writer;
+pub(crate) use self::writer::error_code;
 use crate::{Error, ErrorKind, Location};
 
 /// The namespaces of ODF 1.4 Part 3 §3.1.3, Table 1.

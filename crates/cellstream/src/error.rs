@@ -305,14 +305,16 @@ impl FormulaError {
 pub enum FormulaErrorReason {
     /// The text is outside the Canonical Formula Syntax.
     Syntax,
-    /// The target File Format does not have the function.
+    /// The target File Format does not have the function or, in a conversion,
+    /// no File Format does.
     UnavailableFunction,
     /// The function does not take this number of arguments.
     ArgumentCount,
     /// A reference to what the Workbook to write cannot have: another
-    /// Workbook, a table or, in xls, a defined name.
+    /// Workbook, a table or, in xls and in a conversion, a defined name.
     UnsupportedReference,
-    /// The Workbook has no Sheet with the name cited; found by `finish`.
+    /// The Workbook has no Sheet with the name cited; found by `finish`, or
+    /// in a conversion with the Cell.
     MissingSheet,
     /// The target File Format cannot hold another element of the Formula,
     /// such as `#` or `@` in xls and ods.

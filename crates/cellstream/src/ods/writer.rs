@@ -1332,7 +1332,7 @@ enum Prepared {
 ///
 /// [`ErrorKind::InvalidValue`] for any other code, `#GETTING_DATA` and
 /// `#SPILL!` included, or an [`ErrorValue::Other`] not shaped like a code.
-fn error_code(value: &ErrorValue) -> Result<&'static str> {
+pub(crate) fn error_code(value: &ErrorValue) -> Result<&'static str> {
     value.written_code(&ERROR_VALUES, "ods")
 }
 

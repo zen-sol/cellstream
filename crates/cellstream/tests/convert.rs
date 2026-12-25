@@ -12,9 +12,9 @@ use std::path::{Path, PathBuf};
 
 use cellstream::{
     ArrayKind, BorderStyle, Borders, CellInput, CellRange, ConversionReport, ConvertOptions,
-    CsvOptions, DocumentProperties, Error, ErrorKind, Format, FormulaErrorReason, LossReason,
-    PropertyValue, ReadOptions, SheetOptions, Style, StyleFidelity, Timestamp, Value, WriteOptions,
-    convert_path, create_path, open_path,
+    CsvOptions, DocumentProperties, Error, ErrorKind, ErrorValue, Format, FormulaErrorReason,
+    LossReason, PropertyValue, ReadOptions, SheetOptions, Style, StyleFidelity, Timestamp, Value,
+    WriteOptions, convert_path, create_path, open_path,
 };
 use tempfile::TempDir;
 
@@ -700,4 +700,224 @@ fn a_cell_past_the_grid_is_an_error() {
     let error = convert(&source, &dir.path().join("to.xls")).unwrap_err();
     assert_eq!(error.kind(), ErrorKind::LimitExceeded);
     assert_eq!(names(&dir), ["from.xlsx"]);
+}
+
+// #827 11.7c: an Error Value the target cannot store becomes `#VALUE!`, as
+// Excel writes for older versions, and is in the report; the others stay.
+#[test]
+fn an_error_value_the_target_refuses_becomes_value() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("from.csv");
+    std::fs::write(&source, "#CALC!,#GETTING_DATA,#N/A,#SPILL!\r\n").unwrap();
+    let options = || {
+        let csv = CsvOptions::default().infer_types(true);
+        ConvertOptions::default().read(ReadOptions::default().csv(csv))
+    };
+    let codes = |codes: [&str; 4]| {
+        let cells = (0..).zip(codes);
+        let cells = cells.map(|(column, code)| (column, format!("Error({code})"), None));
+        cells.collect::<Vec<_>>()
+    };
+    let classic = codes(["Value", "GettingData", "Na", "Value"]);
+    let ods = codes(["Value", "Value", "Na", "Value"]);
+    for (name, expected, refused) in [
+        ("to.xls", &classic, vec![0, 3]),
+        ("to.xlsx", &classic, vec![0, 3]),
+        ("to.ods", &ods, vec![0, 1, 3]),
+    ] {
+        let target = dir.path().join(name);
+        let report = convert_path(&source, &target, options()).unwrap();
+        assert_eq!(row_of(&target), *expected, "{name}");
+        let count = refused.len() as u64;
+        assert_eq!(counts(&report), [(LossReason::ErrorValue, count)]);
+        let first = report.losses()[0].first();
+        assert!(first[0].to_string().contains("#CALC!"), "{}", first[0]);
+        let columns: Vec<_> = first.iter().map(|loss| place(loss).2.unwrap()).collect();
+        assert_eq!(columns, refused, "{name}");
+        let error = convert_path(&source, &target, options().strict(true)).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::InvalidValue);
+        assert_eq!(place(&error).2, Some(0));
+    }
+    // A csv holds every code.
+    let target = dir.path().join("to.csv");
+    convert_path(&source, &target, options().strict(true)).unwrap();
+    assert_eq!(text(&target), text(&source));
+}
+
+// #827 11.7c: the same for a Cached Result, whose Formula stays: the
+// `#SPILL!` and `#CALC!` of Excel desktop, two with a Formula and two without.
+#[test]
+fn a_formula_stays_when_its_error_value_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let target = dir.path().join("to.xlsx");
+    let report = convert(&files::fixture("rich-errors.xlsx"), &target).unwrap();
+    assert_eq!(counts(&report), [(LossReason::ErrorValue, 4)]);
+    let mut reader = open_path(&target, ReadOptions::default()).unwrap();
+    reader.select_sheet(0).unwrap();
+    let mut errors = Vec::new();
+    while let Some(row) = reader.next_row().unwrap() {
+        if [1, 3, 5, 6].contains(&row.index()) {
+            let cell = row.get(1).unwrap();
+            assert_eq!(cell.value(), Value::Error(ErrorValue::Value));
+            errors.push(cell.formula().map(std::borrow::Cow::into_owned));
+        }
+    }
+    let formula = |text: &str| Some(text.to_owned());
+    let expected = [
+        formula("=SEQUENCE(1,2)"),
+        formula("=FILTER(D2:D4,D2:D4>100)"),
+        None,
+        None,
+    ];
+    assert_eq!(errors, expected);
+}
+
+// #827 11.7c: a Formula with a defined name, which no Writer writes, leaves
+// its Value; a parameter of LET in its scope is no defined name.
+#[test]
+fn a_formula_with_a_defined_name_leaves_its_value() {
+    let dir = tempfile::tempdir().unwrap();
+    let formulas = [
+        "=1+Rate",
+        "=LET(x,1,x)",
+        "=SUM(Data!Local)",
+        "=A5+1",
+        "=LET(x,1,Rate)",
+        "=LET(x,x,1)",
+    ];
+    let cells = formulas.map(|formula| CellInput::new(7.0).with_formula(formula));
+    let source = row_file(&dir, "from.xlsx", cells.to_vec());
+    for to in WORKBOOKS {
+        let target = dir.path().join(format!("to.{}", extension(to)));
+        let report = convert(&source, &target).unwrap();
+        // xls has no LET.
+        let kept: &[usize] = if to == Format::Xls { &[3] } else { &[1, 3] };
+        let written = row_of(&target);
+        for (index, (_, value, formula)) in written.iter().enumerate() {
+            assert_eq!(value, "Number(7.0)");
+            let expected = kept.contains(&index).then_some(formulas[index]);
+            assert_eq!(formula.as_deref(), expected, "{to:?}");
+        }
+        let lost = (formulas.len() - kept.len()) as u64;
+        assert_eq!(counts(&report), [(LossReason::Formula, lost)]);
+        let first = &report.losses()[0].first()[0];
+        assert_eq!(place(first), (Some("Data"), Some(0), Some(0)));
+        let formula = first.formula().unwrap();
+        assert_eq!(formula.reason(), FormulaErrorReason::UnsupportedReference);
+        assert_eq!(formula.position(), Some(3));
+        assert!(first.to_string().contains("Rate"), "{first}");
+    }
+}
+
+// #827 11.7c, user decision: a call of a name that is no known function, such
+// as a LAMBDA with a name or a function of a macro, leaves its Value; a call
+// of a parameter in its scope stays, and so do `#`, `@` and a long text.
+#[test]
+fn a_formula_that_calls_an_unknown_name_leaves_its_value() {
+    let dir = tempfile::tempdir().unwrap();
+    let long = format!("=\"{}\"", "a".repeat(300));
+    let formulas = [
+        "=1+MyFunction(A5)",
+        "=SUM(A5,A6)",
+        "=LET(f,LAMBDA(x,x+1),f(1))",
+        "=LET(f,LAMBDA(x,x+1),f(1))+f(1)",
+        "=SUM(A5#)",
+        "=SUM(@A5:A6)",
+        &long,
+    ];
+    let cells = formulas.map(|formula| CellInput::new(7.0).with_formula(formula));
+    let source = row_file(&dir, "from.xlsx", cells.to_vec());
+    for (to, kept) in [
+        // What xls and ods do not have is a loss for itself.
+        (Format::Xls, &[1][..]),
+        (Format::Xlsx, &[1, 2, 4, 5, 6]),
+        (Format::Ods, &[1, 2]),
+    ] {
+        let target = dir.path().join(format!("to.{}", extension(to)));
+        let report = convert(&source, &target).unwrap();
+        for (index, (_, value, formula)) in row_of(&target).iter().enumerate() {
+            assert_eq!(value, "Number(7.0)");
+            let expected = kept.contains(&index).then_some(formulas[index]);
+            assert_eq!(formula.as_deref(), expected, "{to:?}");
+        }
+        let lost = (formulas.len() - kept.len()) as u64;
+        assert_eq!(counts(&report), [(LossReason::Formula, lost)]);
+        let first = &report.losses()[0].first()[0];
+        assert_eq!(place(first), (Some("Data"), Some(0), Some(0)));
+        let formula = first.formula().unwrap();
+        assert_eq!(formula.reason(), FormulaErrorReason::UnavailableFunction);
+        assert_eq!(formula.position(), Some(3));
+        assert!(first.to_string().contains("MyFunction"), "{first}");
+        let options = ConvertOptions::default().strict(true);
+        convert_path(&source, &target, options).unwrap_err();
+    }
+}
+
+// #827 11.7c: a Formula that cites a Sheet the target does not have, such as
+// a chart sheet left out, leaves its Value instead of failing at the end; one
+// that cites a later Sheet, in any case, stays.
+#[test]
+fn a_formula_that_cites_a_sheet_not_written_leaves_its_value() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("from.xlsx");
+    let mut writer = create_path(&source, WriteOptions::default()).unwrap();
+    writer.start_sheet("One", &[]).unwrap();
+    let formulas = ["=LATER!A1+1", "=1+Gone!A1", "=SUM(One:Gone!A1)"];
+    let cells = formulas.map(|formula| CellInput::new(7.0).with_formula(formula));
+    writer.add_row(0, (0..).zip(cells), None).unwrap();
+    writer.start_sheet("Later", &[]).unwrap();
+    writer.start_sheet("Gone", &[]).unwrap();
+    writer.finish().unwrap();
+    let renamed = ("name=\"Gone\"", "name=\"New\"");
+    patch(&source, "xl/workbook.xml", renamed);
+    for to in WORKBOOKS {
+        let target = dir.path().join(format!("to.{}", extension(to)));
+        let report = convert(&source, &target).unwrap();
+        assert_eq!(counts(&report), [(LossReason::Formula, 2)], "{to:?}");
+        let first = &report.losses()[0].first()[0];
+        assert_eq!(place(first), (Some("One"), Some(0), Some(1)));
+        let formula = first.formula().unwrap();
+        assert_eq!(formula.reason(), FormulaErrorReason::MissingSheet);
+        assert_eq!(formula.position(), Some(3));
+        let written = row_of(&target);
+        let kept = written[0].2.as_deref().unwrap();
+        assert!(kept.eq_ignore_ascii_case("=LATER!A1+1"), "{to:?} {kept}");
+        assert_eq!((&written[1].2, &written[2].2), (&None, &None), "{to:?}");
+    }
+}
+
+// #827 11.7c, user decision: a Normal font of the source that the target
+// refuses is a loss among the Styles, and the target has its own; it is an
+// error where a refused Style is one, and when the caller asked for it.
+#[test]
+fn a_refused_normal_font_is_a_loss() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("from.ods");
+    let long = "A font whose name is 32 letters.";
+    for (font, size) in [("Verdana", 500.0), (long, 10.0)] {
+        normal_font_file(&source, (font, size));
+        for name in ["to.xls", "to.xlsx"] {
+            let target = dir.path().join(name);
+            let report = convert(&source, &target).unwrap();
+            assert_eq!(counts(&report), [(LossReason::Style, 1)], "{font}");
+            let first = &report.losses()[0].first()[0];
+            assert_eq!(place(first), (None, None, None));
+            let own = dir.path().join("own.ods");
+            assert!(convert(&target, &own).unwrap().is_empty());
+            assert!(!styles_part(&own).contains(font));
+
+            let asked = WriteOptions::default().normal_font(font, size);
+            let faithful = WriteOptions::default().style_fidelity(StyleFidelity::Strict);
+            for options in [
+                ConvertOptions::default().strict(true),
+                ConvertOptions::default().write(faithful),
+                ConvertOptions::default().write(asked),
+            ] {
+                convert_path(&source, &target, options).unwrap_err();
+            }
+            let given = WriteOptions::default().normal_font("Arial", 11.0);
+            let options = ConvertOptions::default().write(given).strict(true);
+            assert!(convert_path(&source, &target, options).unwrap().is_empty());
+        }
+    }
 }

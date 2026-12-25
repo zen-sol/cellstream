@@ -22,7 +22,9 @@ use self::scope::{Arguments, Parameters};
 use crate::cited_sheets::CitedSheet;
 use crate::grid::{MAX_COLUMN, MAX_ROW};
 use crate::row::Shift;
+use crate::sheet_name::sheet_name_key;
 use crate::{Error, ErrorKind, ErrorValue, FormulaErrorReason, Result};
+use std::collections::HashSet;
 use std::convert::Infallible;
 
 /// The prefix a file gives a future function ([MS-XLSX] 2.2.3).
@@ -336,6 +338,63 @@ pub(crate) fn parse(text: &str) -> Result<Formula> {
         _ => Ok(()),
     })?;
     Ok(formula)
+}
+
+/// Checks that `text`, a Formula in Canonical Formula Syntax, holds in a
+/// copy of its Workbook that has no defined names and only the Sheets of
+/// `sheets`, the keys of their names (spec §6, #827 11.7c).
+///
+/// # Errors
+///
+/// As [`parse`]; [`FormulaErrorReason::UnsupportedReference`] for a defined
+/// name, [`FormulaErrorReason::MissingSheet`] for another Sheet,
+/// [`FormulaErrorReason::UnavailableFunction`] for a call of an unknown name,
+/// which the text does not tell apart: a defined name or a function of a
+/// macro or of an add-in.
+pub(crate) fn check_copy(text: &str, sheets: &HashSet<String>) -> Result<()> {
+    let mut formula = parse(text)?;
+    let cited = cited_sheets(text, &formula);
+    if let Some(missing) = cited
+        .iter()
+        .find(|cited| !sheets.contains(&sheet_name_key(&cited.name)))
+    {
+        return Err(missing.missing());
+    }
+    let defined_name = |name: &str| {
+        Error::invalid_formula(
+            FormulaErrorReason::UnsupportedReference,
+            format!("the defined name {name} is not copied"),
+        )
+    };
+    check(text, &formula, |kind| match kind {
+        OperandKind::Name(name) if name.scope != Scope::Workbook => Err(defined_name(&name.text)),
+        _ => Ok(()),
+    })?;
+    walk_names(
+        &mut formula.expr,
+        &mut Parameters::default(),
+        &mut |at, name, role, parameters| match role {
+            Role::Name if !parameters.has_name(name) => {
+                Err(defined_name(name).in_formula(Some(at.character(text))))
+            }
+            Role::Call
+                if !parser::is_known_function(name)
+                    && !parameters.has_name(name)
+                    // `#`, `@` and a text constant, outside the lists of
+                    // functions.
+                    && ![ANCHOR_ARRAY, SINGLE, LONG_TEXT]
+                        .iter()
+                        .any(|call| name.eq_ignore_ascii_case(call)) =>
+            {
+                Err(Error::invalid_formula(
+                    FormulaErrorReason::UnavailableFunction,
+                    format!("the function {name} is unknown, and a conversion does not copy it"),
+                )
+                .in_formula(Some(at.character(text))))
+            }
+            _ => Ok(()),
+        },
+    )
 }
 
 /// Whether `kind` refers to another Workbook.
