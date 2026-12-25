@@ -141,6 +141,7 @@ Ogni modulo registra le sue funzioni e classi con un proprio `register(module)`:
 | Comandi di `cargo xtask`, con l'elenco nella doc del modulo | `xtask/src/main.rs` |
 | `corpus fetch` (sha256), `corpus pin <owner/repo>`, il manifest | `xtask/src/corpus.rs` |
 | `corpus compare`: Values di cellstream contro il csv di LibreOffice | `xtask/src/libreoffice.rs` |
+| Apertura in Excel desktop prima di un rilascio: file rifiutati o riparati (`CorruptLoad`), poi `excel compare`, Value e Formule di cellstream contro la copia ricalcolata da Excel | `scripts/excel.ps1`, `xtask/src/excel.rs`; le differenze note in `scripts/excel-known.txt` |
 | `libreoffice fixtures`: le fixture xlsx di Excel convertite in ods | `xtask/src/fixtures.rs` |
 | `libreoffice written-formulas`: le Formule scritte in ods da cellstream e convertite in xlsx | `xtask/src/written.rs` |
 | `stub --check`: lo stub PHP scritto a mano contro quello generato | `xtask/src/stub.rs` |

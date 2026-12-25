@@ -8,6 +8,9 @@
 //! - `corpus compare`: compares the Values cellstream reads with the csv
 //!   export of `LibreOffice` (`CELLSTREAM_SOFFICE`), report in
 //!   `target/libreoffice-compare.txt`;
+//! - `excel compare <list> [known]`: compares the Values and the Formulas of
+//!   the files `scripts/excel.ps1` opened in Excel with the copies Excel
+//!   saved, but for the known differences (`scripts/excel-known.txt`);
 //! - `libreoffice fixtures [name...]`: converts the xlsx fixtures of
 //!   `crates/cellstream/tests/files/excel/` (only the named ones, when
 //!   given) into ods in `crates/cellstream/tests/files/libreoffice/` with
@@ -23,6 +26,7 @@
 //!   Linux; docblocks, `final` and bodies are left out.
 
 mod corpus;
+mod excel;
 mod fixtures;
 mod libreoffice;
 mod soffice;
@@ -49,6 +53,10 @@ fn main() -> ExitCode {
                 &target.join("libreoffice-compare.txt"),
             )
         }
+        ["excel", "compare", list] => excel::compare_command(Path::new(list), None),
+        ["excel", "compare", list, known] => {
+            excel::compare_command(Path::new(list), Some(Path::new(known)))
+        }
         ["libreoffice", "fixtures", only @ ..] => {
             let files = root.join("../crates/cellstream/tests/files");
             fixtures::fixtures_command(
@@ -74,7 +82,8 @@ fn main() -> ExitCode {
         }
         _ => Err(
             "usage: cargo xtask corpus fetch | corpus pin <owner/repo> [SPDX] \
-                  | corpus compare | libreoffice fixtures [name...] \
+                  | corpus compare | excel compare <list> [known] \
+                  | libreoffice fixtures [name...] \
                   | libreoffice written-formulas | stub --check <extension.so>"
                 .to_owned(),
         ),

@@ -1,0 +1,48 @@
+# The Cells of the checklist files where Excel does not show what cellstream
+# reads, for a known reason: `scripts/excel.ps1` fails on every other one, and
+# on a line here that no longer happens. Left what cellstream reads in the
+# file, right in the xlsx copy of Excel. The facts are in the README of
+# crates/cellstream/tests/files/excel.
+
+# Excel saves #GETTING_DATA in xlsx as #N/A.
+02-values.xls: Values!B21: Error(GettingData) | Error(Na)
+02-values.xlsx: Values!B26: Error(GettingData) | Error(Na)
+
+# Written with a wrong Cached Result: Excel recalculates.
+12-formulas.xls: Recalc!B1: Number(5.0) =1+1 | Number(2.0) =1+1
+11-formulas.xlsx: Recalc!B1: Number(5.0) =1+1 | Number(2.0) =1+1
+11-formulas.ods: Recalc!B1: Number(5.0) =1+1 | Number(2.0) =1+1
+11-formulas.xlsx: Formulas!B71: Empty ="" | String("") =""
+
+# Excel writes these Formulas its own way.
+11-formulas.xlsx: Formulas!B21: Number(12.0) =SUM(data!B2:A1) | Number(12.0) =SUM(data!A1:B2)
+11-formulas.ods: Formulas!B21: Number(12.0) =SUM(data!B2:A1) | Number(12.0) =SUM(data!A1:B2)
+11-formulas.xlsx: Formulas!B39: Number(3.0) =SUM(data:S3!A1) | Number(3.0) =SUM('data:S3'!A1)
+11-formulas.xlsx: Formulas!B59: Number(3.0) =SUM( data!A1 , data!A2 ) | Number(3.0) =SUM( data!A1, data!A2 )
+11-formulas.xlsx: Formulas!B63: Number(1.0) =DATA!A1 | Number(1.0) =data!A1
+
+# The copy past the limit of cellstream keeps the Cached Result of the file it
+# is made from.
+15-formula-256-character-constant.xlsx: Formula!B1: Number(255.0) =LEN("zyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy | Number(256.0) =LEN("zyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
+
+# Excel reads the tab of an ods as a space.
+02-values.ods: Values!B6: String("a\tb") | String("a b")
+
+# A Date with [h]:mm:ss: Excel saves it as a Duration.
+03-styles.ods: Styles!C100: Number(45352.0) | Duration(Duration { micros: 3918412800000000 })
+
+# An Error Value of an ods is a Formula for Excel, `=#N/A`, but for the #REF! of
+# a Sheet, which is the constant.
+02-values.ods: Values!B19: Error(Null) | Error(Null) =#NULL!
+02-values.ods: Values!B20: Error(Div0) | Error(Div0) =#DIV/0!
+02-values.ods: Values!B21: Error(Value) | Error(Value) =#VALUE!
+02-values.ods: Values!B22: Error(Ref) | Error(Ref) =#REF!
+02-values.ods: Values!B23: Error(Name) | Error(Name) =#NAME?
+02-values.ods: Values!B24: Error(Num) | Error(Num) =#NUM!
+02-values.ods: Values!B25: Error(Na) | Error(Na) =#N/A
+11-formulas.ods: Formulas!C42: Error(Value) | Error(Value) =#VALUE!
+11-formulas.ods: Formulas!C43: Error(Value) | Error(Value) =#VALUE!
+11-formulas.ods: Formulas!C53: Error(Ref) | Error(Ref) =#REF!
+11-formulas.ods: Formulas!C54: Error(Ref) | Error(Ref) =#REF!
+11-formulas.ods: Formulas!C55: Error(Na) | Error(Na) =#N/A
+11-formulas.ods: Formulas!B54: Error(Ref) =#REF! | Error(Ref)
