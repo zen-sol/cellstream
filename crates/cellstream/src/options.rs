@@ -109,6 +109,8 @@ pub struct WriteOptions {
     pub(crate) common: CommonOptions,
     pub(crate) style_fidelity: StyleFidelity,
     pub(crate) properties: DocumentProperties,
+    /// `None` is level 5 (#833, user decision).
+    compression: Option<u8>,
 }
 
 impl WriteOptions {
@@ -142,6 +144,33 @@ impl WriteOptions {
     pub fn properties(mut self, properties: DocumentProperties) -> Self {
         self.properties = properties;
         self
+    }
+
+    /// The compression level of xlsx and ods, as in zlib: from 1, the
+    /// fastest, to 9, the smallest file; 5 by default. Another number gives
+    /// [`ErrorKind::Usage`](crate::ErrorKind::Usage) when creating. Ignored
+    /// for csv and xls, which are not compressed.
+    #[must_use]
+    pub fn compression(mut self, level: u8) -> Self {
+        self.compression = Some(level);
+        self
+    }
+
+    /// The level of [`compression`](Self::compression) for the ZIP writer.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] if it is not from 1 to 9.
+    pub(crate) fn deflate_level(&self) -> Result<flate2::Compression> {
+        let level = self.compression.unwrap_or(5);
+        if (1..=9).contains(&level) {
+            Ok(flate2::Compression::new(level.into()))
+        } else {
+            Err(Error::new(
+                ErrorKind::Usage,
+                format!("the compression level must be from 1 to 9, {level} given"),
+            ))
+        }
     }
 
     /// The File Format of the output. With [`create_path`](crate::create_path)

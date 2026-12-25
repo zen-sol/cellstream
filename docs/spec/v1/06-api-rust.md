@@ -59,7 +59,7 @@ impl CellRef<'_> {
 
 // ── Streaming Write
 #[non_exhaustive] #[derive(Default)]
-pub struct WriteOptions { /* memory_budget, temp_dir, style_fidelity, properties, format, csv */ }
+pub struct WriteOptions { /* memory_budget, temp_dir, style_fidelity, properties, compression, format, csv */ }
 
 #[non_exhaustive]
 pub enum Writer<W: Write> { Csv(..), Xlsx(..), Xls(..), Ods(..) }
@@ -101,3 +101,4 @@ Regole di comportamento:
 - **`finish()` è obbligatorio.** Un `Drop` senza `finish()` scarta il lavoro in silenzio (file temporanei e file fratello cancellati); l'avviso lo emette il Binding.
 - **`StyleId` di un altro oggetto**: **Decisione dell'utente** ([Fase 11, 11.4e](https://github.com/zen-sol/cellstream/issues/827), [#55](https://github.com/zen-sol/cellstream/issues/55)): uno `StyleId` porta l'identità del Reader o del Writer che l'ha dato, e usarlo altrove dà `Usage`, purché tempo e memoria non peggiorino (`scripts/bench`).
 - **Opzioni**: `ReadOptions` e `WriteOptions` sono `#[non_exhaustive]`, con `Default` e metodi builder. Opzioni in conflitto danno `Usage`.
+- **Livello di compressione** (decisioni dell'utente, [Fase 11, 11.5g](https://github.com/zen-sol/cellstream/issues/827), [#833](https://github.com/zen-sol/cellstream/issues/833)): `WriteOptions::compression(u8)` è il livello deflate di xlsx e ods, un numero da 1 (più veloce) a 9 (file più piccolo) come in zlib; il default è 5, che rispetto al 6 di zlib scrive xlsx in circa l'11% di tempo in meno e ods nel 6%, con file più grandi dello 0% e del 2% (con molti Style, fino al 6% in ods). Un altro numero dà `Usage` in `create` e `create_path`, come le altre opzioni non valide; csv e xls, che non comprimono, lo ignorano senza controllarlo, come `CsvOptions` negli altri formati (§9.4).

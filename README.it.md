@@ -58,6 +58,8 @@ Misurate da PHP 8.3, attraverso il Binding, su dati misti (interi, decimali, str
 
 Anche OpenSpout e le funzioni csv di PHP lavorano in streaming, e usano meno memoria. In xlsx e xls, i file con molte stringhe distinte occupano fino a 4 MiB in più per tenerle o deduplicarle, e il resto va in un file temporaneo: è gran parte della differenza fra le due colonne di cellstream.
 
+xlsx e ods si comprimono al livello 5 di zlib; `WriteOptions::compression`, o `compression:` di `Writer::create` in PHP, prende ogni livello da 1, il più veloce, a 9, il file più piccolo.
+
 Valori del 24 dicembre 2026, su una sola macchina (Ubuntu 24.04 in WSL2, PHP 8.3.37), con cellstream 0.2.0, OpenSpout 4.33.0 e PhpSpreadsheet 5.12.0; la memoria delle altre librerie è del 20 dicembre, con le stesse versioni. Il [metodo](docs/spec/v1/11-obiettivi-misurabili.md), il [codice](bench/) e i [risultati grezzi](bench/results/) sono nel repository.
 
 ## Installazione

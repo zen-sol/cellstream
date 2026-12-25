@@ -11,6 +11,7 @@
 mod array_formulas;
 mod bench_generator;
 mod budget;
+mod compression;
 mod corpus;
 mod csv;
 mod csv_excel;

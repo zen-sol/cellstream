@@ -197,8 +197,9 @@ impl<W: Write> Writer<W> {
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Usage`] if the Memory Budget is below 1 MiB or the options
-    /// declare another File Format; [`ErrorKind::LimitExceeded`] or
+    /// [`ErrorKind::Usage`] if the Memory Budget is below 1 MiB, the options
+    /// declare another File Format or the compression level is not from 1 to
+    /// 9; [`ErrorKind::LimitExceeded`] or
     /// [`ErrorKind::InvalidValue`] for Document Properties that no File Format
     /// can store or with a character that XML 1.0 cannot hold;
     /// [`ErrorKind::Io`] if the temporary file of the Shared Strings Table
@@ -206,12 +207,13 @@ impl<W: Write> Writer<W> {
     pub fn create(sink: W, options: WriteOptions) -> Result<Self> {
         Format::Xlsx.check_declared(options.common.format)?;
         let mut budget = MemoryBudget::new(options.common.memory_budget)?;
+        let level = options.deflate_level()?;
         options.properties.validate()?;
         core::CORE.check(&options.properties)?;
         let dir = options.common.temp_dir.unwrap_or_else(std::env::temp_dir);
         let registry = StyleRegistry::new(&mut budget)?;
         Ok(Self {
-            zip: ZipArchive::new(BufWriter::new(sink)),
+            zip: ZipArchive::with_level(BufWriter::new(sink), level),
             rename: None,
             budget,
             registry,

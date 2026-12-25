@@ -74,7 +74,8 @@ impl Writer {
     /// or of `$format`: a filesystem path for the Core, any other URL through
     /// the streams of PHP (§7.2).
     #[php(optional = format)]
-    #[php(defaults(styleFidelity = StyleFidelity::Approximate))]
+    #[php(defaults(styleFidelity = StyleFidelity::Approximate, compression = 5))]
+    #[expect(clippy::too_many_arguments, reason = "the create() of §7")]
     fn create(
         path: Coerced<Bytes>,
         format: Option<Format>,
@@ -83,12 +84,14 @@ impl Writer {
         styleFidelity: StyleFidelity,
         properties: Option<&DocumentProperties>,
         csv: Option<&CsvOptions>,
+        compression: Coerced<i64>,
     ) -> PhpResult<Self> {
         let Coerced(Bytes(path)) = path;
         let mut options = WriteOptions::default()
             .memory_budget(ini::memory_budget(memoryBudget.0)?)
             .temp_dir(ini::temp_dir(tempDir.0)?)
-            .style_fidelity(styleFidelity.into());
+            .style_fidelity(styleFidelity.into())
+            .compression(level(compression.0)?);
         if let Some(properties) = properties {
             options = options.properties(properties.write()?);
         }
@@ -450,6 +453,19 @@ fn value_of(value: &Zval) -> PhpResult<Value<'_>> {
             "a value of $values has a type §7.1 does not map",
         ))
     }
+}
+
+/// The `$compression` of `create` for the Core, checked here in every File
+/// Format: csv and xls ignore it in the Core (§6, §7.2).
+fn level(compression: i64) -> PhpResult<u8> {
+    u8::try_from(compression)
+        .ok()
+        .filter(|level| (1..=9).contains(level))
+        .ok_or_else(|| {
+            value_error(format!(
+                "$compression must be from 1 to 9, {compression} given"
+            ))
+        })
 }
 
 /// The File Format the extension of `path` names (§7.2).
