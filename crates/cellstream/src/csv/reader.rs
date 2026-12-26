@@ -15,7 +15,7 @@ use crate::reader::{LendRows, Rows, find_sheet};
 use crate::row::{RowBuffer, RowRef};
 use crate::{
     CellRange, ColumnWidths, DocumentProperties, Format, SheetInfo, SheetSelector, SheetVisibility,
-    Style, StyleId, Value,
+    Style, StyleId, UnreadContent, Value,
 };
 
 /// A csv open for Streaming Read, from a source that needs no
@@ -199,6 +199,17 @@ impl<R: Read> Reader<R> {
     pub fn properties(&mut self) -> Result<DocumentProperties> {
         self.poisoned.check()?;
         Ok(DocumentProperties::default())
+    }
+
+    /// What the file holds and cellstream does not read: a csv has nothing
+    /// (spec §6).
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] if an earlier error poisoned the Reader.
+    pub fn unread_contents(&mut self) -> Result<Vec<(UnreadContent, u64)>> {
+        self.poisoned.check()?;
+        Ok(Vec::new())
     }
 
     /// The column widths: a csv has none (spec §9.4).

@@ -74,6 +74,27 @@ pub(super) const RICH_VALUES_REL: &str =
 pub(super) const RICH_STRUCTURES_REL: &str =
     "http://schemas.microsoft.com/office/2017/06/relationships/rdRichValueStructure";
 
+/// The relationships to what the Reader only counts (spec §9.1), Transitional:
+/// the Comments part ([ECMA-376-1] §12.3.3), the Drawing part (§12.3.8), a
+/// Pivot Table part (§12.3.11) and a Table Definition part (§12.3.21).
+pub(super) const COMMENTS_REL: &str =
+    "http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments";
+pub(super) const DRAWING_REL: &str =
+    "http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing";
+pub(super) const PIVOT_TABLE_REL: &str =
+    "http://schemas.openxmlformats.org/officeDocument/2006/relationships/pivotTable";
+pub(super) const TABLE_REL: &str =
+    "http://schemas.openxmlformats.org/officeDocument/2006/relationships/table";
+/// The relationship from the Workbook part to its VBA project, as Excel
+/// writes it (`macro.xlsm`).
+pub(super) const VBA_PROJECT_REL: &str =
+    "http://schemas.microsoft.com/office/2006/relationships/vbaProject";
+/// The namespaces of a Drawing part ([ECMA-376-1] §20.5) and of the charts it
+/// names (§21.2), Transitional.
+pub(super) const SPREADSHEET_DRAWING_NS: &str =
+    "http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing";
+pub(super) const CHART_NS: &str = "http://schemas.openxmlformats.org/drawingml/2006/chart";
+
 /// The name of the Worksheet part of the Sheet at `index` (0-based).
 pub(super) fn sheet_part(index: usize) -> String {
     format!("xl/worksheets/sheet{}.xml", index + 1)

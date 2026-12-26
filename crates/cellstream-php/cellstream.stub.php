@@ -48,6 +48,39 @@ enum SheetKind
 }
 
 /**
+ * A kind of content that cellstream does not read, from
+ * `Reader::unreadContents()`. Shapes, buttons and other controls, embedded
+ * documents, filters and print settings are not read either, but have no case.
+ */
+enum UnreadContent
+{
+    /** An image, each time it shows: over the Cells, in a Cell or, in xlsx and xls, as the background of a Sheet. */
+    case Image;
+
+    /** A chart, on a worksheet or as a Sheet of its own. */
+    case Chart;
+
+    /** A Cell with a comment, or note; one with replies counts once. */
+    case Comment;
+
+    /** The macros of the Workbook, in VBA or in macro sheets, always 1. */
+    case Macro;
+    case PivotTable;
+
+    /** A rule of data validation. */
+    case DataValidation;
+
+    /** A rule of conditional formatting. */
+    case ConditionalFormat;
+
+    /** A table; in ods a named database range. */
+    case Table;
+
+    /** A defined name, but for the hidden ones and those of the filters and of the print settings. */
+    case DefinedName;
+}
+
+/**
  * How an array Formula fills its Cells: a dynamic one spills over as many
  * Cells as its result needs, and only xlsx has them (xls and ods write it as
  * a classic one over its range, so without a range only the first value of its
@@ -364,6 +397,19 @@ final class Reader
      * @throws Exception a `CorruptWorkbook` for broken properties, which leaves the Reader usable
      */
     public function properties(): DocumentProperties {}
+
+    /**
+     * What the Workbook holds and cellstream does not read, such as images,
+     * charts and comments: pairs of a kind and how many, only the kinds that
+     * are there, none in a csv. It reads the whole file each time, so it
+     * costs a good part of a read; it can be called at any time, also while
+     * the rows of a Sheet are read.
+     *
+     * @return list<array{UnreadContent, int}>
+     * @throws Exception a `CorruptWorkbook` when a part to count, such as a
+     *     drawing, is missing or broken, which leaves the Reader usable
+     */
+    public function unreadContents(): array {}
 
     /**
      * Closes the file or the stream. A second call does nothing; any other

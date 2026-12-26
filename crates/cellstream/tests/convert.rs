@@ -14,7 +14,8 @@ use cellstream::{
     ArrayKind, BorderStyle, Borders, CellInput, CellRange, ConversionReport, ConvertOptions,
     CsvOptions, DocumentProperties, Error, ErrorKind, ErrorValue, Format, FormulaErrorReason,
     LossReason, PropertyValue, ReadOptions, SheetInfo, SheetKind, SheetOptions, SheetVisibility,
-    Style, StyleFidelity, Timestamp, Value, WriteOptions, convert_path, create_path, open_path,
+    Style, StyleFidelity, Timestamp, UnreadContent, Value, WriteOptions, convert_path, create_path,
+    open_path,
 };
 use tempfile::TempDir;
 
@@ -714,6 +715,45 @@ fn patch(path: &Path, name: &str, (old, new): (&str, &str)) {
         zip.write_all(text.as_bytes()).unwrap();
     }
     zip.finish().unwrap();
+}
+
+// Spec §6 (user decision, #827 11.7f): a broken part of what is not read
+// does not stop the conversion, not even with `strict`; the report says that
+// the count is incomplete.
+#[test]
+fn a_broken_unread_part_makes_the_count_incomplete() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("from.xlsx");
+    std::fs::copy(files::fixture("strict-transitional.xlsx"), &source).unwrap();
+    let target = dir.path().join("to.xls");
+    let report = convert(&source, &target).unwrap();
+    assert_eq!(report.unread_contents(), [(UnreadContent::Chart, 1)]);
+    assert!(!report.unread_contents_incomplete());
+
+    patch(&source, "xl/drawings/drawing1.xml", ("</xdr:wsDr>", ""));
+    let report = convert(&source, &target).unwrap();
+    assert_eq!(report.unread_contents(), [(UnreadContent::Chart, 1)]);
+    assert!(report.unread_contents_incomplete());
+
+    // Nothing is lost and nothing counted, but without the manifest there may
+    // be a chart.
+    let source = row_file(&dir, "from.ods", vec![CellInput::new(1.0)]);
+    let parts = package::parts(&std::fs::read(&source).unwrap());
+    let mut zip = zip::ZipWriter::new(std::fs::File::create(&source).unwrap());
+    for (part, text) in parts {
+        if part != "META-INF/manifest.xml" {
+            let options = zip::write::SimpleFileOptions::DEFAULT;
+            zip.start_file(part.as_str(), options).unwrap();
+            zip.write_all(text.as_bytes()).unwrap();
+        }
+    }
+    zip.finish().unwrap();
+    let strict = ConvertOptions::default().strict(true);
+    let report = convert_path(&source, &target, strict).unwrap();
+    assert!(report.losses().is_empty());
+    assert_eq!(report.unread_contents(), []);
+    assert!(report.unread_contents_incomplete());
+    assert!(!report.is_empty());
 }
 
 // #827 11.7b: a Style the target refuses loses its Number Format and keeps

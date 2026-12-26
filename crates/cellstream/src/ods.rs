@@ -17,6 +17,7 @@ mod parents;
 mod reader;
 mod sheet;
 mod styles;
+mod unread;
 mod writer;
 
 pub use self::reader::Reader;
@@ -31,6 +32,8 @@ pub(crate) const STYLE_NS: &str = "urn:oasis:names:tc:opendocument:xmlns:style:1
 const TABLE_NS: &str = "urn:oasis:names:tc:opendocument:xmlns:table:1.0";
 const TEXT_NS: &str = "urn:oasis:names:tc:opendocument:xmlns:text:1.0";
 const META_NS: &str = "urn:oasis:names:tc:opendocument:xmlns:meta:1.0";
+const DRAW_NS: &str = "urn:oasis:names:tc:opendocument:xmlns:drawing:1.0";
+const XLINK_NS: &str = "http://www.w3.org/1999/xlink";
 /// The namespace of the data styles (ODF 1.4 Part 3 §16.29).
 pub(crate) const NUMBER_NS: &str = "urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0";
 /// The properties that ODF takes from XSL.

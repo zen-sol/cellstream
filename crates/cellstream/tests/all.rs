@@ -42,6 +42,7 @@ mod spool;
 mod strict;
 mod style_id;
 mod temp_dir;
+mod unread_contents;
 mod xls;
 #[path = "xls_checklist.rs"]
 mod xls_checklist_excel;

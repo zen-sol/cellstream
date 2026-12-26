@@ -14,17 +14,19 @@ use super::sheet::SheetReader;
 use super::styles::{Automatic, CellStyles, StyleSheet};
 use super::{
     CONTENT, ENTRY_ESTIMATE, MANIFEST_NS, MEDIA_TYPE, OFFICE_NS, STYLE_NS, TABLE_NS, corrupt,
+    unread,
 };
 use crate::error::Poison;
 use crate::memory::{Charge, MemoryBudget};
 use crate::number_format::from_ods::DataStyles;
 use crate::reader::{SheetInfo, SheetSelector, SheetVisibility, find_sheet};
 use crate::row::{RowBuffer, RowRef};
+use crate::unread::UnreadCounts;
 use crate::xml_reader::{Element, XmlEvent, XmlReader, odf_boolean};
 use crate::zip_source::ZipSource;
 use crate::{
     CellRange, ColumnWidths, DocumentProperties, Error, ErrorKind, Font, Format, Location,
-    ReadOptions, Result, Style, StyleId,
+    ReadOptions, Result, Style, StyleId, UnreadContent,
 };
 
 /// Streaming Read of an ods Workbook, one Sheet at a time.
@@ -233,6 +235,29 @@ impl<R: Read + Seek> Reader<R> {
             return Err(Error::no_selected_sheet("merged_ranges"));
         };
         sheet.merges().ok_or_else(Error::merges_before_last_row)
+    }
+
+    /// What the Workbook holds and cellstream does not read, with how many of
+    /// each, only the kinds that are there; it reads every Sheet, at any
+    /// time, and leaves the selected one where it is (spec §6).
+    ///
+    /// # Errors
+    ///
+    /// - [`ErrorKind::Corrupt`] if a part to count is missing or broken, which
+    ///   does not poison the Reader;
+    /// - [`ErrorKind::Usage`] if an earlier error poisoned the Reader;
+    /// - [`ErrorKind::MemoryBudgetExceeded`] if a part does not fit;
+    /// - [`ErrorKind::Io`] if reading the source fails.
+    pub fn unread_contents(&mut self) -> Result<Vec<(UnreadContent, u64)>> {
+        self.count_unread()?.into_list()
+    }
+
+    /// As [`unread_contents`](Self::unread_contents), with what could be
+    /// counted if a part is broken.
+    pub(crate) fn count_unread(&mut self) -> Result<UnreadCounts> {
+        self.poisoned.check()?;
+        let counts = unread::count(&mut self.zip, &mut self.budget);
+        self.poisoned.record(counts)
     }
 
     /// The Document Properties of the Workbook (spec §5.6), read from
@@ -576,7 +601,7 @@ impl HiddenStyles {
 }
 
 /// The manifest of the package (ODF 1.4 Part 2 §3.2).
-const MANIFEST: &str = "META-INF/manifest.xml";
+pub(super) const MANIFEST: &str = "META-INF/manifest.xml";
 
 /// The mimetypes of the documents read as ods (spec §9.3, Q2): a
 /// spreadsheet and a spreadsheet template (ODF 1.4 Part 2 §3.3, Part 3

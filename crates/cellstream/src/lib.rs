@@ -40,6 +40,7 @@ mod string_cache;
 mod string_store;
 mod style;
 mod temp;
+mod unread;
 mod value;
 mod writer;
 pub mod xls;
@@ -67,6 +68,7 @@ pub use style::{
     Underline, VAlign,
 };
 pub use temp::spool;
+pub use unread::UnreadContent;
 pub use value::{ArrayKind, CellInput, ErrorValue, Value};
 pub use writer::{Writer, create_path};
 

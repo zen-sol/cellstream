@@ -21,7 +21,7 @@
 
 - **Recuperabili** (`LimitExceeded`, `InvalidValue`, `Usage`): si controllano prima di scrivere qualsiasi byte. La chiamata non ha effetto e l'oggetto resta usabile.
 - **Avvelenanti** (`Io`, `Corrupt`, `MemoryBudgetExceeded`): ogni chiamata successiva dà `Usage` con l'errore originale come causa. Un Writer avvelenato si comporta come uno distrutto senza `finish()`. Un `Corrupt` avvelena l'intero Reader (in futuro si potrà limitare allo Sheet). Un panic avvelena solo nel Binding (§7.3); il Core non lo intercetta ([8.17a](https://github.com/zen-sol/cellstream/issues/523), decisione dell'utente).
-- **Eccezioni**: `Corrupt` da `properties()` non avvelena (§5.6). Il `LimitExceeded` del Reader csv per un campo non vuoto oltre gli indici dell'API avvelena, perché il csv si legge una volta sola e la riga non si può saltare (§9.0, [#343](https://github.com/zen-sol/cellstream/issues/343)).
+- **Eccezioni**: `Corrupt` da `properties()` (§5.6) e da `unread_contents()` (§6) non avvelena. Il `LimitExceeded` del Reader csv per un campo non vuoto oltre gli indici dell'API avvelena, perché il csv si legge una volta sola e la riga non si può saltare (§9.0, [#343](https://github.com/zen-sol/cellstream/issues/343)).
 
 ### 8.3 Posizione
 

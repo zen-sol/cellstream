@@ -26,6 +26,7 @@ pub(crate) mod kind {
     pub const EXTERN_SHEET: u16 = 0x0017;
     pub const LBL: u16 = 0x0018;
     pub const WIN_PROTECT: u16 = 0x0019;
+    pub const NOTE: u16 = 0x001C;
     pub const DATE_1904: u16 = 0x0022;
     pub const EXTERN_NAME: u16 = 0x0023;
     pub const PRINT_ROW_COL: u16 = 0x002A;
@@ -38,6 +39,7 @@ pub(crate) mod kind {
     pub const CODE_PAGE: u16 = 0x0042;
     pub const DEF_COL_WIDTH: u16 = 0x0055;
     pub const WRITE_ACCESS: u16 = 0x005C;
+    pub const OBJ: u16 = 0x005D;
     pub const CALC_SAVE_RECALC: u16 = 0x005F;
     pub const COL_INFO: u16 = 0x007D;
     pub const GUTS: u16 = 0x0080;
@@ -50,11 +52,15 @@ pub(crate) mod kind {
     pub const HIDE_OBJ: u16 = 0x008D;
     pub const PALETTE: u16 = 0x0092;
     pub const DX_GCOL: u16 = 0x0099;
+    pub const FEATURE11: u16 = 0x0872;
+    pub const FEATURE12: u16 = 0x0878;
+    pub const CF12: u16 = 0x087A;
     pub const XF_CRC: u16 = 0x087C;
     pub const XF_EXT: u16 = 0x087D;
     pub const CONTINUE_FRT12: u16 = 0x087F;
     pub const THEME: u16 = 0x0896;
     pub const SETUP: u16 = 0x00A1;
+    pub const SX_VIEW: u16 = 0x00B0;
     pub const MUL_RK: u16 = 0x00BD;
     pub const MUL_BLANK: u16 = 0x00BE;
     pub const MMS: u16 = 0x00C1;
@@ -65,6 +71,7 @@ pub(crate) mod kind {
     pub const INTERFACE_HDR: u16 = 0x00E1;
     pub const INTERFACE_END: u16 = 0x00E2;
     pub const MERGE_CELLS: u16 = 0x00E5;
+    pub const BK_HIM: u16 = 0x00E9;
     pub const SST: u16 = 0x00FC;
     pub const LABEL_SST: u16 = 0x00FD;
     pub const EXT_SST: u16 = 0x00FF;
@@ -73,8 +80,10 @@ pub(crate) mod kind {
     pub const DSF: u16 = 0x0161;
     pub const SUP_BOOK: u16 = 0x01AE;
     pub const PROT4_REV: u16 = 0x01AF;
+    pub const CF: u16 = 0x01B1;
     pub const REFRESH_ALL: u16 = 0x01B7;
     pub const PROT4_REV_PASS: u16 = 0x01BC;
+    pub const DV: u16 = 0x01BE;
     pub const DIMENSIONS: u16 = 0x0200;
     pub const BLANK: u16 = 0x0201;
     pub const NUMBER: u16 = 0x0203;

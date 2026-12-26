@@ -14,8 +14,8 @@ use crate::sheet_name::sheet_name_key;
 use crate::{
     CellInput, DocumentProperties, Error, ErrorKind, ErrorValue, Font, Format, Location,
     ReadOptions, Reader, Result, RowRef, SheetInfo, SheetKind, SheetOptions, SheetSelector,
-    SheetVisibility, StyleFidelity, StyleId, Value, WriteOptions, Writer, create_path, formula,
-    ods, open_path, xls, xlsx,
+    SheetVisibility, StyleFidelity, StyleId, UnreadContent, Value, WriteOptions, Writer,
+    create_path, formula, ods, open_path, xls, xlsx,
 };
 
 /// The losses of each reason that a report keeps, from the first.
@@ -66,7 +66,8 @@ impl<'a> ConvertOptions<'a> {
         self
     }
 
-    /// Makes the first loss an error, instead of a line of the report. It
+    /// Makes the first loss an error, instead of a line of the report, but
+    /// for the [`unread_contents`](ConversionReport::unread_contents). It
     /// implies [`StyleFidelity::Strict`]. Off by default.
     #[must_use]
     pub fn strict(mut self, strict: bool) -> Self {
@@ -94,10 +95,11 @@ impl<'a> ConvertOptions<'a> {
 
 /// What a conversion lost, from [`convert_path`].
 ///
-/// It holds only what cellstream reads and the target cannot hold: what no
-/// Reader gives, such as images, charts, comments or defined names, is lost
-/// without a line here. Neither is the approximation of a Style, which
-/// [`StyleFidelity::Strict`] refuses.
+/// The [`losses`](Self::losses) are what cellstream reads and the target
+/// cannot hold; the [`unread_contents`](Self::unread_contents), such as
+/// images, charts or comments, are what no Reader gives, and are always lost.
+/// The approximation of a Style, which [`StyleFidelity::Strict`] refuses, is
+/// in neither.
 ///
 /// # Examples
 ///
@@ -111,6 +113,9 @@ impl<'a> ConvertOptions<'a> {
 ///             println!("  {loss}");
 ///         }
 ///     }
+///     for (kind, count) in report.unread_contents() {
+///         println!("{kind:?}: {count}");
+///     }
 /// }
 /// # let _ = print;
 /// ```
@@ -118,12 +123,33 @@ impl<'a> ConvertOptions<'a> {
 #[derive(Debug, Default)]
 pub struct ConversionReport {
     losses: Vec<Losses>,
+    unread: Vec<(UnreadContent, u64)>,
+    unread_incomplete: bool,
 }
 
 impl ConversionReport {
-    /// `true` if nothing was lost.
+    /// `true` if nothing was lost, unread contents included; `false` also if
+    /// their count is
+    /// [incomplete](Self::unread_contents_incomplete).
     pub fn is_empty(&self) -> bool {
-        self.losses.is_empty()
+        self.losses.is_empty() && self.unread.is_empty() && !self.unread_incomplete
+    }
+
+    /// What the source holds and cellstream does not read, with how many of
+    /// each, in the whole Workbook, as
+    /// [`Reader::unread_contents`]. [`ConvertOptions::strict`] does not make
+    /// it an error.
+    pub fn unread_contents(&self) -> &[(UnreadContent, u64)] {
+        &self.unread
+    }
+
+    /// `true` if a part of the source that cellstream does not read, such as
+    /// a drawing, is missing or broken: the
+    /// [`unread_contents`](Self::unread_contents) are then those that could
+    /// be counted, and there may be more. [`Reader::unread_contents`] gives
+    /// the error, which [`ConvertOptions::strict`] does not.
+    pub fn unread_contents_incomplete(&self) -> bool {
+        self.unread_incomplete
     }
 
     /// The losses by reason, in the order they were first found.
@@ -219,7 +245,9 @@ pub enum LossReason {
 /// column widths and merged ranges, the Normal font and the Document
 /// Properties, one row at a time in constant memory: each Sheet is read
 /// twice, first for the merged ranges and the Styles, except from or to a
-/// csv. What `to` cannot hold is left out and listed in the report, and an Error Value becomes
+/// csv, and once more to count what cellstream does not read, such as images,
+/// charts and comments, which is lost and listed in the report. What `to`
+/// cannot hold is left out and listed there too, and an Error Value becomes
 /// `#VALUE!`; any other Value it cannot hold is an error, never changed. The
 /// defined names are not copied, nor are the Formulas that use one or that
 /// call a name which is no known function, such as one of a macro or of an
@@ -311,6 +339,9 @@ pub fn convert_path(
     } else {
         conversion.copy_sheets()?;
     }
+    // Before the target replaces a file: an error leaves that one intact.
+    let report = &mut conversion.log.report;
+    (report.unread, report.unread_incomplete) = conversion.reader.count_unread()?.into_partial();
     conversion.writer.finish()?;
     Ok(conversion.log.report)
 }

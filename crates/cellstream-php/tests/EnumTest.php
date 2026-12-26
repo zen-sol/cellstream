@@ -15,6 +15,7 @@ use CellStream\SheetKind;
 use CellStream\SheetVisibility;
 use CellStream\StyleFidelity;
 use CellStream\Underline;
+use CellStream\UnreadContent;
 use CellStream\VAlign;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -34,6 +35,10 @@ final class EnumTest extends TestCase
         // The cases of spec §7, in its order.
         yield 'SheetVisibility' => [SheetVisibility::class, ['Visible', 'Hidden', 'VeryHidden']];
         yield 'SheetKind' => [SheetKind::class, ['Worksheet', 'Chartsheet', 'DialogSheet', 'MacroSheet', 'VbModule']];
+        yield 'UnreadContent' => [UnreadContent::class, [
+            'Image', 'Chart', 'Comment', 'Macro', 'PivotTable',
+            'DataValidation', 'ConditionalFormat', 'Table', 'DefinedName',
+        ]];
         yield 'ArrayKind' => [ArrayKind::class, ['Dynamic', 'Classic']];
         yield 'FormulaErrorReason' => [FormulaErrorReason::class, [
             'Syntax', 'UnavailableFunction', 'ArgumentCount', 'UnsupportedReference', 'MissingSheet', 'Unsupported',

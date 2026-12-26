@@ -142,6 +142,32 @@ fn the_corpus_reads_the_same_with_the_smallest_budget() {
     );
 }
 
+// Spec §6, #835: what each file holds and cellstream does not read, in one
+// snapshot with the files that have something.
+#[test]
+fn the_corpus_counts_its_unread_contents() {
+    let paths = files::files(&corpus_dir(), &["xlsx", "xlsm", "xls", "ods"]);
+    if paths.is_empty() {
+        return;
+    }
+    let lines = parallel::map(&paths, |path| {
+        let mut reader = cellstream::open_path(path, options::read_options(path)).ok()?;
+        let contents = match reader.unread_contents() {
+            Ok(contents) if contents.is_empty() => return None,
+            Ok(contents) => contents.iter().fold(String::new(), |line, (kind, count)| {
+                format!("{line} {kind:?} {count}")
+            }),
+            Err(error) => format!(" error {:?}: {error}", error.kind()),
+        };
+        let path = path.strip_prefix(corpus_dir()).unwrap_or(path);
+        Some(format!(
+            "{}:{contents}\n",
+            path.to_string_lossy().replace('\\', "/")
+        ))
+    });
+    insta::assert_snapshot!(lines.into_iter().flatten().collect::<String>());
+}
+
 #[test]
 fn the_corpus_reads_as_its_snapshots() {
     let mut settings = insta::Settings::clone_current();

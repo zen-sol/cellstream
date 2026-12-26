@@ -18,7 +18,7 @@ use ext_php_rs::types::{ZendClassObject, Zval};
 use ext_php_rs::zend::ce;
 
 use crate::coerce::{Coerced, Scalar};
-use crate::enums::Format;
+use crate::enums::{Format, UnreadContent};
 use crate::exception::OrThrow;
 use crate::sheet::{self, Generation, Generator, Sheet};
 use crate::stream::{self, Target};
@@ -171,6 +171,23 @@ impl Reader {
         let reader = self.source()?;
         let properties = each!(reader, reader => reader.properties()).or_throw()?;
         DocumentProperties::read(properties)
+    }
+
+    /// What the Workbook holds and cellstream does not read: pairs of a kind
+    /// and how many (§6).
+    fn unread_contents(&mut self) -> PhpResult<Vec<Vec<Zval>>> {
+        let reader = self.source()?;
+        let contents = each!(reader, reader => reader.unread_contents()).or_throw()?;
+        contents
+            .into_iter()
+            .map(|(kind, count)| {
+                let count = i64::try_from(count).unwrap_or(i64::MAX);
+                Ok(vec![
+                    UnreadContent::from(kind).into_zval(false)?,
+                    count.into_zval(false)?,
+                ])
+            })
+            .collect()
     }
 
     /// Closes the file or the stream; a second call does nothing (Q8).

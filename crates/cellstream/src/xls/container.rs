@@ -21,6 +21,10 @@ pub(super) const BIFF8: u16 = 0x0600;
 pub(super) const GLOBALS: u16 = 0x0005;
 /// `dt` of a worksheet or dialog sheet substream.
 pub(super) const WORKSHEET: u16 = 0x0010;
+/// `dt` of a chart substream, of a Sheet or inside the one it is on.
+pub(super) const CHART: u16 = 0x0020;
+/// `dt` of a macro sheet substream.
+pub(super) const MACRO_SHEET: u16 = 0x0040;
 /// The bytes of `vers` and `dt`, the start of a BOF.
 pub(super) const BOF_HEAD: usize = 4;
 

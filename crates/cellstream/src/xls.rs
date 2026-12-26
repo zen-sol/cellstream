@@ -29,6 +29,7 @@ mod summary_information;
 #[path = "../tests/common/xls_records.rs"]
 mod test_records;
 mod theme;
+mod unread;
 mod xf_ext;
 
 use std::cell::Cell;

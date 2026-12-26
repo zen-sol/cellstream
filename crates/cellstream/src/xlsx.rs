@@ -16,6 +16,7 @@ mod sst;
 mod strict;
 mod styles;
 mod stylesheet;
+mod unread;
 mod xstring;
 
 use std::cell::Cell;

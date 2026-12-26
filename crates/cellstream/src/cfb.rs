@@ -812,15 +812,36 @@ impl<R: Read + Seek> CompoundFile<R> {
         name: &str,
         budget: &mut MemoryBudget,
     ) -> Result<Option<StreamEntry>> {
+        self.find(object_type::STREAM, name, budget)
+    }
+
+    /// Whether the root has a storage named `name`, as
+    /// [`find_stream`](Self::find_stream).
+    ///
+    /// # Errors
+    ///
+    /// Those of [`find_stream`](Self::find_stream).
+    pub(crate) fn has_storage(&mut self, name: &str, budget: &mut MemoryBudget) -> Result<bool> {
+        self.find(object_type::STORAGE, name, budget)
+            .map(|found| found.is_some())
+    }
+
+    fn find(
+        &mut self,
+        kind: u8,
+        name: &str,
+        budget: &mut MemoryBudget,
+    ) -> Result<Option<StreamEntry>> {
         let mut stack = Vec::new();
         let mut charge = Charge::default();
-        let found = self.visit(name, &mut stack, &mut charge, budget);
+        let found = self.visit(kind, name, &mut stack, &mut charge, budget);
         charge.clear(budget);
         found
     }
 
     fn visit(
         &mut self,
+        kind: u8,
         name: &str,
         stack: &mut Vec<u32>,
         charge: &mut Charge,
@@ -838,10 +859,10 @@ impl<R: Read + Seek> CompoundFile<R> {
             }
             let entry = self.entry(id)?;
             match entry[entry_field::OBJECT_TYPE] {
-                object_type::STREAM if same_name(&entry, name) => {
+                found if found == kind && same_name(&entry, name) => {
                     return Ok(Some(self.stream_entry(&entry)));
                 }
-                // A storage, or a stream with another name.
+                // One of the other type, or with another name.
                 object_type::STORAGE | object_type::STREAM => {}
                 other => {
                     return Err(corrupt(&format!(

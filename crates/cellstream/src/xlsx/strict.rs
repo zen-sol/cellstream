@@ -3,7 +3,10 @@
 
 use super::core::EXTENDED_NS;
 use super::custom::{CUSTOM_NS, VT_NS};
-use super::package::{CUSTOM_PROPERTIES, EXTENDED_PROPERTIES, MAIN_NS, RELATIONSHIPS_NS};
+use super::package::{
+    CHART_NS, CUSTOM_PROPERTIES, EXTENDED_PROPERTIES, MAIN_NS, RELATIONSHIPS_NS,
+    SPREADSHEET_DRAWING_NS,
+};
 use super::stylesheet::DRAWING_NS;
 
 /// The start of every namespace and relationship type of Strict.
@@ -18,6 +21,8 @@ pub(crate) fn transitional_namespace(uri: &str) -> Option<&'static str> {
         "spreadsheetml/main" => MAIN_NS,
         "officeDocument/relationships" => RELATIONSHIPS_NS,
         "drawingml/main" => DRAWING_NS,
+        "drawingml/spreadsheetDrawing" => SPREADSHEET_DRAWING_NS,
+        "drawingml/chart" => CHART_NS,
         "officeDocument/extendedProperties" => EXTENDED_NS,
         "officeDocument/customProperties" => CUSTOM_NS,
         "officeDocument/docPropsVTypes" => VT_NS,

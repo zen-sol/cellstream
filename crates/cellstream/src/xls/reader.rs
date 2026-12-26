@@ -16,7 +16,7 @@ use super::rows::{Context, SheetRows};
 use super::string_table::StringTable;
 use super::strings::short_xl_unicode_string;
 use super::stylesheet::StyleRecords;
-use super::summary_information;
+use super::{summary_information, unread};
 use crate::cfb::{CompoundFile, StreamReader};
 use crate::columns::DigitWidth;
 use crate::error::Poison;
@@ -25,9 +25,10 @@ use crate::properties::none_if_broken;
 use crate::reader::{self, SheetInfo, SheetKind, SheetSelector, SheetVisibility, find_sheet};
 use crate::row::{RowBuffer, RowRef};
 use crate::serial::{DateKind, DateSystem};
+use crate::unread::UnreadCounts;
 use crate::{
     CellRange, ColumnWidths, DocumentProperties, Error, ErrorKind, Font, Format, Location,
-    ReadOptions, Result, Style, StyleId,
+    ReadOptions, Result, Style, StyleId, UnreadContent,
 };
 
 /// The Style of an id that names no XF (spec §8.4).
@@ -405,6 +406,30 @@ impl<R: Read + Seek> Reader<R> {
                 Err(error)
             }
         }
+    }
+
+    /// What the Workbook holds and cellstream does not read, with how many of
+    /// each, only the kinds that are there; it reads every Sheet, at any
+    /// time, and leaves the selected one where it is (spec §6).
+    ///
+    /// # Errors
+    ///
+    /// - [`ErrorKind::Corrupt`] if a record to count or the search of the
+    ///   macros is broken, which does not poison the Reader;
+    /// - [`ErrorKind::Usage`] if an earlier error poisoned the Reader;
+    /// - [`ErrorKind::MemoryBudgetExceeded`] if the search of the macros does
+    ///   not fit;
+    /// - [`ErrorKind::Io`] if reading the source fails.
+    pub fn unread_contents(&mut self) -> Result<Vec<(UnreadContent, u64)>> {
+        self.count_unread()?.into_list()
+    }
+
+    /// As [`unread_contents`](Self::unread_contents), with what could be
+    /// counted if the file is broken.
+    pub(crate) fn count_unread(&mut self) -> Result<UnreadCounts> {
+        self.poisoned.check()?;
+        let counts = unread::count(&mut self.stream, &mut self.budget);
+        self.poisoned.record(counts)
     }
 
     /// The explicit column widths of the selected Sheet (spec §5.4), at any
