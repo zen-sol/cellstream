@@ -24,6 +24,10 @@ _Avoid_: stato, hidden flag
 Lo Sheet che un programma mostra quando apre il Workbook: quello che era aperto al salvataggio. In scrittura uno solo, visibile; senza una scelta è il primo visibile.
 _Avoid_: selected sheet, sheet corrente
 
+**Frozen Panes**:
+Le prime righe e le prime colonne di uno Sheet che restano ferme mentre si scorre il resto. Si contano: 2 righe e 1 colonna. I riquadri divisi ma non bloccati non sono Frozen Panes.
+_Avoid_: split, blocca riquadri, freeze
+
 **Cell**:
 L'intersezione di una riga e di una colonna in uno Sheet: contiene un valore e, facoltativamente, uno Style.
 _Avoid_: campo

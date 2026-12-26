@@ -250,6 +250,13 @@ impl Reader {
             .or_throw()
     }
 
+    /// The frozen rows and columns of the chosen Sheet, after its last row
+    /// (§7).
+    pub fn frozen_panes(&mut self) -> PhpResult<(u32, u16)> {
+        let reader = self.source()?;
+        each!(reader, reader => reader.frozen_panes()).or_throw()
+    }
+
     /// The number of Sheets.
     fn sheet_count(&mut self) -> PhpResult<usize> {
         let reader = self.source()?;
