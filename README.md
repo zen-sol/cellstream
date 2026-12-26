@@ -50,6 +50,24 @@ The [recipes](https://github.com/zen-sol/cellstream/blob/main/docs/recipes.md) s
 
 Use a `Writer` in the process that created it. After `pcntl_fork()`, a child that uses the `Writer` of its parent gets an `IoFailure`: create another one in the child. The parent goes on writing and closes its own.
 
+## Convert a file
+
+One call, one row at a time, in constant memory:
+
+```php
+use function CellStream\convert;
+
+$report = convert('report.xls', 'report.xlsx');
+foreach ($report->losses as $losses) {
+    echo "{$losses->reason->name}: {$losses->count}\n"; // what the new file cannot hold
+}
+foreach ($report->unreadContents as [$kind, $count]) {
+    echo "not copied: $count {$kind->name}\n";
+}
+```
+
+> **A conversion always loses images, charts, comments, macros, pivot tables, data validations, conditional formats, tables and defined names**, because cellstream does not read them. It copies values, formulas, styles, number formats, column widths, merged cells and document properties.
+
 ## Installation
 
 **PHP** 8.3, 8.4 and 8.5, with [PIE](https://github.com/php/pie):
