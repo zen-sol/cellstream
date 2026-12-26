@@ -9,6 +9,7 @@ mod add_in_names;
 mod cell;
 mod cell_order;
 pub(crate) mod container;
+mod decrypt;
 mod formula;
 #[cfg(fuzzing)]
 pub(crate) use formula::{fuzz_compile, fuzz_decompile};

@@ -58,10 +58,6 @@ impl Error {
 
     /// The [`ErrorKind::Encrypted`] error of a Workbook that the password of
     /// the options does not open (spec §9.5).
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the first reader is 11.8b of #827")
-    )]
     pub(crate) fn wrong_password() -> Self {
         let mut error = Self::new(ErrorKind::Encrypted, "the password is wrong");
         Arc::make_mut(&mut error.inner).wrong_password = true;

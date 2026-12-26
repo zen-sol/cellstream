@@ -3,6 +3,7 @@
 
 use std::io::{BufReader, Read, Seek};
 
+use super::decrypt::{self, Decrypted, Rc4Key};
 use super::record::kind;
 use super::records::{Records, broken};
 use crate::cfb::{CompoundFile, StreamReader};
@@ -30,13 +31,53 @@ pub(super) const BOF_HEAD: usize = 4;
 /// buffers of xlsx and ods): a read of the Compound File for each header
 /// and each record costs a system call each (#757 24.3).
 pub(super) struct WorkbookStream<R> {
-    pub(super) records: Records<BufReader<StreamReader<Box<CompoundFile<R>>>>>,
+    pub(super) records: Records<BufReader<ClearStream<R>>>,
 }
+
+/// The bytes of the Workbook stream, decrypted if the Workbook has a
+/// password (spec §9.5).
+type ClearStream<R> = Decrypted<StreamReader<Box<CompoundFile<R>>>>;
 
 impl<R: Read + Seek> WorkbookStream<R> {
     /// The Compound File that has the stream, to read its other streams.
     pub(super) fn compound_file_mut(&mut self) -> &mut CompoundFile<R> {
-        self.records.source_mut().get_mut().file_mut()
+        self.records.source_mut().get_mut().source_mut().file_mut()
+    }
+
+    /// Decrypts the stream after the current record, a `FilePass`, with
+    /// `password` (spec §9.5).
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Encrypted`] if the Workbook does not open;
+    /// [`ErrorKind::MemoryBudgetExceeded`] if the record does not fit;
+    /// [`ErrorKind::Corrupt`] if the stream ends inside the record;
+    /// [`ErrorKind::Io`] if reading fails.
+    pub(super) fn decrypt(
+        &mut self,
+        password: Option<&str>,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        let len = self.records.left();
+        budget.reserve(len)?;
+        let mut data = vec![0; len];
+        let read = self.records.read(&mut data);
+        let cipher = read.and_then(|()| decrypt::cipher(&data, password));
+        budget.release(len);
+        self.records.source_mut().get_mut().set_cipher(cipher?);
+        // The buffer has bytes not decrypted: they are read again.
+        self.records
+            .seek(self.records.record_start() + 4 + len as u64)
+    }
+
+    /// The key of the Document Properties, if they are encrypted.
+    pub(super) fn property_key(&mut self) -> Option<Rc4Key> {
+        self.records.source_mut().get_mut().property_key()
+    }
+
+    /// Whether the Workbook is encrypted, once its Globals are read.
+    pub(super) fn is_encrypted(&mut self) -> bool {
+        self.records.source_mut().get_mut().is_encrypted()
     }
 }
 
@@ -70,7 +111,8 @@ pub(super) fn open_workbook_stream<R: Read + Seek>(
             "the Compound File has no Workbook stream: it is not an xls",
         ));
     };
-    let mut records = Records::new(BufReader::new(StreamReader::new(compound_file, entry)));
+    let stream = Decrypted::new(StreamReader::new(compound_file, entry));
+    let mut records = Records::new(BufReader::new(stream));
     let first = records.next()?;
     if first.is_some_and(|record| OLD_BOFS.contains(&record)) {
         return Err(old_biff());

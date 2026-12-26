@@ -65,6 +65,12 @@ impl Default for CommonOptions {
 }
 
 impl CommonOptions {
+    /// The password, for the code that derives the keys from it: never for a
+    /// message.
+    pub(crate) fn password(&self) -> Option<&str> {
+        self.password.as_ref().map(|Password(text)| text.as_str())
+    }
+
     /// Where the temporary files go, `encrypted` for a Workbook with a
     /// password (spec §9.5, §10.3).
     pub(crate) fn temp_dir(&self, encrypted: bool) -> TempDir {

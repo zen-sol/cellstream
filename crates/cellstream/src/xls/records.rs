@@ -23,12 +23,17 @@ pub(crate) struct Records<R> {
     position: u64,
     /// The stream position of the current record.
     start: u64,
+    /// The stream position of the last header read, or of the next one after
+    /// a seek: `source` seeks only there, never inside a record, which it may
+    /// have to decrypt ([`Decrypted`](super::decrypt::Decrypted)).
+    header_start: u64,
 }
 
 /// Where a [`Records`] is, to come back to it.
 pub(crate) struct Mark {
     position: u64,
     start: u64,
+    header_start: u64,
     ahead: Option<(u16, u16)>,
     left: usize,
     at_end: bool,
@@ -44,6 +49,7 @@ impl<R: Read> Records<R> {
             at_end: false,
             position: 0,
             start: 0,
+            header_start: 0,
         }
     }
 
@@ -63,6 +69,7 @@ impl<R: Read> Records<R> {
         Mark {
             position: self.position,
             start: self.start,
+            header_start: self.header_start,
             ahead: self.ahead,
             left: self.left,
             at_end: self.at_end,
@@ -217,6 +224,7 @@ impl<R: Read> Records<R> {
     /// `None` at the end of the stream.
     fn header(&mut self) -> Result<Option<(u16, u16)>> {
         if self.ahead.is_none() && !self.at_end {
+            self.header_start = self.position;
             let mut header = [0; 4];
             let mut got = 0;
             while got < header.len() {
@@ -263,6 +271,18 @@ impl<R: Read + Seek> Records<R> {
         self.at_end = false;
         self.position = position;
         self.start = position;
+        self.header_start = position;
+        Ok(())
+    }
+
+    /// Brings `source` to `position`, in the record whose header starts at
+    /// `header_start`.
+    fn return_to(&mut self, header_start: u64, position: u64) -> Result<()> {
+        self.source
+            .seek(SeekFrom::Start(header_start))
+            .map_err(failed)?;
+        let inside = position - header_start;
+        io::copy(&mut (&mut self.source).take(inside), &mut io::sink()).map_err(failed)?;
         Ok(())
     }
 
@@ -273,9 +293,7 @@ impl<R: Read + Seek> Records<R> {
     /// [`ErrorKind::Io`] if seeking fails.
     pub(crate) fn stream_len(&mut self) -> Result<u64> {
         let len = self.source.seek(SeekFrom::End(0)).map_err(failed)?;
-        self.source
-            .seek(SeekFrom::Start(self.position))
-            .map_err(failed)?;
+        self.return_to(self.header_start, self.position)?;
         Ok(len)
     }
 
@@ -285,7 +303,9 @@ impl<R: Read + Seek> Records<R> {
     ///
     /// [`ErrorKind::Io`] if seeking fails.
     pub(crate) fn restore(&mut self, mark: &Mark) -> Result<()> {
-        self.seek(mark.position)?;
+        self.return_to(mark.header_start, mark.position)?;
+        self.position = mark.position;
+        self.header_start = mark.header_start;
         self.start = mark.start;
         self.ahead = mark.ahead;
         self.left = mark.left;

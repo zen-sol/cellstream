@@ -8,6 +8,7 @@ use std::marker::PhantomData;
 use std::sync::Arc;
 
 use super::container::{BOF_HEAD, WORKSHEET, WorkbookStream, open_workbook_stream, read_bof};
+use super::decrypt::{ENCRYPTION_STREAM, Rc4Key, property_stream};
 use super::formula::FormulaContext;
 use super::link_table::LinkTable;
 use super::record::kind;
@@ -154,7 +155,8 @@ impl<R: Read + Seek> Reader<R> {
     ///   other than xls declared in `options`;
     /// - [`ErrorKind::UnsupportedFormat`] without a Workbook stream, or for
     ///   BIFF5 or earlier;
-    /// - [`ErrorKind::Encrypted`] for an encrypted Workbook;
+    /// - [`ErrorKind::Encrypted`] for an encrypted Workbook that the password
+    ///   in `options` does not open;
     /// - [`ErrorKind::Corrupt`] for a Compound File or a Globals Substream
     ///   that cannot be read, or a worksheet whose records before its
     ///   `WsBool` cannot be read;
@@ -175,7 +177,8 @@ impl<R: Read + Seek> Reader<R> {
             strings,
             styles,
             links,
-        } = read_globals(&mut stream.records, &mut budget)?;
+        } = read_globals(&mut stream, options.common.password(), &mut budget)?;
+        let temp_dir = options.common.temp_dir(stream.is_encrypted());
         let stylesheet = styles.build(&mut budget)?;
         // Spec §9.2: an XTI counts every BoundSheet8, also charts and
         // macro sheets.
@@ -231,8 +234,7 @@ impl<R: Read + Seek> Reader<R> {
         Ok(Self {
             stream,
             budget,
-            // Encrypted when the Workbook is: none opens yet (#32).
-            strings: StringTable::new(strings, options.common.temp_dir(false)),
+            strings: StringTable::new(strings, temp_dir),
             styles: stylesheet.styles,
             date_kinds: stylesheet.date_kinds,
             digit: stylesheet.digit,
@@ -383,7 +385,9 @@ impl<R: Read + Seek> Reader<R> {
         if let Some(properties) = &self.properties {
             return Ok(properties.clone());
         }
-        match read_properties(self.stream.compound_file_mut(), &mut self.budget) {
+        let key = self.stream.property_key();
+        let compound_file = self.stream.compound_file_mut();
+        match read_properties(compound_file, key.as_ref(), &mut self.budget) {
             Ok(properties) => {
                 self.properties = Some(properties.clone());
                 Ok(properties)
@@ -445,6 +449,12 @@ impl<R: Read + Seek> Reader<R> {
             .map(std::borrow::Cow::into_owned)
     }
 
+    /// Where the temporary files go, and whether they are encrypted.
+    #[cfg(test)]
+    pub(super) fn temp_dir(&self) -> &crate::temp::TempDir {
+        self.strings.temp_dir()
+    }
+
     fn check_selected(&self, method: &str) -> Result<()> {
         self.poisoned.check()?;
         if self.selected.is_none() {
@@ -456,8 +466,9 @@ impl<R: Read + Seek> Reader<R> {
 
 /// The Document Properties of the `SummaryInformation` and
 /// `DocumentSummaryInformation` streams of `compound_file`, all `None`
-/// without them (spec §5.6). Each stream counts in the Memory Budget while
-/// it is read.
+/// without them (spec §5.6); with a `key` they are inside the `encryption`
+/// stream (spec §9.5). Each stream counts in the Memory Budget while it is
+/// read.
 ///
 /// # Errors
 ///
@@ -467,17 +478,20 @@ impl<R: Read + Seek> Reader<R> {
 /// [`ErrorKind::Io`] if reading fails.
 fn read_properties<R: Read + Seek>(
     compound_file: &mut CompoundFile<R>,
+    key: Option<&Rc4Key>,
     budget: &mut MemoryBudget,
 ) -> Result<DocumentProperties> {
-    let summary = read_stream(
+    let summary = read_property_stream(
         compound_file,
         summary_information::STREAM_NAME,
+        key,
         budget,
         |bytes, _| summary_information::decode(bytes),
     )?;
-    let document = none_if_broken(read_stream(
+    let document = none_if_broken(read_property_stream(
         compound_file,
         summary_information::DOCUMENT_STREAM_NAME,
+        key,
         budget,
         summary_information::decode_document,
     ))?;
@@ -488,6 +502,30 @@ fn read_properties<R: Read + Seek>(
         status: document.status,
         custom: document.custom,
         ..summary
+    })
+}
+
+/// What `decode` makes of the stream `name`, decrypted with `key` if there
+/// is one; the default without it.
+fn read_property_stream<R: Read + Seek, T: Default>(
+    compound_file: &mut CompoundFile<R>,
+    name: &str,
+    key: Option<&Rc4Key>,
+    budget: &mut MemoryBudget,
+    decode: impl FnOnce(&[u8], &mut MemoryBudget) -> Result<T>,
+) -> Result<T> {
+    let Some(key) = key else {
+        return read_stream(compound_file, name, budget, decode);
+    };
+    read_stream(compound_file, ENCRYPTION_STREAM, budget, |bytes, budget| {
+        // The copies in clear: the list of the streams, then one of them.
+        budget.reserve(bytes.len())?;
+        let read = property_stream(bytes, key, name).and_then(|stream| match stream {
+            Some(stream) => decode(&stream, budget),
+            None => Ok(T::default()),
+        });
+        budget.release(bytes.len());
+        read
     })
 }
 
@@ -522,11 +560,16 @@ fn read_stream<R: Read + Seek, T: Default>(
 ///
 /// # Errors
 ///
-/// [`ErrorKind::Encrypted`] with a `FilePass` (spec §9.2);
+/// [`ErrorKind::Encrypted`] with a `FilePass` that `password` does not open
+/// (spec §9.5);
 /// [`ErrorKind::Corrupt`] for a Sheet without name, a `Date1904` other than
 /// 0 or 1, or a substream without EOF; [`ErrorKind::MemoryBudgetExceeded`]
 /// if the Sheets do not fit; [`ErrorKind::Io`] if reading fails.
-fn read_globals<R: Read>(records: &mut Records<R>, budget: &mut MemoryBudget) -> Result<Globals> {
+fn read_globals<R: Read + Seek>(
+    stream: &mut WorkbookStream<R>,
+    password: Option<&str>,
+    budget: &mut MemoryBudget,
+) -> Result<Globals> {
     let mut sheets = Vec::new();
     let mut sheets_charge = Charge::default();
     let mut date1904 = false;
@@ -534,6 +577,7 @@ fn read_globals<R: Read>(records: &mut Records<R>, budget: &mut MemoryBudget) ->
     let mut styles = StyleRecords::default();
     let mut links = LinkTable::default();
     loop {
+        let records = &mut stream.records;
         match records.next()? {
             Some(kind::EOF) => {
                 return Ok(Globals {
@@ -550,13 +594,8 @@ fn read_globals<R: Read>(records: &mut Records<R>, budget: &mut MemoryBudget) ->
             // Spec §10.2: loaded at the first string asked.
             Some(kind::SST) => strings = Some(records.record_start()),
             // Spec §9.2 (user decision 4.25): `FilePass` anywhere in the
-            // Globals Substream; the headers of the records stay in clear.
-            Some(kind::FILE_PASS) => {
-                return Err(Error::new(
-                    ErrorKind::Encrypted,
-                    "the xls is encrypted: reading it needs the password",
-                ));
-            }
+            // Globals Substream; what comes before it is in clear.
+            Some(kind::FILE_PASS) => stream.decrypt(password, budget)?,
             Some(kind::BOUND_SHEET8) => {
                 let mut head = [0; 6];
                 records.read(&mut head)?;
