@@ -290,6 +290,7 @@ poi/test-data/integration/stress024.xlsx: Image 7 Chart 2 Comment 32 Conditional
 poi/test-data/openxml4j/50154.xlsx: Image 5
 poi/test-data/openxml4j/64473.xlsx: DefinedName 9
 poi/test-data/openxml4j/ExcelWithHyperlinks.xlsx: Comment 3 DefinedName 2
+poi/test-data/poifs/extenxls_pwd123.xlsx: Comment 15 DataValidation 2
 poi/test-data/spreadsheet/0-www-crossref-org.lib.rivier.edu_education-files_suffix-generator.xlsm: Macro 1 DefinedName 4
 poi/test-data/spreadsheet/123233_charts.xlsx: Chart 4
 poi/test-data/spreadsheet/12561-2.xls: Macro 1
@@ -380,6 +381,7 @@ poi/test-data/spreadsheet/49931.xls: Macro 1 DefinedName 8
 poi/test-data/spreadsheet/50020.xls: Macro 1
 poi/test-data/spreadsheet/50756.xls: DefinedName 1
 poi/test-data/spreadsheet/50795.xlsx: Comment 1
+poi/test-data/spreadsheet/50833.xls: Comment 1
 poi/test-data/spreadsheet/50867_with_table.xlsx: Table 1
 poi/test-data/spreadsheet/50939.xls: Image 1 Chart 1 Macro 1 DataValidation 3 ConditionalFormat 19 DefinedName 13
 poi/test-data/spreadsheet/51143.xls: DefinedName 1
@@ -428,6 +430,7 @@ poi/test-data/spreadsheet/57456.xls: DefinedName 1
 poi/test-data/spreadsheet/57828.xlsx: Comment 2
 poi/test-data/spreadsheet/57838.xlsx: Comment 2
 poi/test-data/spreadsheet/57925.xls: DefinedName 112
+poi/test-data/spreadsheet/58616.xlsx: Comment 1 DataValidation 19 ConditionalFormat 4 DefinedName 56
 poi/test-data/spreadsheet/59026.xlsx: Table 1
 poi/test-data/spreadsheet/59388.xlsx: Comment 2
 poi/test-data/spreadsheet/59687.xlsx: Comment 1

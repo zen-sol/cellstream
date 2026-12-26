@@ -550,7 +550,8 @@ mod tests {
     use zip::CompressionMethod;
 
     use super::*;
-    use crate::encryption::tests::{PASSWORD, encode};
+    use crate::encryption::encode;
+    use crate::encryption::tests::PASSWORD;
     use crate::ods::{MEDIA_TYPE, Reader, Writer};
     use crate::temp::tests::with_full_disk;
     use crate::zip_source::tests::zip_of;
