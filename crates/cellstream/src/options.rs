@@ -282,6 +282,7 @@ pub struct SheetOptions<'a> {
     pub(crate) default_column_width: Option<f64>,
     pub(crate) visibility: SheetVisibility,
     pub(crate) active: bool,
+    pub(crate) frozen_panes: (u32, u16),
 }
 
 impl<'a> SheetOptions<'a> {
@@ -321,6 +322,16 @@ impl<'a> SheetOptions<'a> {
     #[must_use]
     pub fn active(mut self, active: bool) -> Self {
         self.active = active;
+        self
+    }
+
+    /// How many `rows` from the first and `columns` from column A stay in
+    /// view while the others scroll, such as `(1, 0)` for a header row; by
+    /// default none. Ignored in a csv; Excel ignores them in an ods,
+    /// `LibreOffice` does not.
+    #[must_use]
+    pub fn frozen_panes(mut self, rows: u32, columns: u16) -> Self {
+        self.frozen_panes = (rows, columns);
         self
     }
 }

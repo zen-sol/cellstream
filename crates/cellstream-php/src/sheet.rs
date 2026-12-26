@@ -135,6 +135,16 @@ impl Sheet {
     fn merged_ranges(&mut self) -> PhpResult<Vec<String>> {
         self.reader()?.merged_ranges()
     }
+
+    /// How many rows do not scroll, after the last row.
+    fn frozen_rows(&mut self) -> PhpResult<u32> {
+        Ok(self.reader()?.frozen_panes()?.0)
+    }
+
+    /// How many columns do not scroll, after the last row.
+    fn frozen_columns(&mut self) -> PhpResult<u16> {
+        Ok(self.reader()?.frozen_panes()?.1)
+    }
 }
 
 impl Sheet {

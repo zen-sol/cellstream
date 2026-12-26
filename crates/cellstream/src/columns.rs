@@ -170,15 +170,28 @@ impl DigitWidth {
         u16::try_from(pixels.next_multiple_of(8)).unwrap_or(u16::MAX)
     }
 
-    /// Checks the widths of `options` on `grid`; the pixels of its default
-    /// width, [`default_pixels`](Self::default_pixels) when it has none.
+    /// Checks the widths and the frozen panes of `options` on `grid`; the
+    /// pixels of its default width, [`default_pixels`](Self::default_pixels)
+    /// when it has none.
     ///
     /// # Errors
     ///
     /// Those of [`check_widths`]; [`ErrorKind::InvalidValue`] for a default
-    /// width that is not a number from 0 to 255.
+    /// width that is not a number from 0 to 255;
+    /// [`ErrorKind::LimitExceeded`] for frozen panes that leave no row or no
+    /// column to scroll, which Excel refuses.
     pub(crate) fn check_options(self, options: SheetOptions<'_>, grid: Grid) -> Result<u16> {
         check_widths(options.column_widths, grid)?;
+        let (rows, columns) = options.frozen_panes;
+        if rows > grid.last_row || columns > grid.last_column {
+            return Err(Error::new(
+                ErrorKind::LimitExceeded,
+                format!(
+                    "{rows} rows and {columns} columns frozen leave none to scroll in {}",
+                    grid.name
+                ),
+            ));
+        }
         match options.default_column_width {
             None => Ok(self.default_pixels()),
             Some(width) if (0.0..=255.0).contains(&width) => Ok(self.pixels(width)),

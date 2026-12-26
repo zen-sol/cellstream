@@ -191,12 +191,12 @@ impl Error {
         )
     }
 
-    /// The [`ErrorKind::Usage`] error of a Reader asked for the merged
-    /// ranges before the last row of the Sheet.
-    pub(crate) fn merges_before_last_row() -> Self {
+    /// The [`ErrorKind::Usage`] error of a Reader whose `method` is called
+    /// before the last row of the Sheet.
+    pub(crate) fn before_last_row(method: &str) -> Self {
         Self::new(
             ErrorKind::Usage,
-            "merged_ranges comes after the last row of the Sheet",
+            format!("{method} comes after the last row of the Sheet"),
         )
     }
 

@@ -294,6 +294,49 @@ impl<R: Read + Seek> Reader<R> {
         }
     }
 
+    /// The frozen panes of the selected Sheet, after its last row: how many
+    /// rows and how many columns stay in view while the others scroll,
+    /// `(0, 0)` without them (spec §6).
+    ///
+    /// They count from the first row and column in view when the file was
+    /// saved: 2 rows frozen after scrolling to row 5 are `(2, 0)` too, and
+    /// written again they freeze rows 1 and 2. A window split but not frozen
+    /// has none, and so does every ods saved by Excel.
+    ///
+    /// # Errors
+    ///
+    /// - [`ErrorKind::Usage`] before any `select_sheet`, before the last row
+    ///   or if an earlier error poisoned the Reader;
+    /// - [`ErrorKind::MemoryBudgetExceeded`] if the settings of an ods do not
+    ///   fit;
+    /// - [`ErrorKind::Io`] if reading the source fails.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use std::io::Cursor;
+    ///
+    /// use cellstream::{Format, ReadOptions, Reader, SheetOptions, WriteOptions, Writer};
+    ///
+    /// let mut writer = Writer::create(Vec::new(), Format::Xlsx, WriteOptions::default())?;
+    /// writer.start_sheet("Prices", SheetOptions::default().frozen_panes(1, 0))?;
+    /// let file = writer.finish()?;
+    ///
+    /// let mut reader = Reader::open(Cursor::new(file), ReadOptions::default())?;
+    /// reader.select_sheet("Prices")?;
+    /// while reader.next_row()?.is_some() {}
+    /// assert_eq!(reader.frozen_panes()?, (1, 0));
+    /// # Ok::<(), cellstream::Error>(())
+    /// ```
+    pub fn frozen_panes(&mut self) -> Result<(u32, u16)> {
+        match self {
+            Self::Csv(reader) => reader.frozen_panes(),
+            Self::Xlsx(reader) => reader.frozen_panes(),
+            Self::Xls(reader) => reader.frozen_panes(),
+            Self::Ods(reader) => reader.frozen_panes(),
+        }
+    }
+
     /// The rows of the selected Sheet, owned: slower than
     /// [`next_row`](Self::next_row), without the Empty Cells at the end of a
     /// row and without the rows that have no Value (spec §6, §9.0).

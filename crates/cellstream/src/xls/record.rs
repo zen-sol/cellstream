@@ -36,6 +36,7 @@ pub(crate) mod kind {
     pub const CONTINUE: u16 = 0x003C;
     pub const WINDOW1: u16 = 0x003D;
     pub const BACKUP: u16 = 0x0040;
+    pub const PANE: u16 = 0x0041;
     pub const CODE_PAGE: u16 = 0x0042;
     pub const DEF_COL_WIDTH: u16 = 0x0055;
     pub const WRITE_ACCESS: u16 = 0x005C;
