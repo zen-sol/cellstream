@@ -17,6 +17,7 @@ mod parents;
 mod reader;
 mod sheet;
 mod styles;
+mod text_styles;
 mod unread;
 mod writer;
 

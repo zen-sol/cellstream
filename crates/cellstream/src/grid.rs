@@ -5,6 +5,9 @@
 pub(crate) const MAX_ROW: u32 = 1_048_575;
 /// The last 0-based column of the grid.
 pub(crate) const MAX_COLUMN: u16 = 16_383;
+/// The error of a present Cell past the grid (spec §9.0).
+pub(crate) const PAST_THE_GRID: &str =
+    "a Cell is past the grid of 1,048,576 rows by 16,384 columns";
 
 /// The grid of a File Format, for the merged ranges and the column widths.
 #[derive(Debug, Clone, Copy)]

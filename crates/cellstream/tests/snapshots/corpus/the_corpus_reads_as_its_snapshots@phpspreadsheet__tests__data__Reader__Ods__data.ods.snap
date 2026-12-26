@@ -32,6 +32,10 @@ style 6 Style { font: Font { name: None, size: None, bold: None, italic: None, u
 cell 0 7 0 String("This has    4 spaces before and 2 after  ") None s6
 cell 0 8 0 String("This only one after") None s6
 cell 0 9 0 String("Test with DIFFERENT styles and multiple spaces:") None s6
+run 0 9 0 "Test" Some(Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None })
+run 0 9 0 " with " None
+run 0 9 0 "DIFFERENT" Some(Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 128, g: 0, b: 0 }), script: None })
+run 0 9 0 " styles and multiple spaces:" None
 cell 0 10 0 String("test with new\nLines") None s6
 style 7 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 11 0 String("merged cells") None s7

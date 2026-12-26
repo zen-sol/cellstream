@@ -7,7 +7,6 @@
 //! as fixed-width `u64`, each read through a small buffer, so a read out of
 //! order costs a seek per file and one in order almost none.
 
-use std::borrow::Cow;
 use std::io::{BufWriter, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
@@ -155,24 +154,21 @@ impl StringStore {
         }
     }
 
-    /// Appends `text` and returns its index.
-    ///
-    /// # Errors
-    ///
-    /// [`ErrorKind::Corrupt`] past 2^32 strings (indices 0 to `u32::MAX`), which no index of
-    /// the file can name (user decision, #296); [`ErrorKind::Io`] if the
-    /// temporary files cannot be created or written.
+    /// Appends `text`, without runs.
+    #[cfg(test)]
     pub(crate) fn push(&mut self, text: &str, budget: &mut MemoryBudget) -> Result<u32> {
         self.push_rich(text, "", budget)
     }
 
     /// Appends `text` with `runs`, a text of
     /// [`PackedRuns`](crate::rich_text::PackedRuns), and returns its index.
-    /// Without runs it costs as much as [`push`](Self::push).
+    /// Without runs, empty, it costs the text only.
     ///
     /// # Errors
     ///
-    /// As [`push`](Self::push).
+    /// [`ErrorKind::Corrupt`] past 2^32 strings (indices 0 to `u32::MAX`), which no index of
+    /// the file can name (user decision, #296); [`ErrorKind::Io`] if the
+    /// temporary files cannot be created or written.
     pub(crate) fn push_rich(
         &mut self,
         text: &str,
@@ -246,8 +242,16 @@ impl StringStore {
         true
     }
 
-    /// The string at `index`: in RAM, or read back from disk into one buffer
-    /// accounted in `budget` (spec §10.1, user decision #296).
+    /// The string at `index`, without its runs.
+    #[cfg(test)]
+    pub(crate) fn get(&mut self, index: u32, budget: &mut MemoryBudget) -> Result<&str> {
+        self.get_rich(index, budget).map(|(text, _)| text)
+    }
+
+    /// The string at `index` and its runs, a text of
+    /// [`PackedRuns`](crate::rich_text::PackedRuns), empty if it has none: in
+    /// RAM, or read back from disk into one buffer accounted in `budget`
+    /// (spec §10.1, user decision #296).
     ///
     /// # Errors
     ///
@@ -255,17 +259,6 @@ impl StringStore {
     /// [`ErrorKind::MemoryBudgetExceeded`] if a spilled string does not
     /// fit; [`ErrorKind::Io`] if reading it fails or the temporary files
     /// are inconsistent.
-    pub(crate) fn get(&mut self, index: u32, budget: &mut MemoryBudget) -> Result<Cow<'_, str>> {
-        self.get_rich(index, budget)
-            .map(|(text, _)| Cow::Borrowed(text))
-    }
-
-    /// The string at `index` and its runs, a text of
-    /// [`PackedRuns`](crate::rich_text::PackedRuns), empty if it has none.
-    ///
-    /// # Errors
-    ///
-    /// As [`get`](Self::get).
     pub(crate) fn get_rich(
         &mut self,
         index: u32,

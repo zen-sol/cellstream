@@ -19,7 +19,7 @@ mod xls;
 #[path = "round_trip/xlsx.rs"]
 mod xlsx;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::io::Cursor;
 
 use cellstream::{
@@ -143,7 +143,13 @@ pub(crate) fn check(format: Format, workbook: &Workbook) -> Result<(), TestCaseE
     let bytes = write(format, workbook).map_err(|error| fail("write", &error))?;
     let read =
         read(format, bytes).map_err(|error| TestCaseError::fail(format!("read: {error}")))?;
-    same(&normalize_for(format, workbook), &read, &[format])
+    let formats = [format];
+    let comparable = |read| without_run_colors(workbook, &formats, read);
+    same(
+        &comparable(&normalize_for(format, workbook)),
+        &comparable(&read),
+        &formats,
+    )
 }
 
 /// Whether `format` writes the dates and the Durations as serials (§5.1),
@@ -173,10 +179,12 @@ pub(crate) fn check_cross(
     let bytes = write(to, &first).map_err(|error| fail("write again", &error))?;
     let second =
         read(to, bytes).map_err(|error| TestCaseError::fail(format!("read again: {error}")))?;
+    let formats = [from, to];
+    let comparable = |read| without_run_colors(workbook, &formats, read);
     same(
-        &normalize_for(to, &normalize_for(from, workbook)),
-        &second,
-        &[from, to],
+        &comparable(&normalize_for(to, &normalize_for(from, workbook))),
+        &comparable(&second),
+        &formats,
     )
 }
 
@@ -348,9 +356,13 @@ pub(crate) fn normalize_for(format: Format, workbook: &Workbook) -> Workbook {
                 .map(|(&at, cell)| {
                     let row_style = sheet.row_styles.get(&at.0);
                     let mut cell = normalized(format, normal, at, cell, row_style);
-                    // §9.2: there an Empty result is the empty string.
-                    if cell.value == Owned::Empty && in_arrays.contains(&at) {
-                        cell.value = Owned::String(String::new());
+                    // §9.2: there an Empty result is the empty string, and a
+                    // Rich Text its plain text.
+                    if in_arrays.contains(&at) {
+                        cell.rich_text = None;
+                        if cell.value == Owned::Empty {
+                            cell.value = Owned::String(String::new());
+                        }
                     }
                     (at, cell)
                 })
@@ -470,9 +482,8 @@ fn normalized(
         .clone()
         .or_else(|| row_style.cloned())
         .unwrap_or_default();
-    // §9.2: xls writes the size of the font in twips.
     if format == Format::Xls {
-        style.font.size = style.font.size.map(|size| (size * 20.0).round() / 20.0);
+        style.font.size = style.font.size.map(twips);
     }
     if format == Format::Ods {
         ods::approximated(&mut style);
@@ -542,14 +553,27 @@ fn normalized(
             )
         }),
     });
-    // §5.1: a Cached Result is the plain text, and so is any String in xls
-    // and ods until 11.9d (#827).
-    let rich_text = match &cell.rich_text {
-        Some(rich) if format == Format::Xlsx && formula.is_none() => {
-            read_runs(rich, &style.font, normal)
-        }
-        _ => None,
-    };
+    // §5.1: a Cached Result is the plain text.
+    let rich_text = cell.rich_text.as_ref().filter(|_| formula.is_none());
+    let rich_text = rich_text.and_then(|rich| {
+        let runs = rich.runs().iter().map(|run| {
+            let mut run = run.clone();
+            if let Some(font) = &mut run.font {
+                match format {
+                    Format::Xls => font.size = font.size.map(twips),
+                    Format::Ods => font.underline = font.underline.map(ods::underline),
+                    _ => {}
+                }
+            }
+            run
+        });
+        let rich = read_runs(&RichText::new(runs), &style.font, normal)?;
+        Some(match format {
+            Format::Ods => ods::lines(&rich),
+            _ => rich,
+        })
+        .filter(has_font)
+    });
     // §5.3: in a Style these say nothing.
     style.font.underline = style.font.underline.filter(|&line| line != Underline::None);
     style.font.script = style
@@ -564,6 +588,71 @@ fn normalized(
     }
 }
 
+/// The size of a font as xls writes it, in twips (§9.2).
+fn twips(size: f64) -> f64 {
+    (size * 20.0).round() / 20.0
+}
+
+/// `workbook` without the colours of the runs, if it went through xls and
+/// `source`, what was written, has more colours than its palette: those of
+/// the runs are then the nearest ones (§9.2).
+fn without_run_colors(source: &Workbook, formats: &[Format], workbook: &Workbook) -> Workbook {
+    let mut colors = HashSet::new();
+    for sheet in &source.sheets {
+        let styles = sheet.cells.values().filter_map(|cell| cell.style.as_ref());
+        for style in styles.chain(sheet.row_styles.values()) {
+            let borders = &style.borders;
+            let diagonal = borders.diagonal.map(|diagonal| diagonal.border);
+            let sides = [
+                borders.top,
+                borders.right,
+                borders.bottom,
+                borders.left,
+                diagonal,
+            ];
+            let sides = sides.into_iter().flatten().map(|side| side.color);
+            colors.extend(sides.chain([style.font.color, style.fill]).flatten());
+        }
+        for rich in sheet
+            .cells
+            .values()
+            .filter_map(|cell| cell.rich_text.as_ref())
+        {
+            colors.extend(
+                rich.runs()
+                    .iter()
+                    .filter_map(|run| run.font.as_ref()?.color),
+            );
+        }
+    }
+    let mut workbook = workbook.clone();
+    if colors.len() <= 56 || !formats.contains(&Format::Xls) {
+        return workbook;
+    }
+    for sheet in &mut workbook.sheets {
+        for cell in sheet.cells.values_mut() {
+            cell.rich_text = cell.rich_text.take().and_then(|rich| {
+                let runs = rich.runs().iter().cloned().map(|mut run| {
+                    run.font = run.font.and_then(|mut font| {
+                        font.color = None;
+                        (font != Font::default()).then_some(font)
+                    });
+                    run
+                });
+                // Of two runs with one colour now, ods makes one (§9.3).
+                Some(ods::joined(runs)).filter(has_font)
+            });
+        }
+    }
+    workbook
+}
+
+/// Whether a run of `rich` has a Font: else the Cell reads without runs
+/// (§5.1).
+fn has_font(rich: &RichText) -> bool {
+    rich.runs().iter().any(|run| run.font.is_some())
+}
+
 /// The runs that `rich` reads back with in a Cell with the Font `cell` and
 /// the Normal font `normal` (§5.1): those with a text, each with what is not
 /// as in the Cell; none if every run is.
@@ -575,40 +664,37 @@ fn read_runs(rich: &RichText, cell: &Font, (name, size): (&str, f64)) -> Option<
         run.filter(|&run| run != cell).cloned()
     }
     let runs = rich.runs().iter().filter(|run| !run.text.is_empty());
-    let runs: Vec<_> = runs
-        .map(|run| {
-            let mut read = TextRun::new(&*run.text);
-            let Some(font) = &run.font else {
-                return read;
-            };
-            let mut said = Font::default();
-            said.name = own(font.name.as_ref(), cell.name.as_ref(), &name.to_owned());
-            said.size = own(font.size.as_ref(), cell.size.as_ref(), &size);
-            said.bold = own(font.bold.as_ref(), cell.bold.as_ref(), &false);
-            said.italic = own(font.italic.as_ref(), cell.italic.as_ref(), &false);
-            said.strikethrough = own(
-                font.strikethrough.as_ref(),
-                cell.strikethrough.as_ref(),
-                &false,
-            );
-            said.underline = own(
-                font.underline.as_ref(),
-                cell.underline.as_ref(),
-                &Underline::None,
-            );
-            said.script = own(
-                font.script.as_ref(),
-                cell.script.as_ref(),
-                &Script::Baseline,
-            );
-            // The colour has no neutral: said, it is not that of the Cell.
-            said.color = font.color.filter(|&color| cell.color != Some(color));
-            read.font = Some(said).filter(|said| *said != Font::default());
-            read
-        })
-        .collect();
-    let any = runs.iter().any(|run| run.font.is_some());
-    any.then(|| RichText::new(runs))
+    let runs = runs.map(|run| {
+        let mut read = TextRun::new(&*run.text);
+        let Some(font) = &run.font else {
+            return read;
+        };
+        let mut said = Font::default();
+        said.name = own(font.name.as_ref(), cell.name.as_ref(), &name.to_owned());
+        said.size = own(font.size.as_ref(), cell.size.as_ref(), &size);
+        said.bold = own(font.bold.as_ref(), cell.bold.as_ref(), &false);
+        said.italic = own(font.italic.as_ref(), cell.italic.as_ref(), &false);
+        said.strikethrough = own(
+            font.strikethrough.as_ref(),
+            cell.strikethrough.as_ref(),
+            &false,
+        );
+        said.underline = own(
+            font.underline.as_ref(),
+            cell.underline.as_ref(),
+            &Underline::None,
+        );
+        said.script = own(
+            font.script.as_ref(),
+            cell.script.as_ref(),
+            &Script::Baseline,
+        );
+        // The colour has no neutral: said, it is not that of the Cell.
+        said.color = font.color.filter(|&color| cell.color != Some(color));
+        read.font = Some(said).filter(|said| *said != Font::default());
+        read
+    });
+    Some(RichText::new(runs)).filter(has_font)
 }
 
 /// `style` without the attributes equal to the default of a Workbook that

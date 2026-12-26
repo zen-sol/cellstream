@@ -23,8 +23,8 @@ use crate::color::DEFAULT_PALETTE;
 use crate::columns::DigitWidth;
 use crate::error::fit;
 use crate::memory::MemoryBudget;
-use crate::style::MAX_FONT_NAME;
 use crate::style::cell_formats::{self, CellFormat, CellFormatTable, CustomFormats};
+use crate::style::{MAX_FONT_NAME, validate_font};
 use crate::{
     Color, Diagonal, Error, ErrorKind, Font, Format, HAlign, Result, Script, Style, Underline,
     VAlign,
@@ -232,6 +232,52 @@ impl Styles {
         self.palette.extend(plan.new_colors);
         self.xfs.add_style(plan.xf, xf, plan.explicit_format);
         Ok(())
+    }
+
+    /// The `FontIndex` of a run of a Rich Text with the Font `font`, what it
+    /// does not say taken from the Normal font, adding its Font record if it
+    /// is new. A run has no `XFExt`: past the palette its colour is only the
+    /// nearest one (spec §9.2).
+    ///
+    /// # Errors
+    ///
+    /// Those of the Font of a Style; then nothing is added.
+    pub(crate) fn run_font(&mut self, font: &Font, budget: &mut MemoryBudget) -> Result<u16> {
+        validate_font(font)?;
+        let mut colors = Colors {
+            styles: self,
+            new: Vec::new(),
+        };
+        let icv = font.color.map(|color| colors.icv(color).0);
+        let new_colors = colors.new;
+        let (font, index) = self.plan_font(font, icv)?;
+        if let Some(font) = font {
+            budget.reserve(ENTRY_ESTIMATE)?;
+            self.font_ids.insert(font.clone(), index);
+            self.fonts.push(font);
+        }
+        self.palette.extend(new_colors);
+        Ok(index)
+    }
+
+    /// The Font records and the colours so far, for
+    /// [`truncate_fonts`](Self::truncate_fonts).
+    pub(crate) fn fonts_mark(&self) -> (usize, usize) {
+        (self.fonts.len(), self.palette.len())
+    }
+
+    /// Forgets what [`run_font`](Self::run_font) added after `mark` and gives
+    /// it back to the Memory Budget: a refused row has no effect (spec §8.2).
+    pub(crate) fn truncate_fonts(
+        &mut self,
+        (fonts, colors): (usize, usize),
+        budget: &mut MemoryBudget,
+    ) {
+        for font in self.fonts.drain(fonts..) {
+            self.font_ids.remove(&font);
+            budget.release(ENTRY_ESTIMATE);
+        }
+        self.palette.truncate(colors);
     }
 
     fn plan(&self, style: &Style) -> Result<Plan> {

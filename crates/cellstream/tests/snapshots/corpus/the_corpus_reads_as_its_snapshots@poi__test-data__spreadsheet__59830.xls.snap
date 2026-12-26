@@ -231,7 +231,9 @@ style 14 Style { font: Font { name: Some("Arial"), size: None, bold: None, itali
 cell 0 15 1 String("2000") None s14
 style 15 Style { font: Font { name: Some("Arial"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: Some(Superscript) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Right), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@"), indent: None }
 cell 0 15 2 String("a50%") None s15
+run 0 15 2 "a" None
+run 0 15 2 "50%" Some(Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: Some(Baseline) })
 cell 0 15 3 String("NA") None s11
 cell 0 15 4 String("NA") None s11
 style 16 Style { font: Font { name: Some("Arial"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Right), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("000"), indent: None }
-… 1344 more lines, 1330 Cells, sha256 1eb30a40e0ed4a8725068faa7a40977213847361383fb10f13de81c7da4d4e1b
+… 1380 more lines, 1330 Cells, sha256 bc6f1e5ea1b4657dda9566203e48c34f7612a6167f0f988be9652d20cbd0ec04

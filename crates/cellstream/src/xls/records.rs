@@ -117,6 +117,26 @@ impl<R: Read> Records<R> {
         Ok(())
     }
 
+    /// Fills `buffer` from the current fragment and the Continue records after
+    /// it.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Corrupt`] if the data ends first, [`ErrorKind::Io`] if
+    /// reading fails.
+    pub(crate) fn read_across(&mut self, buffer: &mut [u8]) -> Result<()> {
+        let mut rest = buffer;
+        while !rest.is_empty() {
+            if self.left == 0 && !self.next_fragment()? {
+                return Err(broken("the data of a record ends too soon"));
+            }
+            let (now, after) = rest.split_at_mut(self.left.min(rest.len()));
+            self.read(now)?;
+            rest = after;
+        }
+        Ok(())
+    }
+
     /// Reads up to `buffer.len()` bytes of the stream, whatever the records;
     /// 0 at its end. After it only [`seek`](Self::seek) and
     /// [`restore`](Self::restore) bring back to the records.

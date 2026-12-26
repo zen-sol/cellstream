@@ -257,4 +257,4 @@ cell 0 28 0 Number(9.0) None s32
 cell 0 28 1 String("{BatteryBackup/Strings/String[1]/cell[9]/@Voltage}") None s20
 cell 0 28 2 Empty None s35
 cell 0 28 3 String("{BatteryBackup/Strings/String[2]/cell[9]/@Voltage}") None s20
-… 1406 more lines, 1349 Cells, sha256 e456b4be88e3767d84fe0f27dc550a8827843d81faf7fdc075e0d91ae2c09a05
+… 1408 more lines, 1349 Cells, sha256 90e08daab32a000a950431ffa308c6648824d23f33d876751e518e47ccab8603

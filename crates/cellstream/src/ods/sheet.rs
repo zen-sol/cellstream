@@ -3,21 +3,23 @@
 
 use std::borrow::Cow;
 use std::io::{BufReader, Read, Seek};
+use std::sync::Arc;
 
 use super::columns::{ColumnStyles, Width};
 use super::error_codes::error_value;
 use super::styles::CellStyles;
 use super::{CALCEXT_NS, CONTENT, OF_NS, OFFICE_NS, TABLE_NS, TEXT_NS, corrupt};
 use crate::columns::DigitWidth;
-use crate::grid::{MAX_COLUMN, MAX_ROW};
+use crate::grid::{MAX_COLUMN, MAX_ROW, PAST_THE_GRID};
 use crate::memory::{Charge, MemoryBudget};
 use crate::reader::WidthRange;
 use crate::row::{FormulaSource, RowBuffer};
 use crate::serial::{DateKind, DateSystem, serial_value};
+use crate::style::from_ods::TextStyle;
 use crate::xml_reader::{Attribute, Element, XmlEvent, XmlReader, xsd_boolean};
 use crate::zip_source::{ZipEntry, ZipSource};
 use crate::{
-    ArrayKind, CellRange, ColumnWidths, DateTime, Location, Result, Style, StyleId, Value,
+    ArrayKind, CellRange, ColumnWidths, DateTime, Font, Location, Result, Style, StyleId, Value,
 };
 use crate::{iso8601, number_format};
 
@@ -28,9 +30,6 @@ use crate::ErrorKind;
 /// The depth of a `table:table` of the spreadsheet: `office:document-content`,
 /// `office:body`, `office:spreadsheet`, `table:table`.
 const TABLE_DEPTH: usize = 4;
-
-/// The error of a present Cell past the grid (spec §9.0).
-const PAST_THE_GRID: &str = "a Cell is past the grid of 1,048,576 rows by 16,384 columns";
 
 /// The reader of the rows of one Sheet.
 pub(super) struct SheetReader<R> {
@@ -173,12 +172,98 @@ enum CellFormula {
 /// Q5), accounted in the budget.
 #[derive(Default)]
 struct CellText {
-    text: String,
-    charge: Charge,
+    text: RunText,
     /// The `text:p` of the Cell read so far.
     paragraphs: usize,
     /// The paragraph open now.
     paragraph: Option<Paragraph>,
+    /// The `text:span` with a known style open now, by depth, each with the
+    /// style of the text in it.
+    spans: Vec<(usize, Arc<TextStyle>)>,
+    spans_charge: Charge,
+    /// The styles made for the spans inside others.
+    styles_charge: Charge,
+}
+
+/// A text and the styles of its runs, accounted in the budget.
+#[derive(Default)]
+struct RunText {
+    text: String,
+    charge: Charge,
+    /// The runs of the whole text; none while no text has a style.
+    runs: Vec<Run>,
+    runs_charge: Charge,
+}
+
+/// A run of the text of a Cell (ODF 1.4 Part 3 §6.1.7 text:span).
+struct Run {
+    /// Where it ends in the text, in bytes.
+    end: usize,
+    /// Its style; none for the Font of the Cell.
+    style: Option<Arc<TextStyle>>,
+}
+
+impl RunText {
+    /// Appends `piece` with `style`.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::MemoryBudgetExceeded`] if it does not fit.
+    fn push(
+        &mut self,
+        piece: &str,
+        style: Option<&Arc<TextStyle>>,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        let start = self.text.len();
+        self.charge.push_str(&mut self.text, piece, budget)?;
+        if self.runs.is_empty() {
+            if style.is_none() {
+                return Ok(());
+            }
+            let before = Run {
+                end: start,
+                style: None,
+            };
+            self.runs_charge.push(&mut self.runs, before, budget)?;
+        }
+        let end = self.text.len();
+        match self.runs.last_mut() {
+            Some(last) if last.style.as_ref().map(Arc::as_ptr) == style.map(Arc::as_ptr) => {
+                last.end = end;
+                Ok(())
+            }
+            _ => {
+                let style = style.cloned();
+                self.runs_charge
+                    .push(&mut self.runs, Run { end, style }, budget)
+            }
+        }
+    }
+}
+
+/// The bytes of each of `runs`, those of a whole text, and what differs from
+/// `cell`, the whole Font of the Cell; the ones next to each other that say
+/// the same are one (spec §5.1, §9.3).
+fn own_runs<'r>(
+    runs: &'r [Run],
+    cell: &'r Font,
+) -> impl Iterator<Item = (usize, Option<Font>)> + Clone + 'r {
+    let mut start = 0;
+    let runs = runs.iter().map(move |run| {
+        let len = run.end - start;
+        start = run.end;
+        let style = run.style.as_ref();
+        (len, style.and_then(|style| style.whole(cell).of_run(cell)))
+    });
+    let mut runs = runs.filter(|&(len, _)| len > 0).peekable();
+    std::iter::from_fn(move || {
+        let (mut len, font) = runs.next()?;
+        while let Some((more, _)) = runs.next_if(|(_, next)| *next == font) {
+            len += more;
+        }
+        Some((len, font))
+    })
 }
 
 /// A `text:p` being read, with its white space collapsed as in ODF 1.4 Part
@@ -189,6 +274,8 @@ struct Paragraph {
     at_start: bool,
     /// White space waits for what comes next: none at the end.
     space: bool,
+    /// The style of its first character.
+    space_style: Option<Arc<TextStyle>>,
     /// Inside an element whose text goes, at this depth.
     skip: Option<usize>,
 }
@@ -198,18 +285,17 @@ const SPACES: &str = "                                                          
 
 impl CellText {
     /// Starts the text of a new Cell, keeping the capacity.
-    fn clear(&mut self) {
-        self.text.clear();
+    fn clear(&mut self, budget: &mut MemoryBudget) {
+        self.text.text.clear();
+        self.text.runs.clear();
         self.paragraphs = 0;
         self.paragraph = None;
-    }
-
-    fn as_str(&self) -> &str {
-        &self.text
+        self.spans.clear();
+        self.styles_charge.clear(budget);
     }
 
     /// Reads `element`, which opens at `depth` inside the Cell opened at
-    /// `cell_depth`.
+    /// `cell_depth`; `styles` has the styles of its runs.
     ///
     /// # Errors
     ///
@@ -219,8 +305,8 @@ impl CellText {
     fn start(
         &mut self,
         element: &Element<'_>,
-        depth: usize,
-        cell_depth: usize,
+        (depth, cell_depth): (usize, usize),
+        styles: &CellStyles,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
         let Some(paragraph) = self.paragraph.as_mut() else {
@@ -230,13 +316,17 @@ impl CellText {
             let paragraph = element.is(TEXT_NS, "p") || element.is(TEXT_NS, "h");
             if depth == cell_depth + 1 && paragraph {
                 if self.paragraphs > 0 {
-                    self.charge.push_str(&mut self.text, "\n", budget)?;
+                    // Spec §9.3: with the Font of what comes before it.
+                    let last = self.text.runs.last();
+                    let style = last.and_then(|run| run.style.clone());
+                    self.text.push("\n", style.as_ref(), budget)?;
                 }
                 self.paragraphs += 1;
                 self.paragraph = Some(Paragraph {
                     depth,
                     at_start: true,
                     space: false,
+                    space_style: None,
                     skip: None,
                 });
             }
@@ -252,6 +342,24 @@ impl CellText {
             || element.is(OFFICE_NS, "annotation")
         {
             paragraph.skip = Some(depth);
+            return Ok(());
+        }
+        let outer = self.spans.last().map(|(_, style)| style);
+        if element.is(TEXT_NS, "span") {
+            // Spec §9.3: a style that is not there says nothing.
+            let name = element.attribute(Some(TEXT_NS), "style-name")?;
+            if let Some(own) = name.and_then(|name| styles.text(&name)) {
+                let style = match outer {
+                    Some(outer) => {
+                        let style = own.inside(outer);
+                        self.styles_charge.add(budget, style.bytes())?;
+                        Arc::new(style)
+                    }
+                    None => Arc::clone(own),
+                };
+                self.spans_charge
+                    .push(&mut self.spans, (depth, style), budget)?;
+            }
             return Ok(());
         }
         let mut count = 1_u64;
@@ -276,7 +384,8 @@ impl CellText {
             return Ok(());
         };
         if std::mem::take(&mut paragraph.space) {
-            self.charge.push_str(&mut self.text, " ", budget)?;
+            let style = paragraph.space_style.as_ref();
+            self.text.push(" ", style, budget)?;
         }
         paragraph.at_start = false;
         if piece == " " {
@@ -284,13 +393,12 @@ impl CellText {
                 let take = usize::try_from(count)
                     .unwrap_or(usize::MAX)
                     .min(SPACES.len());
-                self.charge
-                    .push_str(&mut self.text, &SPACES[..take], budget)?;
+                self.text.push(&SPACES[..take], outer, budget)?;
                 count -= take as u64;
             }
             Ok(())
         } else {
-            self.charge.push_str(&mut self.text, piece, budget)
+            self.text.push(piece, outer, budget)
         }
     }
 
@@ -308,15 +416,18 @@ impl CellText {
         }
         // §6.1.2: TAB, CR and LF are a space, and a run of spaces is one.
         let white = |c: char| matches!(c, ' ' | '\t' | '\r' | '\n');
+        let style = self.spans.last().map(|(_, style)| style);
         for (i, part) in piece.split(white).enumerate() {
-            if i > 0 && !paragraph.at_start {
+            if i > 0 && !paragraph.at_start && !paragraph.space {
                 paragraph.space = true;
+                paragraph.space_style = style.cloned();
             }
             if !part.is_empty() {
                 if std::mem::take(&mut paragraph.space) {
-                    self.charge.push_str(&mut self.text, " ", budget)?;
+                    let style = paragraph.space_style.as_ref();
+                    self.text.push(" ", style, budget)?;
                 }
-                self.charge.push_str(&mut self.text, part, budget)?;
+                self.text.push(part, style, budget)?;
                 paragraph.at_start = false;
             }
         }
@@ -333,11 +444,15 @@ impl CellText {
                 self.paragraph = None;
             }
         }
+        self.spans.pop_if(|&mut (open, _)| open == depth);
     }
 
     fn release(&mut self, budget: &mut MemoryBudget) {
-        self.charge.clear(budget);
-        self.text = String::new();
+        self.text.charge.clear(budget);
+        self.text.runs_charge.clear(budget);
+        self.spans_charge.clear(budget);
+        self.styles_charge.clear(budget);
+        *self = Self::default();
     }
 }
 
@@ -583,7 +698,7 @@ impl<R: Read + Seek> SheetReader<R> {
                     self.depth += 1;
                     if let Some(cell) = cell.as_ref() {
                         self.text
-                            .start(&element, self.depth, cell.depth, budget)
+                            .start(&element, (self.depth, cell.depth), styles, budget)
                             .map_err(|error| {
                                 error.with_location(self.next.at(Some(cell.run.column)))
                             })?;
@@ -594,7 +709,7 @@ impl<R: Read + Seek> SheetReader<R> {
                             && (element.is(TABLE_NS, "table-cell")
                                 || element.is(TABLE_NS, "covered-table-cell"))
                         {
-                            self.text.clear();
+                            self.text.clear(budget);
                             self.cell_charge.clear(budget);
                             let place = (self.depth, column, &self.next);
                             let charge = &mut self.cell_charge;
@@ -679,7 +794,7 @@ impl<R: Read + Seek> SheetReader<R> {
             self.spans_charge.push(&mut self.spans, span, budget)?;
         }
         let text = std::mem::take(&mut self.text);
-        let finished = self.place_cell(state, text.as_str(), styles, row, budget);
+        let finished = self.place_cell(state, &text.text, styles, row, budget);
         self.text = text;
         finished
     }
@@ -687,15 +802,21 @@ impl<R: Read + Seek> SheetReader<R> {
     fn place_cell(
         &mut self,
         state: &CellState,
-        text: &str,
+        text: &RunText,
         styles: &CellStyles,
         row: &mut RowBuffer,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
-        let value = cell_value(state, text)
+        let value = cell_value(state, &text.text)
             .map_err(|error| error.with_location(self.next.at(Some(state.run.column))))?;
+        // Spec §9.3: as Excel and LibreOffice, no runs with an
+        // `office:string-value`, even of the same text; a Cached Result has
+        // none (§5.1).
+        let rich =
+            matches!(value, Value::String(_)) && state.string.is_none() && state.formula.is_none();
         let content = Content {
             value: &value,
+            runs: if rich { &text.runs } else { &[] },
             formula: state
                 .formula
                 .as_ref()
@@ -768,6 +889,7 @@ impl<R: Read + Seek> SheetReader<R> {
         };
         let covered = Content {
             value: content.value,
+            runs: &[],
             formula: None,
             matrix: None,
             repeated: true,
@@ -821,11 +943,12 @@ impl<R: Read + Seek> SheetReader<R> {
             let empty = Value::Empty;
             let cell = Content {
                 value: &empty,
+                runs: &[],
                 formula: None,
                 repeated: true,
                 matrix: None,
             };
-            at.push(row, pending.run, &cell, pending.style, budget)?;
+            at.push(row, pending.run, &cell, pending.style, styles, budget)?;
         }
         // Spec §9.0: a repeated Cell with a Value is expanded.
         if let Some(value) = retyped(value, styles.style(style)) {
@@ -833,9 +956,9 @@ impl<R: Read + Seek> SheetReader<R> {
                 value: &value,
                 ..*content
             };
-            return at.push(row, run, &content, style, budget);
+            return at.push(row, run, &content, style, styles, budget);
         }
-        at.push(row, run, content, style, budget)
+        at.push(row, run, content, style, styles, budget)
     }
 
     /// Adds the `repeat` columns of a `table:table-column` with the default
@@ -967,6 +1090,8 @@ impl<R: Read + Seek> SheetReader<R> {
 /// it.
 struct Content<'v> {
     value: &'v Value<'v>,
+    /// The runs of its text; none for a plain one.
+    runs: &'v [Run],
     formula: Option<FormulaSource<'v>>,
     repeated: bool,
     /// The columns and rows of its array Formula (ODF 1.4 Part 3 §19.683,
@@ -1157,17 +1282,24 @@ impl NextRow {
         run: ColumnRun,
         content: &Content<'_>,
         style: StyleId,
+        styles: &CellStyles,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
         if self.index > u64::from(MAX_ROW) {
             return Err(corrupt(self.at(Some(run.column)), PAST_THE_GRID));
         }
+        let font = (!content.runs.is_empty())
+            .then(|| Font::of_cell(styles.style(style).map(|style| &style.font), &styles.font));
         for column in run.columns() {
             let index = u16::try_from(column)
                 .ok()
                 .filter(|_| column <= u64::from(MAX_COLUMN))
                 .ok_or_else(|| corrupt(self.at(Some(column)), PAST_THE_GRID))?;
             row.push(index, content.value.clone(), style, content.formula, budget)
+                .and_then(|()| match &font {
+                    Some(font) => row.push_own_runs(own_runs(content.runs, font), budget),
+                    None => Ok(()),
+                })
                 .map_err(|error| error.with_location(self.at(Some(column))))?;
             let range = content
                 .matrix

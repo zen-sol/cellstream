@@ -4,8 +4,8 @@
 use std::fmt::{self, Write as _};
 
 use crate::{
-    BorderStyle, DiagonalDirection, Error, ErrorKind, HAlign, Result, Script, Style, StyleFidelity,
-    Underline, VAlign,
+    BorderStyle, DiagonalDirection, Error, ErrorKind, Font, HAlign, Result, Script, Style,
+    StyleFidelity, Underline, VAlign,
 };
 
 /// A level of indent in thousandths of a centimetre, as Excel writes it
@@ -40,9 +40,36 @@ pub(crate) fn properties(style: &Style, fidelity: StyleFidelity) -> Result<Strin
     element(
         &mut out,
         "style:text-properties",
-        &text_properties(style, fidelity)?,
+        &text_properties(&style.font, fidelity)?,
     );
     Ok(out)
+}
+
+/// The `style:text-properties` of a run with the whole Font `font`, with what
+/// it has not too: it would be that of the Cell (spec §9.3).
+///
+/// # Errors
+///
+/// As [`properties`].
+pub(crate) fn run_properties(font: &Font, fidelity: StyleFidelity) -> Result<String> {
+    let mut attributes = text_properties(font, fidelity)?;
+    let line = font.underline.filter(|&line| line != Underline::None);
+    let script = font.script.filter(|&script| script != Script::Baseline);
+    for (has, not) in [
+        (font.bold == Some(true), r#" fo:font-weight="normal""#),
+        (font.italic == Some(true), r#" fo:font-style="normal""#),
+        (line.is_some(), r#" style:text-underline-style="none""#),
+        (
+            font.strikethrough == Some(true),
+            r#" style:text-line-through-style="none""#,
+        ),
+        (script.is_some(), r#" style:text-position="0% 100%""#),
+    ] {
+        if !has {
+            attributes.push_str(not);
+        }
+    }
+    Ok(format!("<style:text-properties{attributes}/>"))
 }
 
 /// The margins of an indent (§20.207, §20.208), which Excel keeps in ods
@@ -295,8 +322,7 @@ fn element(out: &mut String, name: &str, attributes: &str) {
 
 /// The attributes of `style:text-properties` (§16.29.29): the Western
 /// font only, not `-asian` nor `-complex`.
-fn text_properties(style: &Style, fidelity: StyleFidelity) -> Result<String> {
-    let font = &style.font;
+fn text_properties(font: &Font, fidelity: StyleFidelity) -> Result<String> {
     let mut out = String::new();
     if let Some(name) = &font.name {
         // §20.277: the name of a style:font-face, which the writer declares.

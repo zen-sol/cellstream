@@ -57,6 +57,9 @@ style 16 Style { font: Font { name: None, size: None, bold: Some(true), italic: 
 cell 0 7 4 Number(0.0) Some("=SUM(E6:E7)") s16
 style 17 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Justify), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 9 0 String("This invoice is payable within thirty days after the end of the month, unless specified otherwise on the invoice.") None s17
+run 0 9 0 "This invoice is " None
+run 0 9 0 "payable within thirty days after the end of the month" Some(Font { name: None, size: None, bold: Some(true), italic: Some(true), underline: None, strikethrough: None, color: Some(Color { r: 0, g: 128, b: 0 }), script: None })
+run 0 9 0 ", unless specified otherwise on the invoice." None
 cell 0 17 4 String("www.phpexcel.net") None s13
 cell 0 18 4 String("Terms and conditions") None s13
 merge 0 CellRange { first_row: 9, last_row: 13, first_column: 0, last_column: 4 }

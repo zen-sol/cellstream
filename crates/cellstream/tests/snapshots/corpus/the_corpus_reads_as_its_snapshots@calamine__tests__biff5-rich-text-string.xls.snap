@@ -35,8 +35,19 @@ style 3 Style { font: Font { name: Some("Times New Roman"), size: Some(8.0), bol
 cell 0 2 5 String("Situation of Property in respect of which qualification exists, or pi esent address if qualification be not in respect of Property.") None s3
 style 4 Style { font: Font { name: Some("Times New Roman"), size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 2 6 String("(a) Name and Address of Employer in owe of Salary or Waqet qualification. (l>') When qualification is in respect of Occupation state whether occupancy is as owner, t< nant, or otherwise ; and if as tenant, whether as sole or joint tenant.") None s4
+run 0 2 6 "(a) Name and Address of Employer in owe of " None
+run 0 2 6 "Salary" Some(Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: None, script: None })
+run 0 2 6 " or " None
+run 0 2 6 "Waqet" Some(Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: None, script: None })
+run 0 2 6 " qualification. " None
+run 0 2 6 "(l>')" Some(Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: None, script: None })
+run 0 2 6 " When qualification is in respect of " None
+run 0 2 6 "Occupation" Some(Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: None, script: None })
+run 0 2 6 " state whether occupancy is as owner, t< nant, or otherwise ; and if as tenant, whether as sole or joint tenant." None
 style 5 Style { font: Font { name: None, size: Some(6.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 2 7 String("ri ■ s g •rM S ’") None s5
+run 0 2 7 "ri ■ s g •rM " None
+run 0 2 7 "S ’" Some(Font { name: None, size: Some(7.0), bold: None, italic: Some(true), underline: None, strikethrough: None, color: None, script: None })
 style 6 Style { font: Font { name: Some("Times New Roman"), size: Some(8.5), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: None, left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: Some(Justify), v_align: Some(Bottom), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0"), indent: None }
 cell 0 3 0 Number(1788.0) None s6
 style 7 Style { font: Font { name: Some("Times New Roman"), size: Some(8.5), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: Some(Bottom), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }

@@ -42,6 +42,19 @@ style 5 Style { font: Font { name: Some("Tahoma"), size: None, bold: Some(true),
 cell 0 15 0 String("Rate Change:") None s5
 style 6 Style { font: Font { name: Some("Tahoma"), size: None, bold: Some(true), italic: Some(true), underline: None, strikethrough: None, color: Some(Color { r: 102, g: 102, b: 153 }), script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 15 1 String("R=Remove, I=Increase, D=Decrease, N=New, S=Same, PRM=Premium, WHS=Wholesale, CLI=CLI") None s6
+run 0 15 1 "R=Remove" Some(Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 102, g: 102, b: 102 }), script: None })
+run 0 15 1 ", " Some(Font { name: Some("Arial"), size: None, bold: Some(false), italic: Some(false), underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }), script: None })
+run 0 15 1 "I=Increase" Some(Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }), script: None })
+run 0 15 1 ", " Some(Font { name: Some("Arial"), size: None, bold: Some(false), italic: Some(false), underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }), script: None })
+run 0 15 1 "D=Decrease" Some(Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 255 }), script: None })
+run 0 15 1 "," Some(Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }), script: None })
+run 0 15 1 " N=New" Some(Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 128, g: 0, b: 128 }), script: None })
+run 0 15 1 ", " Some(Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }), script: None })
+run 0 15 1 "S=Same" Some(Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }), script: None })
+run 0 15 1 ", " Some(Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }), script: None })
+run 0 15 1 "PRM=Premium, " Some(Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 51, g: 153, b: 102 }), script: None })
+run 0 15 1 "WHS=Wholesale, " None
+run 0 15 1 "CLI=CLI" Some(Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 128, g: 0, b: 128 }), script: None })
 style 7 Style { font: Font { name: Some("Tahoma"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }), script: None }, fill: Some(Color { r: 99, g: 209, b: 244 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 18 0 String("Destination") None s7
 cell 0 18 1 String("Code") None s7
