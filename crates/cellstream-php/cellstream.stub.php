@@ -874,7 +874,10 @@ final class Writer
      */
     public function close(): void {}
 
-    /** Without `close()` the file is discarded with an `E_WARNING`. */
+    /**
+     * Without `close()` the file is discarded with an `E_WARNING`. In the
+     * child of a `pcntl_fork()` it is silent: the file stays with the parent.
+     */
     public function __destruct() {}
 }
 

@@ -1798,6 +1798,8 @@ final class WriterTest extends TestCase
         self::assertStringContainsString("writes: $error", $output);
         self::assertSame(3, substr_count($output, ': status 0'), $output);
         self::assertStringNotContainsString('no error', $output);
+        // Nothing is lost when a child ends without close() (#845).
+        self::assertStringNotContainsString('Warning', $output);
         self::assertSame(["out.$extension"], array_values(array_diff((array) scandir($dir), ['.', '..'])));
         $reader = Reader::open("$dir/out.$extension", format: $extension === 'csv' ? Format::Csv : null);
         $texts = [];
