@@ -121,11 +121,37 @@ def five_hour_limit(prompt, limit):
     return limit - 0.25 if re.match(r"/\S*:(code-review|retro)\b", prompt) else limit
 
 
-def model_for(prompt, model, strong):
+def first_box(prompt):
+    """The issue and the box `prompt` starts from, or None."""
+    match = re.search(r"#(\d+) (\d+\.\d+\w*(?: R\d+)?)", prompt)
+    return match.groups() if match else None
+
+
+def box_text(prompt):
+    """The text of the first box of `prompt` in its issue; "" without it."""
+    box = first_box(prompt)
+    if box is None:
+        return ""
+    run = subprocess.run(
+        [sys.executable, "scripts/status.py", box[0], "--box", box[1]],
+        capture_output=True, text=True, encoding="utf8", errors="replace", cwd=ROOT,
+    )
+    return run.stdout if run.returncode == 0 else ""
+
+
+def model_for(prompt, model, strong, box=""):
     """The model of the session of `prompt`: `strong` for a skill that judges
-    or designs and for a prompt that says "(modello forte)", else `model`."""
+    or designs, and when "(modello forte)" stands in `box`, the text of its
+    box, or beside the box in the prompt, else `model`. The rest of the prompt
+    is about other boxes: it does not count."""
     judges = re.match(r"/\S*:(code-review|retro|grilling|diagnosing-bugs)\b", prompt)
-    return strong if strong and (judges or "(modello forte)" in prompt) else model
+    # Up to the box and what is in brackets after it.
+    head = re.match(
+        r"(?:/\S+ ?)?(?:\([^)]*\) ?)?(?:#\d+:? ?)?(?:\d+\.\d+\w*(?: R\d+)?)?(?: ?\([^)]*\))*",
+        prompt,
+    )
+    marked = "(modello forte)" in head.group() or "(modello forte)" in box
+    return strong if strong and (judges or marked) else model
 
 
 def lock(path):
@@ -523,7 +549,7 @@ def main():
         print(f"ralph: session {number} of {args.max}: {prompt.splitlines()[0]}", flush=True)
         since = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         DONE.unlink(missing_ok=True)
-        ok, limited = session(prompt, number, model_for(prompt, args.model, args.strong_model))
+        ok, limited = session(prompt, number, model_for(prompt, args.model, args.strong_model, box_text(prompt)))
         if DONE.exists():
             following = NEXT.read_text(encoding="utf8") if NEXT.exists() else ""
             notify("casella", boxes_done(DONE.read_text(encoding="utf8"), following))

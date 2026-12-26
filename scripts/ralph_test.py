@@ -11,6 +11,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ralph import (  # noqa: E402
     boxes_done,
     cap_memory,
+    first_box,
     five_hour_limit,
     lock,
     merged_into_main,
@@ -69,6 +70,16 @@ assert model_for("/mattpocock-skills:tdd #792 10.6a", "m", "s") == "m"
 assert model_for("/mattpocock-skills:code-review Fase 10", "m", "s") == "s"
 assert model_for("(modello forte) Pre-volo della Fase 10", "m", "s") == "s"
 assert model_for("/mattpocock-skills:retro Fase 10", "m", None) == "m"
+# Only the box of the session counts, from its issue or beside it in the
+# prompt: the context that follows names other boxes.
+later = " (`StyleId`, #55): dopo, 11.8b (modello forte)"
+assert model_for("/x:tdd #827 11.4e" + later, "m", "s") == "m"
+assert model_for("/x:tdd #827 11.4e" + later, "m", "s", "- [ ] **11.4e** (#55)") == "m"
+assert model_for("/x:tdd #827 11.8c. Le risposte", "m", "s", "**11.8c xls** (modello forte)") == "s"
+assert model_for("/x:tdd #827 11.9b (modello forte) (Rich Text): testo", "m", "s") == "s"
+assert model_for("/x:tdd (modello forte) #827: la prima casella", "m", "s") == "s"
+assert first_box("/x:tdd #827 11.4e" + later) == ("827", "11.4e")
+assert first_box("/x:tdd (modello forte) #827: la prima casella") is None
 assert stop_kind("STOP retro: le proposte") == "retro"
 assert stop_kind("STOP: the session failed") == "domanda"
 
