@@ -124,6 +124,37 @@ fn an_encrypted_xls_opens_with_its_password() {
     }
 }
 
+// Spec §9.5: Agile with AES-256 and SHA-512, as Excel 16 writes it, through
+// the facade and through the Reader of xlsx.
+#[test]
+fn an_encrypted_xlsx_opens_with_its_password() {
+    let fixtures = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/files/excel");
+    let longest = format!("{}b", "a".repeat(254));
+    for (name, right) in [
+        ("protection-encrypted.xlsx", "cellstream"),
+        ("protection-encrypted-255.xlsx", &longest),
+    ] {
+        let path = format!("{fixtures}/{name}");
+        let options = |password: &str| ReadOptions::default().password(password);
+        let mut reader = open_path(&path, options(right)).unwrap();
+        assert_eq!(reader.format(), Format::Xlsx);
+        reader.select_sheet(0).unwrap();
+        assert!(reader.next_row().unwrap().is_some(), "{name}");
+        let file = fs::File::open(&path).unwrap();
+        assert!(cellstream::xlsx::Reader::open(file, options(right)).is_ok());
+
+        for password in ["Cellstream", &right[1..], PASSWORD, &"a".repeat(300)] {
+            let error = open_path(&path, options(password)).unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::Encrypted, "{name}");
+            assert!(error.is_wrong_password(), "{name}");
+            assert_eq!(error.to_string(), "the password is wrong");
+        }
+        let declared = options(right).format(Format::Xls);
+        let error = open_path(&path, declared).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Usage);
+    }
+}
+
 #[test]
 fn a_refused_password_leaves_the_path_as_it_was() {
     let dir = tempfile::tempdir().unwrap();

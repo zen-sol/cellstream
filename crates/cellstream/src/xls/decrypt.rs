@@ -14,12 +14,9 @@ use sha1::{Digest, Sha1};
 use subtle::ConstantTimeEq;
 
 use super::record::kind;
+use crate::encryption::{CryptoApi, try_passwords, unknown, utf16};
 use crate::le::{get_u16, get_u32};
 use crate::{Error, ErrorKind, Result};
-
-/// The password with which Excel encrypts a Workbook that has none of its
-/// own, and which it tries without asking (spec §9.5).
-const FIXED_PASSWORD: &str = "VelvetSweatshop";
 
 /// [MS-XLS] 2.2.10: RC4 starts again with a new key every 1,024 bytes of
 /// the stream.
@@ -176,27 +173,8 @@ impl Cipher {
 /// [`ErrorKind::Encrypted`] if neither opens the Workbook, or if cellstream
 /// does not know the encryption.
 pub(super) fn cipher(data: &[u8], password: Option<&str>) -> Result<Cipher> {
-    let encryption = Encryption::parse(data).map_err(|reason| {
-        Error::new(
-            ErrorKind::Encrypted,
-            format!("the xls is encrypted in a way that cellstream does not know: {reason}"),
-        )
-    })?;
-    for password in password.into_iter().chain([FIXED_PASSWORD]) {
-        let opened = encryption
-            .open(password)
-            .map_err(|source| Error::io("cannot decrypt the xls", source))?;
-        if let Some(cipher) = opened {
-            return Ok(cipher);
-        }
-    }
-    Err(match password {
-        Some(_) => Error::wrong_password(),
-        None => Error::new(
-            ErrorKind::Encrypted,
-            "the xls is encrypted: reading it needs the password",
-        ),
-    })
+    let encryption = Encryption::parse(data).map_err(|reason| unknown("xls", &reason))?;
+    try_passwords("xls", password, |password| encryption.open(password))
 }
 
 /// What a `FilePass` record says.
@@ -234,17 +212,14 @@ impl<'a> Encryption<'a> {
         }
     }
 
-    /// [MS-OFFCRYPTO] 2.3.5.1, 2.3.2 `EncryptionHeader` and 2.3.3
-    /// `EncryptionVerifier`; `None` if `data` is cut short.
+    /// [MS-OFFCRYPTO] 2.3.5.1; `None` if `data` is cut short.
     fn crypto_api(data: &'a [u8]) -> Option<std::result::Result<Self, String>> {
         const DOC_PROPS_IN_CLEAR: u32 = 0x08;
-        const AES: u32 = 0x20;
-        let header_len = usize::try_from(get_u32(data, 10)?).ok()?;
-        let header = data.get(14..)?.get(..header_len)?;
-        let (flags, algorithm) = (get_u32(header, 0)?, get_u32(header, 8)?);
-        let (hash, key_bits) = (get_u32(header, 12)?, get_u32(header, 16)?);
-        let rc4 = algorithm == 0x6801 || (algorithm == 0 && flags & AES == 0);
-        if !rc4 || !matches!(hash, 0 | 0x8004) {
+        let header = CryptoApi::parse(data.get(6..)?)?;
+        let (algorithm, key_bits) = (header.algorithm, header.key_bits);
+        let rc4 = algorithm == 0x6801 || (algorithm == 0 && header.flags & CryptoApi::AES == 0);
+        if !rc4 || !header.is_sha1() {
+            let hash = header.hash;
             return Some(Err(format!("algorithms {algorithm:#x} and {hash:#x}")));
         }
         let key_len = match key_bits {
@@ -252,15 +227,14 @@ impl<'a> Encryption<'a> {
             40..=128 if key_bits % 8 == 0 => key_bits as usize / 8,
             _ => return Some(Err(format!("a key of {key_bits} bits"))),
         };
-        let rest = data.get(14 + header_len..)?;
         let mut verifier = [0; 36];
-        verifier[..16].copy_from_slice(rest.get(20..36)?);
-        verifier[16..].copy_from_slice(rest.get(40..60)?);
+        verifier[..16].copy_from_slice(header.verifier);
+        verifier[16..].copy_from_slice(header.verifier_hash.get(..20)?);
         Some(Ok(Self::CryptoApi {
-            salt: rest.get(4..20)?,
+            salt: header.salt,
             verifier,
             key_len,
-            properties: flags & DOC_PROPS_IN_CLEAR == 0,
+            properties: header.flags & DOC_PROPS_IN_CLEAR == 0,
         }))
     }
 
@@ -285,11 +259,6 @@ impl<'a> Encryption<'a> {
             properties,
         }))
     }
-}
-
-/// The bytes of `text` in UTF-16 little endian.
-fn utf16(text: &str) -> Vec<u8> {
-    text.encode_utf16().flat_map(u16::to_le_bytes).collect()
 }
 
 /// The stream with the encrypted Document Properties ([MS-XLS] 2.1.7.6).
@@ -542,6 +511,7 @@ mod tests {
     use std::io::{Cursor, Write};
 
     use super::*;
+    use crate::encryption::FIXED_PASSWORD;
     use crate::xls::summary_information::{DOCUMENT_STREAM_NAME, STREAM_NAME};
     use crate::xls::test_records::split_records;
     use crate::xls::{Reader, Writer};
