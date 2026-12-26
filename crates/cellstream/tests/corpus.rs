@@ -8,6 +8,7 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
+use cellstream::{ConvertOptions, convert_path, open_path};
 use sha2::{Digest, Sha256};
 
 #[path = "common/dump.rs"]
@@ -151,7 +152,7 @@ fn the_corpus_counts_its_unread_contents() {
         return;
     }
     let lines = parallel::map(&paths, |path| {
-        let mut reader = cellstream::open_path(path, options::read_options(path)).ok()?;
+        let mut reader = open_path(path, options::read_options(path)).ok()?;
         let contents = match reader.unread_contents() {
             Ok(contents) if contents.is_empty() => return None,
             Ok(contents) => contents.iter().fold(String::new(), |line, (kind, count)| {
@@ -166,6 +167,57 @@ fn the_corpus_counts_its_unread_contents() {
         ))
     });
     insta::assert_snapshot!(lines.into_iter().flatten().collect::<String>());
+}
+
+// Spec §6, #473: each file converted to each File Format, without a panic,
+// and read back. One line for each conversion that loses something or fails,
+// with the losses counted by reason; the unread contents are above.
+#[test]
+fn the_corpus_converts_to_every_file_format() {
+    let paths = files::files(&corpus_dir(), &["xlsx", "xlsm", "xls", "ods", "csv"]);
+    if paths.is_empty() {
+        return;
+    }
+    let lines = parallel::map(&paths, |path| {
+        let dir = tempfile::tempdir().expect("a folder for the converted files");
+        let name = path.strip_prefix(corpus_dir()).unwrap_or(path);
+        let name = name.to_string_lossy().replace('\\', "/");
+        let mut lines = String::new();
+        for target in ["csv", "xls", "xlsx", "ods"] {
+            let to = dir.path().join(format!("converted.{target}"));
+            let options = ConvertOptions::default().read(options::read_options(path));
+            let outcome = match convert_path(path, &to, options) {
+                Ok(report) => {
+                    let mut outcome: Vec<String> = report
+                        .losses()
+                        .iter()
+                        .map(|loss| format!("{:?} {}", loss.reason(), loss.count()))
+                        .collect();
+                    if let Err(error) = read_all(&to) {
+                        outcome.push(format!("unreadable {:?}: {error}", error.kind()));
+                    }
+                    outcome.join(", ")
+                }
+                Err(error) => format!("error {:?}", error.kind()),
+            };
+            if !outcome.is_empty() {
+                let _ = writeln!(lines, "{name} -> {target}: {outcome}");
+            }
+        }
+        lines
+    });
+    insta::assert_snapshot!(lines.concat());
+}
+
+/// Every row of every Sheet of the file at `path`.
+fn read_all(path: &Path) -> cellstream::Result<()> {
+    let mut reader = open_path(path, options::read_options(path))?;
+    for index in 0..reader.sheets()?.len() {
+        reader.select_sheet(index)?;
+        while reader.next_row()?.is_some() {}
+        reader.merged_ranges()?;
+    }
+    Ok(())
 }
 
 #[test]
