@@ -1,0 +1,28 @@
+---
+source: crates/cellstream/tests/rich_text.rs
+expression: "runs.join(\"\\n\")"
+---
+0 0 "normal " None
+0 0 "bold" Some(Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None })
+0 0 " " None
+0 0 "red" Some(Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }), script: None })
+1 0 "H" None
+1 0 "2" Some(Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: Some(Subscript) })
+1 0 "O and m" None
+1 0 "2" Some(Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: Some(Superscript) })
+2 0 "bold, " None
+2 0 "italic" Some(Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: None, script: None })
+2 0 ", " None
+2 0 "struck" Some(Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: Some(true), color: None, script: None })
+2 0 ", " None
+2 0 "not bold" Some(Font { name: None, size: None, bold: Some(false), italic: None, underline: None, strikethrough: None, color: None, script: None })
+3 0 "underlined, " None
+3 0 "not underlined" Some(Font { name: None, size: None, bold: None, italic: None, underline: Some(None), strikethrough: None, color: None, script: None })
+3 0 ", " None
+3 0 "twice" Some(Font { name: None, size: None, bold: None, italic: None, underline: Some(Double), strikethrough: None, color: None, script: None })
+4 0 "line\n" None
+4 0 "below" Some(Font { name: Some("Arial"), size: Some(16.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None })
+4 0 "  spaces " None
+5 0 "theme" None
+5 0 " and " Some(Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }), script: None })
+5 0 "black" Some(Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }), script: None })

@@ -313,14 +313,15 @@ fn text_properties(style: &Style, fidelity: StyleFidelity) -> Result<String> {
     if font.italic == Some(true) {
         out.push_str(r#" fo:font-style="italic""#);
     }
-    if let Some(underline) = font.underline {
-        // §20.391: ODF has no accounting underline (#193).
-        let (kind, exact) = match underline {
-            Underline::Single => ("single", true),
-            Underline::Double => ("double", true),
-            Underline::SingleAccounting => ("single", false),
-            Underline::DoubleAccounting => ("double", false),
-        };
+    // §20.391: ODF has no accounting underline (#193).
+    let line = match font.underline {
+        None | Some(Underline::None) => None,
+        Some(Underline::Single) => Some(("single", true)),
+        Some(Underline::Double) => Some(("double", true)),
+        Some(Underline::SingleAccounting) => Some(("single", false)),
+        Some(Underline::DoubleAccounting) => Some(("double", false)),
+    };
+    if let (Some((kind, exact)), Some(underline)) = (line, font.underline) {
         let kind = approximate(
             kind,
             exact,
@@ -341,6 +342,7 @@ fn text_properties(style: &Style, fidelity: StyleFidelity) -> Result<String> {
     if let Some(script) = font.script {
         // §20.384: as LibreOffice writes it, which Excel reads too.
         out.push_str(match script {
+            Script::Baseline => "",
             Script::Superscript => r#" style:text-position="super 58%""#,
             Script::Subscript => r#" style:text-position="sub 58%""#,
         });

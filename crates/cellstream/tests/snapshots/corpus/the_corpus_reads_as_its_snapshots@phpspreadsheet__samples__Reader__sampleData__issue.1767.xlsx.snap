@@ -36,6 +36,8 @@ width 0 20 161
 width 0 21..=16383 80
 style 0 Style { font: Font { name: None, size: Some(18.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: Some(Color { r: 242, g: 66, b: 18 }), borders: Borders { top: Some(Border { style: Medium, color: None }), right: None, bottom: Some(Border { style: Medium, color: None }), left: Some(Border { style: Medium, color: None }), diagonal: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("IBB-Indikatorenraster Betreuungsbedarf für Wohnen: PB und/oder SB") None s0
+run 0 0 0 "IBB-Indikatorenraster Betreuungsbedarf für " None
+run 0 0 0 "Wohnen: PB und/oder SB" Some(Font { name: None, size: None, bold: None, italic: None, underline: Some(Single), strikethrough: None, color: None, script: None })
 style 1 Style { font: Font { name: None, size: Some(18.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: Some(Color { r: 242, g: 66, b: 18 }), borders: Borders { top: Some(Border { style: Medium, color: None }), right: None, bottom: Some(Border { style: Medium, color: None }), left: None, diagonal: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 1 Empty None s1
 cell 0 0 2 Empty None s1
@@ -287,4 +289,4 @@ cell 0 16 1 String("Indikatoren für  Unterstützung") None s51
 style 52 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: Some(Border { style: Medium, color: None }), right: None, bottom: Some(Border { style: Medium, color: None }), left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 16 2 Empty None s52
 cell 0 16 3 Empty None s52
-… 2922 more lines, 2425 Cells, sha256 8a1e8bf66ea0d54da6d239d2f18f79cf6cb8ac7376d7a38b82310269f8b92250
+… 2942 more lines, 2425 Cells, sha256 72583aa860b89b8675e14c32e2545be620fbf2132e403e0b8a8669239210b012

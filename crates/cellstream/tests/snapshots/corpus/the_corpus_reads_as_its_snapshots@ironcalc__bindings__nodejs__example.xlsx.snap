@@ -54,6 +54,9 @@ cell 0 12 2 String("A def name") None s0
 cell 0 13 2 String("quantum") None s0
 cell 0 13 3 String("quantum") Some("=quantum") s0
 cell 0 14 10 String("Hola Tu") None s0
+run 0 14 10 "Ho" None
+run 0 14 10 "la " Some(Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }), script: None })
+run 0 14 10 "Tu" Some(Font { name: None, size: Some(16.0), bold: None, italic: Some(true), underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }), script: None })
 cell 0 15 0 Number(2.0) None s0
 style 5 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 63, g: 63, b: 118 }), script: None }, fill: Some(Color { r: 255, g: 204, b: 153 }), borders: Borders { top: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), right: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), bottom: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), left: Some(Border { style: Thin, color: Some(Color { r: 127, g: 127, b: 127 }) }), diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 15 7 Empty None s5

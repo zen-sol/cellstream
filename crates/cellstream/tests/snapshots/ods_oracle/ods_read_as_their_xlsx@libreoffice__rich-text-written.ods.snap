@@ -1,0 +1,47 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/libreoffice/rich-text-written.ods
+---
+[default width]
+0 - → 63
+[font.name]
+0!A1 - → Some("Calibri")
+0!A2 - → Some("Calibri")
+0!A3 - → Some("Calibri")
+0!A4 - → Some("Calibri")
+0!A5 - → Some("Calibri")
+0!A6 - → Some("Calibri")
+0!A7 - → Some("Calibri")
+0!A8 - → Some("Calibri")
+0!A9 - → Some("Calibri")
+0!A10 - → Some("Calibri")
+0!A11 - → Some("Calibri")
+0!A12 - → Some("Calibri")
+[font.script]
+0!C1 Some(Superscript) → -
+0!C2 Some(Superscript) → -
+0!C3 Some(Superscript) → -
+0!C4 Some(Superscript) → -
+0!C5 Some(Superscript) → -
+0!C6 Some(Superscript) → -
+0!C7 Some(Superscript) → -
+0!C8 Some(Superscript) → -
+0!C9 Some(Superscript) → -
+0!C10 Some(Superscript) → -
+0!C11 Some(Superscript) → -
+0!C12 Some(Superscript) → -
+[font.size]
+0!A1 - → Some(11.0)
+0!A2 - → Some(11.0)
+0!A3 - → Some(11.0)
+0!A4 - → Some(11.0)
+0!A5 - → Some(11.0)
+0!A6 - → Some(11.0)
+0!A7 - → Some(11.0)
+0!A8 - → Some(11.0)
+0!A9 - → Some(11.0)
+0!A10 - → Some(11.0)
+0!A11 - → Some(11.0)
+0!A12 - → Some(11.0)
+[width]
+0!A:XFD - → 63

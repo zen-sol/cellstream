@@ -95,10 +95,14 @@ cell 0 6 1 Empty None s10
 cell 0 6 2 Empty None s5
 style 15 Style { font: Font { name: None, size: Some(14.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: Some(Border { style: Medium, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Medium, color: None }), diagonal: None }, h_align: None, v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 6 3 String("Taille de l'entreprise *") None s15
+run 0 6 3 "Taille de l'entreprise " None
+run 0 6 3 "*" Some(Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }), script: None })
 style 16 Style { font: Font { name: None, size: Some(14.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: Some(Color { r: 248, g: 202, b: 171 }), borders: Borders { top: Some(Border { style: Medium, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None, indent: None }
 cell 0 6 4 String("%TailleEntreprise%") Some("=Data!B3") s16
 style 17 Style { font: Font { name: None, size: Some(14.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: Some(Border { style: Medium, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None, diagonal: None }, h_align: None, v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 6 5 String("Catégorie de projet*") None s17
+run 0 6 5 "Catégorie de projet" None
+run 0 6 5 "*" Some(Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }), script: None })
 style 18 Style { font: Font { name: None, size: Some(14.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: Some(Color { r: 248, g: 202, b: 171 }), borders: Borders { top: Some(Border { style: Medium, color: None }), right: Some(Border { style: Medium, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None, indent: None }
 cell 0 6 6 String("%CategorieProjet%") Some("=Data!B10") s18
 cell 0 6 7 Empty None s5
@@ -111,6 +115,8 @@ style 20 Style { font: Font { name: None, size: Some(14.0), bold: None, italic: 
 cell 0 7 4 String("%Secteur%") Some("=Data!B4") s20
 style 21 Style { font: Font { name: None, size: Some(14.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None, diagonal: None }, h_align: None, v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 7 5 String("Précision si déchets*") None s21
+run 0 7 5 "Précision si déchets" None
+run 0 7 5 "*" Some(Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }), script: None })
 style 22 Style { font: Font { name: None, size: Some(14.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: Some(Color { r: 248, g: 202, b: 171 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Medium, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None, indent: None }
 cell 0 7 6 String("%PrecisionDechets%") Some("=Data!B11") s22
 cell 0 7 7 Empty None s5
@@ -120,6 +126,8 @@ cell 0 8 2 Empty None s5
 cell 0 8 3 String("Fiche") None s19
 cell 0 8 4 String("%Fiche%") Some("=Data!B5") s20
 cell 0 8 5 String("Autorisation d'exploitation délivrée par la Direction des Classes Moyennes*") None s21
+run 0 8 5 "Autorisation d'exploitation délivrée par la Direction des Classes Moyennes" None
+run 0 8 5 "*" Some(Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }), script: None })
 cell 0 8 6 String("%AutoClasseMoyenne%") Some("=Data!B12") s22
 cell 0 8 7 Empty None s5
 cell 0 8 8 Empty None s6
@@ -128,6 +136,8 @@ cell 0 9 2 Empty None s5
 cell 0 9 3 String("Nom du client") None s19
 cell 0 9 4 String("%NomClient%") Some("=Data!B6") s20
 cell 0 9 5 String("Propriétaire exploitant*") None s21
+run 0 9 5 "Propriétaire exploitant" None
+run 0 9 5 "*" Some(Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }), script: None })
 cell 0 9 6 String("%PropriExploitant%") Some("=Data!B13") s22
 cell 0 9 7 Empty None s5
 cell 0 9 8 Empty None s6
@@ -136,6 +146,8 @@ cell 0 10 2 Empty None s5
 cell 0 10 3 String("Nom du projet") None s19
 cell 0 10 4 String("%NomProjet%") Some("=Data!B7") s20
 cell 0 10 5 String("Montant estimatif d'investissement du projet (coût total en €HT)*") None s21
+run 0 10 5 "Montant estimatif d'investissement du projet (coût total en €HT)" None
+run 0 10 5 "*" Some(Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }), script: None })
 cell 0 10 6 String("%Investissement%") Some("=Data!B14") s22
 cell 0 10 7 Empty None s5
 cell 0 10 8 Empty None s6
@@ -144,6 +156,8 @@ cell 0 11 2 Empty None s5
 cell 0 11 3 String("Description du projet") None s19
 cell 0 11 4 String("%DescriptionProjet%") Some("=Data!B8") s20
 cell 0 11 5 String("Des commandes sont-elles déjà passées ?*") None s21
+run 0 11 5 "Des commandes sont-elles déjà passées ?" None
+run 0 11 5 "*" Some(Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }), script: None })
 cell 0 11 6 String("%CommandesPassees%") Some("=Data!B15") s22
 cell 0 11 7 Empty None s5
 cell 0 11 8 Empty None s6
@@ -151,6 +165,8 @@ cell 0 12 1 Empty None s10
 cell 0 12 2 Empty None s5
 style 23 Style { font: Font { name: None, size: Some(14.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Medium, color: None }), left: Some(Border { style: Medium, color: None }), diagonal: None }, h_align: None, v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 12 3 String("Type de projet*") None s23
+run 0 12 3 "Type de projet" None
+run 0 12 3 "*" Some(Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }), script: None })
 style 24 Style { font: Font { name: None, size: Some(14.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: Some(Color { r: 248, g: 202, b: 171 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Medium, color: None }), left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: Some(false), hidden: None, number_format: None, indent: None }
 cell 0 12 4 String("%TypeProjet%") Some("=Data!B9") s24
 style 25 Style { font: Font { name: None, size: Some(14.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: Some(Color { r: 163, g: 209, b: 59 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Medium, color: None }), left: None, diagonal: None }, h_align: None, v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
@@ -267,6 +283,8 @@ style 47 Style { font: Font { name: None, size: None, bold: None, italic: Some(t
 cell 0 23 5 String("• Etre titulaire d'une autorisation d'établissement délivrée par la Direction Générale des Petites et Moyennes Entreprises du Ministère de l'Economie ;\n• Remplir les conditions des PME en termes d'effectifs, de chiffre d'affaires annuel et de bilan annuel ;\n•  Avoir son siège social à Luxembourg \n•  Réaliser un projet d'un montant compris entre 6 650 € HTVA  et 25 000 € HTVA\n•  Nécessité d'introduire la demande avant la commande") None s47
 style 48 Style { font: Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: None, script: None }, fill: Some(Color { r: 242, g: 242, b: 242 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: None, left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: None, v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 23 6 String("• Etre titulaire d'une autorisation d'établissement délivrée par la Direction Générale des Classes Moyennes\n• Etre propriétaire exploitant\n• Réaliser un projet d'un montant supérieur à 7500€ HTVA\n• Nécessité d'introduire la demande avant la commande\n• La demande d’aide est à introduire au plus tard pour le 15 novembre 2024") None s48
+run 0 23 6 "• Etre titulaire d'une autorisation d'établissement délivrée par la Direction Générale des Classes Moyennes\n• Etre propriétaire exploitant\n• Réaliser un projet d'un montant supérieur à 7500€ HTVA\n• Nécessité d'introduire la demande avant la commande\n• " None
+run 0 23 6 "La demande d’aide est à introduire au plus tard pour le 15 novembre 2024" Some(Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None })
 cell 0 23 7 String("•Etre titulaire d'une autorisation d'établissement\n•Santé financière doit être vérifiée\n• ROI minimum de 2 ans (règles internes)\n•Contribution du projet au développement économique de l'entreprise\n•Nécessité d'introduire la demande avant la commande") None s48
 cell 0 23 8 Empty None s6
 cell 0 24 1 Empty None s10

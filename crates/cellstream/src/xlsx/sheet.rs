@@ -6,7 +6,9 @@ use std::io::{BufReader, Read, Seek};
 
 use super::cell_metadata::CellMetadata;
 use super::package::MAIN_NS;
+use super::rich_string::RichString;
 use super::shared_strings::SharedStrings;
+use super::stylesheet::RunFonts;
 use super::xstring::decode_xstring_counted;
 use super::{broken, flag};
 use crate::columns::DigitWidth;
@@ -34,6 +36,7 @@ pub(super) struct Context<'a> {
     /// The Workbook is an xlsx Strict.
     pub(super) strict: bool,
     pub(super) raw_dates: bool,
+    pub(super) run_fonts: &'a RunFonts,
 }
 
 /// The tables loaded on demand, the Shared Strings Table and what the Cells
@@ -62,8 +65,7 @@ pub(super) struct SheetReader<R> {
     /// The last column met in the row, even of a Cell that is not present.
     last_column: Option<u32>,
     /// The text of the current `<v>` or `<is>`, accounted in the budget.
-    text: String,
-    text_charge: Charge,
+    text: RichString,
     /// The text of the current `<f>`, accounted in the budget.
     formula: String,
     formula_charge: Charge,
@@ -96,13 +98,10 @@ struct CellState {
     column: u32,
     style: u32,
     kind: Option<String>,
-    /// Inside `<f>`, inside `<v>`, inside `<is>`, inside a `<t>` of
-    /// `<is>`, inside `<rPh>`.
+    /// Inside `<f>`, inside `<v>`, inside `<is>`.
     in_f: bool,
     in_v: bool,
     in_is: bool,
-    in_t: bool,
-    in_phonetic: bool,
     has_f: bool,
     has_v: bool,
     has_is: bool,
@@ -148,8 +147,7 @@ impl<R: Read + Seek> SheetReader<R> {
             done: false,
             last_row: None,
             last_column: None,
-            text: String::new(),
-            text_charge: Charge::default(),
+            text: RichString::default(),
             formula: String::new(),
             formula_charge: Charge::default(),
             masters: HashMap::new(),
@@ -307,8 +305,6 @@ impl<R: Read + Seek> SheetReader<R> {
                                 in_f: false,
                                 in_v: false,
                                 in_is: false,
-                                in_t: false,
-                                in_phonetic: false,
                                 has_f: false,
                                 has_v: false,
                                 has_is: false,
@@ -363,15 +359,11 @@ impl<R: Read + Seek> SheetReader<R> {
                                 }
                             }
                         }
-                        6 | 7 => {
-                            if let Some(cell) = cell.as_mut().filter(|cell| cell.in_is) {
-                                // [ECMA-376-1] §18.4.6 rPh: phonetic guides
-                                // are not part of the text (spec §9.1).
-                                if self.depth == 6 && element.is(MAIN_NS, "rPh") {
-                                    cell.in_phonetic = true;
-                                } else if element.is(MAIN_NS, "t") && !cell.in_phonetic {
-                                    cell.in_t = true;
-                                }
+                        6.. => {
+                            if let Some(cell) = cell.as_ref().filter(|cell| cell.in_is) {
+                                self.text
+                                    .start(self.depth - 5, &element, budget)
+                                    .map_err(|error| error.with_location(self.at(cell.column)))?;
                             }
                         }
                         _ => {}
@@ -381,25 +373,19 @@ impl<R: Read + Seek> SheetReader<R> {
                     let Some(state) = cell.as_ref() else {
                         continue;
                     };
-                    let target = if state.in_f {
-                        Some((&mut self.formula, &mut self.formula_charge))
-                    } else if (state.in_v && !state.has_is) || state.in_t {
+                    let pushed = if state.in_f {
+                        self.formula_charge
+                            .push_str(&mut self.formula, &piece, budget)
+                    } else if state.in_v && !state.has_is {
                         // A `<v>` after the `<is>` of an `inlineStr` does
                         // not count.
-                        Some((&mut self.text, &mut self.text_charge))
+                        self.text.push(&piece, budget)
+                    } else if state.in_is {
+                        self.text.push_t(&piece, budget)
                     } else {
-                        None
+                        Ok(())
                     };
-                    if let Some((buffer, charge)) = target {
-                        charge.push_str(buffer, &piece, budget).map_err(|error| {
-                            error.with_location(place(
-                                &self.sheet,
-                                &self.part,
-                                self.last_row,
-                                Some(state.column),
-                            ))
-                        })?;
-                    }
+                    pushed.map_err(|error| error.with_location(self.at(state.column)))?;
                 }
                 XmlEvent::End => {
                     let closed = self.depth;
@@ -444,15 +430,19 @@ impl<R: Read + Seek> SheetReader<R> {
                             if let Some(cell) = cell.as_mut() {
                                 cell.in_f = false;
                                 cell.in_v = false;
-                                cell.in_is = false;
+                                if cell.in_is {
+                                    cell.in_is = false;
+                                    self.text.finish(budget).map_err(|error| {
+                                        error.with_location(self.at(cell.column))
+                                    })?;
+                                }
                             }
                         }
-                        6 | 7 => {
-                            if let Some(cell) = cell.as_mut() {
-                                if closed == 6 {
-                                    cell.in_phonetic = false;
-                                }
-                                cell.in_t = false;
+                        6.. => {
+                            if let Some(cell) = cell.as_ref().filter(|cell| cell.in_is) {
+                                self.text
+                                    .end(closed - 5, context.run_fonts, budget)
+                                    .map_err(|error| error.with_location(self.at(cell.column)))?;
                             }
                         }
                         _ => {}
@@ -468,11 +458,15 @@ impl<R: Read + Seek> SheetReader<R> {
         }
     }
 
+    /// The [`Location`] of the Cell at `column` of the current row.
+    fn at(&self, column: u32) -> Location {
+        place(&self.sheet, &self.part, self.last_row, Some(column))
+    }
+
     /// Gives back what the reader accounted in `budget`.
     pub(super) fn release(&mut self, budget: &mut MemoryBudget) {
         self.xml.release(budget);
-        self.text_charge.clear(budget);
-        self.text = String::new();
+        self.text.release(budget);
         self.formula_charge.clear(budget);
         self.formula = String::new();
         self.masters_charge.clear(budget);
@@ -737,7 +731,7 @@ fn default_width(element: &Element<'_>, digit: DigitWidth) -> Option<u16> {
 )]
 fn finish_cell<R: Read + Seek>(
     state: &CellState,
-    text: &str,
+    string: &RichString,
     formula: Option<(&str, Shift)>,
     place_of: &Where<'_>,
     context: &Context<'_>,
@@ -747,6 +741,8 @@ fn finish_cell<R: Read + Seek>(
     budget: &mut MemoryBudget,
 ) -> Result<()> {
     let index = place_of.row;
+    let text = string.text();
+    let mut runs = "";
     let at = |why: &str| {
         fault(
             place_of.sheet,
@@ -771,7 +767,6 @@ fn finish_cell<R: Read + Seek>(
         *context.date_kinds.get(style)?
     };
     let decoded;
-    let shared;
     // [ECMA-376-1] §18.18.11 ST_CellType; spec §9.1: any other `t` is
     // Corrupt, with or without a value.
     let kind = state.kind.as_deref().unwrap_or("n");
@@ -781,6 +776,11 @@ fn finish_cell<R: Read + Seek>(
         // Spec §9.1 (user decision, #296): an empty `inlineStr` is Empty,
         // unlike the empty string of a `t="str"`.
         "inlineStr" if text.is_empty() => Value::Empty,
+        // Decoded already, each `<t>` on its own.
+        "inlineStr" if state.has_is => {
+            runs = string.runs();
+            Value::String(text)
+        }
         // Spec §9.1 (user decision): an `inlineStr` with its text in `<v>`
         // instead of `<is>` reads too.
         "str" | "inlineStr" => {
@@ -815,9 +815,10 @@ fn finish_cell<R: Read + Seek>(
                 .trim()
                 .parse()
                 .map_err(|_| at(&format!("the shared string index {text:?} cannot be read")))?;
-            shared = strings
+            let shared;
+            (shared, runs) = strings
                 .table
-                .get(index, strings.zip, budget)
+                .get(index, context.run_fonts, strings.zip, budget)
                 .map_err(|error| {
                     if error.kind() == ErrorKind::Corrupt && error.location().part().is_none() {
                         at(&error.to_string())
@@ -825,7 +826,7 @@ fn finish_cell<R: Read + Seek>(
                         error
                     }
                 })?;
-            Value::String(&shared)
+            Value::String(shared)
         }
         other => return Err(at(&format!("the Cell type {other:?} is unknown"))),
     };
@@ -834,10 +835,8 @@ fn finish_cell<R: Read + Seek>(
         .filter(|&style| style < context.styles.len())
         .and_then(|style| u32::try_from(style).ok())
         .map_or(StyleId::DEFAULT, StyleId::from_index);
-    let styled = style
-        .index()
-        .and_then(|style| context.styles.get(style))
-        .is_some_and(|style| *style != Style::default());
+    let own = style.index().and_then(|style| context.styles.get(style));
+    let styled = own.is_some_and(|style| *style != Style::default());
     // Spec §9.0: a Cell with a Formula is present.
     if matches!(value, Value::Empty) && !styled && formula.is_none() {
         return Ok(());
@@ -852,7 +851,28 @@ fn finish_cell<R: Read + Seek>(
     let formula = formula.map(|(text, shift)| FormulaSource::Xlsx(text, shift));
     row.push(column, value, style, formula, budget)
         .map_err(placed)?;
+    push_runs(runs, own, context, row, budget).map_err(placed)?;
     set_array(state, strings, row, budget).map_err(placed)
+}
+
+/// Gives the last Cell of `row`, with the Style `style`, its `runs`, if any
+/// (spec §5.1).
+fn push_runs(
+    runs: &str,
+    style: Option<&Style>,
+    context: &Context<'_>,
+    row: &mut RowBuffer,
+    budget: &mut MemoryBudget,
+) -> Result<()> {
+    if runs.is_empty() {
+        return Ok(());
+    }
+    // shortcut: a Cell not underlined, or on the line, in a Workbook whose
+    // default is not, counts as the default, which is what its Style says
+    // too; when `Style` can tell the two apart (spec §5.3).
+    let default = &context.run_fonts.cell;
+    let font = style.map_or_else(|| default.clone(), |style| style.font.over(default));
+    row.push_runs(runs, &font, budget)
 }
 
 /// Gives the last Cell of `row`, the Cell `state`, its array Formula, if its

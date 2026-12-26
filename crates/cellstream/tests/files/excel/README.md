@@ -100,6 +100,7 @@ Ogni cartella di lavoro si costruisce in xlsx e poi si salva negli altri formati
 | `xf-ext/` | xls, xlsx | Un xls salvato da Excel coi record cambiati da `scripts/xf_ext_probes.py`, e l'xlsx che Excel ne risalva: `XFCRC` col crc (`crc`) o il conteggio (`count`) sbagliato, assente (`no-crc`), dopo l'`XFExt` di B1 (`ext-first`), due (`two-crc-bad-first`, `-last`); `Theme` vuoto con le versioni 124226 e 123820; in `cells` le righe 2–3 con un secondo `XFExt` dello stesso XF, in B2 anche un colore del font per il font di Normal, 4–5 l'automatico, 6 una sfumatura | Gli stessi colori dall'xls e dall'xlsx (§9.2, [#792](https://github.com/zen-sol/cellstream/issues/792) 10.9 R17; vedi sotto) |
 | `underline` | xlsx, ods, xls | Foglio `underline`: in A il nome e in B 12,5, con le quattro sottolineature una per riga (singola, doppia, singola contabile, doppia contabile) | L'xls dà gli stessi Style dell'xlsx; l'ods di Excel, e quello di LibreOffice dall'xlsx, salvano le contabili come `single` e `double` (§5.3, [#792](https://github.com/zen-sol/cellstream/issues/792) 10.9 R18) |
 | `script`, `script-ods` | xlsx, ods, xls; xlsx, ods | Foglio `script`: in A il nome e in B 12,5, in apice, in pedice, in apice sottolineato e barrato, e normale; `script-ods.ods` è scritto a mano da `scripts/indent_probes.py`, una forma di `style:text-position` per riga, il suo xlsx ciò che Excel ne legge | Apice e pedice ([#827](https://github.com/zen-sol/cellstream/issues/827) 11.9a, [#35](https://github.com/zen-sol/cellstream/issues/35)) |
+| `rich-text`; `rich-text-written`, `rich-text-written-resaved` | xlsx, ods, xls; xlsx | Foglio `runs`, in A i tratti digitati in Excel: grassetto, colore, apice e pedice, un tratto che toglie il grassetto, il sottolineato o il colore della Cell, un a capo, un colore del tema, un testo tutto in grassetto. `-written` è scritto da `scripts/rich_text_probes.py`, una forma di `<r>` che Excel non scrive per riga (nome in D), in A, B e C con tre font della Cell; `-resaved` ciò che Excel ne legge | Rich Text ([#827](https://github.com/zen-sol/cellstream/issues/827) 11.9c, [#35](https://github.com/zen-sol/cellstream/issues/35)) |
 
 ## Fatti ricavati dalle fixture
 
@@ -584,6 +585,16 @@ Generate il 2026-12-26 con `make-fixtures.ps1 -Only script` ([#827](https://gith
 - **xlsx**: `<vertAlign val="superscript"/>` o `subscript`, dopo `<u/>` e prima di `<sz/>`; una Cell normale non ha l'elemento.
 - **ods**: Excel scrive `style:text-position="33%"` e `-33%` nello stile della Cell. In lettura guarda solo il primo valore: `super` e una percentuale positiva (anche `0.4%`) sono l'apice, `sub` e una negativa il pedice, `0%`, `-0%`, vuoto, `33` e `big` nessuno dei due.
 - **LibreOffice** dall'xlsx scrive `super 58%` e `sub 58%` in un `text:span`, non nello stile della Cell, e li perde in una Cell numerica; quelli nello stile di una Cell ods li ignora, anche nel file di Excel.
+
+### Rich Text (`rich-text`, Excel 16.0.20625)
+
+Generate il 2026-12-26 con `make-fixtures.ps1 -Only rich-text` ([#827](https://github.com/zen-sol/cellstream/issues/827) 11.9c); nel log, in `richText`, il font che Excel mostra per il primo e l'ultimo carattere di ogni Cell di `rich-text-written`. I test sono in `tests/rich_text.rs`.
+
+- **Excel scrive** in ogni `<rPr>` tutto il font, tranne nel primo tratto, che non ha `<rPr>` quando ha il font della Cell. Formattare il primo tratto cambia il font della Cell; un testo formattato tutto uguale non ha tratti. Un tratto col colore automatico non ha `<color>`, anche in una Cell rossa.
+- **Un `<r>` senza `<rPr>`**, o con `<rPr/>`, ha il font della Cell se viene prima di ogni tratto con un `<rPr>`; dopo ha il font Normal (`fonts[0]`, anche col suo colore).
+- **In un `<rPr>` incompleto** il nome e la dimensione che mancano sono quelli del font Normal, il colore che manca è l'automatico (nero), il resto è assente: mai quelli della Cell.
+- **Un tratto senza testo** (`<t></t>`, `<t/>` o nessun `<t>`) fa rifiutare il file, salvo l'ultimo (provato in `.ralph`, non in una fixture). Anche `<sz val="big"/>` lo fa rifiutare; `<sz val="0"/>`, `<b val="maybe"/>`, `<color theme="x"/>` e `<color rgb="zz"/>` no.
+- **Ogni `<t>` si decodifica da solo**: `_x00` e `41_` in due tratti restano `_x0041_`.
 
 ### Larghezza di default dello Sheet (`default-width`, Excel 16.0.20625)
 

@@ -61,31 +61,57 @@ cell 0 0 1 String("Type (item/case/kit)") None s0
 cell 0 0 2 String("Rental/sales") None s0
 cell 0 0 3 String("Count serial numbers") None s0
 cell 0 0 4 String("Critical stock\n(for Sales items only)") None s0
+run 0 0 4 "Critical stock\n" None
+run 0 0 4 "(for Sales items only)" Some(Font { name: None, size: None, bold: Some(false), italic: None, underline: None, strikethrough: None, color: None, script: None })
 cell 0 0 5 String("Quantity") None s0
 cell 0 0 6 String("Folder") None s0
 cell 0 0 7 String("Location in warehouse") None s0
 cell 0 0 8 String("Code") None s0
 cell 0 0 9 String("QR code(s)\n(for items and cases only)") None s0
+run 0 0 9 "QR code(s)\n" None
+run 0 0 9 "(for items and cases only)" Some(Font { name: None, size: None, bold: Some(false), italic: None, underline: None, strikethrough: None, color: None, script: None })
 cell 0 0 10 String("Display in planner") None s0
 cell 0 0 11 String("Measuring unit") None s0
 cell 0 0 12 String("Internal remark") None s0
 cell 0 0 13 String("External remark") None s0
 cell 0 0 14 String("Discount group") None s0
 cell 0 0 15 String("Factor group\n(for Rental items only)") None s0
+run 0 0 15 "Factor group\n" None
+run 0 0 15 "(for Rental items only)" Some(Font { name: None, size: None, bold: Some(false), italic: None, underline: None, strikethrough: None, color: None, script: None })
 cell 0 0 16 String("Rental-/Sales Price") None s0
 cell 0 0 17 String("Subhire-/purchase price") None s0
 cell 0 0 18 String("Margin price") None s0
 cell 0 0 19 String("New price\n(for Rental items only)") None s0
+run 0 0 19 "New price\n" None
+run 0 0 19 "(for Rental items only)" Some(Font { name: None, size: None, bold: Some(false), italic: None, underline: None, strikethrough: None, color: None, script: None })
 cell 0 0 20 String("VAT class\n(USA & Canada: Taxable)") None s0
+run 0 0 20 "VAT class\n" None
+run 0 0 20 "(USA & Canada: Taxable)" Some(Font { name: None, size: None, bold: Some(false), italic: None, underline: None, strikethrough: None, color: None, script: None })
 cell 0 0 21 String("Length\n(in cm / inch)") None s0
+run 0 0 21 "Length\n" None
+run 0 0 21 "(in cm / inch)" Some(Font { name: None, size: None, bold: Some(false), italic: None, underline: None, strikethrough: None, color: None, script: None })
 cell 0 0 22 String("Width\n(in cm / inch)") None s0
+run 0 0 22 "Width\n" None
+run 0 0 22 "(in cm / inch)" Some(Font { name: None, size: None, bold: Some(false), italic: None, underline: None, strikethrough: None, color: None, script: None })
 cell 0 0 23 String("Height\n(in cm / inch)") None s0
+run 0 0 23 "Height\n" None
+run 0 0 23 "(in cm / inch)" Some(Font { name: None, size: None, bold: Some(false), italic: None, underline: None, strikethrough: None, color: None, script: None })
 cell 0 0 24 String("Weight\n(in kg / lbs)") None s0
+run 0 0 24 "Weight\n" None
+run 0 0 24 "(in kg / lbs)" Some(Font { name: None, size: None, bold: Some(false), italic: None, underline: None, strikethrough: None, color: None, script: None })
 cell 0 0 25 String("Volume\n(in m³ / ft³)") None s0
+run 0 0 25 "Volume\n" None
+run 0 0 25 "(in m³ / ft³)" Some(Font { name: None, size: None, bold: Some(false), italic: None, underline: None, strikethrough: None, color: None, script: None })
 cell 0 0 26 String("Power\n(in Watts)") None s0
+run 0 0 26 "Power\n" None
+run 0 0 26 "(in Watts)" Some(Font { name: None, size: None, bold: Some(false), italic: None, underline: None, strikethrough: None, color: None, script: None })
 cell 0 0 27 String("Current\n(in Ampere)") None s0
+run 0 0 27 "Current\n" None
+run 0 0 27 "(in Ampere)" Some(Font { name: None, size: None, bold: Some(false), italic: None, underline: None, strikethrough: None, color: None, script: None })
 cell 0 0 28 String("Surface item") None s0
 cell 0 0 29 String("Unfold on packing slip\n(for kits only)") None s0
+run 0 0 29 "Unfold on packing slip\n" None
+run 0 0 29 "(for kits only)" Some(Font { name: None, size: None, bold: Some(false), italic: None, underline: None, strikethrough: None, color: None, script: None })
 cell 0 0 30 String("In Webshop") None s0
 cell 0 0 31 String("Short description webshop") None s0
 cell 0 0 32 String("Long description webshop") None s0
@@ -95,16 +121,36 @@ cell 0 0 35 String("Webshop SEO title") None s0
 cell 0 0 36 String("Webshop featured product") None s0
 style 1 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: Some(Color { r: 0, g: 176, b: 240 }), borders: Borders { top: None, right: None, bottom: None, left: Some(Border { style: Thick, color: Some(Color { r: 0, g: 176, b: 240 }) }), diagonal: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 37 String("Active\n(serial number)") None s1
+run 0 0 37 "Active\n" None
+run 0 0 37 "(serial number)" Some(Font { name: None, size: None, bold: Some(false), italic: None, underline: None, strikethrough: None, color: None, script: None })
 style 2 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: Some(Color { r: 0, g: 176, b: 240 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 38 String("Internal Reference\n(serial number)") None s2
+run 0 0 38 "Internal Reference\n" None
+run 0 0 38 "(serial number)" Some(Font { name: None, size: None, bold: Some(false), italic: None, underline: None, strikethrough: None, color: None, script: None })
 cell 0 0 39 String("Serial Number\n(serial number)") None s2
+run 0 0 39 "Serial Number\n" None
+run 0 0 39 "(serial number)" Some(Font { name: None, size: None, bold: Some(false), italic: None, underline: None, strikethrough: None, color: None, script: None })
 cell 0 0 40 String("QR code(s)\n(serial number)") None s2
+run 0 0 40 "QR code(s)\n" None
+run 0 0 40 "(serial number)" Some(Font { name: None, size: None, bold: Some(false), italic: None, underline: None, strikethrough: None, color: None, script: None })
 cell 0 0 41 String("Date of purchase\n(serial number)") None s2
+run 0 0 41 "Date of purchase\n" None
+run 0 0 41 "(serial number)" Some(Font { name: None, size: None, bold: Some(false), italic: None, underline: None, strikethrough: None, color: None, script: None })
 cell 0 0 42 String("Purchase price\n(serial number)") None s2
+run 0 0 42 "Purchase price\n" None
+run 0 0 42 "(serial number)" Some(Font { name: None, size: None, bold: Some(false), italic: None, underline: None, strikethrough: None, color: None, script: None })
 cell 0 0 43 String("Calculate Book value automatically\n(serial number)") None s2
+run 0 0 43 "Calculate Book value automatically\n" None
+run 0 0 43 "(serial number)" Some(Font { name: None, size: None, bold: Some(false), italic: None, underline: None, strikethrough: None, color: None, script: None })
 cell 0 0 44 String("Depreciation per month\n(serial number)") None s2
+run 0 0 44 "Depreciation per month\n" None
+run 0 0 44 "(serial number)" Some(Font { name: None, size: None, bold: Some(false), italic: None, underline: None, strikethrough: None, color: None, script: None })
 cell 0 0 45 String("Book value\n(serial number)") None s2
+run 0 0 45 "Book value\n" None
+run 0 0 45 "(serial number)" Some(Font { name: None, size: None, bold: Some(false), italic: None, underline: None, strikethrough: None, color: None, script: None })
 cell 0 0 46 String("Remark\n(serial number)") None s2
+run 0 0 46 "Remark\n" None
+run 0 0 46 "(serial number)" Some(Font { name: None, size: None, bold: Some(false), italic: None, underline: None, strikethrough: None, color: None, script: None })
 style 3 Style { font: Font { name: Some("Calibri"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 67, g: 67, b: 67 }), script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 1 0 String("XLR cable (5m)") None s3
 cell 0 1 1 String("test123") None s3

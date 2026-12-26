@@ -19,6 +19,9 @@ width 0 3 149
 width 0 4 203
 style 0 Style { font: Font { name: Some("Segoe UI"), size: Some(14.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 57, g: 57, b: 57 }), script: None }, fill: Some(Color { r: 218, g: 218, b: 218 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Medium, color: Some(Color { r: 204, g: 204, b: 204 }) }), left: None, diagonal: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("Sales\u{a0}Person") None s0
+run 0 0 0 "Sales" None
+run 0 0 0 "\u{a0}" Some(Font { name: Some("Segoe UI Semibold"), size: None, bold: Some(false), italic: None, underline: None, strikethrough: None, color: None, script: None })
+run 0 0 0 "Person" None
 cell 0 0 1 String("Region") None s0
 cell 0 0 2 String("Sales\u{a0}Amount") None s0
 cell 0 0 3 String("% Commission") None s0

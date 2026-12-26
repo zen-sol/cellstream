@@ -175,12 +175,14 @@ from_core!(Format {
     Ods
 });
 from_core!(Underline {
+    None,
     Single,
     Double,
     SingleAccounting,
     DoubleAccounting,
 });
 from_core!(Script {
+    Baseline,
     Superscript,
     Subscript,
 });
@@ -258,6 +260,7 @@ impl ext_php_rs::convert::StubLiteral for StyleFidelity {
 #[php(name = "CellStream\\Underline")]
 #[derive(Clone, Copy)]
 pub enum Underline {
+    None,
     Single,
     Double,
     SingleAccounting,
@@ -269,6 +272,7 @@ pub enum Underline {
 #[php(name = "CellStream\\Script")]
 #[derive(Clone, Copy)]
 pub enum Script {
+    Baseline,
     Superscript,
     Subscript,
 }

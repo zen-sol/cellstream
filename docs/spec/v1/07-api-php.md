@@ -157,8 +157,8 @@ enum UnreadContent { case Image; case Chart; case Comment; case Macro; case Pivo
 enum LossReason { case Formula; case ErrorValue; case Style; case MergedRange; case DocumentProperties; case Sheet; case Visibility; }
 enum StyleFidelity { case Approximate; case Strict; }
 enum FormulaErrorReason { case Syntax; case UnavailableFunction; case ArgumentCount; case UnsupportedReference; case MissingSheet; case Unsupported; }  // §8.5
-enum Underline { case Single; case Double; case SingleAccounting; case DoubleAccounting; }
-enum Script { case Superscript; case Subscript; }
+enum Underline { case None; case Single; case Double; case SingleAccounting; case DoubleAccounting; }
+enum Script { case Baseline; case Superscript; case Subscript; }
 enum BorderStyle { case Thin; case Medium; case Dashed; case Dotted; case Thick; case Double; case Hair;
     case MediumDashed; case DashDot; case MediumDashDot; case DashDotDot; case MediumDashDotDot; case SlantDashDot; }
 enum DiagonalDirection { case Up; case Down; case Both; }

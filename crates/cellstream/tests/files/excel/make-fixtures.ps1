@@ -3335,6 +3335,48 @@ function Build-Script {
     Remove-Item $temp -Recurse -Force
 }
 
+# --- rich-text (#827 11.9c, #35) --------------------------------------------
+# The runs of a string with their own font, typed in Excel, and the forms that
+# only other programs write (scripts/rich_text_probes.py): rich-text-written
+# is written by the script, rich-text-written-resaved what Excel reads in it,
+# and the log the fonts it shows.
+function Build-RichText {
+    $wb = New-Book; $ws = $wb.Worksheets.Item(1); $ws.Name = 'runs'
+    $c = $ws.Range('A1'); Set-Value $c ('normal bold red'); $c.Characters(8, 4).Font.Bold = $true; $c.Characters(13, 3).Font.Color = 255
+    $c = $ws.Range('A2'); Set-Value $c ('H2O and m2'); $c.Characters(2, 1).Font.Subscript = $true; $c.Characters(10, 1).Font.Superscript = $true
+    $c = $ws.Range('A3'); Set-Value $c ('bold, italic, struck, not bold'); $c.Font.Bold = $true
+    $c.Characters(7, 6).Font.Italic = $true; $c.Characters(15, 6).Font.Strikethrough = $true; $c.Characters(23, 8).Font.Bold = $false
+    $c = $ws.Range('A4'); Set-Value $c ('underlined, not underlined, twice'); $c.Font.Underline = 2
+    $c.Characters(13, 14).Font.Underline = -4142; $c.Characters(29, 5).Font.Underline = -4119
+    $c = $ws.Range('A5'); Set-Value $c ("line`nbelow  spaces "); $c.Characters(6, 5).Font.Name = 'Arial'; $c.Characters(6, 5).Font.Size = 16
+    $c = $ws.Range('A6'); Set-Value $c ('theme and black'); $c.Font.Color = 255; $c.Characters(1, 5).Font.ThemeColor = 5; $c.Characters(11, 5).Font.ColorIndex = -4105
+    $c = $ws.Range('A7'); Set-Value $c ('all bold'); $c.Characters(1, 8).Font.Bold = $true
+    Save-All $wb 'rich-text' @('xlsx', 'ods', 'xls')
+    $wb.Close($false)
+    $temp = Join-Path $env:TEMP 'cellstream-rich-text'
+    if (Test-Path $temp) { Remove-Item $temp -Recurse -Force }
+    [void](New-Item -ItemType Directory -Path $temp)
+    & python -I (Join-Path $PSScriptRoot '..\..\..\..\..\scripts\rich_text_probes.py') $temp
+    if ($LASTEXITCODE -ne 0) { throw "scripts/rich_text_probes.py failed ($LASTEXITCODE)" }
+    $wb = $xl.Workbooks.Open((Join-Path $temp 'rich-text-written.xlsx'))
+    $wb.RemovePersonalInformation = $true
+    $ws = $wb.Worksheets.Item(1)
+    $log['richText'] = @(for ($r = 1; $ws.Cells.Item($r, 4).Text -ne ''; $r++) {
+        foreach ($column in 1, 2, 3) {
+            $c = $ws.Cells.Item($r, $column)
+            $fonts = foreach ($at in 1, ([string]$c.Value2).Length) {
+                $f = $c.Characters($at, 1).Font
+                "$($f.Name) $($f.Size) bold $($f.Bold) italic $($f.Italic) underline $($f.Underline) struck $($f.Strikethrough) color $($f.Color)/$($f.ColorIndex) superscript $($f.Superscript)"
+            }
+            "$($ws.Cells.Item($r, 4).Text), $($c.Address($false, $false)) '$($c.Value2)': $($fonts -join ' | ')"
+        }
+    })
+    Save-All $wb 'rich-text-written-resaved' @('xlsx')
+    $wb.Close($false)
+    Copy-Item (Join-Path $temp 'rich-text-written.xlsx') (Join-Path $Out 'rich-text-written.xlsx') -Force
+    Remove-Item $temp -Recurse -Force
+}
+
 # --- default-width (#827 11.3d, #175) ---------------------------------------
 # The default column width, one form per Sheet, in files that Excel did not
 # write (scripts/default_width_probes.py), opened and saved by Excel:
@@ -3783,7 +3825,7 @@ $builders = [ordered]@{
     'strict' = ${function:Build-Strict}
     'strict-dates' = ${function:Build-StrictDates}
     'unread-contents' = ${function:Build-UnreadContents}
-    'script' = ${function:Build-Script}
+    'script' = ${function:Build-Script}; 'rich-text' = ${function:Build-RichText}
 }
 # Not part of a full run: it needs the corpus (`cargo xtask corpus fetch`).
 if ($Only -contains 'corpus-probes') { $builders['corpus-probes'] = ${function:Build-CorpusProbes} }

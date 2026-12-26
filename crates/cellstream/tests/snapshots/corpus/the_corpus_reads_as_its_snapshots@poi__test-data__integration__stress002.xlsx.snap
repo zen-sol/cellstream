@@ -45,14 +45,32 @@ style 7 Style { font: Font { name: None, size: Some(14.0), bold: Some(true), ita
 cell 0 7 1 String("1)  General Information") None s7
 style 8 Style { font: Font { name: None, size: Some(14.0), bold: Some(true), italic: Some(true), underline: None, strikethrough: None, color: Some(Color { r: 0, g: 102, b: 204 }), script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 8 1 String("Welcome!  The Child Support Guidelines downloadable Electronic Worksheet is a Microsoft Excel™ (.xls) file used for creating a Child Support Worksheet.  All of the functionality of Microsoft Excel is present in the file.  The worksheet and schedule’s auto-calculation formulas are protected and are in a view only ") None s8
+run 0 8 1 "Welcome!" None
+run 0 8 1 "  The Child Support Guidelines downloadable Electronic Worksheet is a Microsoft Excel™ (.xls) file used for creating a Child Support Worksheet.  All of the functionality of Microsoft Excel is present in the file.  The worksheet and schedule’s auto-calculation formulas are protected and are in a view only " Some(Font { name: None, size: None, bold: Some(false), italic: Some(false), underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }), script: None })
 style 9 Style { font: Font { name: None, size: Some(14.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 8 2 Empty None s9
 cell 0 8 3 Empty None s9
 cell 0 9 1 String("format so the user may only enter information in the fields that are highlighted in ") None s9
+run 0 9 1 "format so the user may " None
+run 0 9 1 "only enter information in the fields that are highlighted in " Some(Font { name: None, size: None, bold: Some(true), italic: Some(true), underline: None, strikethrough: None, color: None, script: None })
 cell 0 9 2 Empty None s9
 cell 0 9 3 Empty None s9
 style 10 Style { font: Font { name: None, size: Some(14.0), bold: Some(true), italic: Some(true), underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 10 1 String("color.  This protection also prevents one from accidently changing formulas used for calculations.  Calculations automatically occur and display on worksheet/schedules as yellow fields are updated with dollar amounts.  An asterisk * indicates a required field that must be completed to generate a Worksheet.  See the Explanation of Terms tab for helpful definitions.  Print a copy of this resource as you may want to refer to it while creating the worksheet.  Important: ALWAYS ENABLE MACROS as you open the Worksheet  (See below, Requirements to run the Excel Calculator Tool.)") None s10
+run 0 10 1 "color" None
+run 0 10 1 ".  This protection also prevents one from accidently changing formulas used for calculations.  Calculations automatically occur and display on worksheet/schedules as yellow fields are updated with dollar amounts.  " Some(Font { name: None, size: None, bold: Some(false), italic: Some(false), underline: None, strikethrough: None, color: None, script: None })
+run 0 10 1 "An a" Some(Font { name: None, size: None, bold: Some(false), italic: Some(false), underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }), script: None })
+run 0 10 1 "sterisk *" Some(Font { name: None, size: None, bold: None, italic: Some(false), underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }), script: None })
+run 0 10 1 " indicates a required field that must be completed to generate a Worksheet.  " Some(Font { name: None, size: None, bold: Some(false), italic: Some(false), underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }), script: None })
+run 0 10 1 "See the Explanation of Terms tab for helpful definitions.  " Some(Font { name: None, size: None, bold: Some(false), italic: Some(false), underline: None, strikethrough: None, color: None, script: None })
+run 0 10 1 "Print a copy of this resource as you may want to refer to it while creating the worksheet." Some(Font { name: None, size: None, bold: None, italic: Some(false), underline: None, strikethrough: None, color: None, script: None })
+run 0 10 1 "  " Some(Font { name: None, size: None, bold: Some(false), italic: Some(false), underline: None, strikethrough: None, color: None, script: None })
+run 0 10 1 "Important:" Some(Font { name: None, size: None, bold: None, italic: Some(false), underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }), script: None })
+run 0 10 1 " " Some(Font { name: None, size: None, bold: None, italic: Some(false), underline: None, strikethrough: None, color: None, script: None })
+run 0 10 1 "ALWAYS ENABLE MACROS as you open the Worksheet" Some(Font { name: None, size: None, bold: None, italic: None, underline: Some(Single), strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }), script: None })
+run 0 10 1 "  (See below, " Some(Font { name: None, size: None, bold: Some(false), italic: Some(false), underline: None, strikethrough: None, color: None, script: None })
+run 0 10 1 "Requirements to run the Excel Calculator Tool" Some(Font { name: None, size: None, bold: Some(false), italic: None, underline: None, strikethrough: None, color: None, script: None })
+run 0 10 1 ".)" Some(Font { name: None, size: None, bold: Some(false), italic: Some(false), underline: None, strikethrough: None, color: None, script: None })
 cell 0 10 2 Empty None s9
 cell 0 10 3 Empty None s9
 style 11 Style { font: Font { name: None, size: Some(6.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
@@ -63,18 +81,30 @@ style 13 Style { font: Font { name: None, size: Some(4.0), bold: Some(true), ita
 cell 0 13 1 Empty None s13
 style 14 Style { font: Font { name: Some("Symbol"), size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: Some(Color { r: 204, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: None, left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 14 1 String("·\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0} To access a drop-down menu: (Ex: Court and County fields): place cursor over field, click and down arrow will\n           display; click down arrow to reveal a list of choices; make selection by clicking desired choice; selection will display.") None s14
+run 0 14 1 "·" None
+run 0 14 1 "\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0} " Some(Font { name: Some("Times New Roman"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None })
+run 0 14 1 "To access a drop-down menu" Some(Font { name: Some("Arial"), size: None, bold: None, italic: None, underline: Some(Single), strikethrough: None, color: None, script: None })
+run 0 14 1 ": (Ex: Court and County fields): place cursor over field, click and down arrow will\n           display; click down arrow to reveal a list of choices; make selection by clicking desired choice; selection will display." Some(Font { name: Some("Arial"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None })
 style 15 Style { font: Font { name: None, size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: Some(Color { r: 204, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 14 2 Empty None s15
 style 16 Style { font: Font { name: None, size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: Some(Color { r: 204, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 14 3 Empty None s16
 style 17 Style { font: Font { name: Some("Symbol"), size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: Some(Color { r: 204, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 15 1 String("·\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0} To populate check boxes: place cursor over box; click and a check mark will display; click again and the check\n           mark will be removed.") None s17
+run 0 15 1 "·" None
+run 0 15 1 "\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0} " Some(Font { name: Some("Times New Roman"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None })
+run 0 15 1 "To populate check boxes" Some(Font { name: Some("Arial"), size: None, bold: None, italic: None, underline: Some(Single), strikethrough: None, color: None, script: None })
+run 0 15 1 ": place cursor over box; click and a check mark will display; click again and the check\n           mark will be removed." Some(Font { name: Some("Arial"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None })
 style 18 Style { font: Font { name: None, size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: Some(Color { r: 204, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 15 2 Empty None s18
 style 19 Style { font: Font { name: None, size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: Some(Color { r: 204, g: 255, b: 255 }), borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 15 3 Empty None s19
 style 20 Style { font: Font { name: Some("Symbol"), size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: Some(Color { r: 204, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 16 1 String("·\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0} To access Bubble Boxes of instructions, definitions or information: place cursor over red triangles to display\n           information; move cursor away to close display.") None s20
+run 0 16 1 "·" None
+run 0 16 1 "\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0} " Some(Font { name: Some("Times New Roman"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None })
+run 0 16 1 "To access Bubble Boxes of instructions, definitions or information" Some(Font { name: Some("Arial"), size: None, bold: None, italic: None, underline: Some(Single), strikethrough: None, color: None, script: None })
+run 0 16 1 ": place cursor over red triangles to display\n           information; move cursor away to close display." Some(Font { name: Some("Arial"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None })
 style 21 Style { font: Font { name: None, size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: Some(Color { r: 204, g: 255, b: 255 }), borders: Borders { top: None, right: None, bottom: Some(Border { style: Thin, color: None }), left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 16 2 Empty None s21
 style 22 Style { font: Font { name: None, size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: Some(Color { r: 204, g: 255, b: 255 }), borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
@@ -88,49 +118,101 @@ cell 0 19 3 Empty None s23
 cell 0 20 1 Empty None s11
 style 24 Style { font: Font { name: None, size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: Some(4) }
 cell 0 21 1 String("1)\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0} Start Here  (view only)") None s24
+run 0 21 1 "1)" None
+run 0 21 1 "\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0} " Some(Font { name: Some("Times New Roman"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None })
+run 0 21 1 "Start Here  " None
+run 0 21 1 "(view only)" Some(Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }), script: None })
 style 25 Style { font: Font { name: None, size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 21 2 String("1)") None s25
 style 26 Style { font: Font { name: None, size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 21 3 String("Start Here  (view only)") None s26
+run 0 21 3 "Start Here  " None
+run 0 21 3 "(view only)" Some(Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }), script: None })
 cell 0 22 1 String("2)\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0} CS Worksheet  (the Child Support Worksheet)") None s24
+run 0 22 1 "2)" None
+run 0 22 1 "\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0} " Some(Font { name: Some("Times New Roman"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None })
+run 0 22 1 "CS Worksheet  (the Child Support Worksheet)" None
 cell 0 22 2 String("2)") None s25
 cell 0 22 3 String("CS Worksheet  (the Child Support Worksheet)") None s26
 cell 0 23 1 String("3)\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0} Schedule A  (Gross Income)") None s24
+run 0 23 1 "3)" None
+run 0 23 1 "\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0} " Some(Font { name: Some("Times New Roman"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None })
+run 0 23 1 "Schedule A  (Gross Income)" None
 cell 0 23 2 String("3)") None s25
 cell 0 23 3 String("Schedule A  (Gross Income)") None s26
 cell 0 24 1 String("4)\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0} Self-Employment Calculator") None s24
+run 0 24 1 "4)" None
+run 0 24 1 "\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0} " Some(Font { name: Some("Times New Roman"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None })
+run 0 24 1 "Self-Employment Calculator" None
 cell 0 24 2 String("4)") None s25
 cell 0 24 3 String("Self-Employment Calculator") None s26
 cell 0 25 1 String("5)\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0} Schedule B  (Adjusted Income)") None s24
+run 0 25 1 "5)" None
+run 0 25 1 "\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0} " Some(Font { name: Some("Times New Roman"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None })
+run 0 25 1 "Schedule B  (Adjusted Income)" None
 cell 0 25 2 String("5)") None s25
 cell 0 25 3 String("Schedule B  (Adjusted Income)") None s26
 cell 0 26 1 String("6)\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0} Schedule C  (RESERVED FOR FUTURE USE)") None s24
+run 0 26 1 "6)" None
+run 0 26 1 "\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0} " Some(Font { name: Some("Times New Roman"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None })
+run 0 26 1 "Schedule C  (RESERVED FOR FUTURE USE)" None
 cell 0 26 2 String("6)") None s25
 cell 0 26 3 String("Schedule C  (RESERVED FOR FUTURE USE)") None s26
 cell 0 27 1 String("7)\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0} Schedule D  (Additional Expenses)") None s24
+run 0 27 1 "7)" None
+run 0 27 1 "\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0} " Some(Font { name: Some("Times New Roman"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None })
+run 0 27 1 "Schedule D  (Additional Expenses)" None
 cell 0 27 2 String("7)") None s25
 cell 0 27 3 String("Schedule D  (Additional Expenses)") None s26
 cell 0 28 1 String("8)\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0} Schedule D Supplemental Tables  (Additional Supplemental Tables 2, 3 & 4)") None s24
+run 0 28 1 "8)" None
+run 0 28 1 "\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0} " Some(Font { name: Some("Times New Roman"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None })
+run 0 28 1 "Schedule D Supplemental Tables  (Additional Supplemental Tables 2, 3 & 4)" None
 cell 0 28 2 String("8)") None s25
 cell 0 28 3 String("Schedule D Supplemental Tables  (Additional Supplemental Tables 2, 3 & 4)") None s26
 cell 0 29 1 String("9)\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0} Schedule E  (Deviation Special Circumstances)") None s24
+run 0 29 1 "9)" None
+run 0 29 1 "\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0} " Some(Font { name: Some("Times New Roman"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None })
+run 0 29 1 "Schedule E  (Deviation Special Circumstances)" None
 cell 0 29 2 String("9)") None s25
 cell 0 29 3 String("Schedule E  (Deviation Special Circumstances)") None s26
 cell 0 30 1 String("10)\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0} Schedule E Supplemental Tables  (Additional Supplemental Tables 2, 3 & 4)") None s24
+run 0 30 1 "10)" None
+run 0 30 1 "\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0} " Some(Font { name: Some("Times New Roman"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None })
+run 0 30 1 "Schedule E Supplemental Tables  (Additional Supplemental Tables 2, 3 & 4)" None
 cell 0 30 2 String("10)") None s25
 cell 0 30 3 String("Schedule E Supplemental Tables  (Additional Supplemental Tables 2, 3 & 4)") None s26
 cell 0 31 1 String("11)\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0} Footnotes") None s24
+run 0 31 1 "11)" None
+run 0 31 1 "\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0} " Some(Font { name: Some("Times New Roman"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None })
+run 0 31 1 "Footnotes" None
 cell 0 31 2 String("11)") None s25
 cell 0 31 3 String("Footnotes") None s26
 cell 0 32 1 String("12)\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0} Explanation of Terms  (view only)") None s24
+run 0 32 1 "12)" None
+run 0 32 1 "\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0} " Some(Font { name: Some("Times New Roman"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None })
+run 0 32 1 "Explanation of Terms  " None
+run 0 32 1 "(view only)" Some(Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }), script: None })
 cell 0 32 2 String("12)") None s25
 cell 0 32 3 String("Explanation of Terms  (view only)") None s26
+run 0 32 3 "Explanation of Terms  " None
+run 0 32 3 "(view only)" Some(Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }), script: None })
 cell 0 33 1 String("13)\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0} BCSO (the Basic Child Support Obligation) Table  (view only)") None s24
+run 0 33 1 "13)" None
+run 0 33 1 "\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0} " Some(Font { name: Some("Times New Roman"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None })
+run 0 33 1 "BCSO (the Basic Child Support Obligation) Table  " None
+run 0 33 1 "(view only)" Some(Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }), script: None })
 cell 0 33 2 String("13)") None s25
 cell 0 33 3 String("BCSO (the Basic Child Support Obligation) Table  (view only)") None s26
+run 0 33 3 "BCSO (the Basic Child Support Obligation) Table  " None
+run 0 33 3 "(view only)" Some(Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }), script: None })
 cell 0 34 1 Empty None s11
 style 27 Style { font: Font { name: None, size: Some(13.0), bold: Some(true), italic: Some(true), underline: Some(Single), strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }), script: None }, fill: Some(Color { r: 204, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 35 1 String("Note:  While using the Tab key is the best way to reach the next cell, if some sections do not apply to your case, click into the \nnext yellow cell that does apply and continue.") None s27
+run 0 35 1 "Note:" None
+run 0 35 1 "  While using the " Some(Font { name: None, size: None, bold: Some(false), italic: Some(false), underline: Some(None), strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }), script: None })
+run 0 35 1 "Tab key" Some(Font { name: None, size: None, bold: None, italic: Some(false), underline: Some(None), strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }), script: None })
+run 0 35 1 " is the best way to reach the next cell, if some sections do not apply to your case, click into the \nnext yellow cell that does apply and continue." Some(Font { name: None, size: None, bold: Some(false), italic: Some(false), underline: Some(None), strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }), script: None })
 style 28 Style { font: Font { name: None, size: Some(13.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: Some(Color { r: 204, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: Some(Border { style: Thin, color: None }), left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 35 2 Empty None s28
 style 29 Style { font: Font { name: None, size: Some(13.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: Some(Color { r: 204, g: 255, b: 255 }), borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
@@ -143,6 +225,10 @@ cell 0 38 2 Empty None s30
 cell 0 38 3 Empty None s30
 style 31 Style { font: Font { name: None, size: Some(13.0), bold: Some(true), italic: Some(true), underline: Some(Single), strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }), script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 39 1 String("Important Note:  The Excel calculator is designed to always open at the Start Here tab.  If you enable Macros after you have begun entering data, the calculator will take you back to the “Start Here tab.”") None s31
+run 0 39 1 "Important Note:" None
+run 0 39 1 "  The Excel calculator is designed to always open at the " Some(Font { name: None, size: None, bold: Some(false), italic: Some(false), underline: Some(None), strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }), script: None })
+run 0 39 1 "Start Here tab" Some(Font { name: None, size: None, bold: None, italic: None, underline: Some(None), strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }), script: None })
+run 0 39 1 ".  If you enable Macros after you have begun entering data, the calculator will take you back to the “Start Here tab.”" Some(Font { name: None, size: None, bold: Some(false), italic: Some(false), underline: Some(None), strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }), script: None })
 style 32 Style { font: Font { name: None, size: Some(13.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 39 2 Empty None s32
 cell 0 39 3 Empty None s32
@@ -152,6 +238,12 @@ style 34 Style { font: Font { name: None, size: Some(11.0), bold: Some(true), it
 cell 0 41 1 String("  a)") None s34
 style 35 Style { font: Font { name: None, size: Some(13.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 41 2 String("Instructions for Microsoft Excel 2007 (included in Vista Operating System) (ALWAYS ENABLE MACROS as you open the Worksheet.)  Follow steps below to adjust Macro security settings:") None s35
+run 0 41 2 "I" None
+run 0 41 2 "nstructions for Microsoft Excel 2007 " Some(Font { name: None, size: None, bold: None, italic: None, underline: Some(Single), strikethrough: None, color: None, script: None })
+run 0 41 2 "(included in Vista Operating System)" Some(Font { name: None, size: None, bold: Some(false), italic: None, underline: Some(Single), strikethrough: None, color: None, script: None })
+run 0 41 2 " " Some(Font { name: None, size: None, bold: Some(false), italic: None, underline: None, strikethrough: None, color: None, script: None })
+run 0 41 2 "(ALWAYS ENABLE MACROS as you open the Worksheet.)" Some(Font { name: None, size: None, bold: None, italic: Some(true), underline: Some(Single), strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }), script: None })
+run 0 41 2 "  Follow steps below to adjust Macro security settings:" Some(Font { name: None, size: None, bold: Some(false), italic: None, underline: None, strikethrough: None, color: None, script: None })
 cell 0 41 3 Empty None s32
 cell 0 42 0 Empty None s25
 style 36 Style { font: Font { name: Some("Wingdings"), size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: Some(5) }
@@ -191,6 +283,10 @@ style 39 Style { font: Font { name: None, size: Some(13.0), bold: Some(true), it
 cell 0 50 1 String("  b)") None s39
 style 40 Style { font: Font { name: None, size: Some(13.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }), script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 50 2 String("Instructions for Microsoft Excel 2010 (ALWAYS ENABLE MACROS as you open the Worksheet.)  Follow steps below to adjust Macro security settings:") None s40
+run 0 50 2 "Instructions for Microsoft Excel 2010" Some(Font { name: None, size: None, bold: None, italic: None, underline: Some(Single), strikethrough: None, color: None, script: None })
+run 0 50 2 " " None
+run 0 50 2 "(ALWAYS ENABLE MACROS as you open the Worksheet.)" Some(Font { name: None, size: None, bold: None, italic: Some(true), underline: Some(Single), strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }), script: None })
+run 0 50 2 "  Follow steps below to adjust Macro security settings:" Some(Font { name: None, size: None, bold: Some(false), italic: None, underline: None, strikethrough: None, color: None, script: None })
 cell 0 50 3 Empty None s40
 cell 0 51 0 Empty None s25
 cell 0 51 1 Empty None s38
@@ -208,6 +304,10 @@ cell 0 53 3 Empty None s42
 cell 0 54 0 Empty None s25
 cell 0 54 1 String("  c)") None s39
 cell 0 54 2 String("Instructions for Microsoft Excel 2013 (ALWAYS ENABLE MACROS as you open the Worksheet.)  Follow steps below to adjust Macro security settings:") None s40
+run 0 54 2 "Instructions for Microsoft Excel 2013" Some(Font { name: None, size: None, bold: None, italic: None, underline: Some(Single), strikethrough: None, color: None, script: None })
+run 0 54 2 " " None
+run 0 54 2 "(ALWAYS ENABLE MACROS as you open the Worksheet.)" Some(Font { name: None, size: None, bold: None, italic: Some(true), underline: Some(Single), strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }), script: None })
+run 0 54 2 "  Follow steps below to adjust Macro security settings:" Some(Font { name: None, size: None, bold: Some(false), italic: None, underline: None, strikethrough: None, color: None, script: None })
 cell 0 54 3 Empty None s40
 cell 0 55 0 Empty None s25
 cell 0 55 1 Empty None s39
@@ -217,6 +317,15 @@ cell 0 56 0 Empty None s25
 cell 0 56 1 Empty None s39
 style 43 Style { font: Font { name: None, size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }), script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 56 2 String("• Click the File tab.\n• Click Info.\n• In the Security Warning section, Click Enable Content.\n• The following messages may be displayed each time the Worksheet is opened; if so, select \"Enable Editing\" and “Enable Content.”\n\n          Ex:  \n\n          Ex:    ") None s43
+run 0 56 2 "• Click the " None
+run 0 56 2 "File" Some(Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None })
+run 0 56 2 " tab.\n• Click" None
+run 0 56 2 " Info" Some(Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None })
+run 0 56 2 ".\n• In the " None
+run 0 56 2 "Security Warning" Some(Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None })
+run 0 56 2 " section, Click " None
+run 0 56 2 "Enable Content" Some(Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None })
+run 0 56 2 ".\n• The following messages may be displayed each time the Worksheet is opened; if so, select \"Enable Editing\" and “Enable Content.”\n\n          Ex:  \n\n          Ex:    " None
 style 44 Style { font: Font { name: None, size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }), script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 56 3 Empty None s44
 cell 0 57 0 Empty None s25
@@ -232,6 +341,9 @@ cell 0 59 1 Empty None s11
 cell 0 60 1 String("4)  Saving the File") None s7
 style 48 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 61 1 String("It is suggested that one save the Downloadable Excel Worksheet periodically while entering data.  (ALWAYS ENABLE MACROS as you open the Worksheet.)") None s48
+run 0 61 1 "It is suggested that one save the Downloadable Excel Worksheet periodically while entering data. " None
+run 0 61 1 " " Some(Font { name: None, size: None, bold: Some(false), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }), script: None })
+run 0 61 1 "(ALWAYS ENABLE MACROS as you open the Worksheet.)" Some(Font { name: None, size: None, bold: None, italic: Some(true), underline: Some(Single), strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }), script: None })
 cell 0 61 2 Empty None s30
 cell 0 61 3 Empty None s30
 style 49 Style { font: Font { name: None, size: Some(4.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
@@ -244,6 +356,9 @@ style 52 Style { font: Font { name: None, size: None, bold: None, italic: None, 
 cell 0 65 1 Empty None s52
 style 53 Style { font: Font { name: None, size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 65 2 String("If you selected “Open” when downloading the workbook, click on the Microsoft icon ") None s53
+run 0 65 2 "If you selected " None
+run 0 65 2 "“Open”" Some(Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None })
+run 0 65 2 " when downloading the workbook, click on the Microsoft icon " None
 cell 0 65 3 Empty None s30
 cell 0 66 1 Empty None s52
 style 54 Style { font: Font { name: None, size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
@@ -254,6 +369,9 @@ cell 0 67 1 String("Excel 2010 Users") None s50
 cell 0 68 1 Empty None s49
 cell 0 69 1 Empty None s49
 cell 0 69 2 String("If you selected “Open” when downloading the workbook, save the file by selecting “Save As\" from the menu.  Next, save the workbook to a location you choose, and give the file a new name along with \"Save as type\" of Excel Macro-Enabled Workbook.") None s54
+run 0 69 2 "If you selected " None
+run 0 69 2 "“Open”" Some(Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None })
+run 0 69 2 " when downloading the workbook, save the file by selecting “Save As\" from the menu.  Next, save the workbook to a location you choose, and give the file a new name along with \"Save as type\" of Excel Macro-Enabled Workbook." None
 cell 0 69 3 Empty None s55
 cell 0 70 1 Empty None s49
 cell 0 71 1 String("Excel 2011 for the Mac Users") None s50
@@ -269,6 +387,13 @@ cell 0 75 1 String("Excel 2013 Users") None s50
 cell 0 76 1 Empty None s49
 cell 0 77 1 Empty None s56
 cell 0 77 2 String("If you selected “Open” when downloading the workbook, save the file by selecting “Save As\" from the menu.  Next, save the workbook to a location you choose, and give the file a new name along with \"Save as type\" of Excel Macro-Enabled Workbook.\n\nALERT: In addition, you may get a false Compatibility Checker message stating that significant loss of functionality may occur.  This does not affect the Child Support Calculator, so you can respond by clicking on \"Continue\" when saving this workbook.") None s54
+run 0 77 2 "If you selected " None
+run 0 77 2 "“Open”" Some(Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None })
+run 0 77 2 " when downloading the workbook, save the file by selecting “Save As\" from the menu.  Next, save the workbook to a location you choose, and give the file a new name along with \"Save as type\" of Excel Macro-Enabled Workbook.\n\n" None
+run 0 77 2 "ALERT: " Some(Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }), script: None })
+run 0 77 2 "In addition, you may get a " None
+run 0 77 2 "false" Some(Font { name: None, size: None, bold: Some(true), italic: Some(true), underline: None, strikethrough: None, color: None, script: None })
+run 0 77 2 " Compatibility Checker message stating that significant loss of functionality may occur.  This does not affect the Child Support Calculator, so you can respond by clicking on \"Continue\" when saving this workbook." None
 cell 0 77 3 Empty None s55
 cell 0 77 5 Empty None s57
 style 58 Style { font: Font { name: None, size: Some(14.0), bold: Some(true), italic: Some(true), underline: Some(Single), strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
@@ -279,7 +404,10 @@ style 59 Style { font: Font { name: Some("Symbol"), size: None, bold: None, ital
 cell 0 81 1 Empty None s59
 style 60 Style { font: Font { name: Some("Symbol"), size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 81 2 String("·\u{a0}\u{a0} Add children in this order - 1 through 12.  Click box to left of child’s name field; choose “X” for each child involved in current case.  Type name and dates of birth for children in appropriate fields.  Total Number of Children will automatically display just below this area.") None s60
+run 0 81 2 "·" None
+run 0 81 2 "\u{a0}\u{a0} " Some(Font { name: Some("Times New Roman"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None })
+run 0 81 2 "Add children in this order - 1 through 12.  Click box to left of child’s name field; choose “X” for each child involved in current case.  Type name and dates of birth for children in appropriate fields.  Total Number of Children will automatically display just below this area." Some(Font { name: Some("Arial"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None })
 cell 0 81 3 Empty None s30
 cell 0 82 1 Empty None s59
 style 61 Style { font: Font { name: Some("Symbol"), size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: Some(Top), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
-… 18983 more lines, 17606 Cells, sha256 3bd1f05158d289d0545392db72029d123dcd066201ac8910f19b19c88f87691f
+… 19433 more lines, 17606 Cells, sha256 2efb7e6297ee1eb78755fb40853b750e3a5e50470117d39bdb97ef46ea8e89d4

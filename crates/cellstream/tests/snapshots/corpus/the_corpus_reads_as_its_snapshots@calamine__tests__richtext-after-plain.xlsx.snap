@@ -13,9 +13,20 @@ property modified Some(Timestamp { seconds: 1427750319 })
 sheet 0 Sheet1 Visible
 style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("abcd") None s0
+run 0 0 0 "ab" None
+run 0 0 0 "cd" Some(Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }), script: None })
 cell 0 0 1 String("abcd") None s0
+run 0 0 1 "a" None
+run 0 0 1 "b" Some(Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }), script: None })
+run 0 0 1 "cd" None
 cell 0 0 2 String("abcd") None s0
+run 0 0 2 "a" None
+run 0 0 2 "bc" Some(Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }), script: None })
+run 0 0 2 "d" None
 cell 0 0 3 String("abcd") None s0
+run 0 0 3 "ab" None
+run 0 0 3 "c" Some(Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }), script: None })
+run 0 0 3 "d" None
 cell 0 1 0 String("tvalrval1rval2") None s0
 cell 0 1 1 String("rval1rval2") None s0
 cell 0 1 2 String("rval1rval2") None s0

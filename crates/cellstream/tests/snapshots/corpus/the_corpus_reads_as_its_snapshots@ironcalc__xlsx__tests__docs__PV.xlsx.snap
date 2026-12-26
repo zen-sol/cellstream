@@ -113,6 +113,9 @@ cell 0 9 9 Empty None s19
 cell 0 10 0 Error(Value) Some("=PV(\"str\",2,3,4,TRUE)") s12
 cell 0 10 1 String("=PV(\"str\",2,3,4,TRUE)") Some("=FORMULATEXT(A11)") s7
 cell 0 10 2 String("Unable to convert rate argument to a number.") None s18
+run 0 10 2 "Unable to convert " None
+run 0 10 2 "rate" Some(Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: None, script: None })
+run 0 10 2 " argument to a number." None
 cell 0 10 4 Empty None s19
 cell 0 10 5 Empty None s19
 cell 0 10 6 Empty None s19
@@ -122,6 +125,9 @@ cell 0 10 9 Empty None s19
 cell 0 11 0 Error(Value) Some("=PV(1,2,3,4,\"false\")") s12
 cell 0 11 1 String("=PV(1,2,3,4,\"false\")") Some("=FORMULATEXT(A12)") s7
 cell 0 11 2 String("Unable to convert type argument to a Boolean.") None s18
+run 0 11 2 "Unable to convert " None
+run 0 11 2 "type" Some(Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: None, script: None })
+run 0 11 2 " argument to a Boolean." None
 cell 0 11 4 Empty None s19
 cell 0 11 5 Empty None s19
 cell 0 11 6 Empty None s19

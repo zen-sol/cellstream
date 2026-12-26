@@ -16,6 +16,11 @@ sheet 0 Ark1 Visible
 width 0 1 604
 style 0 Style { font: Font { name: Some("Times New Roman"), size: Some(22.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: Some(Color { r: 255, g: 255, b: 0 }), borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("Rare (sjældne) \"Stamps (切手) & Letters\" for sale") None s0
+run 0 0 0 "Rare (sjældne) " None
+run 0 0 0 "\"Stamps" Some(Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 112, b: 192 }), script: None })
+run 0 0 0 " (切手) " None
+run 0 0 0 "& Letters\"" Some(Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 112, b: 192 }), script: None })
+run 0 0 0 " for sale" None
 cell 0 0 1 Empty None s0
 cell 0 0 2 Empty None s0
 style 1 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
@@ -34,5 +39,8 @@ cell 0 4 1 String("1852 Denmark. Thiele 2 Rigsbankskilling type 2 disjoined foot
 cell 0 4 2 Number(5800.0) None s1
 cell 0 5 0 Number(10004.0) None s1
 cell 0 5 1 String("1871 Japan. 200 mon dragon cover. Sent from Yokohama (横浜) to Tokyo (東京).") None s1
+run 0 5 1 "1871 Japan. " None
+run 0 5 1 "200 mon dragon cover" Some(Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }), script: None })
+run 0 5 1 ". Sent from Yokohama (横浜) to Tokyo (東京)." None
 cell 0 5 2 Number(4300.0) None s1
 merge 0 CellRange { first_row: 0, last_row: 0, first_column: 0, last_column: 2 }

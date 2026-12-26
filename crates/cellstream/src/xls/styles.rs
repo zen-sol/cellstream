@@ -341,13 +341,13 @@ impl Styles {
                 Some(Underline::Double) => ULS_DOUBLE,
                 Some(Underline::SingleAccounting) => ULS_SINGLE_ACCOUNTING,
                 Some(Underline::DoubleAccounting) => ULS_DOUBLE_ACCOUNTING,
-                None => 0,
+                Some(Underline::None) | None => 0,
             },
             strikethrough: font.strikethrough == Some(true),
             sss: match font.script {
                 Some(Script::Superscript) => SSS_SUPERSCRIPT,
                 Some(Script::Subscript) => SSS_SUBSCRIPT,
-                None => 0,
+                Some(Script::Baseline) | None => 0,
             },
             icv: icv.map_or(ICV_FONT_AUTO, u16::from),
         })

@@ -2,15 +2,15 @@
 //! §18.4.8 si; spec §9.1, §10.2): loaded into the string store at the first
 //! Cell that uses it, kept until the Reader closes.
 
-use std::borrow::Cow;
 use std::io::{BufRead, BufReader, Read, Seek};
 use std::path::PathBuf;
 
 use super::corrupt;
 use super::package::MAIN_NS;
-use super::xstring::decode_xstring_counted;
+use super::rich_string::RichString;
+use super::stylesheet::RunFonts;
 use crate::Result;
-use crate::memory::{Charge, MemoryBudget};
+use crate::memory::MemoryBudget;
 use crate::string_store::StringStore;
 use crate::xml_reader::{XmlEvent, XmlReader};
 use crate::zip_source::ZipSource;
@@ -34,8 +34,9 @@ impl SharedStrings {
         }
     }
 
-    /// The string at `index`, loading the table the first time (spec
-    /// §10.2).
+    /// The string at `index` and its runs, a text of
+    /// [`PackedRuns`](crate::rich_text::PackedRuns) with the Fonts read with
+    /// `fonts`, loading the table the first time (spec §10.2).
     ///
     /// # Errors
     ///
@@ -46,20 +47,21 @@ impl SharedStrings {
     pub(super) fn get<R: Read + Seek>(
         &mut self,
         index: u32,
+        fonts: &RunFonts,
         zip: &mut ZipSource<R>,
         budget: &mut MemoryBudget,
-    ) -> Result<Cow<'_, str>> {
+    ) -> Result<(&str, &str)> {
         let store = match &mut self.store {
             Some(store) => store,
             store @ None => {
                 let mut loaded = StringStore::new(&self.temp_dir);
                 if let Some(part) = &self.part {
-                    load(zip, part, &mut loaded, budget)?;
+                    load(zip, part, fonts, &mut loaded, budget)?;
                 }
                 store.insert(loaded)
             }
         };
-        store.get(index, budget)
+        store.get_rich(index, budget)
     }
 }
 
@@ -67,6 +69,7 @@ impl SharedStrings {
 fn load<R: Read + Seek>(
     zip: &mut ZipSource<R>,
     part: &str,
+    fonts: &RunFonts,
     store: &mut StringStore,
     budget: &mut MemoryBudget,
 ) -> Result<()> {
@@ -74,11 +77,10 @@ fn load<R: Read + Seek>(
         return Ok(());
     };
     let mut xml = XmlReader::new(BufReader::new(entry), part);
-    let mut text = String::new();
-    let mut charge = Charge::default();
-    let read = parse(&mut xml, part, store, &mut text, &mut charge, budget);
+    let mut string = RichString::default();
+    let read = parse(&mut xml, part, fonts, store, &mut string, budget);
     xml.release(budget);
-    charge.clear(budget);
+    string.release(budget);
     read.map_err(|error| {
         if error.location().part().is_some() {
             error
@@ -91,16 +93,13 @@ fn load<R: Read + Seek>(
 fn parse<B: BufRead>(
     xml: &mut XmlReader<B>,
     part: &str,
+    fonts: &RunFonts,
     store: &mut StringStore,
-    text: &mut String,
-    charge: &mut Charge,
+    string: &mut RichString,
     budget: &mut MemoryBudget,
 ) -> Result<()> {
     let mut depth = 0_usize;
-    // Inside a `<t>` that counts, and inside `<rPh>`.
     let mut in_si = false;
-    let mut in_t = false;
-    let mut in_phonetic = false;
     loop {
         match xml.next(budget)? {
             XmlEvent::Start(element) => {
@@ -111,35 +110,25 @@ fn parse<B: BufRead>(
                     }
                     2 if element.is(MAIN_NS, "si") => {
                         in_si = true;
-                        text.clear();
+                        string.clear();
                     }
-                    // [ECMA-376-1] §18.4.12 t, §18.4.4 r; §18.4.6 rPh is a
-                    // phonetic guide, not part of the text (spec §9.1).
-                    3 if element.is(MAIN_NS, "rPh") => in_phonetic = true,
-                    3 | 4 if element.is(MAIN_NS, "t") && !in_phonetic => in_t = true,
+                    3.. if in_si => string.start(depth - 2, &element, budget)?,
                     _ => {}
                 }
             }
             XmlEvent::Text(piece) => {
-                if in_si && in_t {
-                    charge.push_str(text, &piece, budget)?;
+                if in_si {
+                    string.push_t(&piece, budget)?;
                 }
             }
             XmlEvent::End => {
                 match depth {
                     2 if in_si => {
                         in_si = false;
-                        let mut copy = Charge::default();
-                        let pushed = decode_xstring_counted(text, &mut copy, budget)
-                            .and_then(|decoded| store.push(&decoded, budget));
-                        copy.clear(budget);
-                        pushed?;
+                        string.finish(budget)?;
+                        store.push_rich(string.text(), string.runs(), budget)?;
                     }
-                    3 => {
-                        in_phonetic = false;
-                        in_t = false;
-                    }
-                    4 => in_t = false,
+                    3.. if in_si => string.end(depth - 2, fonts, budget)?,
                     _ => {}
                 }
                 depth = depth.saturating_sub(1);
