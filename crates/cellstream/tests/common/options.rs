@@ -7,11 +7,22 @@ use cellstream::{CsvOptions, Format, ReadOptions};
 
 /// The passwords of the encrypted files, by name. Those with the password
 /// that Excel tries by itself open without one (spec §9.5); that of
-/// `51832.xls` and `pwtest2.xls` is not known.
-const PASSWORDS: [(&str, &str); 4] = [
+/// `51832.xls`, `pwtest2.xls`, `60320-protected.xlsx`,
+/// `agile-encrypted-excel.xlsx`, `protected_sha512.xlsx` and
+/// `encrypted_standard_libreoffice_unicode_password.xlsx` is not known.
+const PASSWORDS: [(&str, &str); 13] = [
     ("35897-type4.xls", "freedom"),
+    ("encryptAES.xlsx", "password"),
+    ("encryptSHA1.xlsx", "password"),
+    ("encryptSHA512.xlsx", "password"),
+    ("encrypted_standard_libreoffice.xlsx", "password"),
+    ("extenxls_pwd123.xlsx", "pwd123"),
+    ("mtcars-xlsx-encrypted-with-cars.xlsx", "cars"),
     ("password.xls", "password"),
+    ("password_protected.xlsx", "123"),
+    ("protected_passtika.xlsx", "tika"),
     ("protection-encrypted.xls", "cellstream"),
+    ("protection-encrypted.xlsx", "cellstream"),
     ("xor-encryption-abc.xls", "abc"),
 ];
 

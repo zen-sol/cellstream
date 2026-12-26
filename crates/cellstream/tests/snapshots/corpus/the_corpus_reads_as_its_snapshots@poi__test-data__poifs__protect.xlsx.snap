@@ -2,4 +2,17 @@
 source: crates/cellstream/tests/corpus.rs
 input_file: corpus/files/poi/test-data/poifs/protect.xlsx
 ---
-error Encrypted: the xlsx is encrypted: reading it needs the password
+property title None
+property subject None
+property author Some("pavel")
+property keywords None
+property description None
+property last_modified_by Some("pavel")
+property created Some(Timestamp { seconds: 1268733706 })
+property modified Some(Timestamp { seconds: 1268733960 })
+sheet 0 Лист1 Visible
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+cell 0 3 1 String("При запуске пробной версии Office 2007 в первый раз после активации лицензии этот продукт выполняется в режиме ограниченной функциональности и отображается мастер активации Microsoft Office. Кроме того выводится следующий текст:") None s0
+cell 0 4 1 String("Истек строк действия выпуска 2007 системы Microsoft Office. В этом состоянии, многие функции данного продукта недоступны до перехода к полной версии продукта. Нажмите кнопку «Преобразовать», чтобы начать процесс преобразования сейчас.") None s0
+sheet 1 Лист2 Visible
+sheet 2 Лист3 Visible
