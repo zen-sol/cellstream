@@ -4,11 +4,13 @@
     reason = "the helpers of a test crate: a failure is a failing test"
 )]
 
+use std::collections::HashSet;
 use std::fs;
-use std::io::Cursor;
+use std::io::{Cursor, Read, Seek, SeekFrom};
 
 use cellstream::{
-    ErrorKind, Format, ReadOptions, Reader, Value, WriteOptions, Writer, create_path, open_path,
+    CellInput, ErrorKind, Format, ReadOptions, Reader, Value, WriteOptions, Writer, create_path,
+    open_path,
 };
 
 const PASSWORD: &str = "pàss€1";
@@ -54,11 +56,11 @@ fn an_empty_password_to_write_is_usage() {
 fn a_password_over_255_utf16_units_is_a_limit() {
     let create = |format, password: String| {
         let options = WriteOptions::default().password(password);
-        Writer::create(Vec::new(), format, options).unwrap_err()
+        Writer::create(Vec::new(), format, options).map(drop)
     };
     for format in [Format::Xlsx, Format::Ods] {
         for password in ["a".repeat(256), "😀".repeat(128)] {
-            let error = create(format, password);
+            let error = create(format, password).unwrap_err();
             assert_eq!(error.kind(), ErrorKind::LimitExceeded, "{format:?}");
             assert_eq!(
                 error.to_string(),
@@ -66,7 +68,8 @@ fn a_password_over_255_utf16_units_is_a_limit() {
             );
         }
         for password in ["a".repeat(255), "😀".repeat(127)] {
-            assert_ne!(create(format, password).kind(), ErrorKind::LimitExceeded);
+            let kind = create(format, password).map_err(|error| error.kind());
+            assert_ne!(kind, Err(ErrorKind::LimitExceeded), "{format:?}");
         }
     }
 }
@@ -207,10 +210,197 @@ fn an_encrypted_ods_opens_with_its_password() {
     }
 }
 
+/// A Workbook of `rows` rows of texts that do not compress, so that the
+/// encrypted package has many segments.
+fn write_xlsx(rows: u32, options: WriteOptions) -> Vec<u8> {
+    let mut writer = Writer::create(Vec::new(), Format::Xlsx, options).unwrap();
+    writer.start_sheet("Secret sheet", &[]).unwrap();
+    let mut seed = 1_u64;
+    for row in 0..rows {
+        let texts = [0, 1, 2].map(|_| {
+            seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+            format!("{seed:x}")
+        });
+        let cells = texts.iter().map(|text| CellInput::new(text.as_str()));
+        writer.add_row(row, (0..).zip(cells), None).unwrap();
+    }
+    writer.finish().unwrap()
+}
+
+fn cells_of(bytes: &[u8], options: ReadOptions) -> Vec<String> {
+    let mut reader = Reader::open(Cursor::new(bytes), options).unwrap();
+    assert_eq!(reader.format(), Format::Xlsx);
+    reader.select_sheet(0).unwrap();
+    let mut all = Vec::new();
+    while let Some(row) = reader.next_row().unwrap() {
+        for (column, cell) in row.cells() {
+            all.push(format!("{} {column} {:?}", row.index(), cell.value()));
+        }
+    }
+    all
+}
+
+// Spec §9.5: the same Workbook as in clear, and only with its password. The
+// Reader checks the integrity before the package.
+#[test]
+fn an_xlsx_written_with_a_password_opens_only_with_it() {
+    for (rows, password) in [
+        (1, PASSWORD),
+        (3000, "😀"),
+        (1, &"a".repeat(255)),
+        (1, &"😀".repeat(127)),
+    ] {
+        let clear = write_xlsx(rows, WriteOptions::default());
+        let bytes = write_xlsx(rows, WriteOptions::default().password(password));
+        assert_eq!(bytes[..4], [0xD0, 0xCF, 0x11, 0xE0]);
+        assert!(!bytes.windows(4).any(|window| window == b"PK\x03\x04"));
+
+        let options = |password: &str| ReadOptions::default().password(password);
+        let read = cells_of(&bytes, options(password));
+        assert_eq!(read, cells_of(&clear, ReadOptions::default()));
+        assert_eq!(read.len(), rows as usize * 3);
+
+        let error = Reader::open(Cursor::new(&bytes), options("wrong")).unwrap_err();
+        assert!(error.is_wrong_password());
+        let error = Reader::open(Cursor::new(&bytes), ReadOptions::default()).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Encrypted);
+        assert!(!error.is_wrong_password());
+    }
+}
+
+// Spec §9.5: the password that Excel tries by itself is taken, and protects
+// nothing.
+#[test]
+fn an_xlsx_written_with_the_password_of_excel_opens_without_one() {
+    let bytes = write_xlsx(1, WriteOptions::default().password("VelvetSweatshop"));
+    assert_eq!(bytes[..4], [0xD0, 0xCF, 0x11, 0xE0]);
+    let clear = cells_of(
+        &write_xlsx(1, WriteOptions::default()),
+        ReadOptions::default(),
+    );
+    for options in [
+        ReadOptions::default(),
+        ReadOptions::default().password("wrong"),
+    ] {
+        assert_eq!(cells_of(&bytes, options), clear);
+    }
+}
+
+/// The streams of the Compound File in `bytes`, with their paths. The one of
+/// the package is empty, and the random values of `EncryptionInfo` are
+/// replaced by their lengths.
+fn streams_of(bytes: &[u8]) -> Vec<(String, Vec<u8>)> {
+    let mut file = cfb::CompoundFile::open_strict(Cursor::new(bytes)).unwrap();
+    let paths: Vec<_> = file
+        .walk()
+        .filter(cfb::Entry::is_stream)
+        .map(|entry| entry.path().to_owned())
+        .collect();
+    let mut streams = Vec::new();
+    for path in paths {
+        let mut bytes = Vec::new();
+        let mut stream = file.open_stream(&path).unwrap();
+        stream.read_to_end(&mut bytes).unwrap();
+        if path.ends_with("EncryptedPackage") {
+            bytes.clear();
+        } else if path.ends_with("EncryptionInfo") {
+            let xml = std::str::from_utf8(&bytes[8..]).unwrap();
+            let blank = |(i, part): (usize, &str)| {
+                // The quoted parts are the odd ones.
+                let random = i % 2 == 1 && part.ends_with('=');
+                if random {
+                    part.len().to_string()
+                } else {
+                    part.to_owned()
+                }
+            };
+            let xml: Vec<_> = xml.split('"').enumerate().map(blank).collect();
+            bytes = [&bytes[..8], xml.join("\"").as_bytes()].concat();
+        }
+        streams.push((path.display().to_string(), bytes));
+    }
+    streams.sort();
+    streams
+}
+
+// Spec §9.5, user decision: as Excel 16 does, down to the bytes but for the
+// random values.
+#[test]
+fn an_encrypted_xlsx_has_the_streams_of_excel() {
+    let excel = fs::read(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/files/excel/protection-encrypted.xlsx"
+    ))
+    .unwrap();
+    let ours = write_xlsx(1, WriteOptions::default().password("cellstream"));
+    let (ours, excel) = (streams_of(&ours), streams_of(&excel));
+    assert_eq!(ours.len(), 6);
+    for (ours, excel) in ours.iter().zip(&excel) {
+        assert_eq!(ours.0, excel.0);
+        assert_eq!(
+            String::from_utf8_lossy(&ours.1),
+            String::from_utf8_lossy(&excel.1)
+        );
+    }
+    assert_eq!(ours, excel);
+}
+
+// Spec §9.5: new keys and salts for every file, or the same Workbook would
+// show that it is the same.
+#[test]
+fn two_encrypted_xlsx_share_no_random_value() {
+    let values = || {
+        let bytes = write_xlsx(1, WriteOptions::default().password(PASSWORD));
+        let mut file = cfb::CompoundFile::open(Cursor::new(bytes)).unwrap();
+        let mut xml = String::new();
+        let mut info = file.open_stream("/EncryptionInfo").unwrap();
+        info.seek(SeekFrom::Start(8)).unwrap();
+        info.read_to_string(&mut xml).unwrap();
+        let mut values: HashSet<String> = xml
+            .split('"')
+            // The quoted parts are the odd ones.
+            .skip(1)
+            .step_by(2)
+            .filter(|part| part.ends_with('='))
+            .map(str::to_owned)
+            .collect();
+        assert_eq!(values.len(), 7, "{xml}");
+        let mut package = Vec::new();
+        let mut stream = file.open_stream("/EncryptedPackage").unwrap();
+        stream.read_to_end(&mut package).unwrap();
+        values.insert(format!("{:?}", &package[8..24]));
+        values
+    };
+    assert!(values().is_disjoint(&values()));
+}
+
+// A failed Writer leaves the file that was there, and nothing in clear.
+#[test]
+fn an_encrypted_xlsx_replaces_the_path_only_at_finish() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("old.xlsx");
+    fs::write(&path, "before").unwrap();
+    let options = || {
+        WriteOptions::default()
+            .password(PASSWORD)
+            .temp_dir(dir.path())
+    };
+    let writer = create_path(&path, options()).unwrap();
+    assert_eq!(writer.finish().unwrap_err().kind(), ErrorKind::Usage);
+    assert_eq!(fs::read(&path).unwrap(), b"before");
+
+    let mut writer = create_path(&path, options()).unwrap();
+    writer.start_sheet("S", &[]).unwrap();
+    assert_eq!(fs::read(&path).unwrap(), b"before");
+    writer.finish().unwrap();
+    assert!(open_path(&path, ReadOptions::default().password(PASSWORD)).is_ok());
+    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+}
+
 #[test]
 fn a_refused_password_leaves_the_path_as_it_was() {
     let dir = tempfile::tempdir().unwrap();
-    for extension in ["csv", "xls", "xlsx", "ods"] {
+    for extension in ["csv", "xls", "ods"] {
         let path = dir.path().join(format!("old.{extension}"));
         fs::write(&path, "before").unwrap();
         let options = WriteOptions::default().password(PASSWORD);
@@ -219,5 +409,5 @@ fn a_refused_password_leaves_the_path_as_it_was() {
         assert!(!format!("{error} {error:?}").contains("ss€1"));
         assert_eq!(fs::read(&path).unwrap(), b"before", "{extension}");
     }
-    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 4);
+    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 3);
 }

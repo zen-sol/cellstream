@@ -304,10 +304,17 @@ impl WriteOptions {
     }
 
     /// Encrypts the Workbook with `password`, which never appears in an
-    /// error or in the `Debug` of the options. Creating gives
-    /// [`ErrorKind::Usage`] for a csv, which cannot be encrypted, and for an
-    /// empty password, and [`ErrorKind::LimitExceeded`] for one over 255
-    /// UTF-16 code units, the most that Excel takes.
+    /// error or in the `Debug` of the options. An xlsx is encrypted as Excel
+    /// does, with AES-256; the other File Formats are not written with a
+    /// password yet. Creating gives [`ErrorKind::Usage`] for them, for a csv,
+    /// which cannot be encrypted, and for an empty password, and
+    /// [`ErrorKind::LimitExceeded`] for one over 255 UTF-16 code units, the
+    /// most that Excel takes.
+    ///
+    /// An encrypted xlsx stops at 2 GiB: past it, finishing gives
+    /// [`ErrorKind::LimitExceeded`] and leaves the destination as it was.
+    /// `VelvetSweatshop` protects nothing: Excel tries that password by
+    /// itself, and so does [`Reader::open`](crate::Reader::open).
     #[must_use]
     pub fn password(mut self, password: impl Into<String>) -> Self {
         self.common.password = Some(Password(password.into()));
@@ -341,7 +348,10 @@ impl WriteOptions {
                 format!("the password is longer than {MAX_PASSWORD_UNITS} UTF-16 code units"),
             ));
         }
-        // 11.8e and 11.8f of #827 write xlsx and ods.
+        if format == Format::Xlsx {
+            return Ok(());
+        }
+        // 11.8f of #827 writes ods.
         usage("writing an encrypted Workbook is not supported yet")
     }
 }

@@ -27,14 +27,15 @@ pub(crate) const INFO_STREAM: &str = "EncryptionInfo";
 /// [MS-OFFCRYPTO] 2.3.4.4.
 pub(crate) const PACKAGE_STREAM: &str = "EncryptedPackage";
 
-const ENCRYPTION_NS: &str = "http://schemas.microsoft.com/office/2006/encryption";
-const PASSWORD_NS: &str = "http://schemas.microsoft.com/office/2006/keyEncryptor/password";
+pub(super) const ENCRYPTION_NS: &str = "http://schemas.microsoft.com/office/2006/encryption";
+pub(super) const PASSWORD_NS: &str =
+    "http://schemas.microsoft.com/office/2006/keyEncryptor/password";
 
 /// The bytes of the package that decrypt on their own ([MS-OFFCRYPTO]
 /// 2.3.4.15).
-const SEGMENT: usize = 4096;
+pub(super) const SEGMENT: usize = 4096;
 /// The bytes of `StreamSize`, before the encrypted ones.
-const SIZE_LEN: u64 = 8;
+pub(super) const SIZE_LEN: u64 = 8;
 
 /// The most rounds of the hash of a password: ten times those of Excel, 0.3
 /// s against a file made to keep the reader busy (user decision, spec §9.5).
@@ -45,11 +46,11 @@ const STANDARD_SPIN_COUNT: u32 = 50_000;
 const MAX_SALT: usize = 65_536;
 
 /// The `blockKey` of each value of Agile ([MS-OFFCRYPTO] 2.3.4.13, 2.3.4.14).
-const VERIFIER_INPUT: [u8; 8] = [0xFE, 0xA7, 0xD2, 0x76, 0x3B, 0x4B, 0x9E, 0x79];
-const VERIFIER_VALUE: [u8; 8] = [0xD7, 0xAA, 0x0F, 0x6D, 0x30, 0x61, 0x34, 0x4E];
-const KEY_VALUE: [u8; 8] = [0x14, 0x6E, 0x0B, 0xE7, 0xAB, 0xAC, 0xD0, 0xD6];
-const HMAC_KEY: [u8; 8] = [0x5F, 0xB2, 0xAD, 0x01, 0x0C, 0xB9, 0xE1, 0xF6];
-const HMAC_VALUE: [u8; 8] = [0xA0, 0x67, 0x7F, 0x02, 0xB2, 0x2C, 0x84, 0x33];
+pub(super) const VERIFIER_INPUT: [u8; 8] = [0xFE, 0xA7, 0xD2, 0x76, 0x3B, 0x4B, 0x9E, 0x79];
+pub(super) const VERIFIER_VALUE: [u8; 8] = [0xD7, 0xAA, 0x0F, 0x6D, 0x30, 0x61, 0x34, 0x4E];
+pub(super) const KEY_VALUE: [u8; 8] = [0x14, 0x6E, 0x0B, 0xE7, 0xAB, 0xAC, 0xD0, 0xD6];
+pub(super) const HMAC_KEY: [u8; 8] = [0x5F, 0xB2, 0xAD, 0x01, 0x0C, 0xB9, 0xE1, 0xF6];
+pub(super) const HMAC_VALUE: [u8; 8] = [0xA0, 0x67, 0x7F, 0x02, 0xB2, 0x2C, 0x84, 0x33];
 
 fn unknown(reason: &str) -> Error {
     encryption::unknown("xlsx", reason)
@@ -305,14 +306,14 @@ fn fit(bytes: &[u8], len: usize) -> Vec<u8> {
 
 /// The hash algorithms of Agile that cellstream knows.
 #[derive(Clone, Copy)]
-enum Hash {
+pub(super) enum Hash {
     Sha1,
     Sha512,
 }
 
 impl Hash {
     /// The hash of `parts`, one after the other.
-    fn digest(self, parts: &[&[u8]]) -> Vec<u8> {
+    pub(super) fn digest(self, parts: &[&[u8]]) -> Vec<u8> {
         fn digest<D: Digest>(parts: &[&[u8]]) -> Vec<u8> {
             let hash = parts.iter().fold(D::new(), D::chain_update);
             hash.finalize().to_vec()
@@ -325,7 +326,7 @@ impl Hash {
 
     /// The hash of `password` after `rounds` ([MS-OFFCRYPTO] 2.3.4.7,
     /// 2.3.4.11).
-    fn spin(self, salt: &[u8], password: &str, rounds: u32) -> Vec<u8> {
+    pub(super) fn spin(self, salt: &[u8], password: &str, rounds: u32) -> Vec<u8> {
         fn spin<D: Digest>(salt: &[u8], password: &[u8], rounds: u32) -> Vec<u8> {
             let mut hash = D::new()
                 .chain_update(salt)
@@ -676,8 +677,8 @@ mod tests {
     use cbc::cipher::{BlockCipherEncrypt, BlockModeEncrypt, KeyIvInit};
 
     use super::*;
-    use crate::encryption::FIXED_PASSWORD;
-    use crate::encryption::tests::{PASSWORD, encode};
+    use crate::encryption::tests::PASSWORD;
+    use crate::encryption::{FIXED_PASSWORD, encode};
     use crate::memory;
     use crate::xlsx::{Reader, Writer};
     use crate::{ReadOptions, SheetOptions, Value, WriteOptions};
