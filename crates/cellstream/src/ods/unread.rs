@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::io::{Read, Seek};
 
-use super::reader::MANIFEST;
+use super::decrypt::MANIFEST;
 use super::{
     CALCEXT_NS, CONTENT, DRAW_NS, MANIFEST_NS, OFFICE_NS, STYLE_NS, TABLE_NS, TEXT_NS, XLINK_NS,
 };

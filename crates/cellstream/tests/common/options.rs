@@ -10,7 +10,7 @@ use cellstream::{CsvOptions, Format, ReadOptions};
 /// `51832.xls`, `pwtest2.xls`, `60320-protected.xlsx`,
 /// `agile-encrypted-excel.xlsx`, `protected_sha512.xlsx` and
 /// `encrypted_standard_libreoffice_unicode_password.xlsx` is not known.
-const PASSWORDS: [(&str, &str); 13] = [
+const PASSWORDS: [(&str, &str); 14] = [
     ("35897-type4.xls", "freedom"),
     ("encryptAES.xlsx", "password"),
     ("encryptSHA1.xlsx", "password"),
@@ -19,6 +19,7 @@ const PASSWORDS: [(&str, &str); 13] = [
     ("extenxls_pwd123.xlsx", "pwd123"),
     ("mtcars-xlsx-encrypted-with-cars.xlsx", "cars"),
     ("password.xls", "password"),
+    ("password_protected.ods", "1234"),
     ("password_protected.xlsx", "123"),
     ("protected_passtika.xlsx", "tika"),
     ("protection-encrypted.xls", "cellstream"),

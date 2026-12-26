@@ -125,6 +125,10 @@ impl ReadOptions {
     /// encrypted; an empty one counts as not given. A wrong one gives an
     /// error with [`Error::is_wrong_password`]. It never appears in an error
     /// or in the `Debug` of the options.
+    ///
+    /// An ods that `LibreOffice` 24.8 or later encrypted needs, only while
+    /// opening, 64 MiB outside the Memory Budget to check the password, and
+    /// an encrypted temporary file as large as the ods.
     #[must_use]
     pub fn password(mut self, password: impl Into<String>) -> Self {
         let password = password.into();
