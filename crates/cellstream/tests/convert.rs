@@ -1343,3 +1343,148 @@ fn a_cell_whose_run_font_is_refused_keeps_the_text() {
         }
     }
 }
+
+const PASSWORD: &str = "pàss€1";
+
+/// A Workbook with a password in every File Format, and that password.
+fn encrypted_sources(dir: &TempDir) -> [(PathBuf, &'static str); 3] {
+    let ods = dir.path().join("from.ods");
+    let mut writer = create_path(&ods, WriteOptions::default().password(PASSWORD)).unwrap();
+    writer.start_sheet("Data", &[]).unwrap();
+    let cell = CellInput::new("encrypted");
+    writer.add_row(0, [(0, cell)], None).unwrap();
+    writer.finish().unwrap();
+    [
+        (files::fixture("protection-encrypted.xls"), "cellstream"),
+        (files::fixture("protection-encrypted.xlsx"), "cellstream"),
+        (ods, PASSWORD),
+    ]
+}
+
+fn read_with(password: &str) -> ConvertOptions<'static> {
+    ConvertOptions::default().read(ReadOptions::default().password(password))
+}
+
+// #827 11.8h, user decision: a protected file never becomes readable by a
+// conversion, and what was at the target stays.
+#[test]
+fn an_encrypted_workbook_does_not_convert_in_clear() {
+    let dir = tempfile::tempdir().unwrap();
+    for (source, password) in encrypted_sources(&dir) {
+        for to in ["csv", "xls", "xlsx", "ods"] {
+            let target = dir.path().join(format!("to.{to}"));
+            std::fs::write(&target, "before").unwrap();
+            let error = convert_path(&source, &target, read_with(password)).unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::Usage, "{source:?} -> {to}");
+            assert_eq!(
+                error.to_string(),
+                "the source has a password and the target would have none: give the target \
+                 one, or choose to remove the password"
+            );
+
+            // Whoever does not know the password is told that first.
+            let error = convert_path(&source, &target, read_with("wrong")).unwrap_err();
+            assert!(error.is_wrong_password(), "{error}");
+            let error = convert(&source, &target).unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::Encrypted);
+            assert!(!error.is_wrong_password(), "{error}");
+            assert_eq!(text(&target), "before");
+        }
+    }
+}
+
+// #827 11.8h, user decision: only on purpose, to csv and xls too, which hold
+// no password; the target opens without one.
+#[test]
+fn a_password_is_removed_only_on_purpose() {
+    let dir = tempfile::tempdir().unwrap();
+    for (source, password) in encrypted_sources(&dir) {
+        for to in ["csv", "xls", "xlsx", "ods"] {
+            let target = dir.path().join(format!("to.{to}"));
+            let options = read_with(password).remove_password(true);
+            convert_path(&source, &target, options).unwrap();
+            if to == "csv" {
+                assert_eq!(text(&target), "encrypted\r\n");
+            } else {
+                assert_eq!(row_of(&target)[0].1, "String(\"encrypted\")", "{to}");
+            }
+        }
+        // It is not a way in.
+        let options = read_with("wrong").remove_password(true);
+        let error = convert_path(&source, dir.path().join("to.xlsx"), options).unwrap_err();
+        assert!(error.is_wrong_password(), "{error}");
+    }
+}
+
+// #827 11.8h: a password for the target keeps it encrypted, with that one;
+// csv and xls cannot hold it, and refuse it as a Writer does.
+#[test]
+fn an_encrypted_workbook_converts_to_one_with_a_password() {
+    let dir = tempfile::tempdir().unwrap();
+    for (source, password) in encrypted_sources(&dir) {
+        for to in ["csv", "xls", "xlsx", "ods"] {
+            let target = dir.path().join(format!("to.{to}"));
+            let options = read_with(password).write(WriteOptions::default().password("new"));
+            let converted = convert_path(&source, &target, options);
+            if matches!(to, "csv" | "xls") {
+                assert_eq!(converted.unwrap_err().kind(), ErrorKind::Usage, "{to}");
+                assert!(!target.exists());
+                continue;
+            }
+            converted.unwrap();
+            let open =
+                |password: &str| open_path(&target, ReadOptions::default().password(password));
+            assert!(open(password).unwrap_err().is_wrong_password(), "{to}");
+            let mut reader = open("new").unwrap();
+            reader.select_sheet(0).unwrap();
+            let row = reader.next_row().unwrap().unwrap();
+            assert_eq!(row.get(0).unwrap().value(), Value::String("encrypted"));
+        }
+    }
+}
+
+// #827 11.8h, user decision: the two contradict each other, for a source
+// with a password and for one without.
+#[test]
+fn removing_the_password_and_giving_one_is_usage() {
+    let dir = tempfile::tempdir().unwrap();
+    let target = dir.path().join("to.xlsx");
+    for source in ["protection-encrypted.xlsx", "values.xlsx"] {
+        let options = read_with("cellstream")
+            .write(WriteOptions::default().password("new"))
+            .remove_password(true);
+        let error = convert_path(files::fixture(source), &target, options).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Usage, "{source}");
+        assert_eq!(
+            error.to_string(),
+            "a password for the target and the removal of the password exclude each other"
+        );
+        assert!(!target.exists());
+    }
+}
+
+// #827 11.8h: a source that opens without a password has none to protect,
+// whatever password is given: one in clear, and one with the password that
+// Excel tries by itself (spec §9.5).
+#[test]
+fn a_workbook_that_opens_without_a_password_converts_in_clear() {
+    let dir = tempfile::tempdir().unwrap();
+    let read_only = dir.path().join("read-only.xlsx");
+    let write = WriteOptions::default().password("VelvetSweatshop");
+    let mut writer = create_path(&read_only, write).unwrap();
+    writer.start_sheet("Data", &[]).unwrap();
+    writer.add_row(0, [(0, CellInput::new(1.0))], None).unwrap();
+    writer.finish().unwrap();
+    let clear = row_file(&dir, "clear.ods", vec![CellInput::new(1.0)]);
+    let target = dir.path().join("to.xls");
+    for source in [read_only, clear] {
+        for options in [
+            ConvertOptions::default(),
+            ConvertOptions::default().remove_password(true),
+            read_with("another"),
+        ] {
+            convert_path(&source, &target, options).unwrap();
+            assert_eq!(row_of(&target)[0].1, "Number(1.0)", "{source:?}");
+        }
+    }
+}

@@ -177,6 +177,12 @@ pub(super) fn cipher(data: &[u8], password: Option<&str>) -> Result<Cipher> {
     try_passwords("xls", password, |password| encryption.open(password))
 }
 
+/// Reads `data` as a `FilePass` record and tries a password on it (spec §12).
+#[cfg(fuzzing)]
+pub(crate) fn fuzz_file_pass(data: &[u8]) {
+    let _ = cipher(data, Some("a"));
+}
+
 /// What a `FilePass` record says.
 enum Encryption<'a> {
     /// `key` and `verificationBytes` ([MS-XLS] 2.5.343), 4 bytes.

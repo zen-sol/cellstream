@@ -144,6 +144,26 @@ fn missing_part() -> Error {
     )
 }
 
+/// Reads the manifest in `data` and derives the key of each encrypted part,
+/// if it asks for few rounds (spec §12).
+#[cfg(fuzzing)]
+pub(crate) fn fuzz_manifest(data: &[u8], budget: &mut MemoryBudget) {
+    let mut xml = XmlReader::new(data, MANIFEST);
+    let Ok(Some(encryption)) = Encryption::parse(&mut xml, budget) else {
+        return;
+    };
+    for part in encryption.parts.into_iter().flatten() {
+        if let Ok(part) = part.finish()
+            && matches!(
+                part.derivation,
+                Derivation::Pbkdf2(..=encryption::FUZZ_ROUNDS)
+            )
+        {
+            let _ = part.cipher("a");
+        }
+    }
+}
+
 /// Which entry of the package a [`Draft`] describes, in the order in which
 /// they are looked for to check the password.
 #[derive(Clone, Copy, PartialEq, Eq)]

@@ -111,14 +111,7 @@ impl Writer {
         };
         // The options that depend on the File Format.
         let for_format = |options: WriteOptions, format| {
-            // An invalid option or two in conflict are a `\ValueError` (§7.2),
-            // a password that is too long a `LimitExceeded`.
-            options
-                .check_password(format)
-                .map_err(|error| match error.kind() {
-                    ErrorKind::Usage => value_error(error.to_string()),
-                    _ => exception::throw(&error),
-                })?;
+            check_password(&options, format)?;
             with_normal_font(options, format, normalFont.0, normalFontSize.0)
         };
         let sink = match stream::target(path, "$path")? {
@@ -568,6 +561,22 @@ pub fn write_options(
         options = options.csv(csv.write_options()?);
     }
     Ok(options)
+}
+
+/// Checks that `format` can be written with the password of `options`, if
+/// there is one.
+///
+/// # Errors
+///
+/// An invalid option or two in conflict are a `\ValueError` (§7.2), a
+/// password that is too long a `LimitExceeded`.
+pub fn check_password(options: &WriteOptions, format: cellstream::Format) -> PhpResult<()> {
+    options
+        .check_password(format)
+        .map_err(|error| match error.kind() {
+            ErrorKind::Usage => value_error(error.to_string()),
+            _ => exception::throw(&error),
+        })
 }
 
 /// `options` with the Normal font of the arguments `$normalFont` and

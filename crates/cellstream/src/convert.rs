@@ -46,6 +46,7 @@ pub struct ConvertOptions<'a> {
     strict: bool,
     values_only: bool,
     csv_sheet: Option<SheetSelector<'a>>,
+    remove_password: bool,
 }
 
 impl<'a> ConvertOptions<'a> {
@@ -89,6 +90,16 @@ impl<'a> ConvertOptions<'a> {
     #[must_use]
     pub fn csv_sheet(mut self, sheet: impl Into<SheetSelector<'a>>) -> Self {
         self.csv_sheet = Some(sheet.into());
+        self
+    }
+
+    /// Writes the content of a source with a password to a target without
+    /// one, which anyone can read: without this it is an error. It changes
+    /// nothing for a source without a password, and does not go with a
+    /// [`password`](WriteOptions::password) for the target. Off by default.
+    #[must_use]
+    pub fn remove_password(mut self, remove_password: bool) -> Self {
+        self.remove_password = remove_password;
         self
     }
 }
@@ -263,11 +274,19 @@ pub enum LossReason {
 /// [`ReadOptions::format`]; a file with the extension `.csv` whose content is
 /// none of the others is read as a csv.
 ///
+/// A `from` with a password never becomes readable by mistake: `to` needs a
+/// [`password`](WriteOptions::password) too, or
+/// [`remove_password`](ConvertOptions::remove_password), which a csv and an
+/// xls always need, since they hold none.
+///
 /// # Errors
 ///
 /// - [`ErrorKind::Usage`] if `from` and `to` are the same file, for a
 ///   [`csv_sheet`](ConvertOptions::csv_sheet) that is not there or is not a
-///   worksheet, or for a Workbook without worksheets;
+///   worksheet, for a Workbook without worksheets, or for a `from` with a
+///   password and a `to` without one, unless
+///   [`remove_password`](ConvertOptions::remove_password) says so, which
+///   excludes a password for `to`;
 /// - [`ErrorKind::InvalidValue`] or [`ErrorKind::LimitExceeded`] for a Value,
 ///   a Sheet name, a row or a column that `to` cannot hold, for a Style
 ///   or the Normal font refused by [`StyleFidelity::Strict`], and with
@@ -317,12 +336,24 @@ pub fn convert_path(
         strict,
         values_only,
         csv_sheet,
+        remove_password,
     } = options;
+    let has_password = write.common.password.is_some();
+    if remove_password && has_password {
+        return Err(Error::new(
+            ErrorKind::Usage,
+            "a password for the target and the removal of the password exclude each other",
+        ));
+    }
     if strict {
         write.style_fidelity = StyleFidelity::Strict;
     }
     let mut log = LossLog::new(strict, write.common.memory_budget)?;
-    let mut reader = open_source(from, read)?;
+    let mut reader = if remove_password || has_password {
+        open_source(from, read)?
+    } else {
+        open_unprotected(from, read)?
+    };
     let strict_styles = write.style_fidelity == StyleFidelity::Strict;
     let writer = create_target(&mut reader, to, write, &mut log)?;
     let mut conversion = Conversion {
@@ -361,6 +392,32 @@ fn open_source(path: &Path, options: ReadOptions) -> Result<Reader<File>> {
                 && Format::from_path(path) == Some(Format::Csv) =>
         {
             open_path(path, options.format(Format::Csv))
+        }
+        opened => opened,
+    }
+}
+
+/// The Workbook at `path` for a target without a password, which must not
+/// make a protected one readable (spec §9.5): one that opens only with the
+/// password of `options` is an error. One with the password that Excel tries
+/// by itself opens without it, and protects nothing.
+///
+/// # Errors
+///
+/// Those of [`open_source`], a wrong password first, and
+/// [`ErrorKind::Usage`] for a protected Workbook.
+fn open_unprotected(path: &Path, options: ReadOptions) -> Result<Reader<File>> {
+    // To read, an empty password is one not given.
+    match open_source(path, options.clone().password("")) {
+        Err(error)
+            if error.kind() == ErrorKind::Encrypted && options.common.password().is_some() =>
+        {
+            open_source(path, options)?;
+            Err(Error::new(
+                ErrorKind::Usage,
+                "the source has a password and the target would have none: give the target \
+                 one, or choose to remove the password",
+            ))
         }
         opened => opened,
     }

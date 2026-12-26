@@ -44,6 +44,22 @@ pub fn compound_file(data: &[u8], budget: usize) -> Result<()> {
     Ok(())
 }
 
+/// Reads `data` as each of the three descriptions of an encryption (spec
+/// §9.5), with a Memory Budget of `budget` bytes: the `FilePass` record of an
+/// xls, the `EncryptionInfo` stream of an xlsx and the manifest of an ods. A
+/// password is tried on one that asks for few rounds, never with Argon2id,
+/// whose memory is outside the budget.
+///
+/// # Errors
+///
+/// Only for a `budget` below the minimum (spec §10.1).
+pub fn encryption(data: &[u8], budget: usize) -> Result<()> {
+    crate::xls::fuzz_file_pass(data);
+    crate::xlsx::fuzz_info(data, &mut MemoryBudget::new(budget)?);
+    crate::ods::fuzz_manifest(data, &mut MemoryBudget::new(budget)?);
+    Ok(())
+}
+
 /// Opens the Workbook in `source` with the Reader of `format`, not the one
 /// recognised from the content, so that a mutated input always reaches the
 /// Reader of its seeds (#523, 8.18, decision of the user).

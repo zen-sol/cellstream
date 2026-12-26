@@ -5,6 +5,7 @@ Common jobs in PHP. Each one works with `.xlsx`, `.xls`, `.ods` and `.csv`: the 
 - [Export a database query](#export-a-database-query)
 - [Send a file to the browser](#send-a-file-to-the-browser)
 - [Import a file and report the errors row by row](#import-a-file-and-report-the-errors-row-by-row)
+- [Files with a password](#files-with-a-password)
 - [Format a report](#format-a-report)
 - [Read and write a European csv](#read-and-write-a-european-csv)
 - [Come from PhpSpreadsheet or OpenSpout](#come-from-phpspreadsheet-or-openspout)
@@ -100,6 +101,29 @@ try {
 - A row is as long as its last filled cell, hence the `+ [null, null, null]`.
 - Empty rows are skipped, and the numbers of the others do not change. `rows(skipEmptyRows: false)` gives them as `[]`.
 - A file that is not a spreadsheet is an `UnsupportedFormat`, one with a password an `EncryptedWorkbook`, a broken one a `CorruptWorkbook`: catch them one by one to give each its message.
+
+## Files with a password
+
+```php
+use CellStream\{EncryptedWorkbook, Reader, Writer, WrongPassword};
+use function CellStream\convert;
+
+try {
+    $reader = Reader::open('salaries.xlsx', password: $password);
+} catch (WrongPassword) {
+    // the password is not the right one
+} catch (EncryptedWorkbook) {
+    // there is a password, and none was given
+}
+
+$writer = Writer::create('salaries-new.xlsx', password: $password);
+
+convert('salaries.xls', 'salaries.xlsx', fromPassword: $old, toPassword: $new);
+convert('salaries.xlsx', 'salaries.csv', fromPassword: $old, removePassword: true); // anyone can read it
+```
+
+- An xlsx and an ods can be written with a password, an xls and a csv cannot. Excel does not open an ods with a password; LibreOffice does.
+- `convert()` never makes a protected file readable by mistake: without `toPassword` or `removePassword` it throws an `InvalidUsage`.
 
 ## Format a report
 

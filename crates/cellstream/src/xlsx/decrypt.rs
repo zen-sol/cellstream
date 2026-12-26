@@ -61,6 +61,17 @@ fn broken_info() -> Error {
     unknown("its EncryptionInfo stream is broken")
 }
 
+/// Reads the `EncryptionInfo` stream in `data` and tries a password on it, if
+/// it asks for few rounds (spec §12).
+#[cfg(fuzzing)]
+pub(crate) fn fuzz_info(data: &[u8], budget: &mut MemoryBudget) {
+    if let Ok(Encryption::Agile(agile)) = Encryption::parse(data, budget)
+        && agile.password.spin_count <= encryption::FUZZ_ROUNDS
+    {
+        let _ = agile.open("a");
+    }
+}
+
 /// The ZIP archive of an xlsx: the source itself, or what is encrypted in
 /// it.
 pub(super) enum Package<R> {
