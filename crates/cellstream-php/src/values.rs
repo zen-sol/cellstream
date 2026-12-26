@@ -638,6 +638,17 @@ fn custom_value(name: &str, value: &Zval) -> PhpResult<PropertyValue> {
 /// it without the engine, which allocates an array.
 pub struct Array(Zval);
 
+impl Array {
+    /// The PHP list of `items`.
+    ///
+    /// # Errors
+    ///
+    /// When PHP cannot create an item.
+    pub fn list<T: IntoZval>(items: Vec<T>) -> PhpResult<Self> {
+        Ok(Self(items.into_zval(false)?))
+    }
+}
+
 impl Default for Array {
     fn default() -> Self {
         Self(Zval::null())

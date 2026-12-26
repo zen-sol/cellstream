@@ -239,7 +239,12 @@ fn thrown(exception: PhpResult<Zval>) -> PhpException {
     }
 }
 
-fn exception(error: &cellstream::Error) -> PhpResult<Zval> {
+/// The exception of `error` as [`throw`], not thrown: a loss of `convert`.
+///
+/// # Errors
+///
+/// When PHP cannot create the object.
+pub fn exception(error: &cellstream::Error) -> PhpResult<Zval> {
     // Poisoned: the error that poisoned the object (§8.2).
     let previous = std::error::Error::source(error)
         .and_then(|source| source.downcast_ref::<cellstream::Error>())

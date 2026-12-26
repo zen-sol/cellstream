@@ -89,43 +89,29 @@ impl Writer {
         normalFontSize: Coerced<Option<f64>>,
     ) -> PhpResult<Self> {
         let Coerced(Bytes(path)) = path;
-        let mut options = WriteOptions::default()
-            .memory_budget(ini::memory_budget(memoryBudget.0)?)
-            .temp_dir(ini::temp_dir(tempDir.0)?)
-            .style_fidelity(styleFidelity.into())
-            .compression(level(compression.0)?);
-        if let Some(properties) = properties {
-            options = options.properties(properties.write()?);
-        }
-        if let Some(csv) = csv {
-            options = options.csv(csv.write_options()?);
-        }
+        let options = write_options(
+            ini::memory_budget(memoryBudget.0)?,
+            &ini::temp_dir(tempDir.0)?,
+            styleFidelity,
+            properties,
+            csv,
+            compression.0,
+        )?;
         let format = |path: &Path| match format {
             Some(format) => Ok(format.into()),
-            None => format_of(path),
+            None => format_of(path, "$path", "$format"),
         };
-        let with_normal_font = |options: WriteOptions, format| {
-            // The csv ignores the Normal font, even one that is not UTF-8
-            // (§5.4).
-            if format == cellstream::Format::Csv {
-                return Ok(options);
-            }
-            let name = match normalFont.0 {
-                Some(Bytes(name)) => Some(utf8(&name, "$normalFont")?.to_owned()),
-                None => None,
-            };
-            PhpResult::Ok(options.normal_font_parts(name, normalFontSize.0))
-        };
-        let sink = match stream::target(path)? {
+        let (font, size) = (normalFont.0, normalFontSize.0);
+        let sink = match stream::target(path, "$path")? {
             Target::Path(path) => {
                 let path = stream::allowed_path(path).or_throw()?;
                 let format = format(&path)?;
-                let options = with_normal_font(options, format)?.format(format);
+                let options = with_normal_font(options, format, font, size)?.format(format);
                 Sink::File(cellstream::create_path(&path, options).or_throw()?)
             }
             Target::Url(url) => {
                 let format = format(Path::new(&*url.to_string_lossy()))?;
-                let options = with_normal_font(options, format)?;
+                let options = with_normal_font(options, format, font, size)?;
                 let stream = Stream::open(&url, c"wb").or_throw()?;
                 Sink::Stream(cellstream::Writer::create(stream, format, options).or_throw()?)
             }
@@ -492,9 +478,68 @@ fn level(compression: i64) -> PhpResult<u8> {
         })
 }
 
-/// The File Format the extension of `path` names (§7.2).
-fn format_of(path: &Path) -> PhpResult<cellstream::Format> {
+/// The options of the Core for the arguments of `create`, which `convert`
+/// takes too, but for the File Format and the Normal font.
+///
+/// # Errors
+///
+/// `\ValueError` for an invalid option of `csv` or `compression`; those of
+/// `DocumentProperties::write`.
+pub fn write_options(
+    memory_budget: usize,
+    temp_dir: &Path,
+    style_fidelity: StyleFidelity,
+    properties: Option<&DocumentProperties>,
+    csv: Option<&CsvOptions>,
+    compression: i64,
+) -> PhpResult<WriteOptions> {
+    let mut options = WriteOptions::default()
+        .memory_budget(memory_budget)
+        .temp_dir(temp_dir)
+        .style_fidelity(style_fidelity.into())
+        .compression(level(compression)?);
+    if let Some(properties) = properties {
+        options = options.properties(properties.write()?);
+    }
+    if let Some(csv) = csv {
+        options = options.csv(csv.write_options()?);
+    }
+    Ok(options)
+}
+
+/// `options` with the Normal font of the arguments `$normalFont` and
+/// `$normalFontSize`, which the csv ignores, even one that is not UTF-8
+/// (§5.4).
+///
+/// # Errors
+///
+/// `InvalidValue` for a name that is not UTF-8.
+pub fn with_normal_font(
+    options: WriteOptions,
+    format: cellstream::Format,
+    name: Option<Bytes>,
+    size: Option<f64>,
+) -> PhpResult<WriteOptions> {
+    if format == cellstream::Format::Csv {
+        return Ok(options);
+    }
+    let name = match name {
+        Some(Bytes(name)) => Some(utf8(&name, "$normalFont")?.to_owned()),
+        None => None,
+    };
+    Ok(options.normal_font_parts(name, size))
+}
+
+/// The File Format the extension of `path` names (§7.2), given as the argument
+/// `argument`.
+///
+/// # Errors
+///
+/// `\ValueError` if it names none, to declare with the argument `format`.
+pub fn format_of(path: &Path, argument: &str, format: &str) -> PhpResult<cellstream::Format> {
     cellstream::Format::from_path(path).ok_or_else(|| {
-        value_error("the extension of $path names no Format: declare it with $format")
+        value_error(format!(
+            "the extension of {argument} names no Format: declare it with {format}"
+        ))
     })
 }

@@ -6,6 +6,7 @@
 
 mod bindings;
 mod coerce;
+mod convert;
 mod dates;
 mod enums;
 mod exception;
@@ -43,6 +44,7 @@ pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
             memory::register(module.name("cellstream")),
         )))),
     ))));
+    let module = convert::register(module);
     #[cfg(feature = "test-hooks")]
     let module = internal::register(module);
     module

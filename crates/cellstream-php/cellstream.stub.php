@@ -20,6 +20,74 @@ function memory_usage(): int {}
  */
 function memory_peak_usage(): int {}
 
+/**
+ * Converts the Workbook at `$from` to a new file at `$to`, in the File Format
+ * of its extension or of `$toFormat`, one row at a time in constant memory.
+ *
+ * It copies the worksheets with their visibility, values, Formulas, Styles,
+ * column widths and merged ranges, the Normal font and the Document
+ * Properties. **Images, charts, comments, macros, pivot tables, data
+ * validations, conditional formats, tables and defined names are always
+ * lost**, because cellstream does not read them: the report counts them. What
+ * `$to` cannot hold is left out and listed in the report too: a Formula leaves
+ * its value, an Error Value becomes `#VALUE!`. Any other value `$to` cannot
+ * hold is an exception, never changed. As with `Writer::create()`, `$to` never
+ * holds a partial file, and an existing one stays as it was if anything fails.
+ *
+ *     $report = convert('report.xls', 'report.xlsx');
+ *     foreach ($report->losses as $losses) {
+ *         echo "{$losses->reason->name}: {$losses->count}\n";
+ *     }
+ *
+ * @param string $from a filesystem path or `file://`; another URL is a `\ValueError`
+ * @param string $to a filesystem path or `file://`, not the same file as `$from`; another URL is a
+ *     `\ValueError`: to send the file, convert to a temporary one and use `readfile()`
+ * @param ?Format $fromFormat `null` takes it from the content, or csv for a `.csv` that is no other
+ *     File Format
+ * @param ?Format $toFormat `null` takes it from the extension of `$to`
+ * @param bool $strict throws the first loss instead of listing it, but for the unread contents,
+ *     and implies `StyleFidelity::Strict`
+ * @param bool $valuesOnly writes the Cached Results in place of the Formulas, which is no loss
+ * @param string|int|null $csvSheet the Sheet a csv takes, by name or 0-based index; `null` is the
+ *     first visible worksheet; ignored for the other File Formats
+ * @param ?int $memoryBudget in bytes, at least 1 MiB, for the reading and for the writing each;
+ *     `null` takes `cellstream.memory_budget`
+ * @param ?string $tempDir `null` takes `cellstream.temp_dir`, or `sys_get_temp_dir()` when empty
+ * @param bool $rawDates converts the dates of xlsx and xls to their serial numbers
+ * @param StyleFidelity $styleFidelity with `Strict`, a Style `$to` cannot hold is an exception
+ * @param ?DocumentProperties $properties each one that is not `null` replaces that of `$from`
+ * @param ?CsvOptions $fromCsv ignored if `$from` is not a csv, but checked
+ * @param ?CsvOptions $toCsv ignored if `$to` is not a csv, but checked
+ * @param int $compression as in `Writer::create()`
+ * @param ?string $normalFont as in `Writer::create()`; `null`, with `$normalFontSize` too, keeps
+ *     that of `$from`
+ * @param ?float $normalFontSize as in `Writer::create()`
+ * @throws \ValueError for an invalid option, or without `$toFormat` an extension that names none
+ * @throws Exception an `InvalidUsage` for the same file twice, a `$csvSheet` that is not there or a
+ *     Workbook without worksheets; an `InvalidValue` or a `LimitExceeded` for a value, a Sheet
+ *     name, a row or a column that `$to` cannot hold, and with `$strict` for the first loss;
+ *     those of `Reader::open()` and `Writer::create()`
+ */
+function convert(
+    string $from,
+    string $to,
+    ?Format $fromFormat = null,
+    ?Format $toFormat = null,
+    bool $strict = false,
+    bool $valuesOnly = false,
+    mixed $csvSheet = null,
+    ?int $memoryBudget = null,
+    ?string $tempDir = null,
+    bool $rawDates = false,
+    StyleFidelity $styleFidelity = StyleFidelity::Approximate,
+    ?DocumentProperties $properties = null,
+    ?CsvOptions $fromCsv = null,
+    ?CsvOptions $toCsv = null,
+    int $compression = 5,
+    ?string $normalFont = null,
+    ?float $normalFontSize = null,
+): ConversionReport {}
+
 /** A File Format, backed by its file extension. */
 enum Format: string
 {
@@ -78,6 +146,39 @@ enum UnreadContent
 
     /** A defined name, but for the hidden ones and those of the filters and of the print settings. */
     case DefinedName;
+}
+
+/** What a conversion can lose: the reason of `Losses`. */
+enum LossReason
+{
+    /**
+     * A Formula `$to` cannot hold, that cannot be read, or that has a defined
+     * name, calls an unknown one or cites a Sheet left out: the Cell keeps its
+     * value.
+     */
+    case Formula;
+
+    /** An Error Value `$to` cannot store, such as `#CALC!`: it becomes `#VALUE!`. */
+    case ErrorValue;
+
+    /**
+     * A Style `$to` refuses, counted once at the first Cell that has it: it
+     * loses its number format or, if that is not enough, everything. Also the
+     * Normal font, which has no position.
+     */
+    case Style;
+
+    /** A merged range `$to` refuses: the Cells stay apart. */
+    case MergedRange;
+
+    /** The Document Properties of `$from`, which cannot be read or which `$to` refuses. */
+    case DocumentProperties;
+
+    /** A Sheet left out: not a worksheet, or one that a csv has no room for. */
+    case Sheet;
+
+    /** The visibility of a Sheet: the first one is shown if none would be, and in ods a very hidden one is hidden. */
+    case Visibility;
 }
 
 /**
@@ -690,6 +791,61 @@ final class SheetWriter
      *     `addSheet()` started another Sheet or after the Writer's `close()`
      */
     public function mergeCells(string $range): void {}
+}
+
+/**
+ * What `convert()` lost. The losses are what cellstream reads and the new file
+ * cannot hold; the unread contents are what no Reader gives, always lost. The
+ * approximation of a Style is in neither.
+ */
+final class ConversionReport
+{
+    /**
+     * By reason, in the order they were first found.
+     *
+     * @var list<Losses>
+     */
+    public readonly array $losses;
+
+    /**
+     * As `Reader::unreadContents()`: pairs of a kind and how many.
+     *
+     * @var list<array{UnreadContent, int}>
+     */
+    public readonly array $unreadContents;
+
+    /**
+     * `true` if a part of the source to count, such as a drawing, is missing
+     * or broken: there may be more than `$unreadContents`.
+     */
+    public readonly bool $unreadContentsIncomplete;
+
+    /** Not callable: it throws an `\Exception`. */
+    public function __construct() {}
+
+    /** Whether nothing was lost, unread contents included; `false` also if their count is incomplete. */
+    public function isEmpty(): bool {}
+}
+
+/** The losses of one reason in a `ConversionReport`. */
+final class Losses
+{
+    public readonly LossReason $reason;
+
+    /** How many times. */
+    public readonly int $count;
+
+    /**
+     * The first 10, fewer if they do not fit in the Memory Budget: each is the
+     * exception that `$strict` would throw, with its Sheet, row and column
+     * and, for a Formula `$to` refused, an `InvalidFormula` with its reason.
+     *
+     * @var list<Exception>
+     */
+    public readonly array $first;
+
+    /** Not callable: it throws an `\Exception`. */
+    public function __construct() {}
 }
 
 /**

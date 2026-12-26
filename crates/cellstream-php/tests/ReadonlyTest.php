@@ -9,6 +9,7 @@ use CellStream\Border;
 use CellStream\Borders;
 use CellStream\BorderStyle;
 use CellStream\Cell;
+use CellStream\ConversionReport;
 use CellStream\CsvOptions;
 use CellStream\DateOrder;
 use CellStream\Diagonal;
@@ -18,6 +19,7 @@ use CellStream\ErrorValue;
 use CellStream\Font;
 use CellStream\Format;
 use CellStream\HAlign;
+use CellStream\Losses;
 use CellStream\Reader;
 use CellStream\Sheet;
 use CellStream\Style;
@@ -25,6 +27,8 @@ use CellStream\Underline;
 use CellStream\VAlign;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+
+use function CellStream\convert;
 
 /** The oracle: a PHP class with a `readonly` property (spec §7.2, #468). */
 final class ReadonlyOracle
@@ -58,6 +62,9 @@ final class ReadonlyTest extends TestCase
         );
         $date = new \DateTimeImmutable('2026-01-02');
         $url = 'data://text/plain;base64,' . base64_encode("a\n");
+        $to = (string) tempnam(sys_get_temp_dir(), 'cellstream');
+        $report = convert(__DIR__ . '/../../cellstream/tests/files/excel/sheets.xlsx', $to, Format::Xlsx, Format::Csv);
+        unlink($to);
         $objects = [
             Sheet::class => Reader::open($url, format: Format::Csv)->firstSheet(),
             Cell::class => new Cell(1, '=A1', $style, ArrayKind::Classic, 'A1:A2'),
@@ -69,6 +76,8 @@ final class ReadonlyTest extends TestCase
             Borders::class => $borders,
             Border::class => $border,
             Diagonal::class => $diagonal,
+            ConversionReport::class => $report,
+            Losses::class => $report->losses[0],
         ];
         foreach (get_declared_classes() as $class) {
             $reflection = new \ReflectionClass($class);

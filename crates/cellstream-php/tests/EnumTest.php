@@ -11,6 +11,7 @@ use CellStream\DiagonalDirection;
 use CellStream\Format;
 use CellStream\FormulaErrorReason;
 use CellStream\HAlign;
+use CellStream\LossReason;
 use CellStream\SheetKind;
 use CellStream\SheetVisibility;
 use CellStream\StyleFidelity;
@@ -38,6 +39,9 @@ final class EnumTest extends TestCase
         yield 'UnreadContent' => [UnreadContent::class, [
             'Image', 'Chart', 'Comment', 'Macro', 'PivotTable',
             'DataValidation', 'ConditionalFormat', 'Table', 'DefinedName',
+        ]];
+        yield 'LossReason' => [LossReason::class, [
+            'Formula', 'ErrorValue', 'Style', 'MergedRange', 'DocumentProperties', 'Sheet', 'Visibility',
         ]];
         yield 'ArrayKind' => [ArrayKind::class, ['Dynamic', 'Classic']];
         yield 'FormulaErrorReason' => [FormulaErrorReason::class, [
