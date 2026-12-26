@@ -14,7 +14,7 @@
 
 - **Livello grezzo**: legge e scrive le unità native (eventi XML per parte in xlsx e ods, record BIFF in xls), comprese quelle che il modello non conosce, più il testo nativo delle Formule.
 - **Livello del modello**: Value, Style e Formula in Canonical Formula Syntax, costruiti sopra il livello grezzo, in lettura e in scrittura.
-- **xls** ha in più un livello di byte fra lo stream CFB e il parser dei record: è il punto dove andrà la decifratura RC4.
+- **xls** ha in più un livello di byte fra lo stream CFB e il parser dei record: `Decrypted` (`xls/decrypt.rs`), che decifra i dati dei record di un file con password (§9.5) e lascia passare gli altri.
 - Il livello grezzo è interno: nessuna API pubblica nella v1.
 
 ### 4.3 Tipi per File Format e facciata

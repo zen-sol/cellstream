@@ -2,4 +2,30 @@
 source: crates/cellstream/tests/corpus.rs
 input_file: corpus/files/poi/test-data/spreadsheet/35897-type4.xls
 ---
-error Encrypted: the xls is encrypted: reading it needs the password
+property title None
+property subject None
+property author Some("Jeff Stevens")
+property keywords None
+property description None
+property last_modified_by Some("nstaats")
+property created Some(Timestamp { seconds: 1393516116 })
+property modified Some(Timestamp { seconds: 1394832534 })
+sheet 0 Sheet1 Visible
+width 0 0 144
+width 0 1 119
+width 0 2 31
+width 0 3 111
+width 0 4 229
+width 0 5 194
+width 0 6 190
+width 0 7 136
+width 0 8 114
+width 0 9 90
+width 0 10 108
+width 0 11 132
+width 0 12 129
+width 0 13 122
+width 0 14 55
+width 0 15 132
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+cell 0 0 0 String("hello there!") None s0
