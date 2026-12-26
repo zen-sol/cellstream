@@ -19,7 +19,7 @@ use crate::zip_source::ZipSource;
 use crate::{Location, Result, Style, StyleId};
 
 /// The part with the common styles (ODF 1.4 Part 3 §3.1.3.3).
-const STYLES: &str = "styles.xml";
+pub(super) const STYLES: &str = "styles.xml";
 
 /// Bytes accounted for one resolved style besides its strings.
 const PROPERTIES_ESTIMATE: usize = size_of::<Properties>() + ENTRY_ESTIMATE;

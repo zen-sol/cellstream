@@ -4,9 +4,7 @@ The cellstream extension for PHP is licensed under MIT OR Apache-2.0
 (LICENSE-MIT, LICENSE-APACHE). Its binary contains the crates below, each
 under its own license; the texts follow.
 
-- aead: MIT OR Apache-2.0, https://github.com/RustCrypto/traits
 - aes: MIT OR Apache-2.0, https://github.com/RustCrypto/block-ciphers
-- aes-gcm: Apache-2.0 OR MIT, https://github.com/RustCrypto/AEADs
 - argon2: MIT OR Apache-2.0, https://github.com/RustCrypto/password-hashes
 - base64ct: Apache-2.0 OR MIT, https://github.com/RustCrypto/formats
 - bitflags: MIT OR Apache-2.0, https://github.com/bitflags/bitflags
@@ -67,7 +65,7 @@ under its own license; the texts follow.
 - zlib-rs: Zlib, https://github.com/trifectatechfoundation/zlib-rs
 
 ==============================================================================
-aead, aes, aes-gcm, argon2, base64ct, bitflags, blake2, block-buffer, blowfish, cbc, cfb-mode, cfg-if, cipher, cmov, core_detect, cpubits, cpufeatures, crypto-common, ctr, ctutils, digest, encoding_rs, errno, fastrand, flate2, ghash, hmac, hybrid-array, inout, linux-raw-sys, lock_api, md-5, once_cell, parking_lot, parking_lot_core, pbkdf2, polyval, rc4, rustix, scopeguard, sha1, sha2, smallvec, tempfile, universal-hash
+aes, argon2, base64ct, bitflags, blake2, block-buffer, blowfish, cbc, cfb-mode, cfg-if, cipher, cmov, core_detect, cpubits, cpufeatures, crypto-common, ctr, ctutils, digest, encoding_rs, errno, fastrand, flate2, ghash, hmac, hybrid-array, inout, linux-raw-sys, lock_api, md-5, once_cell, parking_lot, parking_lot_core, pbkdf2, polyval, rc4, rustix, scopeguard, sha1, sha2, smallvec, tempfile, universal-hash
 ==============================================================================
 
                               Apache License
@@ -273,72 +271,11 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ==============================================================================
-aead
-==============================================================================
-
-Copyright (c) 2019-2026 The RustCrypto Project Developers
-Copyright (c) 2019 MobileCoin, LLC
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-
-==============================================================================
 aes
 ==============================================================================
 
 Copyright (c) 2018-2024 The RustCrypto Project Developers
 Copyright (c) 2018 Artyom Pavlov
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-
-==============================================================================
-aes-gcm, ghash, polyval
-==============================================================================
-
-Copyright (c) 2019-2026 The RustCrypto Project Developers
 
 Permission is hereby granted, free of charge, to any
 person obtaining a copy of this software and associated
@@ -1759,6 +1696,36 @@ getrandom
 
 Copyright (c) 2018-2026 The rust-random Project Developers
 Copyright (c) 2014 The Rust Project Developers
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+==============================================================================
+ghash, polyval
+==============================================================================
+
+Copyright (c) 2019-2026 The RustCrypto Project Developers
 
 Permission is hereby granted, free of charge, to any
 person obtaining a copy of this software and associated

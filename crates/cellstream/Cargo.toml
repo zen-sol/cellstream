@@ -17,8 +17,7 @@ autotests = false
 # The cryptography of the files with a password comes from RustCrypto, never
 # written here (spec §4.6, §9.5): the algorithms that the File Formats name.
 aes = "0.9"
-aes-gcm = { version = "0.11", default-features = false, features = ["aes"] }
-argon2 = { version = "0.6", default-features = false }
+argon2 = { version = "0.6", default-features = false, features = ["alloc"] }
 blowfish = "0.10"
 cbc = { version = "0.2", default-features = false }
 cfb-mode = "0.9"
@@ -28,6 +27,7 @@ encoding_rs = "0.8"
 # zlib-rs writes xlsx and ods about 46% faster than miniz_oxide (§4.6, #135).
 flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
 getrandom = "0.4"
+ghash = "0.6"
 hmac = "0.13"
 md-5 = { version = "0.11", default-features = false }
 pbkdf2 = { version = "0.13", default-features = false, features = ["hmac"] }
@@ -42,6 +42,8 @@ tempfile = "3"
 workspace = true
 
 [dev-dependencies]
+# The oracle of the AES-GCM of an encrypted ods (spec §4.6, §9.5).
+aes-gcm = { version = "0.11", default-features = false, features = ["aes", "alloc"] }
 # The oracle of the Compound File tests (spec §4.6, §12).
 cfb = "0.17"
 criterion = { version = "0.8", default-features = false }

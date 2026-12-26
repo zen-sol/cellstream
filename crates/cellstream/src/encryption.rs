@@ -1,6 +1,6 @@
-//! What the encryptions of xls and xlsx share when reading (spec §9.5;
-//! [MS-OFFCRYPTO] 2.3.2, 2.3.3): the passwords to try, the errors, the
-//! header of `CryptoAPI`.
+//! What the encryptions of xls, xlsx and ods share when reading (spec §9.5;
+//! [MS-OFFCRYPTO] 2.3.2, 2.3.3): the errors, base64, and for xls and xlsx
+//! the passwords to try and the header of `CryptoAPI`.
 
 use std::io;
 
@@ -10,6 +10,9 @@ use crate::{Error, ErrorKind, Result};
 /// The password with which Excel encrypts a Workbook that has none of its
 /// own, and which it tries without asking (spec §9.5).
 pub(crate) const FIXED_PASSWORD: &str = "VelvetSweatshop";
+
+/// The bytes of a block of AES.
+pub(crate) const BLOCK: usize = 16;
 
 /// What `open` makes of `password` or, if it does not open the Workbook, of
 /// [`FIXED_PASSWORD`]; `format` is for the errors.
@@ -32,11 +35,17 @@ pub(crate) fn try_passwords<T>(
     }
     Err(match password {
         Some(_) => Error::wrong_password(),
-        None => Error::new(
-            ErrorKind::Encrypted,
-            format!("the {format} is encrypted: reading it needs the password"),
-        ),
+        None => missing_password(format),
     })
+}
+
+/// The [`ErrorKind::Encrypted`] error of an encrypted Workbook read without
+/// a password.
+pub(crate) fn missing_password(format: &str) -> Error {
+    Error::new(
+        ErrorKind::Encrypted,
+        format!("the {format} is encrypted: reading it needs the password"),
+    )
 }
 
 /// The [`ErrorKind::Encrypted`] error of an encryption that cellstream does
@@ -128,8 +137,33 @@ pub(crate) fn base64(text: &str) -> Option<Vec<u8>> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
+
+    /// The password of the files that the tests encrypt.
+    pub(crate) const PASSWORD: &str = "pàss€1";
+
+    /// `bytes` in base64, for the encrypted files of the tests.
+    pub(crate) fn encode(bytes: &[u8]) -> String {
+        const DIGITS: &[u8; 64] =
+            b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        let mut text = String::new();
+        for chunk in bytes.chunks(3) {
+            let word = chunk
+                .iter()
+                .fold(0_u32, |word, byte| word << 8 | u32::from(*byte));
+            let word = word << (8 * (3 - chunk.len()));
+            for at in 0..4 {
+                let digit = usize::try_from(word >> (18 - 6 * at) & 63).unwrap();
+                text.push(if at <= chunk.len() {
+                    DIGITS[digit].into()
+                } else {
+                    '='
+                });
+            }
+        }
+        text
+    }
 
     // RFC 4648 §10, and what is not base64.
     #[test]

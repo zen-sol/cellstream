@@ -9,12 +9,11 @@ use std::io::{BufRead, BufReader, Read, Seek};
 use std::marker::PhantomData;
 
 use super::columns::{ColumnStyles, Written};
+use super::decrypt::{self, Package};
 use super::meta::{LAYOUT, META};
 use super::sheet::SheetReader;
 use super::styles::{Automatic, CellStyles, StyleSheet};
-use super::{
-    CONTENT, ENTRY_ESTIMATE, MANIFEST_NS, MEDIA_TYPE, OFFICE_NS, STYLE_NS, TABLE_NS, corrupt,
-};
+use super::{CONTENT, ENTRY_ESTIMATE, MEDIA_TYPE, OFFICE_NS, STYLE_NS, TABLE_NS, corrupt};
 use crate::error::Poison;
 use crate::memory::{Charge, MemoryBudget};
 use crate::number_format::from_ods::DataStyles;
@@ -42,7 +41,7 @@ use crate::{
 /// # let _ = open;
 /// ```
 pub struct Reader<R> {
-    zip: ZipSource<R>,
+    zip: ZipSource<Package<R>>,
     budget: MemoryBudget,
     sheets: Vec<SheetInfo>,
     /// The position of each Sheet among the `table:table` of the
@@ -55,7 +54,7 @@ pub struct Reader<R> {
     /// The Sheet chosen with `select_sheet`.
     selected: Option<usize>,
     /// The rows of the selected Sheet.
-    sheet: Option<SheetReader<R>>,
+    sheet: Option<SheetReader<Package<R>>>,
     /// The buffer of the current row.
     row: RowBuffer,
     /// The error that poisoned the Reader (spec §8.3).
@@ -89,6 +88,9 @@ impl<R: Read + Seek> Reader<R> {
     ///   other than ods declared in `options`;
     /// - [`ErrorKind::UnsupportedFormat`] for a package whose mimetype is
     ///   not a spreadsheet or a spreadsheet template, or without one;
+    /// - [`ErrorKind::Encrypted`] for an encrypted Workbook that the password
+    ///   of `options` does not open, or encrypted in a way that cellstream
+    ///   does not know;
     /// - [`ErrorKind::Corrupt`] for a ZIP that cannot be read;
     /// - [`ErrorKind::Io`] if reading the source fails.
     #[expect(
@@ -98,9 +100,7 @@ impl<R: Read + Seek> Reader<R> {
     pub fn open(source: R, options: ReadOptions) -> Result<Self> {
         let mut budget = MemoryBudget::new(options.common.memory_budget)?;
         Format::Ods.check_declared(options.common.format)?;
-        let mut zip = ZipSource::new(source, &mut budget)?;
-        check_mimetype(&mut zip)?;
-        check_manifest(&mut zip, &mut budget)?;
+        let mut zip = decrypt::open(source, &options.common, &mut budget)?;
         // ODF 1.4 Part 3 §2.2: a spreadsheet has its cells in `content.xml`.
         if !zip.has(CONTENT) {
             return Err(corrupt(Location::in_part(CONTENT), "the part is missing"));
@@ -570,9 +570,6 @@ impl HiddenStyles {
     }
 }
 
-/// The manifest of the package (ODF 1.4 Part 2 §3.2).
-const MANIFEST: &str = "META-INF/manifest.xml";
-
 /// The mimetypes of the documents read as ods (spec §9.3, Q2): a
 /// spreadsheet and a spreadsheet template (ODF 1.4 Part 2 §3.3, Part 3
 /// Appendix C).
@@ -586,7 +583,7 @@ const MIMETYPES: [&str; 2] = [MEDIA_TYPE, concat!(media_type!(), "-template")];
 /// [`ErrorKind::UnsupportedFormat`] for another mimetype or none,
 /// [`ErrorKind::Corrupt`] for an entry that cannot be read,
 /// [`ErrorKind::Io`] if reading fails.
-fn check_mimetype<R: Read + Seek>(zip: &mut ZipSource<R>) -> Result<()> {
+pub(super) fn check_mimetype<R: Read + Seek>(zip: &mut ZipSource<R>) -> Result<()> {
     let longest = MIMETYPES.iter().map(|mimetype| mimetype.len()).max();
     let mut found = Vec::new();
     if let Some(entry) = zip.entry("mimetype")? {
@@ -607,53 +604,6 @@ fn check_mimetype<R: Read + Seek>(zip: &mut ZipSource<R>) -> Result<()> {
             ErrorKind::UnsupportedFormat,
             "the mimetype of the package is not an OpenDocument spreadsheet",
         ))
-    }
-}
-
-/// Checks that no entry of the package is encrypted, from the manifest
-/// (ODF 1.4 Part 2 §3.4, §4.4); a package without one reads (spec §9.3,
-/// user decision in 6.10).
-///
-/// # Errors
-///
-/// [`ErrorKind::Encrypted`] for `encryption-data` anywhere in the manifest
-/// (spec §9.3, user decision in 6.25),
-/// [`ErrorKind::Corrupt`] for a manifest that is not well formed,
-/// [`ErrorKind::MemoryBudgetExceeded`] for an XML event that does not fit,
-/// [`ErrorKind::Io`] if reading fails.
-fn check_manifest<R: Read + Seek>(zip: &mut ZipSource<R>, budget: &mut MemoryBudget) -> Result<()> {
-    let Some(entry) = zip.entry(MANIFEST)? else {
-        return Ok(());
-    };
-    let mut xml = XmlReader::new(BufReader::new(entry), MANIFEST);
-    let read = find_encryption(&mut xml, budget);
-    xml.release(budget);
-    read
-}
-
-fn find_encryption<B: BufRead>(xml: &mut XmlReader<B>, budget: &mut MemoryBudget) -> Result<()> {
-    let mut depth = 0_usize;
-    loop {
-        match xml.next(budget)? {
-            XmlEvent::Start(element) => {
-                depth += 1;
-                if depth == 1 && !element.is(MANIFEST_NS, "manifest") {
-                    return Err(corrupt(
-                        Location::in_part(MANIFEST),
-                        "the root is not manifest",
-                    ));
-                }
-                if element.is(MANIFEST_NS, "encryption-data") {
-                    return Err(Error::new(
-                        ErrorKind::Encrypted,
-                        "the ods is encrypted: reading it needs the password",
-                    ));
-                }
-            }
-            XmlEvent::End => depth = depth.saturating_sub(1),
-            XmlEvent::Eof => return Ok(()),
-            XmlEvent::Text(_) | XmlEvent::Other => {}
-        }
     }
 }
 

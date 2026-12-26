@@ -338,7 +338,9 @@ final class Reader
      * @param ?CsvOptions $csv ignored for the other File Formats, but checked
      * @param ?string $password the password of an encrypted Workbook, in UTF-8, ignored for one
      *     that is not encrypted; an empty one counts as not given. It never appears in a message
-     *     or in a trace
+     *     or in a trace. An ods that LibreOffice 24.8 or later encrypted needs, only while
+     *     opening, 64 MiB outside the Memory Budget, and an encrypted temporary file as large as
+     *     the ods
      * @throws \ValueError for an invalid option
      * @throws Exception for a Workbook that cannot be opened
      */

@@ -436,20 +436,21 @@ final class ReaderTest extends TestCase
         }
     }
 
-    /** @return iterable<string, array{string, Format}> */
+    /** @return iterable<string, array{string, Format, string}> */
     public static function encrypted(): iterable
     {
-        yield 'xls' => ['excel/protection-encrypted.xls', Format::Xls];
-        yield 'xlsx' => ['excel/protection-encrypted.xlsx', Format::Xlsx];
+        yield 'xls' => ['excel/protection-encrypted.xls', Format::Xls, 'cellstream'];
+        yield 'xlsx' => ['excel/protection-encrypted.xlsx', Format::Xlsx, 'cellstream'];
+        yield 'ods' => ['libreoffice/encrypted/argon2id.ods', Format::Ods, 'pàss€1'];
     }
 
     #[DataProvider('encrypted')]
-    public function testAnEncryptedWorkbookOpensOnlyWithItsPassword(string $name, Format $format): void
+    public function testAnEncryptedWorkbookOpensOnlyWithItsPassword(string $name, Format $format, string $password): void
     {
         // Spec §8.5, §9.5 (#32, user decision).
         $path = self::fixture($name);
 
-        self::assertSame($format, Reader::open($path, password: 'cellstream')->format());
+        self::assertSame($format, Reader::open($path, password: $password)->format());
 
         $this->expectException(WrongPassword::class);
         Reader::open($path, password: 'Cellstream');

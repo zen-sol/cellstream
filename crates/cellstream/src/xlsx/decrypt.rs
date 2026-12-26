@@ -15,7 +15,7 @@ use subtle::ConstantTimeEq;
 
 use super::broken;
 use crate::cfb::{CFB_SIGNATURE, CompoundFile, StreamReader};
-use crate::encryption::{self, CryptoApi, base64, try_passwords, utf16};
+use crate::encryption::{self, BLOCK, CryptoApi, base64, try_passwords, utf16};
 use crate::le::get_u16;
 use crate::memory::MemoryBudget;
 use crate::reader::read_start;
@@ -35,8 +35,6 @@ const PASSWORD_NS: &str = "http://schemas.microsoft.com/office/2006/keyEncryptor
 const SEGMENT: usize = 4096;
 /// The bytes of `StreamSize`, before the encrypted ones.
 const SIZE_LEN: u64 = 8;
-/// The bytes of a block of AES.
-const BLOCK: usize = 16;
 
 /// The most rounds of the hash of a password: ten times those of Excel, 0.3
 /// s against a file made to keep the reader busy (user decision, spec §9.5).
@@ -679,6 +677,7 @@ mod tests {
 
     use super::*;
     use crate::encryption::FIXED_PASSWORD;
+    use crate::encryption::tests::{PASSWORD, encode};
     use crate::memory;
     use crate::xlsx::{Reader, Writer};
     use crate::{ReadOptions, SheetOptions, Value, WriteOptions};
@@ -686,7 +685,6 @@ mod tests {
     const SALT: [u8; 16] = *b"salt of the keys";
     const PACKAGE_SALT: [u8; 16] = *b"fedcba9876543210";
     const SPIN_COUNT: u32 = 1000;
-    const PASSWORD: &str = "pàss€1";
 
     /// The two streams of an encrypted xlsx.
     #[derive(Clone)]
@@ -716,27 +714,6 @@ mod tests {
             let package = self.package.clone();
             Self { info, package }
         }
-    }
-
-    fn encode(bytes: &[u8]) -> String {
-        const DIGITS: &[u8; 64] =
-            b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-        let mut text = String::new();
-        for chunk in bytes.chunks(3) {
-            let word = chunk
-                .iter()
-                .fold(0_u32, |word, byte| word << 8 | u32::from(*byte));
-            let word = word << (8 * (3 - chunk.len()));
-            for at in 0..4 {
-                let digit = usize::try_from(word >> (18 - 6 * at) & 63).unwrap();
-                text.push(if at <= chunk.len() {
-                    DIGITS[digit].into()
-                } else {
-                    '='
-                });
-            }
-        }
-        text
     }
 
     /// `data` with zeros up to a whole block, encrypted in CBC.

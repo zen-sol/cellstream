@@ -1,4 +1,8 @@
 //! Spec §6, §8.1: the `password` of `ReadOptions` and `WriteOptions` (#32).
+#![expect(
+    clippy::unwrap_used,
+    reason = "the helpers of a test crate: a failure is a failing test"
+)]
 
 use std::fs;
 use std::io::Cursor;
@@ -152,6 +156,54 @@ fn an_encrypted_xlsx_opens_with_its_password() {
         let declared = options(right).format(Format::Xls);
         let error = open_path(&path, declared).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::Usage);
+    }
+}
+
+/// The Cells of every Sheet of the Workbook at `path`, with their Style, and
+/// its title.
+fn read_all(path: &str, options: ReadOptions) -> Vec<String> {
+    let mut reader = open_path(path, options).unwrap();
+    assert_eq!(reader.format(), Format::Ods);
+    let mut all = vec![format!("{:?}", reader.properties().unwrap().title)];
+    for sheet in 0..reader.sheets().unwrap().len() {
+        reader.select_sheet(sheet).unwrap();
+        all.push(reader.sheets().unwrap()[sheet].name().to_owned());
+        while let Some(row) = reader.next_row().unwrap() {
+            for (column, cell) in row.cells() {
+                all.push(format!("{} {column} {:?}", row.index(), cell.value()));
+            }
+        }
+    }
+    all
+}
+
+// Spec §9.5: the three encryptions of LibreOffice 26.8, of the same Workbook
+// as `libreoffice/properties.ods`.
+#[test]
+fn an_encrypted_ods_opens_with_its_password() {
+    let fixtures = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/files/libreoffice");
+    let clear = read_all(
+        &format!("{fixtures}/properties.ods"),
+        ReadOptions::default(),
+    );
+    assert!(clear[0].starts_with("Some("), "{clear:?}");
+    assert!(clear.len() > 2, "{clear:?}");
+    for name in ["aes256-cbc", "argon2id", "blowfish"] {
+        let path = format!("{fixtures}/encrypted/{name}.ods");
+        let options = |password: &str| ReadOptions::default().password(password);
+        assert_eq!(read_all(&path, options(PASSWORD)), clear, "{name}");
+
+        for password in ["Pàss€1", "pàss€1 ", "VelvetSweatshop", &"a".repeat(300)] {
+            let error = open_path(&path, options(password)).unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::Encrypted, "{name}");
+            assert!(error.is_wrong_password(), "{name}");
+            assert_eq!(error.to_string(), "the password is wrong");
+        }
+        for options in [ReadOptions::default(), options("")] {
+            let error = open_path(&path, options).unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::Encrypted, "{name}");
+            assert!(!error.is_wrong_password(), "{name}");
+        }
     }
 }
 

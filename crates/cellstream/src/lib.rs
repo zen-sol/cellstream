@@ -47,6 +47,7 @@ pub mod xlsx;
 mod xml;
 mod xml_reader;
 mod zip_archive;
+mod zip_cipher;
 mod zip_source;
 
 pub use date::{Date, DateTime, Duration};

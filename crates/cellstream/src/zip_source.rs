@@ -15,6 +15,7 @@ use flate2::read::DeflateDecoder;
 use crate::le::{u16_at, u32_at, u64_at};
 use crate::memory::{Charge, MemoryBudget};
 use crate::zip_archive::{DEFLATED, FULL_32, STORED, ZIP64_EXTRA, part, signature};
+use crate::zip_cipher::{Deciphered, EntryCipher};
 use crate::{Error, ErrorKind, Result};
 
 /// A ZIP archive open for reading: the central directory in RAM, the entries
@@ -24,6 +25,9 @@ pub(crate) struct ZipSource<R> {
     /// What `entries` holds in the Memory Budget.
     charge: Charge,
     source: SharedSource<R>,
+    /// The entries encrypted by themselves, by [`part_key`], with how they
+    /// decrypt and their size in clear: the parts of an ods, a few.
+    encrypted: Vec<(Vec<u8>, EntryCipher, u64)>,
 }
 
 /// An entry of the central directory (APPNOTE 4.3.12).
@@ -73,6 +77,7 @@ impl<R: Read + Seek> ZipSource<R> {
                         entries,
                         charge,
                         source,
+                        encrypted: Vec::new(),
                     });
                 }
                 Ok(None) => {}
@@ -97,6 +102,12 @@ impl<R: Read + Seek> ZipSource<R> {
         self.entries
             .iter()
             .any(|entry| part_key(&entry.name) == key)
+    }
+
+    /// Makes [`Self::entry`] give the part `name` in clear: decrypted with
+    /// `cipher`, then inflated to `size` bytes (ODF 1.4 Part 2 §3.4).
+    pub(crate) fn decrypt(&mut self, name: &str, cipher: EntryCipher, size: u64) {
+        self.encrypted.push((part_key(name), cipher, size));
     }
 
     /// The entry of the part `name`, or none if the archive has no such
@@ -155,13 +166,28 @@ impl<R: Read + Seek> ZipSource<R> {
                 ));
             }
         };
-        Ok(Some(ZipEntry {
+        let entry = ZipEntry {
             body,
             name: name.to_owned(),
             crc: Crc::new(),
             len: 0,
-            expected_crc: entry.crc,
+            expected_crc: Some(entry.crc),
             expected_len: entry.size,
+        };
+        let encrypted = self.encrypted.iter().find(|(part, ..)| *part == key);
+        let Some((_, cipher, size)) = encrypted else {
+            return Ok(Some(entry));
+        };
+        let len = entry.expected_len;
+        let clear =
+            Deciphered::new(entry, len, cipher).map_err(|error| entry_error(name, &error))?;
+        Ok(Some(ZipEntry {
+            body: Body::Encrypted(Box::new(DeflateDecoder::new(clear))),
+            name: name.to_owned(),
+            crc: Crc::new(),
+            len: 0,
+            expected_crc: None,
+            expected_len: *size,
         }))
     }
 }
@@ -361,7 +387,7 @@ fn cp437(byte: u8) -> char {
 /// same key name the same part. A leading `/`, the difference between `\`
 /// and `/` and percent-encoding (ECMA-376 Part 2 §7.3.4–7.3.5) do not count
 /// (spec §9.1), nor does the case of ASCII letters (§6.2.2.3).
-fn part_key(name: &str) -> Vec<u8> {
+pub(crate) fn part_key(name: &str) -> Vec<u8> {
     let name = name.strip_prefix(['/', '\\']).unwrap_or(name);
     let bytes = name.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
@@ -541,15 +567,26 @@ pub(crate) struct ZipEntry<R> {
     /// The bytes read so far.
     len: u64,
     /// The CRC-32 and the uncompressed size in the central directory
-    /// (APPNOTE 4.4.7, 4.4.9).
-    expected_crc: u32,
+    /// (APPNOTE 4.4.7, 4.4.9). Those of an encrypted entry are of its
+    /// encrypted bytes: its size in clear comes from the manifest, and it
+    /// has no other CRC-32.
+    expected_crc: Option<u32>,
     expected_len: u64,
+}
+
+impl<R> ZipEntry<R> {
+    /// The bytes that the entry must have.
+    pub(crate) fn expected_len(&self) -> u64 {
+        self.expected_len
+    }
 }
 
 /// The bytes of an entry as the archive stores them.
 enum Body<R> {
     Stored(io::Take<SharedSource<R>>),
     Deflated(DeflateDecoder<io::Take<SharedSource<R>>>),
+    /// Over the entry with the encrypted bytes, which checks their CRC-32.
+    Encrypted(Box<DeflateDecoder<Deciphered<ZipEntry<R>>>>),
 }
 
 impl<R: Read + Seek> Read for ZipEntry<R> {
@@ -557,22 +594,23 @@ impl<R: Read + Seek> Read for ZipEntry<R> {
         let read = match &mut self.body {
             Body::Stored(body) => body.read(buf),
             Body::Deflated(body) => body.read(buf),
+            // The inflation can end before the encrypted bytes.
+            Body::Encrypted(body) => match body.read(buf) {
+                Ok(0) if !buf.is_empty() => body.get_mut().finish().map(|()| 0),
+                read => read,
+            },
         };
-        let read = read.map_err(|error| {
-            if Error::carried_by(&error).is_some() {
-                error
-            } else {
-                // Not from the source: the decoder found broken data.
-                corrupt(&self.name, &format!("{error}")).into_io()
-            }
-        })?;
+        let read = read.map_err(|error| entry_error(&self.name, &error).into_io())?;
         let bytes = buf.get(..read).unwrap_or_default();
-        self.crc.update(bytes);
+        if self.expected_crc.is_some() {
+            self.crc.update(bytes);
+        }
         self.len = self.len.saturating_add(read as u64);
         let at_end = read == 0 && !buf.is_empty();
+        let wrong_crc = || self.expected_crc.is_some_and(|crc| crc != self.crc.sum());
         // Past the size, at once: a deflate stream can expand without bound.
         if self.len > self.expected_len
-            || (at_end && (self.len != self.expected_len || self.crc.sum() != self.expected_crc))
+            || (at_end && (self.len != self.expected_len || wrong_crc()))
         {
             return Err(corrupt(
                 &self.name,
@@ -626,6 +664,12 @@ impl<R: Read + Seek> Seek for SharedSource<R> {
             .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "seek before the start"))?;
         Ok(self.position)
     }
+}
+
+/// The error of a read of the part `name`: the one that `error` carries, from
+/// the source, or [`ErrorKind::Corrupt`] if a decoder found broken data.
+pub(crate) fn entry_error(name: &str, error: &io::Error) -> Error {
+    Error::carried_by(error).unwrap_or_else(|| corrupt(name, &error.to_string()))
 }
 
 /// An [`ErrorKind::Corrupt`] error of the central directory.
