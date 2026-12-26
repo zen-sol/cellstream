@@ -442,7 +442,8 @@ pub(crate) fn merged_in(dir: &Path, name: &str) -> Result {
     )?;
     w.add_row(9, [(0, CellInput::new("A10:Z2000, large"))], None)?;
     // Also the only settings.xml that scripts/validate_ods.py checks.
-    w.start_sheet("Many merges", SheetOptions::default().active(true))?;
+    let options = SheetOptions::default().active(true).frozen_panes(1, 2);
+    w.start_sheet("Many merges", options)?;
     for row in 0..1100 {
         w.merge_cells(range(row, 0, row, 1)?)?;
     }

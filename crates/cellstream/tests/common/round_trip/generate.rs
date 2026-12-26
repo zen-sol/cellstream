@@ -31,14 +31,15 @@ const NAMES: [&str; 8] = [
 const PLAIN: [&str; 3] = ["Sheet1", "Data", "x"];
 
 /// The Cells of a Sheet with the index of their Style, the rows with the
-/// index of their Style, the widths with the default one and the merged
-/// ranges.
+/// index of their Style, the widths with the default one, the merged
+/// ranges, the array Formulas and the frozen rows and columns.
 type SheetParts = (
     BTreeMap<(u32, u16), (Owned, Option<usize>, Option<Formula>)>,
     BTreeMap<u32, usize>,
     (BTreeMap<u16, f64>, Option<f64>),
     Vec<CellRange>,
     Vec<Array>,
+    (u32, u16),
 );
 
 /// An array Formula: its range, its kind, whether the writer gets the range,
@@ -108,7 +109,7 @@ fn workbook_in(format: Formats) -> impl Strategy<Value = Workbook> {
                     .into_iter()
                     .zip(sheets)
                     .map(|((name, visibility), sheet)| {
-                        let (cells, row_styles, widths, merges, arrays) = sheet;
+                        let (cells, row_styles, widths, merges, arrays, frozen_panes) = sheet;
                         let (widths, default_width) = widths;
                         let mut cells: BTreeMap<(u32, u16), Cell> = cells
                             .into_iter()
@@ -135,6 +136,7 @@ fn workbook_in(format: Formats) -> impl Strategy<Value = Workbook> {
                             widths,
                             default_width,
                             merges,
+                            frozen_panes,
                         }
                     })
                     .collect();
@@ -326,6 +328,7 @@ fn sheet(format: Formats, prefixes: Vec<Piece>) -> impl Strategy<Value = SheetPa
         widths,
         merges(format),
         arrays(format, prefixes),
+        prop_oneof![Just((0, 0)), (row(), column())],
     )
 }
 

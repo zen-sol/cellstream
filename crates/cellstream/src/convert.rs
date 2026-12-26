@@ -7,7 +7,7 @@ use std::fs::File;
 use std::io;
 use std::path::Path;
 
-use crate::grid::MAX_COLUMN;
+use crate::grid::GRID;
 use crate::memory::{Charge, MemoryBudget};
 use crate::reader::find_sheet;
 use crate::sheet_name::sheet_name_key;
@@ -242,8 +242,8 @@ pub enum LossReason {
 /// of the extension of `to`, or of [`WriteOptions::format`].
 ///
 /// It copies the worksheets with their visibility, Values, Formulas, Styles,
-/// column widths and merged ranges, which one is active (the first visible
-/// one, if that is hidden or not copied), the Normal font and the Document
+/// column widths, merged ranges and frozen panes, which one is active (the first
+/// visible one, if that is hidden or not copied), the Normal font and the Document
 /// Properties, one row at a time in constant memory: each Sheet is read
 /// twice, first for the merged ranges and the Styles, except from or to a
 /// csv, and once more to count what cellstream does not read, such as images,
@@ -633,21 +633,25 @@ impl Conversion {
             let widths = self.reader.column_widths()?;
             // An ods gives a width to every column of its grid: those past the
             // one of an xls are not a loss, since a Cell there is an error.
-            let last_column = match self.writer {
-                Writer::Xls(_) => xls::GRID.last_column,
-                _ => MAX_COLUMN,
+            let grid = match self.writer {
+                Writer::Xls(_) => xls::GRID,
+                _ => GRID,
             };
             let columns: Vec<_> = widths
                 .iter()
-                .take_while(|&(column, _)| column <= last_column)
+                .take_while(|&(column, _)| column <= grid.last_column)
                 .collect();
+            let (rows, frozen_columns) = self.reader.frozen_panes()?;
+            let fits = rows <= grid.last_row && frozen_columns <= grid.last_column;
+            let frozen = if fits { (rows, frozen_columns) } else { (0, 0) };
             let visibility = self.visibility(&sheet)?;
             // User decision (#827 11.12a): if the active one is hidden, the
             // first visible one is active, as the Writer does by itself.
             let active = visibility == SheetVisibility::Visible && index == self.active;
             let mut options = SheetOptions::from(&columns)
                 .visibility(visibility)
-                .active(active);
+                .active(active)
+                .frozen_panes(frozen.0, frozen.1);
             options.default_column_width = widths.default_width();
             self.writer.start_sheet(sheet.name(), options)?;
             for &range in self.reader.merged_ranges()? {

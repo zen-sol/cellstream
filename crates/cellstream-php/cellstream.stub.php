@@ -596,6 +596,26 @@ final class Sheet
      *     another Sheet was chosen after this one
      */
     public function mergedRanges(): array {}
+
+    /**
+     * How many rows stay in view while the others scroll, once the rows are
+     * read to the end; 0 without them, as in every ods saved by Excel. They
+     * count from the first row in view when the file was saved: 2 rows frozen
+     * after scrolling to row 5 are 2, and written again they freeze rows 1
+     * and 2. A window split but not frozen has none.
+     *
+     * @throws Exception an `InvalidUsage` before the end of the rows or when
+     *     another Sheet was chosen after this one
+     */
+    public function frozenRows(): int {}
+
+    /**
+     * How many columns stay in view while the others scroll, as `frozenRows()`.
+     *
+     * @throws Exception an `InvalidUsage` before the end of the rows or when
+     *     another Sheet was chosen after this one
+     */
+    public function frozenColumns(): int {}
 }
 
 /**
@@ -721,15 +741,20 @@ final class Writer
      *     it opens the file; without one it is the first visible Sheet.
      *     Ignored in a csv; Excel ignores it in an ods and shows the first
      *     Sheet, LibreOffice does not
+     * @param int $frozenRows how many rows from the first stay in view while
+     *     the others scroll, such as 1 for a header. Ignored in a csv; Excel
+     *     ignores it in an ods, LibreOffice does not
+     * @param int $frozenColumns the same for the columns from A
      * @throws Exception an `InvalidUsage` for a second active Sheet, or one
      *     that is not visible; an `InvalidValue` for a name that is not UTF-8, is
      *     empty, is already used (in any case) or, in xls and xlsx, has one
      *     of `[ ] : * ? / \` or an apostrophe at either end, or for a width
      *     that is not finite or outside 0 to 255; a `LimitExceeded` for a
-     *     name longer than 31 characters in xls and xlsx, or for a column
-     *     past the grid of the File Format
+     *     name longer than 31 characters in xls and xlsx, for a column
+     *     past the grid of the File Format, or for frozen rows or columns that
+     *     leave none to scroll
      * @throws \TypeError for a string key or a width that is not an int or a float
-     * @throws \ValueError for a negative key
+     * @throws \ValueError for a negative key, or negative frozen rows or columns
      */
     public function addSheet(
         string $name,
@@ -737,6 +762,8 @@ final class Writer
         ?float $defaultColumnWidth = null,
         SheetVisibility $visibility = SheetVisibility::Visible,
         bool $active = false,
+        int $frozenRows = 0,
+        int $frozenColumns = 0,
     ): SheetWriter {}
 
     /**

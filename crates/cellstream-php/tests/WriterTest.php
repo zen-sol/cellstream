@@ -1138,6 +1138,38 @@ final class WriterTest extends TestCase
         self::assertSame('B', Reader::open($path)->activeSheet()->name);
     }
 
+    #[DataProvider('workbookExtensions')]
+    public function testTheFrozenRowsAndColumnsOfAddSheetComeBackFromTheReader(string $extension): void
+    {
+        // Spec §6 (#827 11.12b, user decision).
+        $path = self::temporary($extension);
+        $writer = Writer::create($path);
+        $writer->addSheet('A', frozenRows: 1)->addRow(['x']);
+        foreach (['frozenRows', 'frozenColumns'] as $argument) {
+            try {
+                $writer->addSheet('B', ...[$argument => -1]);
+                self::fail('no exception');
+            } catch (\ValueError $e) {
+                self::assertSame("\$$argument is negative", $e->getMessage());
+            }
+            try {
+                $writer->addSheet('B', ...[$argument => PHP_INT_MAX]);
+                self::fail('no exception');
+            } catch (LimitExceeded) {
+            }
+        }
+        $writer->addSheet('B', frozenRows: 2, frozenColumns: 3)->addRow(['x']);
+        $writer->close();
+
+        $reader = Reader::open($path);
+        $frozen = [];
+        foreach ($reader->sheets() as $sheet) {
+            iterator_to_array($sheet->rows());
+            $frozen[$sheet->name] = [$sheet->frozenRows(), $sheet->frozenColumns()];
+        }
+        self::assertSame(['A' => [1, 0], 'B' => [2, 3]], $frozen);
+    }
+
     public function testARejectedDefaultColumnWidthLeavesTheWriterUsable(): void
     {
         $path = self::temporary('xlsx');

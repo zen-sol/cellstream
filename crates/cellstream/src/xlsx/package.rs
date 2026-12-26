@@ -6,6 +6,7 @@
 use std::fmt::Write as _;
 
 use crate::columns::DigitWidth;
+use crate::error::column_name;
 use crate::number_text::number_text;
 use crate::xml::push_attribute;
 use crate::{CellRange, SheetVisibility};
@@ -101,7 +102,8 @@ pub(super) fn sheet_part(index: usize) -> String {
 }
 
 /// The start of a Worksheet part, up to the opening `<sheetData>`, with
-/// the `defaultColWidth` of `default` pixels, if they are not the usual ones,
+/// the `frozen` rows and columns, if any (§18.3.1.66 pane), the
+/// `defaultColWidth` of `default` pixels, if they are not the usual ones,
 /// and the `<cols>` of the (first column, last column, pixels) runs of spec
 /// §5.4 ([ECMA-376-1] §18.3.1.81 sheetFormatPr, §18.3.1.13 col, §18.3.1.17
 /// cols), in digits of `digit`. `defaultRowHeight`, which the schema
@@ -109,12 +111,14 @@ pub(super) fn sheet_part(index: usize) -> String {
 /// Normal font instead, but only if the element is there, so with a font that
 /// the options choose it always is (spec §9.1).
 pub(super) fn sheet_head(
+    frozen: (u32, u16),
     runs: &[(u16, u16, u16)],
     default: u16,
     digit: DigitWidth,
     normal_chosen: bool,
 ) -> String {
     let mut xml = format!("{DECLARATION}<worksheet xmlns=\"{MAIN_NS}\">");
+    push_frozen_panes(&mut xml, frozen);
     if default != digit.default_pixels() {
         let width = f64::from(digit.width_256ths(default)) / 256.0;
         let _ = write!(
@@ -148,6 +152,33 @@ pub(super) fn sheet_head(
     }
     xml.push_str("<sheetData>");
     xml
+}
+
+/// Appends the `<sheetViews>` that freezes the first `rows` and `columns`,
+/// if any ([ECMA-376-1] §18.3.1.88 sheetViews, §18.3.1.66 pane). Excel
+/// refuses a pane without `topLeftCell` and `activePane` (spec §9.1).
+fn push_frozen_panes(xml: &mut String, (rows, columns): (u32, u16)) {
+    if (rows, columns) == (0, 0) {
+        return;
+    }
+    xml.push_str("<sheetViews><sheetView workbookViewId=\"0\"><pane");
+    if columns > 0 {
+        let _ = write!(xml, " xSplit=\"{columns}\"");
+    }
+    if rows > 0 {
+        let _ = write!(xml, " ySplit=\"{rows}\"");
+    }
+    let active = match (rows, columns) {
+        (0, _) => "topRight",
+        (_, 0) => "bottomLeft",
+        _ => "bottomRight",
+    };
+    let _ = write!(
+        xml,
+        " topLeftCell=\"{}{}\" activePane=\"{active}\" state=\"frozen\"/></sheetView></sheetViews>",
+        column_name(columns),
+        rows + 1
+    );
 }
 
 /// Bytes of a part buffered before they go to the archive, and of each copy

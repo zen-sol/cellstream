@@ -465,6 +465,23 @@ impl<R: Read + Seek> Reader<R> {
         Ok(self.sheet.as_mut().map_or(&[], |sheet| sheet.merges()))
     }
 
+    /// The frozen panes of the selected Sheet, as rows and columns, after its
+    /// last row; `(0, 0)` without them (spec §6, §9.1).
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] before any `select_sheet`, before the last row
+    /// or if an earlier error poisoned the Reader.
+    pub fn frozen_panes(&mut self) -> Result<(u32, u16)> {
+        self.check_selected("frozen_panes")?;
+        // Spec §6: a Sheet that is not a worksheet has none.
+        self.sheet.as_ref().map_or(Ok((0, 0)), |sheet| {
+            sheet
+                .frozen_panes()
+                .ok_or_else(|| Error::before_last_row("frozen_panes"))
+        })
+    }
+
     fn check_selected(&self, method: &str) -> Result<()> {
         self.poisoned.check()?;
         if self.selected.is_none() {
@@ -3998,6 +4015,49 @@ mod tests {
             }
             assert_eq!(read, rows, "{body}");
             assert_eq!(reader.merged_ranges().unwrap(), expected, "{body}");
+        }
+    }
+
+    // Spec §9.1 (#827 11.12b): the values are those that Excel shows (tried on
+    // 2026-12-26), but for the panes it refuses with the whole file, the last
+    // four; [ECMA-376-1] §18.3.1.66.
+    #[test]
+    fn the_frozen_panes_are_those_of_the_first_view() {
+        let pane = |attributes: &str| {
+            format!("<sheetView workbookViewId=\"0\"><pane {attributes}/></sheetView>")
+        };
+        let frozen = |attributes: &str| pane(&format!("{attributes} state=\"frozen\""));
+        let none = "<sheetView workbookViewId=\"1\"/>";
+        for (views, expected) in [
+            (frozen("ySplit=\"1\" topLeftCell=\"A2\""), (1, 0)),
+            (frozen("xSplit=\"1\" ySplit=\"2\""), (2, 1)),
+            (pane("ySplit=\"1\" state=\"frozenSplit\""), (1, 0)),
+            (pane("ySplit=\"1200\" topLeftCell=\"A5\""), (0, 0)),
+            (pane("ySplit=\"1\" state=\"split\""), (0, 0)),
+            (pane("ySplit=\"1\" state=\"foo\""), (0, 0)),
+            (frozen("xSplit=\"0\" ySplit=\"0\""), (0, 0)),
+            (frozen("ySplit=\"2.7\""), (2, 0)),
+            (frozen("ySplit=\"0.5\""), (0, 0)),
+            (frozen("ySplit=\"1e1\""), (10, 0)),
+            (frozen("ySplit=\" 2 \""), (0, 0)),
+            (frozen("ySplit=\"NaN\""), (0, 0)),
+            (frozen("xSplit=\"x\" ySplit=\"1\""), (1, 0)),
+            (
+                frozen("xSplit=\"16383\" ySplit=\"1048575\""),
+                (1_048_575, 16_383),
+            ),
+            (frozen("ySplit=\"1\"") + none, (1, 0)),
+            (none.to_owned() + &frozen("ySplit=\"1\""), (0, 0)),
+            (String::new(), (0, 0)),
+            (frozen("ySplit=\"-1\""), (0, 0)),
+            (frozen("xSplit=\"16384\""), (0, 0)),
+            (frozen("ySplit=\"1048576\""), (0, 0)),
+            (frozen("ySplit=\"1e99\""), (0, 0)),
+        ] {
+            let body = format!("<sheetViews>{views}</sheetViews><sheetData/>");
+            let mut reader = worksheet(&body).unwrap();
+            assert!(reader.next_row().unwrap().is_none());
+            assert_eq!(reader.frozen_panes().unwrap(), expected, "{views}");
         }
     }
 

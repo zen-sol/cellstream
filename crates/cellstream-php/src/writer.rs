@@ -131,9 +131,16 @@ impl Writer {
     /// Starts the Sheet `$name` with the widths in characters of
     /// `$columnWidths`, keyed by 0-based column, and `$defaultColumnWidth`
     /// for the others, shown or hidden as `$visibility` and open first if
-    /// `$active`, closing the previous one (§5.4, §7.2, §9.0).
+    /// `$active`, with `$frozenRows` and `$frozenColumns` that do not scroll,
+    /// closing the previous one (§5.4, §7.2, §9.0).
     #[php(optional = columnWidths)]
-    #[php(defaults(visibility = SheetVisibility::Visible, active = Coerced(false)))]
+    #[php(defaults(
+        visibility = SheetVisibility::Visible,
+        active = Coerced(false),
+        frozenRows = 0,
+        frozenColumns = 0
+    ))]
+    #[expect(clippy::too_many_arguments, reason = "the addSheet() of §7")]
     fn add_sheet(
         self_: &mut ZendClassObject<Self>,
         name: Coerced<Bytes>,
@@ -141,6 +148,8 @@ impl Writer {
         defaultColumnWidth: Coerced<Option<f64>>,
         visibility: SheetVisibility,
         active: Coerced<bool>,
+        frozenRows: Coerced<i64>,
+        frozenColumns: Coerced<i64>,
     ) -> PhpResult<SheetWriter> {
         let sheet = guarded(self_, |writer| {
             // A closed or poisoned Writer comes before the arguments (§8.5).
@@ -164,7 +173,11 @@ impl Writer {
             let name = utf8(&name, "the name of a Sheet")?;
             let mut options = SheetOptions::from(&widths)
                 .visibility(visibility.into())
-                .active(active.0);
+                .active(active.0)
+                .frozen_panes(
+                    frozen(frozenRows.0, u32::MAX, "$frozenRows")?,
+                    frozen(frozenColumns.0, u16::MAX, "$frozenColumns")?,
+                );
             if let Some(width) = defaultColumnWidth.0 {
                 options = options.default_column_width(width);
             }
@@ -476,6 +489,19 @@ pub(crate) fn value_of(value: &Zval) -> Result<Value<'_>, Refused> {
     } else {
         Err(type_error("a value of $values has a type §7.1 does not map").into())
     }
+}
+
+/// The `count` rows or columns of the `argument` of `addSheet` for the Core,
+/// where `max`, the most that its type holds, is past every grid.
+///
+/// # Errors
+///
+/// `\ValueError` for a negative count.
+fn frozen<T: TryFrom<i64>>(count: i64, max: T, argument: &str) -> PhpResult<T> {
+    if count < 0 {
+        return Err(value_error(format!("{argument} is negative")));
+    }
+    Ok(T::try_from(count).unwrap_or(max))
 }
 
 /// The `$compression` of `create` for the Core, checked here in every File

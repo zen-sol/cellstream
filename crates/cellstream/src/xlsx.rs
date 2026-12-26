@@ -307,8 +307,9 @@ impl<W: Write> Writer<W> {
     /// empty, none of `[ ] : * ? / \` nor a character that XML 1.0 cannot
     /// hold (spec §9.0), no `'` at either end, unique regardless of case) or
     /// a width that is not a number from 0 to 255;
-    /// [`ErrorKind::LimitExceeded`] for a name longer than 31 characters or a
-    /// column beyond 16,384;
+    /// [`ErrorKind::LimitExceeded`] for a name longer than 31 characters, a
+    /// column beyond 16,384 or frozen panes that leave no row or no column to
+    /// scroll;
     /// [`ErrorKind::Usage`] for a column given twice; [`ErrorKind::Io`] if
     /// writing fails.
     pub fn start_sheet<'a>(
@@ -328,7 +329,8 @@ impl<W: Write> Writer<W> {
             this.zip
                 .start_entry(&package::sheet_part(this.sheets.len()))?;
             let runs = digit.runs(options.column_widths, default);
-            let head = package::sheet_head(&runs, default, digit, this.normal_chosen);
+            let frozen = options.frozen_panes;
+            let head = package::sheet_head(frozen, &runs, default, digit, this.normal_chosen);
             this.zip.write(head.as_bytes())?;
             this.sheets.push(name.to_owned());
             this.visibilities.push(options.visibility);

@@ -110,6 +110,8 @@ pub(crate) struct Sheet {
     pub(crate) widths: BTreeMap<u16, f64>,
     pub(crate) default_width: Option<f64>,
     pub(crate) merges: Vec<CellRange>,
+    /// The frozen rows and columns.
+    pub(crate) frozen_panes: (u32, u16),
 }
 
 impl Sheet {
@@ -122,6 +124,7 @@ impl Sheet {
             widths: BTreeMap::new(),
             default_width: None,
             merges: Vec::new(),
+            frozen_panes: (0, 0),
         }
     }
 }
@@ -194,6 +197,7 @@ fn write(format: Format, workbook: &Workbook) -> cellstream::Result<Vec<u8>> {
         let widths: Vec<(u16, f64)> = sheet.widths.iter().map(|(&c, &w)| (c, w)).collect();
         let mut options = SheetOptions::from(&widths)
             .visibility(sheet.visibility)
+            .frozen_panes(sheet.frozen_panes.0, sheet.frozen_panes.1)
             .active(workbook.active == Some(at));
         if let Some(width) = sheet.default_width {
             options = options.default_column_width(width);
@@ -285,12 +289,14 @@ fn read(format: Format, bytes: Vec<u8>) -> Result<Workbook, String> {
             })
             .collect::<Result<_, String>>()?;
         let merges = reader.merged_ranges().map_err(text)?.to_vec();
+        let frozen_panes = reader.frozen_panes().map_err(text)?;
         sheets.push(Sheet {
             visibility,
             cells,
             widths,
             default_width,
             merges,
+            frozen_panes,
             ..Sheet::new(name)
         });
     }
@@ -397,6 +403,7 @@ pub(crate) fn normalize_for(format: Format, workbook: &Workbook) -> Workbook {
                 widths,
                 default_width,
                 merges: sheet.merges.clone(),
+                frozen_panes: sheet.frozen_panes,
                 ..Sheet::new(sheet.name.clone())
             }
         })

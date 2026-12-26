@@ -36,6 +36,8 @@ use crate::{
 
 /// The `fHidden` bit of the options of [MS-XLS] 2.4.53 `ColInfo`.
 const HIDDEN: u16 = 0x0001;
+/// The `fFrozenRt` bit of the flags of [MS-XLS] 2.4.346 `Window2`.
+const FROZEN: u16 = 0x0008;
 /// Bytes accounted for each column width.
 const WIDTH_ESTIMATE: usize = 12;
 /// Bytes accounted for each merged range.
@@ -102,6 +104,18 @@ struct Ptgs {
     extra: usize,
 }
 
+/// What was read of the first window of the Sheet: [MS-XLS] 2.4.346
+/// `Window2`, then its 2.4.189 `Pane`; a Workbook open in more windows has
+/// the records of each.
+#[derive(Clone, Copy)]
+enum Window {
+    Unread,
+    /// Its panes are frozen, and its `Pane` is still to come.
+    Frozen,
+    /// Its frozen rows and columns are known.
+    Read(u32, u16),
+}
+
 /// The reading of the rows of one Sheet.
 pub(super) struct SheetRows {
     sheet: String,
@@ -122,6 +136,7 @@ pub(super) struct SheetRows {
     digit: DigitWidth,
     /// The merged ranges, read with the rows (spec §5.5).
     merges: Vec<CellRange>,
+    window: Window,
     /// The masters of the shared and array Formulas (spec §5.2).
     masters: FormulaMasters,
     /// The row and column of the Formula record just read, which a
@@ -149,6 +164,7 @@ impl SheetRows {
             dx_gcol: None,
             digit,
             merges: Vec::new(),
+            window: Window::Unread,
             masters: FormulaMasters::new(formulas),
             last_formula: None,
             ranges_charge: Charge::default(),
@@ -298,7 +314,8 @@ impl SheetRows {
                 Some(record) if width_len(record).is_some() => {
                     self.read_width(record, records, budget)?;
                 }
-                Some(record @ (kind::BOF | kind::MERGE_CELLS)) => {
+                // The last two are here in a Sheet without rows.
+                Some(record @ (kind::BOF | kind::MERGE_CELLS | kind::WINDOW2 | kind::PANE)) => {
                     self.take(Some(record), records, budget)?;
                 }
                 Some(record) if matches!(record, kind::EOF | kind::ROW) || is_cell(record) => {
@@ -444,6 +461,49 @@ impl SheetRows {
     /// The merged ranges read so far.
     pub(super) fn merges(&self) -> &[CellRange] {
         &self.merges
+    }
+
+    /// The frozen rows and columns read so far.
+    pub(super) fn frozen_panes(&self) -> (u32, u16) {
+        match self.window {
+            Window::Read(rows, columns) => (rows, columns),
+            Window::Unread | Window::Frozen => (0, 0),
+        }
+    }
+
+    /// A `Window2`: `fFrozenRt` says whether the panes are frozen; a record
+    /// too short to have it says nothing (spec §9.2).
+    fn window2<R: Read>(&mut self, records: &mut Records<R>) -> Result<()> {
+        self.window = match self.window {
+            Window::Unread if records.left() >= 2 => {
+                let mut flags = [0; 2];
+                records.read(&mut flags)?;
+                if u16::from_le_bytes(flags) & FROZEN == 0 {
+                    Window::Read(0, 0)
+                } else {
+                    Window::Frozen
+                }
+            }
+            Window::Unread | Window::Frozen => Window::Read(0, 0),
+            read @ Window::Read(..) => read,
+        };
+        Ok(())
+    }
+
+    /// The `Pane` of a frozen window: `x` columns and `y` rows; a record too
+    /// short to have them says nothing, and an `x` past 255, the most it can
+    /// be, is none (spec §9.2).
+    fn pane<R: Read>(&mut self, records: &mut Records<R>) -> Result<()> {
+        if matches!(self.window, Window::Frozen) {
+            self.window = Window::Read(0, 0);
+            if records.left() >= 4 {
+                let mut data = [0; 4];
+                records.read(&mut data)?;
+                let columns = Some(u16_at(&data, 0)).filter(|&x| x <= MAX_COLUMN);
+                self.window = Window::Read(u32::from(u16_at(&data, 2)), columns.unwrap_or(0));
+            }
+        }
+        Ok(())
     }
 
     /// An [MS-XLS] 2.4.168 `MergeCells`: the ranges present count, not
@@ -687,6 +747,8 @@ impl SheetRows {
                 self.merge_cells(records, budget)?;
                 Ok(true)
             }
+            Some(kind::WINDOW2) => self.window2(records).map(|()| true),
+            Some(kind::PANE) => self.pane(records).map(|()| true),
             // Spec §9.2: `read_widths` took it already, unless cut short.
             Some(record) if let Some(len) = width_len(record) => {
                 records.read(&mut [0; COL_INFO][..len])?;

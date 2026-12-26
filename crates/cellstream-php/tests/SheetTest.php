@@ -336,7 +336,7 @@ final class SheetTest extends TestCase
         $reader = Reader::open(self::fixture('excel/merged.xlsx'));
         $stale = $reader->firstSheet();
         $reader->firstSheet();
-        foreach (['columnWidths', 'defaultColumnWidth', 'mergedRanges'] as $method) {
+        foreach (['columnWidths', 'defaultColumnWidth', 'mergedRanges', 'frozenRows', 'frozenColumns'] as $method) {
             try {
                 $stale->$method();
                 self::fail("no exception from $method");
@@ -346,7 +346,7 @@ final class SheetTest extends TestCase
         }
         $sheet = $reader->firstSheet();
         $reader->close();
-        foreach (['columnWidths', 'defaultColumnWidth', 'mergedRanges'] as $method) {
+        foreach (['columnWidths', 'defaultColumnWidth', 'mergedRanges', 'frozenRows', 'frozenColumns'] as $method) {
             try {
                 $sheet->$method();
                 self::fail("no exception from $method");

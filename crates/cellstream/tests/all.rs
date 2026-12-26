@@ -22,6 +22,7 @@ mod csv_round_trip;
 mod custom_properties;
 mod default_width;
 mod formula_errors;
+mod frozen_panes;
 mod io_errors;
 mod model;
 mod normal_font;

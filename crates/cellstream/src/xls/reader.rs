@@ -480,9 +480,25 @@ impl<R: Read + Seek> Reader<R> {
         self.check_selected("merged_ranges")?;
         match &self.rows {
             Some(rows) if rows.is_done() => Ok(rows.merges()),
-            Some(_) => Err(Error::merges_before_last_row()),
+            Some(_) => Err(Error::before_last_row("merged_ranges")),
             // Spec §6: a Sheet that is not a worksheet has none.
             None => Ok(&[]),
+        }
+    }
+
+    /// The frozen panes of the selected Sheet, as rows and columns, after its
+    /// last row; `(0, 0)` without them (spec §6, §9.2).
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] before any `select_sheet`, before the last row
+    /// or if an earlier error poisoned the Reader.
+    pub fn frozen_panes(&mut self) -> Result<(u32, u16)> {
+        self.check_selected("frozen_panes")?;
+        match &self.rows {
+            Some(rows) if rows.is_done() => Ok(rows.frozen_panes()),
+            Some(_) => Err(Error::before_last_row("frozen_panes")),
+            None => Ok((0, 0)),
         }
     }
 
@@ -3213,6 +3229,59 @@ mod tests {
         let sheet = [merge_cells(1, &[[0, 1, 0, 256]])];
         let error = rows_of(book(&globals, &sheet)).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::Corrupt, "{error}");
+    }
+
+    // Spec §9.2 (#827 11.12b); [MS-XLS] 2.4.346 Window2, 2.4.189 Pane: the
+    // panes of the first window, if `fFrozenRt` says they are frozen, with
+    // the Cells in order or not, or without any.
+    #[test]
+    fn the_frozen_panes_are_those_of_the_first_window() {
+        let mut globals = default_fonts();
+        globals.extend(default_xfs());
+        let window = |flags: u16| {
+            let mut data = flags.to_le_bytes().to_vec();
+            data.resize(18, 0);
+            (kind::WINDOW2, data)
+        };
+        let pane = |x: u16, y: u16| {
+            let data = [x, y, y, x, 0].into_iter().flat_map(u16::to_le_bytes);
+            (kind::PANE, data.collect())
+        };
+        // `fFrozenRt`, with and without `fFrozenNoSplit`.
+        let (frozen, split_before) = (window(0x01BE), window(0x00BE));
+        let split = window(0x00B6);
+        for (records, expected) in [
+            (vec![frozen.clone(), pane(1, 2)], (2, 1)),
+            (vec![split_before, pane(0, 1)], (1, 0)),
+            (vec![frozen.clone(), pane(255, 65_535)], (65_535, 255)),
+            (vec![split.clone(), pane(0, 1200)], (0, 0)),
+            // Excel saves this for panes past the grid of xls.
+            (vec![frozen.clone()], (0, 0)),
+            (vec![pane(1, 2), frozen.clone()], (0, 0)),
+            (vec![frozen.clone(), pane(256, 1)], (1, 0)),
+            // A second window.
+            (
+                vec![frozen.clone(), pane(0, 1), frozen.clone(), pane(0, 3)],
+                (1, 0),
+            ),
+            (vec![split, frozen.clone(), pane(0, 3)], (0, 0)),
+            (vec![frozen.clone(), frozen.clone(), pane(0, 3)], (0, 0)),
+            // Records cut short.
+            (vec![(kind::WINDOW2, vec![0xBE]), pane(0, 1)], (0, 0)),
+            (vec![frozen, (kind::PANE, vec![0, 0, 1])], (0, 0)),
+            (vec![], (0, 0)),
+        ] {
+            let ordered = [number(0, 0, 15, 1.0), number(1, 0, 15, 1.0)];
+            let backwards = [number(1, 0, 15, 1.0), number(0, 0, 15, 1.0)];
+            for cells in [&ordered[..], &backwards, &[]] {
+                let sheet: Vec<_> = cells.iter().cloned().chain(records.clone()).collect();
+                let mut reader =
+                    Reader::open(book(&globals, &sheet), ReadOptions::default()).unwrap();
+                reader.select_sheet(0).unwrap();
+                while reader.next_row().unwrap().is_some() {}
+                assert_eq!(reader.frozen_panes().unwrap(), expected, "{records:?}");
+            }
+        }
     }
 
     // Spec §9.2: a nested substream (an embedded chart, [MS-XLS] 2.1.7.20.5

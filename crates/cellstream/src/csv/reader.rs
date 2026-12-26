@@ -249,9 +249,27 @@ impl<R: Read> Reader<R> {
             return Err(Error::no_selected_sheet("merged_ranges"));
         }
         if !self.done {
-            return Err(Error::merges_before_last_row());
+            return Err(Error::before_last_row("merged_ranges"));
         }
         Ok(&[])
+    }
+
+    /// The frozen panes, as rows and columns: a csv has none, but as in the
+    /// other formats they come after the last row (spec §6).
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] before any `select_sheet`, before the last row
+    /// or if an earlier error poisoned the Reader.
+    pub fn frozen_panes(&mut self) -> Result<(u32, u16)> {
+        self.poisoned.check()?;
+        if !self.selected {
+            return Err(Error::no_selected_sheet("frozen_panes"));
+        }
+        if !self.done {
+            return Err(Error::before_last_row("frozen_panes"));
+        }
+        Ok((0, 0))
     }
 
     /// The rows of the Sheet, owned: slower than

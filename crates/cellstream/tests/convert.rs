@@ -472,6 +472,54 @@ fn the_active_sheet_is_kept_unless_it_is_hidden() {
     }
 }
 
+// #827 11.12b.
+#[test]
+fn the_frozen_panes_are_copied() {
+    for from in WORKBOOKS {
+        for to in WORKBOOKS {
+            let dir = tempfile::tempdir().unwrap();
+            let source = dir.path().join(format!("from.{}", extension(from)));
+            let target = dir.path().join(format!("to.{}", extension(to)));
+            let panes = [(1, 0), (0, 0), (2, 3)];
+            let mut writer = create_path(&source, WriteOptions::default()).unwrap();
+            for (name, (rows, columns)) in ["One", "Two", "Three"].into_iter().zip(panes) {
+                let options = SheetOptions::default().frozen_panes(rows, columns);
+                writer.start_sheet(name, options).unwrap();
+                writer.add_row(0, [(0, CellInput::new(1.0))], None).unwrap();
+            }
+            writer.finish().unwrap();
+            assert!(convert(&source, &target).unwrap().is_empty());
+            let mut reader = open_path(&target, ReadOptions::default()).unwrap();
+            for (index, expected) in panes.into_iter().enumerate() {
+                reader.select_sheet(index).unwrap();
+                while reader.next_row().unwrap().is_some() {}
+                assert_eq!(reader.frozen_panes().unwrap(), expected, "{from:?} {to:?}");
+            }
+        }
+    }
+}
+
+// User decision (#827 11.12b): no data is lost, so it is not a loss.
+#[test]
+fn frozen_panes_that_the_target_cannot_hold_are_left_out() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("from.xlsx");
+    let mut writer = create_path(&source, WriteOptions::default()).unwrap();
+    for (name, rows, columns) in [("rows", 65_536, 1), ("columns", 1, 256)] {
+        let options = SheetOptions::default().frozen_panes(rows, columns);
+        writer.start_sheet(name, options).unwrap();
+    }
+    writer.finish().unwrap();
+    let target = dir.path().join("to.xls");
+    assert!(convert(&source, &target).unwrap().is_empty());
+    let mut reader = open_path(&target, ReadOptions::default()).unwrap();
+    for index in 0..2 {
+        reader.select_sheet(index).unwrap();
+        assert!(reader.next_row().unwrap().is_none());
+        assert_eq!(reader.frozen_panes().unwrap(), (0, 0), "{index}");
+    }
+}
+
 // User decision (#827 11.12a): when the active Sheet is a chartsheet, which is
 // not copied, the first visible one is active, and only the skipped Sheets are
 // losses.

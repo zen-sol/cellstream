@@ -2,12 +2,15 @@
 //! §3.1.3.5, §3.10), for the view of the Workbook (spec §9.3): ODF leaves
 //! their names to the application, and these are those of `LibreOffice`.
 
+use std::fmt::Write as _;
 use std::io::{BufRead, BufReader, Read, Seek};
 
 use super::OFFICE_NS;
+use crate::grid::{MAX_COLUMN, MAX_ROW};
 use crate::memory::{Charge, MemoryBudget};
 use crate::reader::{SheetInfo, SheetSelector, find_sheet};
-use crate::xml::push_text;
+use crate::sheet_name::same_sheet_name;
+use crate::xml::{push_attribute, push_text};
 use crate::xml_reader::{Element, XmlEvent, XmlReader};
 use crate::zip_source::ZipSource;
 use crate::{ErrorKind, Result};
@@ -16,22 +19,57 @@ use crate::{ErrorKind, Result};
 pub(super) const SETTINGS: &str = "settings.xml";
 /// The namespace of the settings (ODF 1.4 Part 3 §3.1.3, Table 1).
 const CONFIG_NS: &str = "urn:oasis:names:tc:opendocument:xmlns:config:1.0";
+/// The mode of a split that is frozen, in `LibreOffice`; 1 only splits.
+const FROZEN: &str = "2";
 
-/// `settings.xml` after the declaration, for the active Sheet `name`, with
-/// the names and the only view that `LibreOffice` writes.
-pub(super) fn xml(name: &str) -> String {
-    let mut table = String::new();
-    push_text(&mut table, name);
-    format!(
+/// `settings.xml` after the declaration, for the active Sheet `active` and
+/// the frozen rows and columns of `sheets`, with the names and the only view
+/// that `LibreOffice` writes; `write` takes it in pieces.
+///
+/// # Errors
+///
+/// Those of `write`.
+pub(super) fn write_xml<'a>(
+    active: &str,
+    sheets: impl Iterator<Item = (&'a str, (u32, u16))>,
+    mut write: impl FnMut(&[u8]) -> Result<()>,
+) -> Result<()> {
+    let mut xml = format!(
         "<office:document-settings xmlns:office=\"{OFFICE_NS}\" xmlns:config=\"{CONFIG_NS}\" \
          xmlns:ooo=\"http://openoffice.org/2004/office\" office:version=\"1.4\"><office:settings>\
          <config:config-item-set config:name=\"ooo:view-settings\">\
          <config:config-item-map-indexed config:name=\"Views\"><config:config-item-map-entry>\
-         <config:config-item config:name=\"ViewId\" config:type=\"string\">view1</config:config-item>\
-         <config:config-item config:name=\"ActiveTable\" config:type=\"string\">{table}</config:config-item>\
-         </config:config-item-map-entry></config:config-item-map-indexed></config:config-item-set>\
-         </office:settings></office:document-settings>"
-    )
+         <config:config-item config:name=\"ViewId\" config:type=\"string\">view1</config:config-item>"
+    );
+    let mut frozen = sheets.filter(|&(_, panes)| panes != (0, 0)).peekable();
+    if frozen.peek().is_some() {
+        xml.push_str("<config:config-item-map-named config:name=\"Tables\">");
+        for (name, (rows, columns)) in frozen {
+            xml.push_str("<config:config-item-map-entry config:name=\"");
+            push_attribute(&mut xml, name);
+            xml.push_str("\">");
+            for (split, count) in [("Horizontal", u32::from(columns)), ("Vertical", rows)] {
+                if count > 0 {
+                    let _ = write!(
+                        xml,
+                        "<config:config-item config:name=\"{split}SplitMode\" config:type=\"short\">{FROZEN}</config:config-item>\
+                         <config:config-item config:name=\"{split}SplitPosition\" config:type=\"int\">{count}</config:config-item>"
+                    );
+                }
+            }
+            xml.push_str("</config:config-item-map-entry>");
+            write(xml.as_bytes())?;
+            xml.clear();
+        }
+        xml.push_str("</config:config-item-map-named>");
+    }
+    xml.push_str("<config:config-item config:name=\"ActiveTable\" config:type=\"string\">");
+    push_text(&mut xml, active);
+    xml.push_str(
+        "</config:config-item></config:config-item-map-entry></config:config-item-map-indexed>\
+         </config:config-item-set></office:settings></office:document-settings>",
+    );
+    write(xml.as_bytes())
 }
 
 /// The index among `sheets` of the one that the first view with an active
@@ -47,67 +85,193 @@ pub(super) fn active_sheet<R: Read + Seek>(
     sheets: &[SheetInfo],
     budget: &mut MemoryBudget,
 ) -> Result<usize> {
-    let mut name = String::new();
-    let mut charge = Charge::default();
-    let read = match zip.entry(SETTINGS) {
+    read(zip, budget, |xml, text, charge, budget| {
+        let found = parse_active(xml, text, charge, budget)?;
+        Ok(found.then(|| find_sheet(sheets, SheetSelector::Name(text)).unwrap_or(0)))
+    })
+}
+
+/// The frozen rows and columns of the Sheet `name` in the first view, the
+/// only one that `LibreOffice` opens; none without them or when the part is
+/// broken (spec §9.3).
+///
+/// # Errors
+///
+/// Those of [`active_sheet`].
+// shortcut: it reads the part again for each Sheet; keep the panes of all of
+// them, in the budget, if Workbooks of thousands of Sheets turn out slow.
+pub(super) fn frozen_panes<R: Read + Seek>(
+    zip: &mut ZipSource<R>,
+    name: &str,
+    budget: &mut MemoryBudget,
+) -> Result<(u32, u16)> {
+    read(zip, budget, |xml, text, charge, budget| {
+        parse_panes(xml, name, text, charge, budget)
+    })
+}
+
+/// What `parse` finds in the part, with a text to fill in the budget; the
+/// default if it finds nothing or the part is missing or broken.
+fn read<R: Read + Seek, T: Default>(
+    zip: &mut ZipSource<R>,
+    budget: &mut MemoryBudget,
+    parse: impl FnOnce(
+        &mut XmlReader<BufReader<crate::zip_source::ZipEntry<R>>>,
+        &mut String,
+        &mut Charge,
+        &mut MemoryBudget,
+    ) -> Result<Option<T>>,
+) -> Result<T> {
+    let found = match zip.entry(SETTINGS) {
         Ok(Some(entry)) => {
             let mut xml = XmlReader::new(BufReader::new(entry), SETTINGS);
-            let read = parse(&mut xml, &mut name, &mut charge, budget);
+            let mut text = String::new();
+            let mut charge = Charge::default();
+            let found = parse(&mut xml, &mut text, &mut charge, budget);
+            charge.clear(budget);
             xml.release(budget);
-            read
+            found
         }
-        Ok(None) => Ok(false),
+        Ok(None) => Ok(None),
         Err(error) => Err(error),
     };
-    charge.clear(budget);
-    match read {
-        Ok(true) => Ok(find_sheet(sheets, SheetSelector::Name(&name)).unwrap_or(0)),
+    match found {
         Err(error) if error.kind() != ErrorKind::Corrupt => Err(error),
-        Ok(false) | Err(_) => Ok(0),
+        found => Ok(found.ok().flatten().unwrap_or_default()),
+    }
+}
+
+/// Where a parser is: the views are the children of the element at depth 4,
+/// their list, and their children hold the items.
+#[derive(Default)]
+struct Place {
+    depth: usize,
+    /// Whether the element open at depth 3 is the set of the view, and the
+    /// one at depth 4 its list of views.
+    in_set: bool,
+    in_views: bool,
+}
+
+impl Place {
+    /// Enters `element` and gives its depth.
+    fn enter(&mut self, element: &Element<'_>) -> Result<usize> {
+        self.depth += 1;
+        match self.depth {
+            // The prefix of the name is the application's own.
+            3 => {
+                self.in_set = is_named(element, "config-item-set", |name| {
+                    name.rsplit(':').next() == Some("view-settings")
+                })?;
+            }
+            4 => {
+                self.in_views = self.in_set
+                    && is_named(element, "config-item-map-indexed", |name| name == "Views")?;
+            }
+            _ => {}
+        }
+        Ok(self.depth)
+    }
+
+    fn leave(&mut self) {
+        self.depth = self.depth.saturating_sub(1);
     }
 }
 
 /// Reads into `name` the `ActiveTable` of the first view that has one:
 /// `false` without it.
-fn parse<B: BufRead>(
+fn parse_active<B: BufRead>(
     xml: &mut XmlReader<B>,
     name: &mut String,
     charge: &mut Charge,
     budget: &mut MemoryBudget,
 ) -> Result<bool> {
-    let mut depth = 0_usize;
-    // Whether the element open at depth 3 is the set of the view, and the one
-    // at depth 4 its list of views, whose entries hold the items.
-    let mut in_set = false;
-    let mut in_views = false;
+    let mut place = Place::default();
     let mut in_item = false;
     loop {
         match xml.next(budget)? {
             XmlEvent::Start(element) => {
-                depth += 1;
-                match depth {
-                    // The prefix of the name is the application's own.
-                    3 => {
-                        in_set = is_named(&element, "config-item-set", |name| {
-                            name.rsplit(':').next() == Some("view-settings")
-                        })?;
-                    }
-                    4 => {
-                        in_views = in_set
-                            && is_named(&element, "config-item-map-indexed", |name| {
-                                name == "Views"
-                            })?;
-                    }
-                    6 if in_views => {
-                        in_item = is_named(&element, "config-item", |name| name == "ActiveTable")?;
-                    }
-                    _ => {}
+                if place.enter(&element)? == 6 && place.in_views {
+                    in_item = is_named(&element, "config-item", |name| name == "ActiveTable")?;
                 }
             }
             XmlEvent::Text(piece) if in_item => charge.push_str(name, &piece, budget)?,
-            XmlEvent::End if in_item && depth == 6 => return Ok(true),
-            XmlEvent::End => depth = depth.saturating_sub(1),
+            XmlEvent::End if in_item && place.depth == 6 => return Ok(true),
+            XmlEvent::End => place.leave(),
             XmlEvent::Eof => return Ok(false),
+            XmlEvent::Text(_) | XmlEvent::Other => {}
+        }
+    }
+}
+
+/// The items of a Sheet that hold its frozen panes.
+const PANE_ITEMS: [&str; 4] = [
+    "HorizontalSplitMode",
+    "HorizontalSplitPosition",
+    "VerticalSplitMode",
+    "VerticalSplitPosition",
+];
+
+/// The frozen rows and columns of the Sheet `sheet` in the first view, with
+/// the text of each item in `text`; none without them.
+fn parse_panes<B: BufRead>(
+    xml: &mut XmlReader<B>,
+    sheet: &str,
+    text: &mut String,
+    charge: &mut Charge,
+    budget: &mut MemoryBudget,
+) -> Result<Option<(u32, u16)>> {
+    let mut place = Place::default();
+    let mut in_tables = false;
+    let mut in_table = false;
+    // The place among the items of the one that is open.
+    let mut item = None;
+    let mut frozen = [false; 2];
+    let mut positions = [0_u32; 2];
+    loop {
+        match xml.next(budget)? {
+            XmlEvent::Start(element) => match place.enter(&element)? {
+                6 if place.in_views => {
+                    in_tables =
+                        is_named(&element, "config-item-map-named", |name| name == "Tables")?;
+                }
+                7 if in_tables => {
+                    in_table = is_named(&element, "config-item-map-entry", |name| {
+                        same_sheet_name(name, sheet)
+                    })?;
+                }
+                8 if in_table => {
+                    text.clear();
+                    for (at, name) in PANE_ITEMS.iter().enumerate() {
+                        if is_named(&element, "config-item", |found| found == *name)? {
+                            item = Some(at);
+                        }
+                    }
+                }
+                _ => {}
+            },
+            XmlEvent::Text(piece) if item.is_some() => charge.push_str(text, &piece, budget)?,
+            XmlEvent::End => {
+                match place.depth {
+                    8 => match item.take() {
+                        Some(at) if at % 2 == 0 => frozen[at / 2] = text == FROZEN,
+                        Some(at) => positions[at / 2] = text.parse().unwrap_or(0),
+                        None => {}
+                    },
+                    7 if in_table => {
+                        let split = |at: usize, last: u32| {
+                            Some(positions[at]).filter(|&split| frozen[at] && split <= last)
+                        };
+                        let columns = split(0, u32::from(MAX_COLUMN)).unwrap_or(0);
+                        let rows = split(1, MAX_ROW).unwrap_or(0);
+                        return Ok(Some((rows, u16::try_from(columns).unwrap_or(0))));
+                    }
+                    6 => in_tables = false,
+                    5 if place.in_views => return Ok(None),
+                    _ => {}
+                }
+                place.leave();
+            }
+            XmlEvent::Eof => return Ok(None),
             XmlEvent::Text(_) | XmlEvent::Other => {}
         }
     }

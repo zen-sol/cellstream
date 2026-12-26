@@ -77,6 +77,8 @@ pub(super) struct SheetReader<R> {
     widths: Vec<WidthRange>,
     /// The pixels that `<sheetFormatPr>` gives to the other columns.
     default_width: Option<u16>,
+    /// The frozen rows and columns of the first `<sheetView>`.
+    frozen_panes: (u32, u16),
     /// The digits of the Normal font, which give the pixels.
     digit: DigitWidth,
     /// The merged ranges of `<mergeCells>`, complete after the rows.
@@ -157,6 +159,7 @@ impl<R: Read + Seek> SheetReader<R> {
             at_end: false,
             widths: Vec::new(),
             default_width: None,
+            frozen_panes: (0, 0),
             digit,
             merges: Vec::new(),
             merges_read: false,
@@ -557,6 +560,8 @@ impl<R: Read + Seek> SheetReader<R> {
         let mut in_cols = false;
         let mut in_merges = false;
         let mut has_format = false;
+        // The `<sheetView>` met so far, all windows of the same Sheet.
+        let mut views = 0_u32;
         loop {
             match self.xml.next(budget)? {
                 XmlEvent::Start(element) => {
@@ -604,6 +609,11 @@ impl<R: Read + Seek> SheetReader<R> {
                                 budget,
                             )?;
                         }
+                        // Spec §9.1: only `<sheetViews>` has them.
+                        3 if element.is(MAIN_NS, "sheetView") => views += 1,
+                        4 if views == 1 && element.is(MAIN_NS, "pane") => {
+                            self.frozen_panes = frozen_panes(&element);
+                        }
                         _ => {}
                     }
                 }
@@ -647,6 +657,11 @@ impl<R: Read + Seek> SheetReader<R> {
         &self.merges
     }
 
+    /// The frozen rows and columns, once all the rows are read.
+    pub(super) fn frozen_panes(&self) -> Option<(u32, u16)> {
+        self.done.then_some(self.frozen_panes)
+    }
+
     /// The widths of `<cols>` and of `<sheetFormatPr>` (spec §5.4).
     pub(super) fn widths(&self) -> ColumnWidths {
         ColumnWidths::from_pixels(self.widths.clone(), self.default_width, self.digit)
@@ -663,7 +678,7 @@ impl<R: Read + Seek> SheetReader<R> {
     /// ranges do not fit; [`ErrorKind::Io`] if reading fails.
     pub(super) fn merged_ranges(&mut self, budget: &mut MemoryBudget) -> Result<&[CellRange]> {
         if !self.done {
-            return Err(Error::merges_before_last_row());
+            return Err(Error::before_last_row("merged_ranges"));
         }
         if !self.merges_read {
             self.read_merges(budget)?;
@@ -727,6 +742,36 @@ fn default_width(element: &Element<'_>, digit: DigitWidth) -> Option<u16> {
                 .contains(&chars)
                 .then(|| digit.base_width_pixels(chars))
         })
+}
+
+/// The rows and the columns that `element`, a `<pane>` ([ECMA-376-1]
+/// §18.3.1.66), freezes: none if it only splits the window. As Excel, a split
+/// is cut to a whole number, and one that cannot be read is none (tried on
+/// 2026-12-26; spec §9.1).
+fn frozen_panes(element: &Element<'_>) -> (u32, u16) {
+    let attribute = |name| element.attribute(None, name).ok().flatten();
+    if !matches!(
+        attribute("state").as_deref(),
+        Some("frozen" | "frozenSplit")
+    ) {
+        return (0, 0);
+    }
+    let split = |name, last: u32| {
+        let split = attribute(name).and_then(|split| split.parse::<f64>().ok());
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "a number from 0 to the grid, cut on purpose"
+        )]
+        split
+            .filter(|split| (0.0..f64::from(last) + 1.0).contains(split))
+            .map_or(0, |split| split as u32)
+    };
+    let columns = split("xSplit", u32::from(MAX_COLUMN));
+    (
+        split("ySplit", MAX_ROW),
+        u16::try_from(columns).unwrap_or(0),
+    )
 }
 
 /// Adds the Cell `state` to `row` if it is present (spec §9.0), with the

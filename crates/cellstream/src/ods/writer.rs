@@ -122,6 +122,8 @@ pub struct Writer<W: Write> {
     sheets: Vec<String>,
     /// The visibility of each of `sheets`.
     visibilities: Vec<SheetVisibility>,
+    /// The frozen rows and columns of each of `sheets`.
+    frozen_panes: Vec<(u32, u16)>,
     active: ActiveSheet,
     current: Option<Sheet>,
     /// The XML of the row being written, reused.
@@ -262,6 +264,7 @@ impl<W: Write> Writer<W> {
             body_len: 0,
             sheets: Vec::new(),
             visibilities: Vec::new(),
+            frozen_panes: Vec::new(),
             active: ActiveSheet::default(),
             current: None,
             row: String::new(),
@@ -431,7 +434,8 @@ impl<W: Write> Writer<W> {
     /// [`ErrorKind::InvalidValue`] for a name that is empty, already used,
     /// regardless of case, or with a character that XML 1.0 cannot hold
     /// (spec §9.0), or a width that is not a number from 0 to 255;
-    /// [`ErrorKind::LimitExceeded`] for a column beyond 16,384;
+    /// [`ErrorKind::LimitExceeded`] for a column beyond 16,384 or frozen
+    /// panes that leave no row or no column to scroll;
     /// [`ErrorKind::Usage`] for a column given twice; [`ErrorKind::Io`] if
     /// writing the temporary file fails.
     pub fn start_sheet<'a>(
@@ -467,6 +471,7 @@ impl<W: Write> Writer<W> {
             this.write_body(xml.as_bytes())?;
             this.sheets.push(name.to_owned());
             this.visibilities.push(options.visibility);
+            this.frozen_panes.push(options.frozen_panes);
             this.current = Some(Sheet::default());
             Ok(())
         })
@@ -847,11 +852,11 @@ impl<W: Write> Writer<W> {
         if self.sheets.is_empty() {
             return Err(Error::no_sheet_to_finish());
         }
-        // Spec §9.3 (user decision, #827 11.12a): nothing for the first Sheet,
-        // which is the active one without settings.
-        let active = Some(self.active.index()?).filter(|&at| at != 0);
-        let active = active.and_then(|at| self.sheets.get(at));
-        let settings = active.map(|name| super::settings::xml(name));
+        // Spec §9.3 (user decisions, #827 11.12a, 11.12b): only for frozen
+        // panes or another active Sheet than the first, which is the one
+        // without settings.
+        let active = self.active.index()?;
+        let settings = active != 0 || self.frozen_panes.iter().any(|&panes| panes != (0, 0));
         let any_hidden = self
             .visibilities
             .iter()
@@ -880,7 +885,7 @@ impl<W: Write> Writer<W> {
         );
         zip.write(root.as_bytes())?;
         zip.write(MANIFEST.as_bytes())?;
-        if settings.is_some() {
+        if settings {
             zip.write(SETTINGS_ENTRY.as_bytes())?;
         }
         zip.write(b"</manifest:manifest>")?;
@@ -913,10 +918,13 @@ impl<W: Write> Writer<W> {
         zip.start_entry(super::meta::META)?;
         let xml = super::meta::LAYOUT.xml(&self.properties, DECLARATION);
         zip.write(xml.as_bytes())?;
-        if let Some(xml) = settings {
+        if settings {
             zip.start_entry(super::settings::SETTINGS)?;
             zip.write(DECLARATION.as_bytes())?;
-            zip.write(xml.as_bytes())?;
+            let active = self.sheets.get(active).map_or("", String::as_str);
+            let names = self.sheets.iter().map(String::as_str);
+            let sheets = names.zip(self.frozen_panes.iter().copied());
+            super::settings::write_xml(active, sheets, |xml| zip.write(xml))?;
         }
         let sink = zip
             .finish()?

@@ -250,7 +250,33 @@ impl<R: Read + Seek> Reader<R> {
         let Some(sheet) = self.sheet.as_ref() else {
             return Err(Error::no_selected_sheet("merged_ranges"));
         };
-        sheet.merges().ok_or_else(Error::merges_before_last_row)
+        sheet
+            .merges()
+            .ok_or_else(|| Error::before_last_row("merged_ranges"))
+    }
+
+    /// The frozen panes of the selected Sheet, as rows and columns, after its
+    /// last row, read from `settings.xml` each time; `(0, 0)` without them,
+    /// as in every ods saved by Excel (spec §6, §9.3).
+    ///
+    /// # Errors
+    ///
+    /// - [`ErrorKind::Usage`] before any `select_sheet`, before the last row
+    ///   or if an earlier error poisoned the Reader;
+    /// - [`ErrorKind::MemoryBudgetExceeded`] if a setting does not fit;
+    /// - [`ErrorKind::Io`] if reading the source fails.
+    pub fn frozen_panes(&mut self) -> Result<(u32, u16)> {
+        self.poisoned.check()?;
+        let sheet = self.sheet.as_ref().zip(self.selected);
+        let Some((sheet, index)) = sheet else {
+            return Err(Error::no_selected_sheet("frozen_panes"));
+        };
+        if sheet.merges().is_none() {
+            return Err(Error::before_last_row("frozen_panes"));
+        }
+        let name = self.sheets.get(index).map_or("", SheetInfo::name);
+        let panes = settings::frozen_panes(&mut self.zip, name, &mut self.budget);
+        self.poisoned.record(panes)
     }
 
     /// What the Workbook holds and cellstream does not read, with how many of
@@ -995,6 +1021,83 @@ mod tests {
             assert_eq!(reader.budget.used(), used, "{settings}");
             // Neither a broken part nor asking twice poisons the Reader.
             assert_eq!(reader.active_sheet().unwrap(), expected, "{settings}");
+        }
+    }
+
+    /// A view whose Sheet `name` has `items`, (name, value) pairs.
+    fn table_view(name: &str, items: &[(&str, &str)]) -> String {
+        let items = items
+            .iter()
+            .map(|(name, value)| {
+                format!(r#"<config:config-item config:name="{name}" config:type="int">{value}</config:config-item>"#)
+            })
+            .collect::<Vec<_>>()
+            .concat();
+        format!(
+            r#"<config:config-item-map-entry><config:config-item-map-named config:name="Tables"><config:config-item-map-entry config:name="other"><config:config-item config:name="VerticalSplitMode" config:type="short">2</config:config-item><config:config-item config:name="VerticalSplitPosition" config:type="int">9</config:config-item></config:config-item-map-entry><config:config-item-map-entry config:name="{name}">{items}</config:config-item-map-entry></config:config-item-map-named></config:config-item-map-entry>"#
+        )
+    }
+
+    // Spec §9.3 (#827 11.12b): the values are what LibreOffice 26.8 freezes
+    // (tried on 2026-12-26), but past the grid, where it stops at the last
+    // row or column.
+    #[test]
+    fn the_frozen_panes_are_those_of_the_sheet_in_the_first_view() {
+        let set = "ooo:view-settings";
+        let mode = ("VerticalSplitMode", "2");
+        let one = &[mode, ("VerticalSplitPosition", "1")];
+        let rows = |position| table_view("A &amp; b", &[mode, ("VerticalSplitPosition", position)]);
+        let columns = |mode, position| {
+            let items = [
+                ("HorizontalSplitMode", mode),
+                ("HorizontalSplitPosition", position),
+                ("PositionRight", "7"),
+            ];
+            table_view("A &amp; b", &[&items[..], one].concat())
+        };
+        for (views, expected) in [
+            (rows("1"), (1, 0)),
+            (columns("2", "3"), (1, 3)),
+            (table_view("a &amp; B", one), (1, 0)),
+            (rows("1") + &rows("3"), (1, 0)),
+            (
+                "<config:config-item-map-entry/>".to_owned() + &rows("1"),
+                (0, 0),
+            ),
+            // Only split, not frozen; a value that cannot be read; the grid.
+            (columns("1", "1000"), (1, 0)),
+            (columns("3", "1"), (1, 0)),
+            (columns("2", "x"), (1, 0)),
+            (columns("2", "16383"), (1, 16_383)),
+            (columns("2", "16384"), (1, 0)),
+            (rows("1048575"), (1_048_575, 0)),
+            (rows("1048576"), (0, 0)),
+            (rows("2.7"), (0, 0)),
+            (rows(" 2 "), (0, 0)),
+            (rows("-1"), (0, 0)),
+            (rows(""), (0, 0)),
+            (table_view("A &amp; b", &one[1..]), (0, 0)),
+            (table_view("Nope", one), (0, 0)),
+            (rows("1</config:config-item"), (0, 0)),
+        ] {
+            let settings = settings(set, &views);
+            let source = zip(&[
+                ("mimetype", SPREADSHEET),
+                (
+                    "content.xml",
+                    &content("", r#"<table:table table:name="A &amp; b"/>"#),
+                ),
+                ("settings.xml", &settings),
+            ]);
+            let mut reader = open(source).unwrap();
+            reader.select_sheet(0).unwrap();
+            assert!(reader.next_row().unwrap().is_none());
+            let used = reader.budget.used();
+            // Neither a broken part nor asking twice poisons the Reader.
+            for _ in 0..2 {
+                assert_eq!(reader.frozen_panes().unwrap(), expected, "{views}");
+                assert_eq!(reader.budget.used(), used, "{views}");
+            }
         }
     }
 

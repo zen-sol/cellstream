@@ -56,6 +56,9 @@ const ROW_RESERVED3: u32 = 0x0100;
 const WINDOW2_FLAGS: u16 = 0x00B6;
 /// [MS-XLS] 2.4.346 Window2: `fSelected` and `fPaged`, of the selected Sheet.
 const WINDOW2_SELECTED: u16 = 0x0600;
+/// [MS-XLS] 2.4.346 Window2: `fFrozenRt` and `fFrozenNoSplit`, as Excel sets
+/// them for panes frozen without a split before.
+const WINDOW2_FROZEN: u16 = 0x0108;
 /// [MS-XLS] 2.4.53 `ColInfo`: `fHidden` and `fUserSet`.
 const COL_INFO_HIDDEN: u16 = 0b01;
 const COL_INFO_USER_SET: u16 = 0b10;
@@ -172,12 +175,14 @@ struct UsedRange {
 pub(crate) struct SheetSummary {
     pub(crate) name: String,
     pub(crate) visibility: SheetVisibility,
+    /// The frozen rows and columns.
+    frozen_panes: (u16, u16),
     col_infos: Vec<Record>,
     used: Option<UsedRange>,
     /// Offsets of the `DBCell` records from the start of the cell table.
     db_cells: Vec<u32>,
     /// Bytes in the temporary file: the cell table, then the records after
-    /// the [`window2`] that goes between the two.
+    /// the [`window`](Self::window) that goes between the two.
     pub(crate) cells_len: u64,
     pub(crate) tail_len: u64,
 }
@@ -185,7 +190,52 @@ pub(crate) struct SheetSummary {
 impl SheetSummary {
     /// The bytes after the [`head`](Self::head).
     pub(crate) fn body_len(&self) -> u64 {
-        self.cells_len + window2(false).len() + self.tail_len
+        let window: u64 = self.window(false).iter().map(Record::len).sum();
+        self.cells_len + window + self.tail_len
+    }
+
+    /// [MS-XLS] 2.4.346 `Window2`, and 2.4.189 `Pane` with frozen panes: only
+    /// the active Sheet is `selected`, which is known when the last one has
+    /// started.
+    pub(crate) fn window(&self, selected: bool) -> Vec<Record> {
+        let (rows, columns) = self.frozen_panes;
+        let frozen = (rows, columns) != (0, 0);
+        let mut flags = WINDOW2_FLAGS;
+        if selected {
+            flags |= WINDOW2_SELECTED;
+        }
+        if frozen {
+            flags |= WINDOW2_FROZEN;
+        }
+        let mut records = vec![
+            Record::new(kind::WINDOW2)
+                .u16(flags)
+                .u16(0) // rwTop
+                .u16(0) // colLeft
+                .u16(u16::from(ICV_FOREGROUND)) // icvHdr
+                .u16(0)
+                .u16(0) // wScaleSLV
+                .u16(0) // wScaleNormal
+                .u16(0)
+                .u16(0),
+        ];
+        if frozen {
+            // [MS-XLS] 2.5.202 PaneType: the last pane is the active one.
+            let active = match (rows, columns) {
+                (0, _) => 1,
+                (_, 0) => 2,
+                _ => 0,
+            };
+            records.push(
+                Record::new(kind::PANE)
+                    .u16(columns) // x
+                    .u16(rows) // y
+                    .u16(rows) // rwTop
+                    .u16(columns) // colLeft
+                    .u16(active), // pnnAcct, then a reserved byte
+            );
+        }
+        records
     }
 
     /// The records before the cell table, for a Sheet whose BOF is at
@@ -291,26 +341,6 @@ pub(crate) fn bof(dt: u16) -> Record {
         .u32(6 | EXCEL_2013 << 8)
 }
 
-/// [MS-XLS] 2.4.346 Window2: only the active Sheet is `selected`, which is
-/// known when the last one has started.
-pub(crate) fn window2(selected: bool) -> Record {
-    let flags = if selected {
-        WINDOW2_FLAGS | WINDOW2_SELECTED
-    } else {
-        WINDOW2_FLAGS
-    };
-    Record::new(kind::WINDOW2)
-        .u16(flags)
-        .u16(0) // rwTop
-        .u16(0) // colLeft
-        .u16(u16::from(ICV_FOREGROUND)) // icvHdr
-        .u16(0)
-        .u16(0) // wScaleSLV
-        .u16(0) // wScaleNormal
-        .u16(0)
-        .u16(0)
-}
-
 /// [MS-XLS] 2.4.257 Setup with fNoPls: no printer settings.
 fn setup() -> Record {
     Record::new(kind::SETUP)
@@ -331,6 +361,8 @@ fn setup() -> Record {
 pub(crate) struct Sheet {
     name: String,
     pub(crate) visibility: SheetVisibility,
+    /// The frozen rows and columns.
+    pub(crate) frozen_panes: (u16, u16),
     col_infos: Vec<Record>,
     /// The pixels of the columns without a `ColInfo`.
     default_width: u16,
@@ -365,6 +397,7 @@ impl Sheet {
         Ok(Self {
             name,
             visibility: SheetVisibility::Visible,
+            frozen_panes: (0, 0),
             col_infos: col_infos(widths, default_width, digit)?,
             default_width,
             digit,
@@ -609,8 +642,9 @@ impl Sheet {
         Ok(())
     }
 
-    /// Writes the last block and the records after the [`window2`] that
-    /// follows the cell table, and returns what the assembly needs.
+    /// Writes the last block and the records after the
+    /// [`window`](SheetSummary::window) that follows the cell table, and
+    /// returns what the assembly needs.
     pub(crate) fn close(
         mut self,
         out: &mut impl Write,
@@ -649,6 +683,7 @@ impl Sheet {
         Ok(SheetSummary {
             name: self.name,
             visibility: self.visibility,
+            frozen_panes: self.frozen_panes,
             col_infos: self.col_infos,
             used: self.used,
             db_cells: self.db_cells,

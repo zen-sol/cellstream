@@ -47,9 +47,7 @@ pub use self::reader::Reader;
 pub(crate) use self::record::kind;
 use self::record::{Record, xl_unicode_string};
 pub(crate) use self::sheet::GRID;
-use self::sheet::{
-    CellRecord, MAX_COLUMN, MAX_ROW, Sheet, SheetSummary, push_blank, push_number, window2,
-};
+use self::sheet::{CellRecord, MAX_COLUMN, MAX_ROW, Sheet, SheetSummary, push_blank, push_number};
 use self::sst::SharedStrings;
 use self::styles::{CellXf, Styles, XfLookup};
 use self::stylesheet::DEFAULT_XF;
@@ -242,7 +240,8 @@ impl<W: Write> Writer<W> {
     /// empty, none of `[ ] : * ? / \`, no `'` at either end, unique
     /// regardless of case) or a width that is not a number from 0 to 255;
     /// [`ErrorKind::LimitExceeded`] for a name longer than 31 characters,
-    /// beyond 32,767 Sheets or for a column beyond 256;
+    /// beyond 32,767 Sheets, for a column beyond 256 or for frozen panes that
+    /// leave no row or no column to scroll;
     /// [`ErrorKind::Usage`] for a column given twice.
     pub fn start_sheet<'a>(
         &mut self,
@@ -263,10 +262,13 @@ impl<W: Write> Writer<W> {
             check_sheet_name(name, others.chain(this.current.as_ref().map(Sheet::name)))?;
             let digit = this.styles.digit();
             let default = digit.check_options(options, GRID)?;
+            let (rows, columns) = options.frozen_panes;
+            let frozen_panes = (fit(rows, "y")?, columns);
             this.active.add(options)?;
             this.close_sheet()?;
             let mut sheet = Sheet::new(name.into(), options.column_widths, default, digit)?;
             sheet.visibility = options.visibility;
+            sheet.frozen_panes = frozen_panes;
             this.budget.reserve(sheet.estimate())?;
             this.current = Some(sheet);
             Ok(())
@@ -690,7 +692,9 @@ impl<W: Write> Writer<W> {
                     record.write_to(out).map_err(failed)?;
                 }
                 copy_sheet(&mut body, summary.cells_len, out)?;
-                window2(at == active).write_to(out).map_err(failed)?;
+                for record in summary.window(at == active) {
+                    record.write_to(out).map_err(failed)?;
+                }
                 copy_sheet(&mut body, summary.tail_len, out)?;
             }
             Ok(())
