@@ -65,6 +65,10 @@ const DEFAULT_STYLE_ESTIMATE: usize = 64;
 /// The parts in their order; the last, `settings.xml`, not in every ods.
 const PARTS: [&str; 4] = [STYLES, CONTENT, META, SETTINGS];
 
+/// As Excel writes it, so that `*` and `?` stay wildcards when a Formula is
+/// recalculated (spec §9.3, #856).
+const CALCULATION_SETTINGS: &str = r#"<table:calculation-settings table:case-sensitive="false" table:search-criteria-must-apply-to-whole-cell="true" table:use-wildcards="true" table:use-regular-expressions="false" table:automatic-find-labels="false"/>"#;
+
 /// The namespaces of the document parts (ODF 1.4 Part 3 §3.1.3, Table 1).
 fn namespaces() -> String {
     use super::{FO_NS, NUMBER_NS, OF_NS, OFFICE_NS, STYLE_NS, SVG_NS, TABLE_NS, TEXT_NS};
@@ -957,7 +961,7 @@ impl<W: Write> Writer<W> {
         package.add(STYLES, |write| write(xml.as_bytes()))?;
         let head = format!(
             "{DECLARATION}<office:document-content{} office:version=\"1.4\">{}\
-             <office:body><office:spreadsheet>",
+             <office:body><office:spreadsheet>{CALCULATION_SETTINGS}",
             namespaces(),
             automatic_styles(
                 &self.fonts,

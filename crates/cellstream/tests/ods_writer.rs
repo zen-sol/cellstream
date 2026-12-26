@@ -86,6 +86,25 @@ fn the_package_has_the_parts_of_the_spec_in_order() {
     );
 }
 
+// Spec §9.3 (#856): without these, Excel and LibreOffice recalculate a
+// criterion with `*` or `?` as plain text.
+#[test]
+fn the_calculation_settings_of_excel_come_before_the_sheets() {
+    let mut writer = writer();
+    writer.start_sheet("Data", &[]).unwrap();
+    let file = writer.finish().unwrap();
+    let (_, content) = parts(&file)
+        .into_iter()
+        .find(|(name, _)| name == "content.xml")
+        .unwrap();
+    assert!(
+        content.contains(
+            r#"<office:spreadsheet><table:calculation-settings table:case-sensitive="false" table:search-criteria-must-apply-to-whole-cell="true" table:use-wildcards="true" table:use-regular-expressions="false" table:automatic-find-labels="false"/><table:table "#
+        ),
+        "{content}"
+    );
+}
+
 // Spec §9.3 (#850): PhpSpreadsheet refuses an ods without `meta.xml`, so it is
 // there, and in the manifest, without properties too.
 #[test]
