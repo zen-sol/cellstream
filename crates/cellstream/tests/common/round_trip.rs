@@ -24,8 +24,8 @@ use std::io::Cursor;
 
 use cellstream::{
     ArrayKind, CellInput, CellRange, CsvOptions, Date, DateTime, DocumentProperties, Duration,
-    ErrorValue, Font, Format, HAlign, ReadOptions, Reader, RichText, Script, SheetOptions,
-    SheetVisibility, Style, TextRun, Underline, VAlign, Value, WriteOptions, Writer,
+    ErrorValue, Font, Format, HAlign, PageOrientation, ReadOptions, Reader, RichText, Script,
+    SheetOptions, SheetVisibility, Style, TextRun, Underline, VAlign, Value, WriteOptions, Writer,
 };
 use proptest::prelude::*;
 use proptest::test_runner::TestCaseError;
@@ -114,6 +114,7 @@ pub(crate) struct Sheet {
     pub(crate) merges: Vec<CellRange>,
     /// The frozen rows and columns.
     pub(crate) frozen_panes: (u32, u16),
+    pub(crate) page_orientation: Option<PageOrientation>,
 }
 
 impl Sheet {
@@ -127,6 +128,7 @@ impl Sheet {
             default_width: None,
             merges: Vec::new(),
             frozen_panes: (0, 0),
+            page_orientation: None,
         }
     }
 }
@@ -211,6 +213,9 @@ fn write(format: Format, workbook: &Workbook) -> cellstream::Result<Vec<u8>> {
             .active(workbook.active == Some(at));
         if let Some(width) = sheet.default_width {
             options = options.default_column_width(width);
+        }
+        if let Some(orientation) = sheet.page_orientation {
+            options = options.page_orientation(orientation);
         }
         writer.start_sheet(&sheet.name, options)?;
         for &range in &sheet.merges {
@@ -305,6 +310,7 @@ fn read(format: Format, bytes: Vec<u8>) -> Result<Workbook, String> {
             .collect::<Result<_, String>>()?;
         let merges = reader.merged_ranges().map_err(text)?.to_vec();
         let frozen_panes = reader.frozen_panes().map_err(text)?;
+        let page_orientation = reader.page_orientation().map_err(text)?;
         sheets.push(Sheet {
             visibility,
             cells,
@@ -312,6 +318,7 @@ fn read(format: Format, bytes: Vec<u8>) -> Result<Workbook, String> {
             default_width,
             merges,
             frozen_panes,
+            page_orientation,
             ..Sheet::new(name)
         });
     }
@@ -422,9 +429,8 @@ pub(crate) fn normalize_for(format: Format, workbook: &Workbook) -> Workbook {
                 cells,
                 widths,
                 default_width,
-                merges: sheet.merges.clone(),
-                frozen_panes: sheet.frozen_panes,
-                ..Sheet::new(sheet.name.clone())
+                row_styles: BTreeMap::new(),
+                ..sheet.clone()
             }
         })
         .collect();

@@ -18,26 +18,29 @@ use super::cell_order::{CellSorter, cells_in_order, is_cell, width_len};
 use super::formula::{FormulaContext, FormulaMasters, MasterKind};
 use super::record::kind;
 use super::records::{Records, broken};
-use super::sheet::MAX_COLUMN;
+use super::sheet::{MAX_COLUMN, SETUP_NO_ORIENT, SETUP_NO_PLS, SETUP_PORTRAIT};
 use super::string_table::StringTable;
 use super::strings::xl_unicode_string;
 use super::stylesheet::{DEFAULT_XF, RunFonts};
 use crate::columns::DigitWidth;
 use crate::le::{get_u16, u16_at};
 use crate::memory::{Charge, MemoryBudget};
+use crate::options::FirstPageSetup;
 use crate::reader::{WidthRange, sort_widths};
 use crate::row::{FormulaSource, RowBuffer};
 use crate::serial::{DateKind, DateSystem, serial_value};
 use crate::temp::TempFile;
 use crate::{
-    ArrayKind, CellRange, ColumnWidths, Error, ErrorKind, ErrorValue, Location, Result, Style,
-    StyleId, Value,
+    ArrayKind, CellRange, ColumnWidths, Error, ErrorKind, ErrorValue, Location, PageOrientation,
+    Result, Style, StyleId, Value,
 };
 
 /// The `fHidden` bit of the options of [MS-XLS] 2.4.53 `ColInfo`.
 const HIDDEN: u16 = 0x0001;
 /// The `fFrozenRt` bit of the flags of [MS-XLS] 2.4.346 `Window2`.
 const FROZEN: u16 = 0x0008;
+/// The offset of the flags in an [MS-XLS] 2.4.257 `Setup`.
+const SETUP_FLAGS: usize = 10;
 /// Bytes accounted for each column width.
 const WIDTH_ESTIMATE: usize = 12;
 /// Bytes accounted for each merged range.
@@ -138,6 +141,7 @@ pub(super) struct SheetRows {
     /// The merged ranges, read with the rows (spec §5.5).
     merges: Vec<CellRange>,
     window: Window,
+    page_setup: FirstPageSetup,
     /// The masters of the shared and array Formulas (spec §5.2).
     masters: FormulaMasters,
     /// The row and column of the Formula record just read, which a
@@ -166,6 +170,7 @@ impl SheetRows {
             digit,
             merges: Vec::new(),
             window: Window::Unread,
+            page_setup: FirstPageSetup::default(),
             masters: FormulaMasters::new(formulas),
             last_formula: None,
             ranges_charge: Charge::default(),
@@ -323,8 +328,15 @@ impl SheetRows {
                 Some(record) if width_len(record).is_some() => {
                     self.read_width(record, records, budget)?;
                 }
-                // The last two are here in a Sheet without rows.
-                Some(record @ (kind::BOF | kind::MERGE_CELLS | kind::WINDOW2 | kind::PANE)) => {
+                // `Setup` is always here, and the last two in a Sheet without
+                // rows.
+                Some(
+                    record @ (kind::BOF
+                    | kind::SETUP
+                    | kind::MERGE_CELLS
+                    | kind::WINDOW2
+                    | kind::PANE),
+                ) => {
                     self.take(Some(record), records, budget)?;
                 }
                 Some(record) if matches!(record, kind::EOF | kind::ROW) || is_cell(record) => {
@@ -478,6 +490,32 @@ impl SheetRows {
             Window::Read(rows, columns) => (rows, columns),
             Window::Unread | Window::Frozen => (0, 0),
         }
+    }
+
+    /// The page orientation read so far.
+    pub(super) fn page_orientation(&self) -> Option<PageOrientation> {
+        self.page_setup.orientation()
+    }
+
+    /// An [MS-XLS] 2.4.257 `Setup`: `fPortrait`, unless `fNoPls` or
+    /// `fNoOrient` make it undefined; a record too short to have them says
+    /// nothing (spec §9.2).
+    fn setup<R: Read>(&mut self, records: &mut Records<R>) -> Result<()> {
+        let mut data = [0; SETUP_FLAGS + 2];
+        let mut flags = SETUP_NO_PLS;
+        if records.left() >= data.len() {
+            records.read(&mut data)?;
+            flags = u16_at(&data, SETUP_FLAGS);
+        }
+        self.page_setup
+            .meet(if flags & (SETUP_NO_PLS | SETUP_NO_ORIENT) != 0 {
+                None
+            } else if flags & SETUP_PORTRAIT != 0 {
+                Some(PageOrientation::Portrait)
+            } else {
+                Some(PageOrientation::Landscape)
+            });
+        Ok(())
     }
 
     /// A `Window2`: `fFrozenRt` says whether the panes are frozen; a record
@@ -756,6 +794,7 @@ impl SheetRows {
                 self.merge_cells(records, budget)?;
                 Ok(true)
             }
+            Some(kind::SETUP) => self.setup(records).map(|()| true),
             Some(kind::WINDOW2) => self.window2(records).map(|()| true),
             Some(kind::PANE) => self.pane(records).map(|()| true),
             // Spec §9.2: `read_widths` took it already, unless cut short.

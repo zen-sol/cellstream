@@ -7,6 +7,7 @@ pub fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
         .enumeration::<Format>()
         .enumeration::<SheetVisibility>()
+        .enumeration::<PageOrientation>()
         .enumeration::<SheetKind>()
         .enumeration::<UnreadContent>()
         .enumeration::<LossReason>()
@@ -30,6 +31,15 @@ pub enum SheetVisibility {
     Visible,
     Hidden,
     VeryHidden,
+}
+
+/// How the pages of a Sheet are printed (§6).
+#[php_enum]
+#[php(name = "CellStream\\PageOrientation")]
+#[derive(Clone, Copy)]
+pub enum PageOrientation {
+    Portrait,
+    Landscape,
 }
 
 /// What a Sheet is: only a Worksheet has rows (§6).
@@ -139,6 +149,10 @@ from_core!(SheetVisibility {
     Visible,
     Hidden,
     VeryHidden,
+});
+from_core!(PageOrientation {
+    Portrait,
+    Landscape
 });
 from_core!(SheetKind {
     Worksheet,

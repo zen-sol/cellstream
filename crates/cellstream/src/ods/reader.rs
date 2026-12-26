@@ -14,7 +14,7 @@ use super::sheet::SheetReader;
 use super::styles::{Automatic, CellStyles, StyleSheet};
 use super::{
     CONTENT, ENTRY_ESTIMATE, MANIFEST_NS, MEDIA_TYPE, OFFICE_NS, STYLE_NS, TABLE_NS, corrupt,
-    settings, unread,
+    page_layout, settings, unread,
 };
 use crate::error::Poison;
 use crate::memory::{Charge, MemoryBudget};
@@ -26,7 +26,7 @@ use crate::xml_reader::{Element, XmlEvent, XmlReader, odf_boolean};
 use crate::zip_source::ZipSource;
 use crate::{
     CellRange, ColumnWidths, DocumentProperties, Error, ErrorKind, Font, Format, Location,
-    ReadOptions, Result, Style, StyleId, UnreadContent,
+    PageOrientation, ReadOptions, Result, Style, StyleId, UnreadContent,
 };
 
 /// Streaming Read of an ods Workbook, one Sheet at a time.
@@ -50,10 +50,12 @@ pub struct Reader<R> {
     /// The position of each Sheet among the `table:table` of the
     /// spreadsheet, the skipped ones included.
     positions: Vec<usize>,
-    /// The Sheets and their positions in the Memory Budget, for the life of
-    /// the Reader.
+    /// The master page of each Sheet, empty without one.
+    masters: Vec<String>,
+    /// The Sheets, their positions and their master pages in the Memory
+    /// Budget, for the life of the Reader.
     #[expect(dead_code, reason = "the charges stay until the Reader drops")]
-    charges: [Charge; 3],
+    charges: [Charge; 4],
     /// The Sheet chosen with `select_sheet`.
     selected: Option<usize>,
     /// The rows of the selected Sheet.
@@ -124,6 +126,7 @@ impl<R: Read + Seek> Reader<R> {
             budget,
             sheets: tables.sheets,
             positions: tables.positions,
+            masters: tables.masters,
             charges: tables.charges,
             selected: None,
             sheet: None,
@@ -279,6 +282,33 @@ impl<R: Read + Seek> Reader<R> {
         self.poisoned.record(panes)
     }
 
+    /// The page orientation of the selected Sheet, after its last row, read
+    /// from `styles.xml` each time; `None` if the file does not say it (spec
+    /// §6, §9.3).
+    ///
+    /// # Errors
+    ///
+    /// - [`ErrorKind::Usage`] before any `select_sheet`, before the last row
+    ///   or if an earlier error poisoned the Reader;
+    /// - [`ErrorKind::MemoryBudgetExceeded`] if the page layouts do not fit;
+    /// - [`ErrorKind::Io`] if reading the source fails.
+    pub fn page_orientation(&mut self) -> Result<Option<PageOrientation>> {
+        self.poisoned.check()?;
+        let sheet = self.sheet.as_ref().zip(self.selected);
+        let Some((sheet, index)) = sheet else {
+            return Err(Error::no_selected_sheet("page_orientation"));
+        };
+        if sheet.merges().is_none() {
+            return Err(Error::before_last_row("page_orientation"));
+        }
+        let master = self.masters.get(index).map_or("", String::as_str);
+        if master.is_empty() {
+            return Ok(None);
+        }
+        let orientation = page_layout::orientation(&mut self.zip, master, &mut self.budget);
+        self.poisoned.record(orientation)
+    }
+
     /// What the Workbook holds and cellstream does not read, with how many of
     /// each, only the kinds that are there; it reads every Sheet, at any
     /// time, and leaves the selected one where it is (spec §6).
@@ -373,9 +403,11 @@ static DEFAULT_STYLE: std::sync::LazyLock<Style> = std::sync::LazyLock::new(Styl
 struct Tables {
     sheets: Vec<SheetInfo>,
     positions: Vec<usize>,
+    /// The master page of each Sheet, empty without one.
+    masters: Vec<String>,
     /// The Sheets in the Memory Budget: the names, and the capacity of
-    /// `sheets` and of `positions`.
-    charges: [Charge; 3],
+    /// `sheets`, of `positions` and of `masters`.
+    charges: [Charge; 4],
 }
 
 impl Tables {
@@ -398,13 +430,14 @@ impl Tables {
         let mut tables = Self {
             sheets: Vec::new(),
             positions: Vec::new(),
+            masters: Vec::new(),
             charges: Default::default(),
         };
-        let mut hidden = HiddenStyles::default();
+        let mut styles = TableStyles::default();
         let mut xml = XmlReader::new(BufReader::new(entry), CONTENT);
-        let read = tables.parse(&mut xml, &mut hidden, sheet, budget);
+        let read = tables.parse(&mut xml, &mut styles, sheet, budget);
         xml.release(budget);
-        hidden.charge.clear(budget);
+        styles.charge.clear(budget);
         match read {
             Ok(()) => Ok(tables),
             Err(error) => {
@@ -419,7 +452,7 @@ impl Tables {
     fn parse<B: BufRead>(
         &mut self,
         xml: &mut XmlReader<B>,
-        hidden: &mut HiddenStyles,
+        styles: &mut TableStyles,
         sheet: &mut StyleSheet,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
@@ -437,9 +470,9 @@ impl Tables {
         let mut in_spreadsheet = false;
         // The automatic style open at depth 3.
         let mut style: Option<OpenStyle> = None;
-        // The table open at depth 4: its name, whether it is hidden, and
-        // whether it is a Sheet.
-        let mut table: Option<(String, bool, bool)> = None;
+        // The table open at depth 4: its name, its style, and whether it is a
+        // Sheet.
+        let mut table: Option<(String, TableStyle, bool)> = None;
         let mut position = 0_usize;
         loop {
             match xml.next(budget)? {
@@ -491,8 +524,8 @@ impl Tables {
                                 })?
                                 .into_owned();
                             let style_name = element.attribute(Some(TABLE_NS), "style-name")?;
-                            let is_hidden = style_name.is_some_and(|name| hidden.has(&name));
-                            table = Some((name, is_hidden, !sub_table));
+                            let style = style_name.and_then(|name| styles.names.get(&*name));
+                            table = Some((name, style.cloned().unwrap_or_default(), !sub_table));
                         }
                         // §9.2.6 table:table-source: a linked table.
                         5 if element.is(TABLE_NS, "table-source") => {
@@ -515,13 +548,13 @@ impl Tables {
                         3 => {
                             in_spreadsheet = false;
                             if let Some(style) = style.take() {
-                                style.close(hidden, sheet, budget).map_err(at_part)?;
+                                style.close(styles, sheet, budget).map_err(at_part)?;
                             }
                         }
                         4 => {
-                            if let Some((name, is_hidden, is_sheet)) = table.take() {
+                            if let Some((name, style, is_sheet)) = table.take() {
                                 if is_sheet {
-                                    self.add_sheet(name, is_hidden, position, budget)
+                                    self.add_sheet(name, style, position, budget)
                                         .map_err(at_part)?;
                                 }
                                 position += 1;
@@ -537,24 +570,25 @@ impl Tables {
         }
     }
 
-    /// Adds the Sheet `name` at `position` among the tables, its name and
-    /// the capacity of both lists in the Memory Budget (spec §10).
+    /// Adds the Sheet `name` at `position` among the tables, its strings and
+    /// the capacity of the lists in the Memory Budget (spec §10).
     fn add_sheet(
         &mut self,
         name: String,
-        is_hidden: bool,
+        style: TableStyle,
         position: usize,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
-        let visibility = if is_hidden {
+        let visibility = if style.hides {
             SheetVisibility::Hidden
         } else {
             SheetVisibility::Visible
         };
-        let [strings, sheets, positions] = &mut self.charges;
-        strings.add(budget, name.len())?;
+        let [strings, sheets, positions, masters] = &mut self.charges;
+        strings.add(budget, name.len() + style.master.len())?;
         sheets.push(&mut self.sheets, SheetInfo::new(name, visibility), budget)?;
-        positions.push(&mut self.positions, position, budget)
+        positions.push(&mut self.positions, position, budget)?;
+        masters.push(&mut self.masters, style.master, budget)
     }
 }
 
@@ -564,8 +598,8 @@ enum OpenStyle {
     Cell(Automatic),
     /// A text style, that of a run of a Rich Text.
     Text(Automatic),
-    /// A table style, and whether it hides its table (spec §9.3, Q9).
-    Table(String, bool),
+    /// A table style (spec §9.3, Q9).
+    Table(String, TableStyle),
     /// A column style (spec §9.3, Q11).
     Column(String, Written),
 }
@@ -585,9 +619,17 @@ impl OpenStyle {
             Some("table-column") => {
                 Written::open(element)?.map(|(name, written)| Self::Column(name, written))
             }
-            Some("table") => element
-                .attribute(Some(STYLE_NS), "name")?
-                .map(|name| Self::Table(name.into_owned(), false)),
+            // §19.501 style:master-page-name.
+            Some("table") => {
+                let master = element.attribute(Some(STYLE_NS), "master-page-name")?;
+                let style = TableStyle {
+                    hides: false,
+                    master: master.unwrap_or_default().into_owned(),
+                };
+                element
+                    .attribute(Some(STYLE_NS), "name")?
+                    .map(|name| Self::Table(name.into_owned(), style))
+            }
             _ => None,
         })
     }
@@ -597,10 +639,10 @@ impl OpenStyle {
         match self {
             Self::Cell(style) | Self::Text(style) => sheet.apply(style, element),
             // §17.15 style:table-properties, §20.416 table:display.
-            Self::Table(_, hides) => {
+            Self::Table(_, style) => {
                 if element.is(STYLE_NS, "table-properties") {
                     let display = element.attribute(Some(TABLE_NS), "display")?;
-                    *hides = display.and_then(|display| odf_boolean(&display)) == Some(false);
+                    style.hides = display.and_then(|display| odf_boolean(&display)) == Some(false);
                 }
                 Ok(())
             }
@@ -611,42 +653,46 @@ impl OpenStyle {
     /// Keeps the style, whose children are all read.
     fn close(
         self,
-        hidden: &mut HiddenStyles,
+        tables: &mut TableStyles,
         sheet: &mut StyleSheet,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
         match self {
             Self::Cell(cell) => sheet.add_automatic(cell, budget),
             Self::Text(text) => sheet.add_text(text, budget),
-            Self::Table(name, hides) => hidden.add(name, hides, budget),
+            Self::Table(name, style) => tables.add(name, style, budget),
             Self::Column(name, written) => sheet.columns().add_automatic(name, written, budget),
         }
     }
 }
 
-/// The automatic table styles by name, each with whether it hides its
-/// table, in the Memory Budget.
+/// What counts of an automatic table style.
+#[derive(Clone, Default)]
+struct TableStyle {
+    /// Whether it hides its table.
+    hides: bool,
+    /// The master page it names, empty without one.
+    master: String,
+}
+
+/// The automatic table styles by name, in the Memory Budget.
 #[derive(Default)]
-struct HiddenStyles {
-    names: BTreeMap<String, bool>,
+struct TableStyles {
+    names: BTreeMap<String, TableStyle>,
     charge: Charge,
 }
 
-impl HiddenStyles {
+impl TableStyles {
     /// Adds the style `name`, unless one with its name came first (ODF 1.4
     /// Part 3 §19.502.2: one name per family; spec §9.3, user decision in
     /// 6.25).
-    fn add(&mut self, name: String, hides: bool, budget: &mut MemoryBudget) -> Result<()> {
+    fn add(&mut self, name: String, style: TableStyle, budget: &mut MemoryBudget) -> Result<()> {
         if let Entry::Vacant(entry) = self.names.entry(name) {
-            self.charge
-                .add(budget, entry.key().len() + ENTRY_ESTIMATE)?;
-            entry.insert(hides);
+            let strings = entry.key().len() + style.master.len();
+            self.charge.add(budget, strings + ENTRY_ESTIMATE)?;
+            entry.insert(style);
         }
         Ok(())
-    }
-
-    fn has(&self, name: &str) -> bool {
-        self.names.get(name).copied().unwrap_or(false)
     }
 }
 
@@ -1105,6 +1151,86 @@ mod tests {
             for _ in 0..2 {
                 assert_eq!(reader.frozen_panes().unwrap(), expected, "{views}");
                 assert_eq!(reader.budget.used(), used, "{views}");
+            }
+        }
+    }
+
+    // Spec §9.3 (#827 11.12d): only `style:print-orientation` of the master
+    // page that the style of the Sheet names counts, as in Excel (tried on
+    // 2026-12-26); ODF 1.4 Part 3 §16.5, §16.9, §19.501, §20.333.
+    #[test]
+    fn the_page_orientation_is_that_of_the_named_master_page() {
+        use PageOrientation::{Landscape, Portrait};
+        let layout = |name: &str, attributes: &str| {
+            format!(
+                r#"<style:page-layout style:name="{name}"><style:page-layout-properties {attributes}/><style:header-style/></style:page-layout>"#
+            )
+        };
+        let print = |value: &str| format!(r#"style:print-orientation="{value}""#);
+        let wide = &layout("p", &print("landscape"));
+        let tall = &layout("p", &print("portrait"));
+        let master = |name: &str, layout: &str| {
+            format!(
+                r#"<style:master-page style:name="{name}" style:page-layout-name="{layout}"><style:header/></style:master-page>"#
+            )
+        };
+        let named = &master("m", "p");
+        let other = &(layout("q", &print("portrait")) + wide);
+        for (layouts, masters, expected) in [
+            (wide, named, Some(Landscape)),
+            (tall, named, Some(Portrait)),
+            (other, named, Some(Landscape)),
+            (&layout("p", &print("default")), named, None),
+            (&layout("p", &print("Landscape")), named, None),
+            (&layout("p", &print(" landscape ")), named, None),
+            (
+                &layout("p", r#"fo:page-width="29.7cm" fo:page-height="21cm""#),
+                named,
+                None,
+            ),
+            (wide, &master("Default", "p"), None),
+            (wide, &master("m", "P"), None),
+            (
+                wide,
+                &r#"<style:master-page style:name="m"/>"#.to_owned(),
+                None,
+            ),
+            (wide, &String::new(), None),
+            (&String::new(), named, None),
+            // The first of a name wins.
+            (&(wide.clone() + tall), named, Some(Landscape)),
+            (other, &(master("m", "q") + named), Some(Portrait)),
+        ] {
+            let styles = styles_part("", "").replace(
+                "</office:document-styles>",
+                &format!(
+                    "<office:automatic-styles>{layouts}</office:automatic-styles><office:master-styles>{masters}</office:master-styles></office:document-styles>"
+                ),
+            );
+            let content = content(
+                r#"<style:style style:name="a" style:family="table" style:master-page-name="m"/>
+                    <style:style style:name="a" style:family="table"/>
+                    <style:style style:name="b" style:family="table" style:master-page-name=""/>"#,
+                r#"<table:table table:name="A" table:style-name="a"/>
+                    <table:table table:name="B" table:style-name="b"/>
+                    <table:table table:name="C" table:style-name="Default"/>
+                    <table:table table:name="D"/>"#,
+            );
+            let mut reader = open(zip(&[
+                ("mimetype", SPREADSHEET),
+                ("styles.xml", &styles),
+                ("content.xml", &content),
+            ]))
+            .unwrap();
+            for (index, expected) in [expected, None, None, None].into_iter().enumerate() {
+                reader.select_sheet(index).unwrap();
+                assert!(reader.next_row().unwrap().is_none());
+                let used = reader.budget.used();
+                for _ in 0..2 {
+                    let found = reader.page_orientation().unwrap();
+                    assert_eq!(found, expected, "{index} {layouts} {masters}");
+                    assert_eq!(reader.budget.used(), used, "{styles}");
+                }
             }
         }
     }

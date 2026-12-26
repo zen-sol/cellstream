@@ -18,7 +18,7 @@ use ext_php_rs::zend::ce;
 
 use crate::coerce::Coerced;
 use crate::dates;
-use crate::enums::{SheetKind, SheetVisibility};
+use crate::enums::{PageOrientation, SheetKind, SheetVisibility};
 use crate::exception;
 use crate::reader::Reader;
 use crate::values::{Cell, ErrorValue, Readonly};
@@ -144,6 +144,12 @@ impl Sheet {
     /// How many columns do not scroll, after the last row.
     fn frozen_columns(&mut self) -> PhpResult<u16> {
         Ok(self.reader()?.frozen_panes()?.1)
+    }
+
+    /// How the pages are printed, after the last row, `null` if the file does
+    /// not say it.
+    fn page_orientation(&mut self) -> PhpResult<Option<PageOrientation>> {
+        self.reader()?.page_orientation()
     }
 }
 

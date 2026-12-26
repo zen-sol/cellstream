@@ -269,6 +269,7 @@ impl<W: Write> Writer<W> {
             let mut sheet = Sheet::new(name.into(), options.column_widths, default, digit)?;
             sheet.visibility = options.visibility;
             sheet.frozen_panes = frozen_panes;
+            sheet.page_orientation = options.page_orientation;
             this.budget.reserve(sheet.estimate())?;
             this.current = Some(sheet);
             Ok(())

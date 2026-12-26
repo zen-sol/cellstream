@@ -75,6 +75,7 @@ fn read_all<R: Read + Seek>(reader: &mut Reader<R>) -> Result<()> {
         }
         black_box(reader.merged_ranges()?);
         black_box(reader.frozen_panes()?);
+        black_box(reader.page_orientation()?);
     }
     Ok(())
 }

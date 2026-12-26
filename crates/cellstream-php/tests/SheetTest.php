@@ -330,13 +330,18 @@ final class SheetTest extends TestCase
         self::assertSame(['A10:Z2000', 'A1:D1', 'A3:A6', 'C3:E5'], $ranges);
     }
 
+    /** The methods of the layout of a Sheet. */
+    private const LAYOUT = [
+        'columnWidths', 'defaultColumnWidth', 'mergedRanges', 'frozenRows', 'frozenColumns', 'pageOrientation',
+    ];
+
     public function testTheLayoutOfAStaleSheetThrowsAtOnce(): void
     {
         // Spec §7.2: the Core answers only for the last chosen Sheet.
         $reader = Reader::open(self::fixture('excel/merged.xlsx'));
         $stale = $reader->firstSheet();
         $reader->firstSheet();
-        foreach (['columnWidths', 'defaultColumnWidth', 'mergedRanges', 'frozenRows', 'frozenColumns'] as $method) {
+        foreach (self::LAYOUT as $method) {
             try {
                 $stale->$method();
                 self::fail("no exception from $method");
@@ -346,7 +351,7 @@ final class SheetTest extends TestCase
         }
         $sheet = $reader->firstSheet();
         $reader->close();
-        foreach (['columnWidths', 'defaultColumnWidth', 'mergedRanges', 'frozenRows', 'frozenColumns'] as $method) {
+        foreach (self::LAYOUT as $method) {
             try {
                 $sheet->$method();
                 self::fail("no exception from $method");

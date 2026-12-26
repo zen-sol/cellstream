@@ -19,7 +19,7 @@ use ext_php_rs::types::{ZendClassObject, Zval};
 use ext_php_rs::zend::ce;
 
 use crate::coerce::{Coerced, Scalar};
-use crate::enums::{Format, UnreadContent};
+use crate::enums::{Format, PageOrientation, UnreadContent};
 use crate::exception::OrThrow;
 use crate::sheet::{self, Generation, Generator, Sheet};
 use crate::stream::{self, Target};
@@ -255,6 +255,14 @@ impl Reader {
     pub fn frozen_panes(&mut self) -> PhpResult<(u32, u16)> {
         let reader = self.source()?;
         each!(reader, reader => reader.frozen_panes()).or_throw()
+    }
+
+    /// The page orientation of the chosen Sheet, after its last row, `None`
+    /// if the file does not say it (§7).
+    pub fn page_orientation(&mut self) -> PhpResult<Option<PageOrientation>> {
+        let reader = self.source()?;
+        let orientation = each!(reader, reader => reader.page_orientation()).or_throw()?;
+        Ok(orientation.map(Into::into))
     }
 
     /// The number of Sheets.

@@ -28,6 +28,10 @@ _Avoid_: selected sheet, sheet corrente
 Le prime righe e le prime colonne di uno Sheet che restano ferme mentre si scorre il resto. Si contano: 2 righe e 1 colonna. I riquadri divisi ma non bloccati non sono Frozen Panes.
 _Avoid_: split, blocca riquadri, freeze
 
+**Page Orientation**:
+Come si stampano le pagine di uno Sheet: verticali (Portrait) o orizzontali (Landscape). Un file può non dirlo. Non è l'orientamento del testo di una Cell.
+_Avoid_: orientamento, orientation da solo
+
 **Cell**:
 L'intersezione di una riga e di una colonna in uno Sheet: contiene un valore e, facoltativamente, uno Style.
 _Avoid_: campo

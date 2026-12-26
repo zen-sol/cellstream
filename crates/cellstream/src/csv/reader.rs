@@ -14,8 +14,8 @@ use crate::options::ReadOptions;
 use crate::reader::{LendRows, Rows, find_sheet};
 use crate::row::{RowBuffer, RowRef};
 use crate::{
-    CellRange, ColumnWidths, DocumentProperties, Format, SheetInfo, SheetSelector, SheetVisibility,
-    Style, StyleId, UnreadContent, Value,
+    CellRange, ColumnWidths, DocumentProperties, Format, PageOrientation, SheetInfo, SheetSelector,
+    SheetVisibility, Style, StyleId, UnreadContent, Value,
 };
 
 /// A csv open for Streaming Read, from a source that needs no
@@ -270,6 +270,24 @@ impl<R: Read> Reader<R> {
             return Err(Error::before_last_row("frozen_panes"));
         }
         Ok((0, 0))
+    }
+
+    /// The page orientation: a csv has none, but as in the other formats it
+    /// comes after the last row (spec §6).
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] before any `select_sheet`, before the last row
+    /// or if an earlier error poisoned the Reader.
+    pub fn page_orientation(&mut self) -> Result<Option<PageOrientation>> {
+        self.poisoned.check()?;
+        if !self.selected {
+            return Err(Error::no_selected_sheet("page_orientation"));
+        }
+        if !self.done {
+            return Err(Error::before_last_row("page_orientation"));
+        }
+        Ok(None)
     }
 
     /// The rows of the Sheet, owned: slower than

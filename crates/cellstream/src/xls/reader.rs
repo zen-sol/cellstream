@@ -28,7 +28,7 @@ use crate::serial::{DateKind, DateSystem};
 use crate::unread::UnreadCounts;
 use crate::{
     CellRange, ColumnWidths, DocumentProperties, Error, ErrorKind, Font, Format, Location,
-    ReadOptions, Result, Style, StyleId, UnreadContent,
+    PageOrientation, ReadOptions, Result, Style, StyleId, UnreadContent,
 };
 
 /// The Style of an id that names no XF (spec §8.4).
@@ -503,6 +503,22 @@ impl<R: Read + Seek> Reader<R> {
             Some(rows) if rows.is_done() => Ok(rows.frozen_panes()),
             Some(_) => Err(Error::before_last_row("frozen_panes")),
             None => Ok((0, 0)),
+        }
+    }
+
+    /// The page orientation of the selected Sheet, after its last row;
+    /// `None` if the file does not say it (spec §6, §9.2).
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] before any `select_sheet`, before the last row
+    /// or if an earlier error poisoned the Reader.
+    pub fn page_orientation(&mut self) -> Result<Option<PageOrientation>> {
+        self.check_selected("page_orientation")?;
+        match &self.rows {
+            Some(rows) if rows.is_done() => Ok(rows.page_orientation()),
+            Some(_) => Err(Error::before_last_row("page_orientation")),
+            None => Ok(None),
         }
     }
 
@@ -3307,6 +3323,57 @@ mod tests {
                 reader.select_sheet(0).unwrap();
                 while reader.next_row().unwrap().is_some() {}
                 assert_eq!(reader.frozen_panes().unwrap(), expected, "{records:?}");
+            }
+        }
+    }
+
+    // Spec §9.2 (#827 11.12d); [MS-XLS] 2.4.257 Setup: `fPortrait`, unless
+    // `fNoPls` or `fNoOrient` say that it counts for nothing (tried in Excel
+    // on 2026-12-26), before the Cells or after them.
+    #[test]
+    fn the_page_orientation_is_that_of_the_first_setup() {
+        use PageOrientation::{Landscape, Portrait};
+        let mut globals = default_fonts();
+        globals.extend(default_xfs());
+        let setup = |flags: u16| {
+            let mut data = [9, 100, 1, 1, 1, flags]
+                .into_iter()
+                .flat_map(u16::to_le_bytes)
+                .collect::<Vec<_>>();
+            data.resize(34, 0);
+            (kind::SETUP, data)
+        };
+        for (records, expected) in [
+            (vec![setup(0x02)], Some(Portrait)),
+            (vec![setup(0x00)], Some(Landscape)),
+            // `fLeftToRight` and `fUsePage` say nothing.
+            (vec![setup(0x81)], Some(Landscape)),
+            (vec![setup(0x06)], None),
+            (vec![setup(0x04)], None),
+            (vec![setup(0x42)], None),
+            (vec![setup(0x40)], None),
+            (vec![setup(0x00), setup(0x02)], Some(Landscape)),
+            (vec![setup(0x04), setup(0x00)], None),
+            // Cut short before and in the flags.
+            (vec![(kind::SETUP, vec![0; 10])], None),
+            (vec![(kind::SETUP, vec![0; 11])], None),
+            (vec![(kind::SETUP, vec![0; 11]), setup(0x00)], None),
+            (vec![], None),
+        ] {
+            let ordered = [number(0, 0, 15, 1.0), number(1, 0, 15, 1.0)];
+            let backwards = [number(1, 0, 15, 1.0), number(0, 0, 15, 1.0)];
+            for cells in [&ordered[..], &backwards, &[]] {
+                for sheet in [
+                    [cells, &records[..]].concat(),
+                    [&records[..], cells].concat(),
+                ] {
+                    let mut reader =
+                        Reader::open(book(&globals, &sheet), ReadOptions::default()).unwrap();
+                    reader.select_sheet(0).unwrap();
+                    while reader.next_row().unwrap().is_some() {}
+                    let found = reader.page_orientation().unwrap();
+                    assert_eq!(found, expected, "{records:?}");
+                }
             }
         }
     }

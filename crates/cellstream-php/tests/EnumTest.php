@@ -12,6 +12,7 @@ use CellStream\Format;
 use CellStream\FormulaErrorReason;
 use CellStream\HAlign;
 use CellStream\LossReason;
+use CellStream\PageOrientation;
 use CellStream\Script;
 use CellStream\SheetKind;
 use CellStream\SheetVisibility;
@@ -36,6 +37,7 @@ final class EnumTest extends TestCase
     {
         // The cases of spec §7, in its order.
         yield 'SheetVisibility' => [SheetVisibility::class, ['Visible', 'Hidden', 'VeryHidden']];
+        yield 'PageOrientation' => [PageOrientation::class, ['Portrait', 'Landscape']];
         yield 'SheetKind' => [SheetKind::class, ['Worksheet', 'Chartsheet', 'DialogSheet', 'MacroSheet', 'VbModule']];
         yield 'UnreadContent' => [UnreadContent::class, [
             'Image', 'Chart', 'Comment', 'Macro', 'PivotTable',

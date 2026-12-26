@@ -9,7 +9,7 @@ use crate::columns::DigitWidth;
 use crate::error::column_name;
 use crate::number_text::number_text;
 use crate::xml::push_attribute;
-use crate::{CellRange, SheetVisibility};
+use crate::{CellRange, PageOrientation, SheetVisibility};
 
 /// The XML declaration of every part.
 pub(super) const DECLARATION: &str =
@@ -196,6 +196,19 @@ pub(super) const MERGE_CELLS_MAX: usize = 43;
 /// [ECMA-376-1] §18.3.1.54 mergeCell: `<mergeCell ref="A1:B2"/>`.
 pub(super) fn push_merge_cell(xml: &mut String, range: CellRange) {
     let _ = write!(xml, "<mergeCell ref=\"{range}\"/>");
+}
+
+/// [ECMA-376-1] §18.3.1.63 pageSetup, only with an `orientation`: on A4,
+/// `paperSize` 9, since without it Excel and `LibreOffice` take Letter (spec
+/// §9.1).
+pub(super) fn page_setup(orientation: Option<PageOrientation>) -> &'static str {
+    match orientation {
+        None => "",
+        Some(PageOrientation::Portrait) => "<pageSetup paperSize=\"9\" orientation=\"portrait\"/>",
+        Some(PageOrientation::Landscape) => {
+            "<pageSetup paperSize=\"9\" orientation=\"landscape\"/>"
+        }
+    }
 }
 
 /// The `<extLst>` of a Workbook with a `LET` or a `LAMBDA`, as Excel writes

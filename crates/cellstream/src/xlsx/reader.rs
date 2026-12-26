@@ -33,7 +33,7 @@ use crate::xml_reader::{XmlEvent, XmlReader};
 use crate::zip_source::{ZipSource, missing};
 use crate::{
     CellRange, ColumnWidths, DocumentProperties, Error, ErrorKind, Font, Format, Location,
-    ReadOptions, Result, Style, StyleId, UnreadContent,
+    PageOrientation, ReadOptions, Result, Style, StyleId, UnreadContent,
 };
 
 /// The Style of a Cell without format, for an id that names no Style.
@@ -491,6 +491,23 @@ impl<R: Read + Seek> Reader<R> {
                 .frozen_panes()
                 .ok_or_else(|| Error::before_last_row("frozen_panes"))
         })
+    }
+
+    /// How the selected Sheet is printed, after its last row, `None` when
+    /// the file does not say it: in xlsx it comes after the rows (spec §6,
+    /// §9.1).
+    ///
+    /// # Errors
+    ///
+    /// Those of [`merged_ranges`](Self::merged_ranges), which reads the same.
+    pub fn page_orientation(&mut self) -> Result<Option<PageOrientation>> {
+        self.check_selected("page_orientation")?;
+        // Spec §6: a Sheet that is not a worksheet has none.
+        let Some(sheet) = self.sheet.as_mut() else {
+            return Ok(None);
+        };
+        self.poisoned
+            .record(sheet.page_orientation(&mut self.budget))
     }
 
     fn check_selected(&self, method: &str) -> Result<()> {
@@ -4322,6 +4339,57 @@ mod tests {
             let mut reader = worksheet(&body).unwrap();
             assert!(reader.next_row().unwrap().is_none());
             assert_eq!(reader.frozen_panes().unwrap(), expected, "{views}");
+        }
+    }
+
+    // Spec §9.1 (#827 11.12d): the values are those that Excel shows (tried on
+    // 2026-12-26), but for two `<pageSetup>`, which it refuses with the whole
+    // file; [ECMA-376-1] §18.3.1.63, §18.18.50.
+    #[test]
+    fn the_page_orientation_is_that_of_the_first_page_setup() {
+        use PageOrientation::{Landscape, Portrait};
+        let setup = |attributes: &str| format!("<pageSetup {attributes}/>");
+        let wide = setup("orientation=\"landscape\"");
+        let tall = setup("paperSize=\"9\" orientation=\"portrait\"");
+        for (setups, expected) in [
+            (wide.clone(), Some(Landscape)),
+            (tall.clone(), Some(Portrait)),
+            (setup("orientation=\"default\""), None),
+            (setup("orientation=\"Landscape\""), None),
+            (setup("orientation=\" landscape \""), None),
+            (setup("paperSize=\"9\""), None),
+            (
+                setup("orientation=\"landscape\" usePrinterDefaults=\"0\""),
+                None,
+            ),
+            (
+                setup("orientation=\"landscape\" usePrinterDefaults=\"false\""),
+                None,
+            ),
+            (
+                setup("orientation=\"landscape\" usePrinterDefaults=\"1\""),
+                Some(Landscape),
+            ),
+            (wide.clone() + &tall, Some(Landscape)),
+            (setup("") + &wide, None),
+            (
+                format!(
+                    "<customSheetViews><customSheetView>{wide}</customSheetView></customSheetViews>"
+                ),
+                None,
+            ),
+            (String::new(), None),
+        ] {
+            for body in [
+                format!("<sheetData/>{setups}"),
+                format!("{setups}<sheetData><row><c><v>1</v></c></row></sheetData>"),
+            ] {
+                let mut reader = worksheet(&body).unwrap();
+                while reader.next_row().unwrap().is_some() {}
+                for _ in 0..2 {
+                    assert_eq!(reader.page_orientation().unwrap(), expected, "{body}");
+                }
+            }
         }
     }
 
