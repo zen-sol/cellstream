@@ -9,6 +9,7 @@ use std::marker::PhantomData;
 use super::cell_metadata::{CellMetadata, RichParts};
 use super::core::{APP, CORE};
 use super::custom;
+use super::decrypt::Package;
 use super::package::{
     CHARTSHEET_REL, CORE_PROPERTIES, CUSTOM_PROPERTIES, DIALOGSHEET_REL, EXTENDED_PROPERTIES,
     INTL_MACROSHEET_REL, MACROSHEET_REL, MAIN_NS, METADATA_REL, OFFICE_DOCUMENT_REL,
@@ -59,7 +60,7 @@ static DEFAULT_STYLE: std::sync::LazyLock<Style> = std::sync::LazyLock::new(Styl
 /// # Ok::<(), cellstream::Error>(())
 /// ```
 pub struct Reader<R> {
-    zip: ZipSource<R>,
+    zip: ZipSource<Package<R>>,
     budget: MemoryBudget,
     sheets: Vec<SheetInfo>,
     /// The part of each Sheet, none when its relationship is broken.
@@ -92,7 +93,7 @@ pub struct Reader<R> {
     /// The Sheet chosen with `select_sheet`.
     selected: Option<usize>,
     /// The rows of the selected Sheet.
-    sheet: Option<SheetReader<R>>,
+    sheet: Option<SheetReader<Package<R>>>,
     /// The buffer of the current row, reused from row to row.
     row: RowBuffer,
     /// The error that made the Reader unusable (spec §8.2).
@@ -135,8 +136,12 @@ impl<R: Read + Seek> Reader<R> {
     ///
     /// - [`ErrorKind::Usage`] for a Memory Budget below 1 MiB, or a format
     ///   other than xlsx declared in `options`;
-    /// - [`ErrorKind::Corrupt`] for a ZIP or a part that cannot be read, or a
-    ///   missing Workbook part or relationships;
+    /// - [`ErrorKind::Encrypted`] for an encrypted Workbook that the password
+    ///   of `options` does not open, or encrypted in a way that cellstream
+    ///   does not know;
+    /// - [`ErrorKind::Corrupt`] for a ZIP or a part that cannot be read, a
+    ///   missing Workbook part or relationships, or an encrypted Workbook
+    ///   whose integrity check fails;
     /// - [`ErrorKind::MemoryBudgetExceeded`] if the Sheets do not fit in the
     ///   Memory Budget;
     /// - [`ErrorKind::Io`] if reading the source fails.
@@ -146,7 +151,10 @@ impl<R: Read + Seek> Reader<R> {
     )]
     pub fn open(source: R, options: ReadOptions) -> Result<Self> {
         let mut budget = MemoryBudget::new(options.common.memory_budget)?;
+        // Spec §7.2: `Encrypted` comes before a declared format that differs.
+        let source = Package::open(source, options.common.password(), &mut budget)?;
         Format::Xlsx.check_declared(options.common.format)?;
+        let encrypted = source.is_encrypted();
         let mut zip = ZipSource::new(source, &mut budget)?;
         let package = Relationships::read(&mut zip, PACKAGE_RELATIONSHIPS, "", &mut budget)?;
         let workbook = package.office_document();
@@ -204,8 +212,7 @@ impl<R: Read + Seek> Reader<R> {
             app_part,
             custom_part,
             properties: None,
-            // Encrypted when the Workbook is: none opens yet (#32).
-            strings: SharedStrings::new(strings_part, options.common.temp_dir(false)),
+            strings: SharedStrings::new(strings_part, options.common.temp_dir(encrypted)),
             cell_metadata: CellMetadata::new(rich_parts),
             selected: None,
             sheet: None,
@@ -282,6 +289,12 @@ impl<R: Read + Seek> Reader<R> {
         let index = find_sheet(&self.sheets, sheet.into())?;
         let opened = self.open_sheet(index);
         self.poisoned.record(opened).map(|()| index)
+    }
+
+    /// Where the temporary files go, and whether they are encrypted.
+    #[cfg(test)]
+    pub(super) fn temp_dir(&self) -> &crate::temp::TempDir {
+        self.strings.temp_dir()
     }
 
     fn open_sheet(&mut self, index: usize) -> Result<()> {

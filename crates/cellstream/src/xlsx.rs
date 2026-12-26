@@ -8,6 +8,7 @@
 mod cell_metadata;
 mod core;
 mod custom;
+mod decrypt;
 pub(crate) mod package;
 mod reader;
 mod shared_strings;
@@ -24,6 +25,9 @@ use std::io::{BufWriter, Write};
 use std::marker::PhantomData;
 use std::mem::take;
 
+pub(crate) use self::decrypt::INFO_STREAM;
+#[cfg(fuzzing)]
+pub(crate) use self::decrypt::PACKAGE_STREAM;
 use self::package::CHUNK;
 pub use self::reader::Reader;
 use self::sst::{SharedStrings, si_len};

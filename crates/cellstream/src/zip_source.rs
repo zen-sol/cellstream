@@ -516,9 +516,10 @@ fn read_array<const N: usize, R: Read + Seek>(source: &mut R, at: u64) -> Result
     Ok(bytes)
 }
 
-/// An error of the source while reading the central directory.
+/// An error of the source: the one it carries, if the archive is inside an
+/// encrypted xlsx, or [`ErrorKind::Io`].
 fn read_error(error: io::Error) -> Error {
-    Error::io("cannot read the ZIP archive", error)
+    Error::carried_by(&error).unwrap_or_else(|| Error::io("cannot read the ZIP archive", error))
 }
 
 /// An [`ErrorKind::Corrupt`] error of the end of the central directory.
@@ -605,7 +606,7 @@ impl<R: Read + Seek> Read for SharedSource<R> {
         let read = inner
             .seek(SeekFrom::Start(self.position))
             .and_then(|_| inner.read(buf))
-            .map_err(|error| Error::io("cannot read the ZIP archive", error).into_io())?;
+            .map_err(|error| read_error(error).into_io())?;
         self.position = self.position.saturating_add(read as u64);
         Ok(read)
     }

@@ -34,6 +34,12 @@ impl SharedStrings {
         }
     }
 
+    /// Where the temporary files go, and whether they are encrypted.
+    #[cfg(test)]
+    pub(super) fn temp_dir(&self) -> &TempDir {
+        &self.temp_dir
+    }
+
     /// The string at `index`, loading the table the first time (spec
     /// §10.2).
     ///

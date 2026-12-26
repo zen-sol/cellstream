@@ -394,18 +394,11 @@ pub fn open_path(path: impl AsRef<Path>, options: ReadOptions) -> Result<Reader<
 /// # Errors
 ///
 /// [`ErrorKind::UnsupportedFormat`] for anything else,
-/// [`ErrorKind::Encrypted`] for an encrypted xlsx,
 /// [`ErrorKind::Corrupt`] for a ZIP or a Compound File that cannot be read,
 /// [`ErrorKind::Io`] if reading fails.
 fn detect_format<R: Read + Seek>(source: &mut R, budget: &mut MemoryBudget) -> Result<Format> {
     let failed = |source| Error::io("cannot read the input", source);
-    let mut start = Vec::with_capacity(CFB_SIGNATURE.len());
-    source
-        .by_ref()
-        .take(CFB_SIGNATURE.len() as u64)
-        .read_to_end(&mut start)
-        .map_err(failed)?;
-    source.seek(SeekFrom::Start(0)).map_err(failed)?;
+    let start = read_start(source)?;
     let format = if start == CFB_SIGNATURE {
         compound_file_format(source, budget)?
     } else if start.starts_with(b"PK\x03\x04") || start.starts_with(b"PK\x05\x06") {
@@ -422,11 +415,28 @@ fn detect_format<R: Read + Seek>(source: &mut R, budget: &mut MemoryBudget) -> R
     })
 }
 
-/// xls from a Compound File, unless it is an encrypted xlsx.
+/// The first bytes of `source`, as many as [`CFB_SIGNATURE`] or fewer if it
+/// ends before, leaving it at its start.
 ///
 /// # Errors
 ///
-/// [`ErrorKind::Encrypted`] for an encrypted xlsx,
+/// [`ErrorKind::Io`] if reading fails.
+pub(crate) fn read_start<R: Read + Seek>(source: &mut R) -> Result<Vec<u8>> {
+    let failed = |source| Error::io("cannot read the input", source);
+    let mut start = Vec::with_capacity(CFB_SIGNATURE.len());
+    source
+        .by_ref()
+        .take(CFB_SIGNATURE.len() as u64)
+        .read_to_end(&mut start)
+        .map_err(failed)?;
+    source.seek(SeekFrom::Start(0)).map_err(failed)?;
+    Ok(start)
+}
+
+/// xlsx from a Compound File that encrypts one, xls from any other.
+///
+/// # Errors
+///
 /// [`ErrorKind::Corrupt`] for a Compound File that cannot be read,
 /// [`ErrorKind::MemoryBudgetExceeded`] if its DIFAT does not fit,
 /// [`ErrorKind::Io`] if reading fails.
@@ -437,16 +447,11 @@ fn compound_file_format<R: Read + Seek>(
     let mut compound_file = CompoundFile::open(source, budget)?;
     // [MS-OFFCRYPTO] 2.3.4: an encrypted ECMA-376 document is a Compound
     // File with the stream `\EncryptionInfo` (2.3.4.5, 2.3.4.10).
-    if compound_file
-        .find_stream("EncryptionInfo", budget)?
-        .is_some()
-    {
-        return Err(Error::new(
-            ErrorKind::Encrypted,
-            "the xlsx is encrypted: reading it needs the password",
-        ));
-    }
-    Ok(Some(Format::Xls))
+    let encrypted = compound_file.find_stream(xlsx::INFO_STREAM, budget)?;
+    Ok(Some(match encrypted {
+        Some(_) => Format::Xlsx,
+        None => Format::Xls,
+    }))
 }
 
 /// xlsx or ods from the names in the central directory of a ZIP, if either.
@@ -817,8 +822,8 @@ mod tests {
             let error = Reader::open(source, options).unwrap_err();
             assert_eq!(error.kind(), ErrorKind::Encrypted);
         }
-        let error = detect(&mut compound_file_with(&["EncryptionInfo"])).unwrap_err();
-        assert_eq!(error.kind(), ErrorKind::Encrypted);
+        let format = detect(&mut compound_file_with(&["EncryptionInfo"])).unwrap();
+        assert_eq!(format, Format::Xlsx);
     }
 
     // Spec §9.2, [MS-XLS] 2.4.117: a Workbook with `FilePass` is

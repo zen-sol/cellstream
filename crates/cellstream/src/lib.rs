@@ -11,6 +11,7 @@ mod columns;
 pub mod csv;
 mod date;
 mod deflate;
+mod encryption;
 mod error;
 mod formula;
 #[cfg(fuzzing)]

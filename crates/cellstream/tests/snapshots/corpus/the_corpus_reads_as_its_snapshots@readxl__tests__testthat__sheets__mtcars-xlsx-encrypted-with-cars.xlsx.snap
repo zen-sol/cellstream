@@ -2,4 +2,92 @@
 source: crates/cellstream/tests/corpus.rs
 input_file: corpus/files/readxl/tests/testthat/sheets/mtcars-xlsx-encrypted-with-cars.xlsx
 ---
-error Encrypted: the xlsx is encrypted: reading it needs the password
+property title None
+property subject None
+property author None
+property keywords None
+property description None
+property last_modified_by Some("Jenny Bryan")
+property created Some(Timestamp { seconds: 1790127561 })
+property modified Some(Timestamp { seconds: 1790127561 })
+sheet 0 head(mtcars) Visible
+default width 0 80
+width 0 0..=255 62
+style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
+cell 0 0 0 String("mpg") None s0
+cell 0 0 1 String("cyl") None s0
+cell 0 0 2 String("disp") None s0
+cell 0 0 3 String("hp") None s0
+cell 0 0 4 String("drat") None s0
+cell 0 0 5 String("wt") None s0
+cell 0 0 6 String("qsec") None s0
+cell 0 0 7 String("vs") None s0
+cell 0 0 8 String("am") None s0
+cell 0 0 9 String("gear") None s0
+cell 0 0 10 String("carb") None s0
+cell 0 1 0 Number(21.0) None s0
+cell 0 1 1 Number(6.0) None s0
+cell 0 1 2 Number(160.0) None s0
+cell 0 1 3 Number(110.0) None s0
+cell 0 1 4 Number(3.9) None s0
+cell 0 1 5 Number(2.62) None s0
+cell 0 1 6 Number(16.46) None s0
+cell 0 1 7 Number(0.0) None s0
+cell 0 1 8 Number(1.0) None s0
+cell 0 1 9 Number(4.0) None s0
+cell 0 1 10 Number(4.0) None s0
+cell 0 2 0 Number(21.0) None s0
+cell 0 2 1 Number(6.0) None s0
+cell 0 2 2 Number(160.0) None s0
+cell 0 2 3 Number(110.0) None s0
+cell 0 2 4 Number(3.9) None s0
+cell 0 2 5 Number(2.875) None s0
+cell 0 2 6 Number(17.02) None s0
+cell 0 2 7 Number(0.0) None s0
+cell 0 2 8 Number(1.0) None s0
+cell 0 2 9 Number(4.0) None s0
+cell 0 2 10 Number(4.0) None s0
+cell 0 3 0 Number(22.8) None s0
+cell 0 3 1 Number(4.0) None s0
+cell 0 3 2 Number(108.0) None s0
+cell 0 3 3 Number(93.0) None s0
+cell 0 3 4 Number(3.85) None s0
+cell 0 3 5 Number(2.32) None s0
+cell 0 3 6 Number(18.61) None s0
+cell 0 3 7 Number(1.0) None s0
+cell 0 3 8 Number(1.0) None s0
+cell 0 3 9 Number(4.0) None s0
+cell 0 3 10 Number(1.0) None s0
+cell 0 4 0 Number(21.4) None s0
+cell 0 4 1 Number(6.0) None s0
+cell 0 4 2 Number(258.0) None s0
+cell 0 4 3 Number(110.0) None s0
+cell 0 4 4 Number(3.08) None s0
+cell 0 4 5 Number(3.215) None s0
+cell 0 4 6 Number(19.44) None s0
+cell 0 4 7 Number(1.0) None s0
+cell 0 4 8 Number(0.0) None s0
+cell 0 4 9 Number(3.0) None s0
+cell 0 4 10 Number(1.0) None s0
+cell 0 5 0 Number(18.7) None s0
+cell 0 5 1 Number(8.0) None s0
+cell 0 5 2 Number(360.0) None s0
+cell 0 5 3 Number(175.0) None s0
+cell 0 5 4 Number(3.15) None s0
+cell 0 5 5 Number(3.44) None s0
+cell 0 5 6 Number(17.02) None s0
+cell 0 5 7 Number(0.0) None s0
+cell 0 5 8 Number(0.0) None s0
+cell 0 5 9 Number(3.0) None s0
+cell 0 5 10 Number(2.0) None s0
+cell 0 6 0 Number(18.1) None s0
+cell 0 6 1 Number(6.0) None s0
+cell 0 6 2 Number(225.0) None s0
+cell 0 6 3 Number(105.0) None s0
+cell 0 6 4 Number(2.76) None s0
+cell 0 6 5 Number(3.46) None s0
+cell 0 6 6 Number(20.22) None s0
+cell 0 6 7 Number(1.0) None s0
+cell 0 6 8 Number(0.0) None s0
+cell 0 6 9 Number(3.0) None s0
+cell 0 6 10 Number(1.0) None s0
