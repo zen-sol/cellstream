@@ -595,19 +595,20 @@ impl<W: Write> Writer<W> {
         let mut previous: Option<u16> = None;
         sheet.arrays.start_row(sheet.last_row);
         for (column, mut input) in cells {
-            let at = location.clone().with_column(column);
+            // Only for an error: a Location is a String to copy.
+            let at = |error: Error| error.with_location(location.clone().with_column(column));
             if previous.is_some_and(|p| column <= p) {
-                return Err(Error::columns_out_of_order().with_location(at));
+                return Err(at(Error::columns_out_of_order()));
             }
             previous = Some(column);
             if column > MAX_COLUMN {
-                return Err(Error::new(
+                return Err(at(Error::new(
                     ErrorKind::LimitExceeded,
                     "column beyond the 16,384 columns of ods",
-                )
-                .with_location(at));
+                )));
             }
-            let style = self.registry.own(input.style, &at)?.or(row_style);
+            let style = self.registry.own(input.style, &location).map_err(at)?;
+            let style = style.or(row_style);
             let style = style.unwrap_or(StyleId::DEFAULT);
             let cell_style = style.index().and_then(|i| self.cell_styles.get(i));
             // Spec §5.3.1 (Q28, D6): without a Number Format, a date or a
@@ -637,7 +638,7 @@ impl<W: Write> Writer<W> {
                     let in_array = sheet.arrays.at(row, column).is_some();
                     prepare(&input, (row, column), in_array)
                 })
-                .map_err(|e| e.with_location(at.clone()))?;
+                .map_err(at)?;
             let name = CellName { style, kind };
             // Spec §9.3: an empty Cell is written only with a Style.
             if cell.formula.is_some()
@@ -646,10 +647,10 @@ impl<W: Write> Writer<W> {
             {
                 self.cells_charge
                     .add(&mut self.budget, cell.bytes())
-                    .map_err(|e| e.with_location(at.clone()))?;
+                    .map_err(at)?;
                 self.prepared_charge
                     .push(&mut prepared, (column, name, cell), &mut self.budget)
-                    .map_err(|e| e.with_location(at))?;
+                    .map_err(at)?;
             }
         }
         // Spec §5.2: the Sheets the Formulas cite, checked at `finish`.
@@ -1229,7 +1230,9 @@ fn push_cell(
     cell: &Ready,
     anchor: Option<&CellRange>,
 ) {
-    let _ = write!(xml, "<{element}");
+    // Not `write!`, whose machinery costs every Cell of a large Sheet.
+    xml.push('<');
+    xml.push_str(element);
     if name.kind.is_some() || name.style != StyleId::DEFAULT {
         xml.push_str(" table:style-name=\"");
         name.push(xml);
@@ -1253,18 +1256,27 @@ fn push_cell(
         xml.push('"');
     }
     let mut push_value = |kind: &str, attribute: &str, text: &str| {
-        let _ = write!(
-            xml,
-            " office:value-type=\"{kind}\" office:{attribute}=\"{text}\">"
-        );
+        for piece in [
+            " office:value-type=\"",
+            kind,
+            "\" office:",
+            attribute,
+            "=\"",
+            text,
+            "\">",
+        ] {
+            xml.push_str(piece);
+        }
         // Spec §9.3 (#850): PhpSpreadsheet skips a Cell without a paragraph;
         // with an empty one LibreOffice drops a zero Cached Result and
         // calculates the Formula again.
         if cell.formula.is_some() && matches!(text, "0" | "false" | "PT00H00M00S") {
-            let _ = write!(xml, "<text:p>{text}</text:p></{element}>");
+            let _ = write!(xml, "<text:p>{text}</text:p></");
         } else {
-            let _ = write!(xml, "<text:p/></{element}>");
+            xml.push_str("<text:p/></");
         }
+        xml.push_str(element);
+        xml.push('>');
     };
     match &cell.value {
         Prepared::Empty => xml.push_str("/>"),
@@ -1274,10 +1286,15 @@ fn push_cell(
         Prepared::Date(text) => push_value("date", "date-value", text),
         Prepared::Duration(text) => push_value("time", "time-value", text),
         Prepared::String(paragraphs) => {
-            let _ = write!(
-                xml,
-                " office:value-type=\"string\">{paragraphs}</{element}>"
-            );
+            for piece in [
+                " office:value-type=\"string\">",
+                paragraphs,
+                "</",
+                element,
+                ">",
+            ] {
+                xml.push_str(piece);
+            }
         }
         // ODF 1.4 Part 3 §19.389 `error`, the code in office:string-value
         // and as the text (spec §9.3, Q23).

@@ -122,7 +122,7 @@ struct CellState {
     /// The columns and rows it spans, if more than one Cell (§19.680,
     /// §19.682).
     span: Option<(u64, u64)>,
-    kind: Option<String>,
+    kind: Option<Cow<'static, str>>,
     value: Option<String>,
     boolean: Option<String>,
     string: Option<String>,
@@ -136,6 +136,29 @@ struct CellState {
     formula: Option<CellFormula>,
     /// Its `table:number-matrix-*-spanned`.
     matrix: Option<(u64, u64)>,
+}
+
+/// The types of a Value that writers use (ODF 1.4 Part 3 §19.389).
+const VALUE_TYPES: [&str; 7] = [
+    "float",
+    "string",
+    "date",
+    "boolean",
+    "time",
+    "percentage",
+    "currency",
+];
+
+impl CellState {
+    /// Whether [`cell_value`] may need the text of the paragraphs: not for a
+    /// Value that is whole in its attributes.
+    fn needs_text(&self) -> bool {
+        self.calc_error
+            || !matches!(
+                self.kind.as_deref(),
+                Some("float" | "percentage" | "currency" | "boolean" | "date" | "time")
+            )
+    }
 }
 
 /// The `table:formula` of a Cell (ODF 1.4 Part 3 §19.646).
@@ -394,7 +417,7 @@ impl<R: Read + Seek> SheetReader<R> {
             match self.xml.next(budget)? {
                 XmlEvent::Start(element) => {
                     self.depth += 1;
-                    let at = self.next.at(None);
+                    let at = || self.next.at(None);
                     if element.is(TABLE_NS, "table-row") {
                         self.first_row = Some(row_start(&element, styles, at));
                         return Ok(());
@@ -402,9 +425,9 @@ impl<R: Read + Seek> SheetReader<R> {
                     if element.is(TABLE_NS, "table-column") {
                         let name = "number-columns-repeated";
                         let repeat = element.attribute(Some(TABLE_NS), name)?;
-                        let repeat = repeated(repeat, name, at.clone())?;
+                        let repeat = repeated(repeat, name, at)?;
                         let style = default_style(&element, styles)?;
-                        let width = column_width(&element, columns, at)?;
+                        let width = column_width(&element, columns, at())?;
                         // Spec §9.3 (user decision, #827 11.3d), as Excel:
                         // the last element, if it ends with the grid and
                         // covers more than half of it.
@@ -572,11 +595,14 @@ impl<R: Read + Seek> SheetReader<R> {
                                 || element.is(TABLE_NS, "covered-table-cell"))
                         {
                             self.text.clear();
-                            let at = self.next.at(Some(column));
                             self.cell_charge.clear(budget);
-                            let place = (self.depth, column, at);
+                            let place = (self.depth, column, &self.next);
                             let charge = &mut self.cell_charge;
-                            cell = Some(open_cell(&element, place, styles, charge, budget)?);
+                            let opened = open_cell(&element, place, styles, charge, budget)?;
+                            if !opened.needs_text() {
+                                self.xml.skip_plain_children()?;
+                            }
+                            cell = Some(opened);
                         }
                     } else if element.is(TABLE_NS, "table-column") {
                         // Spec §5.4: the columns come before the rows.
@@ -585,7 +611,7 @@ impl<R: Read + Seek> SheetReader<R> {
                             "a table-column comes after the rows",
                         ));
                     } else if element.is(TABLE_NS, "table-row") {
-                        let start = row_start(&element, styles, self.next.at(None))?;
+                        let start = row_start(&element, styles, || self.next.at(None))?;
                         (row_depth, rows_repeat) = (Some(self.depth), self.begin_row(&start, row));
                     }
                 }
@@ -1175,8 +1201,9 @@ fn place(sheet: &str, row: u64, column: Option<u64>) -> Location {
 /// # Errors
 ///
 /// [`ErrorKind::Corrupt`] at `at` if it is not a positive integer (§18.2;
-/// spec §9.0, user decision in 6.12).
-fn repeated(text: Option<Cow<'_, str>>, name: &str, at: Location) -> Result<u64> {
+/// spec §9.0, user decision in 6.12). A Location is a String to copy: `at`
+/// makes it only then.
+fn repeated(text: Option<Cow<'_, str>>, name: &str, at: impl FnOnce() -> Location) -> Result<u64> {
     let Some(text) = text else {
         return Ok(1);
     };
@@ -1184,7 +1211,7 @@ fn repeated(text: Option<Cow<'_, str>>, name: &str, at: Location) -> Result<u64>
         .parse::<u64>()
         .ok()
         .filter(|&count| count > 0)
-        .ok_or_else(|| corrupt(at, format!("{name} {text:?} is not a positive integer")))
+        .ok_or_else(|| corrupt(at(), format!("{name} {text:?} is not a positive integer")))
 }
 
 /// The attributes of the `table:table-row` `element`, at `at`.
@@ -1193,7 +1220,11 @@ fn repeated(text: Option<Cow<'_, str>>, name: &str, at: Location) -> Result<u64>
 ///
 /// [`ErrorKind::Corrupt`] for attributes that are not well formed or a
 /// repetition that is not a positive integer.
-fn row_start(element: &Element<'_>, styles: &CellStyles, at: Location) -> Result<RowStart> {
+fn row_start(
+    element: &Element<'_>,
+    styles: &CellStyles,
+    at: impl FnOnce() -> Location,
+) -> Result<RowStart> {
     let [style, repeat] = element.attributes([
         (Some(TABLE_NS), "default-cell-style-name"),
         (Some(TABLE_NS), "number-rows-repeated"),
@@ -1244,8 +1275,8 @@ fn default_style(element: &Element<'_>, styles: &CellStyles) -> Result<Option<St
 }
 
 /// The Cell that `element`, a `table:table-cell` or a
-/// `table:covered-table-cell`, opens at `place`: its depth, its column and
-/// its place in the file. The attributes it copies are added to `charge`.
+/// `table:covered-table-cell`, opens: its depth, its column and its row. The
+/// attributes it copies are added to `charge`.
 ///
 /// # Errors
 ///
@@ -1254,16 +1285,16 @@ fn default_style(element: &Element<'_>, styles: &CellStyles) -> Result<Option<St
 /// [`ErrorKind::MemoryBudgetExceeded`] if the copies do not fit.
 fn open_cell(
     element: &Element<'_>,
-    (depth, column, at): (usize, u64, Location),
+    (depth, column, row): (usize, u64, &NextRow),
     styles: &CellStyles,
     charge: &mut Charge,
     budget: &mut MemoryBudget,
 ) -> Result<CellState> {
-    let place = at.clone();
+    let at = || row.at(Some(column));
     let mut copy = |text: &str| -> Result<String> {
         charge
             .add(budget, text.len())
-            .map_err(|error| error.with_location(place.clone()))?;
+            .map_err(|error| error.with_location(at()))?;
         Ok(text.to_owned())
     };
     let [
@@ -1300,12 +1331,12 @@ fn open_cell(
             .transpose()
     };
     let repeat = element.value(repeat.as_ref())?;
-    let repeat = repeated(repeat, "number-columns-repeated", at.clone())?;
+    let repeat = repeated(repeat, "number-columns-repeated", at)?;
     // The columns and rows spanned (ODF 1.4 Part 3 §19.680, §19.682), none
     // for one Cell. Spec §9.3 (Q10): a covered Cell spans nothing.
     let span = if element.is(TABLE_NS, "table-cell") {
         let columns = element.value(columns.as_ref())?;
-        let columns = repeated(columns, "number-columns-spanned", at.clone())?;
+        let columns = repeated(columns, "number-columns-spanned", at)?;
         let rows = element.value(rows.as_ref())?;
         let rows = repeated(rows, "number-rows-spanned", at)?;
         (columns > 1 || rows > 1).then_some((columns, rows))
@@ -1314,12 +1345,19 @@ fn open_cell(
     };
     // §19.730 table:style-name.
     let style = element.value(style.as_ref())?.map(|name| styles.id(&name));
-    let kind = owned(kind)?;
     let value = owned(value)?;
     let boolean = owned(boolean)?;
     let string = owned(string)?;
     let date = owned(date)?;
     let time = owned(time)?;
+    // Almost every Cell has one: only an unknown type is copied.
+    let kind = match element.value(kind.as_ref())? {
+        Some(kind) => Some(match VALUE_TYPES.iter().find(|&&known| known == kind) {
+            Some(&known) => Cow::Borrowed(known),
+            None => Cow::Owned(copy(&kind)?),
+        }),
+        None => None,
+    };
     let formula = match element.value(formula.as_ref())? {
         Some(formula) => Some(match open_formula(element, &formula) {
             Some(text) => CellFormula::Open(copy(text)?),

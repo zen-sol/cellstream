@@ -8,47 +8,22 @@
 /// The caller rejects NaN and ±∞ first (spec §5.1); for them the result is
 /// Rust's own text and means nothing to a File Format.
 pub(crate) fn number_text(value: f64) -> String {
-    if value == 0.0 || !value.is_finite() {
-        return if value == 0.0 {
-            "0".to_owned()
-        } else {
-            value.to_string()
-        };
+    if value == 0.0 {
+        return "0".to_owned();
     }
-    // `LowerExp` gives the shortest digits that read back identical, such as
-    // `2.2250738585072014e-308` or `1e308`.
-    let scientific = format!("{:e}", value.abs());
+    // `Display` gives the shortest digits that read back identical, in fixed
+    // notation whatever the exponent.
+    if (1e-6..1e21).contains(&value.abs()) || !value.is_finite() {
+        return value.to_string();
+    }
+    // `LowerExp` gives the same digits, such as `2.2250738585072014e-308` or
+    // `1e308`.
+    let scientific = format!("{value:e}");
     let (mantissa, exponent) = scientific.split_once('e').unwrap_or((&scientific, "0"));
-    let exponent: i32 = exponent.parse().unwrap_or(0);
-    let digits: String = mantissa.chars().filter(char::is_ascii_digit).collect();
-    let sign = if value < 0.0 { "-" } else { "" };
-    if !(-6..21).contains(&exponent) {
-        let exponent_sign = if exponent < 0 { '-' } else { '+' };
-        return format!(
-            "{sign}{mantissa}E{exponent_sign}{}",
-            exponent.unsigned_abs()
-        );
+    match exponent.strip_prefix('-') {
+        Some(exponent) => format!("{mantissa}E-{exponent}"),
+        None => format!("{mantissa}E+{exponent}"),
     }
-    let mut text = String::from(sign);
-    if exponent < 0 {
-        text.push_str("0.");
-        text.extend(std::iter::repeat_n(
-            '0',
-            exponent.unsigned_abs() as usize - 1,
-        ));
-        text.push_str(&digits);
-    } else {
-        let integer = exponent.unsigned_abs() as usize + 1;
-        if digits.len() <= integer {
-            text.push_str(&digits);
-            text.extend(std::iter::repeat_n('0', integer - digits.len()));
-        } else {
-            text.push_str(&digits[..integer]);
-            text.push('.');
-            text.push_str(&digits[integer..]);
-        }
-    }
-    text
 }
 
 #[cfg(test)]
@@ -69,6 +44,7 @@ mod tests {
             (1e20, "100000000000000000000"),
             (1e-6, "0.000001"),
             (-0.000_012_5, "-0.0000125"),
+            (1e21_f64.next_down(), "999999999999999900000"),
         ] {
             assert_eq!(number_text(value), text, "{value:e}");
         }
@@ -83,6 +59,7 @@ mod tests {
             (1e21, "1E+21"),
             (-1.5e22, "-1.5E+22"),
             (1e-7, "1E-7"),
+            (1e-6_f64.next_down(), "9.999999999999997E-7"),
             (5e-324, "5E-324"),
         ] {
             assert_eq!(number_text(value), text, "{value:e}");
