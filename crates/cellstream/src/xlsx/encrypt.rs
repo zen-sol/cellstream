@@ -14,7 +14,7 @@ use super::decrypt::{
     SEGMENT, SIZE_LEN, VERIFIER_INPUT, VERIFIER_VALUE,
 };
 use crate::cfb::{Stream, write_container};
-use crate::encryption::{BLOCK, encode, utf16};
+use crate::encryption::{BLOCK, encode, random, utf16};
 use crate::temp::TempFile;
 use crate::{Error, Result};
 
@@ -88,12 +88,12 @@ fn write_failed(source: io::Error) -> Error {
 impl<W: Write> Encrypted<W> {
     fn finish(mut self) -> Result<W> {
         let len = self.archive.seek(SeekFrom::End(0)).map_err(write_failed)?;
-        let secret: [u8; 32] = random()?;
+        let secret: [u8; 32] = random("xlsx")?;
         let mut package = Package {
             archive: self.archive,
             len,
             key: Aes256::new(&secret.into()),
-            salt: random()?,
+            salt: random("xlsx")?,
         };
         let info = package.info(&secret, &self.password)?;
         let size = SIZE_LEN + len.next_multiple_of(BLOCK as u64);
@@ -120,14 +120,6 @@ fn bytes_stream<'a>(path: &'a str, bytes: &'a [u8]) -> Stream<'a> {
     Stream::new(path, bytes.len() as u64, move |out| {
         out.write_all(bytes).map_err(write_failed)
     })
-}
-
-/// New random bytes, for a key or a salt.
-fn random<const N: usize>() -> Result<[u8; N]> {
-    let mut bytes = [0; N];
-    getrandom::fill(&mut bytes)
-        .map_err(|source| Error::io("cannot encrypt the xlsx", io::Error::other(source)))?;
-    Ok(bytes)
 }
 
 /// Encrypts `data`, whole blocks, in CBC from the first bytes of `iv`.
@@ -181,7 +173,7 @@ impl Package {
         let hash = Hash::Sha512;
         // 2.3.4.14. The key is as long as the hash, as Excel writes it, and
         // not as the salt.
-        let hmac_key: [u8; 64] = random()?;
+        let hmac_key: [u8; 64] = random("xlsx")?;
         let mut hmac = Hmac::<Sha512>::new_from_slice(&hmac_key)
             .map_err(|error| write_failed(io::Error::other(error)))?;
         self.encrypt(|bytes| {
@@ -193,7 +185,7 @@ impl Package {
             cbc_text(&self.key, &hash.digest(&[&self.salt, block_key]), bytes)
         };
         // 2.3.4.13: each value has a key of its own, and the salt as vector.
-        let (salt, verifier): ([u8; 16], [u8; 16]) = (random()?, random()?);
+        let (salt, verifier): ([u8; 16], [u8; 16]) = (random("xlsx")?, random("xlsx")?);
         let spun = hash.spin(&salt, password, SPIN_COUNT);
         let value = |block_key: &[u8], bytes: &[u8]| {
             let mut key = [0; 32];

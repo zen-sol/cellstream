@@ -14,6 +14,7 @@ mod decrypt;
 mod error_codes;
 pub(crate) mod length;
 mod meta;
+mod package;
 mod page_layout;
 mod parents;
 mod reader;

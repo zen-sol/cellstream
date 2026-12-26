@@ -13,6 +13,7 @@ use subtle::ConstantTimeEq;
 
 use super::meta::META;
 use super::reader::check_mimetype;
+use super::settings::SETTINGS;
 use super::styles::STYLES;
 use super::{CONTENT, LOEXT_NS, MANIFEST_NS, corrupt};
 use crate::encryption::{self, base64};
@@ -42,7 +43,7 @@ const MAX_ATTRIBUTE: usize = 1024;
 /// The longest key of Blowfish.
 const MAX_KEY: usize = 56;
 /// The compressed bytes that a checksum covers (ODF 1.4 Part 2 §4.16.3).
-const CHECKED: u64 = 1024;
+pub(super) const CHECKED: u64 = 1024;
 
 fn unknown(reason: &str) -> Error {
     encryption::unknown("ods", reason)
@@ -151,6 +152,7 @@ enum Kind {
     Content,
     Styles,
     Meta,
+    Settings,
     /// Of these, the first: cellstream does not read them, but a Workbook
     /// with one is encrypted (spec §9.3, user decision in 6.25).
     Other,
@@ -164,6 +166,7 @@ impl Kind {
             (CONTENT, Self::Content),
             (STYLES, Self::Styles),
             (META, Self::Meta),
+            (SETTINGS, Self::Settings),
         ]
         .into_iter()
         .find(|(name, _)| part_key(name) == key)
@@ -174,7 +177,7 @@ impl Kind {
 /// What the manifest says of the encryption.
 struct Encryption {
     /// At most one [`Draft`] for each [`Kind`].
-    parts: [Option<Draft>; 5],
+    parts: [Option<Draft>; 6],
 }
 
 impl Encryption {
@@ -203,7 +206,7 @@ impl Encryption {
         xml: &mut XmlReader<B>,
         budget: &mut MemoryBudget,
     ) -> Result<Option<Self>> {
-        let mut parts = [const { None }; 5];
+        let mut parts = [const { None }; 6];
         let mut encrypted = false;
         let mut depth = 0_usize;
         // The open file entry, and the slot of the encryption data in it.

@@ -781,13 +781,14 @@ final class Writer
      *     any other font counts as one with digits of 7 pixels
      * @param ?float $normalFontSize the size of that font in points; `null` is the default of the
      *     File Format: 11 in xlsx, 10 in xls and ods; ignored for csv
-     * @param ?string $password encrypts the Workbook, in UTF-8: an xlsx as Excel does, with
-     *     AES-256; the other File Formats are not written with a password yet. A `\ValueError` for
-     *     them, for a csv, which cannot be encrypted, and for an empty one, a `LimitExceeded` over
-     *     255 UTF-16 code units. It never appears in a message or in a trace. An encrypted xlsx
-     *     stops at 2 GiB: past it `finish()` throws `LimitExceeded` and leaves the destination as
-     *     it was. `VelvetSweatshop` protects nothing: Excel tries that password by itself, and so
-     *     does `Reader::open()`
+     * @param ?string $password encrypts the Workbook, in UTF-8: an xlsx as Excel does, an ods in
+     *     the standard way of ODF, both with AES-256. Excel opens no encrypted ods, not even with
+     *     its password; LibreOffice does. A `\ValueError` for an xls, whose encryption is weak, for
+     *     a csv, which has none, and for an empty one, a `LimitExceeded` over 255 UTF-16 code
+     *     units. It never appears in a message or in a trace. An encrypted xlsx stops at 2 GiB:
+     *     past it `close()` throws `LimitExceeded` and leaves the destination as it was.
+     *     `VelvetSweatshop` protects no xlsx: Excel tries that password by itself, and so does
+     *     `Reader::open()`
      * @throws \ValueError for an invalid option, or without `$format` an extension that names none
      * @throws Exception when the Workbook cannot be created: an `InvalidValue` or a `LimitExceeded`
      *     for a Normal font that the File Format would refuse in a Style

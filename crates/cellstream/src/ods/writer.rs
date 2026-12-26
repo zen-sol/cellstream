@@ -1,9 +1,9 @@
 //! Streaming Write of an ods (ODF 1.4 Parts 2 and 3; spec §9.3).
 //!
 //! The body of `content.xml` goes deflated to a temporary file while the
-//! rows come; [`finish`](Writer::finish) writes the package: `mimetype`,
-//! the manifest, `styles.xml` and `content.xml`, with the automatic styles
-//! deflated before the body, which is copied as it is (spec §9.3, Q13, #42).
+//! rows come; [`finish`](Writer::finish) writes the [`Package`], where
+//! `content.xml` has the automatic styles deflated before the body, which is
+//! not compressed again (spec §9.3, Q13, #42).
 
 use std::cell::Cell;
 use std::collections::{BTreeMap, HashSet};
@@ -14,7 +14,12 @@ use std::mem::take;
 
 use flate2::Compression;
 
+use super::CONTENT;
+use super::meta::{LAYOUT, META};
+use super::package::{Package, StartKey};
 use super::page_layout::{self, ORIENTATIONS, master_page};
+use super::settings::SETTINGS;
+use super::styles::STYLES;
 use super::text_styles::TextStyles;
 use crate::arrays::ArrayRanges;
 use crate::cited_sheets::CitedSheets;
@@ -35,7 +40,7 @@ use crate::style::StyleRegistry;
 use crate::temp::TempFile;
 use crate::value::check_finite;
 use crate::xml::{check_xml_text, push_attribute, push_text};
-use crate::zip_archive::{Deflated, ZipArchive};
+use crate::zip_archive::Deflated;
 use crate::{
     CellInput, CellRange, Date, DocumentProperties, Duration, Error, ErrorKind, ErrorValue, Format,
     Location, PageOrientation, Result, SheetOptions, SheetVisibility, Style, StyleFidelity,
@@ -43,7 +48,8 @@ use crate::{
 };
 
 /// The XML declaration of every part (spec §9.3).
-const DECLARATION: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
+pub(super) const DECLARATION: &str =
+    "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
 /// The row of a table without rows.
 const EMPTY_ROW: &str = "<table:table-row><table:table-cell/></table:table-row>";
 /// Bytes kept for a Sheet until `finish` besides its name.
@@ -56,21 +62,8 @@ const COLUMN_STYLE_ESTIMATE: usize = 16;
 /// Bytes kept for a cell style with a default data style until `finish`.
 const DEFAULT_STYLE_ESTIMATE: usize = 64;
 
-/// The manifest (ODF 1.4 Part 2 §4) after the namespace of its root: the
-/// entry `/` and one per part that every ods has.
-const MANIFEST: &str = concat!(
-    " manifest:version=\"1.4\">",
-    "<manifest:file-entry manifest:full-path=\"/\" manifest:version=\"1.4\"",
-    " manifest:media-type=\"",
-    media_type!(),
-    "\"/>",
-    "<manifest:file-entry manifest:full-path=\"styles.xml\" manifest:media-type=\"text/xml\"/>",
-    "<manifest:file-entry manifest:full-path=\"content.xml\" manifest:media-type=\"text/xml\"/>",
-    "<manifest:file-entry manifest:full-path=\"meta.xml\" manifest:media-type=\"text/xml\"/>",
-);
-/// The entry of `settings.xml` after those of [`MANIFEST`].
-const SETTINGS_ENTRY: &str =
-    "<manifest:file-entry manifest:full-path=\"settings.xml\" manifest:media-type=\"text/xml\"/>";
+/// The parts in their order; the last, `settings.xml`, not in every ods.
+const PARTS: [&str; 4] = [STYLES, CONTENT, META, SETTINGS];
 
 /// The namespaces of the document parts (ODF 1.4 Part 3 §3.1.3, Table 1).
 fn namespaces() -> String {
@@ -111,6 +104,8 @@ pub struct Writer<W: Write> {
     budget: MemoryBudget,
     /// The deflate level of every entry.
     level: Compression,
+    /// Of the password, if there is one.
+    start_key: Option<StartKey>,
     /// The body of `content.xml`, the `table:table` of the Sheets, deflated.
     body: Deflated<BufWriter<Owned<TempFile>>>,
     process: Process,
@@ -288,8 +283,9 @@ impl<W: Write> Writer<W> {
     /// # Errors
     ///
     /// [`ErrorKind::Usage`] if the Memory Budget is below 1 MiB, the options
-    /// declare another File Format or the compression level is not from 1 to
-    /// 9; [`ErrorKind::LimitExceeded`] or
+    /// declare another File Format, the compression level is not from 1 to 9
+    /// or the password is empty; [`ErrorKind::LimitExceeded`] for a
+    /// [`WriteOptions::password`] that is too long; the same or
     /// [`ErrorKind::InvalidValue`] for Document Properties outside the
     /// limits of [`DocumentProperties`](crate::DocumentProperties), or with
     /// a character that XML 1.0 cannot hold, as for the name of
@@ -302,7 +298,7 @@ impl<W: Write> Writer<W> {
         let mut budget = MemoryBudget::new(options.common.memory_budget)?;
         let level = options.deflate_level()?;
         options.properties.validate()?;
-        super::meta::LAYOUT.check(&options.properties)?;
+        LAYOUT.check(&options.properties)?;
         let font = options.normal_style()?.unwrap_or_default().font;
         let name = font.name.unwrap_or_else(|| DEFAULT_FONT.into());
         check_font_name(&name)?;
@@ -314,6 +310,7 @@ impl<W: Write> Writer<W> {
             rename: None,
             budget,
             level,
+            start_key: options.common.password().map(StartKey::of),
             body: Deflated::new(BufWriter::new(Owned::new(dir.file()?)), level),
             process: Process::current(),
             body_len: 0,
@@ -953,22 +950,11 @@ impl<W: Write> Writer<W> {
             .seek(SeekFrom::End(0))
             .and_then(|len| body.seek(SeekFrom::Start(0)).map(|_| len))
             .map_err(|source| Error::io("cannot read the temporary file of content.xml", source))?;
-        let mut zip = ZipArchive::with_level(BufWriter::new(self.sink), self.level);
-        zip.add_stored_entry("mimetype", super::MEDIA_TYPE.as_bytes())?;
-        zip.start_entry("META-INF/manifest.xml")?;
-        zip.write(DECLARATION.as_bytes())?;
-        let root = format!(
-            "<manifest:manifest xmlns:manifest=\"{}\"",
-            super::MANIFEST_NS
-        );
-        zip.write(root.as_bytes())?;
-        zip.write(MANIFEST.as_bytes())?;
-        if settings {
-            zip.write(SETTINGS_ENTRY.as_bytes())?;
-        }
-        zip.write(b"</manifest:manifest>")?;
-        zip.start_entry("styles.xml")?;
-        zip.write(styles(&self.normal, self.digit, &self.table_styles).as_bytes())?;
+        let parts = if settings { &PARTS[..] } else { &PARTS[..3] };
+        let sink = BufWriter::new(self.sink);
+        let mut package = Package::new(sink, self.level, parts, self.start_key)?;
+        let xml = styles(&self.normal, self.digit, &self.table_styles);
+        package.add(STYLES, |write| write(xml.as_bytes()))?;
         let head = format!(
             "{DECLARATION}<office:document-content{} office:version=\"1.4\">{}\
              <office:body><office:spreadsheet>",
@@ -984,8 +970,7 @@ impl<W: Write> Writer<W> {
             )
         );
         // The body is already deflated: only the head is compressed here.
-        zip.add_deflated_entry(
-            super::CONTENT,
+        package.add_content(
             head.as_bytes(),
             body,
             &body_crc,
@@ -994,18 +979,18 @@ impl<W: Write> Writer<W> {
         )?;
         // Spec §9.3 (#850): without properties too, or PhpSpreadsheet refuses
         // the file.
-        zip.start_entry(super::meta::META)?;
-        let xml = super::meta::LAYOUT.xml(&self.properties, DECLARATION);
-        zip.write(xml.as_bytes())?;
+        let xml = LAYOUT.xml(&self.properties, DECLARATION);
+        package.add(META, |write| write(xml.as_bytes()))?;
         if settings {
-            zip.start_entry(super::settings::SETTINGS)?;
-            zip.write(DECLARATION.as_bytes())?;
-            let active = self.sheets.get(active).map_or("", String::as_str);
-            let names = self.sheets.iter().map(String::as_str);
-            let sheets = names.zip(self.frozen_panes.iter().copied());
-            super::settings::write_xml(active, sheets, |xml| zip.write(xml))?;
+            package.add(SETTINGS, |write| {
+                write(DECLARATION.as_bytes())?;
+                let active = self.sheets.get(active).map_or("", String::as_str);
+                let names = self.sheets.iter().map(String::as_str);
+                let sheets = names.zip(self.frozen_panes.iter().copied());
+                super::settings::write_xml(active, sheets, write)
+            })?;
         }
-        let sink = zip
+        let sink = package
             .finish()?
             .into_inner()
             .map_err(|e| Error::io("cannot write the output", e.into_error()))?;
