@@ -9,10 +9,10 @@
 use std::borrow::Cow;
 use std::io::{self, BufRead, Read};
 
-use quick_xml::NsReader;
+use quick_xml::Reader;
 use quick_xml::encoding::DecodingReader;
 pub(crate) use quick_xml::events::attributes::Attribute;
-use quick_xml::events::{BytesRef, BytesStart, Event};
+use quick_xml::events::{BytesDecl, BytesRef, BytesStart, Event};
 use quick_xml::name::{NamespaceResolver, PrefixDeclaration, QName, ResolveResult};
 
 use crate::memory::{Charge, MemoryBudget};
@@ -26,7 +26,10 @@ pub(crate) const MAX_DEPTH: usize = 256;
 /// A pull reader of one XML part.
 pub(crate) struct XmlReader<R> {
     /// UTF-16 reaches the parser as UTF-8.
-    xml: NsReader<Budgeted<DecodingReader<R>>>,
+    xml: Reader<Budgeted<DecodingReader<R>>>,
+    /// The namespaces of the open elements. Not an `NsReader`, which walks
+    /// the attributes of every element in search of declarations.
+    resolver: NamespaceResolver,
     /// The bytes of the current event.
     buf: Vec<u8>,
     /// The capacity of `buf` in the Memory Budget.
@@ -44,6 +47,9 @@ pub(crate) struct XmlReader<R> {
     depth: usize,
     /// Whether the root element has closed.
     root_closed: bool,
+    /// Whether the last event opened an element with an end tag of its own:
+    /// its content comes next in the source.
+    at_content: bool,
 }
 
 /// An event of an [`XmlReader`].
@@ -71,7 +77,7 @@ pub(crate) struct Element<'a> {
 impl<R: BufRead> XmlReader<R> {
     /// A reader of the part `part`, read from `source`.
     pub(crate) fn new(source: R, part: &str) -> Self {
-        let mut xml = NsReader::from_reader(Budgeted {
+        let mut xml = Reader::from_reader(Budgeted {
             inner: DecodingReader::new(source),
             left: 0,
         });
@@ -80,6 +86,7 @@ impl<R: BufRead> XmlReader<R> {
         config.check_end_names = true;
         Self {
             xml,
+            resolver: NamespaceResolver::default(),
             buf: Vec::new(),
             charge: Charge::default(),
             names: Charge::default(),
@@ -87,6 +94,7 @@ impl<R: BufRead> XmlReader<R> {
             part: part.to_owned(),
             depth: 0,
             root_closed: false,
+            at_content: false,
         }
     }
 
@@ -99,10 +107,11 @@ impl<R: BufRead> XmlReader<R> {
     /// in `budget`, [`ErrorKind::Io`] if reading fails.
     pub(crate) fn next(&mut self, budget: &mut MemoryBudget) -> Result<XmlEvent<'_>> {
         self.buf.clear();
+        self.at_content = false;
         // The buffer stays accounted until `release`; the bound counted for
         // the previous event becomes its exact capacity.
         settle(&mut self.charge, budget, self.buf.capacity(), &self.part)?;
-        let start = self.xml.buffer_position();
+        let began = self.xml.buffer_position();
         // The buffer can grow to twice the bytes it holds, so an event may
         // take half of the room: the buffer it already has plus what is free.
         let room = budget
@@ -111,6 +120,11 @@ impl<R: BufRead> XmlReader<R> {
             .saturating_add(self.charge.bytes());
         self.xml.get_mut().left = room / 2;
         let event = match self.xml.read_event_into(&mut self.buf) {
+            Ok(Event::Start(start)) => {
+                open_scope(&mut self.resolver, &start)
+                    .map_err(|error| xml_error(&self.part, self.xml.error_position(), error))?;
+                Event::Start(start)
+            }
             Ok(event) => event,
             Err(error) => {
                 return Err(xml_error(&self.part, self.xml.error_position(), error));
@@ -120,7 +134,7 @@ impl<R: BufRead> XmlReader<R> {
         // The event borrows the buffer, so its capacity cannot be read here:
         // a Vec grown by doubling holds at most twice the bytes read, which
         // fit by `room`.
-        let bound = usize::try_from(position - start)
+        let bound = usize::try_from(position - began)
             .unwrap_or(usize::MAX)
             .saturating_mul(2)
             .max(self.charge.bytes());
@@ -148,7 +162,7 @@ impl<R: BufRead> XmlReader<R> {
                         "more than {MAX_DEPTH} elements are open at once"
                     )));
                 }
-                let resolver = self.xml.resolver();
+                let resolver = &self.resolver;
                 // Namespaces in XML §5: every prefix is declared.
                 if let (ResolveResult::Unknown(prefix), _) = resolver.resolve_element(start.name())
                 {
@@ -160,6 +174,9 @@ impl<R: BufRead> XmlReader<R> {
                     .map_err(|error| error.at_part(&self.part))?;
                 self.open[self.depth] = bytes;
                 self.depth += 1;
+                // `<…>` is two bytes more than the content of the tag, `<…/>`
+                // three.
+                self.at_content = position.checked_sub(began) == Some(start.len() as u64 + 2);
                 XmlEvent::Start(Element {
                     start,
                     resolver,
@@ -169,6 +186,7 @@ impl<R: BufRead> XmlReader<R> {
             Event::End(_) => {
                 // check_end_names: the element that opened is the innermost.
                 self.depth = self.depth.saturating_sub(1);
+                self.resolver.pop();
                 self.names.give_back(budget, self.open[self.depth]);
                 self.root_closed = self.depth == 0;
                 XmlEvent::End
@@ -192,24 +210,92 @@ impl<R: BufRead> XmlReader<R> {
                 return Err(corrupt("the part ends before its root element closes"));
             }
             Event::Eof => XmlEvent::Eof,
-            // ECMA-376 Part 2 §6.2.5 a): UTF-8 or UTF-16 only, UTF-16 also
-            // under the labels of its two byte orders.
-            Event::Decl(declaration) => match declaration.encoding() {
-                Some(Ok(name))
-                    if !["UTF-8", "UTF-16", "UTF-16BE", "UTF-16LE"]
-                        .iter()
-                        .any(|label| name.eq_ignore_ascii_case(label)) =>
-                {
-                    return Err(corrupt(&format!(
-                        "the encoding {name:?} is neither UTF-8 nor UTF-16"
-                    )));
-                }
-                Some(Err(error)) => return Err(corrupt(&error.to_string())),
-                _ => XmlEvent::Other,
+            Event::Decl(declaration) => match refused_encoding(&declaration) {
+                Some(why) => return Err(corrupt(&why)),
+                None => XmlEvent::Other,
             },
             _ => XmlEvent::Other,
         })
     }
+
+    /// Skips the plain children at the start of the element just opened,
+    /// `<name/>` or `<name>text</name>` without attributes or references,
+    /// for a caller that has no use for them: [`XmlReader::next`] gives
+    /// what comes after. A child that is not plain, not well formed or not
+    /// whole in the input buffer is left to `next`, with its errors.
+    ///
+    /// # Errors
+    ///
+    /// As [`XmlReader::next`], if reading fails.
+    pub(crate) fn skip_plain_children(&mut self) -> Result<()> {
+        // Without room left in the event `Budgeted` fails: `next` gives it
+        // room again.
+        while self.at_content && self.depth < MAX_DEPTH && self.xml.get_ref().left > 0 {
+            let mut stream = self.xml.stream();
+            let child = match stream.fill_buf() {
+                Ok(available) => plain_child(available),
+                Err(error) if error.kind() == io::ErrorKind::Interrupted => None,
+                Err(error) => {
+                    return Err(xml_error(&self.part, stream.offset(), error.into()));
+                }
+            };
+            let Some((name, len)) = child else {
+                break;
+            };
+            // Namespaces in XML §5, as in `next`.
+            let (namespace, _) = self.resolver.resolve_element(QName(name));
+            if matches!(namespace, ResolveResult::Unknown(_)) {
+                break;
+            }
+            stream.consume(len);
+        }
+        Ok(())
+    }
+}
+
+/// Opens in `resolver` the scope of `start`, with its xmlns declarations.
+fn open_scope(resolver: &mut NamespaceResolver, start: &BytesStart<'_>) -> quick_xml::Result<()> {
+    // Almost no element has one, and the walk costs every Cell.
+    if start.contains("xmlns") {
+        resolver.push(start)?;
+    } else {
+        resolver.set_level(resolver.level().saturating_add(1));
+    }
+    Ok(())
+}
+
+/// Why the encoding of `declaration` cannot be read, if so: ECMA-376 Part 2
+/// §6.2.5 a) allows UTF-8 or UTF-16 only, UTF-16 also under the labels of
+/// its two byte orders.
+fn refused_encoding(declaration: &BytesDecl<'_>) -> Option<String> {
+    match declaration.encoding()? {
+        Ok(name) => (!["UTF-8", "UTF-16", "UTF-16BE", "UTF-16LE"]
+            .iter()
+            .any(|label| name.eq_ignore_ascii_case(label)))
+        .then(|| format!("the encoding {name:?} is neither UTF-8 nor UTF-16")),
+        Err(error) => Some(error.to_string()),
+    }
+}
+
+/// The name of the element that `bytes` start with and the bytes it takes,
+/// if it is whole there, without attributes and with only text without
+/// references in it.
+fn plain_child(bytes: &[u8]) -> Option<(&str, usize)> {
+    let tag = bytes.strip_prefix(b"<")?;
+    let is_name = |b: &u8| b.is_ascii_alphanumeric() || matches!(b, b':' | b'-' | b'_' | b'.');
+    let (name, rest) = tag.split_at(tag.iter().position(|b| !is_name(b))?);
+    let name = std::str::from_utf8(name).ok().filter(|n| !n.is_empty())?;
+    let rest = if let Some(rest) = rest.strip_prefix(b"/>") {
+        rest
+    } else {
+        let text = rest.strip_prefix(b">")?;
+        let end = text.iter().position(|b| matches!(b, b'<' | b'&'))?;
+        text.get(end..)?
+            .strip_prefix(b"</")?
+            .strip_prefix(name.as_bytes())?
+            .strip_prefix(b">")?
+    };
+    Some((name, bytes.len() - rest.len()))
 }
 
 impl<R> XmlReader<R> {
@@ -303,8 +389,11 @@ impl<R: BufRead> Read for Budgeted<R> {
 impl Element<'_> {
     /// Whether the element is `local` in the namespace `namespace`.
     pub(crate) fn is(&self, namespace: &str, local: &str) -> bool {
-        let (resolved, name) = self.resolver.resolve_element(self.start.name());
-        name.as_ref() == local && in_namespace(&resolved, Some(namespace))
+        // The name first: to resolve the prefix costs more, and most
+        // elements asked about are others.
+        let name = self.start.name();
+        name.local_name().as_ref() == local
+            && in_namespace(&self.resolver.resolve_element(name).0, Some(namespace))
     }
 
     /// Whether the namespace of the element is one of xlsx Strict.
@@ -990,6 +1079,108 @@ mod tests {
         while !matches!(reader.next(&mut budget).unwrap(), XmlEvent::Eof) {}
         reader.release(&mut budget);
         assert_eq!(budget.used(), 0);
+    }
+
+    /// What comes in `<r xmlns:t="u"><b>{content}</b></r>` after `<b>`, with
+    /// the plain children skipped or not: each event, or the error, with its
+    /// place in the part. The source gives `chunk` bytes at a time.
+    fn after_b(content: &str, skip: bool, chunk: usize) -> Vec<String> {
+        let xml = format!("<r xmlns:t=\"u\"><b>{content}</b></r>");
+        let source = io::BufReader::with_capacity(chunk, xml.as_bytes());
+        let mut budget = crate::memory::budget();
+        let mut reader = XmlReader::new(source, "content.xml");
+        for _ in 0..2 {
+            assert!(matches!(reader.next(&mut budget), Ok(XmlEvent::Start(_))));
+        }
+        if skip {
+            reader.skip_plain_children().unwrap();
+        }
+        let mut out = Vec::new();
+        loop {
+            let event = match reader.next(&mut budget) {
+                Ok(XmlEvent::Start(element)) => format!("<{}>", element.start.name().as_ref()),
+                Ok(XmlEvent::End) => "</>".to_owned(),
+                Ok(XmlEvent::Text(text)) => text.into_owned(),
+                Ok(XmlEvent::Other) => "other".to_owned(),
+                Ok(XmlEvent::Eof) => return out,
+                Err(error) => {
+                    out.push(format!("{error} {:?}", error.location()));
+                    return out;
+                }
+            };
+            out.push(format!("{event} {}", reader.xml.buffer_position()));
+        }
+    }
+
+    // The plain children go, and what follows them reads as without the
+    // skip, errors and their offsets included (#827 11.5h).
+    #[test]
+    fn plain_children_are_skipped() {
+        // The events of each plain child.
+        for (plain, events) in [
+            ("<t:p/>", 2),
+            ("<p/>", 2),
+            ("<t:p></t:p>", 2),
+            ("<t:p>1 > é</t:p>", 3),
+        ] {
+            for after in [
+                "",
+                " <t:p/>",
+                "1<t:p/>",
+                "<t:p a=\"1\"/>",
+                "<t:p >1</t:p>",
+                "<t:p>1</t:p >",
+                "<t:p>1<t:s/></t:p>",
+                "<t:p>&lt;</t:p>",
+                "<t:p>&none;</t:p>",
+                "<t:p><![CDATA[1]]></t:p>",
+                "<t:p>1</t:q>",
+                "<x:p/>",
+                "<!--1-->",
+                "<t:p",
+            ] {
+                let content = format!("{plain}{plain}{after}");
+                let read = after_b(&content, false, 8192);
+                assert_eq!(
+                    after_b(&content, true, 8192),
+                    read[2 * events..],
+                    "{content}"
+                );
+                // A source that gives less may leave them to `next`.
+                for chunk in [1, 7, 30] {
+                    let skipped = after_b(&content, true, chunk);
+                    assert!(read.ends_with(&skipped), "{content}: {skipped:?}");
+                }
+            }
+        }
+    }
+
+    // After an empty element comes a sibling, not a child.
+    #[test]
+    fn the_siblings_of_an_empty_element_are_not_skipped() {
+        let mut budget = crate::memory::budget();
+        let mut reader = XmlReader::new(&b"<r><b/><c/></r>"[..], "content.xml");
+        for _ in 0..2 {
+            assert!(matches!(reader.next(&mut budget), Ok(XmlEvent::Start(_))));
+        }
+        reader.skip_plain_children().unwrap();
+        assert!(matches!(reader.next(&mut budget), Ok(XmlEvent::End)));
+        reader.skip_plain_children().unwrap();
+        assert!(matches!(reader.next(&mut budget), Ok(XmlEvent::Start(_))));
+    }
+
+    // Spec §9.1: a plain child past the limit of open elements is an error
+    // with the skip too.
+    #[test]
+    fn a_plain_child_past_the_depth_limit_is_not_skipped() {
+        let xml = "<a>".repeat(MAX_DEPTH) + "<a/>";
+        let mut budget = crate::memory::budget();
+        let mut reader = XmlReader::new(xml.as_bytes(), "content.xml");
+        for _ in 0..MAX_DEPTH {
+            assert!(matches!(reader.next(&mut budget), Ok(XmlEvent::Start(_))));
+        }
+        reader.skip_plain_children().unwrap();
+        assert!(reader.next(&mut budget).is_err());
     }
 
     /// A source that gives `<t>` and then fails with `error`.

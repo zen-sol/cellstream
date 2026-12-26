@@ -424,6 +424,8 @@ impl Tables {
                                 *is_sheet = false;
                             }
                         }
+                        // Below the rows nothing says anything of the Sheets.
+                        6.. if in_spreadsheet => xml.skip_plain_children()?,
                         _ => {}
                     }
                 }
