@@ -12,10 +12,10 @@ use std::path::{Path, PathBuf};
 
 use cellstream::{
     ArrayKind, BorderStyle, Borders, CellInput, CellRange, ConversionReport, ConvertOptions,
-    CsvOptions, DocumentProperties, Error, ErrorKind, ErrorValue, Format, FormulaErrorReason,
-    LossReason, PropertyValue, ReadOptions, SheetInfo, SheetKind, SheetOptions, SheetVisibility,
-    Style, StyleFidelity, Timestamp, UnreadContent, Value, WriteOptions, convert_path, create_path,
-    open_path,
+    CsvOptions, DocumentProperties, Error, ErrorKind, ErrorValue, Font, Format, FormulaErrorReason,
+    LossReason, PropertyValue, ReadOptions, RichText, SheetInfo, SheetKind, SheetOptions,
+    SheetVisibility, Style, StyleFidelity, TextRun, Timestamp, UnreadContent, Value, WriteOptions,
+    convert_path, create_path, open_path,
 };
 use tempfile::TempDir;
 
@@ -1102,6 +1102,98 @@ fn a_refused_normal_font_is_a_loss() {
             let given = WriteOptions::default().normal_font("Arial", 11.0);
             let options = ConvertOptions::default().write(given).strict(true);
             assert!(convert_path(&source, &target, options).unwrap().is_empty());
+        }
+    }
+}
+
+// #827 11.9e: the runs of a Rich Text go with their Cell to every Workbook,
+// also next to a Formula refused; a csv has the text.
+#[test]
+fn the_runs_of_a_rich_text_are_copied() {
+    let mut bold = Font::default();
+    bold.bold = Some(true);
+    let rich = RichText::new([TextRun::new("Total "), TextRun::new("due").with_font(bold)]);
+    let runs = |path: &Path| {
+        let mut reader = open_path(path, ReadOptions::default()).unwrap();
+        reader.select_sheet(0).unwrap();
+        let row = reader.next_row().unwrap().unwrap();
+        [0, 2].map(|column| row.get(column).unwrap().rich_text())
+    };
+    for from in WORKBOOKS {
+        let dir = tempfile::tempdir().unwrap();
+        // xls has no TEXTJOIN: its row is written twice.
+        let formula = if from == Format::Xls {
+            "=1+0"
+        } else {
+            "=TEXTJOIN(\"\",TRUE,A1)"
+        };
+        let source = row_file(
+            &dir,
+            &format!("from.{}", extension(from)),
+            vec![
+                CellInput::new(&rich),
+                CellInput::new(1.0).with_formula(formula),
+                CellInput::new(&rich),
+            ],
+        );
+        for to in WORKBOOKS {
+            let target = dir.path().join(format!("to.{}", extension(to)));
+            let report = convert(&source, &target).unwrap();
+            let lost = from != Format::Xls && to == Format::Xls;
+            let expected = [(LossReason::Formula, 1)];
+            assert_eq!(
+                counts(&report),
+                expected[..usize::from(lost)],
+                "{from:?} {to:?}"
+            );
+            assert_eq!(runs(&target), runs(&source), "{from:?} {to:?}");
+            assert!(runs(&target).iter().all(Option::is_some));
+        }
+        let csv = dir.path().join("to.csv");
+        assert!(convert(&source, &csv).unwrap().is_empty());
+        assert_eq!(text(&csv), "Total due,1,Total due\r\n");
+    }
+}
+
+// #827 11.9e: the Font of a run that the target refuses costs the Cell all
+// its runs, a loss of a Style for each such Cell; the others keep theirs.
+#[test]
+fn a_cell_whose_run_font_is_refused_keeps_the_text() {
+    let mut long = Font::default();
+    long.name = Some("A font name longer than 31 characters".to_owned());
+    let mut bold = Font::default();
+    bold.bold = Some(true);
+    let refused = RichText::new([TextRun::new("a "), TextRun::new("b").with_font(long)]);
+    let taken = RichText::new([TextRun::new("c "), TextRun::new("d").with_font(bold)]);
+    let dir = tempfile::tempdir().unwrap();
+    let cells = [&refused, &taken, &refused].map(CellInput::new);
+    let source = row_file(&dir, "from.ods", cells.to_vec());
+    for to in [Format::Xls, Format::Xlsx] {
+        let target = dir.path().join(format!("to.{}", extension(to)));
+        let report = convert(&source, &target).unwrap();
+        assert_eq!(counts(&report), [(LossReason::Style, 2)], "{to:?}");
+        let first = report.losses()[0].first();
+        let columns: Vec<_> = first.iter().map(place).collect();
+        let at = |column| (Some("Data"), Some(0), Some(column));
+        assert_eq!(columns, [at(0), at(2)]);
+        let mut reader = open_path(&target, ReadOptions::default()).unwrap();
+        reader.select_sheet(0).unwrap();
+        let row = reader.next_row().unwrap().unwrap();
+        let cells: Vec<_> = row
+            .cells()
+            .map(|(_, cell)| (format!("{:?}", cell.value()), cell.rich_text().is_some()))
+            .collect();
+        let plain = ("String(\"a b\")".to_owned(), false);
+        let rich = ("String(\"c d\")".to_owned(), true);
+        assert_eq!(cells, [plain.clone(), rich, plain], "{to:?}");
+
+        let faithful = WriteOptions::default().style_fidelity(StyleFidelity::Strict);
+        for options in [
+            ConvertOptions::default().strict(true),
+            ConvertOptions::default().write(faithful),
+        ] {
+            let error = convert_path(&source, &target, options).unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::LimitExceeded, "{to:?}");
         }
     }
 }

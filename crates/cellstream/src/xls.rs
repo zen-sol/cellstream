@@ -483,7 +483,10 @@ impl<W: Write> Writer<W> {
             Prepared::String(_, runs) => runs.capacity() * size_of::<FormatRun>(),
             _ => 0,
         };
-        self.cells_charge.add(&mut self.budget, bytes)?;
+        // Most Cells have none: not a call for each.
+        if bytes > 0 {
+            self.cells_charge.add(&mut self.budget, bytes)?;
+        }
         self.prepared_charge.push(prepared, cell, &mut self.budget)
     }
 
