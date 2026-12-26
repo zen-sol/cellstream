@@ -20,6 +20,10 @@ Il 2026-12-23 con LibreOffice 26.8.3.1 (build `861effc5289d539f15c4c18d1ba8579ff
 
 Non convertite: `protection-encrypted.xlsx` e `protection-encrypted-255.xlsx`, cifrate con password; LibreOffice headless esce con il codice 1.
 
+## File cifrati ([Fase 11, 11.8d](https://github.com/zen-sol/cellstream/issues/827))
+
+In [`encrypted/`](encrypted/) `properties.xlsx` salvata in ods con la password `pàss€1` da LibreOffice 26.8.3.1, con l'interfaccia in inglese, in tre versioni di ODF (`DefaultVersion` di `/org.openoffice.Office.Common/Save/ODF`): `blowfish.ods` (1.0/1.1), `aes256-cbc.ods` (1.4) e `argon2id.ods` (1.4 esteso, il default, un solo `encrypted-package`). Si leggono come `properties.ods` (`tests/password.rs`); le forme e i parametri sono in §9.5 della spec. `cargo xtask libreoffice fixtures` non le rigenera.
+
 ## Fatti
 
 - **Larghezze delle colonne**: LibreOffice non tiene i pixel di Excel. Converte la larghezza dell'xlsx con le sue metriche e scrive `style:column-width` in pollici a 4 decimali, più larga dal 5% circa: in `column-widths-calibri11.ods` le colonne A–J da 0, 6, 12, 19, 64, 75, 114, 355, 705 e 1790 px diventano 0, 6, 13, 20, 64, 79, 121, 375, 745 e 1790 px (l'ultima oltre 255 caratteri, `19.711in`). L'oracolo delle larghezze vale quindi per gli ods di Excel, non per questi ([#357](https://github.com/zen-sol/cellstream/issues/357) 6.14).
