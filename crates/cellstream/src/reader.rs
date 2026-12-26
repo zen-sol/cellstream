@@ -9,10 +9,11 @@ use crate::cfb::{CFB_SIGNATURE, CompoundFile};
 use crate::columns::DigitWidth;
 use crate::memory::MemoryBudget;
 use crate::sheet_name::same_sheet_name;
+use crate::unread::UnreadCounts;
 use crate::zip_source::ZipSource;
 use crate::{
     CellRange, DocumentProperties, Error, ErrorKind, Font, Format, ReadOptions, Result, Row,
-    RowRef, Style, StyleId, csv, ods, xls, xlsx,
+    RowRef, Style, StyleId, UnreadContent, csv, ods, xls, xlsx,
 };
 
 /// A Workbook open for Streaming Read, one Sheet at a time.
@@ -167,6 +168,57 @@ impl<R: Read + Seek> Reader<R> {
             Self::Xlsx(reader) => reader.properties(),
             Self::Xls(reader) => reader.properties(),
             Self::Ods(reader) => reader.properties(),
+        }
+    }
+
+    /// What the Workbook holds and cellstream does not read, such as images,
+    /// charts and comments, with how many of each (spec §6): only the kinds
+    /// that are there, none in a csv.
+    ///
+    /// It reads the whole file each time, so it costs a good part of a read;
+    /// it can be called at any time, and leaves the selected Sheet where it
+    /// is.
+    ///
+    /// # Errors
+    ///
+    /// - [`ErrorKind::Corrupt`] if a part to count, such as a drawing, is
+    ///   missing or broken, which does not poison the Reader: the rows still
+    ///   read;
+    /// - [`ErrorKind::Usage`] if an earlier error poisoned the Reader;
+    /// - [`ErrorKind::MemoryBudgetExceeded`] if a part does not fit;
+    /// - [`ErrorKind::Io`] if reading the source fails.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use cellstream::{ReadOptions, open_path};
+    ///
+    /// fn warn(path: &str) -> cellstream::Result<()> {
+    ///     let mut reader = open_path(path, ReadOptions::default())?;
+    ///     for (kind, count) in reader.unread_contents()? {
+    ///         println!("{path} has {count} {kind:?} that are not imported");
+    ///     }
+    ///     Ok(())
+    /// }
+    /// # let _ = warn;
+    /// ```
+    pub fn unread_contents(&mut self) -> Result<Vec<(UnreadContent, u64)>> {
+        match self {
+            Self::Csv(reader) => reader.unread_contents(),
+            Self::Xlsx(reader) => reader.unread_contents(),
+            Self::Xls(reader) => reader.unread_contents(),
+            Self::Ods(reader) => reader.unread_contents(),
+        }
+    }
+
+    /// As [`unread_contents`](Self::unread_contents), with what could be
+    /// counted if a part is broken.
+    pub(crate) fn count_unread(&mut self) -> Result<UnreadCounts> {
+        match self {
+            Self::Csv(reader) => reader.unread_contents().map(|_| UnreadCounts::default()),
+            Self::Xlsx(reader) => reader.count_unread(),
+            Self::Xls(reader) => reader.count_unread(),
+            Self::Ods(reader) => reader.count_unread(),
         }
     }
 

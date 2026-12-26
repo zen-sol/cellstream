@@ -100,7 +100,7 @@ const BUILT_IN: [&str; 14] = [
 ];
 
 /// `fBuiltin` in the flags of a `Lbl`.
-const F_BUILTIN: u16 = 0x0020;
+pub(super) const F_BUILTIN: u16 = 0x0020;
 
 /// An [MS-XLS] 2.5.344 `XTI`.
 #[derive(Debug, Clone, Copy)]

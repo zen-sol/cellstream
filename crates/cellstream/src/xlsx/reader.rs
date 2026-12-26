@@ -20,7 +20,7 @@ use super::sheet::{Context, SheetReader, Strings};
 use super::strict::transitional_relationship;
 use super::stylesheet::{read_stylesheet, read_theme};
 use super::xstring::decode_xstring;
-use super::{corrupt, flag};
+use super::{corrupt, flag, unread};
 use crate::columns::DigitWidth;
 use crate::error::Poison;
 use crate::memory::{Charge, MemoryBudget};
@@ -28,11 +28,12 @@ use crate::properties::none_if_broken;
 use crate::reader::{self, SheetInfo, SheetKind, SheetSelector, SheetVisibility, find_sheet};
 use crate::row::{RowBuffer, RowRef};
 use crate::serial::{DateKind, DateSystem};
+use crate::unread::UnreadCounts;
 use crate::xml_reader::{XmlEvent, XmlReader};
-use crate::zip_source::ZipSource;
+use crate::zip_source::{ZipSource, missing};
 use crate::{
     CellRange, ColumnWidths, DocumentProperties, Error, ErrorKind, Font, Format, Location,
-    ReadOptions, Result, Style, StyleId,
+    ReadOptions, Result, Style, StyleId, UnreadContent,
 };
 
 /// The Style of a Cell without format, for an id that names no Style.
@@ -64,6 +65,8 @@ pub struct Reader<R> {
     sheets: Vec<SheetInfo>,
     /// The part of each Sheet, none when its relationship is broken.
     parts: Vec<Option<String>>,
+    /// The Workbook part.
+    workbook: String,
     /// The Workbook uses the 1904 date system ([ECMA-376-1] §18.2.28).
     date1904: bool,
     /// The Workbook part is Strict, which has dates of its own (spec §5.1).
@@ -196,6 +199,7 @@ impl<R: Read + Seek> Reader<R> {
             budget,
             sheets,
             parts,
+            workbook,
             date1904,
             strict,
             styles: stylesheet.styles,
@@ -379,6 +383,35 @@ impl<R: Read + Seek> Reader<R> {
         }
     }
 
+    /// What the Workbook holds and cellstream does not read, with how many of
+    /// each, only the kinds that are there; it reads every Sheet, at any
+    /// time, and leaves the selected one where it is (spec §6).
+    ///
+    /// # Errors
+    ///
+    /// - [`ErrorKind::Corrupt`] if a part to count is missing or broken, which
+    ///   does not poison the Reader;
+    /// - [`ErrorKind::Usage`] if an earlier error poisoned the Reader;
+    /// - [`ErrorKind::MemoryBudgetExceeded`] if a part does not fit;
+    /// - [`ErrorKind::Io`] if reading the source fails.
+    pub fn unread_contents(&mut self) -> Result<Vec<(UnreadContent, u64)>> {
+        self.count_unread()?.into_list()
+    }
+
+    /// As [`unread_contents`](Self::unread_contents), with what could be
+    /// counted if a part is broken.
+    pub(crate) fn count_unread(&mut self) -> Result<UnreadCounts> {
+        self.poisoned.check()?;
+        let counts = unread::count(
+            &mut self.zip,
+            &self.workbook,
+            &self.parts,
+            &self.cell_metadata,
+            &mut self.budget,
+        );
+        self.poisoned.record(counts)
+    }
+
     /// The explicit column widths of the selected Sheet (spec §5.4), at any
     /// time after `select_sheet`.
     ///
@@ -437,7 +470,7 @@ struct Relationship {
 /// The relationships of a part in the order of the file, accounted in the
 /// budget. Spec §9.1 (user decision, #296): the first of a type is the
 /// first in the file; of two with the same id, the first counts.
-struct Relationships {
+pub(super) struct Relationships {
     list: Vec<Relationship>,
     /// The positions in `list`, sorted by id; equal ids keep the order of
     /// the file.
@@ -457,7 +490,7 @@ impl Relationships {
     /// # Errors
     ///
     /// [`ErrorKind::Corrupt`] if the part is missing or not well formed.
-    fn read<R: Read + Seek>(
+    pub(super) fn read<R: Read + Seek>(
         zip: &mut ZipSource<R>,
         part: &str,
         source: &str,
@@ -558,6 +591,13 @@ impl Relationships {
         }
     }
 
+    /// The type and the target of each relationship.
+    pub(super) fn iter(&self) -> impl Iterator<Item = (&str, Option<&str>)> {
+        self.list
+            .iter()
+            .map(|relationship| (relationship.kind.as_str(), relationship.target.as_deref()))
+    }
+
     /// The target of the first relationship of type `kind`.
     fn target_of(&self, kind: &str) -> Option<String> {
         self.list
@@ -598,7 +638,7 @@ impl Relationships {
         ))
     }
 
-    fn release(mut self, budget: &mut MemoryBudget) {
+    pub(super) fn release(mut self, budget: &mut MemoryBudget) {
         self.charge.clear(budget);
         self.list_charge.clear(budget);
         self.by_id_charge.clear(budget);
@@ -759,7 +799,7 @@ fn parse_workbook<B: std::io::BufRead>(
 
 /// The name of the Relationships part of the part `source` ([ECMA-376-2]
 /// §6.5.2.3): `xl/workbook.xml` has `xl/_rels/workbook.xml.rels`.
-fn relationships_part(source: &str) -> String {
+pub(super) fn relationships_part(source: &str) -> String {
     match source.rsplit_once('/') {
         Some((folder, name)) => format!("{folder}/_rels/{name}.rels"),
         None => format!("_rels/{source}.rels"),
@@ -813,11 +853,6 @@ fn segments_of<'a>(
         }
     }
     Ok(true)
-}
-
-/// The error for the missing part `part`.
-fn missing(part: &str) -> Error {
-    Error::new(ErrorKind::Corrupt, "a part of the package is missing").at_part(part)
 }
 
 #[cfg(test)]
@@ -2732,6 +2767,23 @@ mod tests {
         structures: Option<&str>,
         options: ReadOptions,
     ) -> Result<Vec<String>> {
+        let package = rich_package(data, metadata, values, structures);
+        let mut reader = crate::Reader::open(package, options)?;
+        reader.select_sheet(0)?;
+        let row = reader.next_row()?.unwrap();
+        Ok(row
+            .cells()
+            .map(|(_, cell)| format!("{:?}", cell.value()))
+            .collect())
+    }
+
+    /// The package of [`rich_values_of`].
+    fn rich_package(
+        data: &str,
+        metadata: Option<&str>,
+        values: Option<&str>,
+        structures: Option<&str>,
+    ) -> Cursor<Vec<u8>> {
         let mut relationships = vec![("rId1", "worksheet", "worksheets/sheet1.xml")];
         let mut parts = vec![
             ("[Content_Types].xml", "<Types/>".to_owned()),
@@ -2787,13 +2839,122 @@ mod tests {
             }
         }
         parts.push(("xl/_rels/workbook.xml.rels", rels(&relationships)));
-        let mut reader = crate::Reader::open(zip(&parts), options)?;
-        reader.select_sheet(0)?;
-        let row = reader.next_row()?.unwrap();
-        Ok(row
-            .cells()
-            .map(|(_, cell)| format!("{:?}", cell.value()))
-            .collect())
+        zip(&parts)
+    }
+
+    // Spec §6, §9.1: an image in a Cell is a Rich Value, `_localImage` as
+    // Excel writes it, which the Cell reads as `#VALUE!`; the same image in
+    // two Cells shows twice.
+    #[test]
+    fn images_in_cells_are_unread_contents() {
+        let data = "<row r=\"1\"><c t=\"e\" vm=\"1\"/><c t=\"e\" vm=\"2\"/><c t=\"e\" vm=\"1\"/>\
+            <c t=\"e\" vm=\"3\"/><c vm=\"9\"/><c/></row>";
+        let values = "<rv s=\"1\"><v>0</v><v>5</v></rv><rv s=\"0\"><v>8</v></rv>";
+        let structures = "<s t=\"_error\"><k n=\"errorType\" t=\"i\"/></s>\
+            <s t=\"_localImage\"><k n=\"_rvRel:LocalImageIdentifier\" t=\"i\"/></s>";
+        let metadata = rich_metadata(2);
+        let count = |structures| {
+            let package = rich_package(data, Some(&metadata), Some(values), structures);
+            open(package).unwrap().unread_contents().unwrap()
+        };
+        assert_eq!(count(Some(structures)), [(UnreadContent::Image, 2)]);
+        assert_eq!(count(None), []);
+    }
+
+    // Spec §6 (user decision, #827 11.7f): a part of what is not read that is
+    // missing or broken is `Corrupt`, does not poison the Reader and gives
+    // back its budget; the count of a conversion has the rest.
+    #[test]
+    fn a_broken_part_makes_the_unread_contents_corrupt_and_the_reader_goes_on() {
+        let drawing = |inside: &str| {
+            format!(
+                "<d:wsDr xmlns:d=\"{}\">{inside}</d:wsDr>",
+                crate::xlsx::package::SPREADSHEET_DRAWING_NS
+            )
+        };
+        let relationships = rels(&[
+            ("rId1", "drawing", "../drawings/drawing1.xml"),
+            ("rId2", "table", "../tables/table1.xml"),
+        ]);
+        let outside = rels(&[
+            ("rId1", "drawing", "../../../drawing1.xml"),
+            ("rId2", "table", "../tables/table1.xml"),
+        ]);
+        let sheet_rels = "xl/worksheets/_rels/sheet1.xml.rels";
+        let drawing_part = "xl/drawings/drawing1.xml";
+        let table = (UnreadContent::Table, 1);
+        let image = |count| (UnreadContent::Image, count);
+        for (relationships, drawing, broken, expected) in [
+            (
+                &*relationships,
+                Some(drawing("<d:pic/><d:pic/>")),
+                None,
+                vec![image(2), table],
+            ),
+            (
+                &relationships,
+                Some(drawing("<d:pic/><d:pic>")),
+                Some(drawing_part),
+                vec![image(2), table],
+            ),
+            (&relationships, None, Some(drawing_part), vec![table]),
+            (&outside, None, Some(sheet_rels), vec![table]),
+            ("<Relationships", None, Some(sheet_rels), vec![]),
+        ] {
+            let sheet = empty_sheet();
+            let mut parts = vec![
+                ("xl/worksheets/sheet1.xml", &*sheet),
+                (sheet_rels, relationships),
+            ];
+            if let Some(drawing) = &drawing {
+                parts.push((drawing_part, drawing));
+            }
+            let package = package(
+                "<sheet name=\"S\" r:id=\"rId1\"/>",
+                &[("rId1", "worksheet", "worksheets/sheet1.xml")],
+                &parts,
+            );
+            let mut reader = Reader::open(package, ReadOptions::default()).unwrap();
+            let used = reader.budget.used();
+            match (reader.unread_contents(), broken) {
+                (Ok(contents), None) => assert_eq!(contents, expected),
+                (Err(error), Some(part)) => {
+                    assert_eq!(error.kind(), ErrorKind::Corrupt);
+                    assert_eq!(error.location().part(), Some(part));
+                }
+                (read, _) => panic!("{read:?} {broken:?}"),
+            }
+            let (counts, incomplete) = reader.count_unread().unwrap().into_partial();
+            assert_eq!((counts, incomplete), (expected, broken.is_some()));
+            assert_eq!(reader.budget.used(), used);
+            reader.select_sheet(0).unwrap();
+            assert!(reader.next_row().unwrap().is_none());
+        }
+    }
+
+    // Spec §6: of the parts of the Rich Values, one that breaks after the
+    // others leaves nothing in the budget.
+    #[test]
+    fn broken_rich_values_make_the_unread_contents_corrupt() {
+        let data = "<row r=\"1\"><c vm=\"1\"/></row>";
+        let structures = "<s t=\"_localImage\"/>";
+        let metadata = rich_metadata(1);
+        for (metadata, values, part) in [
+            (
+                &*metadata,
+                "<rv s=\"0\"/><rv>",
+                "xl/richData/rdrichvalue.xml",
+            ),
+            ("<valueMetadata>", "<rv s=\"0\"/>", "xl/metadata.xml"),
+        ] {
+            let package = rich_package(data, Some(metadata), Some(values), Some(structures));
+            let mut reader = Reader::open(package, ReadOptions::default()).unwrap();
+            let used = reader.budget.used();
+            let error = reader.unread_contents().unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::Corrupt);
+            assert_eq!(error.location().part(), Some(part));
+            assert_eq!(reader.budget.used(), used);
+        }
     }
 
     // Spec §9.1, §10: the tables of the Rich Values count their allocated

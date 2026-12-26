@@ -14,6 +14,7 @@ use CellStream\MemoryBudgetExceeded;
 use CellStream\Reader;
 use CellStream\SheetKind;
 use CellStream\SheetVisibility;
+use CellStream\UnreadContent;
 use CellStream\UnsupportedFormat;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresOperatingSystemFamily;
@@ -318,6 +319,58 @@ final class ReaderTest extends TestCase
         self::assertSame('2026-11-20 18:25:00', $properties->modified?->format('Y-m-d H:i:s'));
     }
 
+    public function testTheUnreadContentsAreCountedWhileTheRowsAreRead(): void
+    {
+        // Spec §6: the numbers of `make-fixtures.ps1`; the reading goes on.
+        $expected = [
+            [UnreadContent::Image, 4],
+            [UnreadContent::Chart, 3],
+            [UnreadContent::Comment, 3],
+            [UnreadContent::PivotTable, 2],
+            [UnreadContent::DataValidation, 3],
+            [UnreadContent::ConditionalFormat, 5],
+            [UnreadContent::Table, 1],
+            [UnreadContent::DefinedName, 3],
+        ];
+        $file = self::fixture('excel/unread-contents.xlsx');
+        $rows = iterator_to_array(Reader::open($file)->firstSheet()->rows());
+
+        $reader = Reader::open($file);
+        $read = [];
+        foreach ($reader->firstSheet()->rows() as $number => $row) {
+            self::assertSame($expected, $reader->unreadContents());
+            $read[$number] = $row;
+        }
+
+        self::assertCount(5, $rows);
+        self::assertSame($rows, $read);
+    }
+
+    public function testTheMacrosAreAnUnreadContentAndACsvHasNone(): void
+    {
+        $macros = Reader::open(self::fixture('excel/macro.xlsm'))->unreadContents();
+        self::assertSame([[UnreadContent::Macro, 1]], $macros);
+
+        $csv = Reader::open('data://text/plain,a', format: Format::Csv);
+        self::assertSame([], $csv->unreadContents());
+    }
+
+    public function testAMissingPartMakesTheUnreadContentsCorruptAndTheReaderGoesOn(): void
+    {
+        // Spec §6, §8.2: this ods has no manifest, which tells the charts.
+        $path = self::ods([]);
+        $reader = Reader::open($path);
+
+        try {
+            $reader->unreadContents();
+            self::fail('no exception');
+        } catch (CorruptWorkbook $e) {
+            self::assertSame('META-INF/manifest.xml', $e->getPart());
+        }
+        self::assertSame([], iterator_to_array($reader->firstSheet()->rows()));
+        unlink($path);
+    }
+
     public function testBrokenPropertiesAreCorruptWithTheirPartAndTheReaderGoesOn(): void
     {
         // Spec §5.6, §8.2: Corrupt from properties() does not poison.
@@ -369,6 +422,7 @@ final class ReaderTest extends TestCase
         yield 'format' => [static fn(Reader $reader) => $reader->format()];
         yield 'sheetNames' => [static fn(Reader $reader) => $reader->sheetNames()];
         yield 'properties' => [static fn(Reader $reader) => $reader->properties()];
+        yield 'unreadContents' => [static fn(Reader $reader) => $reader->unreadContents()];
         yield 'sheet' => [static fn(Reader $reader) => $reader->sheet(0)];
         yield 'firstSheet' => [static fn(Reader $reader) => $reader->firstSheet()];
         yield 'sheets' => [static fn(Reader $reader) => $reader->sheets()];

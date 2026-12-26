@@ -1,0 +1,12 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/excel/unread-contents.ods
+---
+[property]
+company Some("") → None
+modified Some(Timestamp { seconds: 1798223068 }) → Some(Timestamp { seconds: 1798223069 })
+[width]
+0!A:XFD - → 64
+2!A:XFD - → 64
+3!C:E - → 64
+3!H:XFD - → 64

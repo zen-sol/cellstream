@@ -8,6 +8,7 @@ pub fn register(module: ModuleBuilder) -> ModuleBuilder {
         .enumeration::<Format>()
         .enumeration::<SheetVisibility>()
         .enumeration::<SheetKind>()
+        .enumeration::<UnreadContent>()
         .enumeration::<ArrayKind>()
         .enumeration::<FormulaErrorReason>()
         .enumeration::<StyleFidelity>()
@@ -39,6 +40,22 @@ pub enum SheetKind {
     DialogSheet,
     MacroSheet,
     VbModule,
+}
+
+/// A kind of content that cellstream does not read (§6).
+#[php_enum]
+#[php(name = "CellStream\\UnreadContent")]
+#[derive(Clone, Copy)]
+pub enum UnreadContent {
+    Image,
+    Chart,
+    Comment,
+    Macro,
+    PivotTable,
+    DataValidation,
+    ConditionalFormat,
+    Table,
+    DefinedName,
 }
 
 /// How an array Formula fills its Cells (§5.2).
@@ -113,6 +130,17 @@ from_core!(SheetKind {
     DialogSheet,
     MacroSheet,
     VbModule,
+});
+from_core!(UnreadContent {
+    Image,
+    Chart,
+    Comment,
+    Macro,
+    PivotTable,
+    DataValidation,
+    ConditionalFormat,
+    Table,
+    DefinedName,
 });
 from_core!(ArrayKind { Dynamic, Classic });
 from_core!(Format {

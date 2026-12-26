@@ -19,6 +19,8 @@ final class Reader {
     public function sheet(string|int $nameOrIndex): Sheet;   // InvalidUsage se non esiste
     public function firstSheet(): Sheet;
     public function properties(): DocumentProperties;
+    /** @return list<array{UnreadContent, int}> contenuti che non si leggono, tipo e numero (§6); in qualsiasi momento */
+    public function unreadContents(): array;
     public function close(): void;
 }
 final class Sheet {
@@ -127,6 +129,8 @@ final class Diagonal {
 enum Format: string { case Csv = 'csv'; case Xls = 'xls'; case Xlsx = 'xlsx'; case Ods = 'ods'; }
 enum SheetVisibility { case Visible; case Hidden; case VeryHidden; }
 enum SheetKind { case Worksheet; case Chartsheet; case DialogSheet; case MacroSheet; case VbModule; }
+enum UnreadContent { case Image; case Chart; case Comment; case Macro; case PivotTable; case DataValidation; case ConditionalFormat;
+    case Table; case DefinedName; }
 enum StyleFidelity { case Approximate; case Strict; }
 enum FormulaErrorReason { case Syntax; case UnavailableFunction; case ArgumentCount; case UnsupportedReference; case MissingSheet; case Unsupported; }  // §8.5
 enum Underline { case Single; case Double; case SingleAccounting; case DoubleAccounting; }

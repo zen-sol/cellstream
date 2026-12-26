@@ -87,7 +87,7 @@ cellstream is at 0.x: until 1.0 the API may change between two minor versions.
 
 Choose cellstream for exports and imports that are large, frequent, or in xls. Choose PhpSpreadsheet to edit a workbook, draw charts or calculate, and either of the two where you cannot install an extension.
 
-Today cellstream does not read encrypted files, xlsb and fods, and leaves out images, macros, pivot tables and rich text. What can be lost or read differently from Excel is listed, case by case, in [Known limitations](https://github.com/zen-sol/cellstream/blob/main/docs/limitations.md).
+Today cellstream does not read encrypted files, xlsb and fods, and leaves out images, charts, comments, macros, pivot tables and rich text; `unreadContents()` counts what a file holds and is not read. What can be lost or read differently from Excel is listed, case by case, in [Known limitations](https://github.com/zen-sol/cellstream/blob/main/docs/limitations.md).
 
 ## Rust
 
@@ -120,6 +120,9 @@ fn main() -> cellstream::Result<()> {
     let report = convert_path("report.xls", "report.xlsx", ConvertOptions::default())?;
     for losses in report.losses() {
         println!("{:?}: {}, first {:?}", losses.reason(), losses.count(), losses.first());
+    }
+    for (kind, count) in report.unread_contents() {
+        println!("not read, so not copied: {count} {kind:?}");
     }
     Ok(())
 }

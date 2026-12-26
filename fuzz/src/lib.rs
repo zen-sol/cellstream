@@ -9,7 +9,7 @@
 use std::hint::black_box;
 use std::io::{Read, Seek};
 
-use cellstream::{MIN_MEMORY_BUDGET, Reader, Result};
+use cellstream::{ErrorKind, MIN_MEMORY_BUDGET, Reader, Result};
 
 #[path = "../../crates/cellstream/tests/common/blocks.rs"]
 mod blocks;
@@ -42,11 +42,16 @@ pub fn within_budget(run: impl FnOnce()) {
     );
 }
 
-/// Everything the Reader gives: the Document Properties, then for each
-/// Sheet its column widths, each Cell with its Value, Formula and Style, and
-/// its merged ranges.
+/// Everything the Reader gives: the Document Properties and the unread
+/// contents, then for each Sheet its column widths, each Cell with its Value,
+/// Formula and Style, and its merged ranges.
 fn read_all<R: Read + Seek>(reader: &mut Reader<R>) -> Result<()> {
     black_box(reader.properties()?);
+    // A broken part leaves the Reader usable (spec §6).
+    match reader.unread_contents() {
+        Err(error) if error.kind() != ErrorKind::Corrupt => return Err(error),
+        contents => drop(black_box(contents)),
+    }
     // The Row borrows the Reader: its Styles are asked once it is gone.
     let mut styles = Vec::new();
     for at in 0..reader.sheets()?.len() {

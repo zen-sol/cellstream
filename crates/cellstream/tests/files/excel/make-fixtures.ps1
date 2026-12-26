@@ -3506,6 +3506,96 @@ function Build-StrictDates {
     $wb.Close($false)
 }
 
+# --- unread-contents (#827 11.7f, #835) -------------------------------------
+# What a workbook holds and cellstream does not read, each kind a known number
+# of times, with the look-alikes that do not count: a shape, a button, the
+# picture of a page header, an autofilter, the print settings, a hidden name.
+# unread-contents-modern has what only an xlsx holds.
+function New-Picture([string] $path) {
+    Add-Type -AssemblyName System.Drawing
+    $bitmap = New-Object System.Drawing.Bitmap 8, 8
+    $bitmap.SetPixel(2, 2, [System.Drawing.Color]::Red)
+    $bitmap.Save($path, [System.Drawing.Imaging.ImageFormat]::Png); $bitmap.Dispose()
+}
+
+function Build-UnreadContents {
+    # No user name in the path, which Excel can write in the file.
+    $folder = 'C:\cellstream-fixtures-unread'; [void](New-Item -ItemType Directory -Path $folder)
+    $picture = Join-Path $folder 'dot.png'
+    New-Picture $picture
+    try {
+        $wb = New-Book; $ws = $wb.Worksheets.Item(1); $ws.Name = 'one'; $wb.CheckCompatibility = $false
+        Set-Value $ws.Range('A1') ('key'); Set-Value $ws.Range('B1') ('value')
+        foreach ($r in 2..5) { Set-Value $ws.Cells.Item($r, 1) ("k$r"); Set-Value $ws.Cells.Item($r, 2) ([double]$r) }
+        $two = $wb.Worksheets.Add($Missing, $ws); $two.Name = 'two'
+        Set-Value $two.Range('A1') ('h'); Set-Value $two.Range('A2') (1.0); Set-Value $two.Range('A3') (2.0)
+        # 1 table.
+        [void]$ws.ListObjects.Add(1, $ws.Range('A1:B5'), $Missing, 1)
+        # 3 comments, before the charts: with a chart sheet active Excel crashes.
+        [void]$ws.Range('D1').AddComment('first'); [void]$ws.Range('D2').AddComment('second'); [void]$two.Range('D1').AddComment('third')
+        # 4 images: a file shown twice, one in a group, a background.
+        [void]$ws.Shapes.AddPicture($picture, 0, -1, 300, 10, 20, 20)
+        [void]$ws.Shapes.AddPicture($picture, 0, -1, 330, 10, 20, 20)
+        $grouped = $ws.Shapes.AddPicture($picture, 0, -1, 360, 10, 20, 20); $grouped.Name = 'grouped'
+        $box = $ws.Shapes.AddShape(1, 390, 10, 20, 20); $box.Name = 'box'
+        [void]$ws.Shapes.Range(@('grouped', 'box')).Group()
+        $two.SetBackgroundPicture($picture)
+        $two.PageSetup.CenterHeaderPicture.Filename = $picture; $two.PageSetup.CenterHeader = '&G'
+        # Not counted: a shape and a button.
+        [void]$ws.Shapes.AddShape(1, 420, 10, 20, 20)
+        [void]$ws.Shapes.AddFormControl(0, 450, 10, 40, 20)
+        # 3 charts: two on a sheet, one that is a sheet.
+        foreach ($top in 50, 200) {
+            $chart = $ws.Shapes.AddChart2(-1, 51, 300, $top, 200, 120).Chart; $chart.SetSourceData($ws.Range('A1:B5'))
+        }
+        $sheet = $wb.Charts.Add($Missing, $wb.Sheets.Item($wb.Sheets.Count)); $sheet.Name = 'chart'
+        $sheet.SetSourceData($ws.Range('A1:B5'))
+        # 3 validations, one of a list of another sheet.
+        [void]$ws.Range('F1:F3').Validation.Add(1, 1, 1, '1', '10')
+        [void]$ws.Range('F5').Validation.Add(3, 1, 1, '=two!$A$2:$A$3')
+        [void]$two.Range('F1').Validation.Add(6, 1, 1, '1', '5')
+        # 5 conditional formats: two rules of a range, a color scale, a data
+        # bar, icons.
+        [void]$ws.Range('H1:H5').FormatConditions.Add(1, 5, '=3'); $ws.Range('H1:H5').FormatConditions.Item(1).Font.Bold = $true
+        [void]$ws.Range('H1:H5').FormatConditions.Add(2, $Missing, '=$H1=1'); $ws.Range('H1:H5').FormatConditions.Item(2).Interior.Color = 255
+        [void]$ws.Range('I1:I5').FormatConditions.AddColorScale(3)
+        [void]$two.Range('H1:H5').FormatConditions.AddDatabar()
+        [void]$two.Range('I1:I5').FormatConditions.AddIconSetCondition()
+        # 2 pivot tables of the same cache.
+        $pivots = $wb.Worksheets.Add($Missing, $two); $pivots.Name = 'pivots'
+        $cache = $wb.PivotCaches().Create(1, 'one!R1C1:R5C2')
+        foreach ($at in 'pivots!R3C1', 'pivots!R3C6') {
+            $pivot = $cache.CreatePivotTable($at)
+            $pivot.PivotFields('key').Orientation = 1
+            [void]$pivot.AddDataField($pivot.PivotFields('value'))
+        }
+        # 3 defined names, one of a sheet; not counted a hidden one, the
+        # print area and titles, the autofilter.
+        [void]$wb.Names.Add('first_name', '=one!$A$1'); [void]$wb.Names.Add('a_constant', '=42')
+        [void]$two.Names.Add('of_the_sheet', '=two!$A$1')
+        [void]$wb.Names.Add('hidden_name', '=one!$A$2', $false)
+        $two.PageSetup.PrintArea = '$A$1:$B$9'; $two.PageSetup.PrintTitleRows = '$1:$1'
+        [void]$two.Range('A1:A3').AutoFilter()
+        Save-All $wb 'unread-contents' @('xlsx', 'ods', 'xls')
+        $wb.Close($false)
+
+        # 1 image, 1 chart of Excel 2016, 2 conditional formats: a data bar and
+        # a rule that names another sheet. No image in a cell: from a script
+        # Excel does not place it.
+        $wb = New-Book; $ws = $wb.Worksheets.Item(1); $ws.Name = 'modern'
+        $two = $wb.Worksheets.Add($Missing, $ws); $two.Name = 'two'
+        Set-Value $ws.Range('A1') ('key'); Set-Value $ws.Range('B1') ('value')
+        foreach ($r in 2..5) { Set-Value $ws.Cells.Item($r, 1) ("k$r"); Set-Value $ws.Cells.Item($r, 2) ([double]$r) }
+        [void]$ws.Shapes.AddPicture($picture, 0, -1, 500, 10, 20, 20)
+        # The new charts take the selection: they have no SetSourceData.
+        $ws.Activate(); [void]$ws.Range('A1:B5').Select(); [void]$ws.Shapes.AddChart2(-1, 119, 300, 50, 200, 120)
+        [void]$ws.Range('B2:B5').FormatConditions.AddDatabar()
+        [void]$ws.Range('F1:F5').FormatConditions.Add(2, $Missing, '=two!$A$1=1'); $ws.Range('F1:F5').FormatConditions.Item(1).Font.Bold = $true
+        Save-All $wb 'unread-contents-modern' @('xlsx')
+        $wb.Close($false)
+    } finally { Remove-Item $folder -Recurse -Force }
+}
+
 # --- argument-counts (#827 11.1a, #113) -------------------------------------
 # Whether Excel opens a File whose Formula calls a function with a number of
 # arguments, each `D1`: every line of argument-counts.txt is `NAME TEXT COUNT
@@ -3654,6 +3744,7 @@ $builders = [ordered]@{
     'office-properties' = ${function:Build-OfficeProperties}
     'strict' = ${function:Build-Strict}
     'strict-dates' = ${function:Build-StrictDates}
+    'unread-contents' = ${function:Build-UnreadContents}
 }
 # Not part of a full run: it needs the corpus (`cargo xtask corpus fetch`).
 if ($Only -contains 'corpus-probes') { $builders['corpus-probes'] = ${function:Build-CorpusProbes} }

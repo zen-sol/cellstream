@@ -1,0 +1,619 @@
+---
+source: crates/cellstream/tests/corpus.rs
+expression: "lines.into_iter().flatten().collect::<String>()"
+---
+calamine/tests/OOM_alloc.xls: Image 1 Chart 7
+calamine/tests/any_sheets.ods: Chart 1
+calamine/tests/any_sheets.xls: Chart 1 Macro 1
+calamine/tests/any_sheets.xlsx: Chart 1
+calamine/tests/backward_slash_part_name.xlsx: Image 1 DataValidation 1
+calamine/tests/chart_sheet_range.xlsx: Chart 1
+calamine/tests/inventory-table.xlsx: Table 1
+calamine/tests/issues.ods: DefinedName 3
+calamine/tests/issues.xls: Macro 1 DefinedName 3
+calamine/tests/issues.xlsx: DefinedName 3
+calamine/tests/macro_sheets.xls: Macro 1
+calamine/tests/macro_sheets.xlsm: Macro 1
+calamine/tests/missing_r_attributes.xlsx: Image 1
+calamine/tests/missing_r_attributes_fixed_by_excel.xlsx: Image 1
+calamine/tests/non_ascii_shared_formula.xlsx: DefinedName 1
+calamine/tests/optional_records.xls: Macro 1 DefinedName 6
+calamine/tests/picture.ods: Image 2
+calamine/tests/picture.xls: Image 2
+calamine/tests/picture.xlsx: Image 2
+calamine/tests/picture_richdata.xlsx: Image 1
+calamine/tests/pictures_in_cell_and_over_cell.xlsx: Image 3
+calamine/tests/pivots.xlsx: PivotTable 5
+calamine/tests/repeated_reads_are_consistent.xls: DataValidation 2
+calamine/tests/richtext_issue.ods: DefinedName 3
+calamine/tests/table-multiple.xlsx: Table 4
+calamine/tests/table_with_absolute_paths.xlsx: Table 1
+calamine/tests/table_with_insertrow_attribute.xlsx: Table 4
+calamine/tests/temperature-table.xlsx: Table 2
+calamine/tests/vba.xls: Macro 1
+calamine/tests/vba.xlsm: Macro 1
+calamine/tests/vba_shift_jis.xlsm: Macro 1
+calamine/tests/with-annotation.ods: Comment 1
+calamine/tests/xls_cross_sheet_chart.xls: Chart 1
+ironcalc/bindings/nodejs/example.xlsx: Chart 2 Comment 5 PivotTable 1 ConditionalFormat 2 Table 1 DefinedName 5
+ironcalc/xlsx/tests/calc_test_no_export/tables.xlsx: Table 9 DefinedName 2
+ironcalc/xlsx/tests/calc_tests/INFORMATION/ISREF.xlsx: DefinedName 4
+ironcalc/xlsx/tests/calc_tests/LOGICAL/LAMBDA.xlsx: DefinedName 2
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/MIN_MAX_extras.xlsx: DefinedName 4
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/POWER.xlsx: DefinedName 1
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/PRODUCT.xlsx: DefinedName 2
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/BINOM.xlsx: ConditionalFormat 1
+ironcalc/xlsx/tests/calc_tests/defined_names.xlsx: DefinedName 11
+ironcalc/xlsx/tests/calc_tests/defined_names_for_unit_test.xlsx: DefinedName 3
+ironcalc/xlsx/tests/calc_tests/named_ranges.xlsx: ConditionalFormat 2 DefinedName 47
+ironcalc/xlsx/tests/calc_tests/simple_functions.xlsx: DefinedName 1
+ironcalc/xlsx/tests/calc_tests/tables_issue_1735.xlsx: Table 2
+ironcalc/xlsx/tests/conditional_formatting/cf_tests.xlsx: ConditionalFormat 54
+ironcalc/xlsx/tests/crossword_ranges.xlsx: ConditionalFormat 2
+ironcalc/xlsx/tests/custom_theme_colors.xlsx: Chart 1
+ironcalc/xlsx/tests/example.xlsx: Chart 2 Comment 5 PivotTable 1 ConditionalFormat 2 Table 1 DefinedName 5
+ironcalc/xlsx/tests/libreoffice_888_example.xlsx: Chart 1
+ironcalc/xlsx/tests/link_test.xlsx: DefinedName 1
+ironcalc/xlsx/tests/templates/crossword.xlsx: ConditionalFormat 3
+ironcalc/xlsx/tests/templates/event_calendar.xlsx: ConditionalFormat 24 DefinedName 1
+ironcalc/xlsx/tests/templates/gantt_project_tracker.xlsx: ConditionalFormat 26
+ironcalc/xlsx/tests/templates/invoice.xlsx: DefinedName 12
+ironcalc/xlsx/tests/templates/travel_expenses_tracker.xlsx: ConditionalFormat 1 DefinedName 2
+ironcalc/xlsx/tests/templates/weekly_timesheet.xlsx: ConditionalFormat 1
+ironcalc/xlsx/tests/templates/wordle.xlsx: ConditionalFormat 7
+ironcalc/xlsx/tests/templates/yearly_calendar.xlsx: ConditionalFormat 12 DefinedName 4
+openspout/tests/resources/xlsx/file_with_sheet_xml_not_matching_content_types.xlsx: error Corrupt: a part of the package is missing (part 'xl/worksheets/sheet1.xml')
+openspout/tests/resources/xlsx/one_sheet_with_invalid_xml_characters.xlsx: error Corrupt: the XML is not well formed: ill-formed document: entity or character reference not closed: `;` not found before end of input (part 'xl/worksheets/sheet1.xml', offset 309)
+phpspreadsheet/samples/Reader/sampleData/example1.xls: ConditionalFormat 2
+phpspreadsheet/samples/Reader/sampleData/formscomments.xlsx: Image 1 Comment 2 DataValidation 3 ConditionalFormat 246
+phpspreadsheet/samples/Reader/sampleData/issue.1767.xlsx: Comment 26 DataValidation 42 DefinedName 79
+phpspreadsheet/samples/Reading_Properties/sampleData/example2.xls: ConditionalFormat 2
+phpspreadsheet/samples/templates/27template.xls: Image 4
+phpspreadsheet/samples/templates/27template.xlsx: Image 5
+phpspreadsheet/samples/templates/30template.xls: Image 3 Comment 3 DefinedName 1
+phpspreadsheet/samples/templates/32chartreadwrite.xlsx: Image 2 Chart 1
+phpspreadsheet/samples/templates/32complexChartreadwrite.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwriteAreaChart1.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwriteAreaChart2.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwriteAreaChart3.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwriteAreaChart3D1.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwriteAreaChart4.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwriteAreaPercentageChart1.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwriteAreaPercentageChart2.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwriteAreaPercentageChart3D1.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwriteAreaStackedChart1.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwriteAreaStackedChart2.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwriteAreaStackedChart3D1.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwriteBarChart1.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwriteBarChart2.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwriteBarChart3.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwriteBarChart3D1.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwriteBarChart4.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwriteBarPercentageChart1.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwriteBarPercentageChart2.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwriteBarPercentageChart3D1.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwriteBarStackedChart1.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwriteBarStackedChart2.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwriteBarStackedChart3D1.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwriteBubbleChart1.xlsx: Image 2 Chart 2
+phpspreadsheet/samples/templates/32readwriteBubbleChart2.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwriteBubbleChart3D1.xlsx: Image 2 Chart 2
+phpspreadsheet/samples/templates/32readwriteChartWithImages1.xlsx: Image 4 Chart 1
+phpspreadsheet/samples/templates/32readwriteColumnChart1.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwriteColumnChart2.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwriteColumnChart3.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwriteColumnChart3D1.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwriteColumnChart4.xlsx: Image 2 Chart 2
+phpspreadsheet/samples/templates/32readwriteColumnPercentageChart1.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwriteColumnPercentageChart2.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwriteColumnPercentageChart3D1.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwriteColumnStackedChart1.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwriteColumnStackedChart2.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwriteColumnStackedChart3D1.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwriteComboChart1.xlsx: Chart 1 DataValidation 5 ConditionalFormat 3 DefinedName 8
+phpspreadsheet/samples/templates/32readwriteDonutChart1.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwriteDonutChart2.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwriteDonutChart3.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwriteDonutChart4.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwriteDonutChartExploded1.xlsx: Image 2 Chart 2
+phpspreadsheet/samples/templates/32readwriteDonutChartMultiseries1.xlsx: Image 2 Chart 2
+phpspreadsheet/samples/templates/32readwriteLineChart1.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwriteLineChart2.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwriteLineChart3.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwriteLineChart3D1.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwriteLineChart4.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwriteLineChart5.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwriteLineChart6.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwriteLineChartNoPointMarkers1.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwriteLineDateAxisChart1.xlsx: Chart 2
+phpspreadsheet/samples/templates/32readwriteLinePercentageChart1.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwriteLinePercentageChart2.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwriteLineStackedChart1.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwriteLineStackedChart2.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwritePieChart1.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwritePieChart2.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwritePieChart3.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwritePieChart3D1.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwritePieChart4.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwritePieChartExploded1.xlsx: Image 2 Chart 2
+phpspreadsheet/samples/templates/32readwritePieChartExploded3D1.xlsx: Image 2 Chart 2
+phpspreadsheet/samples/templates/32readwriteRadarChart1.xlsx: Image 2 Chart 2
+phpspreadsheet/samples/templates/32readwriteRadarChart2.xlsx: Image 2 Chart 2
+phpspreadsheet/samples/templates/32readwriteRadarChart3.xlsx: Image 2 Chart 2
+phpspreadsheet/samples/templates/32readwriteRadarChart4.xlsx: Image 2 Chart 2
+phpspreadsheet/samples/templates/32readwriteScatterChart1.xlsx: Image 2 Chart 2
+phpspreadsheet/samples/templates/32readwriteScatterChart10.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwriteScatterChart2.xlsx: Image 2 Chart 2
+phpspreadsheet/samples/templates/32readwriteScatterChart3.xlsx: Image 2 Chart 2
+phpspreadsheet/samples/templates/32readwriteScatterChart4.xlsx: Image 2 Chart 2
+phpspreadsheet/samples/templates/32readwriteScatterChart5.xlsx: Image 2 Chart 2
+phpspreadsheet/samples/templates/32readwriteScatterChart6.xlsx: Image 2 Chart 2
+phpspreadsheet/samples/templates/32readwriteScatterChart7.xlsx: Image 2 Chart 2
+phpspreadsheet/samples/templates/32readwriteScatterChart8.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwriteScatterChart9.xlsx: Chart 1
+phpspreadsheet/samples/templates/32readwriteScatterChartTrendlines1.xlsx: Chart 2
+phpspreadsheet/samples/templates/32readwriteStockChart1.xlsx: Image 2 Chart 2
+phpspreadsheet/samples/templates/32readwriteStockChart2.xlsx: Image 2 Chart 2
+phpspreadsheet/samples/templates/32readwriteStockChart3.xlsx: Image 2 Chart 2
+phpspreadsheet/samples/templates/32readwriteStockChart4.xlsx: Image 2 Chart 2
+phpspreadsheet/samples/templates/32readwriteStockChart5.xlsx: Image 2 Chart 2
+phpspreadsheet/samples/templates/32readwriteSurfaceChart1.xlsx: Image 2 Chart 2
+phpspreadsheet/samples/templates/32readwriteSurfaceChart2.xlsx: Image 2 Chart 2
+phpspreadsheet/samples/templates/32readwriteSurfaceChart3.xlsx: Image 2 Chart 2
+phpspreadsheet/samples/templates/32readwriteSurfaceChart4.xlsx: Image 2 Chart 2
+phpspreadsheet/samples/templates/36writeLineChart1.xlsx: Chart 1
+phpspreadsheet/samples/templates/36writeMultiple1.xlsx: Chart 3
+phpspreadsheet/samples/templates/37dynamictitle.xlsx: Chart 1
+phpspreadsheet/samples/templates/BasicConditionalFormatting.xlsx: ConditionalFormat 6
+phpspreadsheet/samples/templates/ColourScale.xlsx: ConditionalFormat 4
+phpspreadsheet/samples/templates/ConditionalFormattingConditions.xlsx: ConditionalFormat 18
+phpspreadsheet/samples/templates/OOCalcTest.ods: Comment 2
+phpspreadsheet/samples/templates/TableFormat.xlsx: ConditionalFormat 1 Table 1
+phpspreadsheet/samples/templates/chart-with-and-without-overlays.xlsx: Chart 2
+phpspreadsheet/src/PhpSpreadsheet/Calculation/locale/Translations.xlsx: Comment 15
+phpspreadsheet/tests/PhpSpreadsheetTests/Calculation/Functions/Web/blue_square.php.xlsx: Image 1
+phpspreadsheet/tests/PhpSpreadsheetTests/Calculation/Functions/Web/blue_square.png.xlsx: Image 1
+phpspreadsheet/tests/data/Calculation/DefinedNames/NamedFormulae.xlsx: DefinedName 5
+phpspreadsheet/tests/data/Calculation/DefinedNames/NamedRanges.xlsx: DefinedName 3
+phpspreadsheet/tests/data/Calculation/LookupRef/IndirectDefinedName.xlsx: DefinedName 3
+phpspreadsheet/tests/data/Calculation/LookupRef/IndirectFormulaSelection.xlsx: DataValidation 1 DefinedName 4
+phpspreadsheet/tests/data/Calculation/TableFormulae.xlsx: Table 1 DefinedName 1
+phpspreadsheet/tests/data/Features/AutoFilter/Xlsx/AutoFilter_Basic_Office365.xlsx: Table 1
+phpspreadsheet/tests/data/Reader/Ods/DecorativeImage.ods: Image 2
+phpspreadsheet/tests/data/Reader/Ods/DefinedNames.apostrophe.ods: DefinedName 3
+phpspreadsheet/tests/data/Reader/Ods/DefinedNames.ods: DefinedName 3
+phpspreadsheet/tests/data/Reader/Ods/InternalLinks.ods: DefinedName 1
+phpspreadsheet/tests/data/Reader/Ods/Tables.ods: Table 2
+phpspreadsheet/tests/data/Reader/Ods/bug1772.ods: Comment 1
+phpspreadsheet/tests/data/Reader/Ods/issue.4081.ods: Comment 1
+phpspreadsheet/tests/data/Reader/Ods/issue.804.ods: ConditionalFormat 2
+phpspreadsheet/tests/data/Reader/XLS/CF_Basic_Comparisons.xls: ConditionalFormat 12
+phpspreadsheet/tests/data/Reader/XLS/CF_Expression_Comparisons.xls: ConditionalFormat 2
+phpspreadsheet/tests/data/Reader/XLS/DataValidation.xls: DataValidation 2
+phpspreadsheet/tests/data/Reader/XLS/DefinedNameTest.xls: DefinedName 2
+phpspreadsheet/tests/data/Reader/XLS/RichTextFontSize.xls: DefinedName 5
+phpspreadsheet/tests/data/Reader/XLS/chartsheet.xls: Chart 1
+phpspreadsheet/tests/data/Reader/XLS/issue.274.xls: Image 1
+phpspreadsheet/tests/data/Reader/XLS/issue.3202.xls: ConditionalFormat 3
+phpspreadsheet/tests/data/Reader/XLS/pr607.sum_data.xls: Macro 1
+phpspreadsheet/tests/data/Reader/XLS/visibility.xls: Macro 1
+phpspreadsheet/tests/data/Reader/XLSX/ChartExBoxWhisker.xlsx: Chart 1
+phpspreadsheet/tests/data/Reader/XLSX/ChartSheet.xlsx: Chart 1
+phpspreadsheet/tests/data/Reader/XLSX/ConditionalFormat_Ranges.xlsx: ConditionalFormat 4
+phpspreadsheet/tests/data/Reader/XLSX/PivotTableSimple.xlsx: PivotTable 1
+phpspreadsheet/tests/data/Reader/XLSX/TableWithoutFilter.xlsx: Table 1 DefinedName 1
+phpspreadsheet/tests/data/Reader/XLSX/bug1686b.xlsx: DefinedName 4
+phpspreadsheet/tests/data/Reader/XLSX/colorscale.xlsx: ConditionalFormat 1
+phpspreadsheet/tests/data/Reader/XLSX/colortabs.xlsx: Comment 1 ConditionalFormat 4 DefinedName 5
+phpspreadsheet/tests/data/Reader/XLSX/condfmtnum.xlsx: ConditionalFormat 3
+phpspreadsheet/tests/data/Reader/XLSX/conditionalFormatting2Test.xlsx: ConditionalFormat 3
+phpspreadsheet/tests/data/Reader/XLSX/conditionalFormatting3Test.xlsx: ConditionalFormat 1
+phpspreadsheet/tests/data/Reader/XLSX/conditionalFormattingDataBarTest.xlsx: ConditionalFormat 4
+phpspreadsheet/tests/data/Reader/XLSX/conditionalFormattingIconSet.xlsx: ConditionalFormat 21
+phpspreadsheet/tests/data/Reader/XLSX/conditionalFormattingTest.xlsx: ConditionalFormat 18
+phpspreadsheet/tests/data/Reader/XLSX/dataValidation2Test.xlsx: DataValidation 4
+phpspreadsheet/tests/data/Reader/XLSX/dataValidationTest.xlsx: DataValidation 3
+phpspreadsheet/tests/data/Reader/XLSX/data_with_tables.xlsx: Table 1
+phpspreadsheet/tests/data/Reader/XLSX/double_attr_drawing.xlsx: Image 16 Comment 11 DataValidation 11 ConditionalFormat 54 Table 2 DefinedName 5
+phpspreadsheet/tests/data/Reader/XLSX/drawingOneCellAnchor.xlsx: Image 1
+phpspreadsheet/tests/data/Reader/XLSX/drawing_in_cell.xlsx: Image 3
+phpspreadsheet/tests/data/Reader/XLSX/excelChartsTest.xlsx: Chart 5
+phpspreadsheet/tests/data/Reader/XLSX/issue.1432b.xlsx: DataValidation 8 ConditionalFormat 1
+phpspreadsheet/tests/data/Reader/XLSX/issue.1482.xlsx: Image 1
+phpspreadsheet/tests/data/Reader/XLSX/issue.2301.xlsx: ConditionalFormat 50 DefinedName 4
+phpspreadsheet/tests/data/Reader/XLSX/issue.2316.xlsx: Comment 11 DefinedName 2
+phpspreadsheet/tests/data/Reader/XLSX/issue.2494.xlsx: Comment 189
+phpspreadsheet/tests/data/Reader/XLSX/issue.2506.xlsx: Image 2 Chart 4
+phpspreadsheet/tests/data/Reader/XLSX/issue.2677.namespace.xlsx: DataValidation 4
+phpspreadsheet/tests/data/Reader/XLSX/issue.2677.removeformula1.xlsx: DataValidation 4
+phpspreadsheet/tests/data/Reader/XLSX/issue.274.xlsx: Image 1
+phpspreadsheet/tests/data/Reader/XLSX/issue.2965.xlsx: Chart 1
+phpspreadsheet/tests/data/Reader/XLSX/issue.3145.xlsx: DataValidation 8 DefinedName 190
+phpspreadsheet/tests/data/Reader/XLSX/issue.3202.xlsx: ConditionalFormat 3
+phpspreadsheet/tests/data/Reader/XLSX/issue.3277.xlsx: Table 1
+phpspreadsheet/tests/data/Reader/XLSX/issue.3370.xlsx: ConditionalFormat 1
+phpspreadsheet/tests/data/Reader/XLSX/issue.3552.xlsx: DefinedName 61
+phpspreadsheet/tests/data/Reader/XLSX/issue.3613.xlsx: ConditionalFormat 9
+phpspreadsheet/tests/data/Reader/XLSX/issue.3654.xlsx: Comment 25
+phpspreadsheet/tests/data/Reader/XLSX/issue.3654c.xlsx: Comment 326
+phpspreadsheet/tests/data/Reader/XLSX/issue.3665.xlsx: Comment 13 Table 1
+phpspreadsheet/tests/data/Reader/XLSX/issue.3679.img.xlsx: Image 1
+phpspreadsheet/tests/data/Reader/XLSX/issue.3720.xlsx: Image 1 ConditionalFormat 160 DefinedName 4
+phpspreadsheet/tests/data/Reader/XLSX/issue.3767.xlsx: Chart 1
+phpspreadsheet/tests/data/Reader/XLSX/issue.3833.logarithm.xlsx: Image 4 Chart 1
+phpspreadsheet/tests/data/Reader/XLSX/issue.3833.units.xlsx: Image 4 Chart 1
+phpspreadsheet/tests/data/Reader/XLSX/issue.3863.xlsx: DataValidation 1
+phpspreadsheet/tests/data/Reader/XLSX/issue.3909b.xlsx: DefinedName 4
+phpspreadsheet/tests/data/Reader/XLSX/issue.4049.xlsx: ConditionalFormat 1
+phpspreadsheet/tests/data/Reader/XLSX/issue.4248.xlsx: Image 13 Comment 2 ConditionalFormat 15 Table 2
+phpspreadsheet/tests/data/Reader/XLSX/issue.4312c.xlsx: DataValidation 5 ConditionalFormat 11 DefinedName 10
+phpspreadsheet/tests/data/Reader/XLSX/issue.4318.xlsx: DataValidation 1 ConditionalFormat 6
+phpspreadsheet/tests/data/Reader/XLSX/issue.4415.xlsx: Image 3 Comment 3
+phpspreadsheet/tests/data/Reader/XLSX/issue.4477.disclaimer.xlsx: Image 1
+phpspreadsheet/tests/data/Reader/XLSX/issue.4505.namespace.xlsx: Comment 1
+phpspreadsheet/tests/data/Reader/XLSX/issue.4539.xlsx: ConditionalFormat 3
+phpspreadsheet/tests/data/Reader/XLSX/issue.4629.xlsx: ConditionalFormat 3
+phpspreadsheet/tests/data/Reader/XLSX/issue.5087.xlsx: DefinedName 5
+phpspreadsheet/tests/data/Reader/XLSX/issue.731.xlsx: Image 8
+phpspreadsheet/tests/data/Reader/XLSX/namespacenonstd.xlsx: Comment 1
+phpspreadsheet/tests/data/Reader/XLSX/namespaces.xlsx: Table 1
+phpspreadsheet/tests/data/Reader/XLSX/namespacestd.xlsx: Comment 1
+phpspreadsheet/tests/data/Reader/XLSX/pr2050cf-fill.xlsx: ConditionalFormat 1
+phpspreadsheet/tests/data/Reader/XLSX/pr2225-datavalidation-onezero.xlsx: DataValidation 2
+phpspreadsheet/tests/data/Reader/XLSX/pr2225-datavalidation-truefalse.xlsx: DataValidation 2
+phpspreadsheet/tests/data/Reader/XLSX/sheetsChartsTest.xlsx: Chart 4
+phpspreadsheet/tests/data/Reader/XLSX/tableTest.xlsx: Table 1
+phpspreadsheet/tests/data/Reader/XLSX/urlImage.notfound.xlsx: Image 1
+phpspreadsheet/tests/data/Reader/XLSX/urlImage.xlsx: Image 1
+phpspreadsheet/tests/data/Reader/XLSX/urlImage2.onecell.xlsx: Image 3
+phpspreadsheet/tests/data/Reader/XLSX/urlImage2.xlsx: Image 3
+phpspreadsheet/tests/data/Style/ConditionalFormatting/CellMatcher.xlsx: ConditionalFormat 47
+phpspreadsheet/tests/data/Worksheet/Table/TableFormulae.xlsx: Table 1 DefinedName 1
+phpspreadsheet/tests/data/Worksheet/namedRangeTest.xlsx: DefinedName 5
+phpspreadsheet/tests/data/Writer/XLSX/drawing_in_comment.xlsx: Comment 1
+phpspreadsheet/tests/data/Writer/XLSX/drawing_on_2nd_page.xlsx: Image 1
+phpspreadsheet/tests/data/Writer/XLSX/form_pass_print.xlsm: Macro 1
+phpspreadsheet/tests/data/Writer/XLSX/grouped_images.xlsx: Image 5
+phpspreadsheet/tests/data/Writer/XLSX/issue.2266f.xlsx: DefinedName 1
+phpspreadsheet/tests/data/Writer/XLSX/issue.2368new.xlsx: DataValidation 1
+phpspreadsheet/tests/data/Writer/XLSX/issue.2396.xlsx: Image 4
+phpspreadsheet/tests/data/Writer/XLSX/issue.2908.xlsx: Image 1
+phpspreadsheet/tests/data/Writer/XLSX/issue.3811b.xlsx: Comment 1
+phpspreadsheet/tests/data/Writer/XLSX/issue.4037.xlsx: Image 1 Comment 1
+phpspreadsheet/tests/data/Writer/XLSX/merge.excel.xlsx: Image 2
+phpspreadsheet/tests/data/Writer/XLSX/saving_drawing_with_same_path.xlsx: Image 1
+phpspreadsheet/tests/data/Writer/XLSX/wmffile.xlsx: Image 1
+poi/poi-examples/src/main/java/org/apache/poi/examples/ss/formula/mortgage-calculation.xls: Macro 1
+poi/test-data/integration/stress002.xlsx: Image 20 Comment 93 Macro 1 DataValidation 35 DefinedName 615
+poi/test-data/integration/stress020.xlsx: ConditionalFormat 6
+poi/test-data/integration/stress024.xlsx: Image 7 Chart 2 Comment 32 ConditionalFormat 56 DefinedName 13
+poi/test-data/openxml4j/50154.xlsx: Image 5
+poi/test-data/openxml4j/64473.xlsx: DefinedName 9
+poi/test-data/openxml4j/ExcelWithHyperlinks.xlsx: Comment 3 DefinedName 2
+poi/test-data/spreadsheet/0-www-crossref-org.lib.rivier.edu_education-files_suffix-generator.xlsm: Macro 1 DefinedName 4
+poi/test-data/spreadsheet/123233_charts.xlsx: Chart 4
+poi/test-data/spreadsheet/12561-2.xls: Macro 1
+poi/test-data/spreadsheet/12843-1.xls: Chart 17
+poi/test-data/spreadsheet/13224.xls: DefinedName 1
+poi/test-data/spreadsheet/14460.xls: Macro 1 DefinedName 14
+poi/test-data/spreadsheet/15228.xls: Image 7 Comment 29 Macro 1 DefinedName 48
+poi/test-data/spreadsheet/15556.xls: Image 10 Macro 1
+poi/test-data/spreadsheet/15573.xls: Chart 1
+poi/test-data/spreadsheet/19599-1.xls: Macro 1
+poi/test-data/spreadsheet/24207.xls: DefinedName 2
+poi/test-data/spreadsheet/25183.xls: Chart 1
+poi/test-data/spreadsheet/26100.xls: Chart 1
+poi/test-data/spreadsheet/27272_1.xls: Macro 1
+poi/test-data/spreadsheet/27272_2.xls: DefinedName 2
+poi/test-data/spreadsheet/27852.xls: Macro 1 DefinedName 2
+poi/test-data/spreadsheet/27933.xls: Image 1 DataValidation 1
+poi/test-data/spreadsheet/28772.xls: DefinedName 1
+poi/test-data/spreadsheet/28774.xls: Image 23
+poi/test-data/spreadsheet/29675.xls: Image 1
+poi/test-data/spreadsheet/29982.xls: Comment 2 ConditionalFormat 3
+poi/test-data/spreadsheet/30070.xls: Macro 1 DefinedName 1
+poi/test-data/spreadsheet/30978-alt.xls: DefinedName 1
+poi/test-data/spreadsheet/30978-deleted.xls: DefinedName 3
+poi/test-data/spreadsheet/31749.xls: Macro 1 DefinedName 29
+poi/test-data/spreadsheet/31979.xls: Macro 1 DefinedName 24
+poi/test-data/spreadsheet/32822.xls: DataValidation 4
+poi/test-data/spreadsheet/33082.xls: Comment 24 DataValidation 5
+poi/test-data/spreadsheet/34775.xls: Chart 10 Comment 10
+poi/test-data/spreadsheet/36947.xls: Comment 129
+poi/test-data/spreadsheet/37376.xls: Macro 1
+poi/test-data/spreadsheet/37684-1.xls: Comment 61
+poi/test-data/spreadsheet/37684.xls: Comment 61
+poi/test-data/spreadsheet/39234.xls: Macro 1
+poi/test-data/spreadsheet/39634.xls: Macro 1 DataValidation 17
+poi/test-data/spreadsheet/41139.xls: Comment 1
+poi/test-data/spreadsheet/41546.xls: DefinedName 1
+poi/test-data/spreadsheet/42464-ExpPtg-bad.xls: DataValidation 26 DefinedName 54
+poi/test-data/spreadsheet/42464-ExpPtg-ok.xls: DataValidation 26 DefinedName 54
+poi/test-data/spreadsheet/44010-SingleChart.xls: Chart 1 Macro 1
+poi/test-data/spreadsheet/44010-TwoCharts.xls: Chart 2 Macro 1
+poi/test-data/spreadsheet/44167.xls: DefinedName 1
+poi/test-data/spreadsheet/44200.xls: Comment 1
+poi/test-data/spreadsheet/44201.xls: Comment 1 DataValidation 1
+poi/test-data/spreadsheet/44593.xls: Macro 1 DataValidation 24 DefinedName 19
+poi/test-data/spreadsheet/44840.xls: Macro 1
+poi/test-data/spreadsheet/44861.xls: Chart 3 ConditionalFormat 1
+poi/test-data/spreadsheet/44891.xls: Macro 1 DataValidation 1 ConditionalFormat 2 DefinedName 2
+poi/test-data/spreadsheet/45129.xls: Image 1
+poi/test-data/spreadsheet/45365-2.xls: DefinedName 1
+poi/test-data/spreadsheet/45365.xls: DefinedName 1
+poi/test-data/spreadsheet/45430.xlsx: DefinedName 3
+poi/test-data/spreadsheet/45431.xlsm: Macro 1 DefinedName 3
+poi/test-data/spreadsheet/45538_classic_Footer.xls: Chart 2
+poi/test-data/spreadsheet/45538_classic_Header.xls: Chart 2
+poi/test-data/spreadsheet/45538_form_Footer.xls: Image 1 Macro 1
+poi/test-data/spreadsheet/45538_form_Header.xls: Image 1 Macro 1
+poi/test-data/spreadsheet/45540_classic_Footer.xlsx: Chart 2
+poi/test-data/spreadsheet/45540_classic_Header.xlsx: Chart 2
+poi/test-data/spreadsheet/45540_form_Footer.xlsx: Image 1
+poi/test-data/spreadsheet/45540_form_Header.xlsx: Image 1
+poi/test-data/spreadsheet/45544.xlsx: Chart 2 Comment 3
+poi/test-data/spreadsheet/45761.xls: Macro 1
+poi/test-data/spreadsheet/45784.xls: Chart 1
+poi/test-data/spreadsheet/46137.xls: Chart 4 Table 1 DefinedName 4
+poi/test-data/spreadsheet/46250.xls: Image 1 Comment 1
+poi/test-data/spreadsheet/46515.xls: Macro 1
+poi/test-data/spreadsheet/46535.xlsx: ConditionalFormat 4 DefinedName 9
+poi/test-data/spreadsheet/47034.xls: Macro 1 DefinedName 892
+poi/test-data/spreadsheet/47251.xls: Image 2
+poi/test-data/spreadsheet/47251_1.xls: Comment 1 ConditionalFormat 1 DefinedName 1
+poi/test-data/spreadsheet/47668.xlsx: Image 2
+poi/test-data/spreadsheet/47813.xlsx: Chart 1
+poi/test-data/spreadsheet/47847.xls: Comment 10 DataValidation 21 ConditionalFormat 6 DefinedName 6
+poi/test-data/spreadsheet/47924.xls: Comment 6
+poi/test-data/spreadsheet/48026.xls: Comment 2
+poi/test-data/spreadsheet/48180.xls: Chart 1
+poi/test-data/spreadsheet/48539.xlsx: Comment 1 ConditionalFormat 2
+poi/test-data/spreadsheet/48923.xlsx: Comment 1 DefinedName 4
+poi/test-data/spreadsheet/49096.xls: Chart 1
+poi/test-data/spreadsheet/49156.xlsx: Image 1 DataValidation 1
+poi/test-data/spreadsheet/49185.xls: DefinedName 1
+poi/test-data/spreadsheet/49423.xls: Image 95
+poi/test-data/spreadsheet/49581.xls: Chart 8
+poi/test-data/spreadsheet/49612.xls: DefinedName 2
+poi/test-data/spreadsheet/49783.xlsx: DefinedName 2
+poi/test-data/spreadsheet/49931.xls: Macro 1 DefinedName 8
+poi/test-data/spreadsheet/50020.xls: Macro 1
+poi/test-data/spreadsheet/50756.xls: DefinedName 1
+poi/test-data/spreadsheet/50795.xlsx: Comment 1
+poi/test-data/spreadsheet/50867_with_table.xlsx: Table 1
+poi/test-data/spreadsheet/50939.xls: Image 1 Chart 1 Macro 1 DataValidation 3 ConditionalFormat 19 DefinedName 13
+poi/test-data/spreadsheet/51143.xls: DefinedName 1
+poi/test-data/spreadsheet/51262.xls: Macro 1
+poi/test-data/spreadsheet/51461.xls: Comment 1
+poi/test-data/spreadsheet/51470.xlsx: Image 1
+poi/test-data/spreadsheet/51675.xls: Image 1
+poi/test-data/spreadsheet/51850.xlsx: Comment 1 DataValidation 1
+poi/test-data/spreadsheet/51963.xlsx: DefinedName 1
+poi/test-data/spreadsheet/52425.xlsx: Comment 1
+poi/test-data/spreadsheet/52527.xls: Chart 1 Macro 1
+poi/test-data/spreadsheet/53109.xls: DefinedName 2
+poi/test-data/spreadsheet/53446.xls: Image 5 Comment 42 Macro 1 ConditionalFormat 6 DefinedName 41
+poi/test-data/spreadsheet/53568.xlsx: Image 9 DefinedName 1
+poi/test-data/spreadsheet/53691.xls: ConditionalFormat 1
+poi/test-data/spreadsheet/53972.xls: Comment 1 DefinedName 10
+poi/test-data/spreadsheet/54399.xlsx: DefinedName 2
+poi/test-data/spreadsheet/54436.xlsx: PivotTable 1
+poi/test-data/spreadsheet/55406_Conditional_formatting_sample.xlsx: ConditionalFormat 2 DefinedName 21
+poi/test-data/spreadsheet/55745.xlsx: Comment 1 Table 8
+poi/test-data/spreadsheet/55814.xlsx: Comment 1
+poi/test-data/spreadsheet/55982.xls: DataValidation 291 DefinedName 2
+poi/test-data/spreadsheet/56017.xlsx: Comment 1
+poi/test-data/spreadsheet/56170.xlsx: Table 1
+poi/test-data/spreadsheet/56274.xlsx: Table 1 DefinedName 5
+poi/test-data/spreadsheet/56315.xlsx: DefinedName 1
+poi/test-data/spreadsheet/56325.xls: DefinedName 6
+poi/test-data/spreadsheet/56450.xls: Macro 1 DefinedName 5402
+poi/test-data/spreadsheet/56482.xls: ConditionalFormat 25
+poi/test-data/spreadsheet/56557.xlsx: Chart 1
+poi/test-data/spreadsheet/56644.xlsx: Image 1 Comment 11 DataValidation 5
+poi/test-data/spreadsheet/56688_1.xlsx: DefinedName 3
+poi/test-data/spreadsheet/56688_2.xlsx: DefinedName 3
+poi/test-data/spreadsheet/56688_3.xlsx: DefinedName 3
+poi/test-data/spreadsheet/56688_4.xlsx: DefinedName 3
+poi/test-data/spreadsheet/56737.xls: DefinedName 2
+poi/test-data/spreadsheet/56737.xlsx: DefinedName 2
+poi/test-data/spreadsheet/57003-FixedFunctionTestCaseData.xls: DefinedName 5
+poi/test-data/spreadsheet/57074.xls: DefinedName 35
+poi/test-data/spreadsheet/57171_57163_57165.xlsx: Image 1
+poi/test-data/spreadsheet/57176.xlsx: DefinedName 1
+poi/test-data/spreadsheet/57181.xlsm: Image 22 Chart 2 Comment 139 Macro 1 DefinedName 213
+poi/test-data/spreadsheet/57231_MixedGasReport.xls: Image 6 Macro 1 DataValidation 11 ConditionalFormat 14 DefinedName 13
+poi/test-data/spreadsheet/57362.xlsx: Chart 1
+poi/test-data/spreadsheet/57456.xls: DefinedName 1
+poi/test-data/spreadsheet/57828.xlsx: Comment 2
+poi/test-data/spreadsheet/57838.xlsx: Comment 2
+poi/test-data/spreadsheet/57925.xls: DefinedName 112
+poi/test-data/spreadsheet/59026.xlsx: Table 1
+poi/test-data/spreadsheet/59388.xlsx: Comment 2
+poi/test-data/spreadsheet/59687.xlsx: Comment 1
+poi/test-data/spreadsheet/59830.xls: Macro 1
+poi/test-data/spreadsheet/59858.xls: Image 8 Comment 1 Macro 1 DataValidation 17 ConditionalFormat 6 DefinedName 18
+poi/test-data/spreadsheet/60255_extra_drawingparts.xlsx: Chart 1
+poi/test-data/spreadsheet/60273.xls: Macro 1 DefinedName 4
+poi/test-data/spreadsheet/60289.xlsx: DefinedName 1
+poi/test-data/spreadsheet/60405.xls: Macro 1 DefinedName 5
+poi/test-data/spreadsheet/60509.xlsx: Chart 1
+poi/test-data/spreadsheet/60512.xlsm: Image 1
+poi/test-data/spreadsheet/60825.xlsx: error Corrupt: the xlsx is broken: the relationship of a Sheet to its part is missing or broken (part 'xl/_rels/workbook.xml.rels')
+poi/test-data/spreadsheet/61034.xlsx: DefinedName 12
+poi/test-data/spreadsheet/61060-conditional-number-formatting.xlsx: ConditionalFormat 3
+poi/test-data/spreadsheet/61116.xls: DefinedName 2
+poi/test-data/spreadsheet/61281.xlsx: Table 1
+poi/test-data/spreadsheet/61495-test.xlsm: Macro 1 ConditionalFormat 3
+poi/test-data/spreadsheet/61652.xlsx: DataValidation 2 ConditionalFormat 1 DefinedName 25
+poi/test-data/spreadsheet/62629_target.xlsm: Image 1 Macro 1
+poi/test-data/spreadsheet/62629_toMerge.xlsx: Image 1
+poi/test-data/spreadsheet/63934.xlsx: DataValidation 1 Table 2 DefinedName 1
+poi/test-data/spreadsheet/64420.xlsm: Macro 1
+poi/test-data/spreadsheet/64450.xlsx: Chart 1 PivotTable 1
+poi/test-data/spreadsheet/64750.xlsx: DataValidation 1 DefinedName 1
+poi/test-data/spreadsheet/64759.xlsx: Comment 2
+poi/test-data/spreadsheet/65016.xlsx: Chart 1
+poi/test-data/spreadsheet/AverageTaxRates.xlsx: DefinedName 1
+poi/test-data/spreadsheet/Basic_Expense_Template_2011.xls: Image 4 Comment 5 Macro 1 DataValidation 9 ConditionalFormat 16 DefinedName 14
+poi/test-data/spreadsheet/BooleanFunctionsTestCaseData.xls: DefinedName 6
+poi/test-data/spreadsheet/CodeFunctionTestCaseData.xls: DefinedName 5
+poi/test-data/spreadsheet/ComplexFunctionTestCaseData.xls: DefinedName 5
+poi/test-data/spreadsheet/ConditionalFormattingSamples.xls: Image 16 DataValidation 3 ConditionalFormat 38 Table 7
+poi/test-data/spreadsheet/ConditionalFormattingSamples.xlsx: Image 20 DataValidation 3 ConditionalFormat 42 Table 9
+poi/test-data/spreadsheet/ContinueRecordProblem.xls: DataValidation 1 DefinedName 5
+poi/test-data/spreadsheet/CustomXMLMappings-complex-type.xlsx: Table 2
+poi/test-data/spreadsheet/DGet.xls: DefinedName 3
+poi/test-data/spreadsheet/DataTableCities.xlsx: Chart 1 PivotTable 1 Table 2
+poi/test-data/spreadsheet/DataValidationEvaluations.xlsx: Comment 1 DataValidation 17 Table 1 DefinedName 1
+poi/test-data/spreadsheet/DataValidationListTooLong.xlsx: DataValidation 1
+poi/test-data/spreadsheet/DataValidations-49244.xlsx: DataValidation 52
+poi/test-data/spreadsheet/DateTimeToNumberTestCases.xls: DefinedName 5
+poi/test-data/spreadsheet/DeltaFunctionTestCaseData.xls: DefinedName 5
+poi/test-data/spreadsheet/DrawingAndComments.xls: Comment 3
+poi/test-data/spreadsheet/EmbeddedChartHeaderTest.xls: Chart 1
+poi/test-data/spreadsheet/ExcelPivotTableSample.xlsx: PivotTable 2 Table 1
+poi/test-data/spreadsheet/ExcelTables.xlsx: Table 1 DefinedName 2
+poi/test-data/spreadsheet/ExcelWithAttachments.xlsm: Comment 3 Macro 1 DefinedName 3
+poi/test-data/spreadsheet/FactDoubleFunctionTestCaseData.xls: DefinedName 5
+poi/test-data/spreadsheet/FillWithoutColor.xlsx: ConditionalFormat 4
+poi/test-data/spreadsheet/ForShifting.xls: DefinedName 4
+poi/test-data/spreadsheet/ForShifting.xlsx: DefinedName 4
+poi/test-data/spreadsheet/FormulaEvalTestData.xls: Comment 1 Macro 1
+poi/test-data/spreadsheet/FormulaEvalTestData_Copy.xlsx: Comment 1
+poi/test-data/spreadsheet/HsGetVal.xlsx: DataValidation 3
+poi/test-data/spreadsheet/IfFunctionTestCaseData.xls: DefinedName 5
+poi/test-data/spreadsheet/IfNaTestCaseData.xls: DefinedName 5
+poi/test-data/spreadsheet/ImRealFunctionTestCaseData.xls: DefinedName 5
+poi/test-data/spreadsheet/ImaginaryFunctionTestCaseData.xls: DefinedName 5
+poi/test-data/spreadsheet/IndexFunctionTestCaseData.xls: DefinedName 5
+poi/test-data/spreadsheet/IndirectFunctionTestCaseData.xls: DefinedName 5
+poi/test-data/spreadsheet/IrrNpvTestCaseData.xls: DefinedName 4
+poi/test-data/spreadsheet/LIBRE_OFFICE-116306-0.xlsx: PivotTable 1
+poi/test-data/spreadsheet/LIBRE_OFFICE-128382-0.xlsx: Image 4 Chart 2 Comment 1 PivotTable 1 ConditionalFormat 1 Table 1
+poi/test-data/spreadsheet/LogicalFunctionsTestCaseData.xls: DefinedName 5
+poi/test-data/spreadsheet/MRExtraLines.xls: DefinedName 1
+poi/test-data/spreadsheet/MatchFunctionTestCaseData.xls: DefinedName 5
+poi/test-data/spreadsheet/NewStyleConditionalFormattings.xls: ConditionalFormat 19
+poi/test-data/spreadsheet/NewStyleConditionalFormattings.xlsx: ConditionalFormat 21
+poi/test-data/spreadsheet/NoGutsRecords.xls: Image 1
+poi/test-data/spreadsheet/OddStyleRecord.xls: Image 1
+poi/test-data/spreadsheet/QuotientFunctionTestCaseData.xls: DefinedName 5
+poi/test-data/spreadsheet/RangePtg.xls: DefinedName 1
+poi/test-data/spreadsheet/ReptFunctionTestCaseData.xls: DefinedName 5
+poi/test-data/spreadsheet/RomanFunctionTestCaseData.xls: DefinedName 5
+poi/test-data/spreadsheet/RowFunctionTestCaseData.xls: DefinedName 5
+poi/test-data/spreadsheet/SharedFormulaTest.xls: DefinedName 4
+poi/test-data/spreadsheet/SheetWithDrawing.xls: Image 1
+poi/test-data/spreadsheet/SimpleChart.xls: Chart 1
+poi/test-data/spreadsheet/SimpleMacro.xls: Macro 1
+poi/test-data/spreadsheet/SimpleMacro.xlsm: Macro 1
+poi/test-data/spreadsheet/SimpleScatterChart.xls: Chart 2
+poi/test-data/spreadsheet/SimpleScatterChart.xlsx: Chart 2
+poi/test-data/spreadsheet/SimpleWithComments.xls: Comment 3
+poi/test-data/spreadsheet/SimpleWithComments.xlsx: Comment 3
+poi/test-data/spreadsheet/SimpleWithImages-mac.xls: Image 5
+poi/test-data/spreadsheet/SimpleWithImages.xls: Image 4
+poi/test-data/spreadsheet/SingleCellTable.xlsx: Table 1
+poi/test-data/spreadsheet/SquareMacro.xls: Macro 1
+poi/test-data/spreadsheet/StringContinueRecords.xls: Image 1 Comment 1 Macro 1 DataValidation 1 ConditionalFormat 40 DefinedName 31
+poi/test-data/spreadsheet/StructuredReferences.xlsx: Table 1
+poi/test-data/spreadsheet/StructuredRefs-lots-with-lookups.xlsx: Chart 1 DataValidation 7 ConditionalFormat 19 Table 3 DefinedName 8
+poi/test-data/spreadsheet/SubtotalsNested.xls: DefinedName 16
+poi/test-data/spreadsheet/Tables.xlsx: DefinedName 1
+poi/test-data/spreadsheet/TablesWithDifferentHeaders.xlsx: Table 3
+poi/test-data/spreadsheet/Themes2.xls: ConditionalFormat 5
+poi/test-data/spreadsheet/Themes2.xlsx: ConditionalFormat 5
+poi/test-data/spreadsheet/Trend.xls: DefinedName 1
+poi/test-data/spreadsheet/TwoOperandNumericFunctionTestCaseData.xls: DefinedName 5
+poi/test-data/spreadsheet/WeekNumFunctionTestCaseData.xls: DefinedName 5
+poi/test-data/spreadsheet/WithChart.xls: Chart 1
+poi/test-data/spreadsheet/WithChart.xlsx: Chart 1
+poi/test-data/spreadsheet/WithChartSheet.xlsx: Chart 1 PivotTable 5
+poi/test-data/spreadsheet/WithCheckBoxes.xls: Macro 1
+poi/test-data/spreadsheet/WithConditionalFormatting.xls: ConditionalFormat 5
+poi/test-data/spreadsheet/WithConditionalFormatting.xlsx: ConditionalFormat 5
+poi/test-data/spreadsheet/WithDrawing.xlsx: Image 5
+poi/test-data/spreadsheet/WithFormattedGraphTitle.xls: Chart 1
+poi/test-data/spreadsheet/WithMoreVariousData.xlsx: Comment 3 DefinedName 2
+poi/test-data/spreadsheet/WithTable.xlsx: Table 1
+poi/test-data/spreadsheet/WithThreeCharts.xls: Chart 3 DefinedName 1
+poi/test-data/spreadsheet/WithThreeCharts.xlsx: Chart 3 DefinedName 1
+poi/test-data/spreadsheet/WithTwoCharts.xls: Chart 2 DefinedName 1
+poi/test-data/spreadsheet/WithTwoCharts.xlsx: Chart 2 DefinedName 1
+poi/test-data/spreadsheet/WithVariousData.xlsx: Comment 2 DefinedName 2
+poi/test-data/spreadsheet/XRefCalc.xls: DefinedName 6
+poi/test-data/spreadsheet/XRefCalcData.xls: DefinedName 4
+poi/test-data/spreadsheet/absolute-anchor-over-empty-sheet.xlsx: Image 1
+poi/test-data/spreadsheet/angelo.edu_content_files_19555-nsse-2011-multiyear-benchmark.xls: Image 9 Chart 10 DefinedName 7
+poi/test-data/spreadsheet/at.gv.land-oberoesterreich.www_cps_rde_xbcr_SID-4A1B954F-5C07F98E_ooe_stat_download_bp10.xls: Macro 1 DefinedName 2
+poi/test-data/spreadsheet/bug60848_sumproduct_unary_minus.xlsx: DefinedName 10
+poi/test-data/spreadsheet/bug63189.xlsx: Image 1
+poi/test-data/spreadsheet/bug66215.xlsx: Table 1
+poi/test-data/spreadsheet/bug66827.xlsx: Comment 1
+poi/test-data/spreadsheet/bug_42794.xls: DefinedName 1
+poi/test-data/spreadsheet/cf9f845e73447b092477d0472402a5baea4b8c9f.xls: Image 1
+poi/test-data/spreadsheet/chartTitle_noTitle.xlsx: Chart 1
+poi/test-data/spreadsheet/chartTitle_withTitle.xlsx: Chart 1
+poi/test-data/spreadsheet/chartTitle_withTitleFormula.xlsx: Chart 1
+poi/test-data/spreadsheet/chart_sheet.xlsx: Chart 1
+poi/test-data/spreadsheet/clone_sheet.xlsx: Chart 2
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-4977868385681408.xls: Image 1
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-5285517825277952.xls: Image 1
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-5937385319563264.xlsx: error Corrupt: the ZIP entry is broken: its bytes do not match the size and the CRC-32 of the central directory (part 'xl/worksheets/sheet8.xml')
+poi/test-data/spreadsheet/com.aida-tour.www_SPO_files_maldives%20august%20october.xls: Image 3 DefinedName 36
+poi/test-data/spreadsheet/commentTest.xlsx: Comment 14
+poi/test-data/spreadsheet/comments.xls: Comment 3
+poi/test-data/spreadsheet/comments.xlsx: Comment 3
+poi/test-data/spreadsheet/conditional_formatting_cell_is.xlsx: ConditionalFormat 4 DefinedName 2
+poi/test-data/spreadsheet/conditional_formatting_multiple_ranges.xlsx: ConditionalFormat 1
+poi/test-data/spreadsheet/conditional_formatting_with_formula_on_second_sheet.xlsx: ConditionalFormat 6 DefinedName 2
+poi/test-data/spreadsheet/craftonhills.edu_programreview_report.aspx_goalpriorityreport_0011d159-1eeb-4b63-8833-867b0926e5f3.xlsx: Table 1
+poi/test-data/spreadsheet/customIndexedColors.xlsx: DefinedName 2
+poi/test-data/spreadsheet/dataValidationTableRange.xlsx: Chart 1 DataValidation 5 ConditionalFormat 3 Table 10 DefinedName 11
+poi/test-data/spreadsheet/drawings.xls: Image 2 Comment 1
+poi/test-data/spreadsheet/duplicate-filename-case-insensitive.xlsx: error Corrupt: the ZIP entry is broken: two entries have the name of the part (part 'xl/worksheets/sheet1.xml')
+poi/test-data/spreadsheet/duplicate-filename.xlsx: error Corrupt: the ZIP entry is broken: two entries have the name of the part (part 'xl/worksheets/sheet1.xml')
+poi/test-data/spreadsheet/evaluate_formula_with_structured_table_references.xlsx: Table 1
+poi/test-data/spreadsheet/ex42564-21435.xls: DefinedName 1
+poi/test-data/spreadsheet/ex42564-21503.xls: Macro 1
+poi/test-data/spreadsheet/ex42570-20305.xls: Chart 1 Macro 1 DefinedName 1
+poi/test-data/spreadsheet/ex44921-21902.xls: DataValidation 5 ConditionalFormat 1 DefinedName 16
+poi/test-data/spreadsheet/ex45046-21984.xls: Macro 1
+poi/test-data/spreadsheet/ex45978-extraLinkTableSheets.xls: Macro 1 DataValidation 3 DefinedName 30
+poi/test-data/spreadsheet/ex47747-sharedFormula.xls: DefinedName 95
+poi/test-data/spreadsheet/excelant.xls: Macro 1
+poi/test-data/spreadsheet/external_image.xls: Image 1 Comment 1 DataValidation 9 ConditionalFormat 5 DefinedName 1
+poi/test-data/spreadsheet/external_name.xls: Chart 7 Macro 1 ConditionalFormat 3 DefinedName 59
+poi/test-data/spreadsheet/florida_data.ashx.xls: Chart 2 Comment 41
+poi/test-data/spreadsheet/moodle.iamm.fr_pluginfile.php_2971_mod_resource_content_4_evaluation_module_decouverte_qesamed.xls: Image 13
+poi/test-data/spreadsheet/mortgage-calculation.xls: Macro 1
+poi/test-data/spreadsheet/mv-calculator-final-2-20-2013.xlsm: Macro 1 DataValidation 8 DefinedName 9
+poi/test-data/spreadsheet/named-cell-in-formula-test.xls: DefinedName 2
+poi/test-data/spreadsheet/named-cell-test.xls: DefinedName 1
+poi/test-data/spreadsheet/namedinput.xls: DefinedName 2
+poi/test-data/spreadsheet/npe.xlsx: Image 1
+poi/test-data/spreadsheet/picture-and-shape-same-size.xlsx: Image 1
+poi/test-data/spreadsheet/picture.xlsx: Image 1
+poi/test-data/spreadsheet/resize_compare.xls: Image 2
+poi/test-data/spreadsheet/resize_compare.xlsx: Image 2
+poi/test-data/spreadsheet/right-to-left.xlsx: Comment 2
+poi/test-data/spreadsheet/shared_formulas.xls: DefinedName 63
+poi/test-data/spreadsheet/shared_formulas.xlsx: DefinedName 63
+poi/test-data/spreadsheet/simple-monthly-budget.xlsx: Chart 1 ConditionalFormat 1 Table 2 DefinedName 2
+poi/test-data/spreadsheet/simple-table-named-range.xlsx: Table 1 DefinedName 1
+poi/test-data/spreadsheet/table-sample.xlsx: Table 1
+poi/test-data/spreadsheet/tableStyle.xlsx: Table 1
+poi/test-data/spreadsheet/testNames.xls: Macro 1 DefinedName 6
+poi/test-data/spreadsheet/testNames.xlsm: Macro 1 DefinedName 5
+poi/test-data/spreadsheet/testRVA.xls: DefinedName 1
+poi/test-data/spreadsheet/test_conditional_formatting.xlsx: ConditionalFormat 4
+poi/test-data/spreadsheet/unicodeNameRecord.xls: DataValidation 2 DefinedName 2
+poi/test-data/spreadsheet/unicodeSheetName.xlsx: DefinedName 1
+poi/test-data/spreadsheet/xlmmacro.xlsm: Macro 1
+poi/test-data/spreadsheet/xssf-enum.xltx.xlsx: DataValidation 8 ConditionalFormat 2 Table 1 DefinedName 1
+poi/test-data/spreadsheet/xxe_in_schema.xlsx: Table 1
+readxl/inst/extdata/deaths.xls: Table 2
+readxl/inst/extdata/deaths.xlsx: Table 2
+readxl/tests/testthat/sheets/embedded-chartsheet.xlsx: Chart 1
+readxl/tests/testthat/sheets/types.xls: DefinedName 1

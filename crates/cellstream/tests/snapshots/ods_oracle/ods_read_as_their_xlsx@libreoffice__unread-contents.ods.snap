@@ -1,0 +1,109 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/libreoffice/unread-contents.ods
+---
+[borders.bottom]
+3!A3 - → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!B3 - → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!F3 - → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!G3 - → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!B7 - → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!G7 - → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!A8 - → Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!B8 - → Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!F8 - → Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!G8 - → Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) })
+[borders.left]
+3!A3 - → Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!B3 - → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!F3 - → Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!G3 - → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!A4 - → Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!B4 - → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!F4 - → Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!G4 - → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!A5 - → Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!B5 - → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!F5 - → Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!G5 - → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!A6 - → Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!B6 - → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!F6 - → Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!G6 - → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!A7 - → Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!B7 - → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!F7 - → Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!G7 - → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!A8 - → Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!B8 - → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!F8 - → Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!G8 - → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+[borders.right]
+3!A3 - → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!B3 - → Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!F3 - → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!G3 - → Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!A4 - → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!B4 - → Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!F4 - → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!G4 - → Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!A5 - → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!B5 - → Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!F5 - → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!G5 - → Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!A6 - → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!B6 - → Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!F6 - → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!G6 - → Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!A7 - → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!B7 - → Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!F7 - → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!G7 - → Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!A8 - → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!B8 - → Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!F8 - → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!G8 - → Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) })
+[borders.top]
+3!A3 - → Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!B3 - → Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!F3 - → Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!G3 - → Some(Border { style: Medium, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!A4 - → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!B4 - → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!F4 - → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!G4 - → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!A8 - → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!B8 - → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!F8 - → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+3!G8 - → Some(Border { style: Thin, color: Some(Color { r: 0, g: 0, b: 0 }) })
+[custom property]
+AppVersion - → String("16.0300")
+[default width]
+0 - → 58
+1 - → 57
+2 - → 58
+3 - → 58
+[font.bold]
+3!A8 - → Some(true)
+3!B8 - → Some(true)
+3!F8 - → Some(true)
+3!G8 - → Some(true)
+[property]
+author Some("") → None
+company Some("") → None
+last_modified_by Some("") → None
+[value]
+3!A3 String("Etichette di riga") → String("key")
+3!F3 String("Etichette di riga") → String("key")
+3!A8 String("Totale complessivo") → String("Total Result")
+3!F8 String("Totale complessivo") → String("Total Result")
+[width]
+0!A:XFD - → 58
+1!A:XFD - → 57
+2!A:XFD - → 58
+3!A 131 → 125
+3!B 107 → 102
+3!C:E - → 58
+3!F 131 → 125
+3!G 107 → 102
+3!H:XFD - → 58

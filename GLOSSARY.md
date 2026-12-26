@@ -116,6 +116,10 @@ _Avoid_: parse, load
 Produzione di un Workbook aggiungendo le righe in ordine, con memoria che non cresce con la dimensione del file.
 _Avoid_: export, dump
 
+**Unread Content**:
+Ciò che un Workbook contiene e nessuna Streaming Read dà: immagini, grafici, commenti, macro, tabelle pivot, convalide, formattazioni condizionali, tabelle, nomi definiti. Si può contare per tipo; in una Conversion si perde sempre, ma non è una Loss.
+_Avoid_: unsupported content, contenuto ignorato
+
 **Editing**:
 Apertura di un Workbook esistente, modifica di Cell arbitrarie e salvataggio. Si distingue sia dalla Streaming Read sia dalla Streaming Write.
 _Avoid_: update, modify
@@ -129,7 +133,7 @@ Ciò che cellstream legge dalla sorgente di una Conversion e la destinazione non
 _Avoid_: warning, avviso, degradazione
 
 **Conversion Report**:
-L'elenco delle Loss di una Conversion: per ogni motivo quante sono e le prime, con lo Sheet, la Cell e la causa.
+L'elenco delle Loss di una Conversion: per ogni motivo quante sono e le prime, con lo Sheet, la Cell e la causa. A parte, gli Unread Content della sorgente.
 _Avoid_: log, summary
 
 ## Prodotto

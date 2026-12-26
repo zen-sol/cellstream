@@ -10,8 +10,9 @@ use std::io::{BufRead, BufReader, Read, Seek};
 
 use super::package::{DYNAMIC_ARRAY_NS, DYNAMIC_ARRAY_TYPE, MAIN_NS};
 use crate::memory::{Charge, MemoryBudget};
+use crate::unread::each_element;
 use crate::xml_reader::{XmlEvent, XmlReader, xsd_boolean};
-use crate::zip_source::ZipSource;
+use crate::zip_source::{ZipSource, missing};
 use crate::{ErrorKind, ErrorValue, Result};
 
 /// The namespace of the Rich Value parts and of `rvb` ([MS-XLSX] 2.4.77).
@@ -113,6 +114,67 @@ impl CellMetadata {
         };
         let index = usize::try_from(vm).ok().and_then(|vm| vm.checked_sub(1));
         Ok(index.and_then(|index| table.get(index)).cloned().flatten())
+    }
+
+    /// By `vm - 1`: whether the Cell has an image in it, a Rich Value with
+    /// the structure `_localImage` as Excel writes it; empty if none has. The
+    /// list counts in `charge`.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Corrupt`] if a part is missing or broken,
+    /// [`ErrorKind::MemoryBudgetExceeded`] if a list does not fit,
+    /// [`ErrorKind::Io`] if reading fails.
+    pub(super) fn images<R: Read + Seek>(
+        &self,
+        zip: &mut ZipSource<R>,
+        charge: &mut Charge,
+        budget: &mut MemoryBudget,
+    ) -> Result<Vec<bool>> {
+        let (Some(metadata), Some(values), Some(structures)) = (
+            &self.parts.metadata,
+            &self.parts.values,
+            &self.parts.structures,
+        ) else {
+            return Ok(Vec::new());
+        };
+        // [MS-XLSX] 2.6.180 s, 2.6.175 rv.
+        let mut kinds = Vec::new();
+        each_element(zip, structures, budget, |element, budget| {
+            if element.is(RICH_NS, "s") {
+                let image = element.attribute(None, "t")?.as_deref() == Some("_localImage");
+                charge.push(&mut kinds, image, budget)?;
+            }
+            Ok(true)
+        })?;
+        if !kinds.contains(&true) {
+            return Ok(Vec::new());
+        }
+        let mut list = Vec::new();
+        let mut list_charge = Charge::default();
+        let read = each_element(zip, values, budget, |element, budget| {
+            if element.is(RICH_NS, "rv") {
+                let kind = element.attribute(None, "s")?;
+                let kind = kind.and_then(|kind| kind.trim().parse::<usize>().ok());
+                let image = kind.and_then(|kind| kinds.get(kind)) == Some(&true);
+                list_charge.push(&mut list, image, budget)?;
+            }
+            Ok(true)
+        });
+        charge.absorb(&mut list_charge);
+        read?;
+        if !zip.has(metadata) {
+            return Err(missing(metadata));
+        }
+        let mut scratch: [Charge; 3] = Default::default();
+        let blocks = read_part(zip, metadata, budget, |xml, budget| {
+            metadata_blocks(xml, &RICH_VALUES, &mut scratch, budget)
+        });
+        for scratch in &mut scratch {
+            charge.absorb(scratch);
+        }
+        let image = |block: Option<usize>| block.and_then(|rv| list.get(rv)) == Some(&true);
+        Ok(blocks?.into_iter().map(image).collect())
     }
 }
 

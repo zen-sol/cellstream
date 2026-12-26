@@ -90,6 +90,11 @@ impl<R: Read + Seek> ZipSource<R> {
         self.charge.clear(budget);
     }
 
+    /// The names of the entries, as the central directory has them.
+    pub(crate) fn names(&self) -> impl Iterator<Item = &str> {
+        self.entries.iter().map(|entry| entry.name.as_str())
+    }
+
     /// Whether the archive has an entry for the part `name`, matched as in
     /// [`part_key`].
     pub(crate) fn has(&self, name: &str) -> bool {
@@ -633,6 +638,11 @@ fn broken_directory(why: &str) -> Error {
         ErrorKind::Corrupt,
         format!("the ZIP central directory is broken: {why}"),
     )
+}
+
+/// The error for the missing part `part`.
+pub(crate) fn missing(part: &str) -> Error {
+    Error::new(ErrorKind::Corrupt, "a part of the package is missing").at_part(part)
 }
 
 /// An [`ErrorKind::Corrupt`] error on the part `name`.
