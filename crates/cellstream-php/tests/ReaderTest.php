@@ -230,6 +230,21 @@ final class ReaderTest extends TestCase
         self::assertSame(['work1', 0, SheetKind::Worksheet], [$sheet->name, $sheet->index, $sheet->kind]);
     }
 
+    public function testTheActiveSheetIsTheOneOpenWhenTheFileWasSaved(): void
+    {
+        // Spec §6 (#827 11.12a): Excel does not say it in an ods.
+        $active = [];
+        foreach (['xlsx', 'xls', 'ods'] as $format) {
+            $reader = Reader::open(self::fixture("excel/formulas.$format"));
+            $sheet = $reader->activeSheet();
+            $active[$format] = $sheet->index;
+            self::assertSame($reader->sheetNames()[$sheet->index], $sheet->name);
+            self::assertNotSame([], iterator_to_array($sheet->rows()));
+        }
+
+        self::assertSame(['xlsx' => 1, 'xls' => 1, 'ods' => 0], $active);
+    }
+
     public function testSheetsComeInTheirOrderKeyedByIndex(): void
     {
         // Spec §7: hidden and very hidden too.
@@ -425,6 +440,7 @@ final class ReaderTest extends TestCase
         yield 'unreadContents' => [static fn(Reader $reader) => $reader->unreadContents()];
         yield 'sheet' => [static fn(Reader $reader) => $reader->sheet(0)];
         yield 'firstSheet' => [static fn(Reader $reader) => $reader->firstSheet()];
+        yield 'activeSheet' => [static fn(Reader $reader) => $reader->activeSheet()];
         yield 'sheets' => [static fn(Reader $reader) => $reader->sheets()];
     }
 

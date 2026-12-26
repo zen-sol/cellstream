@@ -134,6 +134,12 @@ impl Reader {
         choose(self_, SheetSelector::Index(0))
     }
 
+    /// Chooses the Sheet that was open when the Workbook was saved (§6).
+    fn active_sheet(self_: &mut ZendClassObject<Self>) -> PhpResult<Sheet> {
+        let active = each!(self_.source()?, reader => reader.active_sheet()).or_throw()?;
+        choose(self_, SheetSelector::Index(active))
+    }
+
     /// The Sheets in their order, keyed by index, each chosen when the
     /// iteration reaches it (§7.2).
     fn sheets(self_: &mut ZendClassObject<Self>) -> PhpResult<Sheets> {

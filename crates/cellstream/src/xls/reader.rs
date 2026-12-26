@@ -80,6 +80,8 @@ pub struct Reader<R> {
     /// Numbers stay Numbers whatever their Number Format (spec §6).
     raw_dates: bool,
     sheets: Vec<SheetInfo>,
+    /// The index of the active one.
+    active: usize,
     /// The stream position of the BOF of each Sheet.
     positions: Vec<u64>,
     /// The Workbook uses the 1904 date system ([MS-XLS] 2.4.77).
@@ -132,6 +134,8 @@ struct Globals {
     sheets: Vec<BoundSheet>,
     /// The capacity of `sheets` in the Memory Budget, without the names.
     sheets_charge: Charge,
+    /// The index of the active one among `sheets`, maybe past them.
+    active: u16,
     date1904: bool,
     /// The stream position of the SST record.
     strings: Option<u64>,
@@ -176,6 +180,7 @@ impl<R: Read + Seek> Reader<R> {
         let Globals {
             sheets: bound,
             sheets_charge: mut bound_charge,
+            active: active_tab,
             date1904,
             strings,
             styles,
@@ -214,11 +219,15 @@ impl<R: Read + Seek> Reader<R> {
         // back.
         let (mut sheets, mut sheets_charge) = (Vec::new(), Charge::default());
         let (mut positions, mut positions_charge) = (Vec::new(), Charge::default());
-        for sheet in bound {
+        let mut active = 0;
+        for (tab, sheet) in bound.into_iter().enumerate() {
             let Some(mut kind) = sheet.kind else {
                 budget.release(sheet.name.len());
                 continue;
             };
+            if tab == usize::from(active_tab) {
+                active = sheets.len();
+            }
             if kind == SheetKind::Worksheet
                 && dialogs.binary_search(&(sheet.position, true)).is_ok()
             {
@@ -251,6 +260,7 @@ impl<R: Read + Seek> Reader<R> {
             run_fonts: stylesheet.run_fonts,
             raw_dates: options.raw_dates,
             sheets,
+            active,
             positions,
             date1904,
             selected: None,
@@ -272,6 +282,18 @@ impl<R: Read + Seek> Reader<R> {
     pub fn sheets(&mut self) -> Result<&[SheetInfo]> {
         self.poisoned.check()?;
         Ok(&self.sheets)
+    }
+
+    /// The 0-based index, among [`sheets`](Self::sheets), of the Sheet that
+    /// was open when the Workbook was saved, hidden or of any kind; the first
+    /// one if the file names none that is there (spec §6, §9.2).
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] if an earlier error poisoned the Reader.
+    pub fn active_sheet(&mut self) -> Result<usize> {
+        self.poisoned.check()?;
+        Ok(self.active)
     }
 
     /// Chooses the Sheet to read, by its 0-based index among
@@ -572,6 +594,7 @@ fn read_stream<R: Read + Seek, T: Default>(
 fn read_globals<R: Read>(records: &mut Records<R>, budget: &mut MemoryBudget) -> Result<Globals> {
     let mut sheets = Vec::new();
     let mut sheets_charge = Charge::default();
+    let mut active = None;
     let mut date1904 = false;
     let mut strings = None;
     let mut styles = StyleRecords::default();
@@ -582,6 +605,7 @@ fn read_globals<R: Read>(records: &mut Records<R>, budget: &mut MemoryBudget) ->
                 return Ok(Globals {
                     sheets,
                     sheets_charge,
+                    active: active.unwrap_or(0),
                     date1904,
                     strings,
                     styles,
@@ -631,6 +655,13 @@ fn read_globals<R: Read>(records: &mut Records<R>, budget: &mut MemoryBudget) ->
                     },
                 };
                 sheets_charge.push(&mut sheets, sheet, budget)?;
+            }
+            // [MS-XLS] 2.4.345: `itabCur`, of the first window; a record too
+            // short to have it says nothing (spec §9.2).
+            Some(kind::WINDOW1) if active.is_none() && records.left() >= 12 => {
+                let mut head = [0; 12];
+                records.read(&mut head)?;
+                active = Some(u16::from_le_bytes([head[10], head[11]]));
             }
             Some(kind::DATE_1904) => {
                 let mut value = [0; 2];
@@ -1814,6 +1845,41 @@ mod tests {
             .map(|sheet| (sheet.name().to_owned(), sheet.kind()))
             .collect();
         assert_eq!(sheets, [("C".to_owned(), SheetKind::Chartsheet)]);
+    }
+
+    // Spec §9.2 (#827 11.12a); [MS-XLS] 2.4.345: `itabCur` of the first
+    // `Window1` counts every `BoundSheet8`, also a skipped one.
+    #[test]
+    fn the_active_sheet_is_the_itab_cur_of_the_first_window() {
+        let bound_sheet = |dt: u8, name: u8| {
+            let mut data = 0_u32.to_le_bytes().to_vec();
+            data.extend([0, dt, 1, 0, name]);
+            (kind::BOUND_SHEET8, data)
+        };
+        let window = |tab: u8| {
+            let mut data = vec![0; 18];
+            data[10] = tab;
+            (kind::WINDOW1, data)
+        };
+        let cases = [
+            (vec![], 0),
+            (vec![window(2)], 1),
+            (vec![window(2), window(0)], 1),
+            // The skipped one, one past the last, and a short record.
+            (vec![window(1)], 0),
+            (vec![window(3)], 0),
+            (vec![(kind::WINDOW1, vec![2; 11])], 0),
+        ];
+        for (mut globals, expected) in cases {
+            globals.extend([
+                bound_sheet(2, b'A'),
+                bound_sheet(3, b'U'),
+                bound_sheet(2, b'B'),
+            ]);
+            let shown = format!("{globals:?}");
+            let mut reader = Reader::open(workbook(&globals), ReadOptions::default()).unwrap();
+            assert_eq!(reader.active_sheet().unwrap(), expected, "{shown}");
+        }
     }
 
     /// The row `index` with `cells` as (column, Value), all in XF 15.

@@ -281,6 +281,7 @@ pub struct SheetOptions<'a> {
     pub(crate) column_widths: &'a [(u16, f64)],
     pub(crate) default_column_width: Option<f64>,
     pub(crate) visibility: SheetVisibility,
+    pub(crate) active: bool,
 }
 
 impl<'a> SheetOptions<'a> {
@@ -309,6 +310,66 @@ impl<'a> SheetOptions<'a> {
     pub fn visibility(mut self, visibility: SheetVisibility) -> Self {
         self.visibility = visibility;
         self
+    }
+
+    /// Whether this is the Sheet that a program shows when it opens the
+    /// Workbook; ignored in a csv. By default it is the first visible one. A
+    /// second active Sheet, or one that is not visible, is an
+    /// [`ErrorKind::Usage`] of
+    /// [`Writer::start_sheet`](crate::Writer::start_sheet). Excel ignores the
+    /// active Sheet of an ods, and shows the first one; `LibreOffice` does not.
+    #[must_use]
+    pub fn active(mut self, active: bool) -> Self {
+        self.active = active;
+        self
+    }
+}
+
+/// The active Sheet of a Workbook being written (spec §9.0): the one of
+/// [`SheetOptions::active`], or the first visible. Excel shows the active
+/// Sheet of an xlsx even if it is hidden.
+#[derive(Debug, Default)]
+pub(crate) struct ActiveSheet {
+    sheets: usize,
+    chosen: Option<usize>,
+    first_visible: Option<usize>,
+}
+
+impl ActiveSheet {
+    /// Counts the next Sheet, with its `options`: called after its other
+    /// checks, since an error leaves it out.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] for a second active Sheet or a hidden one.
+    pub(crate) fn add(&mut self, options: SheetOptions<'_>) -> Result<()> {
+        let visible = options.visibility == SheetVisibility::Visible;
+        if options.active {
+            let refused = |message| Err(Error::new(ErrorKind::Usage, message));
+            if !visible {
+                return refused("the active Sheet must be visible");
+            }
+            if self.chosen.is_some() {
+                return refused("another Sheet is already the active one");
+            }
+            self.chosen = Some(self.sheets);
+        }
+        if visible {
+            self.first_visible.get_or_insert(self.sheets);
+        }
+        self.sheets += 1;
+        Ok(())
+    }
+
+    /// The index of the active Sheet.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] if no Sheet is visible (spec §9.0).
+    pub(crate) fn index(&self) -> Result<usize> {
+        self.chosen
+            .or(self.first_visible)
+            .ok_or_else(|| Error::new(ErrorKind::Usage, "at least one Sheet must be visible"))
     }
 }
 
