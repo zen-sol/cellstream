@@ -17,8 +17,8 @@ use std::path::Path;
 
 use cellstream::{
     Border, BorderStyle, Borders, CellInput, CellRange, Color, Date, DateTime, DocumentProperties,
-    Duration, ErrorValue, HAlign, SheetOptions, Style, Timestamp, Underline, VAlign, Value,
-    WriteOptions, Writer,
+    Duration, ErrorValue, HAlign, PageOrientation, SheetOptions, Style, Timestamp, Underline,
+    VAlign, Value, WriteOptions, Writer,
 };
 use zip::write::SimpleFileOptions;
 
@@ -441,8 +441,12 @@ pub(crate) fn merged_in(dir: &Path, name: &str) -> Result {
         None,
     )?;
     w.add_row(9, [(0, CellInput::new("A10:Z2000, large"))], None)?;
-    // Also the only settings.xml that scripts/validate_ods.py checks.
-    let options = SheetOptions::default().active(true).frozen_panes(1, 2);
+    // Also the only settings.xml and master page that scripts/validate_ods.py
+    // checks.
+    let options = SheetOptions::default()
+        .active(true)
+        .frozen_panes(1, 2)
+        .page_orientation(PageOrientation::Landscape);
     w.start_sheet("Many merges", options)?;
     for row in 0..1100 {
         w.merge_cells(range(row, 0, row, 1)?)?;

@@ -32,6 +32,7 @@ mod ods_checklist_excel;
 mod ods_oracle;
 mod ods_reader;
 mod ods_writer;
+mod page_orientation;
 mod reader;
 mod rich_text;
 #[path = "round_trip.rs"]

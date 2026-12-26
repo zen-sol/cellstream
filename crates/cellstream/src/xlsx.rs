@@ -179,11 +179,14 @@ struct Sheet {
     last_row: Option<u32>,
     merges: MergedRanges,
     arrays: ArrayRanges,
+    /// The `<pageSetup>`, if any.
+    page_setup: &'static str,
 }
 
 impl Sheet {
     /// The most bytes of the end of the part: `</sheetData>`, the merged
-    /// ranges and `</worksheet>`, with `extra_merges` more ranges.
+    /// ranges, the page setup and `</worksheet>`, with `extra_merges` more
+    /// ranges.
     fn tail_len(&self, extra_merges: usize) -> usize {
         let merges = self.merges.ranges().len() + extra_merges;
         let merge_cells = if merges == 0 {
@@ -191,7 +194,10 @@ impl Sheet {
         } else {
             package::MERGE_CELLS_MAX + merges * package::MERGE_CELL_MAX
         };
-        package::SHEET_DATA_END.len() + merge_cells + package::SHEET_END.len()
+        package::SHEET_DATA_END.len()
+            + merge_cells
+            + self.page_setup.len()
+            + package::SHEET_END.len()
     }
 }
 
@@ -339,13 +345,15 @@ impl<W: Write> Writer<W> {
                 last_row: None,
                 merges: MergedRanges::default(),
                 arrays: ArrayRanges::default(),
+                page_setup: package::page_setup(options.page_orientation),
             });
             Ok(())
         })
     }
 
     /// Writes the end of the current Sheet: `</sheetData>`, the merged
-    /// ranges ([ECMA-376-1] §18.3.1.54, §18.3.1.55) and `</worksheet>`.
+    /// ranges ([ECMA-376-1] §18.3.1.54, §18.3.1.55), the page setup and
+    /// `</worksheet>`.
     fn close_sheet(&mut self) -> Result<()> {
         let Some(mut sheet) = self.current.take() else {
             return Ok(());
@@ -363,6 +371,7 @@ impl<W: Write> Writer<W> {
             }
             xml.push_str("</mergeCells>");
         }
+        xml.push_str(sheet.page_setup);
         xml.push_str(package::SHEET_END);
         self.zip.write(xml.as_bytes())?;
         sheet.merges.release(&mut self.budget);

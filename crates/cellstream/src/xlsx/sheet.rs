@@ -15,6 +15,7 @@ use crate::columns::DigitWidth;
 use crate::grid::{MAX_COLUMN, MAX_ROW, PAST_THE_GRID};
 use crate::iso8601;
 use crate::memory::{Charge, MemoryBudget};
+use crate::options::FirstPageSetup;
 use crate::reader::{WidthRange, sort_widths};
 use crate::row::{FormulaSource, RowBuffer, Shift};
 use crate::serial::{
@@ -25,7 +26,7 @@ use crate::xml_reader::{Element, XmlEvent, XmlReader, xsd_boolean};
 use crate::zip_source::{ZipEntry, ZipSource};
 use crate::{
     ArrayKind, CellRange, ColumnWidths, Date, Duration, Error, ErrorKind, ErrorValue, Location,
-    Result, Style, StyleId, Value,
+    PageOrientation, Result, Style, StyleId, Value,
 };
 
 /// What the rows need from the Workbook.
@@ -85,7 +86,10 @@ pub(super) struct SheetReader<R> {
     digit: DigitWidth,
     /// The merged ranges of `<mergeCells>`, complete after the rows.
     merges: Vec<CellRange>,
-    merges_read: bool,
+    /// The `<pageSetup>`, complete after the rows.
+    page_setup: FirstPageSetup,
+    /// What follows the rows is read.
+    tail_read: bool,
     /// The capacity of `widths` and of `merges` in the budget.
     widths_charge: Charge,
     merges_charge: Charge,
@@ -160,7 +164,8 @@ impl<R: Read + Seek> SheetReader<R> {
             frozen_panes: (0, 0),
             digit,
             merges: Vec::new(),
-            merges_read: false,
+            page_setup: FirstPageSetup::default(),
+            tail_read: false,
             widths_charge: Charge::default(),
             merges_charge: Charge::default(),
         }
@@ -584,6 +589,10 @@ impl<R: Read + Seek> SheetReader<R> {
                                 has_format = true;
                                 self.default_width = default_width(&element, self.digit);
                             }
+                            // Out of place, as `<mergeCells>`.
+                            if element.is(MAIN_NS, "pageSetup") {
+                                self.page_setup.meet(page_orientation(&element));
+                            }
                         }
                         3 if in_cols && element.is(MAIN_NS, "col") => {
                             let at = place(&self.sheet, &self.part, None, None);
@@ -674,14 +683,32 @@ impl<R: Read + Seek> SheetReader<R> {
         if !self.done {
             return Err(Error::before_last_row("merged_ranges"));
         }
-        if !self.merges_read {
-            self.read_merges(budget)?;
-            self.merges_read = true;
-        }
+        self.read_tail(budget)?;
         Ok(&self.merges)
     }
 
-    fn read_merges(&mut self, budget: &mut MemoryBudget) -> Result<()> {
+    /// The orientation of the first `<pageSetup>` ([ECMA-376-1] §18.3.1.63),
+    /// after the rows (spec §9.1).
+    ///
+    /// # Errors
+    ///
+    /// Those of [`merged_ranges`](Self::merged_ranges).
+    pub(super) fn page_orientation(
+        &mut self,
+        budget: &mut MemoryBudget,
+    ) -> Result<Option<PageOrientation>> {
+        if !self.done {
+            return Err(Error::before_last_row("page_orientation"));
+        }
+        self.read_tail(budget)?;
+        Ok(self.page_setup.orientation())
+    }
+
+    /// Reads what follows the rows, the first time.
+    fn read_tail(&mut self, budget: &mut MemoryBudget) -> Result<()> {
+        if self.tail_read {
+            return Ok(());
+        }
         let mut in_merges = false;
         while !self.at_end {
             match self.xml.next(budget)? {
@@ -692,6 +719,9 @@ impl<R: Read + Seek> SheetReader<R> {
                         2 if element.is(MAIN_NS, "cols") => {
                             return Err(broken("the column widths come after the rows")
                                 .with_location(place(&self.sheet, &self.part, None, None)));
+                        }
+                        2 if element.is(MAIN_NS, "pageSetup") => {
+                            self.page_setup.meet(page_orientation(&element));
                         }
                         2 => in_merges = element.is(MAIN_NS, "mergeCells"),
                         3 if in_merges && element.is(MAIN_NS, "mergeCell") => {
@@ -717,6 +747,7 @@ impl<R: Read + Seek> SheetReader<R> {
                 XmlEvent::Text(_) | XmlEvent::Other => {}
             }
         }
+        self.tail_read = true;
         Ok(())
     }
 }
@@ -766,6 +797,18 @@ fn frozen_panes(element: &Element<'_>) -> (u32, u16) {
         split("ySplit", MAX_ROW),
         u16::try_from(columns).unwrap_or(0),
     )
+}
+
+/// The orientation that `element`, a `<pageSetup>` ([ECMA-376-1] §18.3.1.63),
+/// gives: none if it cannot be read or, as in Excel, if `usePrinterDefaults`
+/// is false (tried on 2026-12-26; spec §9.1).
+fn page_orientation(element: &Element<'_>) -> Option<PageOrientation> {
+    let attribute = |name| element.attribute(None, name).ok().flatten();
+    let printer = attribute("usePrinterDefaults").and_then(|value| xsd_boolean(&value));
+    if printer == Some(false) {
+        return None;
+    }
+    PageOrientation::from_name(&attribute("orientation")?)
 }
 
 /// Adds the Cell `state` to `row` if it is present (spec §9.0), with the

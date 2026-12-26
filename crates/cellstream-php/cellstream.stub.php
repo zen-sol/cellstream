@@ -105,6 +105,13 @@ enum SheetVisibility
     case VeryHidden;
 }
 
+/** How the pages of a Sheet are printed: taller than wide, or wider than tall. */
+enum PageOrientation
+{
+    case Portrait;
+    case Landscape;
+}
+
 /** What a Sheet is: only a Worksheet has rows, and ods and csv give only Worksheets. */
 enum SheetKind
 {
@@ -633,6 +640,15 @@ final class Sheet
      *     another Sheet was chosen after this one
      */
     public function frozenColumns(): int {}
+
+    /**
+     * How the pages are printed, once the rows are read to the end; `null` if
+     * the file does not say it, and then programs print in portrait.
+     *
+     * @throws Exception an `InvalidUsage` before the end of the rows or when
+     *     another Sheet was chosen after this one
+     */
+    public function pageOrientation(): ?PageOrientation {}
 }
 
 /**
@@ -762,6 +778,9 @@ final class Writer
      *     the others scroll, such as 1 for a header. Ignored in a csv; Excel
      *     ignores it in an ods, LibreOffice does not
      * @param int $frozenColumns the same for the columns from A
+     * @param PageOrientation|null $pageOrientation how the pages are printed,
+     *     on A4 paper; with `null` the file does not say it, and programs
+     *     print in portrait on their default paper. Ignored in a csv
      * @throws Exception an `InvalidUsage` for a second active Sheet, or one
      *     that is not visible; an `InvalidValue` for a name that is not UTF-8, is
      *     empty, is already used (in any case) or, in xls and xlsx, has one
@@ -781,6 +800,7 @@ final class Writer
         bool $active = false,
         int $frozenRows = 0,
         int $frozenColumns = 0,
+        ?PageOrientation $pageOrientation = null,
     ): SheetWriter {}
 
     /**

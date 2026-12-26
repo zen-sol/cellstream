@@ -20,7 +20,7 @@ use crate::error::fit;
 use crate::grid::Grid;
 use crate::memory::MemoryBudget;
 use crate::merges::MergedRanges;
-use crate::{CellInput, CellRange, Error, Location, Result, SheetVisibility};
+use crate::{CellInput, CellRange, Error, Location, PageOrientation, Result, SheetVisibility};
 
 /// [MS-XLS] 2.2.1: the grid of BIFF8.
 pub(crate) const MAX_ROW: u32 = 65_535;
@@ -59,6 +59,12 @@ const WINDOW2_SELECTED: u16 = 0x0600;
 /// [MS-XLS] 2.4.346 Window2: `fFrozenRt` and `fFrozenNoSplit`, as Excel sets
 /// them for panes frozen without a split before.
 const WINDOW2_FROZEN: u16 = 0x0108;
+/// [MS-XLS] 2.4.257 Setup: `fPortrait`, `fNoPls` and `fNoOrient`.
+pub(super) const SETUP_PORTRAIT: u16 = 0x0002;
+pub(super) const SETUP_NO_PLS: u16 = 0x0004;
+pub(super) const SETUP_NO_ORIENT: u16 = 0x0040;
+/// [MS-XLS] 2.4.257 Setup: the `iPaperSize` of A4.
+const PAPER_A4: u16 = 9;
 /// [MS-XLS] 2.4.53 `ColInfo`: `fHidden` and `fUserSet`.
 const COL_INFO_HIDDEN: u16 = 0b01;
 const COL_INFO_USER_SET: u16 = 0b10;
@@ -177,6 +183,7 @@ pub(crate) struct SheetSummary {
     pub(crate) visibility: SheetVisibility,
     /// The frozen rows and columns.
     frozen_panes: (u16, u16),
+    page_orientation: Option<PageOrientation>,
     col_infos: Vec<Record>,
     used: Option<UsedRange>,
     /// Offsets of the `DBCell` records from the start of the cell table.
@@ -263,12 +270,12 @@ impl SheetSummary {
             Record::new(kind::GUTS).u16(0).u16(0).u16(0).u16(0),
             Record::new(kind::DEFAULT_ROW_HEIGHT).u16(0).u16(ROW_HEIGHT),
             Record::new(kind::WS_BOOL).u16(WS_BOOL_FLAGS),
-            // PAGESETUP: empty Header and Footer, no printer settings.
+            // PAGESETUP: empty Header and Footer.
             Record::new(kind::HEADER),
             Record::new(kind::FOOTER),
             Record::new(kind::H_CENTER).u16(0),
             Record::new(kind::V_CENTER).u16(0),
-            setup(),
+            setup(self.page_orientation),
         ];
         let def_col_width = records.len();
         // COLUMNS: DefColWidth then ColInfo.
@@ -341,15 +348,21 @@ pub(crate) fn bof(dt: u16) -> Record {
         .u32(6 | EXCEL_2013 << 8)
 }
 
-/// [MS-XLS] 2.4.257 Setup with fNoPls: no printer settings.
-fn setup() -> Record {
+/// [MS-XLS] 2.4.257 Setup: A4 with an `orientation` (spec §9.2), without one
+/// fNoPls, no printer settings.
+fn setup(orientation: Option<PageOrientation>) -> Record {
+    let (paper, flags) = match orientation {
+        None => (0, SETUP_PORTRAIT | SETUP_NO_PLS),
+        Some(PageOrientation::Portrait) => (PAPER_A4, SETUP_PORTRAIT),
+        Some(PageOrientation::Landscape) => (PAPER_A4, 0),
+    };
     Record::new(kind::SETUP)
-        .u16(0) // iPaperSize
+        .u16(paper) // iPaperSize
         .u16(100) // iScale
         .u16(1) // iPageStart
         .u16(1) // iFitWidth
         .u16(1) // iFitHeight
-        .u16(0b0110) // fPortrait, fNoPls
+        .u16(flags)
         .u16(0) // iRes
         .u16(0) // iVRes
         .f64(0.5) // numHdr
@@ -363,6 +376,7 @@ pub(crate) struct Sheet {
     pub(crate) visibility: SheetVisibility,
     /// The frozen rows and columns.
     pub(crate) frozen_panes: (u16, u16),
+    pub(crate) page_orientation: Option<PageOrientation>,
     col_infos: Vec<Record>,
     /// The pixels of the columns without a `ColInfo`.
     default_width: u16,
@@ -398,6 +412,7 @@ impl Sheet {
             name,
             visibility: SheetVisibility::Visible,
             frozen_panes: (0, 0),
+            page_orientation: None,
             col_infos: col_infos(widths, default_width, digit)?,
             default_width,
             digit,
@@ -684,6 +699,7 @@ impl Sheet {
             name: self.name,
             visibility: self.visibility,
             frozen_panes: self.frozen_panes,
+            page_orientation: self.page_orientation,
             col_infos: self.col_infos,
             used: self.used,
             db_cells: self.db_cells,

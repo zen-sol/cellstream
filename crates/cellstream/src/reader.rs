@@ -12,8 +12,8 @@ use crate::sheet_name::same_sheet_name;
 use crate::unread::UnreadCounts;
 use crate::zip_source::ZipSource;
 use crate::{
-    CellRange, DocumentProperties, Error, ErrorKind, Font, Format, ReadOptions, Result, Row,
-    RowRef, Style, StyleId, UnreadContent, csv, ods, xls, xlsx,
+    CellRange, DocumentProperties, Error, ErrorKind, Font, Format, PageOrientation, ReadOptions,
+    Result, Row, RowRef, Style, StyleId, UnreadContent, csv, ods, xls, xlsx,
 };
 
 /// A Workbook open for Streaming Read, one Sheet at a time.
@@ -334,6 +334,48 @@ impl<R: Read + Seek> Reader<R> {
             Self::Xlsx(reader) => reader.frozen_panes(),
             Self::Xls(reader) => reader.frozen_panes(),
             Self::Ods(reader) => reader.frozen_panes(),
+        }
+    }
+
+    /// How the selected Sheet is printed, after its last row; `None` when
+    /// the file does not say it, and programs print it in portrait (spec §6).
+    ///
+    /// # Errors
+    ///
+    /// - [`ErrorKind::Usage`] before any `select_sheet`, before the last row
+    ///   or if an earlier error poisoned the Reader;
+    /// - [`ErrorKind::Corrupt`] in xlsx for what follows the rows, as
+    ///   [`merged_ranges`](Self::merged_ranges), which reads the same;
+    /// - [`ErrorKind::MemoryBudgetExceeded`] if the merged ranges of an xlsx
+    ///   or the styles of an ods do not fit;
+    /// - [`ErrorKind::Io`] if reading the source fails.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use std::io::Cursor;
+    ///
+    /// use cellstream::{
+    ///     Format, PageOrientation, ReadOptions, Reader, SheetOptions, WriteOptions, Writer,
+    /// };
+    ///
+    /// let mut writer = Writer::create(Vec::new(), Format::Xlsx, WriteOptions::default())?;
+    /// let options = SheetOptions::default().page_orientation(PageOrientation::Landscape);
+    /// writer.start_sheet("Prices", options)?;
+    /// let file = writer.finish()?;
+    ///
+    /// let mut reader = Reader::open(Cursor::new(file), ReadOptions::default())?;
+    /// reader.select_sheet("Prices")?;
+    /// while reader.next_row()?.is_some() {}
+    /// assert_eq!(reader.page_orientation()?, Some(PageOrientation::Landscape));
+    /// # Ok::<(), cellstream::Error>(())
+    /// ```
+    pub fn page_orientation(&mut self) -> Result<Option<PageOrientation>> {
+        match self {
+            Self::Csv(reader) => reader.page_orientation(),
+            Self::Xlsx(reader) => reader.page_orientation(),
+            Self::Xls(reader) => reader.page_orientation(),
+            Self::Ods(reader) => reader.page_orientation(),
         }
     }
 

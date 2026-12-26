@@ -14,6 +14,7 @@ use std::mem::take;
 
 use flate2::Compression;
 
+use super::page_layout::{self, ORIENTATIONS, master_page};
 use super::text_styles::TextStyles;
 use crate::arrays::ArrayRanges;
 use crate::cited_sheets::CitedSheets;
@@ -37,16 +38,12 @@ use crate::xml::{check_xml_text, push_attribute, push_text};
 use crate::zip_archive::{Deflated, ZipArchive};
 use crate::{
     CellInput, CellRange, Date, DocumentProperties, Duration, Error, ErrorKind, ErrorValue, Format,
-    Location, Result, SheetOptions, SheetVisibility, Style, StyleFidelity, StyleId, Value,
-    WriteOptions,
+    Location, PageOrientation, Result, SheetOptions, SheetVisibility, Style, StyleFidelity,
+    StyleId, Value, WriteOptions,
 };
 
 /// The XML declaration of every part (spec §9.3).
 const DECLARATION: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
-/// The names of the table styles of the tables, shown and hidden (§17.15,
-/// §20.416).
-const TABLE_STYLE: &str = "ta1";
-const HIDDEN_TABLE_STYLE: &str = "ta2";
 /// The row of a table without rows.
 const EMPTY_ROW: &str = "<table:table-row><table:table-cell/></table:table-row>";
 /// Bytes kept for a Sheet until `finish` besides its name.
@@ -121,8 +118,8 @@ pub struct Writer<W: Write> {
     body_len: u64,
     /// The names of the Sheets, the current one last.
     sheets: Vec<String>,
-    /// The visibility of each of `sheets`.
-    visibilities: Vec<SheetVisibility>,
+    /// The table style of each of `sheets`.
+    table_styles: Vec<TableStyle>,
     /// The frozen rows and columns of each of `sheets`.
     frozen_panes: Vec<(u32, u16)>,
     active: ActiveSheet,
@@ -170,6 +167,60 @@ pub struct Writer<W: Write> {
     poisoned: Poison,
     /// Send but not Sync (spec §4.3).
     _not_sync: PhantomData<Cell<()>>,
+}
+
+/// The automatic style of a table (§17.15, §19.501, §20.416).
+#[derive(Clone, Copy, PartialEq)]
+struct TableStyle {
+    hidden: bool,
+    orientation: Option<PageOrientation>,
+}
+
+impl TableStyle {
+    fn of(options: SheetOptions<'_>) -> Self {
+        Self {
+            // ods has no very hidden Sheet (spec §9.3).
+            hidden: options.visibility != SheetVisibility::Visible,
+            orientation: options.page_orientation,
+        }
+    }
+
+    /// `ta1` of a shown table and `ta2` of a hidden one, and after it the
+    /// name of its master page.
+    fn name(self) -> String {
+        let name = if self.hidden { "ta2" } else { "ta1" };
+        name.to_owned() + self.orientation.map_or("", master_page)
+    }
+
+    /// Appends the `style:style` of each style of `used`, and always `ta1`:
+    /// `OpenSpout` 4.33 does not read a table without a style (spec §9.3).
+    fn push_all(xml: &mut String, used: &[Self]) {
+        for hidden in [false, true] {
+            for orientation in [None].into_iter().chain(ORIENTATIONS.map(Some)) {
+                let style = Self {
+                    hidden,
+                    orientation,
+                };
+                if style.name() != "ta1" && !used.contains(&style) {
+                    continue;
+                }
+                let _ = write!(
+                    xml,
+                    "<style:style style:name=\"{}\" style:family=\"table\"",
+                    style.name()
+                );
+                if let Some(orientation) = orientation {
+                    let master = master_page(orientation);
+                    let _ = write!(xml, " style:master-page-name=\"{master}\"");
+                }
+                let _ = write!(
+                    xml,
+                    "><style:table-properties table:display=\"{}\"/></style:style>",
+                    !hidden
+                );
+            }
+        }
+    }
 }
 
 /// The Sheet being written.
@@ -266,7 +317,7 @@ impl<W: Write> Writer<W> {
             process: Process::current(),
             body_len: 0,
             sheets: Vec::new(),
-            visibilities: Vec::new(),
+            table_styles: Vec::new(),
             frozen_panes: Vec::new(),
             active: ActiveSheet::default(),
             current: None,
@@ -465,16 +516,12 @@ impl<W: Write> Writer<W> {
             this.close_sheet()?;
             let mut xml = String::from("<table:table table:name=\"");
             push_attribute(&mut xml, name);
-            // ods has no very hidden Sheet (spec §9.3).
-            let style = match options.visibility {
-                SheetVisibility::Visible => TABLE_STYLE,
-                SheetVisibility::Hidden | SheetVisibility::VeryHidden => HIDDEN_TABLE_STYLE,
-            };
-            let _ = write!(xml, "\" table:style-name=\"{style}\">");
+            let style = TableStyle::of(options);
+            let _ = write!(xml, "\" table:style-name=\"{}\">", style.name());
             this.push_columns(&mut xml, &runs, default);
             this.write_body(xml.as_bytes())?;
             this.sheets.push(name.to_owned());
-            this.visibilities.push(options.visibility);
+            this.table_styles.push(style);
             this.frozen_panes.push(options.frozen_panes);
             this.current = Some(Sheet::default());
             Ok(())
@@ -891,10 +938,6 @@ impl<W: Write> Writer<W> {
         // without settings.
         let active = self.active.index()?;
         let settings = active != 0 || self.frozen_panes.iter().any(|&panes| panes != (0, 0));
-        let any_hidden = self
-            .visibilities
-            .iter()
-            .any(|&visibility| visibility != SheetVisibility::Visible);
         self.close_sheet()?;
         self.cited.check(&self.sheets)?;
         self.write_body(b"</office:spreadsheet></office:body></office:document-content>")?;
@@ -924,7 +967,7 @@ impl<W: Write> Writer<W> {
         }
         zip.write(b"</manifest:manifest>")?;
         zip.start_entry("styles.xml")?;
-        zip.write(styles(&self.normal, self.digit).as_bytes())?;
+        zip.write(styles(&self.normal, self.digit, &self.table_styles).as_bytes())?;
         let head = format!(
             "{DECLARATION}<office:document-content{} office:version=\"1.4\">{}\
              <office:body><office:spreadsheet>",
@@ -936,7 +979,7 @@ impl<W: Write> Writer<W> {
                 &self.default_order,
                 &self.texts,
                 &self.column_styles,
-                any_hidden,
+                &self.table_styles,
             )
         );
         // The body is already deflated: only the head is compressed here.
@@ -991,8 +1034,8 @@ pub(super) fn check_font_name(name: &str) -> Result<()> {
 
 /// `styles.xml`: only the default styles of cells, with the Normal font of
 /// digits `digit` (spec §5.4), and of columns, as wide as its default (spec
-/// §9.3, Q13, Q29).
-fn styles((name, size): &(String, f64), digit: DigitWidth) -> String {
+/// §9.3, Q13, Q29), and the master pages that `tables` name.
+fn styles((name, size): &(String, f64), digit: DigitWidth, tables: &[TableStyle]) -> String {
     let mut attribute = String::new();
     push_attribute(&mut attribute, name);
     format!(
@@ -1005,9 +1048,10 @@ fn styles((name, size): &(String, f64), digit: DigitWidth) -> String {
          <style:default-style style:family=\"table-column\">\
          <style:table-column-properties style:column-width=\"{}\"/>\
          </style:default-style>\
-         </office:styles></office:document-styles>",
+         </office:styles>{}</office:document-styles>",
         crate::style::ods::font_face(name),
         centimetres(digit.default_pixels()),
+        page_layout::xml(|one| tables.iter().any(|table| table.orientation == Some(one))),
         namespaces = namespaces(),
     )
 }
@@ -1148,9 +1192,8 @@ impl CellStyle {
 /// cell style `cen` of each Style but the default, then the text styles
 /// `texts`, then the automatic column style `con` of each
 /// width in pixels of `columns` (ODF 1.4 Part 3 §3.14, §3.15.3, §16.2,
-/// §17.16; spec §9.3), only those that exist, and last the table style
-/// `ta1` of the shown tables and, with `any_hidden`, `ta2` of the hidden ones
-/// (§17.15, §20.416).
+/// §17.16; spec §9.3), only those that exist, and last the table styles of
+/// `tables`.
 fn automatic_styles(
     fonts: &[String],
     data_styles: &str,
@@ -1158,7 +1201,7 @@ fn automatic_styles(
     defaults: &[CellName],
     texts: &TextStyles,
     columns: &[u16],
-    any_hidden: bool,
+    tables: &[TableStyle],
 ) -> String {
     let mut xml = String::new();
     let of_texts = texts.fonts().iter().filter(|name| !fonts.contains(name));
@@ -1214,16 +1257,7 @@ fn automatic_styles(
             centimetres(px)
         );
     }
-    // OpenSpout 4.33 does not read a table without a style (spec §9.3).
-    for (name, display) in [(TABLE_STYLE, true), (HIDDEN_TABLE_STYLE, false)] {
-        if display || any_hidden {
-            let _ = write!(
-                xml,
-                "<style:style style:name=\"{name}\" style:family=\"table\">\
-                 <style:table-properties table:display=\"{display}\"/></style:style>"
-            );
-        }
-    }
+    TableStyle::push_all(&mut xml, tables);
     xml.push_str("</office:automatic-styles>");
     xml
 }

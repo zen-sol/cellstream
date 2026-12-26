@@ -13,6 +13,7 @@ mod columns;
 mod error_codes;
 pub(crate) mod length;
 mod meta;
+mod page_layout;
 mod parents;
 mod reader;
 mod settings;
@@ -61,7 +62,7 @@ const MEDIA_TYPE: &str = media_type!();
 /// The part with the body of the document (ODF 1.4 Part 3 §3.1.3.2).
 const CONTENT: &str = "content.xml";
 
-/// Bytes accounted for one style, font face or hidden table style besides
+/// Bytes accounted for one style, font face or table style besides
 /// its strings.
 const ENTRY_ESTIMATE: usize = 64;
 

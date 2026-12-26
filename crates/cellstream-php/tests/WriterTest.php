@@ -21,6 +21,7 @@ use CellStream\InvalidUsage;
 use CellStream\InvalidValue;
 use CellStream\IoFailure;
 use CellStream\LimitExceeded;
+use CellStream\PageOrientation;
 use CellStream\Reader;
 use CellStream\RichText;
 use CellStream\Script;
@@ -1277,6 +1278,27 @@ final class WriterTest extends TestCase
             $frozen[$sheet->name] = [$sheet->frozenRows(), $sheet->frozenColumns()];
         }
         self::assertSame(['A' => [1, 0], 'B' => [2, 3]], $frozen);
+    }
+
+    #[DataProvider('workbookExtensions')]
+    public function testThePageOrientationOfAddSheetComesBackFromTheReader(string $extension): void
+    {
+        // Spec §6 (#827 11.12d, user decision).
+        $path = self::temporary($extension);
+        $written = ['A' => PageOrientation::Landscape, 'B' => null, 'C' => PageOrientation::Portrait];
+        $writer = Writer::create($path);
+        foreach ($written as $name => $orientation) {
+            $writer->addSheet($name, pageOrientation: $orientation)->addRow(['x']);
+        }
+        $writer->addSheet('D')->addRow(['x']);
+        $writer->close();
+
+        $read = [];
+        foreach (Reader::open($path)->sheets() as $sheet) {
+            iterator_to_array($sheet->rows());
+            $read[$sheet->name] = $sheet->pageOrientation();
+        }
+        self::assertSame([...$written, 'D' => null], $read);
     }
 
     public function testARejectedDefaultColumnWidthLeavesTheWriterUsable(): void

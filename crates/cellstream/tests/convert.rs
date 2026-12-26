@@ -13,9 +13,9 @@ use std::path::{Path, PathBuf};
 use cellstream::{
     ArrayKind, BorderStyle, Borders, CellInput, CellRange, ConversionReport, ConvertOptions,
     CsvOptions, DocumentProperties, Error, ErrorKind, ErrorValue, Font, Format, FormulaErrorReason,
-    LossReason, PropertyValue, ReadOptions, RichText, SheetInfo, SheetKind, SheetOptions,
-    SheetVisibility, Style, StyleFidelity, TextRun, Timestamp, UnreadContent, Value, WriteOptions,
-    convert_path, create_path, open_path,
+    LossReason, PageOrientation, PropertyValue, ReadOptions, RichText, SheetInfo, SheetKind,
+    SheetOptions, SheetVisibility, Style, StyleFidelity, TextRun, Timestamp, UnreadContent, Value,
+    WriteOptions, convert_path, create_path, open_path,
 };
 use tempfile::TempDir;
 
@@ -497,6 +497,48 @@ fn the_frozen_panes_are_copied() {
             }
         }
     }
+}
+
+// #827 11.12d: also towards a csv, which has none, nothing is lost.
+#[test]
+fn the_page_orientation_is_copied() {
+    let sheets = [
+        ("One", Some(PageOrientation::Landscape)),
+        ("Two", None),
+        ("Three", Some(PageOrientation::Portrait)),
+    ];
+    for from in WORKBOOKS {
+        let dir = tempfile::tempdir().unwrap();
+        let source = dir.path().join(format!("from.{}", extension(from)));
+        let mut writer = create_path(&source, WriteOptions::default()).unwrap();
+        for (name, orientation) in sheets {
+            let options = SheetOptions::default();
+            let options = orientation.map_or(options, |one| options.page_orientation(one));
+            writer.start_sheet(name, options).unwrap();
+            writer.add_row(0, [(0, CellInput::new(1.0))], None).unwrap();
+        }
+        writer.finish().unwrap();
+        for to in WORKBOOKS {
+            let target = dir.path().join(format!("to.{}", extension(to)));
+            assert!(convert(&source, &target).unwrap().is_empty());
+            let mut reader = open_path(&target, ReadOptions::default()).unwrap();
+            for (index, (_, expected)) in sheets.into_iter().enumerate() {
+                reader.select_sheet(index).unwrap();
+                while reader.next_row().unwrap().is_some() {}
+                let found = reader.page_orientation().unwrap();
+                assert_eq!(found, expected, "{from:?} {to:?}");
+            }
+        }
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("from.xlsx");
+    let mut writer = create_path(&source, WriteOptions::default()).unwrap();
+    let options = SheetOptions::default().page_orientation(PageOrientation::Landscape);
+    writer.start_sheet("One", options).unwrap();
+    writer.add_row(0, [(0, CellInput::new(1.0))], None).unwrap();
+    writer.finish().unwrap();
+    let losses = convert(&source, &dir.path().join("to.csv")).unwrap();
+    assert!(losses.is_empty());
 }
 
 // User decision (#827 11.12b): no data is lost, so it is not a loss.

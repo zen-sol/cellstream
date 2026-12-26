@@ -243,8 +243,8 @@ pub enum LossReason {
 /// of the extension of `to`, or of [`WriteOptions::format`].
 ///
 /// It copies the worksheets with their visibility, Values with the runs of
-/// their Rich Texts, Formulas, Styles, column widths, merged ranges and frozen
-/// panes, which one is active (the first visible one, if that is hidden or not
+/// their Rich Texts, Formulas, Styles, column widths, merged ranges, frozen
+/// panes and page orientation (on A4), which one is active (the first visible one, if that is hidden or not
 /// copied), the Normal font and the Document Properties, one row at a time in
 /// constant memory: each Sheet is read twice, first for the merged ranges and
 /// the Styles, except from or to a csv, and once more to count what cellstream
@@ -655,6 +655,7 @@ impl Conversion {
                 .active(active)
                 .frozen_panes(frozen.0, frozen.1);
             options.default_column_width = widths.default_width();
+            options.page_orientation = self.reader.page_orientation()?;
             self.writer.start_sheet(sheet.name(), options)?;
             for &range in self.reader.merged_ranges()? {
                 match self.writer.merge_cells(range) {

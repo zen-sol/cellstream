@@ -283,6 +283,7 @@ pub struct SheetOptions<'a> {
     pub(crate) visibility: SheetVisibility,
     pub(crate) active: bool,
     pub(crate) frozen_panes: (u32, u16),
+    pub(crate) page_orientation: Option<PageOrientation>,
 }
 
 impl<'a> SheetOptions<'a> {
@@ -333,6 +334,77 @@ impl<'a> SheetOptions<'a> {
     pub fn frozen_panes(mut self, rows: u32, columns: u16) -> Self {
         self.frozen_panes = (rows, columns);
         self
+    }
+
+    /// How the Sheet is printed, on A4 paper; ignored in a csv. By default
+    /// the file does not say it: programs then print in portrait, on their
+    /// own default paper.
+    #[must_use]
+    pub fn page_orientation(mut self, orientation: PageOrientation) -> Self {
+        self.page_orientation = Some(orientation);
+        self
+    }
+}
+
+/// How the pages of a Sheet are printed (spec §6), written with
+/// [`SheetOptions::page_orientation`] and read with
+/// [`Reader::page_orientation`](crate::Reader::page_orientation).
+///
+/// # Examples
+///
+/// ```
+/// use cellstream::{PageOrientation, SheetOptions};
+///
+/// let options = SheetOptions::default().page_orientation(PageOrientation::Landscape);
+/// # let _ = options;
+/// ```
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum PageOrientation {
+    /// Taller than wide.
+    Portrait,
+    /// Wider than tall.
+    Landscape,
+}
+
+impl PageOrientation {
+    /// The name in xlsx ([ECMA-376-1] §18.18.50 `ST_Orientation`) and in ods
+    /// (ODF 1.4 Part 3 §20.333 style:print-orientation).
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::Portrait => "portrait",
+            Self::Landscape => "landscape",
+        }
+    }
+
+    /// The orientation with this [`name`](Self::name), exactly, as in Excel;
+    /// none for any other text (spec §9.0).
+    pub(crate) fn from_name(name: &str) -> Option<Self> {
+        [Self::Portrait, Self::Landscape]
+            .into_iter()
+            .find(|orientation| orientation.name() == name)
+    }
+}
+
+/// The orientation of a Sheet being read: the first page setup of the file
+/// counts, even one that gives none (spec §9.0).
+#[derive(Debug, Default)]
+pub(crate) struct FirstPageSetup {
+    met: bool,
+    orientation: Option<PageOrientation>,
+}
+
+impl FirstPageSetup {
+    /// Meets a page setup that gives `orientation`.
+    pub(crate) fn meet(&mut self, orientation: Option<PageOrientation>) {
+        if !self.met {
+            self.met = true;
+            self.orientation = orientation;
+        }
+    }
+
+    pub(crate) fn orientation(&self) -> Option<PageOrientation> {
+        self.orientation
     }
 }
 

@@ -19,7 +19,7 @@ use ext_php_rs::types::{ArrayKey, ZendClassObject, ZendHashTable, Zval};
 
 use crate::coerce::Coerced;
 use crate::dates;
-use crate::enums::{Format, SheetVisibility, StyleFidelity};
+use crate::enums::{Format, PageOrientation, SheetVisibility, StyleFidelity};
 use crate::exception::{OrThrow, Poison, Refused, type_error, value_error};
 use crate::rich_text::RichText;
 use crate::stream::{self, Stream, Target};
@@ -133,7 +133,8 @@ impl Writer {
     /// `$columnWidths`, keyed by 0-based column, and `$defaultColumnWidth`
     /// for the others, shown or hidden as `$visibility` and open first if
     /// `$active`, with `$frozenRows` and `$frozenColumns` that do not scroll,
-    /// closing the previous one (§5.4, §7.2, §9.0).
+    /// printed as `$pageOrientation`, closing the previous one (§5.4, §7.2,
+    /// §9.0).
     #[php(optional = columnWidths)]
     #[php(defaults(
         visibility = SheetVisibility::Visible,
@@ -151,6 +152,7 @@ impl Writer {
         active: Coerced<bool>,
         frozenRows: Coerced<i64>,
         frozenColumns: Coerced<i64>,
+        pageOrientation: Option<PageOrientation>,
     ) -> PhpResult<SheetWriter> {
         let sheet = guarded(self_, |writer| {
             // A closed or poisoned Writer comes before the arguments (§8.5).
@@ -181,6 +183,9 @@ impl Writer {
                 );
             if let Some(width) = defaultColumnWidth.0 {
                 options = options.default_column_width(width);
+            }
+            if let Some(orientation) = pageOrientation {
+                options = options.page_orientation(orientation.into());
             }
             each!(sink, sink => sink.start_sheet(name, options)).or_throw()?;
             writer.next_row = 0;
