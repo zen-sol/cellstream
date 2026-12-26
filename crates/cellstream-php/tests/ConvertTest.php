@@ -258,8 +258,7 @@ final class ConvertTest extends TestCase
         self::assertSame('before', file_get_contents($to));
 
         convert($from, $to, fromPassword: 'cellstream', toPassword: 'pàss€1');
-        $rows = Reader::open($to, password: 'pàss€1')->firstSheet()->rows();
-        self::assertSame([1 => ['encrypted']], iterator_to_array($rows));
+        self::assertSame([1 => ['encrypted']], self::rows($to, 'pàss€1'));
 
         convert($from, $to, fromPassword: 'cellstream', removePassword: true);
         self::assertSame([1 => ['encrypted']], self::rows($to));
@@ -407,8 +406,8 @@ final class ConvertTest extends TestCase
     }
 
     /** @return array<int, list<mixed>> */
-    private static function rows(string $path): array
+    private static function rows(string $path, ?string $password = null): array
     {
-        return iterator_to_array(Reader::open($path)->firstSheet()->rows());
+        return iterator_to_array(Reader::open($path, password: $password)->firstSheet()->rows());
     }
 }
