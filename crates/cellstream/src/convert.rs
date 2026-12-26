@@ -242,7 +242,8 @@ pub enum LossReason {
 /// of the extension of `to`, or of [`WriteOptions::format`].
 ///
 /// It copies the worksheets with their visibility, Values, Formulas, Styles,
-/// column widths and merged ranges, the Normal font and the Document
+/// column widths and merged ranges, which one is active (the first visible
+/// one, if that is hidden or not copied), the Normal font and the Document
 /// Properties, one row at a time in constant memory: each Sheet is read
 /// twice, first for the merged ranges and the Styles, except from or to a
 /// csv, and once more to count what cellstream does not read, such as images,
@@ -329,6 +330,7 @@ pub fn convert_path(
         strict_styles,
         sheets: HashSet::new(),
         show_next: false,
+        active: 0,
         styles: HashMap::new(),
         styles_charge: Charge::default(),
         log,
@@ -528,6 +530,8 @@ struct Conversion {
     /// Whether the next Sheet to copy is shown though it is hidden, since no
     /// worksheet is visible.
     show_next: bool,
+    /// The index of the active Sheet of the Reader.
+    active: usize,
     /// The Style of the Writer for each one of the Reader met so far, `None`
     /// for the default one.
     styles: HashMap<StyleId, Option<StyleId>>,
@@ -542,6 +546,7 @@ impl Conversion {
 
     /// Copies every worksheet; the other Sheets are a loss.
     fn copy_sheets(&mut self) -> Result<()> {
+        self.active = self.reader.active_sheet()?;
         self.show_next = true;
         for sheet in self.reader.sheets()? {
             if sheet.kind() == SheetKind::Worksheet {
@@ -637,7 +642,12 @@ impl Conversion {
                 .take_while(|&(column, _)| column <= last_column)
                 .collect();
             let visibility = self.visibility(&sheet)?;
-            let mut options = SheetOptions::from(&columns).visibility(visibility);
+            // User decision (#827 11.12a): if the active one is hidden, the
+            // first visible one is active, as the Writer does by itself.
+            let active = visibility == SheetVisibility::Visible && index == self.active;
+            let mut options = SheetOptions::from(&columns)
+                .visibility(visibility)
+                .active(active);
             options.default_column_width = widths.default_width();
             self.writer.start_sheet(sheet.name(), options)?;
             for &range in self.reader.merged_ranges()? {

@@ -483,6 +483,16 @@ final class Reader
     public function firstSheet(): Sheet {}
 
     /**
+     * Chooses the Sheet that was open when the Workbook was saved, which can
+     * be hidden or of any kind. It is the first Sheet when the file does not
+     * say which one, as in every ods saved by Excel, or names one that is
+     * not there.
+     *
+     * @throws Exception
+     */
+    public function activeSheet(): Sheet {}
+
+    /**
      * The Sheets in their order, keyed by their 0-based index, each chosen
      * when the iteration reaches it. It behaves as a generator: `rewind()`
      * after `next()` throws `InvalidUsage`.
@@ -520,7 +530,7 @@ final class Reader
     public function close(): void {}
 }
 
-/** A Sheet chosen on a Reader, from `sheet()`, `firstSheet()` or `sheets()`. */
+/** A Sheet chosen on a Reader, from `sheet()`, `firstSheet()`, `activeSheet()` or `sheets()`. */
 final class Sheet
 {
     public readonly string $name;
@@ -707,7 +717,12 @@ final class Writer
      * @param SheetVisibility $visibility ignored in a csv; an ods has no very
      *     hidden Sheet and writes it as hidden. At least one Sheet must be
      *     visible, or `close()` throws an `InvalidUsage`
-     * @throws Exception an `InvalidValue` for a name that is not UTF-8, is
+     * @param bool $active whether this is the Sheet that a program shows when
+     *     it opens the file; without one it is the first visible Sheet.
+     *     Ignored in a csv; Excel ignores it in an ods and shows the first
+     *     Sheet, LibreOffice does not
+     * @throws Exception an `InvalidUsage` for a second active Sheet, or one
+     *     that is not visible; an `InvalidValue` for a name that is not UTF-8, is
      *     empty, is already used (in any case) or, in xls and xlsx, has one
      *     of `[ ] : * ? / \` or an apostrophe at either end, or for a width
      *     that is not finite or outside 0 to 255; a `LimitExceeded` for a
@@ -721,6 +736,7 @@ final class Writer
         ?array $columnWidths = null,
         ?float $defaultColumnWidth = null,
         SheetVisibility $visibility = SheetVisibility::Visible,
+        bool $active = false,
     ): SheetWriter {}
 
     /**

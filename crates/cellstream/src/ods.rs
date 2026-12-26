@@ -15,6 +15,7 @@ pub(crate) mod length;
 mod meta;
 mod parents;
 mod reader;
+mod settings;
 mod sheet;
 mod styles;
 mod unread;

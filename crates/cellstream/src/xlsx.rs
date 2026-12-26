@@ -39,6 +39,7 @@ use crate::grid::{GRID, MAX_COLUMN, MAX_ROW};
 use crate::memory::{Charge, MemoryBudget, recycled};
 use crate::merges::MergedRanges;
 use crate::number_text::number_text;
+use crate::options::ActiveSheet;
 use crate::process::{Owned, Process};
 use crate::row::Shift;
 use crate::serial::date_serial_and_format;
@@ -145,6 +146,7 @@ pub struct Writer<W: Write> {
     sheets: Vec<String>,
     /// The visibility of each of `sheets`.
     visibilities: Vec<SheetVisibility>,
+    active: ActiveSheet,
     current: Option<Sheet>,
     strings: SharedStrings,
     /// The XML of the row being written, reused.
@@ -237,6 +239,7 @@ impl<W: Write> Writer<W> {
             styles,
             sheets: Vec::new(),
             visibilities: Vec::new(),
+            active: ActiveSheet::default(),
             current: None,
             strings: SharedStrings::new(temp_file(&dir)?),
             row: String::new(),
@@ -319,6 +322,7 @@ impl<W: Write> Writer<W> {
             check_sheet_name(name, this.sheets.iter().map(String::as_str))?;
             let digit = this.styles.digit();
             let default = digit.check_options(options, GRID)?;
+            this.active.add(options)?;
             this.budget.reserve(name.len() + SHEET_ESTIMATE)?;
             this.close_sheet()?;
             this.zip
@@ -673,7 +677,7 @@ impl<W: Write> Writer<W> {
         if self.sheets.is_empty() {
             return Err(Error::no_sheet_to_finish());
         }
-        let active = SheetVisibility::active(self.visibilities.iter().copied())?;
+        let active = self.active.index()?;
         // Spec §5.2: every Sheet a Formula cites must exist.
         self.cited.check(&self.sheets)?;
         self.close_sheet()?;

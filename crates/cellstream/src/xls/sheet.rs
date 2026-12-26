@@ -176,11 +176,18 @@ pub(crate) struct SheetSummary {
     used: Option<UsedRange>,
     /// Offsets of the `DBCell` records from the start of the cell table.
     db_cells: Vec<u32>,
-    /// Bytes in the temporary file: cell table, then the records after it.
-    pub(crate) body_len: u64,
+    /// Bytes in the temporary file: the cell table, then the records after
+    /// the [`window2`] that goes between the two.
+    pub(crate) cells_len: u64,
+    pub(crate) tail_len: u64,
 }
 
 impl SheetSummary {
+    /// The bytes after the [`head`](Self::head).
+    pub(crate) fn body_len(&self) -> u64 {
+        self.cells_len + window2(false).len() + self.tail_len
+    }
+
     /// The records before the cell table, for a Sheet whose BOF is at
     /// `start` in the `Workbook` stream.
     ///
@@ -284,6 +291,26 @@ pub(crate) fn bof(dt: u16) -> Record {
         .u32(6 | EXCEL_2013 << 8)
 }
 
+/// [MS-XLS] 2.4.346 Window2: only the active Sheet is `selected`, which is
+/// known when the last one has started.
+pub(crate) fn window2(selected: bool) -> Record {
+    let flags = if selected {
+        WINDOW2_FLAGS | WINDOW2_SELECTED
+    } else {
+        WINDOW2_FLAGS
+    };
+    Record::new(kind::WINDOW2)
+        .u16(flags)
+        .u16(0) // rwTop
+        .u16(0) // colLeft
+        .u16(u16::from(ICV_FOREGROUND)) // icvHdr
+        .u16(0)
+        .u16(0) // wScaleSLV
+        .u16(0) // wScaleNormal
+        .u16(0)
+        .u16(0)
+}
+
 /// [MS-XLS] 2.4.257 Setup with fNoPls: no printer settings.
 fn setup() -> Record {
     Record::new(kind::SETUP)
@@ -303,7 +330,6 @@ fn setup() -> Record {
 /// The Sheet being written.
 pub(crate) struct Sheet {
     name: String,
-    selected: bool,
     pub(crate) visibility: SheetVisibility,
     col_infos: Vec<Record>,
     /// The pixels of the columns without a `ColInfo`.
@@ -323,9 +349,7 @@ pub(crate) struct Sheet {
 }
 
 impl Sheet {
-    /// A new visible Sheet. `selected` is true for the active Sheet of the
-    /// Workbook, the first visible.
-    /// `widths` are already validated, `default_width` is in pixels, of the
+    /// A new visible Sheet. `widths` are already validated, `default_width` is in pixels, of the
     /// Normal font of digits `digit`.
     ///
     /// # Errors
@@ -334,14 +358,12 @@ impl Sheet {
     /// validation of the widths prevents.
     pub(crate) fn new(
         name: String,
-        selected: bool,
         widths: &[(u16, f64)],
         default_width: u16,
         digit: DigitWidth,
     ) -> Result<Self> {
         Ok(Self {
             name,
-            selected,
             visibility: SheetVisibility::Visible,
             col_infos: col_infos(widths, default_width, digit)?,
             default_width,
@@ -587,8 +609,8 @@ impl Sheet {
         Ok(())
     }
 
-    /// Writes the last block and the records after the cell table, and
-    /// returns what the assembly needs.
+    /// Writes the last block and the records after the [`window2`] that
+    /// follows the cell table, and returns what the assembly needs.
     pub(crate) fn close(
         mut self,
         out: &mut impl Write,
@@ -599,22 +621,6 @@ impl Sheet {
         self.flush(out, budget)?;
         let failed = |source| Error::io("cannot write a Sheet to a temporary file", source);
         let mut tail = Vec::new();
-        // [MS-XLS] 2.4.346 Window2: the active Sheet is selected.
-        let mut flags = WINDOW2_FLAGS;
-        if self.selected {
-            flags |= WINDOW2_SELECTED;
-        }
-        let window2 = Record::new(kind::WINDOW2)
-            .u16(flags)
-            .u16(0) // rwTop
-            .u16(0) // colLeft
-            .u16(u16::from(ICV_FOREGROUND)) // icvHdr
-            .u16(0)
-            .u16(0) // wScaleSLV
-            .u16(0) // wScaleNormal
-            .u16(0)
-            .u16(0);
-        window2.write_to(&mut tail).map_err(failed)?;
         // [MS-XLS] 2.4.98 DxGCol: as Excel, only when the default width is
         // not the one of DefColWidth, 64 or 72 px (spec §9.2).
         if self.default_width != self.digit.default_pixels() {
@@ -646,7 +652,8 @@ impl Sheet {
             col_infos: self.col_infos,
             used: self.used,
             db_cells: self.db_cells,
-            body_len: self.written + tail.len() as u64,
+            cells_len: self.written,
+            tail_len: tail.len() as u64,
         })
     }
 }
@@ -751,8 +758,8 @@ mod tests {
         assert_eq!(ranges, [(1, 3), (5, 5)]);
     }
 
-    fn sheet(selected: bool, widths: &[(u16, f64)]) -> Sheet {
-        Sheet::new("S".into(), selected, widths, 64, DigitWidth::default()).unwrap()
+    fn sheet(widths: &[(u16, f64)]) -> Sheet {
+        Sheet::new("S".into(), widths, 64, DigitWidth::default()).unwrap()
     }
 
     fn cell(column: u16) -> CellRecord {
@@ -767,7 +774,7 @@ mod tests {
     #[test]
     fn row_blocks_and_db_cells() {
         let mut budget = budget();
-        let mut sheet = sheet(true, &[]);
+        let mut sheet = sheet(&[]);
         let mut out = Vec::new();
         sheet
             .add_row(0, vec![cell(0), cell(3)], &mut out, &mut budget)
@@ -805,7 +812,7 @@ mod tests {
     #[test]
     fn a_row_beyond_rgdb_gets_offset_0() {
         let mut budget = MemoryBudget::new(crate::DEFAULT_MEMORY_BUDGET).unwrap();
-        let mut sheet = sheet(true, &[]);
+        let mut sheet = sheet(&[]);
         let mut out = Vec::new();
         let mut long = cell(0);
         for _ in 0..8 {
@@ -832,7 +839,7 @@ mod tests {
     #[test]
     fn merges_are_checked() {
         let mut budget = budget();
-        let mut sheet = sheet(false, &[]);
+        let mut sheet = sheet(&[]);
         let range = |r0, c0, r1, c1| CellRange::new(r0, c0, r1, c1).unwrap();
         sheet.check_merge(range(1, 0, 2, 1)).unwrap();
         sheet.add_merge(range(1, 0, 2, 1), &mut budget).unwrap();
@@ -871,7 +878,7 @@ mod tests {
     #[test]
     fn index_points_into_the_stream() {
         let mut budget = budget();
-        let mut sheet = sheet(true, &[(1, 20.0)]);
+        let mut sheet = sheet(&[(1, 20.0)]);
         let mut out = Vec::new();
         for row in [0, 33] {
             sheet

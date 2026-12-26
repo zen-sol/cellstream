@@ -14,7 +14,7 @@ use super::sheet::SheetReader;
 use super::styles::{Automatic, CellStyles, StyleSheet};
 use super::{
     CONTENT, ENTRY_ESTIMATE, MANIFEST_NS, MEDIA_TYPE, OFFICE_NS, STYLE_NS, TABLE_NS, corrupt,
-    unread,
+    settings, unread,
 };
 use crate::error::Poison;
 use crate::memory::{Charge, MemoryBudget};
@@ -170,6 +170,22 @@ impl<R: Read + Seek> Reader<R> {
     pub fn sheets(&mut self) -> Result<&[SheetInfo]> {
         self.poisoned.check()?;
         Ok(&self.sheets)
+    }
+
+    /// The 0-based index, among [`sheets`](Self::sheets), of the Sheet that
+    /// was open when the Workbook was saved, hidden ones included, read from
+    /// `settings.xml` each time; the first one if the file names none that
+    /// is there, as every ods saved by Excel (spec §6, §9.3).
+    ///
+    /// # Errors
+    ///
+    /// - [`ErrorKind::Usage`] if an earlier error poisoned the Reader;
+    /// - [`ErrorKind::MemoryBudgetExceeded`] if the name does not fit;
+    /// - [`ErrorKind::Io`] if reading the source fails.
+    pub fn active_sheet(&mut self) -> Result<usize> {
+        self.poisoned.check()?;
+        let active = settings::active_sheet(&mut self.zip, &self.sheets, &mut self.budget);
+        self.poisoned.record(active)
     }
 
     /// Chooses the Sheet to read, by its 0-based index among
@@ -916,6 +932,70 @@ mod tests {
             names(&mut reader),
             expected.map(|(name, visibility)| (name.to_owned(), visibility))
         );
+    }
+
+    /// The `ActiveTable` named `name` of a view (ODF 1.4 Part 3 §3.10).
+    fn active_table(name: &str) -> String {
+        format!(
+            r#"<config:config-item-map-entry><config:config-item config:name="ViewId" config:type="string">view1</config:config-item><config:config-item-map-named config:name="Tables"><config:config-item-map-entry config:name="A"><config:config-item config:name="ActiveTable" config:type="string">A</config:config-item></config:config-item-map-entry></config:config-item-map-named><config:config-item config:name="ActiveTable" config:type="string">{name}</config:config-item></config:config-item-map-entry>"#
+        )
+    }
+
+    /// A `settings.xml` with the item set `set` and the views `views`.
+    fn settings(set: &str, views: &str) -> String {
+        format!(
+            r#"<office:document-settings xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:config="urn:oasis:names:tc:opendocument:xmlns:config:1.0"><office:settings><config:config-item-set config:name="{set}"><config:config-item-map-indexed config:name="Views">{views}</config:config-item-map-indexed></config:config-item-set></office:settings></office:document-settings>"#
+        )
+    }
+
+    // Spec §9.3 (#827 11.12a): the values are what LibreOffice 26.8 opens
+    // (tried on 2026-12-26), but for the hidden Sheet, which it leaves for
+    // the next visible one.
+    #[test]
+    fn the_active_sheet_is_the_active_table_of_the_first_view() {
+        let set = "ooo:view-settings";
+        let none = "<config:config-item-map-entry/>";
+        let cases = [
+            (settings(set, &active_table("B &amp; b")), 1),
+            (settings(set, &active_table("b &amp; B")), 1),
+            (settings(set, &active_table("Hidden")), 2),
+            (settings(set, &active_table("Nope")), 0),
+            (settings(set, &active_table("")), 0),
+            (settings(set, &active_table(" Hidden ")), 0),
+            (settings(set, none), 0),
+            (
+                settings(set, &(active_table("Hidden") + &active_table("A"))),
+                2,
+            ),
+            (
+                settings(set, &(none.to_owned() + &active_table("Hidden"))),
+                2,
+            ),
+            (
+                settings("ooo:configuration-settings", &active_table("Hidden")),
+                0,
+            ),
+            ("hello".to_owned(), 0),
+            (
+                settings(set, &active_table("Hidden")).replace("Hidden</config:config-item>", ""),
+                0,
+            ),
+        ];
+        let tables = r#"<table:table table:name="A"/><table:table table:name="B &amp; b"/><table:table table:name="Hidden" table:style-name="hidden"/>"#;
+        let content = content(&table_style("hidden", "false"), tables);
+        for (settings, expected) in cases {
+            let source = zip(&[
+                ("mimetype", SPREADSHEET),
+                ("content.xml", &content),
+                ("settings.xml", &settings),
+            ]);
+            let mut reader = open(source).unwrap();
+            let used = reader.budget.used();
+            assert_eq!(reader.active_sheet().unwrap(), expected, "{settings}");
+            assert_eq!(reader.budget.used(), used, "{settings}");
+            // Neither a broken part nor asking twice poisons the Reader.
+            assert_eq!(reader.active_sheet().unwrap(), expected, "{settings}");
+        }
     }
 
     // Spec §9.3 (user decision in 8.17m): a boolean is trimmed, and one that

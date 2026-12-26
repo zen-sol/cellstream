@@ -47,7 +47,9 @@ pub use self::reader::Reader;
 pub(crate) use self::record::kind;
 use self::record::{Record, xl_unicode_string};
 pub(crate) use self::sheet::GRID;
-use self::sheet::{CellRecord, MAX_COLUMN, MAX_ROW, Sheet, SheetSummary, push_blank, push_number};
+use self::sheet::{
+    CellRecord, MAX_COLUMN, MAX_ROW, Sheet, SheetSummary, push_blank, push_number, window2,
+};
 use self::sst::SharedStrings;
 use self::styles::{CellXf, Styles, XfLookup};
 use self::stylesheet::DEFAULT_XF;
@@ -56,6 +58,7 @@ use crate::cfb::{Stream, write_container};
 use crate::cited_sheets::CitedSheets;
 use crate::error::{Poison, fit};
 use crate::memory::{Charge, MemoryBudget, recycled};
+use crate::options::ActiveSheet;
 use crate::process::{Owned, Process};
 use crate::serial::date_serial_and_format;
 use crate::sheet_name::check_sheet_name;
@@ -129,6 +132,7 @@ pub struct Writer<W: Write> {
     body: BufWriter<Owned<TempFile>>,
     process: Process,
     sheets: Vec<SheetSummary>,
+    active: ActiveSheet,
     current: Option<Sheet>,
     properties: DocumentProperties,
     poisoned: Poison,
@@ -186,6 +190,7 @@ impl<W: Write> Writer<W> {
             body: BufWriter::new(Owned::new(temp_file(&dir)?)),
             process: Process::current(),
             sheets: Vec::new(),
+            active: ActiveSheet::default(),
             current: None,
             properties: options.properties,
             poisoned: Poison::default(),
@@ -258,12 +263,9 @@ impl<W: Write> Writer<W> {
             check_sheet_name(name, others.chain(this.current.as_ref().map(Sheet::name)))?;
             let digit = this.styles.digit();
             let default = digit.check_options(options, GRID)?;
+            this.active.add(options)?;
             this.close_sheet()?;
-            let visible = SheetVisibility::Visible;
-            let selected = options.visibility == visible
-                && this.sheets.iter().all(|sheet| sheet.visibility != visible);
-            let mut sheet =
-                Sheet::new(name.into(), selected, options.column_widths, default, digit)?;
+            let mut sheet = Sheet::new(name.into(), options.column_widths, default, digit)?;
             sheet.visibility = options.visibility;
             this.budget.reserve(sheet.estimate())?;
             this.current = Some(sheet);
@@ -630,7 +632,7 @@ impl<W: Write> Writer<W> {
         if self.sheets.is_empty() {
             return Err(Error::no_sheet_to_finish());
         }
-        let active = SheetVisibility::active(self.sheets.iter().map(|s| s.visibility))?;
+        let active = self.active.index()?;
         // Spec §5.2: every Sheet a Formula cites must exist.
         let names: Vec<&str> = self.sheets.iter().map(|s| s.name.as_str()).collect();
         self.cited.check(&names)?;
@@ -664,7 +666,7 @@ impl<W: Write> Writer<W> {
         for summary in &self.sheets {
             let head_len: u64 = summary.head(start)?.iter().map(Record::len).sum();
             starts.push(start);
-            start += head_len + summary.body_len;
+            start += head_len + summary.body_len();
         }
         let stream_len = start;
         let sheets = self.sheets;
@@ -683,18 +685,13 @@ impl<W: Write> Writer<W> {
             }
             strings.write_to(out, sst_at)?;
             Record::new(kind::EOF).write_to(out).map_err(failed)?;
-            for (summary, &start) in sheets.iter().zip(&starts) {
+            for (at, (summary, &start)) in sheets.iter().zip(&starts).enumerate() {
                 for record in summary.head(start)? {
                     record.write_to(out).map_err(failed)?;
                 }
-                let copied = io::copy(&mut (&mut body).take(summary.body_len), out)
-                    .map_err(|e| Error::io("cannot copy a Sheet to the output", e))?;
-                if copied != summary.body_len {
-                    return Err(Error::io(
-                        "cannot copy a Sheet to the output",
-                        io::Error::from(io::ErrorKind::UnexpectedEof),
-                    ));
-                }
+                copy_sheet(&mut body, summary.cells_len, out)?;
+                window2(at == active).write_to(out).map_err(failed)?;
+                copy_sheet(&mut body, summary.tail_len, out)?;
             }
             Ok(())
         });
@@ -726,6 +723,17 @@ impl<W: Write> Writer<W> {
             rename(&sink)?;
         }
         Ok(sink)
+    }
+}
+
+/// Copies the next `len` bytes of the Sheets in `body` to `out`.
+fn copy_sheet(body: impl Read, len: u64, out: &mut (impl Write + ?Sized)) -> Result<()> {
+    let failed = |source| Error::io("cannot copy a Sheet to the output", source);
+    let copied = io::copy(&mut body.take(len), out).map_err(failed)?;
+    if copied == len {
+        Ok(())
+    } else {
+        Err(failed(io::ErrorKind::UnexpectedEof.into()))
     }
 }
 
@@ -939,33 +947,39 @@ mod tests {
     }
 
     // [MS-XLS] 2.4.345 Window1, 2.4.346 Window2: the active Sheet, the only
-    // selected one, is the first visible.
+    // selected one, is the one asked for, or the first visible: two selected
+    // Sheets would be a group.
     #[test]
-    fn the_first_visible_sheet_is_active() {
+    fn only_the_active_sheet_is_selected() {
         use SheetVisibility::{Hidden, VeryHidden, Visible};
-        let mut writer = Writer::create(Vec::new(), WriteOptions::default()).unwrap();
-        for (name, visibility) in [
-            ("A", Hidden),
-            ("B", VeryHidden),
-            ("C", Visible),
-            ("D", Visible),
-        ] {
-            let options = SheetOptions::default().visibility(visibility);
-            writer.start_sheet(name, options).unwrap();
+        for (asked, active) in [(None, 2), (Some("D"), 3)] {
+            let mut writer = Writer::create(Vec::new(), WriteOptions::default()).unwrap();
+            for (name, visibility) in [
+                ("A", Hidden),
+                ("B", VeryHidden),
+                ("C", Visible),
+                ("D", Visible),
+            ] {
+                let options = SheetOptions::default()
+                    .visibility(visibility)
+                    .active(asked == Some(name));
+                writer.start_sheet(name, options).unwrap();
+            }
+            let records = workbook_records(&writer.finish().unwrap());
+            let of = |wanted: u16| {
+                records
+                    .iter()
+                    .filter(move |(_, kind, _)| *kind == wanted)
+                    .map(|(_, _, data)| data)
+            };
+            let window1 = of(kind::WINDOW1).next().unwrap();
+            assert_eq!(window1[10..12], [active, 0]);
+            let selected: Vec<bool> = of(kind::WINDOW2).map(|data| data[1] & 2 != 0).collect();
+            let expected: Vec<bool> = (0..4).map(|at| at == active).collect();
+            assert_eq!(selected, expected);
+            let states: Vec<u8> = of(kind::BOUND_SHEET8).map(|data| data[4]).collect();
+            assert_eq!(states, [1, 2, 0, 0]);
         }
-        let records = workbook_records(&writer.finish().unwrap());
-        let of = |wanted: u16| {
-            records
-                .iter()
-                .filter(move |(_, kind, _)| *kind == wanted)
-                .map(|(_, _, data)| data)
-        };
-        let window1 = of(kind::WINDOW1).next().unwrap();
-        assert_eq!(window1[10..12], [2, 0]);
-        let selected: Vec<bool> = of(kind::WINDOW2).map(|data| data[1] & 2 != 0).collect();
-        assert_eq!(selected, [false, false, true, false]);
-        let states: Vec<u8> = of(kind::BOUND_SHEET8).map(|data| data[4]).collect();
-        assert_eq!(states, [1, 2, 0, 0]);
     }
 
     // Spec §9.2: `itabFirst` and `itabLast` of an `XTI` ([MS-XLS] 2.5.344)
@@ -977,7 +991,7 @@ mod tests {
         let mut writer = Writer::create(Vec::new(), WriteOptions::default()).unwrap();
         for i in 0..32_766 {
             let digit = writer.styles.digit();
-            let sheet = Sheet::new(format!("S{i}"), i == 0, &[], 64, digit).unwrap();
+            let sheet = Sheet::new(format!("S{i}"), &[], 64, digit).unwrap();
             writer.current = Some(sheet);
             writer.close_sheet().unwrap();
         }

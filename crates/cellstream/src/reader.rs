@@ -97,6 +97,42 @@ impl<R: Read + Seek> Reader<R> {
         }
     }
 
+    /// The 0-based index, among [`sheets`](Self::sheets), of the Sheet that
+    /// was open when the Workbook was saved, hidden or of any kind (spec §6);
+    /// [`select_sheet`](Self::select_sheet) takes it.
+    ///
+    /// It is the first Sheet when the file does not say which one, as in
+    /// every ods saved by Excel, or names one that is not there.
+    ///
+    /// # Errors
+    ///
+    /// - [`ErrorKind::Usage`] if an earlier error poisoned the Reader;
+    /// - [`ErrorKind::MemoryBudgetExceeded`] if the name of the Sheet, in an
+    ///   ods, does not fit;
+    /// - [`ErrorKind::Io`] if reading the source fails.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use cellstream::{ReadOptions, open_path};
+    ///
+    /// fn read(path: &str) -> cellstream::Result<()> {
+    ///     let mut reader = open_path(path, ReadOptions::default())?;
+    ///     let active = reader.active_sheet()?;
+    ///     reader.select_sheet(active)?;
+    ///     Ok(())
+    /// }
+    /// # let _ = read;
+    /// ```
+    pub fn active_sheet(&mut self) -> Result<usize> {
+        match self {
+            Self::Csv(reader) => reader.active_sheet(),
+            Self::Xlsx(reader) => reader.active_sheet(),
+            Self::Xls(reader) => reader.active_sheet(),
+            Self::Ods(reader) => reader.active_sheet(),
+        }
+    }
+
     /// Chooses the Sheet to read, by its 0-based index among
     /// [`sheets`](Self::sheets) or by its name: the exact name wins, then
     /// the first name equal regardless of case (spec §6). Gives the index
@@ -609,20 +645,6 @@ pub enum SheetVisibility {
     Hidden,
     /// Hidden; only a macro or the file can show it again.
     VeryHidden,
-}
-
-impl SheetVisibility {
-    /// The index of the Sheet to write as the active one: the first visible.
-    /// Excel shows the active Sheet of an xlsx even if it is hidden.
-    ///
-    /// # Errors
-    ///
-    /// [`ErrorKind::Usage`] if none is visible (spec §9.0).
-    pub(crate) fn active(mut sheets: impl Iterator<Item = Self>) -> Result<usize> {
-        sheets
-            .position(|sheet| sheet == Self::Visible)
-            .ok_or_else(|| Error::new(ErrorKind::Usage, "at least one Sheet must be visible"))
-    }
 }
 
 /// The kind of a Sheet (spec §6): xls and xlsx have all of them, ods and

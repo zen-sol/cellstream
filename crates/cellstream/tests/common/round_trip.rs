@@ -130,6 +130,8 @@ impl Sheet {
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Workbook {
     pub(crate) sheets: Vec<Sheet>,
+    /// The index of the active Sheet; written, `None` for the default one.
+    pub(crate) active: Option<usize>,
     pub(crate) properties: DocumentProperties,
     /// Written, the Normal font of the options, if any; a Reader gives none.
     pub(crate) normal_font: Option<(&'static str, f64)>,
@@ -188,9 +190,11 @@ fn write(format: Format, workbook: &Workbook) -> cellstream::Result<Vec<u8>> {
         options = options.normal_font(name, size);
     }
     let mut writer = Writer::create(Vec::new(), format, options)?;
-    for sheet in &workbook.sheets {
+    for (at, sheet) in workbook.sheets.iter().enumerate() {
         let widths: Vec<(u16, f64)> = sheet.widths.iter().map(|(&c, &w)| (c, w)).collect();
-        let mut options = SheetOptions::from(&widths).visibility(sheet.visibility);
+        let mut options = SheetOptions::from(&widths)
+            .visibility(sheet.visibility)
+            .active(workbook.active == Some(at));
         if let Some(width) = sheet.default_width {
             options = options.default_column_width(width);
         }
@@ -241,6 +245,7 @@ fn read(format: Format, bytes: Vec<u8>) -> Result<Workbook, String> {
         .iter()
         .map(|sheet| (sheet.name().to_owned(), sheet.visibility()))
         .collect();
+    let active = Some(reader.active_sheet().map_err(text)?);
     let properties = reader.properties().map_err(text)?;
     let mut sheets = Vec::new();
     for (at, (name, visibility)) in names.into_iter().enumerate() {
@@ -291,6 +296,7 @@ fn read(format: Format, bytes: Vec<u8>) -> Result<Workbook, String> {
     }
     Ok(Workbook {
         sheets,
+        active,
         properties,
         normal_font: None,
     })
@@ -400,8 +406,12 @@ pub(crate) fn normalize_for(format: Format, workbook: &Workbook) -> Workbook {
     if format == Format::Ods {
         properties.keywords = properties.keywords.map(|text| text.trim().to_owned());
     }
+    // §9.0: without an active Sheet, the first visible one.
+    let visible = |sheet: &Sheet| sheet.visibility == SheetVisibility::Visible;
+    let first_visible = workbook.sheets.iter().position(visible);
     Workbook {
         sheets,
+        active: workbook.active.or(first_visible),
         properties,
         normal_font: None,
     }
@@ -585,6 +595,7 @@ fn same(expected: &Workbook, read: &Workbook, formats: &[Format]) -> Result<(), 
             .collect()
     };
     prop_assert_eq!(names(expected), names(read));
+    prop_assert_eq!(expected.active, read.active);
     prop_assert_eq!(&expected.properties, &read.properties);
     for (expected, read) in expected.sheets.iter().zip(&read.sheets) {
         prop_assert_eq!(&expected.widths, &read.widths, "Sheet {}", expected.name);
@@ -695,6 +706,7 @@ pub(crate) fn one_cell(value: Owned) -> Workbook {
             cells: BTreeMap::from([((0, 0), cell)]),
             ..Sheet::new("Sheet1".to_owned())
         }],
+        active: None,
         properties: DocumentProperties::default(),
         normal_font: None,
     }

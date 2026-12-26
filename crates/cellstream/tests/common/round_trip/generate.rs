@@ -99,10 +99,11 @@ fn workbook_in(format: Formats) -> impl Strategy<Value = Workbook> {
         let count = style_count(format);
         let sheets = prop::collection::vec(sheet(format, prefixes(&names, format)), names.len());
         let styles = prop::collection::vec(styles(format), count);
-        let listed = visibilities(names.len())
-            .prop_map(move |shown| names.iter().cloned().zip(shown).collect::<Vec<_>>());
+        let listed = visibilities(names.len()).prop_map(move |(shown, active)| {
+            (names.iter().cloned().zip(shown).collect::<Vec<_>>(), active)
+        });
         (listed, sheets, styles, properties(), normal_font()).prop_map(
-            |(listed, sheets, styles, properties, normal_font)| {
+            |((listed, active), sheets, styles, properties, normal_font)| {
                 let sheets = listed
                     .into_iter()
                     .zip(sheets)
@@ -139,6 +140,7 @@ fn workbook_in(format: Formats) -> impl Strategy<Value = Workbook> {
                     .collect();
                 Workbook {
                     sheets,
+                    active,
                     properties,
                     normal_font,
                 }
@@ -147,13 +149,15 @@ fn workbook_in(format: Formats) -> impl Strategy<Value = Workbook> {
     })
 }
 
-/// The visibility of each of `count` Sheets, at least one of them visible.
-fn visibilities(count: usize) -> impl Strategy<Value = Vec<SheetVisibility>> {
+/// The visibility of each of `count` Sheets, at least one of them visible,
+/// and the index of that one if it is the active Sheet.
+fn visibilities(count: usize) -> impl Strategy<Value = (Vec<SheetVisibility>, Option<usize>)> {
     use SheetVisibility::{Hidden, VeryHidden, Visible};
-    let any = prop::sample::select(vec![Visible, Hidden, VeryHidden]);
-    (prop::collection::vec(any, count), 0..count).prop_map(|(mut all, visible)| {
+    let one = prop::sample::select(vec![Visible, Hidden, VeryHidden]);
+    let all = prop::collection::vec(one, count);
+    (all, 0..count, any::<bool>()).prop_map(|(mut all, visible, active)| {
         all[visible] = Visible;
-        all
+        (all, active.then_some(visible))
     })
 }
 

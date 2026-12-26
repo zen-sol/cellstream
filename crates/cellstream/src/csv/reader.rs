@@ -129,6 +129,16 @@ impl<R: Read> Reader<R> {
         Ok(&self.sheets)
     }
 
+    /// The index of the one Sheet, 0 (spec §6).
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] if an earlier error poisoned the Reader.
+    pub fn active_sheet(&mut self) -> Result<usize> {
+        self.poisoned.check()?;
+        Ok(0)
+    }
+
     /// Chooses the one Sheet, by index 0 or by the name `Sheet1` in any
     /// case (spec §6). A csv is read once, without
     /// [`Seek`](std::io::Seek): choosing it again changes nothing, and the

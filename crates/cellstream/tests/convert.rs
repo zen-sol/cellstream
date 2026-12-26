@@ -435,6 +435,62 @@ fn a_visible_sheet_that_is_not_copied_does_not_count() {
     assert_eq!(visibilities_of(&target)[0], SheetVisibility::Visible);
 }
 
+fn active_of(path: &Path) -> usize {
+    let mut reader = open_path(path, ReadOptions::default()).unwrap();
+    reader.active_sheet().unwrap()
+}
+
+// User decision (#827 11.12a): the active Sheet stays the same, and if it is
+// hidden the first visible one is active.
+#[test]
+fn the_active_sheet_is_kept_unless_it_is_hidden() {
+    use SheetVisibility::{Hidden, Visible};
+    for from in WORKBOOKS {
+        for to in WORKBOOKS {
+            let dir = tempfile::tempdir().unwrap();
+            let source = dir.path().join(format!("from.{}", extension(from)));
+            let target = dir.path().join(format!("to.{}", extension(to)));
+            let mut writer = create_path(&source, WriteOptions::default()).unwrap();
+            for name in ["One", "Two", "Three"] {
+                let options = SheetOptions::default().active(name == "Three");
+                writer.start_sheet(name, options).unwrap();
+            }
+            writer.finish().unwrap();
+            assert!(convert(&source, &target).unwrap().is_empty());
+            assert_eq!(active_of(&target), 2, "{from:?} {to:?}");
+        }
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let source = sheets_file(&dir, "from.xlsx", &[Hidden, Visible, Hidden, Visible]);
+    let views = ("activeTab=\"1\"", "activeTab=\"2\"");
+    patch(&source, "xl/workbook.xml", views);
+    assert_eq!(active_of(&source), 2);
+    for to in WORKBOOKS {
+        let target = dir.path().join(format!("to.{}", extension(to)));
+        assert!(convert(&source, &target).unwrap().is_empty());
+        assert_eq!(active_of(&target), 1, "{to:?}");
+    }
+}
+
+// User decision (#827 11.12a): when the active Sheet is a chartsheet, which is
+// not copied, the first visible one is active, and only the skipped Sheets are
+// losses.
+#[test]
+fn an_active_chartsheet_leaves_the_first_visible_sheet_active() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("from.xlsx");
+    std::fs::copy(files::fixture("sheet-kinds.xlsx"), &source).unwrap();
+    let views = ("<workbookView ", "<workbookView activeTab=\"1\" ");
+    patch(&source, "xl/workbook.xml", views);
+    assert_eq!(active_of(&source), 1);
+    for to in WORKBOOKS {
+        let target = dir.path().join(format!("to.{}", extension(to)));
+        let report = convert(&source, &target).unwrap();
+        assert_eq!(counts(&report), [(LossReason::Sheet, 2)], "{to:?}");
+        assert_eq!(active_of(&target), 0, "{to:?}");
+    }
+}
+
 // #827 11.7a: ods has no very hidden Sheet: it is hidden, which the user can
 // show again.
 #[test]

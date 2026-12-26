@@ -168,7 +168,8 @@ cellstream works like OpenSpout, one row after the other, and has the formats of
 | | PhpSpreadsheet | OpenSpout | cellstream |
 |---|---|---|---|
 | Open | `IOFactory::load($path)` | `$reader->open($path)` | `Reader::open($path)` |
-| First sheet | `$book->getActiveSheet()` | the first of `getSheetIterator()` | `$reader->firstSheet()` |
+| First sheet | `$book->getSheet(0)` | the first of `getSheetIterator()` | `$reader->firstSheet()` |
+| The sheet that was open in Excel | `$book->getActiveSheet()` | the one with `$sheet->isActive()` | `$reader->activeSheet()` |
 | Rows | `$sheet->getRowIterator()` | `$sheet->getRowIterator()` | `$sheet->rows()` |
 | A date read | a number, to convert | a date | a `DateTimeImmutable` |
 | Write a row | `$sheet->fromArray($row, null, 'A1')` | `$writer->addRow(Row::fromValues($row))` | `$sheet->addRow($row)` |

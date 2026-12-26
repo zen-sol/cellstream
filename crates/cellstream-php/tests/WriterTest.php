@@ -1111,6 +1111,33 @@ final class WriterTest extends TestCase
         $writer->close();
     }
 
+    #[DataProvider('workbookExtensions')]
+    public function testTheActiveSheetOfAddSheetComesBackFromTheReader(string $extension): void
+    {
+        // Spec §9.0 (#827 11.12a, user decision).
+        $path = self::temporary($extension);
+        $writer = Writer::create($path);
+        $writer->addSheet('A')->addRow(['x']);
+        $writer->addSheet('B', active: true)->addRow(['x']);
+        foreach (
+            [
+                'another Sheet is already the active one' => SheetVisibility::Visible,
+                'the active Sheet must be visible' => SheetVisibility::Hidden,
+            ] as $message => $visibility
+        ) {
+            try {
+                $writer->addSheet('C', visibility: $visibility, active: true);
+                self::fail('no exception');
+            } catch (InvalidUsage $e) {
+                self::assertSame($message, $e->getMessage());
+            }
+        }
+        $writer->addSheet('C')->addRow(['x']);
+        $writer->close();
+
+        self::assertSame('B', Reader::open($path)->activeSheet()->name);
+    }
+
     public function testARejectedDefaultColumnWidthLeavesTheWriterUsable(): void
     {
         $path = self::temporary('xlsx');

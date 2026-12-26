@@ -42,11 +42,12 @@ pub fn within_budget(run: impl FnOnce()) {
     );
 }
 
-/// Everything the Reader gives: the Document Properties and the unread
-/// contents, then for each Sheet its column widths, each Cell with its Value,
+/// Everything the Reader gives: the Document Properties, the active Sheet and
+/// the unread contents, then for each Sheet its column widths, each Cell with its Value,
 /// Formula and Style, and its merged ranges.
 fn read_all<R: Read + Seek>(reader: &mut Reader<R>) -> Result<()> {
     black_box(reader.properties()?);
+    black_box(reader.active_sheet()?);
     // A broken part leaves the Reader usable (spec §6).
     match reader.unread_contents() {
         Err(error) if error.kind() != ErrorKind::Corrupt => return Err(error),

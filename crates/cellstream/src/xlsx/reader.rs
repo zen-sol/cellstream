@@ -63,6 +63,8 @@ pub struct Reader<R> {
     zip: ZipSource<R>,
     budget: MemoryBudget,
     sheets: Vec<SheetInfo>,
+    /// The index of the active one.
+    active: usize,
     /// The part of each Sheet, none when its relationship is broken.
     parts: Vec<Option<String>>,
     /// The Workbook part.
@@ -187,6 +189,7 @@ impl<R: Read + Seek> Reader<R> {
         relationships.release(&mut budget);
         let WorkbookPart {
             sheets,
+            active,
             parts,
             date1904,
             strict,
@@ -198,6 +201,7 @@ impl<R: Read + Seek> Reader<R> {
             zip,
             budget,
             sheets,
+            active,
             parts,
             workbook,
             date1904,
@@ -277,6 +281,18 @@ impl<R: Read + Seek> Reader<R> {
     pub fn sheets(&mut self) -> Result<&[SheetInfo]> {
         self.poisoned.check()?;
         Ok(&self.sheets)
+    }
+
+    /// The 0-based index, among [`sheets`](Self::sheets), of the Sheet that
+    /// was open when the Workbook was saved, hidden or of any kind; the first
+    /// one if the file names none that is there (spec §6, §9.1).
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] if an earlier error poisoned the Reader.
+    pub fn active_sheet(&mut self) -> Result<usize> {
+        self.poisoned.check()?;
+        Ok(self.active)
     }
 
     /// Chooses the Sheet to read, by its 0-based index among
@@ -648,6 +664,8 @@ impl Relationships {
 /// What `workbook.xml` gives.
 struct WorkbookPart {
     sheets: Vec<SheetInfo>,
+    /// The index of the active one among `sheets`, 0 if it is not there.
+    active: usize,
     parts: Vec<Option<String>>,
     date1904: bool,
     strict: bool,
@@ -665,6 +683,7 @@ fn read_workbook<R: Read + Seek>(
     let mut xml = XmlReader::new(BufReader::new(entry), part);
     let mut workbook = WorkbookPart {
         sheets: Vec::new(),
+        active: 0,
         parts: Vec::new(),
         date1904: false,
         strict: false,
@@ -700,6 +719,11 @@ fn parse_workbook<B: std::io::BufRead>(
 ) -> Result<()> {
     let mut depth = 0_usize;
     let mut in_sheets = false;
+    let mut in_views = false;
+    // [ECMA-376-1] §18.2.30 workbookView: the `activeTab` of the first one,
+    // among every `<sheet>`; `bookViews` comes before `sheets` (§18.2.27).
+    let mut active_tab = None;
+    let mut tab = 0_u32;
     loop {
         let sheet = match xml.next(budget)? {
             XmlEvent::Start(element) => {
@@ -724,27 +748,31 @@ fn parse_workbook<B: std::io::BufRead>(
                     }
                     2 => {
                         in_sheets = element.is(MAIN_NS, "sheets");
+                        in_views = element.is(MAIN_NS, "bookViews");
+                        None
+                    }
+                    // Spec §9.1: one that cannot be read is the first Sheet.
+                    3 if in_views
+                        && active_tab.is_none()
+                        && element.is(MAIN_NS, "workbookView") =>
+                    {
+                        let index = element.attribute(None, "activeTab")?;
+                        active_tab = Some(index.and_then(|i| i.parse().ok()).unwrap_or(0));
                         None
                     }
                     3 if in_sheets && element.is(MAIN_NS, "sheet") => {
+                        let is_active = active_tab == Some(tab);
+                        tab = tab.saturating_add(1);
                         // [ECMA-376-1] §18.2.19 sheet, §18.18.68 ST_SheetState.
                         let relationship = element
                             .attribute(Some(RELATIONSHIPS_NS), "id")?
                             .and_then(|id| relationships.get(&id));
-                        // Spec §6, §9.1: the kind is only in the relationship;
-                        // a broken one is a worksheet.
-                        let kind = match relationship.map(|r| r.kind.as_str()) {
-                            None | Some(WORKSHEET_REL) => Some(SheetKind::Worksheet),
-                            Some(CHARTSHEET_REL) => Some(SheetKind::Chartsheet),
-                            Some(DIALOGSHEET_REL) => Some(SheetKind::DialogSheet),
-                            Some(MACROSHEET_REL | INTL_MACROSHEET_REL) => {
-                                Some(SheetKind::MacroSheet)
+                        // User decision (#738 9.2): another kind is skipped
+                        // in silence, before its name.
+                        if let Some(kind) = sheet_kind(relationship.map(|r| r.kind.as_str())) {
+                            if is_active {
+                                workbook.active = workbook.sheets.len();
                             }
-                            // User decision (#738 9.2): another kind is
-                            // skipped in silence, before its name.
-                            Some(_) => None,
-                        };
-                        if let Some(kind) = kind {
                             // Spec §9.1 (user decisions, #296, #738 9.2): an
                             // empty name is no name, as in xls, for every kind.
                             let name = element
@@ -794,6 +822,18 @@ fn parse_workbook<B: std::io::BufRead>(
                 .and_then(|()| parts.push(&mut workbook.parts, target, budget))
                 .map_err(|error| error.at_part(part))?;
         }
+    }
+}
+
+/// The kind of a Sheet, which only the type of its relationship gives (spec
+/// §6, §9.1): a broken one is a worksheet; none for another type.
+fn sheet_kind(relationship: Option<&str>) -> Option<SheetKind> {
+    match relationship {
+        None | Some(WORKSHEET_REL) => Some(SheetKind::Worksheet),
+        Some(CHARTSHEET_REL) => Some(SheetKind::Chartsheet),
+        Some(DIALOGSHEET_REL) => Some(SheetKind::DialogSheet),
+        Some(MACROSHEET_REL | INTL_MACROSHEET_REL) => Some(SheetKind::MacroSheet),
+        Some(_) => None,
     }
 }
 
@@ -995,6 +1035,65 @@ mod tests {
                 SheetKind::MacroSheet,
             ]
         );
+    }
+
+    // Spec §9.1; [ECMA-376-1] §18.2.30: `activeTab` counts every `<sheet>`,
+    // also one of an unknown kind, which is skipped. The values are what
+    // Excel opens (#827 11.12a, tried on 2026-12-26), but for the skipped
+    // one.
+    #[test]
+    fn the_active_sheet_is_the_active_tab_of_the_first_view() {
+        let cases = [
+            ("", 0),
+            ("<bookViews/>", 0),
+            ("<bookViews><workbookView/></bookViews>", 0),
+            (
+                "<bookViews><workbookView activeTab=\"1\"/><workbookView activeTab=\"4\"/></bookViews>",
+                1,
+            ),
+            (
+                "<bookViews><workbookView/><workbookView activeTab=\"4\"/></bookViews>",
+                0,
+            ),
+            // The skipped one, the one after it, which is hidden, and none.
+            ("<bookViews><workbookView activeTab=\"2\"/></bookViews>", 0),
+            ("<bookViews><workbookView activeTab=\"3\"/></bookViews>", 2),
+            ("<bookViews><workbookView activeTab=\"9\"/></bookViews>", 0),
+            ("<bookViews><workbookView activeTab=\"-1\"/></bookViews>", 0),
+            (
+                "<bookViews><workbookView activeTab=\"1.5\"/></bookViews>",
+                0,
+            ),
+            ("<bookViews><workbookView activeTab=\"x\"/></bookViews>", 0),
+            (
+                "<bookViews><workbookView activeTab=\"99999999999\"/></bookViews>",
+                0,
+            ),
+        ];
+        for (views, expected) in cases {
+            let sheets = "<sheets>\
+                 <sheet name=\"A\" sheetId=\"1\" r:id=\"rId1\"/>\
+                 <sheet name=\"Chart\" sheetId=\"2\" r:id=\"rId2\"/>\
+                 <sheet name=\"Other\" sheetId=\"3\" r:id=\"rId3\"/>\
+                 <sheet name=\"B\" sheetId=\"4\" state=\"hidden\" r:id=\"rId1\"/>\
+                 <sheet name=\"C\" sheetId=\"5\" r:id=\"rId1\"/></sheets>";
+            let relationships = rels(&[
+                ("rId1", "worksheet", "worksheets/sheet1.xml"),
+                ("rId2", "chartsheet", "chartsheets/sheet1.xml"),
+                ("rId3", "http://example.com/other", "other/sheet1.xml"),
+            ]);
+            let source = zip(&[
+                ("[Content_Types].xml", "<Types/>".to_owned()),
+                (
+                    "_rels/.rels",
+                    rels(&[("rId1", "officeDocument", "xl/workbook.xml")]),
+                ),
+                ("xl/workbook.xml", workbook(&format!("{views}{sheets}"))),
+                ("xl/_rels/workbook.xml.rels", relationships),
+            ]);
+            let mut reader = open(source).unwrap();
+            assert_eq!(reader.active_sheet().unwrap(), expected, "{views}");
+        }
     }
 
     // Spec §6: a chartsheet has no rows, no column widths and no merged

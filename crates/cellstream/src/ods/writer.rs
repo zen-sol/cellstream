@@ -25,6 +25,7 @@ use crate::merges::MergedRanges;
 use crate::number_format::date_kind;
 use crate::number_format::ods::{approximate_style, boolean_style, data_style, default_style};
 use crate::number_text::number_text;
+use crate::options::ActiveSheet;
 use crate::process::{Owned, Process};
 use crate::serial::{DateKind, date_serial_and_format, duration_serial};
 use crate::sheet_name::same_sheet_name;
@@ -58,7 +59,7 @@ const COLUMN_STYLE_ESTIMATE: usize = 16;
 const DEFAULT_STYLE_ESTIMATE: usize = 64;
 
 /// The manifest (ODF 1.4 Part 2 §4) after the namespace of its root: the
-/// entry `/` and one per part.
+/// entry `/` and one per part that every ods has.
 const MANIFEST: &str = concat!(
     " manifest:version=\"1.4\">",
     "<manifest:file-entry manifest:full-path=\"/\" manifest:version=\"1.4\"",
@@ -68,8 +69,10 @@ const MANIFEST: &str = concat!(
     "<manifest:file-entry manifest:full-path=\"styles.xml\" manifest:media-type=\"text/xml\"/>",
     "<manifest:file-entry manifest:full-path=\"content.xml\" manifest:media-type=\"text/xml\"/>",
     "<manifest:file-entry manifest:full-path=\"meta.xml\" manifest:media-type=\"text/xml\"/>",
-    "</manifest:manifest>",
 );
+/// The entry of `settings.xml` after those of [`MANIFEST`].
+const SETTINGS_ENTRY: &str =
+    "<manifest:file-entry manifest:full-path=\"settings.xml\" manifest:media-type=\"text/xml\"/>";
 
 /// The namespaces of the document parts (ODF 1.4 Part 3 §3.1.3, Table 1).
 fn namespaces() -> String {
@@ -119,6 +122,7 @@ pub struct Writer<W: Write> {
     sheets: Vec<String>,
     /// The visibility of each of `sheets`.
     visibilities: Vec<SheetVisibility>,
+    active: ActiveSheet,
     current: Option<Sheet>,
     /// The XML of the row being written, reused.
     row: String,
@@ -258,6 +262,7 @@ impl<W: Write> Writer<W> {
             body_len: 0,
             sheets: Vec::new(),
             visibilities: Vec::new(),
+            active: ActiveSheet::default(),
             current: None,
             row: String::new(),
             row_reserved: 0,
@@ -439,6 +444,7 @@ impl<W: Write> Writer<W> {
             check_xml_text("Sheet name", name)?;
             check_name(name, &this.sheets)?;
             let default = this.digit.check_options(options, GRID)?;
+            this.active.add(options)?;
             let runs = this.digit.runs(options.column_widths, default);
             let new_styles = runs
                 .iter()
@@ -841,7 +847,11 @@ impl<W: Write> Writer<W> {
         if self.sheets.is_empty() {
             return Err(Error::no_sheet_to_finish());
         }
-        SheetVisibility::active(self.visibilities.iter().copied())?;
+        // Spec §9.3 (user decision, #827 11.12a): nothing for the first Sheet,
+        // which is the active one without settings.
+        let active = Some(self.active.index()?).filter(|&at| at != 0);
+        let active = active.and_then(|at| self.sheets.get(at));
+        let settings = active.map(|name| super::settings::xml(name));
         let any_hidden = self
             .visibilities
             .iter()
@@ -870,6 +880,10 @@ impl<W: Write> Writer<W> {
         );
         zip.write(root.as_bytes())?;
         zip.write(MANIFEST.as_bytes())?;
+        if settings.is_some() {
+            zip.write(SETTINGS_ENTRY.as_bytes())?;
+        }
+        zip.write(b"</manifest:manifest>")?;
         zip.start_entry("styles.xml")?;
         zip.write(styles(&self.normal, self.digit).as_bytes())?;
         let head = format!(
@@ -899,6 +913,11 @@ impl<W: Write> Writer<W> {
         zip.start_entry(super::meta::META)?;
         let xml = super::meta::LAYOUT.xml(&self.properties, DECLARATION);
         zip.write(xml.as_bytes())?;
+        if let Some(xml) = settings {
+            zip.start_entry(super::settings::SETTINGS)?;
+            zip.write(DECLARATION.as_bytes())?;
+            zip.write(xml.as_bytes())?;
+        }
         let sink = zip
             .finish()?
             .into_inner()
