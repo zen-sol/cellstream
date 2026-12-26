@@ -133,6 +133,16 @@ $writer->close();
 
 cellstream does not calculate formulas: the first argument of a `Cell` with a formula is its result, which is what a program that does not calculate shows. Excel calculates it again when it needs to.
 
+For more than one font in the same cell, give a `RichText`: a string has the font of the cell, a `TextRun` its own.
+
+```php
+use CellStream\{Font, RichText, TextRun};
+
+$sheet->addRow([new RichText(['Total ', new TextRun('due', new Font(bold: true))])]);
+```
+
+A cell read with such a string has the text as its `$value` and the runs as its `$richText`.
+
 ## Read and write a European csv
 
 In much of Europe Excel separates the columns with `;` and the decimals with a comma.

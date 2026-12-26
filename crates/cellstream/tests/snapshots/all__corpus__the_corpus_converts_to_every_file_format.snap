@@ -877,6 +877,8 @@ phpspreadsheet/tests/data/Reader/CSV/premiere.win1252.csv -> csv: error Corrupt
 phpspreadsheet/tests/data/Reader/CSV/premiere.win1252.csv -> xls: error Corrupt
 phpspreadsheet/tests/data/Reader/CSV/premiere.win1252.csv -> xlsx: error Corrupt
 phpspreadsheet/tests/data/Reader/CSV/premiere.win1252.csv -> ods: error Corrupt
+phpspreadsheet/tests/data/Reader/HTML/secm9g5.xlsx -> xls: Style 1
+phpspreadsheet/tests/data/Reader/HTML/secm9g5.xlsx -> xlsx: Style 1
 phpspreadsheet/tests/data/Reader/Ods/BadRepeatCol.ods -> csv: error Corrupt
 phpspreadsheet/tests/data/Reader/Ods/BadRepeatCol.ods -> xls: error Corrupt
 phpspreadsheet/tests/data/Reader/Ods/BadRepeatCol.ods -> xlsx: error Corrupt

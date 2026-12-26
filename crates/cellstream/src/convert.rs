@@ -13,9 +13,9 @@ use crate::reader::find_sheet;
 use crate::sheet_name::sheet_name_key;
 use crate::{
     CellInput, DocumentProperties, Error, ErrorKind, ErrorValue, Font, Format, Location,
-    ReadOptions, Reader, Result, RowRef, SheetInfo, SheetKind, SheetOptions, SheetSelector,
-    SheetVisibility, StyleFidelity, StyleId, UnreadContent, Value, WriteOptions, Writer,
-    create_path, formula, ods, open_path, xls, xlsx,
+    ReadOptions, Reader, Result, RichText, RowRef, SheetInfo, SheetKind, SheetOptions,
+    SheetSelector, SheetVisibility, StyleFidelity, StyleId, TextRun, UnreadContent, Value,
+    WriteOptions, Writer, create_path, formula, ods, open_path, xls, xlsx,
 };
 
 /// The losses of each reason that a report keeps, from the first.
@@ -221,7 +221,8 @@ pub enum LossReason {
     /// A Style the target refuses, counted once at the first Cell that has
     /// it: it loses its Number Format or, if that is not enough, everything.
     /// Also the Normal font, which has no [`Location`]: the target has the
-    /// one of its File Format.
+    /// one of its File Format. And the runs of a Rich Text with a Font the
+    /// target refuses, counted at each such Cell: it keeps the text alone.
     Style,
     /// A merged range the target refuses: the Cells stay apart.
     MergedRange,
@@ -241,13 +242,13 @@ pub enum LossReason {
 /// Converts the Workbook at `from` to a new file at `to`, in the File Format
 /// of the extension of `to`, or of [`WriteOptions::format`].
 ///
-/// It copies the worksheets with their visibility, Values, Formulas, Styles,
-/// column widths and merged ranges, the Normal font and the Document
-/// Properties, one row at a time in constant memory: each Sheet is read
-/// twice, first for the merged ranges and the Styles, except from or to a
-/// csv, and once more to count what cellstream does not read, such as images,
-/// charts and comments, which is lost and listed in the report. What `to`
-/// cannot hold is left out and listed there too, and an Error Value becomes
+/// It copies the worksheets with their visibility, Values with the runs of
+/// their Rich Texts, Formulas, Styles, column widths and merged ranges, the
+/// Normal font and the Document Properties, one row at a time in constant
+/// memory: each Sheet is read twice, first for the merged ranges and the
+/// Styles, except from or to a csv, and once more to count what cellstream
+/// does not read, such as images, charts and comments, which is lost and
+/// listed in the report. What `to` cannot hold is left out and listed there too, and an Error Value becomes
 /// `#VALUE!`; any other Value it cannot hold is an error, never changed. The
 /// defined names are not copied, nor are the Formulas that use one or that
 /// call a name which is no known function, such as one of a macro or of an
@@ -660,6 +661,7 @@ impl Conversion {
                 writer: &mut self.writer,
                 sheets: &self.sheets,
                 styles: &self.styles,
+                strict_styles: self.strict_styles,
                 log: &mut self.log,
                 sheet: sheet.name(),
                 row,
@@ -749,6 +751,7 @@ struct RowCopy<'r, 'c> {
     writer: &'c mut Writer<File>,
     sheets: &'c HashSet<String>,
     styles: &'c HashMap<StyleId, Option<StyleId>>,
+    strict_styles: bool,
     log: &'c mut LossLog,
     sheet: &'c str,
     row: RowRef<'r>,
@@ -767,18 +770,21 @@ impl<'r> RowCopy<'r, '_> {
         } else {
             self.formulas(&mut charge)?
         };
-        // shortcut: xls compiles the row again after each Formula it refuses,
-        // up to 256 times for 256 columns; check them alone, as for the other
-        // File Formats, if such rows turn out slow.
-        while let Err(error) = self.add_row(&formulas) {
+        let mut riches = self.rich_texts(&mut charge)?;
+        // shortcut: the row is written again after each Cell whose runs are
+        // refused and, in xls, after each refused Formula; check them alone,
+        // as `drop_refused` does, if such rows turn out slow.
+        while let Err(error) = self.add_row(&formulas, &riches) {
             let column = error.location().column();
             let refused = formulas
                 .iter()
                 .position(|(at, _)| Some(*at) == column)
                 .filter(|_| is_refusal(&error));
-            // Without a Formula it is the Value that the target refuses.
+            // Without a Formula it is a run Font or the Value that the target
+            // refuses.
             let Some(refused) = refused else {
-                return Err(error);
+                self.drop_runs(&mut riches, error)?;
+                continue;
             };
             self.log.add(LossReason::Formula, error)?;
             formulas.remove(refused);
@@ -830,6 +836,44 @@ impl<'r> RowCopy<'r, '_> {
         Ok(formulas)
     }
 
+    /// The Rich Texts of the row, by column, counted in `charge`: built once,
+    /// however many times the row is written. A csv has the text only.
+    fn rich_texts(&mut self, charge: &mut Charge) -> Result<Vec<(u16, RichText)>> {
+        let mut riches = Vec::new();
+        if matches!(self.writer, Writer::Csv(_)) {
+            return Ok(riches);
+        }
+        for (column, cell) in self.row.cells() {
+            if let Some(rich) = cell.rich_text() {
+                let runs = rich.runs().len().saturating_mul(size_of::<TextRun>());
+                let bytes = rich.text().len().saturating_mul(2).saturating_add(runs);
+                charge.add(&mut self.log.budget, bytes)?;
+                riches.push((column, rich));
+            }
+        }
+        Ok(riches)
+    }
+
+    /// Takes out of `riches` the Cell that `error` refuses, which then has
+    /// the text alone: a loss.
+    ///
+    /// # Errors
+    ///
+    /// `error` itself if it is of no Cell of `riches`, or under
+    /// [`StyleFidelity::Strict`].
+    fn drop_runs(&mut self, riches: &mut Vec<(u16, RichText)>, error: Error) -> Result<()> {
+        let column = error.location().column();
+        let refused = riches
+            .iter()
+            .position(|(at, _)| Some(*at) == column)
+            .filter(|_| is_refusal(&error) && !self.strict_styles);
+        let Some(refused) = refused else {
+            return Err(error);
+        };
+        riches.remove(refused);
+        self.log.add(LossReason::Style, error)
+    }
+
     fn location(&self, column: u16) -> Location {
         Location::default()
             .with_sheet(self.sheet)
@@ -837,17 +881,22 @@ impl<'r> RowCopy<'r, '_> {
             .with_column(column)
     }
 
-    /// Gives the row to the Writer with `formulas`, in increasing columns,
-    /// and `#VALUE!` for each Error Value it does not store.
-    fn add_row(&mut self, formulas: &[RowFormula<'_>]) -> Result<()> {
+    /// Gives the row to the Writer with `formulas` and `riches`, both in
+    /// increasing columns, and `#VALUE!` for each Error Value it does not
+    /// store.
+    fn add_row(&mut self, formulas: &[RowFormula<'_>], riches: &[(u16, RichText)]) -> Result<()> {
         let format = self.writer.format();
         let mut formulas = formulas.iter().peekable();
+        let mut riches = riches.iter().peekable();
         let cells = self.row.cells().map(|(column, cell)| {
-            let value = match cell.value() {
-                Value::Error(value) if check_error_value(format, &value).is_err() => {
-                    Value::Error(ErrorValue::Value)
-                }
-                value => value,
+            let value = match riches.next_if(|(at, _)| *at == column) {
+                Some((_, rich)) => Value::RichText(rich),
+                None => match cell.value() {
+                    Value::Error(value) if check_error_value(format, &value).is_err() => {
+                        Value::Error(ErrorValue::Value)
+                    }
+                    value => value,
+                },
             };
             let mut input: CellInput<'_> = CellInput::new(value);
             input.style = self.styles.get(&cell.style()).copied().flatten();

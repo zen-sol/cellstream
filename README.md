@@ -19,7 +19,7 @@ cellstream reads and writes **xlsx, xls, ods and csv** one row at a time. It is 
 - **Fast**: 4 to 5 times faster than OpenSpout on xlsx, 17 to 28 times faster than PhpSpreadsheet on xls.
 - **Small**: a million rows of xlsx in about 7 MB.
 - **Four formats, one API**: xls too, in both directions, for the systems that still ask for it.
-- **More than values**: formulas with their results, styles, number formats, dates, merged cells, column widths and document properties, custom ones too.
+- **More than values**: formulas with their results, styles, rich text, number formats, dates, merged cells, column widths and document properties, custom ones too.
 - **Safe with files you do not trust**: a broken file gives an exception that says where, never a crash; in xlsx, xls and ods a string stays text, even one that starts with `=`.
 - **Checked against the real thing**: the rules are tried in Excel and LibreOffice, and about 1,900 files of other projects are read again at each change.
 
@@ -66,7 +66,7 @@ foreach ($report->unreadContents as [$kind, $count]) {
 }
 ```
 
-> **A conversion always loses images, charts, comments, macros, pivot tables, data validations, conditional formats, tables and defined names**, because cellstream does not read them. It copies values, formulas, styles, number formats, column widths, merged cells and document properties.
+> **A conversion always loses images, charts, comments, macros, pivot tables, data validations, conditional formats, tables and defined names**, because cellstream does not read them. It copies values, rich text, formulas, styles, number formats, column widths, merged cells and document properties.
 
 ## Installation
 
@@ -105,7 +105,7 @@ cellstream is at 0.x: until 1.0 the API may change between two minor versions.
 
 Choose cellstream for exports and imports that are large, frequent, or in xls. Choose PhpSpreadsheet to edit a workbook, draw charts or calculate, and either of the two where you cannot install an extension.
 
-Today cellstream does not read encrypted files, xlsb and fods, and leaves out images, charts, comments, macros, pivot tables and rich text; `unreadContents()` counts what a file holds and is not read. What can be lost or read differently from Excel is listed, case by case, in [Known limitations](https://github.com/zen-sol/cellstream/blob/main/docs/limitations.md).
+Today cellstream does not read encrypted files, xlsb and fods, and leaves out images, charts, comments, macros and pivot tables; `unreadContents()` counts what a file holds and is not read. What can be lost or read differently from Excel is listed, case by case, in [Known limitations](https://github.com/zen-sol/cellstream/blob/main/docs/limitations.md).
 
 ## Rust
 

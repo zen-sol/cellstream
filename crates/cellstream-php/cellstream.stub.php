@@ -24,11 +24,11 @@ function memory_peak_usage(): int {}
  * Converts the Workbook at `$from` to a new file at `$to`, in the File Format
  * of its extension or of `$toFormat`, one row at a time in constant memory.
  *
- * It copies the worksheets with their visibility, values, Formulas, Styles,
- * column widths and merged ranges, the Normal font and the Document
- * Properties. **Images, charts, comments, macros, pivot tables, data
- * validations, conditional formats, tables and defined names are always
- * lost**, because cellstream does not read them: the report counts them. What
+ * It copies the worksheets with their visibility, values with the runs of
+ * their Rich Texts, Formulas, Styles, column widths and merged ranges, the
+ * Normal font and the Document Properties. **Images, charts, comments, macros,
+ * pivot tables, data validations, conditional formats, tables and defined
+ * names are always lost**, because cellstream does not read them: the report counts them. What
  * `$to` cannot hold is left out and listed in the report too: a Formula leaves
  * its value, an Error Value becomes `#VALUE!`. Any other value `$to` cannot
  * hold is an exception, never changed. As with `Writer::create()`, `$to` never
@@ -164,7 +164,8 @@ enum LossReason
     /**
      * A Style `$to` refuses, counted once at the first Cell that has it: it
      * loses its number format or, if that is not enough, everything. Also the
-     * Normal font, which has no position.
+     * Normal font, which has no position. And the runs of a `RichText` with a
+     * Font `$to` refuses, counted at each such Cell: it keeps the text alone.
      */
     case Style;
 
