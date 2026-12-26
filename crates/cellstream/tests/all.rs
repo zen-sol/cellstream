@@ -8,6 +8,7 @@
     reason = "each file names the helpers of common/ it uses"
 )]
 
+mod active_sheet;
 mod array_formulas;
 mod bench_generator;
 mod budget;

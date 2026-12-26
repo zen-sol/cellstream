@@ -20,6 +20,10 @@ _Avoid_: sheet type, tipo di foglio
 Se uno Sheet si vede: visibile, nascosto (l'utente lo può mostrare di nuovo) o molto nascosto (solo una macro o il file lo possono mostrare). Si legge e si scrive in xls, xlsx e ods; un csv la ignora.
 _Avoid_: stato, hidden flag
 
+**Active Sheet**:
+Lo Sheet che un programma mostra quando apre il Workbook: quello che era aperto al salvataggio. In scrittura uno solo, visibile; senza una scelta è il primo visibile.
+_Avoid_: selected sheet, sheet corrente
+
 **Cell**:
 L'intersezione di una riga e di una colonna in uno Sheet: contiene un valore e, facoltativamente, uno Style.
 _Avoid_: campo
