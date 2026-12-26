@@ -123,7 +123,7 @@ impl<R: Read + Seek> Reader<R> {
     pub(crate) fn normal_font(&self) -> Font {
         match self {
             Self::Csv(_) => Font::default(),
-            Self::Xlsx(reader) => reader.normal_font.clone(),
+            Self::Xlsx(reader) => reader.normal_font(),
             Self::Xls(reader) => reader.normal_font.clone(),
             Self::Ods(reader) => reader.normal_font().clone(),
         }

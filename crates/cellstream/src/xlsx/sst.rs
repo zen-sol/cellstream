@@ -10,13 +10,14 @@
 use std::io::{BufReader, BufWriter, Read, Seek, SeekFrom, Write};
 
 use super::package::{CHUNK, DECLARATION, MAIN_NS};
+use super::styles::Styles;
 use super::xstring::push_xstring;
 use crate::memory::MemoryBudget;
 use crate::process::Owned;
-use crate::string_cache::{StringCache, write_failed};
+use crate::string_cache::{Entry, StringCache, write_failed};
 use crate::temp::TempFile;
 use crate::zip_archive::{MAX_ENTRY_LEN, ZipArchive};
-use crate::{Error, Result};
+use crate::{Error, Font, Result, RichText};
 
 /// The most bytes of the start of the part, with both counts at 10 digits.
 const HEAD_MAX: u64 = 200;
@@ -49,9 +50,21 @@ impl SharedStrings {
         }
     }
 
-    /// The index `text` already has, if the cache holds it.
-    pub(super) fn find(&self, text: &str) -> Option<u32> {
-        self.cache.get(text)
+    /// The bytes that `text` adds to the table, none if the cache holds it.
+    pub(super) fn new_bytes(&self, text: &str) -> usize {
+        match self.cache.get(text, Entry::Text) {
+            Some(_) => 0,
+            None => si_len(text),
+        }
+    }
+
+    /// The bytes that the Rich Text `si` adds to the table, none if the
+    /// cache holds it.
+    pub(super) fn new_rich_bytes(&self, si: &str) -> usize {
+        match self.cache.get(si, Entry::Rich) {
+            Some(_) => 0,
+            None => si.len(),
+        }
     }
 
     /// `true` if `extra` more bytes of `<si>` elements keep the part below
@@ -71,14 +84,31 @@ impl SharedStrings {
     /// [`ErrorKind::Io`](crate::ErrorKind::Io) if the temporary file fails.
     pub(super) fn add(&mut self, text: &str, budget: &mut MemoryBudget) -> Result<u32> {
         let (file, si, len) = (&mut self.file, &mut self.si, &mut self.len);
+        let (unique, total) = (&mut self.unique, &mut self.total);
         self.cache
-            .add(text, &mut self.unique, &mut self.total, budget, || {
+            .add(text, Entry::Text, unique, total, budget, || {
                 si.clear();
                 push_si(si, text);
                 file.write_all(si.as_bytes()).map_err(write_failed)?;
                 *len += si.len() as u64;
                 Ok(())
             })
+    }
+
+    /// As [`add`](Self::add), of a Rich Text as the `<si>` of [`rich_si`]:
+    /// the same text with other runs is another string.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Io`](crate::ErrorKind::Io) if the temporary file fails.
+    pub(super) fn add_rich(&mut self, si: &str, budget: &mut MemoryBudget) -> Result<u32> {
+        let (file, len) = (&mut self.file, &mut self.len);
+        let (unique, total) = (&mut self.unique, &mut self.total);
+        self.cache.add(si, Entry::Rich, unique, total, budget, || {
+            file.write_all(si.as_bytes()).map_err(write_failed)?;
+            *len += si.len() as u64;
+            Ok(())
+        })
     }
 
     /// `true` if no string was added: the part is not written.
@@ -124,13 +154,45 @@ impl SharedStrings {
 }
 
 /// The bytes of the `<si>` element of `text`.
-pub(super) fn si_len(text: &str) -> usize {
+fn si_len(text: &str) -> usize {
     let mut len = Len(0);
     push_si(&mut len, text);
     len.0
 }
 
-/// Appends the `<si>` element of `text` to `out` (spec §9.1).
+/// The `<si>` element of `rich` ([ECMA-376-1] §18.4.4 r) in a Cell whose
+/// Style has the Font `cell` (spec §9.1). Every run has its whole Font, but
+/// a first one without a Font, which takes that of the Cell, as Excel writes
+/// it. A run without text is left out: Excel refuses the file.
+///
+/// # Errors
+///
+/// Those of the Font of a Style.
+pub(super) fn rich_si(rich: &RichText, cell: &Font, styles: &Styles) -> Result<String> {
+    let mut si = String::from("<si>");
+    let runs = rich.runs().iter().filter(|run| !run.text.is_empty());
+    for (at, run) in runs.enumerate() {
+        si.push_str("<r>");
+        match &run.font {
+            Some(font) => styles.push_run_font(&mut si, font, cell)?,
+            None if at == 0 => {}
+            None => styles.push_run_font(&mut si, &Font::default(), cell)?,
+        }
+        push_t(&mut si, &run.text);
+        si.push_str("</r>");
+    }
+    si.push_str("</si>");
+    Ok(si)
+}
+
+/// Appends the `<si>` element of `text` to `out`.
+fn push_si(out: &mut impl std::fmt::Write, text: &str) {
+    let _ = out.write_str("<si>");
+    push_t(out, text);
+    let _ = out.write_str("</si>");
+}
+
+/// Appends the `<t>` element of `text` to `out` (spec §9.1).
 ///
 /// - A character XML 1.0 cannot hold, U+0000 included, becomes `_xHHHH_`
 ///   ([ECMA-376-1] §22.9.2.19 `ST_Xstring`), and a `_` that would read as the
@@ -139,16 +201,16 @@ pub(super) fn si_len(text: &str) -> usize {
 ///   keeps ([XML 1.0] §2.11).
 /// - `xml:space="preserve"` only with a space at either end, a tab or a line
 ///   break.
-fn push_si(out: &mut impl std::fmt::Write, text: &str) {
+fn push_t(out: &mut impl std::fmt::Write, text: &str) {
     let preserve =
         text.starts_with(' ') || text.ends_with(' ') || text.contains(['\t', '\n', '\r']);
     let _ = out.write_str(if preserve {
-        "<si><t xml:space=\"preserve\">"
+        "<t xml:space=\"preserve\">"
     } else {
-        "<si><t>"
+        "<t>"
     });
     push_xstring(out, text);
-    let _ = out.write_str("</t></si>");
+    let _ = out.write_str("</t>");
 }
 
 /// Counts the bytes written to it.

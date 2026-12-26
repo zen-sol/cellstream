@@ -32,6 +32,7 @@ cell 0 4 1 String("Tabella") None s0
 cell 0 4 2 String(" ") None s0
 cell 0 5 0 String("1196") None s0
 cell 0 5 1 String("Note") None s0
+run 0 5 1 "Note" Some(Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None })
 cell 0 5 2 String("Notes") None s0
 cell 0 6 0 String("91") None s0
 cell 0 6 1 String("Stampa titolo") None s0

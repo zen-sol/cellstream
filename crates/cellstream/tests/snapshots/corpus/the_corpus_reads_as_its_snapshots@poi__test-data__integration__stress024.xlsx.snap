@@ -211,6 +211,11 @@ cell 0 30 9 Empty None s34
 cell 0 30 10 Empty None s34
 cell 0 30 11 Empty None s34
 cell 0 31 1 String("Be sure to \"Enable Content\" and \"Enable Macros\" for the spreadsheet to function correctly.") None s32
+run 0 31 1 "Be sure to " None
+run 0 31 1 "\"Enable Content\" " Some(Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None })
+run 0 31 1 "and " None
+run 0 31 1 "\"Enable Macros\"" Some(Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None })
+run 0 31 1 " for the spreadsheet to function correctly." None
 cell 0 31 2 Empty None s32
 cell 0 31 3 Empty None s32
 cell 0 31 4 Empty None s32
@@ -223,6 +228,13 @@ cell 0 31 10 Empty None s32
 cell 0 31 11 Empty None s32
 style 35 Style { font: Font { name: Some("Calibri"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 32 1 String("In the Sell and Buy sheets all blue numbers are inputs and all black numbers are calculated from these inputs.  The spreadsheet automatically recalculates every time an additional input is entered.  Thus, it is important to wait until all data have been entered and reviewed before interpreting any of the calculated results (i.e., black numbers).") None s35
+run 0 32 1 "In the " None
+run 0 32 1 "Sell " Some(Font { name: None, size: None, bold: Some(true), italic: Some(true), underline: None, strikethrough: None, color: None, script: None })
+run 0 32 1 "and " None
+run 0 32 1 "Buy" Some(Font { name: None, size: None, bold: Some(true), italic: Some(true), underline: None, strikethrough: None, color: None, script: None })
+run 0 32 1 " sheets all " None
+run 0 32 1 "blue" Some(Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 112, b: 192 }), script: None })
+run 0 32 1 " numbers are inputs and all black numbers are calculated from these inputs.  The spreadsheet automatically recalculates every time an additional input is entered.  Thus, it is important to wait until all data have been entered and reviewed before interpreting any of the calculated results (i.e., black numbers)." None
 style 36 Style { font: Font { name: Some("Calibri"), size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 32 2 Empty None s36
 cell 0 32 3 Empty None s36
@@ -256,4 +268,4 @@ cell 0 34 8 Empty None s36
 cell 0 34 9 Empty None s36
 cell 0 34 10 Empty None s36
 cell 0 34 11 Empty None s36
-… 2406 more lines, 2248 Cells, sha256 39eebdd7730ebc55cc8b48e422915583a5280aa8692212b0bdc3d5f0d1b000d4
+… 2418 more lines, 2248 Cells, sha256 1d70d0d4fd8b938d4ea908a8cb309b6105bd95689e4b140b735e67d69a0056d0

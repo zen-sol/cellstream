@@ -106,16 +106,22 @@ pub(crate) fn dump_reader<R: Read + Seek>(
                             format!("{:?}", cell.value()),
                             cell.style(),
                             cell.formula().map(std::borrow::Cow::into_owned),
+                            cell.rich_text(),
                         )
                     })
                     .collect()
             };
-            for (row, column, value, style, formula) in cells {
+            for (row, column, value, style, formula, rich_text) in cells {
                 let read = reader.style(style)?;
                 let style = styles.entry(style).or_insert_with(|| format!("{read:?}"));
                 line(format!(
                     "cell {at} {row} {column} {value} {formula:?} {style}"
                 ));
+                // Only when it has some, as few Cells do.
+                for run in rich_text.iter().flat_map(cellstream::RichText::runs) {
+                    let font = run.font.as_ref();
+                    line(format!("run {at} {row} {column} {:?} {font:?}", run.text));
+                }
             }
         }
         for range in reader.merged_ranges()? {

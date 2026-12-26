@@ -6,6 +6,7 @@ use std::ops::Range;
 
 use crate::grid::{MAX_COLUMN, MAX_ROW};
 use crate::memory::{Charge, MemoryBudget};
+use crate::rich_text::unpack_runs;
 use crate::style::Owner;
 use crate::{
     ArrayKind, CellRange, Date, DateTime, Duration, Error, ErrorKind, ErrorValue, Font, Location,
@@ -253,10 +254,6 @@ impl RowBuffer {
     /// # Errors
     ///
     /// [`ErrorKind::MemoryBudgetExceeded`] if the row outgrows the budget.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the Readers give the runs from 11.9c")
-    )]
     pub(crate) fn push_run(
         &mut self,
         len: usize,
@@ -278,6 +275,30 @@ impl RowBuffer {
             None => None,
         };
         self.runs.push(Run { column, len, font });
+        Ok(())
+    }
+
+    /// Gives the last Cell pushed its `runs`, a text of
+    /// [`PackedRuns`](crate::rich_text::PackedRuns), each with what differs
+    /// from `cell`, the whole Font of the Cell: none if nothing does (spec
+    /// §5.1).
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::MemoryBudgetExceeded`] if the row outgrows the budget.
+    pub(crate) fn push_runs(
+        &mut self,
+        runs: &str,
+        cell: &Font,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        let mut own = unpack_runs(runs).filter_map(|(_, font)| font?.of_run(cell));
+        if own.next().is_none() {
+            return Ok(());
+        }
+        for (len, font) in unpack_runs(runs) {
+            self.push_run(len, font.and_then(|font| font.of_run(cell)), budget)?;
+        }
         Ok(())
     }
 
@@ -488,8 +509,9 @@ impl<'a> CellRef<'a> {
         }
     }
 
-    /// The runs of the String of the Cell, if they have Fonts of their own:
-    /// built at each call, `None` for any other Cell. To write the Cell back
+    /// The runs of the String of the Cell, if they have Fonts of their own,
+    /// each with what differs from the Font of the Cell: built at each call,
+    /// `None` for any other Cell. To write the Cell back
     /// with them, give this as its Value (spec §5.1).
     pub fn rich_text(&self) -> Option<RichText> {
         let column = self.entry.column;

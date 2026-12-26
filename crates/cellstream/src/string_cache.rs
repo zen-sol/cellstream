@@ -20,19 +20,32 @@ pub(crate) fn write_failed(source: io::Error) -> Error {
     )
 }
 
-/// The strings already in the table, with their index.
+/// What a key of the cache is: a String is never taken for a Rich Text.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Entry {
+    /// The String itself.
+    Text,
+    /// A Rich Text, as the File Format writes it.
+    Rich,
+}
+
+/// The strings already in the table, with their index. Two entries with the
+/// same key do not both fit: the last one stays.
 #[derive(Debug, Default)]
 pub(crate) struct StringCache {
-    map: HashMap<Box<str>, u32>,
+    map: HashMap<Box<str>, (u32, Entry)>,
     /// What the cache has accounted in the budget.
     bytes: usize,
     frozen: bool,
 }
 
 impl StringCache {
-    /// The index of `text`, if the cache holds it.
-    pub(crate) fn get(&self, text: &str) -> Option<u32> {
-        self.map.get(text).copied()
+    /// The index of `text`, an `entry`, if the cache holds it.
+    pub(crate) fn get(&self, text: &str, entry: Entry) -> Option<u32> {
+        self.map
+            .get(text)
+            .filter(|(_, held)| *held == entry)
+            .map(|&(index, _)| index)
     }
 
     /// The index of `text` in a Shared Strings Table of `unique` strings,
@@ -46,19 +59,20 @@ impl StringCache {
     pub(crate) fn add(
         &mut self,
         text: &str,
+        entry: Entry,
         unique: &mut u32,
         total: &mut u32,
         budget: &mut MemoryBudget,
         append: impl FnOnce() -> Result<()>,
     ) -> Result<u32> {
         *total = total.saturating_add(1);
-        if let Some(index) = self.get(text) {
+        if let Some(index) = self.get(text, entry) {
             return Ok(index);
         }
         let index = *unique;
         append()?;
         *unique += 1;
-        self.insert(text, index, budget);
+        self.insert(text, entry, index, budget);
         Ok(index)
     }
 
@@ -66,7 +80,13 @@ impl StringCache {
     /// of the budget and the cache within [`MemoryBudget::STRINGS_CAP`]
     /// while it grows; otherwise the cache freezes:
     /// the strings already in it stay, no new one goes in.
-    pub(crate) fn insert(&mut self, text: &str, index: u32, budget: &mut MemoryBudget) {
+    pub(crate) fn insert(
+        &mut self,
+        text: &str,
+        entry: Entry,
+        index: u32,
+        budget: &mut MemoryBudget,
+    ) {
         if self.frozen {
             return;
         }
@@ -86,7 +106,7 @@ impl StringCache {
             self.frozen = true;
             return;
         }
-        self.map.insert(text.into(), index);
+        self.map.insert(text.into(), (index, entry));
         debug_assert!(table_bytes(buckets(self.map.capacity())) <= new_table);
         budget.release(table);
         self.bytes = self.bytes + peak - table;
@@ -110,7 +130,8 @@ fn table_bytes(buckets: usize) -> usize {
     if buckets == 0 {
         return 0;
     }
-    block(memory::table_bytes(buckets, size_of::<(Box<str>, u32)>()))
+    let entry = size_of::<(Box<str>, (u32, Entry))>();
+    block(memory::table_bytes(buckets, entry))
 }
 
 #[cfg(test)]
@@ -125,7 +146,7 @@ mod tests {
         let mut budget = MemoryBudget::new(crate::DEFAULT_MEMORY_BUDGET).unwrap();
         let mut cache = StringCache::default();
         for i in 0..10_000 {
-            cache.insert(&long(i), i, &mut budget);
+            cache.insert(&long(i), Entry::Text, i, &mut budget);
             assert!(
                 budget.used() <= MemoryBudget::STRINGS_CAP,
                 "used {}",
@@ -133,6 +154,7 @@ mod tests {
             );
         }
         assert!(cache.is_frozen());
-        assert_eq!(cache.get(&long(0)), Some(0));
+        assert_eq!(cache.get(&long(0), Entry::Text), Some(0));
+        assert_eq!(cache.get(&long(0), Entry::Rich), None);
     }
 }

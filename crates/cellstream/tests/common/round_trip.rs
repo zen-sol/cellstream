@@ -24,8 +24,8 @@ use std::io::Cursor;
 
 use cellstream::{
     ArrayKind, CellInput, CellRange, CsvOptions, Date, DateTime, DocumentProperties, Duration,
-    ErrorValue, Format, HAlign, ReadOptions, Reader, RichText, SheetOptions, SheetVisibility,
-    Style, VAlign, Value, WriteOptions, Writer,
+    ErrorValue, Font, Format, HAlign, ReadOptions, Reader, RichText, Script, SheetOptions,
+    SheetVisibility, Style, TextRun, Underline, VAlign, Value, WriteOptions, Writer,
 };
 use proptest::prelude::*;
 use proptest::test_runner::TestCaseError;
@@ -542,13 +542,73 @@ fn normalized(
             )
         }),
     });
+    // §5.1: a Cached Result is the plain text, and so is any String in xls
+    // and ods until 11.9d (#827).
+    let rich_text = match &cell.rich_text {
+        Some(rich) if format == Format::Xlsx && formula.is_none() => {
+            read_runs(rich, &style.font, normal)
+        }
+        _ => None,
+    };
+    // §5.3: in a Style these say nothing.
+    style.font.underline = style.font.underline.filter(|&line| line != Underline::None);
+    style.font.script = style
+        .font
+        .script
+        .filter(|&script| script != Script::Baseline);
     Cell {
         value,
-        // The Writers write the plain text until 11.9c and 11.9d (#827).
-        rich_text: None,
+        rich_text,
         style: Some(without_defaults(format, normal, style)),
         formula,
     }
+}
+
+/// The runs that `rich` reads back with in a Cell with the Font `cell` and
+/// the Normal font `normal` (§5.1): those with a text, each with what is not
+/// as in the Cell; none if every run is.
+fn read_runs(rich: &RichText, cell: &Font, (name, size): (&str, f64)) -> Option<RichText> {
+    /// `run` where it is not `cell`, both with `neutral` for what they do
+    /// not say.
+    fn own<T: PartialEq + Clone>(run: Option<&T>, cell: Option<&T>, neutral: &T) -> Option<T> {
+        let cell = cell.unwrap_or(neutral);
+        run.filter(|&run| run != cell).cloned()
+    }
+    let runs = rich.runs().iter().filter(|run| !run.text.is_empty());
+    let runs: Vec<_> = runs
+        .map(|run| {
+            let mut read = TextRun::new(&*run.text);
+            let Some(font) = &run.font else {
+                return read;
+            };
+            let mut said = Font::default();
+            said.name = own(font.name.as_ref(), cell.name.as_ref(), &name.to_owned());
+            said.size = own(font.size.as_ref(), cell.size.as_ref(), &size);
+            said.bold = own(font.bold.as_ref(), cell.bold.as_ref(), &false);
+            said.italic = own(font.italic.as_ref(), cell.italic.as_ref(), &false);
+            said.strikethrough = own(
+                font.strikethrough.as_ref(),
+                cell.strikethrough.as_ref(),
+                &false,
+            );
+            said.underline = own(
+                font.underline.as_ref(),
+                cell.underline.as_ref(),
+                &Underline::None,
+            );
+            said.script = own(
+                font.script.as_ref(),
+                cell.script.as_ref(),
+                &Script::Baseline,
+            );
+            // The colour has no neutral: said, it is not that of the Cell.
+            said.color = font.color.filter(|&color| cell.color != Some(color));
+            read.font = Some(said).filter(|said| *said != Font::default());
+            read
+        })
+        .collect();
+    let any = runs.iter().any(|run| run.font.is_some());
+    any.then(|| RichText::new(runs))
 }
 
 /// `style` without the attributes equal to the default of a Workbook that

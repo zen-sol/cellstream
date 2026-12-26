@@ -824,6 +824,7 @@ fn font() -> impl Strategy<Value = Font> {
         prop::option::of(any::<bool>()),
         prop::option::of(any::<bool>()),
         prop::option::of(prop::sample::select(vec![
+            Underline::None,
             Underline::Single,
             Underline::Double,
             Underline::SingleAccounting,
@@ -832,6 +833,7 @@ fn font() -> impl Strategy<Value = Font> {
         prop::option::of(any::<bool>()),
         prop::option::of(color()),
         prop::option::of(prop::sample::select(vec![
+            Script::Baseline,
             Script::Superscript,
             Script::Subscript,
         ])),

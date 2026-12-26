@@ -79,6 +79,9 @@ style 21 Style { font: Font { name: None, size: None, bold: Some(true), italic: 
 cell 0 12 4 Number(77.44) Some("=E11+E12") s21
 style 22 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Justify), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 17 0 String("This invoice is payable within thirty days after the end of the month, unless specified otherwise on the invoice.") None s22
+run 0 17 0 "This invoice is " None
+run 0 17 0 "payable within thirty days after the end of the month" Some(Font { name: None, size: None, bold: Some(true), italic: Some(true), underline: None, strikethrough: None, color: Some(Color { r: 0, g: 128, b: 0 }), script: None })
+run 0 17 0 ", unless specified otherwise on the invoice." None
 cell 0 25 4 String("www.phpexcel.net") None s18
 cell 0 26 4 String("Terms and conditions") None s18
 merge 0 CellRange { first_row: 17, last_row: 21, first_column: 0, last_column: 4 }

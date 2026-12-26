@@ -17,7 +17,7 @@ use super::record::{Chars, MAX_DATA, Record, kind};
 use crate::error::fit;
 use crate::memory::MemoryBudget;
 use crate::process::Owned;
-use crate::string_cache::{StringCache, write_failed};
+use crate::string_cache::{Entry, StringCache, write_failed};
 use crate::temp::TempFile;
 use crate::{Error, ErrorKind, Result};
 
@@ -63,8 +63,9 @@ impl SharedStrings {
     pub(crate) fn add(&mut self, text: &str, budget: &mut MemoryBudget) -> Result<u32> {
         let file = &mut self.file;
         let packer = &mut self.packer;
+        let (unique, total) = (&mut self.unique, &mut self.total);
         self.cache
-            .add(text, &mut self.unique, &mut self.total, budget, || {
+            .add(text, Entry::Text, unique, total, budget, || {
                 let chars = Chars::new(text);
                 let cch: u16 = fit(chars.count, "cch")?;
                 file.write_all(&[u8::from(chars.high_byte)])
@@ -99,7 +100,7 @@ impl SharedStrings {
     /// Whether `text` is in the deduplication cache: any other string is a
     /// new entry of the table.
     fn contains(&self, text: &str) -> bool {
-        self.cache.get(text).is_some()
+        self.cache.get(text, Entry::Text).is_some()
     }
 
     /// New entries the table still takes: `dsst`, `cstUnique / 128 + 1`,

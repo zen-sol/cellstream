@@ -52,21 +52,49 @@ pub(super) struct Stylesheet {
     pub(super) styles: Vec<Style>,
     /// What the Number Format of each Style makes of a serial (spec §5.1).
     pub(super) date_kinds: Vec<Option<DateKind>>,
-    /// The name and the size of the Normal font: for the widths Excel takes
-    /// the first font, whatever the cell style Normal says (spec §5.4;
-    /// `normal-font-style.xlsx`).
-    pub(super) normal_font: Font,
+    pub(super) run_fonts: RunFonts,
 }
 
 impl Stylesheet {
     /// The Stylesheet of a Workbook without `styles.xml`: the default Style
     /// only (spec §9.1).
-    fn default_only() -> Self {
+    fn default_only(theme: &ThemeColors) -> Self {
+        let run_fonts = RunFonts {
+            theme: *theme,
+            cell: with_neutrals(Style::default(), None).font,
+            ..RunFonts::default()
+        };
         Self {
             styles: vec![Style::default()],
             date_kinds: vec![None],
-            normal_font: Font::default(),
+            run_fonts,
         }
+    }
+}
+
+/// What the Fonts of the runs of the Rich Texts are read with (spec §5.1).
+#[derive(Debug, Default)]
+pub(super) struct RunFonts {
+    theme: ThemeColors,
+    /// The custom palette, as in [`Lists`].
+    palette: Vec<Option<Color>>,
+    /// The whole Normal font: for the widths too Excel takes the first font
+    /// of the part, whatever the cell style Normal says (spec §5.4;
+    /// `normal-font-style.xlsx`).
+    pub(super) normal: Font,
+    /// The whole Font of a Cell of the default Style of the Workbook, which
+    /// the Font of the other Styles changes.
+    pub(super) cell: Font,
+}
+
+impl RunFonts {
+    /// The whole Font of a run with the Font `font` ([ECMA-376-1] §18.4.7
+    /// rPr): as in Excel, a missing name or size is that of the Normal font.
+    pub(super) fn of(&self, font: &FontSpec) -> Font {
+        let mut font = font.resolve(&self.theme, &self.palette);
+        font.name = font.name.or_else(|| self.normal.name.clone());
+        font.size = font.size.or(self.normal.size);
+        font
     }
 }
 
@@ -202,9 +230,10 @@ impl ColorSpec {
     }
 }
 
-/// A font of `styles.xml` ([ECMA-376-1] §18.8.22).
+/// A font of `styles.xml` ([ECMA-376-1] §18.8.22), or of a run of a Rich
+/// Text (§18.4.7 rPr).
 #[derive(Debug, Clone, Default, PartialEq)]
-struct FontSpec {
+pub(super) struct FontSpec {
     name: Option<String>,
     size: Option<f64>,
     bold: bool,
@@ -306,26 +335,29 @@ pub(super) fn read_stylesheet<R: Read + Seek>(
     budget: &mut MemoryBudget,
 ) -> Result<Stylesheet> {
     let Some(part) = part else {
-        return Ok(Stylesheet::default_only());
+        return Ok(Stylesheet::default_only(theme));
     };
     let Some(entry) = zip.entry(part)? else {
-        return Ok(Stylesheet::default_only());
+        return Ok(Stylesheet::default_only(theme));
     };
     let mut xml = XmlReader::new(BufReader::new(entry), part);
     let mut lists = Lists::default();
     let read = parse_stylesheet(&mut xml, part, budget, &mut lists);
     xml.release(budget);
     let built = read.and_then(|()| {
-        // The name of the Normal font stays with the Reader, as the Styles.
-        let name = lists.fonts.first().and_then(|font| font.name.as_ref());
-        let mut charge = Charge::default();
-        charge
-            .add(budget, name.map_or(0, String::len))
-            .map_err(|error| error.at_part(part))?;
-        let mut stylesheet =
-            build(&lists, theme, part, budget).inspect_err(|_| charge.clear(budget))?;
-        stylesheet.normal_font.name = name.cloned();
-        stylesheet.normal_font.size = lists.fonts.first().and_then(|font| font.size);
+        let mut stylesheet = build(&lists, theme, part, budget)?;
+        let palette = std::mem::take(&mut lists.palette);
+        if let Some(font) = lists.fonts.first() {
+            stylesheet.run_fonts.normal = font.resolve(theme, &palette);
+        }
+        // The two Fonts stay with the Reader, and count their names.
+        let fonts = &stylesheet.run_fonts;
+        for font in [&fonts.normal, &fonts.cell] {
+            budget
+                .reserve(font.name.as_ref().map_or(0, String::len))
+                .map_err(|error| error.at_part(part))?;
+        }
+        stylesheet.run_fonts.palette = palette;
         Ok(stylesheet)
     });
     for charge in [
@@ -428,10 +460,11 @@ fn parse_stylesheet<B: BufRead>(
                     }
                     (4, Section::Fonts) => {
                         if let Some(font) = lists.fonts.last_mut() {
+                            let before = font.name_len();
                             font.read_child(&element, part)?;
-                            if element.is(MAIN_NS, "name") {
-                                let capacity = font.name.as_ref().map_or(0, String::capacity);
-                                lists.reserve(budget, part, capacity)?;
+                            let name = font.name_len();
+                            if name > before {
+                                lists.reserve(budget, part, name - before)?;
                             }
                         }
                     }
@@ -515,8 +548,28 @@ impl Lists {
 }
 
 impl FontSpec {
-    /// Reads a child of `font` ([ECMA-376-1] §18.8.22).
-    fn read_child(&mut self, element: &Element<'_>, part: &str) -> Result<()> {
+    /// The bytes of the name.
+    pub(super) fn name_len(&self) -> usize {
+        self.name.as_ref().map_or(0, String::capacity)
+    }
+
+    /// The whole Font: what it does not say is false or none.
+    fn resolve(&self, theme: &ThemeColors, palette: &[Option<Color>]) -> Font {
+        Font {
+            name: self.name.clone(),
+            size: self.size,
+            bold: Some(self.bold),
+            italic: Some(self.italic),
+            underline: self.underline,
+            strikethrough: Some(self.strikethrough),
+            color: self.color.resolve(theme, palette),
+            script: self.script,
+        }
+    }
+
+    /// Reads a child of `font` ([ECMA-376-1] §18.8.22), or of `rPr`, where
+    /// the name is `rFont` (§18.4.5).
+    pub(super) fn read_child(&mut self, element: &Element<'_>, part: &str) -> Result<()> {
         let is = |name| element.is(MAIN_NS, name);
         if is("b") {
             self.bold = flag(element, "val", part)?.unwrap_or(true);
@@ -553,7 +606,7 @@ impl FontSpec {
             self.size = size;
         } else if is("color") {
             self.color = ColorSpec::of(element, part)?;
-        } else if is("name") {
+        } else if is("name") || is("rFont") {
             // [ECMA-376-1] §18.8.29: `CT_FontName/@val` is an ST_Xstring.
             self.name = element
                 .attribute(None, "val")?
@@ -622,7 +675,7 @@ fn build(
     budget: &mut MemoryBudget,
 ) -> Result<Stylesheet> {
     let Some(first) = lists.xfs.first() else {
-        return Ok(Stylesheet::default_only());
+        return Ok(Stylesheet::default_only(theme));
     };
     // The strings of each Style are counted before they are copied: it
     // keeps at most these bytes. The default lives while the Styles are
@@ -641,7 +694,10 @@ fn build(
     let mut stylesheet = Stylesheet {
         styles: Vec::new(),
         date_kinds: Vec::new(),
-        normal_font: Font::default(),
+        run_fonts: RunFonts {
+            theme: *theme,
+            ..RunFonts::default()
+        },
     };
     for xf in &lists.xfs {
         let [strings, styles, kinds] = &mut charges;
@@ -660,6 +716,7 @@ fn build(
         }
     }
     default_charge.clear(budget);
+    stylesheet.run_fonts.cell = default.font;
     Ok(stylesheet)
 }
 
@@ -670,18 +727,15 @@ fn full_style(xf: &XfSpec, lists: &Lists, theme: &ThemeColors) -> (Style, Option
     // Spec §8.4: an index past its list leaves the part at the default.
     let font = at(xf.font)
         .and_then(|index| lists.fonts.get(index))
-        .cloned()
-        .unwrap_or_default();
+        .map_or_else(
+            || FontSpec::default().resolve(theme, &lists.palette),
+            |font| font.resolve(theme, &lists.palette),
+        );
     let resolve = |color: ColorSpec| color.resolve(theme, &lists.palette);
-    let mut style = Style::default();
-    style.font.name = font.name;
-    style.font.size = font.size;
-    style.font.bold = Some(font.bold);
-    style.font.italic = Some(font.italic);
-    style.font.underline = font.underline;
-    style.font.strikethrough = Some(font.strikethrough);
-    style.font.color = resolve(font.color);
-    style.font.script = font.script;
+    let mut style = Style {
+        font,
+        ..Style::default()
+    };
     // [MS-OI29500] 2.1.705 b: Excel ignores what fills 0 and 1 say.
     style.fill = at(xf.fill)
         .filter(|&index| index >= 2)

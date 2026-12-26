@@ -17,8 +17,8 @@ use crate::columns::DigitWidth;
 use crate::error::fit;
 use crate::memory::MemoryBudget;
 use crate::number_text::number_text;
-use crate::style::MAX_FONT_NAME;
 use crate::style::cell_formats::{self, CellFormat, CellFormatTable, CustomFormats};
+use crate::style::{MAX_FONT_NAME, validate_font};
 use crate::xml::{check_xml_text, push_attribute};
 use crate::zip_archive::ZipArchive;
 use crate::{
@@ -69,9 +69,11 @@ impl FontKey {
         }
     }
 
-    /// [ECMA-376-1] §18.8.22 font, children in the order Excel writes them.
-    fn push_xml(&self, out: &mut String) {
-        out.push_str("<font>");
+    /// [ECMA-376-1] §18.8.22 font and, in a run, §18.4.7 rPr, whose name is
+    /// `rFont` (§18.4.5): `element` and `name`. The children are in the
+    /// order Excel writes them.
+    fn push_xml(&self, out: &mut String, element: &str, name: &str) {
+        let _ = write!(out, "<{element}>");
         if self.bold {
             out.push_str("<b/>");
         }
@@ -86,12 +88,12 @@ impl FontKey {
             Some(Underline::Double) => out.push_str("<u val=\"double\"/>"),
             Some(Underline::SingleAccounting) => out.push_str("<u val=\"singleAccounting\"/>"),
             Some(Underline::DoubleAccounting) => out.push_str("<u val=\"doubleAccounting\"/>"),
-            None => {}
+            Some(Underline::None) | None => {}
         }
         match self.script {
             Some(Script::Superscript) => out.push_str("<vertAlign val=\"superscript\"/>"),
             Some(Script::Subscript) => out.push_str("<vertAlign val=\"subscript\"/>"),
-            None => {}
+            Some(Script::Baseline) | None => {}
         }
         let _ = write!(
             out,
@@ -101,9 +103,9 @@ impl FontKey {
         if let Some(color) = self.color {
             push_color(out, "color", color);
         }
-        out.push_str("<name val=\"");
+        let _ = write!(out, "<{name} val=\"");
         push_attribute(out, &self.name);
-        out.push_str("\"/></font>");
+        let _ = write!(out, "\"/></{element}>");
     }
 }
 
@@ -421,11 +423,26 @@ impl Styles {
             size: size.to_bits(),
             bold: font.bold == Some(true),
             italic: font.italic == Some(true),
-            underline: font.underline,
+            // As a Style, these are the same Font as one that does not say.
+            underline: font.underline.filter(|&line| line != Underline::None),
             strikethrough: font.strikethrough == Some(true),
             color: font.color,
-            script: font.script,
+            script: font.script.filter(|&script| script != Script::Baseline),
         })
+    }
+
+    /// Appends to `out` the whole Font of a run ([ECMA-376-1] §18.4.7 rPr):
+    /// what `run` does not say is of `cell`, the Font of its Cell, then of
+    /// the Normal font (spec §5.1).
+    ///
+    /// # Errors
+    ///
+    /// Those of the font of a Style.
+    pub(super) fn push_run_font(&self, out: &mut String, run: &Font, cell: &Font) -> Result<()> {
+        validate_font(run)?;
+        self.font_key(&run.over(cell))?
+            .push_xml(out, "rPr", "rFont");
+        Ok(())
     }
 
     /// The font of a Style: a new font if needed, and its index.
@@ -462,7 +479,7 @@ impl Styles {
         }
         let _ = write!(out.buf, "<fonts count=\"{}\">", self.fonts.len());
         for font in &self.fonts {
-            font.push_xml(&mut out.buf);
+            font.push_xml(&mut out.buf, "font", "name");
             out.flush_if_full()?;
         }
         let _ = write!(

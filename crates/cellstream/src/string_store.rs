@@ -21,6 +21,11 @@ const ENTRY_OVERHEAD: usize = size_of::<usize>();
 /// The size of one end offset in the spilled index.
 const SPILLED_END: u64 = 8;
 
+/// The bit of an end offset, in RAM and spilled, that says that the string
+/// has runs (spec §5.1): no buffer nor file is so long.
+const RICH: usize = 1 << (usize::BITS - 1);
+const SPILLED_RICH: u64 = 1 << (u64::BITS - 1);
+
 /// The read buffer of each of the two spilled files.
 const READ_BUFFER: usize = 8 * 1024;
 
@@ -158,6 +163,31 @@ impl StringStore {
     /// the file can name (user decision, #296); [`ErrorKind::Io`] if the
     /// temporary files cannot be created or written.
     pub(crate) fn push(&mut self, text: &str, budget: &mut MemoryBudget) -> Result<u32> {
+        self.push_rich(text, "", budget)
+    }
+
+    /// Appends `text` with `runs`, a text of
+    /// [`PackedRuns`](crate::rich_text::PackedRuns), and returns its index.
+    /// Without runs it costs as much as [`push`](Self::push).
+    ///
+    /// # Errors
+    ///
+    /// As [`push`](Self::push).
+    pub(crate) fn push_rich(
+        &mut self,
+        text: &str,
+        runs: &str,
+        budget: &mut MemoryBudget,
+    ) -> Result<u32> {
+        // The bytes of the text first, to tell it from the runs.
+        let head = if runs.is_empty() {
+            String::new()
+        } else {
+            format!("{} ", text.len())
+        };
+        let pieces = [&head, text, runs];
+        let len = pieces.iter().map(|piece| piece.len()).sum();
+        let rich = !runs.is_empty();
         let spilled = self.spill.as_ref().map_or(0, |spill| spill.count);
         let index = u32::try_from(self.ends.len().saturating_add(spilled)).map_err(|_| {
             Error::new(
@@ -165,16 +195,17 @@ impl StringStore {
                 "the Shared Strings Table has more than 4,294,967,296 strings",
             )
         })?;
-        if self.spill.is_none() && self.reserve(text.len(), budget) {
-            self.text.push_str(text);
-            self.ends.push(self.text.len());
+        if self.spill.is_none() && self.reserve(len, budget) {
+            self.text.extend(pieces);
+            let end = self.text.len();
+            self.ends.push(if rich { end | RICH } else { end });
             return Ok(index);
         }
         let spill = match &mut self.spill {
             Some(spill) => spill,
             spill @ None => spill.insert(Spill::new(&self.temp_dir)?),
         };
-        spill.push(text)?;
+        spill.push(pieces, rich)?;
         Ok(index)
     }
 
@@ -225,6 +256,33 @@ impl StringStore {
     /// fit; [`ErrorKind::Io`] if reading it fails or the temporary files
     /// are inconsistent.
     pub(crate) fn get(&mut self, index: u32, budget: &mut MemoryBudget) -> Result<Cow<'_, str>> {
+        self.get_rich(index, budget)
+            .map(|(text, _)| Cow::Borrowed(text))
+    }
+
+    /// The string at `index` and its runs, a text of
+    /// [`PackedRuns`](crate::rich_text::PackedRuns), empty if it has none.
+    ///
+    /// # Errors
+    ///
+    /// As [`get`](Self::get).
+    pub(crate) fn get_rich(
+        &mut self,
+        index: u32,
+        budget: &mut MemoryBudget,
+    ) -> Result<(&str, &str)> {
+        let (stored, rich) = self.stored(index, budget)?;
+        if !rich {
+            return Ok((stored, ""));
+        }
+        stored
+            .split_once(' ')
+            .and_then(|(len, rest)| rest.split_at_checked(len.parse().ok()?))
+            .ok_or_else(inconsistent)
+    }
+
+    /// What the store holds at `index`, and whether it has runs.
+    fn stored(&mut self, index: u32, budget: &mut MemoryBudget) -> Result<(&str, bool)> {
         let missing = || {
             Error::new(
                 ErrorKind::Corrupt,
@@ -236,24 +294,24 @@ impl StringStore {
             let spilled = i - self.ends.len();
             return match &mut self.spill {
                 Some(spill) if spilled < spill.count => {
-                    spill.read_into(
+                    let rich = spill.read_into(
                         spilled,
                         &mut self.read_back,
                         &mut self.read_back_charge,
                         budget,
                     )?;
-                    Ok(Cow::Borrowed(&self.read_back))
+                    Ok((&self.read_back, rich))
                 }
                 _ => Err(missing()),
             };
         };
         let start = match i.checked_sub(1) {
-            Some(previous) => *self.ends.get(previous).ok_or_else(missing)?,
+            Some(previous) => *self.ends.get(previous).ok_or_else(missing)? & !RICH,
             None => 0,
         };
         self.text
-            .get(start..end)
-            .map(Cow::Borrowed)
+            .get(start..end & !RICH)
+            .map(|text| (text, end & RICH != 0))
             .ok_or_else(missing)
     }
 }
@@ -269,42 +327,43 @@ impl Spill {
         })
     }
 
-    /// Appends `text` to the files.
-    fn push(&mut self, text: &str) -> Result<()> {
+    /// Appends the string made of `pieces` to the files, `rich` if it has
+    /// runs.
+    fn push(&mut self, pieces: [&str; 3], rich: bool) -> Result<()> {
         let failed = |source| {
             Error::io(
                 "cannot spill the shared strings to a temporary file",
                 source,
             )
         };
-        self.text.append(text.as_bytes()).map_err(failed)?;
-        self.len = self.len.saturating_add(text.len() as u64);
-        self.ends.append(&self.len.to_le_bytes()).map_err(failed)?;
+        for piece in pieces {
+            self.text.append(piece.as_bytes()).map_err(failed)?;
+            self.len = self.len.saturating_add(piece.len() as u64);
+        }
+        let end = if rich {
+            self.len | SPILLED_RICH
+        } else {
+            self.len
+        };
+        self.ends.append(&end.to_le_bytes()).map_err(failed)?;
         self.count += 1;
         Ok(())
     }
 
     /// Reads the string at `index` among the spilled ones, which is below
-    /// `count`, into `buffer`, whose capacity `charge` holds in `budget`.
+    /// `count`, into `buffer`, whose capacity `charge` holds in `budget`;
+    /// `true` if it has runs.
     fn read_into(
         &mut self,
         index: usize,
         buffer: &mut String,
         charge: &mut Charge,
         budget: &mut MemoryBudget,
-    ) -> Result<()> {
+    ) -> Result<bool> {
         let failed = |source| {
             Error::io(
                 "cannot read the shared strings from a temporary file",
                 source,
-            )
-        };
-        // Our own files, not the input: an inconsistency is an I/O fault
-        // (user decision, #296).
-        let inconsistent = || {
-            Error::io(
-                "the spilled shared strings are inconsistent",
-                std::io::Error::from(std::io::ErrorKind::InvalidData),
             )
         };
         // The end of the previous string is where this one starts.
@@ -319,8 +378,9 @@ impl Spill {
         self.ends
             .read_at(position, &mut end, budget)
             .map_err(failed)?;
-        let start = u64::from_le_bytes(start);
-        let len = u64::from_le_bytes(end)
+        let start = u64::from_le_bytes(start) & !SPILLED_RICH;
+        let end = u64::from_le_bytes(end);
+        let len = (end & !SPILLED_RICH)
             .checked_sub(start)
             .and_then(|len| usize::try_from(len).ok())
             .ok_or_else(inconsistent)?;
@@ -335,8 +395,17 @@ impl Spill {
             .read_at(start, &mut bytes, budget)
             .map_err(failed)?;
         *buffer = String::from_utf8(bytes).map_err(|_| inconsistent())?;
-        Ok(())
+        Ok(end & SPILLED_RICH != 0)
     }
+}
+
+/// The error of what the store wrote itself and cannot read: an I/O fault,
+/// not one of the input (user decision, #296).
+fn inconsistent() -> Error {
+    Error::io(
+        "the spilled shared strings are inconsistent",
+        std::io::Error::from(std::io::ErrorKind::InvalidData),
+    )
 }
 
 /// A string of 1,000 bytes that names `i`, for the tests of the string

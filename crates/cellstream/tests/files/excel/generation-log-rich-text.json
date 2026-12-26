@@ -1,0 +1,57 @@
+﻿{
+    "generatedAt":  "2026-12-26T08:55:32Z",
+    "excelVersion":  "16.0",
+    "excelBuild":  20625,
+    "uiLanguage":  1040,
+    "decimalSep":  ",",
+    "listSep":  ";",
+    "standardFont":  "Aptos Narrow 11",
+    "dpi":  96,
+    "columnWidths":  [
+
+                     ],
+    "notes":  [
+
+              ],
+    "richText":  [
+                     "no rPr after a font, A1 \u0027abcd\u0027: Verdana 14 bold True italic False underline -4142 struck False color 65280/4 superscript False | Calibri 11 bold False italic False underline -4142 struck False color 0/1 superscript False",
+                     "no rPr after a font, B1 \u0027abcd\u0027: Verdana 14 bold True italic False underline -4142 struck False color 65280/4 superscript False | Calibri 11 bold False italic False underline -4142 struck False color 0/1 superscript False",
+                     "no rPr after a font, C1 \u0027abcd\u0027: Verdana 14 bold True italic False underline -4142 struck False color 65280/4 superscript False | Calibri 11 bold False italic False underline -4142 struck False color 0/1 superscript False",
+                     "only bold, only italic, A2 \u0027abcd\u0027: Calibri 11 bold True italic False underline -4142 struck False color 0/-4105 superscript False | Calibri 11 bold False italic True underline -4142 struck False color 0/-4105 superscript False",
+                     "only bold, only italic, B2 \u0027abcd\u0027: Calibri 11 bold True italic False underline -4142 struck False color 0/-4105 superscript False | Calibri 11 bold False italic True underline -4142 struck False color 0/-4105 superscript False",
+                     "only bold, only italic, C2 \u0027abcd\u0027: Calibri 11 bold True italic False underline -4142 struck False color 0/-4105 superscript False | Calibri 11 bold False italic True underline -4142 struck False color 0/-4105 superscript False",
+                     "empty rPr, A3 \u0027abcd\u0027: Calibri 11 bold False italic False underline -4142 struck False color 0/1 superscript False | Calibri 11 bold False italic False underline -4142 struck False color 0/1 superscript False",
+                     "empty rPr, B3 \u0027abcd\u0027: Arial 20 bold True italic False underline 2 struck True color 255/3 superscript False | Arial 20 bold True italic False underline 2 struck True color 255/3 superscript False",
+                     "empty rPr, C3 \u0027abcd\u0027: Courier New 16 bold False italic True underline -4142 struck False color 0/-4105 superscript True | Courier New 16 bold False italic True underline -4142 struck False color 0/-4105 superscript True",
+                     "no rPr, then only bold, A4 \u0027abcd\u0027: Calibri 11 bold False italic False underline -4142 struck False color 0/1 superscript False | Calibri 11 bold True italic False underline -4142 struck False color 0/-4105 superscript False",
+                     "no rPr, then only bold, B4 \u0027abcd\u0027: Arial 20 bold True italic False underline 2 struck True color 255/3 superscript False | Calibri 11 bold True italic False underline -4142 struck False color 0/-4105 superscript False",
+                     "no rPr, then only bold, C4 \u0027abcd\u0027: Courier New 16 bold False italic True underline -4142 struck False color 0/-4105 superscript True | Calibri 11 bold True italic False underline -4142 struck False color 0/-4105 superscript False",
+                     "automatic colours, A5 \u0027abcd\u0027: Arial 20 bold False italic False underline -4142 struck False color 0/-4105 superscript False | Arial 20 bold False italic False underline -4142 struck False color 0/1 superscript False",
+                     "automatic colours, B5 \u0027abcd\u0027: Arial 20 bold False italic False underline -4142 struck False color 0/-4105 superscript False | Arial 20 bold False italic False underline -4142 struck False color 0/1 superscript False",
+                     "automatic colours, C5 \u0027abcd\u0027: Arial 20 bold False italic False underline -4142 struck False color 0/-4105 superscript False | Arial 20 bold False italic False underline -4142 struck False color 0/1 superscript False",
+                     "no size, no name, A6 \u0027abcd\u0027: Verdana 11 bold False italic False underline -4142 struck False color 65280/4 superscript False | Calibri 9 bold False italic False underline -4142 struck False color 65280/4 superscript False",
+                     "no size, no name, B6 \u0027abcd\u0027: Verdana 11 bold False italic False underline -4142 struck False color 65280/4 superscript False | Calibri 9 bold False italic False underline -4142 struck False color 65280/4 superscript False",
+                     "no size, no name, C6 \u0027abcd\u0027: Verdana 11 bold False italic False underline -4142 struck False color 65280/4 superscript False | Calibri 9 bold False italic False underline -4142 struck False color 65280/4 superscript False",
+                     "none and baseline, A7 \u0027abcd\u0027: Verdana 14 bold True italic False underline -4142 struck False color 65280/4 superscript False | Verdana 14 bold True italic False underline 2 struck False color 65280/4 superscript False",
+                     "none and baseline, B7 \u0027abcd\u0027: Verdana 14 bold True italic False underline -4142 struck False color 65280/4 superscript False | Verdana 14 bold True italic False underline 2 struck False color 65280/4 superscript False",
+                     "none and baseline, C7 \u0027abcd\u0027: Verdana 14 bold True italic False underline -4142 struck False color 65280/4 superscript False | Verdana 14 bold True italic False underline 2 struck False color 65280/4 superscript False",
+                     "one run, A8 \u0027abcd\u0027: Verdana 14 bold True italic False underline -4142 struck False color 65280/4 superscript False | Verdana 14 bold True italic False underline -4142 struck False color 65280/4 superscript False",
+                     "one run, B8 \u0027abcd\u0027: Verdana 14 bold True italic False underline -4142 struck False color 65280/4 superscript False | Verdana 14 bold True italic False underline -4142 struck False color 65280/4 superscript False",
+                     "one run, C8 \u0027abcd\u0027: Verdana 14 bold True italic False underline -4142 struck False color 65280/4 superscript False | Verdana 14 bold True italic False underline -4142 struck False color 65280/4 superscript False",
+                     "t, then r, A9 \u0027abcd\u0027: Calibri 11 bold False italic False underline -4142 struck False color 0/1 superscript False | Verdana 14 bold True italic False underline -4142 struck False color 65280/4 superscript False",
+                     "t, then r, B9 \u0027abcd\u0027: Arial 20 bold True italic False underline 2 struck True color 255/3 superscript False | Verdana 14 bold True italic False underline -4142 struck False color 65280/4 superscript False",
+                     "t, then r, C9 \u0027abcd\u0027: Courier New 16 bold False italic True underline -4142 struck False color 0/-4105 superscript True | Verdana 14 bold True italic False underline -4142 struck False color 65280/4 superscript False",
+                     "an escape in two runs, A10 \u0027_x0041_\u0027: Verdana 14 bold True italic False underline -4142 struck False color 65280/4 superscript False | Calibri 11 bold False italic True underline -4142 struck False color 0/-4105 superscript False",
+                     "an escape in two runs, B10 \u0027_x0041_\u0027: Verdana 14 bold True italic False underline -4142 struck False color 65280/4 superscript False | Calibri 11 bold False italic True underline -4142 struck False color 0/-4105 superscript False",
+                     "an escape in two runs, C10 \u0027_x0041_\u0027: Verdana 14 bold True italic False underline -4142 struck False color 65280/4 superscript False | Calibri 11 bold False italic True underline -4142 struck False color 0/-4105 superscript False",
+                     "two runs alike, A11 \u0027abcd\u0027: Verdana 14 bold True italic False underline -4142 struck False color 65280/4 superscript False | Verdana 14 bold True italic False underline -4142 struck False color 65280/4 superscript False",
+                     "two runs alike, B11 \u0027abcd\u0027: Verdana 14 bold True italic False underline -4142 struck False color 65280/4 superscript False | Verdana 14 bold True italic False underline -4142 struck False color 65280/4 superscript False",
+                     "two runs alike, C11 \u0027abcd\u0027: Verdana 14 bold True italic False underline -4142 struck False color 65280/4 superscript False | Verdana 14 bold True italic False underline -4142 struck False color 65280/4 superscript False",
+                     "an empty last run, A12 \u0027abcd\u0027: Calibri 11 bold False italic False underline -4142 struck False color 0/1 superscript False | Calibri 11 bold False italic False underline -4142 struck False color 0/1 superscript False",
+                     "an empty last run, B12 \u0027abcd\u0027: Arial 20 bold True italic False underline 2 struck True color 255/3 superscript False | Arial 20 bold True italic False underline 2 struck True color 255/3 superscript False",
+                     "an empty last run, C12 \u0027abcd\u0027: Courier New 16 bold False italic True underline -4142 struck False color 0/-4105 superscript True | Courier New 16 bold False italic True underline -4142 struck False color 0/-4105 superscript True"
+                 ],
+    "failed":  [
+
+               ]
+}

@@ -1,0 +1,21 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/libreoffice/rich-text-written-resaved.ods
+---
+[custom property]
+AppVersion - → String("16.0300")
+[font.script]
+0!C1 Some(Superscript) → -
+0!C2 Some(Superscript) → -
+0!C3 Some(Superscript) → -
+0!C4 Some(Superscript) → -
+0!C5 Some(Superscript) → -
+0!C6 Some(Superscript) → -
+0!C7 Some(Superscript) → -
+0!C8 Some(Superscript) → -
+0!C9 Some(Superscript) → -
+0!C10 Some(Superscript) → -
+0!C11 Some(Superscript) → -
+0!C12 Some(Superscript) → -
+[width]
+0!A:XFD - → 64

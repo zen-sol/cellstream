@@ -119,6 +119,41 @@ pub struct Font {
     pub script: Option<Script>,
 }
 
+impl Font {
+    /// This Font with what it does not say taken from `under`.
+    pub(crate) fn over(&self, under: &Self) -> Self {
+        Self {
+            name: self.name.as_ref().or(under.name.as_ref()).cloned(),
+            size: self.size.or(under.size),
+            bold: self.bold.or(under.bold),
+            italic: self.italic.or(under.italic),
+            underline: self.underline.or(under.underline),
+            strikethrough: self.strikethrough.or(under.strikethrough),
+            color: self.color.or(under.color),
+            script: self.script.or(under.script),
+        }
+    }
+
+    /// The Font of a run as its Cell gives it (spec §5.1): what of `self`,
+    /// the whole Font of the run in the file, differs from `cell`, the whole
+    /// Font of the Cell; none if nothing does. What the Cell has and the run
+    /// has not needs a value: no underline, no script, and the automatic
+    /// colour, which Excel shows black.
+    pub(crate) fn of_run(mut self, cell: &Self) -> Option<Self> {
+        if cell.underline.is_some() {
+            self.underline.get_or_insert(Underline::None);
+        }
+        if cell.script.is_some() {
+            self.script.get_or_insert(Script::Baseline);
+        }
+        if cell.color.is_some() {
+            self.color.get_or_insert(Color::rgb(0, 0, 0));
+        }
+        let font = font_difference(self, cell);
+        (font != Self::default()).then_some(font)
+    }
+}
+
 /// The borders of a [`Style`], one per side.
 ///
 /// # Examples
@@ -353,6 +388,9 @@ impl std::str::FromStr for Color {
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Underline {
+    /// No line: in the Font of a [`TextRun`](crate::TextRun) it takes away
+    /// the underline of the Cell; in that of a [`Style`] it is as `None`.
+    None,
     /// One line.
     Single,
     /// Two lines.
@@ -378,6 +416,9 @@ pub enum Underline {
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Script {
+    /// On the line: in the Font of a [`TextRun`](crate::TextRun) it takes
+    /// away the script of the Cell; in that of a [`Style`] it is as `None`.
+    Baseline,
     /// Above the line, as the 2 of m².
     Superscript,
     /// Below the line, as the 2 of H₂O.
@@ -674,7 +715,17 @@ pub(crate) fn validate(style: &Style) -> Result<()> {
             format!("indent {indent} is above {MAX_INDENT} levels"),
         ));
     }
-    if let Some(size) = style.font.size
+    validate_font(&style.font)
+}
+
+/// Checks what no File Format accepts in `font`, of a Style or of a run.
+///
+/// # Errors
+///
+/// [`ErrorKind::InvalidValue`] for a size that is not finite and greater
+/// than 0.
+pub(crate) fn validate_font(font: &Font) -> Result<()> {
+    if let Some(size) = font.size
         && !(size.is_finite() && size > 0.0)
     {
         return Err(Error::new(
@@ -765,22 +816,10 @@ pub(crate) fn with_neutrals(mut default: Style, v_align: Option<VAlign>) -> Styl
 /// `full` without what equals `default`: a Style read from a file holds
 /// only what differs from the default of its Workbook (spec §5.3).
 pub(crate) fn difference(full: Style, default: &Style) -> Style {
-    fn pick<T: PartialEq>(value: Option<T>, default: Option<&T>) -> Option<T> {
-        if value.as_ref() == default {
-            None
-        } else {
-            value
-        }
-    }
-    let mut style = Style::default();
-    style.font.name = pick(full.font.name, default.font.name.as_ref());
-    style.font.size = pick(full.font.size, default.font.size.as_ref());
-    style.font.bold = pick(full.font.bold, default.font.bold.as_ref());
-    style.font.italic = pick(full.font.italic, default.font.italic.as_ref());
-    style.font.underline = pick(full.font.underline, default.font.underline.as_ref());
-    style.font.strikethrough = pick(full.font.strikethrough, default.font.strikethrough.as_ref());
-    style.font.color = pick(full.font.color, default.font.color.as_ref());
-    style.font.script = pick(full.font.script, default.font.script.as_ref());
+    let mut style = Style {
+        font: font_difference(full.font, &default.font),
+        ..Style::default()
+    };
     style.fill = pick(full.fill, default.fill.as_ref());
     style.borders.top = pick(full.borders.top, default.borders.top.as_ref());
     style.borders.right = pick(full.borders.right, default.borders.right.as_ref());
@@ -798,6 +837,29 @@ pub(crate) fn difference(full: Style, default: &Style) -> Style {
     style.number_format = pick(full.number_format, default.number_format.as_ref());
     style.indent = pick(full.indent, default.indent.as_ref());
     style
+}
+
+/// `full` without what equals `default`.
+fn font_difference(full: Font, default: &Font) -> Font {
+    Font {
+        name: pick(full.name, default.name.as_ref()),
+        size: pick(full.size, default.size.as_ref()),
+        bold: pick(full.bold, default.bold.as_ref()),
+        italic: pick(full.italic, default.italic.as_ref()),
+        underline: pick(full.underline, default.underline.as_ref()),
+        strikethrough: pick(full.strikethrough, default.strikethrough.as_ref()),
+        color: pick(full.color, default.color.as_ref()),
+        script: pick(full.script, default.script.as_ref()),
+    }
+}
+
+/// `value`, unless it is that of the `default`.
+fn pick<T: PartialEq>(value: Option<T>, default: Option<&T>) -> Option<T> {
+    if value.as_ref() == default {
+        None
+    } else {
+        value
+    }
 }
 
 #[cfg(test)]

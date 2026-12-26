@@ -221,18 +221,27 @@ enum StyleFidelity
     case Strict;
 }
 
-/** The underline of a Font. */
+/**
+ * The underline of a Font. In that of a `TextRun`, `None` takes away the
+ * underline of the Cell; in that of a `Style` it is as `null`.
+ */
 enum Underline
 {
+    case None;
     case Single;
     case Double;
     case SingleAccounting;
     case DoubleAccounting;
 }
 
-/** The position of the text of a Font above or below its line, in smaller characters. */
+/**
+ * The position of the text of a Font above or below its line, in smaller
+ * characters. In that of a `TextRun`, `Baseline` takes away the script of the
+ * Cell; in that of a `Style` it is as `null`.
+ */
 enum Script
 {
+    case Baseline;
     case Superscript;
     case Subscript;
 }
@@ -904,7 +913,8 @@ final class Cell
  *
  * As the Cached Result of a Formula, and in a csv, only its text is written.
  * A Cell read has the text as its `$value` and this as its `$richText`, with
- * every run a `TextRun`. The constructor does not check the runs: `addRow()`
+ * every run a `TextRun` whose Font says only what differs from the Cell, and
+ * none if no run does. The constructor does not check the runs: `addRow()`
  * throws a `\TypeError` for one that is neither a string nor a `TextRun`, and
  * an `InvalidValue` for one that is not UTF-8.
  */

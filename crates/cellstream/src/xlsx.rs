@@ -10,6 +10,7 @@ mod core;
 mod custom;
 pub(crate) mod package;
 mod reader;
+mod rich_string;
 mod shared_strings;
 mod sheet;
 mod sst;
@@ -27,7 +28,7 @@ use std::mem::take;
 
 use self::package::CHUNK;
 pub use self::reader::Reader;
-use self::sst::{SharedStrings, si_len};
+use self::sst::{SharedStrings, rich_si};
 pub(crate) use self::strict::transitional_namespace;
 use self::styles::{Styles, Xf, XfLookup};
 pub(crate) use self::stylesheet::{ThemeColors, read_theme};
@@ -50,8 +51,8 @@ use crate::xml::check_xml_text;
 use crate::xml_reader::{Element, xsd_boolean};
 use crate::zip_archive::ZipArchive;
 use crate::{
-    ArrayKind, CellInput, CellRange, DocumentProperties, Error, ErrorKind, ErrorValue, Format,
-    Location, Result, SheetOptions, SheetVisibility, Style, StyleId, Value, WriteOptions,
+    ArrayKind, CellInput, CellRange, DocumentProperties, Error, ErrorKind, ErrorValue, Font,
+    Format, Location, Result, SheetOptions, SheetVisibility, Style, StyleId, Value, WriteOptions,
 };
 
 /// The [`ErrorKind::Corrupt`] error of an xlsx that cannot be read, for
@@ -416,7 +417,8 @@ impl<W: Write> Writer<W> {
     /// store, also as a Cached Result; [`ErrorKind::LimitExceeded`] also for a
     /// Formula beyond the limits of Excel (8,192 characters, 64 levels of
     /// nesting, 255 arguments, text constants of 255 characters in an array
-    /// constant). For an array Formula, [`ErrorKind::Usage`] for a kind
+    /// constant). For the Font of a run of a Rich Text, the errors of
+    /// [`add_style`](Self::add_style). For an array Formula, [`ErrorKind::Usage`] for a kind
     /// without a Formula or a range without a kind,
     /// [`ErrorKind::InvalidValue`] for a range that starts at another Cell
     /// and [`ErrorKind::LimitExceeded`] for one outside the grid;
@@ -476,13 +478,20 @@ impl<W: Write> Writer<W> {
                 .with_location(at));
             }
             let sheet = self.current.as_mut().ok_or_else(Error::no_sheet)?;
-            let (cell, date_format) = sheet
+            let (mut cell, date_format) = sheet
                 .arrays
                 .take((row, column), &input, GRID, &sheet.merges, &mut self.budget)
                 .and_then(|()| prepare(&input, (row, column)))
                 .map_err(|e| e.with_location(at.clone()))?;
             let style = self.registry.own(input.style, &at)?.or(row_style);
             let style = style.unwrap_or(StyleId::DEFAULT);
+            // Not of a Formula, whose Cached Result is the plain text, nor
+            // of a Rich Text without text, an empty Cell (spec §5.1).
+            if let (Prepared::String(_), Value::RichText(rich)) = (&cell, &input.value) {
+                let font = self.registry.get(style).map(|style| &style.font);
+                let si = rich_si(rich, font.unwrap_or(&Font::default()), &self.styles);
+                cell = Prepared::Rich(si.map_err(|e| e.with_location(at.clone()))?);
+            }
             let xf = match self.styles.xfs().cell_format(style, date_format) {
                 XfLookup::Found(xf) => xf,
                 XfLookup::New(data) => {
@@ -545,7 +554,7 @@ impl<W: Write> Writer<W> {
     ) -> Result<()> {
         let strings = cells
             .iter()
-            .filter(|(_, _, cell)| matches!(cell, Prepared::String(_)))
+            .filter(|(_, _, cell)| matches!(cell, Prepared::String(_) | Prepared::Rich(_)))
             .count();
         // The row with the widest indices bounds the row to write, so the
         // room is checked before the Strings change the table.
@@ -555,11 +564,10 @@ impl<W: Write> Writer<W> {
             .map_err(|e| e.with_location(at.clone()))?;
         let new_bytes: u64 = cells
             .iter()
-            .filter_map(|(_, _, cell)| match cell {
-                Prepared::String(text) if self.strings.find(text).is_none() => {
-                    Some(si_len(text) as u64)
-                }
-                _ => None,
+            .map(|(_, _, cell)| match cell {
+                Prepared::String(text) => self.strings.new_bytes(text) as u64,
+                Prepared::Rich(si) => self.strings.new_rich_bytes(si) as u64,
+                _ => 0,
             })
             .sum();
         if !self.strings.has_room(new_bytes) {
@@ -600,8 +608,14 @@ impl<W: Write> Writer<W> {
         }
         let mut indices = Vec::with_capacity(strings);
         for (_, _, cell) in cells {
-            if let Prepared::String(text) = cell {
-                indices.push(self.strings.add(text, &mut self.budget)?);
+            match cell {
+                Prepared::String(text) => {
+                    indices.push(self.strings.add(text, &mut self.budget)?);
+                }
+                Prepared::Rich(si) => {
+                    indices.push(self.strings.add_rich(si, &mut self.budget)?);
+                }
+                _ => {}
             }
         }
         self.serialize_row(row, cells, &indices)?;
@@ -632,7 +646,7 @@ impl<W: Write> Writer<W> {
                     self.row.push_str("/>");
                     Ok(())
                 }
-                Prepared::String(_) => {
+                Prepared::String(_) | Prepared::Rich(_) => {
                     // `commit_row` gives one index per String, in order.
                     let Some(index) = indices.next() else {
                         unreachable!("`commit_row` gives one index per String");
@@ -801,7 +815,8 @@ fn push_formula(out: &mut String, at: (u16, u64), formula: &PreparedFormula<'_>)
         Prepared::Number(value) => write!(out, "<v>{value}</v>"),
         Prepared::Bool(b) => write!(out, "<v>{}</v>", u8::from(*b)),
         Prepared::Error(code) => write!(out, "<v>{code}</v>"),
-        Prepared::Empty | Prepared::Formula(..) => Ok(()),
+        // A Cached Result is never a Rich Text.
+        Prepared::Empty | Prepared::Formula(..) | Prepared::Rich(_) => Ok(()),
     };
     out.push_str("</c>");
 }
@@ -811,6 +826,8 @@ enum Prepared<'a> {
     Empty,
     /// A String of 1 to 32,767 UTF-16 units.
     String(&'a str),
+    /// The `<si>` of a Rich Text with a text as that of a String.
+    Rich(String),
     /// The text of `<v>` (spec §9.1).
     Number(String),
     Bool(bool),
@@ -838,7 +855,7 @@ impl Prepared<'_> {
     /// The heap bytes it holds, for the row buffer (spec §10).
     fn bytes(&self) -> usize {
         match self {
-            Prepared::Number(text) => text.capacity(),
+            Prepared::Number(text) | Prepared::Rich(text) => text.capacity(),
             Prepared::Formula(formula) => formula
                 .text
                 .capacity()
@@ -890,6 +907,7 @@ fn prepare_value<'a>(value: &Value<'a>) -> Result<(Prepared<'a>, Option<u16>)> {
             check_string_units(text, "xlsx")?;
             (Prepared::String(text), None)
         }
+        // Its runs need the Style of the Cell, which `write_row` knows.
         Value::RichText(rich) => prepare_value(&Value::String(rich.text()))?,
         Value::Number(n) => {
             check_finite(*n)?;

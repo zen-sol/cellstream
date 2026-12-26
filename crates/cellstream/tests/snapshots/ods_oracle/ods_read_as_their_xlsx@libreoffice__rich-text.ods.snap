@@ -1,0 +1,16 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/libreoffice/rich-text.ods
+---
+[custom property]
+AppVersion - → String("16.0300")
+[default width]
+0 - → 58
+[property]
+author Some("") → None
+company Some("") → None
+last_modified_by Some("") → None
+[value]
+0!A5 String("line\nbelow  spaces ") → String("line\nbelow spaces")
+[width]
+0!A:XFD - → 58

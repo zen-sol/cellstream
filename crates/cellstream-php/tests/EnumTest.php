@@ -49,8 +49,8 @@ final class EnumTest extends TestCase
             'Syntax', 'UnavailableFunction', 'ArgumentCount', 'UnsupportedReference', 'MissingSheet', 'Unsupported',
         ]];
         yield 'StyleFidelity' => [StyleFidelity::class, ['Approximate', 'Strict']];
-        yield 'Underline' => [Underline::class, ['Single', 'Double', 'SingleAccounting', 'DoubleAccounting']];
-        yield 'Script' => [Script::class, ['Superscript', 'Subscript']];
+        yield 'Underline' => [Underline::class, ['None', 'Single', 'Double', 'SingleAccounting', 'DoubleAccounting']];
+        yield 'Script' => [Script::class, ['Baseline', 'Superscript', 'Subscript']];
         yield 'BorderStyle' => [BorderStyle::class, [
             'Thin', 'Medium', 'Dashed', 'Dotted', 'Thick', 'Double', 'Hair', 'MediumDashed',
             'DashDot', 'MediumDashDot', 'DashDotDot', 'MediumDashDotDot', 'SlantDashDot',

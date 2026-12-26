@@ -29,6 +29,7 @@ use CellStream\SheetWriter;
 use CellStream\Style;
 use CellStream\StyleFidelity;
 use CellStream\TextRun;
+use CellStream\Underline;
 use CellStream\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -966,6 +967,37 @@ final class WriterTest extends TestCase
         $format = $extension === 'csv' ? Format::Csv : null;
         $rows = iterator_to_array(Reader::open($path, format: $format)->firstSheet()->rows());
         self::assertSame([1 => ['Total due', 'Total due', 'Total due', null, 'end'], 2 => ['Total due']], $rows);
+    }
+
+    public function testTheRunsOfAnXlsxReadBackAndKeepWhenWrittenAgain(): void
+    {
+        // Spec §5.1 (#827 11.9c): each says what differs from the Cell.
+        $style = new Style(font: new Font(bold: true, underline: Underline::Single, script: Script::Subscript));
+        $rich = new RichText([
+            'as the Cell',
+            new TextRun('plain', new Font(bold: false, underline: Underline::None, script: Script::Baseline)),
+            new TextRun('red', new Font(name: 'Arial', size: 9.5, bold: true, color: '#C00000')),
+        ]);
+        $path = self::temporary('xlsx');
+        $writer = Writer::create($path);
+        $writer->addSheet('S')->addRow([new Cell($rich, style: $style), 'no runs']);
+        $writer->close();
+
+        $again = self::temporary('xlsx');
+        $writer = Writer::create($again);
+        $writer->addSheet('S')->addRow(Reader::open($path)->firstSheet()->cells()->current());
+        $writer->close();
+
+        foreach ([$path, $again] as $file) {
+            [$cell, $plain] = Reader::open($file)->firstSheet()->cells()->current();
+            self::assertSame('as the Cellplainred', $cell?->value);
+            self::assertNull($plain?->richText);
+            self::assertEquals([
+                new TextRun('as the Cell'),
+                new TextRun('plain', new Font(bold: false, underline: Underline::None, script: Script::Baseline)),
+                new TextRun('red', new Font(name: 'Arial', size: 9.5, color: '#C00000')),
+            ], $cell->richText?->runs);
+        }
     }
 
     public function testARunThatIsNoStringNorTextRunIsATypeErrorAndTheWriterGoesOn(): void

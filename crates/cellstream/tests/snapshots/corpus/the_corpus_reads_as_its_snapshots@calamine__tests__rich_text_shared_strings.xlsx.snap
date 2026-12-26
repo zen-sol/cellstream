@@ -16,7 +16,13 @@ default width 0 80
 style 0 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 0 String("test1") None s0
 cell 0 1 0 String("test2 other") None s0
+run 0 1 0 "test2" Some(Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None })
+run 0 1 0 " o" None
+run 0 1 0 "ther" Some(Font { name: None, size: None, bold: None, italic: None, underline: Some(Single), strikethrough: None, color: None, script: None })
 cell 0 2 0 String("test3 aaa") None s0
+run 0 2 0 "test3" Some(Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 176, b: 80 }), script: None })
+run 0 2 0 " " None
+run 0 2 0 "aaa" Some(Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 112, b: 192 }), script: None })
 cell 0 3 0 String("test4") None s0
 sheet 1 Feuil2 Visible
 default width 1 80

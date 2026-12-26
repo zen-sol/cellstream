@@ -156,6 +156,7 @@ cell 0 14 7 String("Частная собственность") None s2
 cell 0 14 8 String("") None s2
 cell 0 14 9 String("Свердловская область") None s2
 cell 0 14 10 String(" Исключен из Статрегистра ИП от 31.01.2014 ") None s2
+run 0 14 10 " Исключен из Статрегистра ИП от 31.01.2014 " Some(Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }), script: None })
 cell 0 15 0 String("Абрашкин Василий Святославович") None s2
 cell 0 15 1 String("05.03.2004") None s2
 cell 0 15 2 String("Деятельность гостиниц без ресторанов") None s2
@@ -222,4 +223,4 @@ cell 0 20 7 String("Частная собственность") None s2
 cell 0 20 8 String("") None s2
 cell 0 20 9 String("Свердловская область") None s2
 cell 0 20 10 String("") None s2
-… 23919 more lines, 23916 Cells, sha256 e9fb587210073030d7d958e4c9c39214aa67cc3369f0133575d68dc103975394
+… 24082 more lines, 23916 Cells, sha256 ef4ae9b61074c31cd5f6eacae3a94250dad476a6fc94a4bbfdbf904ce35dd380

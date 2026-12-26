@@ -90,9 +90,22 @@ cell 1 52 1 Empty None s5
 cell 1 53 1 String("Other Benefit Type Notes") None s7
 style 9 Style { font: Font { name: Some("Symbol"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 1 54 1 String("·\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0} Prescription benefits cannot be subjected to both a different co-insurance rate and separate copay.") None s9
+run 1 54 1 "·" None
+run 1 54 1 "\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0} " Some(Font { name: Some("Times New Roman"), size: Some(7.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None })
+run 1 54 1 "Prescription benefits cannot be subjected to both a different co-insurance rate and separate copay." Some(Font { name: Some("Calibri"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None })
 cell 1 55 1 String("·\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0} Preventive care visits are defined as those services covered at 100%, per section 2713 of the Affordable Care Act.") None s9
+run 1 55 1 "·" None
+run 1 55 1 "\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0} " Some(Font { name: Some("Times New Roman"), size: Some(7.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None })
+run 1 55 1 "Preventive care visits are defined as those services covered at 100%, per section 2713 of the Affordable Care Act." Some(Font { name: Some("Calibri"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None })
 cell 1 56 1 String("·\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0} Well-baby preventive care visits are included in preventive care, per section 2713 of the Affordable Care Act.") None s9
+run 1 56 1 "·" None
+run 1 56 1 "\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0} " Some(Font { name: Some("Times New Roman"), size: Some(7.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None })
+run 1 56 1 "Well-baby preventive care visits are included in preventive care, per section 2713 of the Affordable Care Act." Some(Font { name: Some("Calibri"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None })
 cell 1 57 1 String("•\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}Well-baby non-preventive care visits are included in Primary Care\u{a0}.") None s4
+run 1 57 1 "•" None
+run 1 57 1 "\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}Well-baby non-preventive care visits are included in Primary Care" None
+run 1 57 1 "\u{a0}" Some(Font { name: None, size: Some(8.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None })
+run 1 57 1 "." None
 cell 1 58 1 String("•\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}Emergency room services, all inpatient hospital services, and outpatient surgery physician/surgical services are          ") None s4
 cell 1 59 1 String("        aggregated to the stay level. ") None s4
 cell 1 60 1 String("•\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}\u{a0}Emergency room services and all inpatient hospital services include both physician and facility components. ") None s4
@@ -118,15 +131,25 @@ cell 1 78 1 Empty None s5
 cell 1 79 1 String("Frequently Asked Questions") None s3
 cell 1 80 1 Empty None s5
 cell 1 81 1 String("Q: How do I enter a typical drug benefit design, e.g. copays for the first three tiers and coinsurance for the specialty drug? (e.g. $10/$20/$50/75%)") None s5
+run 1 81 1 "Q: " None
+run 1 81 1 "How do I enter a typical drug benefit design, e.g. copays for the first three tiers and coinsurance for the specialty drug? (" Some(Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: None, script: None })
+run 1 81 1 "e.g." None
+run 1 81 1 " $10/$20/$50/75%)" Some(Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: None, script: None })
 cell 1 82 1 String("A: Deselect \"Use Integrated Medical and Drug Deductible,\" set drug deductible to desired amount (often $0) and set the specialty coinsurance rate (75%) under the general drug coinsurance rate. Next, enter the copays ($10/$20/$50) in the appropriate fields in the Drug Benefit section, deselecting \"Subject to Deductible\" and \"Subject to Coinsurance.\" Finally, select \"Subject to Deductible\" and \"Subject to Coinsurance\" for Specialty Drugs.") None s5
 cell 1 83 1 Empty None s5
 cell 1 84 1 String("Q: How do I specify a copay during the deductible range and a coinsurance rate during the coinsurance range for drug benefits?") None s5
+run 1 84 1 "Q: " None
+run 1 84 1 "How do I specify a copay during the deductible range and a coinsurance rate during the coinsurance range for drug benefits?" Some(Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: None, script: None })
 cell 1 85 1 String("A: To prevent misinterpretation of results where one intends a typical drug benefit as specified above, a separate copay and deductible for prescription fields is not directly supported.  However, a design with a copay applying during the deductible range in conjunction with coinsurance in the coinsurance range is possible by following the typical benefit drug instructions, with the exception of selecting \"Subject to Coinsurance\" for the drugs with copays.") None s5
 cell 1 86 1 Empty None s5
 cell 1 87 1 String("Q: How do I specify copays that should be paid in conjunction with coinsurance in the cost-sharing range?") None s5
+run 1 87 1 "Q: " None
+run 1 87 1 "How do I specify copays that should be paid in conjunction with coinsurance in the cost-sharing range?" Some(Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: None, script: None })
 cell 1 88 1 String("A: This feature is not supported at this time.") None s5
 cell 1 89 1 Empty None s5
 cell 1 90 1 String("Q: Changing copay and MOOP structure does not seem to affect AV by more than 0.1.") None s5
+run 1 90 1 "Q: " None
+run 1 90 1 "Changing copay and MOOP structure does not seem to affect AV by more than 0.1." Some(Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: None, script: None })
 cell 1 91 1 String("A: Ensure that all appropriate \"Subject to deductible\" and \"Subject to coinsurance\" boxes are selected.") None s5
 cell 1 92 1 Empty None s5
 cell 1 93 1 String("Notes to Users") None s3

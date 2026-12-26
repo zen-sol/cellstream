@@ -18,7 +18,7 @@ use super::package::{
 use super::shared_strings::SharedStrings;
 use super::sheet::{Context, SheetReader, Strings};
 use super::strict::transitional_relationship;
-use super::stylesheet::{read_stylesheet, read_theme};
+use super::stylesheet::{RunFonts, read_stylesheet, read_theme};
 use super::xstring::decode_xstring;
 use super::{corrupt, flag, unread};
 use crate::columns::DigitWidth;
@@ -75,10 +75,10 @@ pub struct Reader<R> {
     styles: Vec<Style>,
     /// What the Number Format of each Style makes of a serial (spec §5.1).
     date_kinds: Vec<Option<DateKind>>,
-    /// The name and the size of the Normal font.
-    pub(crate) normal_font: Font,
     /// The digits of the Normal font, for the column widths (spec §5.4).
     digit: DigitWidth,
+    /// What the Fonts of the runs are read with (spec §5.1).
+    run_fonts: RunFonts,
     /// Serials stay Numbers (spec §5.1).
     raw_dates: bool,
     /// The Core Properties part, maybe missing.
@@ -129,6 +129,16 @@ impl<R> Reader<R> {
         self.row.check_owner(id)?;
         let style = id.index().and_then(|index| self.styles.get(index));
         Ok(style.unwrap_or(&DEFAULT_STYLE))
+    }
+
+    /// The name and the size of the Normal font.
+    pub(crate) fn normal_font(&self) -> Font {
+        let normal = &self.run_fonts.normal;
+        Font {
+            name: normal.name.clone(),
+            size: normal.size,
+            ..Font::default()
+        }
     }
 }
 
@@ -204,8 +214,8 @@ impl<R: Read + Seek> Reader<R> {
             strict,
             styles: stylesheet.styles,
             date_kinds: stylesheet.date_kinds,
-            digit: DigitWidth::of_font(&stylesheet.normal_font),
-            normal_font: stylesheet.normal_font,
+            digit: DigitWidth::of_font(&stylesheet.run_fonts.normal),
+            run_fonts: stylesheet.run_fonts,
             raw_dates: options.raw_dates,
             core_part,
             app_part,
@@ -255,6 +265,7 @@ impl<R: Read + Seek> Reader<R> {
             },
             strict: self.strict,
             raw_dates: self.raw_dates,
+            run_fonts: &self.run_fonts,
         };
         let mut strings = Strings {
             table: &mut self.strings,
@@ -2129,6 +2140,17 @@ mod tests {
         strings: Option<&str>,
         options: ReadOptions,
     ) -> crate::Reader<Cursor<Vec<u8>>> {
+        sheet_with_styles(data, workbook_pr, strings, ROW_STYLES, options)
+    }
+
+    /// As [`sheet_with_strings`], with `styles` in place of [`ROW_STYLES`].
+    fn sheet_with_styles(
+        data: &str,
+        workbook_pr: &str,
+        strings: Option<&str>,
+        styles: &str,
+        options: ReadOptions,
+    ) -> crate::Reader<Cursor<Vec<u8>>> {
         let mut parts = vec![
             ("[Content_Types].xml", "<Types/>".to_owned()),
             (
@@ -2151,7 +2173,7 @@ mod tests {
             ),
             (
                 "xl/styles.xml",
-                format!("<styleSheet xmlns=\"{MAIN_NS}\">{ROW_STYLES}</styleSheet>"),
+                format!("<styleSheet xmlns=\"{MAIN_NS}\">{styles}</styleSheet>"),
             ),
             (
                 "xl/worksheets/sheet1.xml",
@@ -3656,6 +3678,225 @@ mod tests {
                 ]
             )]
         );
+    }
+
+    /// The Normal font, dark blue; a loud one; one with neither size, name nor
+    /// colour.
+    const RUN_STYLES: &str = "<fonts>\
+        <font><sz val=\"11\"/><color rgb=\"FF000080\"/><name val=\"Calibri\"/></font>\
+        <font><b/><u/><vertAlign val=\"superscript\"/><sz val=\"20\"/><color rgb=\"FFFF0000\"/>\
+        <name val=\"Arial\"/></font></fonts><cellXfs><xf/><xf fontId=\"1\"/></cellXfs>";
+
+    /// The runs of the content `item` of an `<si>`, in a Cell of the default
+    /// Style and in a loud one, the same in an `<is>`: the text of each and
+    /// what its Font says.
+    fn runs_of(item: &str) -> [Vec<(String, String)>; 2] {
+        let cell = |column: &str, style: u32| {
+            format!(
+                "<c r=\"{column}1\" s=\"{style}\" t=\"s\"><v>0</v></c>\
+                 <c r=\"{column}A1\" s=\"{style}\" t=\"inlineStr\"><is>{item}</is></c>"
+            )
+        };
+        let row = |style| format!("<row r=\"1\">{}</row>", cell("A", style));
+        [0, 1].map(|style| {
+            let mut reader = sheet_with_styles(
+                &row(style),
+                "",
+                Some(&format!("<si>{item}</si>")),
+                RUN_STYLES,
+                ReadOptions::default(),
+            );
+            let row = reader.next_row().unwrap().unwrap();
+            let [shared, inline] = [0, 26].map(|column| row.get(column).unwrap().rich_text());
+            assert_eq!(shared, inline, "{item}");
+            let runs = shared.map(|rich| {
+                let runs = rich.runs().iter().map(|run| {
+                    let font = run.font.as_ref().map_or(String::new(), says);
+                    (run.text.clone(), font)
+                });
+                runs.collect()
+            });
+            runs.unwrap_or_default()
+        })
+    }
+
+    /// What `font` says, attribute by attribute.
+    fn says(font: &crate::Font) -> String {
+        let all = [
+            font.name.clone(),
+            font.size.map(|size| size.to_string()),
+            font.bold.map(|bold| format!("b={bold}")),
+            font.italic.map(|italic| format!("i={italic}")),
+            font.underline.map(|line| format!("u={line:?}")),
+            font.strikethrough.map(|strike| format!("s={strike}")),
+            font.color.map(|color| color.to_string()),
+            font.script.map(|script| format!("{script:?}")),
+        ];
+        let said: Vec<_> = all.into_iter().flatten().collect();
+        said.join(" ")
+    }
+
+    // Spec §5.1, §9.1 (#827 11.9c), [ECMA-376-1] §18.4.4 r, §18.4.7 rPr: as
+    // Excel shows them (the probes of `.ralph/prove-fase11/tratti-xlsx/`),
+    // the runs before the first with a Font have that of the Cell and those
+    // after it the Normal font, which also gives a missing name or size; a
+    // missing colour is black; `<rPr/>` is as none, and each `<t>` decodes
+    // on its own.
+    #[test]
+    fn runs_read_as_excel_shows_them() {
+        let green =
+            "<rPr><i/><sz val=\"14\"/><color rgb=\"FF00FF00\"/><rFont val=\"Verdana\"/></rPr>";
+        let green_says = [
+            "Verdana 14 i=true #00FF00",
+            "Verdana 14 b=false i=true u=None #00FF00 Baseline",
+        ];
+        let normal_says = ["", "Calibri 11 b=false u=None #000080 Baseline"];
+        for (item, runs) in [
+            (
+                format!("<r>{green}<t>ab</t></r><r><t>cd</t></r><r><rPr/><t>e</t></r>"),
+                vec![("ab", green_says), ("cd", normal_says), ("e", normal_says)],
+            ),
+            (
+                format!("<r><t>ab</t></r><r><rPr/><t>c</t></r><r>{green}<t>d</t></r>"),
+                vec![("ab", [""; 2]), ("c", [""; 2]), ("d", green_says)],
+            ),
+            (
+                "<r><rPr><b/></rPr><t>ab</t></r>".to_owned(),
+                vec![(
+                    "ab",
+                    ["b=true #000000", "Calibri 11 u=None #000000 Baseline"],
+                )],
+            ),
+            (
+                "<r><rPr><u val=\"none\"/><color auto=\"1\"/><vertAlign val=\"baseline\"/>\
+                 <b val=\"0\"/><rFont val=\"Arial\"/></rPr><t>ab</t></r>"
+                    .to_owned(),
+                vec![(
+                    "ab",
+                    ["Arial #000000", "11 b=false u=None #000000 Baseline"],
+                )],
+            ),
+            (
+                format!("<t>ab</t><r>{green}<t>cd</t></r><t>ef</t>"),
+                vec![("ab", [""; 2]), ("cd", green_says), ("ef", [""; 2])],
+            ),
+            (
+                format!(
+                    "<r>{green}<t>_x00</t></r><r>{green}<t>41_</t></r>\
+                     <r>{green}<t>é_x0041__x005F_x0042_</t></r>"
+                ),
+                vec![
+                    ("_x00", green_says),
+                    ("41_", green_says),
+                    ("éA_x0042_", green_says),
+                ],
+            ),
+            (
+                format!(
+                    "<r>{green}<t></t></r><r><t>ab</t></r><r>{green}</r><r>{green}<t/></r>\
+                     <rPh sb=\"0\" eb=\"1\"><t>フリ</t></rPh>"
+                ),
+                vec![],
+            ),
+        ] {
+            let expected = [0, 1].map(|cell| {
+                let runs = runs
+                    .iter()
+                    .map(|(text, says)| ((*text).to_owned(), says[cell].to_owned()));
+                runs.collect::<Vec<_>>()
+            });
+            assert_eq!(runs_of(&item), expected, "{item}");
+        }
+    }
+
+    // Spec §5.1: a run whose Font is that of the Cell says nothing, and then
+    // the Cell has no runs.
+    #[test]
+    fn runs_as_the_cell_are_no_runs() {
+        let loud = "<r><rPr><b/><u/><vertAlign val=\"superscript\"/><sz val=\"20\"/>\
+                    <color rgb=\"FFFF0000\"/><rFont val=\"Arial\"/></rPr><t>ab</t></r>";
+        let [in_default, in_loud] = runs_of(loud);
+        assert_eq!(
+            in_default[0].1,
+            "Arial 20 b=true u=Single #FF0000 Superscript"
+        );
+        assert_eq!(in_loud, []);
+    }
+
+    // Spec §9.1: what cannot be read in the Font of a run is as not said, so
+    // the text of the file reads all the same.
+    #[test]
+    fn what_cannot_be_read_in_the_font_of_a_run_is_not_said() {
+        for broken in [
+            "<sz val=\"big\"/>",
+            "<sz val=\"0\"/>",
+            "<b val=\"maybe\"/>",
+            "<color theme=\"x\"/>",
+            "<color rgb=\"zz\"/>",
+            "<u val=\"wavy\"/>",
+        ] {
+            let item = format!("<r><rPr><i/>{broken}<rFont val=\"Arial\"/></rPr><t>a</t></r>");
+            let [in_default, _] = runs_of(&item);
+            let expected = ("a".to_owned(), "Arial i=true #000000".to_owned());
+            assert_eq!(in_default, [expected], "{broken}");
+        }
+    }
+
+    // Spec §10.1, §10.2: the runs of a shared string spill with it, and
+    // the name of a Font counts in the budget.
+    #[test]
+    fn the_runs_of_shared_strings_spill_with_their_text() {
+        let mut strings = String::new();
+        let mut data = String::new();
+        for index in 0..300_u32 {
+            let _ = write!(
+                strings,
+                "<si><r><t>{index:04}</t></r><r><rPr><b/><rFont val=\"F{index}\"/></rPr>\
+                 <t>{}</t></r></si><si><t>plain {index}</t></si>",
+                "s".repeat(4000)
+            );
+            let row = index + 1;
+            let _ = write!(
+                data,
+                "<row r=\"{row}\"><c r=\"A{row}\" t=\"s\"><v>{}</v></c>\
+                 <c r=\"B{row}\" t=\"s\"><v>{}</v></c></row>",
+                2 * (299 - index),
+                2 * index + 1
+            );
+        }
+        let tight = || ReadOptions::default().memory_budget(crate::MIN_MEMORY_BUDGET);
+        let mut reader = sheet_with_strings(&data, "", Some(&strings), tight());
+        let mut count = 0;
+        while let Some(row) = reader.next_row().unwrap() {
+            let index = 299 - row.index();
+            let rich = row.get(0).unwrap().rich_text().unwrap();
+            let [first, second] = rich.runs() else {
+                panic!("{} runs", rich.runs().len());
+            };
+            assert_eq!(
+                (&*first.text, &first.font),
+                (&*format!("{index:04}"), &None)
+            );
+            assert_eq!(second.text.len(), 4000);
+            let font = second.font.as_ref().unwrap();
+            assert_eq!(font.name, Some(format!("F{index}")));
+            let plain = row.get(1).unwrap();
+            assert_eq!(
+                (plain.value(), plain.rich_text()),
+                (Value::String(&format!("plain {}", row.index())), None)
+            );
+            count += 1;
+        }
+        assert_eq!(count, 300);
+
+        let long = format!(
+            "<si><r><rPr><rFont val=\"{}\"/></rPr><t>a</t></r></si>",
+            "n".repeat(300_000)
+        );
+        let data = "<row r=\"1\"><c r=\"A1\" t=\"s\"><v>0</v></c></row>";
+        let mut reader = sheet_with_strings(data, "", Some(&long), tight());
+        let error = all_rows(&mut reader).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
     }
 
     // Spec §9.1: an index past the table, an index that cannot be read, a

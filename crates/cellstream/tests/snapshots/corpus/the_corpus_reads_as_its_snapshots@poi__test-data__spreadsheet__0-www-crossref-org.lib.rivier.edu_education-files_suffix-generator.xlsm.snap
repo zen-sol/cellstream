@@ -24,6 +24,15 @@ style 0 Style { font: Font { name: None, size: Some(20.0), bold: Some(true), ita
 cell 0 0 0 String("Suffix generator instructions") None s0
 style 1 Style { font: Font { name: None, size: Some(16.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 1 0 String("Enter your prefix in C5, enter the number of DOIs you wish to generate in C6. Click submit, and your DOIs will be listed below. Click reset to start again.") None s1
+run 0 1 0 "Enter your prefix in " None
+run 0 1 0 "C5" Some(Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: None, script: None })
+run 0 1 0 ", enter the number of DOIs you wish to generate in " None
+run 0 1 0 "C6" Some(Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: None, script: None })
+run 0 1 0 ". Click " None
+run 0 1 0 "submit" Some(Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: None, script: None })
+run 0 1 0 ", and your DOIs will be listed below. Click " None
+run 0 1 0 "reset" Some(Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: None, script: None })
+run 0 1 0 " to start again." None
 style 2 Style { font: Font { name: None, size: Some(22.0), bold: Some(true), italic: None, underline: Some(Single), strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 2 0 Empty None s2
 style 3 Style { font: Font { name: None, size: Some(20.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: Some(Border { style: Medium, color: None }), right: Some(Border { style: Medium, color: None }), bottom: Some(Border { style: Thin, color: None }), left: Some(Border { style: Medium, color: None }), diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
@@ -32,6 +41,8 @@ style 4 Style { font: Font { name: None, size: Some(20.0), bold: None, italic: N
 cell 0 3 1 Empty None s4
 style 5 Style { font: Font { name: None, size: Some(20.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Medium, color: None }), bottom: Some(Border { style: Medium, color: None }), left: Some(Border { style: Medium, color: None }), diagonal: None }, h_align: Some(Left), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 4 0 String("Number of DOIs to create (max 1000)") None s5
+run 0 4 0 "Number of DOIs to create " None
+run 0 4 0 "(max 1000)" Some(Font { name: None, size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None })
 style 6 Style { font: Font { name: None, size: Some(20.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Medium, color: None }), bottom: Some(Border { style: Medium, color: None }), left: Some(Border { style: Medium, color: None }), diagonal: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@"), indent: None }
 cell 0 4 1 Empty None s6
 sheet 1 Data_sheet Hidden
