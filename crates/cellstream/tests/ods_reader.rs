@@ -851,6 +851,275 @@ fn the_text_of_a_cell_keeps_what_it_shows() {
     }
 }
 
+/// The runs of the Cells of `row`, a line each: the text of a run, then what
+/// it says of its Font in braces. No runs is an empty line.
+fn run_lines(row: &Row) -> Vec<String> {
+    let runs = |rich: &cellstream::RichText| {
+        let runs = rich.runs().iter().map(|run| {
+            let Some(font) = run.font.as_ref() else {
+                return run.text.clone();
+            };
+            let mut said = Vec::new();
+            said.extend(font.name.clone());
+            said.extend(font.size.map(|size| size.to_string()));
+            said.extend(font.bold.map(|on| format!("bold {on}")));
+            said.extend(font.italic.map(|on| format!("italic {on}")));
+            said.extend(font.underline.map(|line| format!("line {line:?}")));
+            said.extend(font.strikethrough.map(|on| format!("struck {on}")));
+            said.extend(
+                font.color
+                    .map(|c| format!("#{:02x}{:02x}{:02x}", c.r(), c.g(), c.b())),
+            );
+            said.extend(font.script.map(|script| format!("{script:?}")));
+            format!("{}{{{}}}", run.text, said.join(", "))
+        });
+        runs.collect::<Vec<_>>().join("|")
+    };
+    row.cells()
+        .map(|(_, cell)| cell.rich_text().map_or_default(runs))
+        .collect()
+}
+
+/// The runs of a Cell in bold red of 20 points for each of `contents`, with
+/// the text styles of the test; `attributes` are those of the Cells.
+fn span_runs(attributes: &str, contents: &[&str]) -> Vec<String> {
+    let style = |name: &str, more: &str, properties: &str| {
+        format!(
+            r#"<style:style style:name="{name}" {more}><style:text-properties {properties}/></style:style>"#
+        )
+    };
+    let text = |name, properties| style(name, r#"style:family="text""#, properties);
+    let child = r#"style:family="text" style:parent-style-name="Common""#;
+    let automatic = [
+        style(
+            "ce1",
+            r#"style:family="table-cell""#,
+            r##"fo:font-size="20pt" fo:font-weight="bold" fo:color="#ff0000""##,
+        ),
+        style(
+            "ce2",
+            r#"style:family="table-cell""#,
+            r#"style:text-position="super 58%" style:text-underline-style="solid""#,
+        ),
+        text("I", r#"fo:font-style="italic""#),
+        text("I", r#"fo:font-weight="normal""#),
+        text("N", r#"fo:font-weight="normal""#),
+        text("U", r#"style:text-underline-style="solid""#),
+        text("NU", r#"style:text-underline-style="none""#),
+        text("Line", r#"style:text-position="0% 100%""#),
+        text("Sub", r#"style:text-position="sub 58%""#),
+        text("Window", r##"style:use-window-font-color="true" fo:color="#00ff00""##),
+        text("Green", r##"fo:color="#00ff00""##),
+        style("Child", child, r#"fo:font-style="italic""#),
+        text("Bad", r#"fo:font-size="big" fo:font-weight="heavy" fo:color="reddish" style:text-position="weird" fo:font-style="italic""#),
+        style("P", r#"style:family="paragraph""#, r#"fo:font-style="italic""#),
+    ]
+    .concat();
+    let part = format!(
+        r#"<office:document-styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"><office:styles>{}{}</office:styles></office:document-styles>"#,
+        text("Common", r##"fo:font-weight="normal" fo:color="#0000ff""##),
+        text("I", r#"fo:font-size="7pt""#),
+    );
+    let cell =
+        |content: &&str| format!("<table:table-cell {attributes}>{content}</table:table-cell>");
+    let cells: Vec<_> = contents.iter().map(cell).collect();
+    let row = format!("<table:table-row>{}</table:table-row>", cells.concat());
+    let tables = table("S", &row);
+    let file = package_with(&automatic, &tables, &[("styles.xml", &part)]);
+    let mut reader = ods::Reader::open(file, ReadOptions::default()).unwrap();
+    reader.select_sheet(0).unwrap();
+    run_lines(&rows(&mut reader).unwrap()[0])
+}
+
+/// The attributes of a Cell of [`span_runs`].
+const RED: &str = r#"table:style-name="ce1" office:value-type="string""#;
+
+// ODF 1.4 Part 3 §6.1.7 text:span, §16.29.29; spec §9.3 (#827 11.9d): what
+// the style of a span does not say is of its Cell, or of the span around it.
+#[test]
+fn the_spans_of_a_cell_are_runs() {
+    let cases = [
+        (
+            r#"<text:p>ab<text:span text:style-name="I">cd</text:span>ef</text:p>"#,
+            "ab|cd{italic true}|ef",
+        ),
+        (
+            r#"<text:p>ab<text:span text:style-name="N">cd</text:span></text:p>"#,
+            "ab|cd{bold false}",
+        ),
+        // A common style of `styles.xml`, alone and as a parent.
+        (
+            r#"<text:p>ab<text:span text:style-name="Common">cd</text:span></text:p>"#,
+            "ab|cd{bold false, #0000ff}",
+        ),
+        (
+            r#"<text:p>ab<text:span text:style-name="Child">cd</text:span></text:p>"#,
+            "ab|cd{bold false, italic true, #0000ff}",
+        ),
+        // A span that says nothing.
+        (
+            r#"<text:p>ab<text:span text:style-name="Nope">cd</text:span></text:p>"#,
+            "",
+        ),
+        (r"<text:p>ab<text:span>cd</text:span></text:p>", ""),
+        // One inside another.
+        (
+            r#"<text:p><text:span text:style-name="I">cd<text:span text:style-name="U">ef</text:span>gh</text:span>ij</text:p>"#,
+            "cd{italic true}|ef{italic true, line Single}|gh{italic true}|ij",
+        ),
+        (
+            r#"<text:p><text:span text:style-name="I">cd<text:span text:style-name="Nope">ef</text:span></text:span>gh</text:p>"#,
+            "cdef{italic true}|gh",
+        ),
+        // A link and the style of a paragraph are not runs.
+        (
+            r#"<text:p text:style-name="P">ab<text:a xlink:href="x" text:style-name="I">cd</text:a></text:p>"#,
+            "",
+        ),
+        (
+            r#"<text:p>ab<text:a xlink:href="x"><text:span text:style-name="I">cd</text:span></text:a></text:p>"#,
+            "ab|cd{italic true}",
+        ),
+        // §20.395: the automatic colour.
+        (
+            r#"<text:p>ab<text:span text:style-name="Window">cd</text:span></text:p>"#,
+            "ab|cd{#000000}",
+        ),
+        (
+            r#"<text:p><text:span text:style-name="Window"><text:span text:style-name="I">a</text:span><text:span text:style-name="Green">b</text:span></text:span></text:p>"#,
+            "a{italic true, #000000}|b{#00ff00}",
+        ),
+        // What cannot be read is not said.
+        (
+            r#"<text:p>ab<text:span text:style-name="Bad">cd</text:span></text:p>"#,
+            "ab|cd{italic true}",
+        ),
+        // The ones next to each other that say the same are one.
+        (
+            r#"<text:p><text:span text:style-name="I">ab</text:span><text:span text:style-name="I"/><text:span text:style-name="I">cd</text:span></text:p>"#,
+            "abcd{italic true}",
+        ),
+        (
+            r#"<text:p>ab<text:span text:style-name="I"/>cd</text:p>"#,
+            "",
+        ),
+    ];
+    let contents = cases.map(|(content, _)| content);
+    for ((content, expected), read) in cases.iter().zip(span_runs(RED, &contents)) {
+        assert_eq!(read, *expected, "{content}");
+    }
+    let raised = r#"table:style-name="ce2" office:value-type="string""#;
+    let contents = [
+        r#"<text:p>ab<text:span text:style-name="Line">cd</text:span></text:p>"#,
+        r#"<text:p>ab<text:span text:style-name="Sub">cd</text:span></text:p>"#,
+        r#"<text:p>ab<text:span text:style-name="NU">cd</text:span></text:p>"#,
+    ];
+    assert_eq!(
+        span_runs(raised, &contents),
+        ["ab|cd{Baseline}", "ab|cd{Subscript}", "ab|cd{line None}"]
+    );
+}
+
+// ODF 1.4 Part 3 §6.1.2; spec §9.3 (#827 11.9d): white space across the edge
+// of a span has the Font of its first character, the LF between two
+// paragraphs that of what comes before it.
+#[test]
+fn white_space_is_in_the_run_where_it_begins() {
+    let cases = [
+        (
+            r#"<text:p>ab<text:span text:style-name="I"> cd </text:span> ef</text:p>"#,
+            "ab| cd {italic true}|ef",
+        ),
+        (
+            r#"<text:p>ab <text:span text:style-name="I"> cd</text:span></text:p>"#,
+            "ab |cd{italic true}",
+        ),
+        (
+            r#"<text:p>ab<text:span text:style-name="I"> </text:span>ef</text:p>"#,
+            "ab| {italic true}|ef",
+        ),
+        (
+            r#"<text:p>ab<text:span text:style-name="I"> </text:span></text:p>"#,
+            "",
+        ),
+        (
+            r#"<text:p>ab<text:span text:style-name="I"><text:s text:c="3"/><text:tab/>c</text:span></text:p>"#,
+            "ab|   \tc{italic true}",
+        ),
+        (
+            r#"<text:p>ab<text:span text:style-name="I">c<text:line-break/></text:span>d</text:p>"#,
+            "ab|c\n{italic true}|d",
+        ),
+        (
+            r#"<text:p>x<text:span text:style-name="I">ab</text:span></text:p><text:p>cd</text:p>"#,
+            "x|ab\n{italic true}|cd",
+        ),
+        (
+            r#"<text:p>ab</text:p><text:p><text:span text:style-name="I">cd</text:span></text:p>"#,
+            "ab\n|cd{italic true}",
+        ),
+        (
+            r#"<text:p/><text:p><text:span text:style-name="I">cd</text:span></text:p>"#,
+            "\n|cd{italic true}",
+        ),
+        (
+            r#"<text:p>x<text:span text:style-name="I">ab</text:span></text:p><text:p/><text:p>cd</text:p>"#,
+            "x|ab\n\n{italic true}|cd",
+        ),
+    ];
+    let contents = cases.map(|(content, _)| content);
+    for ((content, expected), read) in cases.iter().zip(span_runs(RED, &contents)) {
+        assert_eq!(read, *expected, "{content}");
+    }
+}
+
+// Spec §5.1, §9.3 (#827 11.9d): only a String that is the text of its
+// paragraphs has runs, as in Excel and LibreOffice; each copy of a repeated
+// Cell has them.
+#[test]
+fn only_the_text_of_the_paragraphs_has_runs() {
+    let content = r#"<text:p>ab<text:span text:style-name="I">cd</text:span></text:p>"#;
+    for (attributes, expected) in [
+        ("", vec!["ab|cd{italic true}"]),
+        (
+            r#"office:value-type="string" table:number-columns-repeated="3""#,
+            vec!["ab|cd{italic true}"; 3],
+        ),
+        (
+            r#"office:value-type="string" office:string-value="abcd""#,
+            vec![""],
+        ),
+        (r#"office:value-type="float" office:value="1""#, vec![""]),
+        (
+            r#"office:value-type="string" table:formula="of:=[.A9]""#,
+            vec![""],
+        ),
+    ] {
+        assert_eq!(span_runs(attributes, &[content]), expected, "{attributes}");
+    }
+}
+
+// Spec §10.1: the runs of a Cell and the styles of the spans one inside the
+// other count in the Memory Budget.
+#[test]
+fn the_runs_of_a_cell_count_in_the_memory_budget() {
+    let span = r#"<style:style style:name="T1" style:family="text"><style:text-properties fo:font-style="italic"/></style:style>"#;
+    let open = r#"<text:span text:style-name="T1">"#;
+    let one = format!("{open}a</text:span>b").repeat(40_000);
+    let nested = format!(
+        "{open}{}</text:span>",
+        format!("{open}</text:span>").repeat(40_000)
+    );
+    for content in [one, nested] {
+        let tables = table("S", &text_row(&content));
+        let options = ReadOptions::default().memory_budget(1 << 20);
+        let mut reader = ods::Reader::open(package(span, &tables), options).unwrap();
+        reader.select_sheet(0).unwrap();
+        let error = reader.next_row().err().unwrap();
+        assert_eq!(error.kind(), cellstream::ErrorKind::MemoryBudgetExceeded);
+    }
+}
+
 // ODF 1.4 Part 3 §19.768: text:c is a nonNegativeInteger; spec §9.3 (user
 // decision in 6.12): another one is broken, at its Cell.
 #[test]

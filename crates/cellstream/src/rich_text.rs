@@ -182,7 +182,9 @@ impl PackedRuns {
 
 /// The runs of `packed`, a text of [`PackedRuns`]: the bytes of the text of
 /// each and its whole Font, or none for that of the Cell.
-pub(crate) fn unpack_runs(mut packed: &str) -> impl Iterator<Item = (usize, Option<Font>)> + '_ {
+pub(crate) fn unpack_runs(
+    mut packed: &str,
+) -> impl Iterator<Item = (usize, Option<Font>)> + Clone + '_ {
     std::iter::from_fn(move || {
         let mut field = || {
             let (field, rest) = packed.split_once(' ')?;

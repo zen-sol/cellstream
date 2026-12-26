@@ -5,6 +5,7 @@
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{BufRead, BufReader, Read, Seek};
+use std::sync::Arc;
 
 use super::columns::{ColumnSheet, Written};
 use super::parents::Parents;
@@ -12,7 +13,7 @@ use super::{ENTRY_ESTIMATE, OFFICE_NS, STYLE_NS, corrupt};
 use crate::columns::DigitWidth;
 use crate::memory::{Charge, MemoryBudget};
 use crate::number_format::from_ods::DataStyles;
-use crate::style::from_ods::{Properties, font_face};
+use crate::style::from_ods::{Properties, TextStyle, font_face};
 use crate::style::{difference, with_neutrals};
 use crate::xml_reader::{Element, OwnedElement, XmlEvent, XmlReader};
 use crate::zip_source::ZipSource;
@@ -36,9 +37,11 @@ pub(super) struct CellStyles {
     charge: Charge,
     /// The capacity of `styles` in the Memory Budget.
     styles_charge: Charge,
-    /// The name and the size of the Normal font: for Excel the one of the
-    /// default of the Workbook (`normal-font-*.ods`).
-    pub(super) normal_font: Font,
+    /// The whole Font of the default of the Workbook: for Excel its name and
+    /// its size are those of the Normal font (`normal-font-*.ods`).
+    pub(super) font: Font,
+    /// The text styles, those of the `text:span`, by name.
+    texts: BTreeMap<String, Arc<TextStyle>>,
 }
 
 /// The cell styles while the package opens: the common styles of
@@ -60,18 +63,24 @@ pub(super) struct StyleSheet {
     automatic: Vec<(String, Properties, Option<String>)>,
     /// The names in `automatic`.
     automatic_names: BTreeSet<String>,
+    /// Each common text style (the family `text`) with its parents.
+    common_texts: BTreeMap<String, Properties>,
+    /// Each automatic text style.
+    texts: BTreeMap<String, Arc<TextStyle>>,
     /// The names of the font faces of `content.xml` in `faces`.
     content_faces: BTreeSet<String>,
     /// The column styles of both parts, in their own charge.
     columns: ColumnSheet,
-    /// What `faces`, `common`, `automatic_names`, `content_faces` and the
-    /// strings of `automatic` hold in the Memory Budget.
+    /// What `faces`, `common`, `automatic_names`, `common_texts`, `texts`,
+    /// `content_faces` and the strings of `automatic` hold in the Memory
+    /// Budget.
     charge: Charge,
     /// The capacity of `automatic` in the Memory Budget.
     automatic_charge: Charge,
 }
 
-/// An automatic cell style whose elements of properties are being read.
+/// An automatic cell or text style whose elements of properties are being
+/// read.
 pub(super) struct Automatic {
     name: String,
     properties: Properties,
@@ -183,6 +192,47 @@ impl StyleSheet {
         }))
     }
 
+    /// As [`open_automatic`](Self::open_automatic), for a `style:style` of the
+    /// family `text`; without a parent it says nothing.
+    ///
+    /// # Errors
+    ///
+    /// [`crate::ErrorKind::Corrupt`] for attributes that are not well
+    /// formed.
+    pub(super) fn open_text(&self, element: &Element<'_>) -> Result<Option<Automatic>> {
+        let Some(name) = element.attribute(Some(STYLE_NS), "name")? else {
+            return Ok(None);
+        };
+        let parent = element
+            .attribute(Some(STYLE_NS), "parent-style-name")?
+            .and_then(|parent| self.common_texts.get(parent.as_ref()));
+        Ok(Some(Automatic {
+            name: name.into_owned(),
+            properties: parent.cloned().unwrap_or_else(Properties::of_text),
+            data_style: None,
+        }))
+    }
+
+    /// Adds the text style `automatic`, whose elements are all read, unless
+    /// one with its name came first, as for a cell style.
+    ///
+    /// # Errors
+    ///
+    /// [`crate::ErrorKind::MemoryBudgetExceeded`] if it does not fit.
+    pub(super) fn add_text(
+        &mut self,
+        automatic: Automatic,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        if !self.texts.contains_key(&automatic.name) {
+            let style = automatic.properties.text_style();
+            self.charge
+                .add(budget, text_bytes(&automatic.name, &style))?;
+            self.texts.insert(automatic.name, Arc::new(style));
+        }
+        Ok(())
+    }
+
     /// Applies the element of properties `element` to `automatic`.
     ///
     /// # Errors
@@ -230,9 +280,30 @@ impl StyleSheet {
     ///
     /// [`crate::ErrorKind::MemoryBudgetExceeded`] if the Styles do not fit.
     pub(super) fn finish(mut self, budget: &mut MemoryBudget) -> Result<CellStyles> {
-        let built = self.build(budget);
+        let built = self.build(budget).and_then(|mut styles| {
+            let added = self.build_texts(&mut styles, budget);
+            if added.is_err() {
+                styles.charge.clear(budget);
+                styles.styles_charge.clear(budget);
+            }
+            added.map(|()| styles)
+        });
         self.release(budget);
         built
+    }
+
+    /// Gives `styles` the text styles, where an automatic one wins too.
+    fn build_texts(&mut self, styles: &mut CellStyles, budget: &mut MemoryBudget) -> Result<()> {
+        styles.texts = std::mem::take(&mut self.texts);
+        for (name, properties) in &self.common_texts {
+            if !styles.texts.contains_key(name) {
+                let style = Arc::new(properties.text_style());
+                styles.texts.insert(name.clone(), style);
+            }
+        }
+        let bytes = styles.texts.iter();
+        let bytes = bytes.map(|(name, style)| text_bytes(name, style)).sum();
+        styles.charge.add(budget, bytes)
     }
 
     fn build(&self, budget: &mut MemoryBudget) -> Result<CellStyles> {
@@ -253,8 +324,7 @@ impl StyleSheet {
             styles.styles_charge.clear(budget);
             return Err(error);
         }
-        styles.normal_font.name = name.cloned();
-        styles.normal_font.size = default.font.size;
+        styles.font = default.font.clone();
         let entries = self
             .common
             .iter()
@@ -292,6 +362,8 @@ impl StyleSheet {
         self.common.clear();
         self.automatic.clear();
         self.automatic_names.clear();
+        self.common_texts.clear();
+        self.texts.clear();
         self.charge.clear(budget);
         self.automatic_charge.clear(budget);
         self.data_styles.release(budget);
@@ -302,7 +374,12 @@ impl StyleSheet {
 impl CellStyles {
     /// The digits of the Normal font, for the column widths.
     pub(super) fn digit(&self) -> DigitWidth {
-        DigitWidth::of_font(&self.normal_font)
+        DigitWidth::of_font(&self.font)
+    }
+
+    /// The text style `name`; none if it does not exist.
+    pub(super) fn text(&self, name: &str) -> Option<&Arc<TextStyle>> {
+        self.texts.get(name)
     }
 
     /// Adds the Style of the cell style `name` as the next [`StyleId`].
@@ -349,6 +426,8 @@ struct Common {
     default_read: bool,
     /// Each `style:style` of the family `table-cell`, by name.
     named: BTreeMap<String, Named>,
+    /// Each one of the family `text`, by name.
+    texts: BTreeMap<String, Named>,
     /// The data styles (§16.29), in their own charge.
     data_styles: DataStyles,
     /// The column styles, in their own charge.
@@ -379,7 +458,12 @@ fn add_face(
     Ok(())
 }
 
-/// A common cell style as written.
+/// The bytes accounted for the text style `name`, `style`.
+fn text_bytes(name: &str, style: &TextStyle) -> usize {
+    name.len() + style.bytes() + ENTRY_ESTIMATE
+}
+
+/// A common cell or text style as written.
 struct Named {
     parent: Option<String>,
     /// `style:data-style-name` (§19.473.3).
@@ -391,6 +475,7 @@ struct Named {
 enum Open {
     Default,
     Named(String, Named),
+    Text(String, Named),
     /// A column style (spec §9.3, Q11).
     Column(String, Written),
     /// A style that does not count: of another family, without a name, or
@@ -454,7 +539,9 @@ impl Common {
                         4 => {
                             let elements = match open.as_mut() {
                                 Some(Open::Default) => Some(&mut self.default),
-                                Some(Open::Named(_, named)) => Some(&mut named.elements),
+                                Some(Open::Named(_, named) | Open::Text(_, named)) => {
+                                    Some(&mut named.elements)
+                                }
                                 Some(Open::Column(_, written)) => {
                                     written.child(&element)?;
                                     None
@@ -477,35 +564,7 @@ impl Common {
                             in_styles = false;
                             in_automatic = false;
                         }
-                        3 => {
-                            // The elements of the closed style are final:
-                            // their capacity joins what the styles hold.
-                            let elements = self.elements_charge.bytes();
-                            self.elements_charge.clear(budget);
-                            self.charge.add(budget, elements)?;
-                            let named = match open.take() {
-                                Some(Open::Column(name, written)) => {
-                                    self.columns.add_common(name, written, budget)?;
-                                    None
-                                }
-                                Some(Open::Named(name, named)) => Some((name, named)),
-                                Some(Open::Default) => {
-                                    self.default_read = true;
-                                    None
-                                }
-                                _ => None,
-                            };
-                            if let Some((name, named)) = named {
-                                let strings = [&named.parent, &named.data_style]
-                                    .into_iter()
-                                    .flatten()
-                                    .map(String::len)
-                                    .sum::<usize>();
-                                self.charge
-                                    .add(budget, name.len() + strings + ENTRY_ESTIMATE)?;
-                                self.named.insert(name, named);
-                            }
-                        }
+                        3 => self.close(open.take(), budget)?,
                         _ => {}
                     }
                     depth = depth.saturating_sub(1);
@@ -514,6 +573,33 @@ impl Common {
                 XmlEvent::Text(_) | XmlEvent::Other => {}
             }
         }
+    }
+
+    /// Adds the style `open`, whose elements are all read.
+    fn close(&mut self, open: Option<Open>, budget: &mut MemoryBudget) -> Result<()> {
+        // The elements of the closed style are final: their capacity joins
+        // what the styles hold.
+        let elements = self.elements_charge.bytes();
+        self.elements_charge.clear(budget);
+        self.charge.add(budget, elements)?;
+        let (family, name, named) = match open {
+            Some(Open::Named(name, named)) => (&mut self.named, name, named),
+            Some(Open::Text(name, named)) => (&mut self.texts, name, named),
+            Some(Open::Column(name, written)) => {
+                return self.columns.add_common(name, written, budget);
+            }
+            Some(Open::Default) => {
+                self.default_read = true;
+                return Ok(());
+            }
+            Some(Open::Skipped) | None => return Ok(()),
+        };
+        let strings = [&named.parent, &named.data_style].into_iter().flatten();
+        let strings = strings.map(String::len).sum::<usize>();
+        self.charge
+            .add(budget, name.len() + strings + ENTRY_ESTIMATE)?;
+        family.insert(name, named);
+        Ok(())
     }
 
     /// The Styles of the default and of the common styles, each with its
@@ -526,7 +612,18 @@ impl Common {
         sheet.base.forget_wrap();
         let mut resolved = BTreeMap::new();
         for name in self.named.keys() {
-            self.resolve(name, &sheet.base, &mut resolved)?;
+            self.resolve(&self.named, name, &sheet.base, &mut resolved)?;
+        }
+        let mut texts = BTreeMap::new();
+        for name in self.texts.keys() {
+            self.resolve(&self.texts, name, &Properties::of_text(), &mut texts)?;
+        }
+        for (name, found) in texts {
+            if let Err(error) = sheet.charge.add(budget, name.len() + PROPERTIES_ESTIMATE) {
+                sheet.charge.clear(budget);
+                return Err(error);
+            }
+            sheet.common_texts.insert(name.to_owned(), found.properties);
         }
         for (name, found) in resolved {
             let data = found.data_style.map(str::to_owned);
@@ -561,9 +658,11 @@ impl Common {
             return Ok(Written::open(element)?
                 .map_or(Open::Skipped, |(name, written)| Open::Column(name, written)));
         }
-        if family.as_deref() != Some("table-cell") {
+        let text = family.as_deref() == Some("text") && element.is(STYLE_NS, "style");
+        if !text && family.as_deref() != Some("table-cell") {
             return Ok(Open::Skipped);
         }
+        let named = if text { &self.texts } else { &self.named };
         if element.is(STYLE_NS, "default-style") {
             // Spec §9.3 (user decision in 6.25): the first one wins.
             return Ok(if self.default_read {
@@ -578,7 +677,7 @@ impl Common {
         match element.attribute(Some(STYLE_NS), "name")? {
             // ODF 1.4 Part 3 §19.502.2: one name per family; the first wins
             // (my choice).
-            Some(name) if !self.named.contains_key(name.as_ref()) => {
+            Some(name) if !named.contains_key(name.as_ref()) => {
                 let parent = element
                     .attribute(Some(STYLE_NS), "parent-style-name")?
                     .map(Cow::into_owned);
@@ -590,16 +689,18 @@ impl Common {
                     data_style,
                     elements: Vec::new(),
                 };
-                Ok(Open::Named(name.into_owned(), named))
+                let open = if text { Open::Text } else { Open::Named };
+                Ok(open(name.into_owned(), named))
             }
             _ => Ok(Open::Skipped),
         }
     }
 
-    /// The properties of the common style `name` with its [`Parents`], into
-    /// `resolved`.
+    /// The properties of the common style `name` of `family` with its
+    /// [`Parents`], from `base` on, into `resolved`.
     fn resolve<'a>(
-        &'a self,
+        &self,
+        family: &'a BTreeMap<String, Named>,
         name: &'a str,
         base: &Properties,
         resolved: &mut BTreeMap<&'a str, Resolved<'a>>,
@@ -608,11 +709,11 @@ impl Common {
             return Ok(());
         }
         let mut parents = Parents::new(name, |link| {
-            self.named
+            family
                 .get(link)?
                 .parent
                 .as_deref()
-                .filter(|parent| self.named.contains_key(*parent))
+                .filter(|parent| family.contains_key(*parent))
         });
         let mut chain = Vec::new();
         let mut start = base;
@@ -632,7 +733,7 @@ impl Common {
         let mut properties = start.clone();
         let mut links = Vec::with_capacity(chain.len());
         for (position, link) in chain.iter().enumerate().rev() {
-            if let Some(named) = self.named.get(*link) {
+            if let Some(named) = family.get(*link) {
                 for element in &named.elements {
                     properties.apply(element, &self.faces)?;
                 }

@@ -9,17 +9,21 @@
 //! Budget up to half of it and at most 4 MiB; then the cache freezes and
 //! new strings are appended even if repeated (spec §10.2).
 
+use std::borrow::Cow;
+use std::fmt::Write as _;
 use std::io::{self, BufReader, BufWriter, Read, Seek, SeekFrom, Write};
 
 use std::mem::take;
 
 use super::record::{Chars, MAX_DATA, Record, kind};
+use super::strings::{HIGH_BYTE, RICH};
+use super::styles::Styles;
 use crate::error::fit;
 use crate::memory::MemoryBudget;
 use crate::process::Owned;
 use crate::string_cache::{Entry, StringCache, write_failed};
 use crate::temp::TempFile;
-use crate::{Error, ErrorKind, Result};
+use crate::{Error, ErrorKind, Font, Result, RichText};
 
 /// [MS-XLS] 2.4.107 `ExtSST`: `dsst` is `cstUnique / 128 + 1`, at least 8.
 const DSST_DIVISOR: u32 = 128;
@@ -31,6 +35,63 @@ const MAX_UNIQUE: u32 = u16::MAX as u32 * DSST_DIVISOR - 1;
 /// of one [MS-XLS] 2.5.167 `ISSTInf`.
 const EXT_SST_FIXED_LEN: u64 = 4 + 2;
 const ISST_INF_LEN: u64 = 8;
+
+/// A [MS-XLS] 2.5.132 `FormatRun`: where a run starts, in UTF-16 units, and
+/// the `FontIndex` of its Font.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct FormatRun {
+    ich: u16,
+    ifnt: u16,
+}
+
+/// The bytes of a [`FormatRun`].
+const RUN_LEN: usize = 4;
+
+/// The `FormatRun` of `rich` in a Cell whose Style has the Font `cell`, with
+/// their Fonts added to `styles` (spec §9.2): each run has its whole Font, but
+/// a first one without a Font, which is that of the Cell and needs none. A run
+/// without text is left out.
+///
+/// # Errors
+///
+/// Those of the Font of a Style.
+pub(super) fn format_runs(
+    rich: &RichText,
+    cell: Option<&Font>,
+    styles: &mut Styles,
+    budget: &mut MemoryBudget,
+) -> Result<Vec<FormatRun>> {
+    let cell = &cell.cloned().unwrap_or_default();
+    let mut runs = Vec::new();
+    let mut ich = 0;
+    for run in rich.runs().iter().filter(|run| !run.text.is_empty()) {
+        let ifnt = match &run.font {
+            Some(font) => Some(styles.run_font(&font.over(cell), budget)?),
+            None if ich == 0 => None,
+            None => Some(styles.run_font(cell, budget)?),
+        };
+        if let Some(ifnt) = ifnt {
+            let ich = fit(ich, "ich")?;
+            runs.push(FormatRun { ich, ifnt });
+        }
+        ich += run.text.encode_utf16().count();
+    }
+    Ok(runs)
+}
+
+/// The key of `text` with `runs` in the cache.
+fn key<'t>(text: &'t str, runs: &[FormatRun]) -> (Cow<'t, str>, Entry) {
+    if runs.is_empty() {
+        return (Cow::Borrowed(text), Entry::Text);
+    }
+    // The count first, to tell the runs from a text like them.
+    let mut key = format!("{} ", runs.len());
+    for FormatRun { ich, ifnt } in runs {
+        let _ = write!(key, "{ich} {ifnt} ");
+    }
+    key.push_str(text);
+    (Cow::Owned(key), Entry::Rich)
+}
 
 /// The strings of a Workbook being written.
 pub(crate) struct SharedStrings {
@@ -54,38 +115,51 @@ impl SharedStrings {
         }
     }
 
-    /// The index of `text` in the table, appending it if needed. `text` has
-    /// at most 32,767 UTF-16 units (checked by the caller).
+    /// The index of `text` with `runs` in the table, appending it if needed.
+    /// `text` has at most 32,767 UTF-16 units (checked by the caller).
     ///
     /// # Errors
     ///
     /// [`ErrorKind::Io`](crate::ErrorKind::Io) if the temporary file fails.
-    pub(crate) fn add(&mut self, text: &str, budget: &mut MemoryBudget) -> Result<u32> {
+    pub(super) fn add(
+        &mut self,
+        text: &str,
+        runs: &[FormatRun],
+        budget: &mut MemoryBudget,
+    ) -> Result<u32> {
         let file = &mut self.file;
         let packer = &mut self.packer;
         let (unique, total) = (&mut self.unique, &mut self.total);
-        self.cache
-            .add(text, Entry::Text, unique, total, budget, || {
-                let chars = Chars::new(text);
-                let cch: u16 = fit(chars.count, "cch")?;
-                file.write_all(&[u8::from(chars.high_byte)])
-                    .map_err(write_failed)?;
-                file.write_all(&cch.to_le_bytes()).map_err(write_failed)?;
-                file.write_all(&chars.bytes).map_err(write_failed)?;
-                packer.string(&chars, &mut None).map_err(write_failed)?;
-                Ok(())
-            })
+        let (key, entry) = key(text, runs);
+        self.cache.add(&key, entry, unique, total, budget, || {
+            let chars = Chars::new(text);
+            let runs: Vec<u8> = runs
+                .iter()
+                .flat_map(|run| [run.ich.to_le_bytes(), run.ifnt.to_le_bytes()])
+                .flatten()
+                .collect();
+            let head = packer
+                .string(&chars, &runs, &mut None)
+                .map_err(write_failed)?
+                .head;
+            for bytes in [&head, &chars.bytes, &runs] {
+                file.write_all(bytes).map_err(write_failed)?;
+            }
+            Ok(())
+        })
     }
 
-    /// Counts `text` among the `new` entries of a row unless it is in the
-    /// cache, even when repeated in the row (spec §9.2).
+    /// Counts `text` with `runs` among the `new` entries of a row unless it is
+    /// in the cache, even when repeated in the row (spec §9.2).
     ///
     /// # Errors
     ///
     /// [`ErrorKind::LimitExceeded`](crate::ErrorKind::LimitExceeded) if the
     /// table has no room for it.
-    pub(crate) fn check_room(&self, text: &str, new: &mut u32) -> Result<()> {
-        if !self.contains(text) {
+    pub(super) fn check_room(&self, text: &str, runs: &[FormatRun], new: &mut u32) -> Result<()> {
+        // Any string that is not in the cache is a new entry of the table.
+        let (key, entry) = key(text, runs);
+        if self.cache.get(&key, entry).is_none() {
             *new += 1;
         }
         if *new > self.room() {
@@ -95,12 +169,6 @@ impl SharedStrings {
             ));
         }
         Ok(())
-    }
-
-    /// Whether `text` is in the deduplication cache: any other string is a
-    /// new entry of the table.
-    fn contains(&self, text: &str) -> bool {
-        self.cache.get(text, Entry::Text).is_some()
     }
 
     /// New entries the table still takes: `dsst`, `cstUnique / 128 + 1`,
@@ -150,23 +218,29 @@ impl SharedStrings {
         for index in 0..self.unique {
             let mut head = [0_u8; 3];
             input.read_exact(&mut head).map_err(failed)?;
-            let count = usize::from(u16::from_le_bytes([head[1], head[2]]));
-            let high_byte = head[0] == 1;
+            let count = usize::from(u16::from_le_bytes([head[0], head[1]]));
+            let high_byte = head[2] & HIGH_BYTE != 0;
+            let mut run_count = [0; 2];
+            if head[2] & RICH != 0 {
+                input.read_exact(&mut run_count).map_err(failed)?;
+            }
             let mut bytes = vec![0; count * if high_byte { 2 } else { 1 }];
             input.read_exact(&mut bytes).map_err(failed)?;
+            let mut runs = vec![0; usize::from(u16::from_le_bytes(run_count)) * RUN_LEN];
+            input.read_exact(&mut runs).map_err(failed)?;
             let chars = Chars {
                 high_byte,
                 count,
                 bytes,
             };
-            let (record_start, in_record) = packer.string(&chars, &mut sink).map_err(failed)?;
+            let placed = packer.string(&chars, &runs, &mut sink).map_err(failed)?;
             if index % bucket == 0 {
                 // [MS-XLS] 2.5.167 ISSTInf; cbOffset counts from the start of
                 // the record header (spec §9.2).
-                let ib = offset + record_start + in_record;
+                let ib = offset + placed.record + placed.in_record;
                 infos.push((
                     fit::<u32, _>(ib, "ib")?,
-                    fit::<u16, _>(in_record, "cbOffset")?,
+                    fit::<u16, _>(placed.in_record, "cbOffset")?,
                 ));
             }
         }
@@ -185,9 +259,11 @@ impl SharedStrings {
 /// Lays strings out in an SST record followed by Continue records, writing
 /// them when it has a sink and only counting otherwise.
 ///
-/// [MS-XLS] 2.5.293: the header of a string (`cch` and the flags) is never
-/// split; the characters split at a character boundary and the Continue
-/// record repeats `fHighByte` in its first byte.
+/// [MS-XLS] 2.5.293: the header of a string (`cch`, the flags and `cRun`) is
+/// never split; the characters split at a character boundary and the Continue
+/// record repeats `fHighByte` in its first byte; the format runs split between
+/// one and the next, and the Continue record repeats nothing, as Excel writes
+/// them (`sst-rich-continue.xls`, spec §9.2).
 struct Packer {
     /// Bytes of the records already closed, headers included.
     closed: u64,
@@ -197,6 +273,15 @@ struct Packer {
     used: usize,
     /// Whether the open record is the SST record or a Continue record.
     first: bool,
+}
+
+/// Where [`Packer`] placed a string, and its header.
+struct Placed {
+    /// The offset of its record from the start of the SST record.
+    record: u64,
+    /// The offset of its header from that of its record.
+    in_record: u64,
+    head: Vec<u8>,
 }
 
 impl Packer {
@@ -215,24 +300,34 @@ impl Packer {
         self.closed + 4 + self.used as u64
     }
 
-    /// Places one string; returns where its header starts: the offset of its
-    /// record from the start of the SST record, and the offset in that
-    /// record from the start of the record header.
+    /// Places one string with the bytes of its format runs, `runs`.
     fn string(
         &mut self,
         chars: &Chars,
+        runs: &[u8],
         sink: &mut Option<&mut dyn Write>,
-    ) -> io::Result<(u64, u64)> {
+    ) -> io::Result<Placed> {
+        let too_long = |what| io::Error::new(io::ErrorKind::InvalidInput, what);
+        let cch = u16::try_from(chars.count).map_err(|_| too_long("string over 65,535 units"))?;
+        let mut head = cch.to_le_bytes().to_vec();
+        head.push(if chars.high_byte { HIGH_BYTE } else { 0 });
+        if !runs.is_empty() {
+            head[2] |= RICH;
+            let count = u16::try_from(runs.len() / RUN_LEN)
+                .map_err(|_| too_long("string over 65,535 runs"))?;
+            head.extend(count.to_le_bytes());
+        }
         let width = chars.width();
         let first_char = if chars.count > 0 { width } else { 0 };
-        if self.used + 3 + first_char > MAX_DATA {
+        if self.used + head.len() + first_char > MAX_DATA {
             self.close(sink)?;
         }
-        let at = (self.closed, 4 + self.used as u64);
-        let cch = u16::try_from(chars.count)
-            .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "string over 65,535 units"))?;
-        self.push(sink, &cch.to_le_bytes());
-        self.push(sink, &[u8::from(chars.high_byte)]);
+        let placed = Placed {
+            record: self.closed,
+            in_record: 4 + self.used as u64,
+            head,
+        };
+        self.push(sink, &placed.head);
         let mut written = 0;
         while written < chars.bytes.len() {
             let room = (MAX_DATA - self.used) / width * width;
@@ -245,7 +340,13 @@ impl Packer {
             self.push(sink, &chars.bytes[written..written + n]);
             written += n;
         }
-        Ok(at)
+        for run in runs.chunks(RUN_LEN) {
+            if self.used + RUN_LEN > MAX_DATA {
+                self.close(sink)?;
+            }
+            self.push(sink, run);
+        }
+        Ok(placed)
     }
 
     fn push(&mut self, sink: &Option<&mut dyn Write>, bytes: &[u8]) {
@@ -377,9 +478,9 @@ mod tests {
     fn repeated_strings_share_an_index() {
         let mut budget = budget();
         let mut table = table();
-        assert_eq!(table.add("a", &mut budget).unwrap(), 0);
-        assert_eq!(table.add("b", &mut budget).unwrap(), 1);
-        assert_eq!(table.add("a", &mut budget).unwrap(), 0);
+        assert_eq!(table.add("a", &[], &mut budget).unwrap(), 0);
+        assert_eq!(table.add("b", &[], &mut budget).unwrap(), 1);
+        assert_eq!(table.add("a", &[], &mut budget).unwrap(), 0);
         let records = records(&write(table, 0));
         assert_eq!(read_strings(&records), (3, 2, vec!["a".into(), "b".into()]));
     }
@@ -390,13 +491,13 @@ mod tests {
     fn room_ends_where_dsst_overflows() {
         let mut budget = budget();
         let mut table = table();
-        table.add("cached", &mut budget).unwrap();
+        table.add("cached", &[], &mut budget).unwrap();
         table.unique = 8_388_478;
         let mut new = 0;
-        table.check_room("cached", &mut new).unwrap();
-        table.check_room("other", &mut new).unwrap();
-        table.check_room("cached", &mut new).unwrap();
-        let error = table.check_room("other", &mut new).unwrap_err();
+        table.check_room("cached", &[], &mut new).unwrap();
+        table.check_room("other", &[], &mut new).unwrap();
+        table.check_room("cached", &[], &mut new).unwrap();
+        let error = table.check_room("other", &[], &mut new).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::LimitExceeded);
         table.unique = 8_388_479;
         assert_eq!(table.room(), 0);
@@ -412,11 +513,11 @@ mod tests {
         let mut budget = budget();
         budget.reserve(crate::MIN_MEMORY_BUDGET / 2 - 200).unwrap();
         let mut table = table();
-        assert_eq!(table.add("kept", &mut budget).unwrap(), 0);
+        assert_eq!(table.add("kept", &[], &mut budget).unwrap(), 0);
         let long = "x".repeat(300);
-        assert_eq!(table.add(&long, &mut budget).unwrap(), 1);
-        assert_eq!(table.add(&long, &mut budget).unwrap(), 2);
-        assert_eq!(table.add("kept", &mut budget).unwrap(), 0);
+        assert_eq!(table.add(&long, &[], &mut budget).unwrap(), 1);
+        assert_eq!(table.add(&long, &[], &mut budget).unwrap(), 2);
+        assert_eq!(table.add("kept", &[], &mut budget).unwrap(), 0);
         let records = records(&write(table, 0));
         assert_eq!(read_strings(&records).1, 3);
     }
@@ -429,7 +530,7 @@ mod tests {
         let mut table = table();
         for i in 0..100_000 {
             table
-                .add(&format!("{i:06}{}", "x".repeat(50)), &mut budget)
+                .add(&format!("{i:06}{}", "x".repeat(50)), &[], &mut budget)
                 .unwrap();
         }
         assert!(table.cache.is_frozen());
@@ -451,7 +552,7 @@ mod tests {
             "日本".repeat(5000),
         ];
         for s in &strings {
-            table.add(s, &mut budget).unwrap();
+            table.add(s, &[], &mut budget).unwrap();
         }
         let records = records(&write(table, 0));
         assert!(records.len() > 10);
@@ -466,9 +567,9 @@ mod tests {
             let mut budget = budget();
             let mut table = table();
             // The SST record holds 8 bytes, then 3 + filler.
-            table.add(&"f".repeat(filler), &mut budget).unwrap();
-            table.add("€x", &mut budget).unwrap();
-            table.add("y", &mut budget).unwrap();
+            table.add(&"f".repeat(filler), &[], &mut budget).unwrap();
+            table.add("€x", &[], &mut budget).unwrap();
+            table.add("y", &[], &mut budget).unwrap();
             let records = records(&write(table, 0));
             let (_, _, strings) = read_strings(&records);
             assert_eq!(strings[1], "€x", "filler {filler}");
@@ -486,7 +587,7 @@ mod tests {
             .map(|i| format!("{i:0>5}{}", "z".repeat(i % 50)))
             .collect();
         for s in &strings {
-            table.add(s, &mut budget).unwrap();
+            table.add(s, &[], &mut budget).unwrap();
         }
         let offset = 1000;
         let bytes = write(table, offset);

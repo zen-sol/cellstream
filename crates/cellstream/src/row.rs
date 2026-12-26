@@ -280,8 +280,9 @@ impl RowBuffer {
 
     /// Gives the last Cell pushed its `runs`, a text of
     /// [`PackedRuns`](crate::rich_text::PackedRuns), each with what differs
-    /// from `cell`, the whole Font of the Cell: none if nothing does (spec
-    /// §5.1).
+    /// from the whole Font of the Cell, `style`, that of its Style, over
+    /// `default`, that of a Cell of the default one: none if nothing does
+    /// (spec §5.1).
     ///
     /// # Errors
     ///
@@ -289,15 +290,34 @@ impl RowBuffer {
     pub(crate) fn push_runs(
         &mut self,
         runs: &str,
-        cell: &Font,
+        style: Option<&Font>,
+        default: &Font,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
-        let mut own = unpack_runs(runs).filter_map(|(_, font)| font?.of_run(cell));
-        if own.next().is_none() {
+        if runs.is_empty() {
             return Ok(());
         }
-        for (len, font) in unpack_runs(runs) {
-            self.push_run(len, font.and_then(|font| font.of_run(cell)), budget)?;
+        let cell = &Font::of_cell(style, default);
+        let own = unpack_runs(runs).map(|(len, font)| (len, font.and_then(|f| f.of_run(cell))));
+        self.push_own_runs(own, budget)
+    }
+
+    /// Gives the last Cell pushed `runs`, the bytes of the text of each and
+    /// what differs from the Font of the Cell: none if nothing does (spec
+    /// §5.1).
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::MemoryBudgetExceeded`] if the row outgrows the budget.
+    pub(crate) fn push_own_runs(
+        &mut self,
+        runs: impl Iterator<Item = (usize, Option<Font>)> + Clone,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        if runs.clone().any(|(_, font)| font.is_some()) {
+            for (len, font) in runs {
+                self.push_run(len, font, budget)?;
+            }
         }
         Ok(())
     }

@@ -30,6 +30,8 @@ cell 0 4 0 Date(Date { year: 2006, month: 9, day: 11 }) None s3
 style 4 Style { font: Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("d-mmm-yy"), indent: None }
 cell 0 5 0 Empty None s4
 cell 0 6 0 String("Class Profile for First-Year Full-Time MBA, Joint Degree, and IMBA Students") None s4
+run 0 6 0 "Class Profile for First-Year Full-Time MBA, Joint Degree, and " None
+run 0 6 0 "IMBA Students" Some(Font { name: None, size: Some(11.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None })
 style 5 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("d-mmm-yy"), indent: None }
 cell 0 7 0 String("Employment Profile") None s5
 style 6 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0%"), indent: None }
@@ -76,6 +78,8 @@ cell 0 20 0 String("First-Year Students") None s1
 cell 0 20 1 Number(1.0) Some("=C21/567") s11
 cell 0 20 2 Number(567.0) None s12
 cell 0 22 0 String("Job Offers(1)") None s0
+run 0 22 0 "Job Offers" None
+run 0 22 0 "(1)" Some(Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: Some(Superscript) })
 style 14 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 22 1 Empty None s14
 style 15 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
@@ -95,6 +99,8 @@ cell 0 26 2 Empty None s16
 cell 0 27 1 Empty None s16
 cell 0 27 2 Empty None s16
 cell 0 28 0 String("Job Acceptances(1)") None s0
+run 0 28 0 "Job Acceptances" None
+run 0 28 0 "(1)" Some(Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: Some(Superscript) })
 style 17 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0%"), indent: None }
 cell 0 28 1 Empty None s17
 cell 0 28 2 Empty None s15
@@ -108,6 +114,8 @@ cell 0 31 0 String("Total") None s1
 cell 0 31 1 Number(0.996) None s11
 cell 0 31 2 Empty None s11
 cell 0 34 0 String("Demographic Profile(2)") None s0
+run 0 34 0 "Demographic Profile" None
+run 0 34 0 "(2)" Some(Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: Some(Superscript) })
 cell 0 34 1 Empty None s11
 cell 0 34 2 Empty None s12
 cell 0 35 0 String("Mean Age") None s1
@@ -126,10 +134,14 @@ style 20 Style { font: Font { name: None, size: None, bold: None, italic: None, 
 cell 0 39 2 Empty None s20
 style 21 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: Some(Superscript) }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 40 0 String("(1)  Represents percent of students who are seeking employment.") None s21
+run 0 40 0 "(1)  " None
+run 0 40 0 "Represents percent of students who are seeking employment." Some(Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: Some(Baseline) })
 cell 0 40 1 Empty None s11
 style 22 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0%"), indent: None }
 cell 0 40 4 Empty None s22
 cell 0 41 0 String("(2)  Demographic information is based on full-time MBA students matriculating") None s21
+run 0 41 0 "(2)  " None
+run 0 41 0 "Demographic information is based on full-time MBA students matriculating" Some(Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: Some(Baseline) })
 cell 0 41 1 Empty None s11
 cell 0 42 0 String("    in September 2005.") None s1
 cell 0 42 1 Empty None s11
@@ -189,6 +201,8 @@ cell 1 5 5 String("Median") None s28
 cell 1 6 0 Empty None s14
 cell 1 6 1 String("of Hires") None s14
 cell 1 6 2 String("of Hires(1)") None s14
+run 1 6 2 "of Hires" None
+run 1 6 2 "(1)" Some(Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: Some(Superscript) })
 cell 1 6 3 String("Monthly") None s24
 cell 1 6 4 String("Monthly") None s24
 cell 1 6 5 String("Monthly") None s24
@@ -199,8 +213,14 @@ cell 1 7 1 Empty None s30
 cell 1 7 2 Empty None s10
 style 31 Style { font: Font { name: None, size: None, bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: Some(Border { style: Medium, color: None }), left: None, diagonal: None }, h_align: Some(Center), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("\"$\"#,##0"), indent: None }
 cell 1 7 3 String("Salary(2) ") None s31
+run 1 7 3 "Salary" None
+run 1 7 3 "(2) " Some(Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: Some(Superscript) })
 cell 1 7 4 String("Salary(2) ") None s31
+run 1 7 4 "Salary" None
+run 1 7 4 "(2) " Some(Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: Some(Superscript) })
 cell 1 7 5 String("Salary(2) ") None s31
+run 1 7 5 "Salary" None
+run 1 7 5 "(2) " Some(Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: Some(Superscript) })
 style 32 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 1 8 0 String("Business Development") None s32
 style 33 Style { font: Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("0.0%"), indent: None }
@@ -255,6 +275,8 @@ cell 1 15 0 String("Finance - Real Estate") None s39
 cell 1 15 1 Number(0.007366482504604052) Some("=C16/543") s33
 cell 1 15 2 Number(4.0) None s32
 cell 1 15 3 String("Insufficient(2)") None s34
+run 1 15 3 "Insufficient" None
+run 1 15 3 "(2)" Some(Font { name: None, size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: Some(Superscript) })
 cell 1 15 4 Empty None s35
 cell 1 15 5 Empty None s35
 cell 1 16 0 String("Finance - Sales and Trading") None s39
@@ -265,4 +287,4 @@ cell 1 16 4 Number(13900.0) None s35
 cell 1 16 5 Number(7917.0) None s35
 cell 1 17 0 String("Finance - Venture Capital/Private Equity") None s39
 cell 1 17 1 Number(0.06077348066298342) Some("=C18/543") s33
-… 791 more lines, 708 Cells, sha256 f3ebaf09ca7056bbccfcf11fed04c89deba218c38aadf4476a099566c9397754
+… 851 more lines, 708 Cells, sha256 f2b4bd305be88a33e8544d958bfacc3cf34d6a1b5b00902d1f69ffa55d2497c9

@@ -6,8 +6,11 @@
 use std::io::Read;
 
 use super::records::{Records, broken};
+use super::stylesheet::RunFonts;
 use crate::Result;
+use crate::le::u16_at;
 use crate::memory::MemoryBudget;
+use crate::rich_text::PackedRuns;
 
 /// The `fHighByte` bit of the flags: two bytes per character.
 pub(super) const HIGH_BYTE: u8 = 0x01;
@@ -54,11 +57,13 @@ pub(crate) fn xl_unicode_string<R: Read>(
 
 /// The `fExtSt` and `fRichSt` bits of the flags of [MS-XLS] 2.5.293.
 const PHONETIC: u8 = 0x04;
-const RICH: u8 = 0x08;
+pub(super) const RICH: u8 = 0x08;
 
 /// A [MS-XLS] 2.5.293 `XLUnicodeRichExtendedString` at the current
-/// position, without its format runs and phonetic data, which are skipped.
-/// The string can start in the next Continue record. A Continue restarts
+/// position, without its phonetic data, which are skipped; its format runs go
+/// to `runs`, with their Fonts from `fonts`, and none is left there for a
+/// string without. The string can start in the next Continue record. A
+/// Continue restarts
 /// with the flags only inside the characters, not inside the runs or the
 /// phonetic data (spec §9.2: `sst-rich-continue.xls`, against the letter of
 /// [MS-XLS] 2.5.293).
@@ -67,12 +72,15 @@ const RICH: u8 = 0x08;
 ///
 /// [`ErrorKind::Corrupt`](crate::ErrorKind::Corrupt) if the data ends
 /// first, [`ErrorKind::MemoryBudgetExceeded`](crate::ErrorKind::MemoryBudgetExceeded)
-/// if its characters do not fit, [`ErrorKind::Io`](crate::ErrorKind::Io) if
-/// reading fails.
-pub(crate) fn xl_unicode_rich_extended_string<R: Read>(
+/// if its characters or runs do not fit,
+/// [`ErrorKind::Io`](crate::ErrorKind::Io) if reading fails.
+pub(super) fn xl_unicode_rich_extended_string<R: Read>(
     records: &mut Records<R>,
+    fonts: &RunFonts,
+    runs: &mut PackedRuns,
     budget: &mut MemoryBudget,
 ) -> Result<String> {
+    runs.clear();
     if records.left() == 0 && !records.next_fragment()? {
         return Err(broken("a string is missing"));
     }
@@ -80,11 +88,11 @@ pub(crate) fn xl_unicode_rich_extended_string<R: Read>(
     records.read(&mut head)?;
     let count = usize::from(u16::from_le_bytes([head[0], head[1]]));
     let flags = head[2];
-    let mut runs = 0;
+    let mut run_count = 0;
     if flags & RICH != 0 {
         let mut value = [0; 2];
         records.read(&mut value)?;
-        runs = usize::from(u16::from_le_bytes(value));
+        run_count = u16::from_le_bytes(value);
     }
     let mut phonetic = 0;
     if flags & PHONETIC != 0 {
@@ -94,8 +102,57 @@ pub(crate) fn xl_unicode_rich_extended_string<R: Read>(
             .map_err(|_| broken("the phonetic data of a string has a negative size"))?;
     }
     let text = characters(records, count, flags & HIGH_BYTE != 0, budget)?;
-    records.skip_across(runs.saturating_mul(4).saturating_add(phonetic))?;
+    format_runs(records, run_count, &text, fonts, runs, budget)?;
+    records.skip_across(phonetic)?;
     Ok(text)
+}
+
+/// Reads the `count` [MS-XLS] 2.5.132 `FormatRun` of `text` into `runs`: each
+/// has the Font from its `ich`, in UTF-16 units, to the next. One at the end
+/// of the text or past it, or not after the one before, is ignored (spec
+/// §9.2).
+fn format_runs<R: Read>(
+    records: &mut Records<R>,
+    count: u16,
+    text: &str,
+    fonts: &RunFonts,
+    runs: &mut PackedRuns,
+    budget: &mut MemoryBudget,
+) -> Result<()> {
+    // The start of the open run in `text` and its Font, that of the Cell
+    // before the first `FormatRun`.
+    let mut start = 0;
+    let mut font = None;
+    let mut last = None;
+    let mut chars = text.chars();
+    let mut units = 0;
+    for _ in 0..count {
+        let mut run = [0; 4];
+        records.read_across(&mut run)?;
+        let ich = usize::from(u16_at(&run, 0));
+        if last.is_some_and(|last| ich <= last) {
+            continue;
+        }
+        while units < ich
+            && let Some(c) = chars.next()
+        {
+            units += c.len_utf16();
+        }
+        let at = text.len() - chars.as_str().len();
+        if at == text.len() {
+            continue;
+        }
+        if at > start {
+            runs.push(at - start, font, budget)?;
+            start = at;
+        }
+        font = fonts.get(u16_at(&run, 2));
+        last = Some(ich);
+    }
+    if font.is_some() {
+        runs.push(text.len() - start, font, budget)?;
+    }
+    Ok(())
 }
 
 /// `count` characters, one byte each (high byte 0) or two (UTF-16) as
@@ -258,32 +315,97 @@ mod tests {
         assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
     }
 
+    /// The length in bytes and the name of the Font of a run.
+    type NamedRun = (usize, Option<String>);
+
+    /// The strings of `records` read with the Fonts `fonts`, and their runs.
+    fn read_rich(
+        records: &[(u16, &[u8])],
+        count: usize,
+        fonts: &RunFonts,
+    ) -> Vec<(String, Vec<NamedRun>)> {
+        let mut reader = Records::new(Cursor::new(stream(records)));
+        reader.next().unwrap();
+        let mut budget = crate::memory::budget();
+        let mut runs = PackedRuns::default();
+        (0..count)
+            .map(|_| {
+                let text =
+                    xl_unicode_rich_extended_string(&mut reader, fonts, &mut runs, &mut budget)
+                        .unwrap();
+                let runs = crate::rich_text::unpack_runs(runs.as_str())
+                    .map(|(len, font)| (len, font.and_then(|font| font.name)))
+                    .collect();
+                (text, runs)
+            })
+            .collect()
+    }
+
     // [MS-XLS] 2.5.293, spec §9.2 (4.26c, `sst-rich-continue.xls`): the
-    // format runs and the phonetic data are skipped; a Continue restarts
-    // with the flags only inside the characters, not inside rgRun or
-    // ExtRst; a string can start in a new Continue, without flags.
+    // phonetic data are skipped; a Continue restarts with the flags only
+    // inside the characters, not inside rgRun or ExtRst; a string can start
+    // in a new Continue, without flags.
     #[test]
-    fn rich_extended_strings_skip_runs_and_phonetics() {
+    fn rich_extended_strings_have_runs_and_skip_phonetics() {
         // "ab" with 2 runs (8 bytes) split after 3 run bytes; then "xyz"
         // with 4 bytes of ExtRst split after 1; then "é" split before its
         // character; then "q" starting in a new Continue.
         let records = [
-            (0x00FC, &[2, 0, 0x08, 2, 0, b'a', b'b', 1, 2, 3][..]),
+            (0x00FC, &[2, 0, 0x08, 2, 0, b'a', b'b', 0, 0, 1][..]),
             (
                 0x003C,
-                &[4, 5, 6, 7, 8, 3, 0, 0x04, 4, 0, 0, 0, b'x', b'y', b'z', 9][..],
+                &[0, 1, 0, 5, 0, 3, 0, 0x04, 4, 0, 0, 0, b'x', b'y', b'z', 9][..],
             ),
             (0x003C, &[9, 9, 9, 1, 0, 1][..]),
             (0x003C, &[1, 0xE9, 0x00][..]),
             (0x003C, &[1, 0, 0, b'q'][..]),
         ];
-        let bytes = stream(&records);
-        let mut reader = Records::new(Cursor::new(bytes));
-        reader.next().unwrap();
-        let mut budget = crate::memory::budget();
-        let read: Vec<String> = (0..4)
-            .map(|_| xl_unicode_rich_extended_string(&mut reader, &mut budget).unwrap())
-            .collect();
-        assert_eq!(read, ["ab", "xyz", "é", "q"]);
+        let fonts = RunFonts::named(&["0", "1", "2", "3", "5"]);
+        let name = |name: &str| Some(name.to_owned());
+        assert_eq!(
+            read_rich(&records, 4, &fonts),
+            [
+                ("ab".to_owned(), vec![(1, name("1")), (1, name("5"))]),
+                ("xyz".to_owned(), vec![]),
+                ("é".to_owned(), vec![]),
+                ("q".to_owned(), vec![])
+            ]
+        );
+    }
+
+    // [MS-XLS] 2.5.132 FormatRun, 2.5.129 FontIndex; spec §9.2 (#827 11.9d,
+    // tried in Excel): `ich` counts UTF-16 units, one at the end of the text
+    // is ignored, as here one past it or not after the one before, which
+    // Excel refuses; an index that names no Font is the first one.
+    #[test]
+    fn format_runs_start_at_utf16_units() {
+        let fonts = RunFonts::named(&["0", "1", "2", "3", "5"]);
+        let read = |runs: &[(u16, u16)]| {
+            // "a€😀b", 5 units and 9 bytes.
+            let mut data = vec![5, 0, 0x09];
+            data.extend(u16::try_from(runs.len()).unwrap().to_le_bytes());
+            data.extend("a€😀b".encode_utf16().flat_map(u16::to_le_bytes));
+            for (ich, ifnt) in runs {
+                data.extend([ich.to_le_bytes(), ifnt.to_le_bytes()].concat());
+            }
+            let mut strings = read_rich(&[(0x00FC, &data)], 1, &fonts);
+            strings.remove(0).1
+        };
+        let name = |name: &str| Some(name.to_owned());
+        assert_eq!(
+            read(&[(1, 1), (2, 5), (4, 2)]),
+            [(1, None), (3, name("1")), (4, name("5")), (1, name("2"))]
+        );
+        assert_eq!(read(&[(0, 4)]), [(9, name("0"))]);
+        assert_eq!(read(&[(0, 1), (2, 99)]), [(4, name("1")), (5, name("0"))]);
+        assert_eq!(read(&[(2, 1), (5, 2)]), [(4, None), (5, name("1"))]);
+        assert_eq!(
+            read(&[(2, 1), (2, 2), (1, 3), (4, 5), (9, 2)]),
+            [(4, None), (4, name("1")), (1, name("5"))]
+        );
+        // Between the two units of a character: after it.
+        assert_eq!(read(&[(3, 1), (4, 2)]), [(8, None), (1, name("2"))]);
+        assert_eq!(read(&[(5, 1)]), []);
+        assert_eq!(read(&[]), []);
     }
 }

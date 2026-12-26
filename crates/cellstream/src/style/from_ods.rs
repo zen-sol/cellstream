@@ -7,8 +7,8 @@ use crate::ods::length::Length;
 use crate::ods::{CSS3T_NS, FO_NS, LOEXT_NS, STYLE_NS, SVG_NS};
 use crate::xml_reader::{Attributes, Element, odf_boolean};
 use crate::{
-    Border, BorderStyle, Borders, Color, Diagonal, Error, ErrorKind, HAlign, Result, Script, Style,
-    Underline, VAlign,
+    Border, BorderStyle, Borders, Color, Diagonal, Error, ErrorKind, Font, HAlign, Result, Script,
+    Style, Underline, VAlign,
 };
 
 use super::MAX_INDENT;
@@ -52,6 +52,51 @@ pub(crate) struct Properties {
     margin_left: Option<f64>,
     /// `fo:margin-right` (§20.208), in points.
     margin_right: Option<f64>,
+    /// `style:use-window-font-color` (§20.395), only for a run.
+    window_color: Option<bool>,
+    /// Of a text style, where a size that cannot be read is not said: the
+    /// text is there anyway (spec §9.3).
+    lenient: bool,
+}
+
+/// What a text style (§16.29.29) says of the Font of a run of a Rich Text:
+/// the rest is that of its Cell (spec §9.3).
+#[derive(Debug, PartialEq)]
+pub(crate) struct TextStyle {
+    font: Font,
+    /// `style:use-window-font-color="true"` (§20.395): the automatic colour,
+    /// whatever that of the Cell.
+    automatic: bool,
+}
+
+impl TextStyle {
+    /// The style of a `text:span` with this style inside one with `outer`.
+    pub(crate) fn inside(&self, outer: &Self) -> Self {
+        let mut font = self.font.over(&outer.font);
+        let automatic = self.automatic || (outer.automatic && self.font.color.is_none());
+        if automatic {
+            font.color = None;
+        }
+        Self { font, automatic }
+    }
+
+    /// The whole Font of a run with this style in a Cell with the whole Font
+    /// `cell`.
+    pub(crate) fn whole(&self, cell: &Font) -> Font {
+        let mut font = self.font.over(cell);
+        if self.automatic {
+            font.color = None;
+        }
+        // In a whole Font these two are what is not there.
+        font.underline = font.underline.filter(|&line| line != Underline::None);
+        font.script = font.script.filter(|&script| script != Script::Baseline);
+        font
+    }
+
+    /// The bytes it holds.
+    pub(crate) fn bytes(&self) -> usize {
+        size_of::<Self>() + self.font.name.as_ref().map_or(0, String::len)
+    }
 }
 
 /// The name and the font family of a `style:font-face` (§16.23), if
@@ -85,6 +130,30 @@ enum Vertical {
 }
 
 impl Properties {
+    /// The properties of a text style, still none.
+    pub(crate) fn of_text() -> Self {
+        Self {
+            lenient: true,
+            ..Self::default()
+        }
+    }
+
+    /// What these properties, of a text style, say of the Font of a run.
+    pub(crate) fn text_style(&self) -> TextStyle {
+        let mut font = self.style().font;
+        if self.underline == Some(false) {
+            font.underline = Some(Underline::None);
+        }
+        if self.text_position == Some(0.0) {
+            font.script = Some(Script::Baseline);
+        }
+        let automatic = self.window_color == Some(true);
+        if automatic {
+            font.color = None;
+        }
+        TextStyle { font, automatic }
+    }
+
     /// Applies the attributes of `element`, if it is an element of
     /// properties of a cell style; `faces` maps the name of each
     /// `style:font-face` to its font family.
@@ -308,15 +377,16 @@ impl Properties {
             // as `sz` of xlsx (spec §9.1, §9.3, user decision in 6.25); a
             // percentage as the schema `percent` writes it (8.17i).
             if !crate::ods::length::is_percent(&size) {
-                let points = points(&size)
-                    .filter(|&points| points > 0.0)
-                    .ok_or_else(|| {
-                        Error::new(
+                match points(&size).filter(|&points| points > 0.0) {
+                    Some(points) => font.size = Some(points),
+                    None if self.lenient => {}
+                    None => {
+                        return Err(Error::new(
                             ErrorKind::Corrupt,
                             format!("the ods is broken: the font size {size:?} cannot be read"),
-                        )
-                    })?;
-                font.size = Some(points);
+                        ));
+                    }
+                }
             }
         }
         if let Some(weight) = element.attribute(Some(FO_NS), "font-weight")? {
@@ -348,6 +418,9 @@ impl Properties {
         if let Some(color) = element.attribute(Some(FO_NS), "color")? {
             // §20.187
             font.color = color_of(&color).or(font.color);
+        }
+        if let Some(window) = element.attribute(Some(STYLE_NS), "use-window-font-color")? {
+            self.window_color = odf_boolean(&window).or(self.window_color);
         }
         if let Some(text) = element.attribute(Some(STYLE_NS), "text-position")? {
             // §20.384: the font height that may follow does not count.

@@ -1,0 +1,170 @@
+//! The runs of the Rich Texts of an ods: each a `text:span` with an automatic
+//! style of the family `text` (ODF 1.4 Part 3 §6.1.7, §16.2; spec §9.3).
+
+use std::collections::HashMap;
+use std::fmt::Write as _;
+
+use super::writer::{check_font_name, push_line};
+use crate::memory::{Charge, MemoryBudget};
+use crate::style::ods::run_properties;
+use crate::style::validate_font;
+use crate::{Font, Result, RichText, StyleFidelity};
+
+/// Bytes kept for a text style until `finish`, besides its strings.
+const TEXT_STYLE_ESTIMATE: usize = 64;
+
+/// The automatic text styles of a Workbook: `Tn`, from 1.
+pub(super) struct TextStyles {
+    /// The Normal font, the one of a Cell of the default Style.
+    normal: Font,
+    fidelity: StyleFidelity,
+    /// The number of each style, by its properties.
+    ids: HashMap<String, usize>,
+    /// The `style:style` elements.
+    xml: String,
+    xml_charge: Charge,
+    /// The fonts they name, each once, in order.
+    fonts: Vec<String>,
+    fonts_charge: Charge,
+}
+
+impl TextStyles {
+    /// No style yet, for a Workbook with the Normal font of name `name` and
+    /// `size` points.
+    pub(super) fn new((name, size): &(String, f64), fidelity: StyleFidelity) -> Self {
+        Self {
+            normal: Font {
+                name: Some(name.clone()),
+                size: Some(*size),
+                ..Font::default()
+            },
+            fidelity,
+            ids: HashMap::new(),
+            xml: String::new(),
+            xml_charge: Charge::default(),
+            fonts: Vec::new(),
+            fonts_charge: Charge::default(),
+        }
+    }
+
+    /// The number of the style of a run with the whole Font `font`, adding it
+    /// if it is new.
+    ///
+    /// # Errors
+    ///
+    /// Those of the Font of a Style; [`truncate`](Self::truncate) then
+    /// forgets what is half added.
+    fn add(&mut self, font: &Font, budget: &mut MemoryBudget) -> Result<usize> {
+        validate_font(font)?;
+        if let Some(name) = &font.name {
+            check_font_name(name)?;
+        }
+        let properties = run_properties(font, self.fidelity)?;
+        if let Some(&id) = self.ids.get(&properties) {
+            return Ok(id);
+        }
+        let id = self.ids.len() + 1;
+        let style = format!(
+            "<style:style style:name=\"T{id}\" style:family=\"text\">{properties}</style:style>"
+        );
+        self.xml_charge.push_str(&mut self.xml, &style, budget)?;
+        if let Some(name) = font.name.as_ref().filter(|name| !self.fonts.contains(name)) {
+            budget.reserve(name.len())?;
+            let name = name.as_str().to_owned();
+            let bytes = name.len();
+            if let Err(error) = self.fonts_charge.push(&mut self.fonts, name, budget) {
+                budget.release(bytes);
+                return Err(error);
+            }
+        }
+        budget.reserve(entry_bytes(&properties))?;
+        self.ids.insert(properties, id);
+        Ok(id)
+    }
+
+    /// The styles so far, for [`truncate`](Self::truncate).
+    pub(super) fn mark(&self) -> (usize, usize, usize) {
+        (self.ids.len(), self.xml.len(), self.fonts.len())
+    }
+
+    /// Forgets what was added after `mark` and gives it back to the Memory
+    /// Budget: a refused row has no effect (spec §8.2).
+    pub(super) fn truncate(
+        &mut self,
+        (ids, xml, fonts): (usize, usize, usize),
+        budget: &mut MemoryBudget,
+    ) {
+        if self.ids.len() > ids {
+            self.ids.retain(|properties, id| {
+                let keep = *id <= ids;
+                if !keep {
+                    budget.release(entry_bytes(properties));
+                }
+                keep
+            });
+        }
+        self.xml.truncate(xml);
+        for name in self.fonts.drain(fonts..) {
+            budget.release(name.len());
+        }
+    }
+
+    /// The `style:style` elements.
+    pub(super) fn xml(&self) -> &str {
+        &self.xml
+    }
+
+    /// The fonts to declare.
+    pub(super) fn fonts(&self) -> &[String] {
+        &self.fonts
+    }
+
+    /// The `<text:p>` elements of `rich`, which XML 1.0 can hold, in a Cell
+    /// whose Style has the Font `style`: as those of a String, with each run
+    /// that has a Font in a `text:span`.
+    ///
+    /// # Errors
+    ///
+    /// Those of the Font of a Style.
+    pub(super) fn paragraphs(
+        &mut self,
+        rich: &RichText,
+        style: Option<&Font>,
+        budget: &mut MemoryBudget,
+    ) -> Result<String> {
+        let cell = Font::of_cell(style, &self.normal);
+        let mut xml = String::from("<text:p>");
+        let mut after_cr = false;
+        for run in rich.runs().iter().filter(|run| !run.text.is_empty()) {
+            let style = match &run.font {
+                Some(font) => Some(self.add(&font.over(&cell), budget)?),
+                None => None,
+            };
+            // A CR LF is one end of a line across two runs too.
+            let text = run.text.as_str();
+            let text = text.strip_prefix('\n').filter(|_| after_cr).unwrap_or(text);
+            after_cr = run.text.ends_with('\r');
+            let text = text.replace("\r\n", "\n").replace('\r', "\n");
+            for (at, line) in text.split('\n').enumerate() {
+                if at > 0 {
+                    xml.push_str("</text:p><text:p>");
+                }
+                match style {
+                    Some(id) if !line.is_empty() => {
+                        let _ = write!(xml, "<text:span text:style-name=\"T{id}\">");
+                        push_line(&mut xml, line);
+                        xml.push_str("</text:span>");
+                    }
+                    _ => push_line(&mut xml, line),
+                }
+            }
+        }
+        xml.push_str("</text:p>");
+        Ok(xml)
+    }
+}
+
+/// The bytes accounted for the entry of the style with `properties`.
+fn entry_bytes(properties: &str) -> usize {
+    properties.len() + TEXT_STYLE_ESTIMATE
+}

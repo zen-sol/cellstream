@@ -121,6 +121,66 @@ struct FontRecord {
     icv: u16,
 }
 
+impl FontRecord {
+    /// The whole Font of the record, whose `icv` is `color`.
+    fn whole(&self, color: Option<Color>) -> Font {
+        Font {
+            name: self.name.clone(),
+            size: self.size,
+            bold: Some(self.bold),
+            italic: Some(self.italic),
+            underline: self.underline,
+            strikethrough: Some(self.strikethrough),
+            color,
+            script: self.script,
+        }
+    }
+}
+
+/// The place of the Font record of a [MS-XLS] 2.5.129 `FontIndex`: 0 to 3
+/// count from 0, from 5 on from 1, and 4 names none.
+fn font_position(ifnt: u16) -> Option<usize> {
+    match ifnt {
+        NO_FONT => None,
+        0..NO_FONT => Some(usize::from(ifnt)),
+        _ => Some(usize::from(ifnt) - 1),
+    }
+}
+
+/// The whole Fonts that the runs of the Rich Texts are read with (spec §5.1,
+/// §9.2).
+#[derive(Default)]
+pub(super) struct RunFonts {
+    /// One per Font record, in order.
+    records: Vec<Font>,
+    /// That of a Cell of the default Style of the Workbook, which the Font of
+    /// the other Styles changes.
+    pub(super) cell: Font,
+}
+
+impl RunFonts {
+    /// The Font of a run with the `FontIndex` `ifnt`: as in Excel, the first
+    /// one for an index that names no Font record.
+    pub(super) fn get(&self, ifnt: u16) -> Option<&Font> {
+        font_position(ifnt)
+            .and_then(|position| self.records.get(position))
+            .or(self.records.first())
+    }
+
+    /// Fonts with only these names, one per Font record.
+    #[cfg(test)]
+    pub(super) fn named(names: &[&str]) -> Self {
+        let font = |name: &&str| Font {
+            name: Some((*name).to_owned()),
+            ..Font::default()
+        };
+        Self {
+            records: names.iter().map(font).collect(),
+            cell: Font::default(),
+        }
+    }
+}
+
 impl Default for FontRecord {
     /// The font of an index that names no Font record: nothing set.
     fn default() -> Self {
@@ -163,6 +223,7 @@ pub(super) struct Stylesheet {
     /// the first Font record, whatever the XF of Normal says (spec §5.4;
     /// `normal-font-style-xf.xls`).
     pub(super) normal_font: Font,
+    pub(super) run_fonts: RunFonts,
 }
 
 impl Default for StyleRecords {
@@ -320,7 +381,14 @@ impl StyleRecords {
                 size: normal.and_then(|font| font.size),
                 ..Font::default()
             },
+            run_fonts: RunFonts::default(),
         };
+        for font in &self.fonts {
+            let name = font.name.as_ref().map_or(0, String::len);
+            charge.add(budget, size_of::<Font>() + name)?;
+            let font = font.whole(self.color(font.icv));
+            stylesheet.run_fonts.records.push(font);
+        }
         for (index, xf) in self.xfs.iter().enumerate() {
             charge.add(budget, style_len(&self, xf))?;
             let (full, kind) = self.full_style(index, xf, &theme);
@@ -328,19 +396,19 @@ impl StyleRecords {
             stylesheet.date_kinds.push(kind);
         }
         default_charge.clear(budget);
+        charge.add(budget, default.font.name.as_ref().map_or(0, String::len))?;
+        stylesheet.run_fonts.cell = default.font;
         self.extensions.clear(budget);
         self.charge.clear(budget);
         Ok(stylesheet)
     }
 
-    /// The Font of the XF record `xf`: [MS-XLS] 2.5.129, 0 to 3 count from
-    /// 0, from 5 on from 1; for no such Font that of XF 15, or none
-    /// (spec §9.2).
+    /// The Font of the XF record `xf`; for no such Font that of XF 15, or
+    /// none (spec §9.2).
     fn font(&self, xf: &[u8; XF_SIZE]) -> Option<&FontRecord> {
-        let indexed = |xf: &[u8; XF_SIZE]| match u16::from_le_bytes([xf[0], xf[1]]) {
-            NO_FONT => None,
-            index @ 0..NO_FONT => self.fonts.get(usize::from(index)),
-            index => self.fonts.get(usize::from(index) - 1),
+        let indexed = |xf: &[u8; XF_SIZE]| {
+            self.fonts
+                .get(font_position(u16::from_le_bytes([xf[0], xf[1]]))?)
         };
         indexed(xf).or_else(|| self.xfs.get(usize::from(DEFAULT_XF)).and_then(indexed))
     }
@@ -372,17 +440,10 @@ impl StyleRecords {
         let exact = self.extensions.of(index);
         let colored = |ext, palette| ext_color(ext, theme, palette, |icv| self.xf_color(icv));
         let mut style = Style::default();
-        style.font.name = font.name;
-        style.font.size = font.size;
-        style.font.bold = Some(font.bold);
-        style.font.italic = Some(font.italic);
-        style.font.underline = font.underline;
-        style.font.strikethrough = Some(font.strikethrough);
-        style.font.script = font.script;
         // Spec §9.2: with `ifnt` 0, the Font of Normal, Excel ignores the
         // font colour of XFExt.
         let exact_font = exact.font.filter(|_| u16_at(xf, 0) != 0);
-        style.font.color = colored(exact_font, self.color(font.icv));
+        style.font = font.whole(colored(exact_font, self.color(font.icv)));
         // [MS-XLS] 2.4.353: fLocked, fHidden.
         style.locked = Some(xf[4] & LOCKED != 0);
         style.hidden = Some(xf[4] & HIDDEN != 0);

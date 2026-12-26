@@ -48,7 +48,7 @@ pub(crate) use self::record::kind;
 use self::record::{Record, xl_unicode_string};
 pub(crate) use self::sheet::GRID;
 use self::sheet::{CellRecord, MAX_COLUMN, MAX_ROW, Sheet, SheetSummary, push_blank, push_number};
-use self::sst::SharedStrings;
+use self::sst::{FormatRun, SharedStrings, format_runs};
 use self::styles::{CellXf, Styles, XfLookup};
 use self::stylesheet::DEFAULT_XF;
 use self::summary_information::CP_WINUNICODE;
@@ -312,7 +312,9 @@ impl<W: Write> Writer<W> {
     /// String over 32,767 characters or beyond the 8,388,479 strings of the
     /// shared strings table, when a date needs a cell format beyond the
     /// 4,034 of xls, or for a Formula beyond the limits of xls
-    /// (spec §9.2); [`ErrorKind::InvalidValue`] for a Formula outside the
+    /// (spec §9.2). For the Font of a run of a Rich Text, the errors of
+    /// [`add_style`](Self::add_style), with the same 510 fonts.
+    /// [`ErrorKind::InvalidValue`] for a Formula outside the
     /// Canonical Formula Syntax or that xls cannot hold, a Number that is
     /// not finite or is subnormal, a date before 1900 or an Error Value xls
     /// cannot store. For an array Formula, [`ErrorKind::Usage`] for a kind
@@ -341,18 +343,22 @@ impl<W: Write> Writer<W> {
     ) -> Result<()> {
         // Spec §8.2: a refused row has no effect, so the `XTI` its Formulas
         // added go (§9.2: none may point at no Sheet).
+        // So do the Fonts that its runs added.
         let links = self.links.len();
+        let fonts = self.styles.fonts_mark();
         match self.check_row(row, cells, row_style) {
             Ok(checked) => self.commit_row(row, checked),
             Err(error) => {
                 self.links.truncate(links, &mut self.budget);
+                self.styles.truncate_fonts(fonts, &mut self.budget);
                 Err(error)
             }
         }
     }
 
     /// First pass of [`add_row`](Self::add_row): checks every Cell and
-    /// compiles the Formulas, changing nothing but the `XTI` they cite.
+    /// compiles the Formulas, changing nothing but the `XTI` they cite and the
+    /// Fonts of the runs of the Rich Texts.
     fn check_row<'a>(
         &mut self,
         row: u32,
@@ -397,16 +403,21 @@ impl<W: Write> Writer<W> {
             sheet
                 .take_array((row, column), &input, &mut self.budget)
                 .map_err(|e| e.with_location(at.clone()))?;
-            let (cell, date_format) = self
+            let (mut cell, date_format) = self
                 .prepare(&input, (row, column))
                 .map_err(|e| e.with_location(at.clone()))?;
-            if let Prepared::String(text) = cell {
-                self.strings
-                    .check_room(text, &mut new_strings)
-                    .map_err(|e| e.with_location(at.clone()))?;
-            }
             let style = self.registry.own(input.style, &at)?.or(row_style);
             let style = style.unwrap_or(StyleId::DEFAULT);
+            if let Prepared::String(text, runs) = &mut cell {
+                if let Value::RichText(rich) = &input.value {
+                    let font = self.registry.get(style).map(|style| &style.font);
+                    *runs = format_runs(rich, font, &mut self.styles, &mut self.budget)
+                        .map_err(|e| e.with_location(at.clone()))?;
+                }
+                self.strings
+                    .check_room(text, runs, &mut new_strings)
+                    .map_err(|e| e.with_location(at.clone()))?;
+            }
             match self.styles.xfs.cell_format(style, date_format) {
                 // Spec §9.2: an Empty becomes a Blank only with an XF other than XF 15.
                 XfLookup::Found(DEFAULT_XF) if matches!(cell, Prepared::Empty) => continue,
@@ -461,15 +472,18 @@ impl<W: Write> Writer<W> {
     }
 
     /// Adds `cell` to `prepared`, the row buffer, counted in the Memory
-    /// Budget with the heap bytes of its Formula.
+    /// Budget with the heap bytes of its Formula or of its runs.
     fn keep<'a>(
         &mut self,
         prepared: &mut Vec<PreparedCell<'a>>,
         cell: PreparedCell<'a>,
     ) -> Result<()> {
-        if let Prepared::Formula(compiled, ..) = &cell.cell {
-            self.cells_charge.add(&mut self.budget, compiled.bytes())?;
-        }
+        let bytes = match &cell.cell {
+            Prepared::Formula(compiled, ..) => compiled.bytes(),
+            Prepared::String(_, runs) => runs.capacity() * size_of::<FormatRun>(),
+            _ => 0,
+        };
+        self.cells_charge.add(&mut self.budget, bytes)?;
         self.prepared_charge.push(prepared, cell, &mut self.budget)
     }
 
@@ -587,8 +601,8 @@ impl<W: Write> Writer<W> {
                     push_number(&mut records, (row16, column), xf, n);
                     continue;
                 }
-                (Prepared::String(text), None) => {
-                    let index = self.strings.add(text, &mut self.budget)?;
+                (Prepared::String(text, runs), None) => {
+                    let index = self.strings.add(text, &runs, &mut self.budget)?;
                     vec![
                         Record::new(kind::LABEL_SST)
                             .u16(row16)
@@ -732,7 +746,8 @@ impl<W: Write> Writer<W> {
 enum Prepared<'a> {
     Empty,
     Number(f64),
-    String(&'a str),
+    /// A String, or the text of a Rich Text with its runs.
+    String(&'a str, Vec<FormatRun>),
     BoolErr(u8, bool),
     /// A compiled Formula, its Cached Result and the range of an array
     /// (spec §9.2).
@@ -745,7 +760,7 @@ impl<'a> Prepared<'a> {
     fn cached_result(self) -> CachedResult<'a> {
         match self {
             Prepared::Number(n) => CachedResult::Number(n),
-            Prepared::String(text) => CachedResult::String(text),
+            Prepared::String(text, _) => CachedResult::String(text),
             Prepared::BoolErr(value, false) => CachedResult::Bool(value != 0),
             Prepared::BoolErr(code, true) => CachedResult::Error(code),
             Prepared::Formula(_, result, _) => result,
@@ -793,7 +808,7 @@ fn prepare_value<'a>(value: &Value<'a>) -> Result<(Prepared<'a>, Option<u16>)> {
             if text.is_empty() {
                 (Prepared::Empty, None)
             } else {
-                (Prepared::String(text), None)
+                (Prepared::String(text, Vec::new()), None)
             }
         }
         Value::RichText(rich) => prepare_value(&Value::String(rich.text()))?,

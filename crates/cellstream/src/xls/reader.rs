@@ -15,7 +15,7 @@ use super::records::{Records, broken};
 use super::rows::{Context, SheetRows};
 use super::string_table::StringTable;
 use super::strings::short_xl_unicode_string;
-use super::stylesheet::StyleRecords;
+use super::stylesheet::{RunFonts, StyleRecords};
 use super::{summary_information, unread};
 use crate::cfb::{CompoundFile, StreamReader};
 use crate::columns::DigitWidth;
@@ -73,6 +73,8 @@ pub struct Reader<R> {
     date_kinds: Vec<Option<DateKind>>,
     /// The name and the size of the Normal font.
     pub(crate) normal_font: Font,
+    /// The Fonts of the runs of the Rich Texts.
+    run_fonts: RunFonts,
     /// The digits of the Normal font, for the column widths (spec §5.4).
     digit: DigitWidth,
     /// Numbers stay Numbers whatever their Number Format (spec §6).
@@ -246,6 +248,7 @@ impl<R: Read + Seek> Reader<R> {
             date_kinds: stylesheet.date_kinds,
             digit: DigitWidth::of_font(&stylesheet.normal_font),
             normal_font: stylesheet.normal_font,
+            run_fonts: stylesheet.run_fonts,
             raw_dates: options.raw_dates,
             sheets,
             positions,
@@ -354,6 +357,7 @@ impl<R: Read + Seek> Reader<R> {
         let context = Context {
             styles: &self.styles,
             date_kinds: &self.date_kinds,
+            run_fonts: &self.run_fonts,
             system: if self.date1904 {
                 DateSystem::Base1904
             } else {
@@ -475,8 +479,13 @@ impl<R: Read + Seek> Reader<R> {
     #[cfg(test)]
     pub(crate) fn shared_string(&mut self, index: u32) -> Result<String> {
         self.strings
-            .get(index, &mut self.stream.records, &mut self.budget)
-            .map(std::borrow::Cow::into_owned)
+            .get(
+                index,
+                &mut self.stream.records,
+                &self.run_fonts,
+                &mut self.budget,
+            )
+            .map(|(text, _)| text.to_owned())
     }
 
     fn check_selected(&self, method: &str) -> Result<()> {

@@ -12,7 +12,7 @@ use super::stylesheet::RunFonts;
 use super::xstring::decode_xstring_counted;
 use super::{broken, flag};
 use crate::columns::DigitWidth;
-use crate::grid::{MAX_COLUMN, MAX_ROW};
+use crate::grid::{MAX_COLUMN, MAX_ROW, PAST_THE_GRID};
 use crate::iso8601;
 use crate::memory::{Charge, MemoryBudget};
 use crate::reader::{WidthRange, sort_widths};
@@ -843,36 +843,15 @@ fn finish_cell<R: Read + Seek>(
     }
     // Spec §9.0: a present Cell past the grid is broken.
     if index > MAX_ROW || state.column > u32::from(MAX_COLUMN) {
-        return Err(at(
-            "a Cell is past the grid of 1,048,576 rows by 16,384 columns",
-        ));
+        return Err(at(PAST_THE_GRID));
     }
     let column = u16::try_from(state.column).map_err(|_| at("a Cell is past the grid"))?;
     let formula = formula.map(|(text, shift)| FormulaSource::Xlsx(text, shift));
+    let font = own.map(|style| &style.font);
     row.push(column, value, style, formula, budget)
-        .map_err(placed)?;
-    push_runs(runs, own, context, row, budget).map_err(placed)?;
-    set_array(state, strings, row, budget).map_err(placed)
-}
-
-/// Gives the last Cell of `row`, with the Style `style`, its `runs`, if any
-/// (spec §5.1).
-fn push_runs(
-    runs: &str,
-    style: Option<&Style>,
-    context: &Context<'_>,
-    row: &mut RowBuffer,
-    budget: &mut MemoryBudget,
-) -> Result<()> {
-    if runs.is_empty() {
-        return Ok(());
-    }
-    // shortcut: a Cell not underlined, or on the line, in a Workbook whose
-    // default is not, counts as the default, which is what its Style says
-    // too; when `Style` can tell the two apart (spec §5.3).
-    let default = &context.run_fonts.cell;
-    let font = style.map_or_else(|| default.clone(), |style| style.font.over(default));
-    row.push_runs(runs, &font, budget)
+        .and_then(|()| row.push_runs(runs, font, &context.run_fonts.cell, budget))
+        .and_then(|()| set_array(state, strings, row, budget))
+        .map_err(placed)
 }
 
 /// Gives the last Cell of `row`, the Cell `state`, its array Formula, if its

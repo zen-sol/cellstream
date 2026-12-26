@@ -2,15 +2,16 @@
 //! spec §9.2, §10.2): loaded in one pass into the string store at the first
 //! string asked, kept until the Reader closes.
 
-use std::borrow::Cow;
 use std::io::{Read, Seek};
 use std::path::{Path, PathBuf};
 
 use super::record::kind;
 use super::records::{Records, broken};
 use super::strings::xl_unicode_rich_extended_string;
+use super::stylesheet::RunFonts;
 use crate::Result;
 use crate::memory::MemoryBudget;
+use crate::rich_text::PackedRuns;
 use crate::string_store::StringStore;
 
 /// The Shared Strings Table, loaded on demand.
@@ -37,8 +38,9 @@ impl StringTable {
         &self.temp_dir
     }
 
-    /// The string at `index`, loading the table the first time from
-    /// `records`, which come back where they were (spec §10.2).
+    /// The string at `index` and its runs, a text of [`PackedRuns`], loading
+    /// the table the first time from `records`, which come back where they
+    /// were (spec §10.2); the runs have the Fonts of `fonts`.
     ///
     /// # Errors
     ///
@@ -51,31 +53,37 @@ impl StringTable {
         &mut self,
         index: u32,
         records: &mut Records<R>,
+        fonts: &RunFonts,
         budget: &mut MemoryBudget,
-    ) -> Result<Cow<'_, str>> {
+    ) -> Result<(&str, &str)> {
         let store = match &mut self.store {
             Some(store) => store,
             store @ None => {
                 let mut loaded = StringStore::new(&self.temp_dir);
                 if let Some(position) = self.position {
                     let mark = records.mark();
-                    let read = load(records, position, &mut loaded, budget);
+                    let mut runs = PackedRuns::default();
+                    let read = load(records, position, fonts, &mut runs, &mut loaded, budget);
+                    runs.release(budget);
                     records.restore(&mark)?;
                     read?;
                 }
                 store.insert(loaded)
             }
         };
-        store.get(index, budget)
+        store.get_rich(index, budget)
     }
 }
 
 /// Reads the SST record at `position` and its Continue records into
 /// `store`, up to the end of their data: `cstTotal` and `cstUnique` are
-/// not trusted (spec §2, principle 3).
+/// not trusted (spec §2, principle 3). The runs of each string pass through
+/// `runs`.
 fn load<R: Read + Seek>(
     records: &mut Records<R>,
     position: u64,
+    fonts: &RunFonts,
+    runs: &mut PackedRuns,
     store: &mut StringStore,
     budget: &mut MemoryBudget,
 ) -> Result<()> {
@@ -88,8 +96,8 @@ fn load<R: Read + Seek>(
     let mut counts = [0; 8];
     records.read(&mut counts)?;
     while records.left() > 0 || records.next_fragment()? {
-        let text = xl_unicode_rich_extended_string(records, budget)?;
-        store.push(&text, budget)?;
+        let text = xl_unicode_rich_extended_string(records, fonts, runs, budget)?;
+        store.push_rich(&text, runs.as_str(), budget)?;
     }
     Ok(())
 }

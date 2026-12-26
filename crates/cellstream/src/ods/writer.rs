@@ -14,6 +14,7 @@ use std::mem::take;
 
 use flate2::Compression;
 
+use super::text_styles::TextStyles;
 use crate::arrays::ArrayRanges;
 use crate::cited_sheets::CitedSheets;
 use crate::columns::DigitWidth;
@@ -152,6 +153,8 @@ pub struct Writer<W: Write> {
     /// The Normal font, the one of the default style of the cells (spec
     /// §5.4), and its size in points.
     normal: (String, f64),
+    /// The automatic styles of the runs of the Rich Texts.
+    texts: TextStyles,
     /// The digits of the Normal font.
     digit: DigitWidth,
     /// The Sheets the Formulas cite, checked at `finish` (spec §5.2).
@@ -273,6 +276,7 @@ impl<W: Write> Writer<W> {
             defaults: HashSet::new(),
             fonts: Vec::new(),
             column_styles: Vec::new(),
+            texts: TextStyles::new(&normal, options.style_fidelity),
             digit: DigitWidth::of(Some(&normal.0), Some(normal.1)),
             normal,
             cited: CitedSheets::default(),
@@ -554,6 +558,9 @@ impl<W: Write> Writer<W> {
     /// does, and reads back at the precision of an `f64`; so a negative
     /// Number whose Number Format is a time reads back as a Duration.
     ///
+    /// The runs of a Rich Text next to each other with the same Font read
+    /// back as one.
+    ///
     /// # Errors
     ///
     /// [`ErrorKind::Usage`] without a Sheet, for a row not after the previous
@@ -564,7 +571,9 @@ impl<W: Write> Writer<W> {
     /// Error Value outside the 7 codes of OpenFormula, or a Formula outside
     /// the grammar of Canonical Formula Syntax or with `#GETTING_DATA`;
     /// [`ErrorKind::LimitExceeded`] also for a Formula beyond the limits of
-    /// Excel; [`ErrorKind::Io`] if writing the temporary file fails. For an
+    /// Excel; [`ErrorKind::Io`] if writing the temporary file fails. For the
+    /// Font of a run of a Rich Text, the errors of
+    /// [`add_style`](Self::add_style). For an
     /// array Formula, [`ErrorKind::Usage`] for a kind without a Formula or a
     /// range without a kind, [`ErrorKind::InvalidValue`] for a range that
     /// starts at another Cell and [`ErrorKind::LimitExceeded`] for one
@@ -577,7 +586,16 @@ impl<W: Write> Writer<W> {
         cells: impl IntoIterator<Item = (u16, CellInput<'a>)>,
         row_style: Option<StyleId>,
     ) -> Result<()> {
-        let result = self.guard(|this| this.write_row(row, cells, row_style));
+        let result = self.guard(|this| {
+            // Spec §8.2: a refused row has no effect, so the text styles its
+            // runs added go.
+            let texts = this.texts.mark();
+            let written = this.write_row(row, cells, row_style);
+            if written.is_err() {
+                this.texts.truncate(texts, &mut this.budget);
+            }
+            written
+        });
         self.cells_charge.clear(&mut self.budget);
         result
     }
@@ -643,7 +661,7 @@ impl<W: Write> Writer<W> {
             if let Some(serial) = serial {
                 input.value = Value::Number(serial);
             }
-            let cell = sheet
+            let mut cell = sheet
                 .arrays
                 .take((row, column), &input, GRID, &sheet.merges, &mut self.budget)
                 .and_then(|()| {
@@ -651,6 +669,15 @@ impl<W: Write> Writer<W> {
                     prepare(&input, (row, column), in_array)
                 })
                 .map_err(at)?;
+            // Not of a Formula, whose Cached Result is the plain text, nor
+            // of a Rich Text without text, an empty Cell (spec §5.1).
+            if let (Prepared::String(text), Value::RichText(rich), None) =
+                (&mut cell.value, &input.value, &cell.formula)
+            {
+                let font = self.registry.get(style).map(|style| &style.font);
+                let runs = self.texts.paragraphs(rich, font, &mut self.budget);
+                *text = runs.map_err(at)?;
+            }
             let name = CellName { style, kind };
             // Spec §9.3: an empty Cell is written only with a Style.
             if cell.formula.is_some()
@@ -675,13 +702,7 @@ impl<W: Write> Writer<W> {
             }),
             &mut self.budget,
         )?;
-        for &(_, name, _) in &prepared {
-            if name.kind.is_some() && !self.defaults.contains(&name) {
-                self.budget.reserve(DEFAULT_STYLE_ESTIMATE)?;
-                self.defaults.insert(name);
-                self.default_order.push(name);
-            }
-        }
+        self.add_defaults(&prepared)?;
         let write = !prepared.is_empty() || merged;
         if write {
             self.write_checked_row(row, &prepared)?;
@@ -692,6 +713,19 @@ impl<W: Write> Writer<W> {
             sheet.arrays.commit();
             if write {
                 sheet.next_row = row + 1;
+            }
+        }
+        Ok(())
+    }
+
+    /// Adds the cell styles with a default data style that the Cells of
+    /// `prepared` are the first to name.
+    fn add_defaults(&mut self, prepared: &[(u16, CellName, Ready)]) -> Result<()> {
+        for &(_, name, _) in prepared {
+            if name.kind.is_some() && !self.defaults.contains(&name) {
+                self.budget.reserve(DEFAULT_STYLE_ESTIMATE)?;
+                self.defaults.insert(name);
+                self.default_order.push(name);
             }
         }
         Ok(())
@@ -881,6 +915,7 @@ impl<W: Write> Writer<W> {
                 &self.data_styles,
                 &self.cell_styles,
                 &self.default_order,
+                &self.texts,
                 &self.column_styles,
                 any_hidden,
             )
@@ -920,7 +955,7 @@ const DEFAULT_SIZE: f64 = 10.0;
 ///
 /// [`ErrorKind::InvalidValue`] for one that is empty or that XML 1.0 cannot
 /// hold.
-fn check_font_name(name: &str) -> Result<()> {
+pub(super) fn check_font_name(name: &str) -> Result<()> {
     if name.is_empty() {
         return Err(Error::new(ErrorKind::InvalidValue, "font name is empty"));
     }
@@ -1082,8 +1117,9 @@ impl CellStyle {
 }
 
 /// The part of `content.xml` before its body: the `style:font-face` of
-/// `fonts`, then the data styles and the automatic cell style `cen` of each
-/// Style but the default, then the automatic column style `con` of each
+/// `fonts` and of those of `texts`, then the data styles and the automatic
+/// cell style `cen` of each Style but the default, then the text styles
+/// `texts`, then the automatic column style `con` of each
 /// width in pixels of `columns` (ODF 1.4 Part 3 §3.14, §3.15.3, §16.2,
 /// §17.16; spec §9.3), only those that exist, and last the table style
 /// `ta1` of the shown tables and, with `any_hidden`, `ta2` of the hidden ones
@@ -1093,11 +1129,14 @@ fn automatic_styles(
     data_styles: &str,
     cell_styles: &[CellStyle],
     defaults: &[CellName],
+    texts: &TextStyles,
     columns: &[u16],
     any_hidden: bool,
 ) -> String {
     let mut xml = String::new();
-    if !fonts.is_empty() {
+    let of_texts = texts.fonts().iter().filter(|name| !fonts.contains(name));
+    let mut fonts = fonts.iter().chain(of_texts).peekable();
+    if fonts.peek().is_some() {
         xml.push_str("<office:font-face-decls>");
         for name in fonts {
             xml.push_str(&crate::style::ods::font_face(name));
@@ -1138,6 +1177,7 @@ fn automatic_styles(
         let data_style = name.kind.map(DefaultKind::data_style_name);
         push_style(name, data_style.as_deref());
     }
+    xml.push_str(texts.xml());
     for (index, &px) in columns.iter().enumerate() {
         let _ = write!(
             xml,
@@ -1481,45 +1521,51 @@ fn paragraphs(text: &str) -> String {
             continue;
         }
         xml.push_str("<text:p>");
-        // Whether the last thing written is a character other than a space
-        // or a tab, after which one literal space is kept.
-        let mut after_text = false;
-        let mut chars = line.chars().peekable();
-        while let Some(c) = chars.next() {
-            match c {
-                ' ' => {
-                    let mut run: u32 = 1;
-                    while chars.next_if_eq(&' ').is_some() {
-                        run += 1;
-                    }
-                    let at_end = chars.peek().is_none();
-                    if after_text && !at_end {
-                        xml.push(' ');
-                        run -= 1;
-                    }
-                    match run {
-                        0 => {}
-                        1 => xml.push_str("<text:s/>"),
-                        n => {
-                            let _ = write!(xml, "<text:s text:c=\"{n}\"/>");
-                        }
-                    }
-                    after_text = false;
-                }
-                '\t' => {
-                    xml.push_str("<text:tab/>");
-                    after_text = false;
-                }
-                c => {
-                    let mut buffer = [0; 4];
-                    push_text(&mut xml, c.encode_utf8(&mut buffer));
-                    after_text = true;
-                }
-            }
-        }
+        push_line(&mut xml, line);
         xml.push_str("</text:p>");
     }
     xml
+}
+
+/// Appends `line`, the text of a paragraph of [`paragraphs`] or of a run of
+/// it.
+pub(super) fn push_line(xml: &mut String, line: &str) {
+    // Whether the last thing written is a character other than a space or a
+    // tab, after which one literal space is kept.
+    let mut after_text = false;
+    let mut chars = line.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            ' ' => {
+                let mut run: u32 = 1;
+                while chars.next_if_eq(&' ').is_some() {
+                    run += 1;
+                }
+                let at_end = chars.peek().is_none();
+                if after_text && !at_end {
+                    xml.push(' ');
+                    run -= 1;
+                }
+                match run {
+                    0 => {}
+                    1 => xml.push_str("<text:s/>"),
+                    n => {
+                        let _ = write!(xml, "<text:s text:c=\"{n}\"/>");
+                    }
+                }
+                after_text = false;
+            }
+            '\t' => {
+                xml.push_str("<text:tab/>");
+                after_text = false;
+            }
+            c => {
+                let mut buffer = [0; 4];
+                push_text(xml, c.encode_utf8(&mut buffer));
+                after_text = true;
+            }
+        }
+    }
 }
 
 /// The `office:date-value` of `date`: `YYYY-MM-DD`, every year from 1 to

@@ -23,6 +23,8 @@ cell 0 5 0 String("3.  Establish the training camps, recovery periods and times 
 cell 0 6 0 String("4.  Establish the meso cycles within the preparation and competitive periods (eg during your preparatory period you may ") None s1
 cell 0 7 0 String("have a 4 week meso cycle where the focus is aerobic endurance and building muscle)") None s1
 cell 0 8 0 String("5.  Fill in your priorities for technical/tactical development and establish periods of emphasis for these areas throughut the year ") None s1
+run 0 8 0 "5.  Fill in your priorities for technical/tactical development and establish periods of emphasis for these areas throughut the year" None
+run 0 8 0 " " Some(Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: None, script: None })
 style 2 Style { font: Font { name: None, size: None, bold: None, italic: Some(true), underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 9 0 String("eg landing a jump or releasing the stone etc") None s2
 cell 0 10 0 String("6.  Fill in your priorities for physical development and strength and conditioning and establish periods of emphasis throughout the year") None s1

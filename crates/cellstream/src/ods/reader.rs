@@ -308,8 +308,12 @@ impl<R> Reader<R> {
     }
 
     /// The name and the size of the Normal font.
-    pub(crate) fn normal_font(&self) -> &Font {
-        &self.styles.normal_font
+    pub(crate) fn normal_font(&self) -> Font {
+        Font {
+            name: self.styles.font.name.clone(),
+            size: self.styles.font.size,
+            ..Font::default()
+        }
     }
 
     /// The [`StyleId`] of the cell style `name`, the default for a style
@@ -516,6 +520,8 @@ impl Tables {
 enum OpenStyle {
     /// A cell style (spec §9.3, Q4).
     Cell(Automatic),
+    /// A text style, that of a run of a Rich Text.
+    Text(Automatic),
     /// A table style, and whether it hides its table (spec §9.3, Q9).
     Table(String, bool),
     /// A column style (spec §9.3, Q11).
@@ -533,6 +539,7 @@ impl OpenStyle {
         }
         Ok(match family.as_deref() {
             Some("table-cell") => sheet.open_automatic(element)?.map(Self::Cell),
+            Some("text") => sheet.open_text(element)?.map(Self::Text),
             Some("table-column") => {
                 Written::open(element)?.map(|(name, written)| Self::Column(name, written))
             }
@@ -546,7 +553,7 @@ impl OpenStyle {
     /// Reads `element`, a child of the style.
     fn child(&mut self, element: &Element<'_>, sheet: &StyleSheet) -> Result<()> {
         match self {
-            Self::Cell(cell) => sheet.apply(cell, element),
+            Self::Cell(style) | Self::Text(style) => sheet.apply(style, element),
             // §17.15 style:table-properties, §20.416 table:display.
             Self::Table(_, hides) => {
                 if element.is(STYLE_NS, "table-properties") {
@@ -568,6 +575,7 @@ impl OpenStyle {
     ) -> Result<()> {
         match self {
             Self::Cell(cell) => sheet.add_automatic(cell, budget),
+            Self::Text(text) => sheet.add_text(text, budget),
             Self::Table(name, hides) => hidden.add(name, hides, budget),
             Self::Column(name, written) => sheet.columns().add_automatic(name, written, budget),
         }

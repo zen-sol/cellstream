@@ -158,6 +158,8 @@ cell 0 10 14 Empty None s5
 cell 0 10 15 Empty None s4
 style 21 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: Some(Left), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 10 16 String(" EA (in millions)") None s21
+run 0 10 16 " EA " None
+run 0 10 16 "(in millions)" Some(Font { name: None, size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None })
 cell 0 10 17 Empty None s4
 cell 0 10 18 Empty None s4
 cell 0 10 19 Empty None s4
@@ -235,6 +237,8 @@ style 31 Style { font: Font { name: None, size: Some(13.0), bold: Some(true), it
 cell 0 13 14 Empty None s31
 cell 0 13 15 Empty None s24
 cell 0 13 16 String(" EGM (in thousands)") None s21
+run 0 13 16 " EGM " None
+run 0 13 16 "(in thousands)" Some(Font { name: None, size: Some(10.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None })
 cell 0 13 17 Empty None s23
 cell 0 13 18 Empty None s23
 cell 0 13 19 Empty None s23

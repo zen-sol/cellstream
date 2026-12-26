@@ -21,7 +21,7 @@ use super::records::{Records, broken};
 use super::sheet::MAX_COLUMN;
 use super::string_table::StringTable;
 use super::strings::xl_unicode_string;
-use super::stylesheet::DEFAULT_XF;
+use super::stylesheet::{DEFAULT_XF, RunFonts};
 use crate::columns::DigitWidth;
 use crate::le::{get_u16, u16_at};
 use crate::memory::{Charge, MemoryBudget};
@@ -64,6 +64,7 @@ const ARRAY_CCE: usize = 12;
 pub(super) struct Context<'a> {
     pub(super) styles: &'a [Style],
     pub(super) date_kinds: &'a [Option<DateKind>],
+    pub(super) run_fonts: &'a RunFonts,
     pub(super) system: DateSystem,
     /// Numbers stay Numbers whatever their Number Format (spec §6).
     pub(super) raw_dates: bool,
@@ -212,19 +213,22 @@ impl SheetRows {
                 continue;
             };
             self.check_order(&cell)?;
-            let shared;
+            let mut runs = "";
             let (value, style) = if let Content::Shared(index) = cell.content {
                 // Spec §9.2, §10.2: the table loads at the first string
                 // asked; an index past it is broken, with the Cell.
-                shared = strings.get(index, records, budget).map_err(|error| {
-                    if error.kind() == ErrorKind::Corrupt && error.location().row().is_none() {
-                        self.fault(&cell, &error.to_string())
-                    } else {
-                        error
-                    }
-                })?;
+                let shared;
+                (shared, runs) = strings
+                    .get(index, records, context.run_fonts, budget)
+                    .map_err(|error| {
+                        if error.kind() == ErrorKind::Corrupt && error.location().row().is_none() {
+                            self.fault(&cell, &error.to_string())
+                        } else {
+                            error
+                        }
+                    })?;
                 let (xf, _) = known_xf(&cell, context);
-                (Value::String(&shared), StyleId::from_index(u32::from(xf)))
+                (Value::String(shared), StyleId::from_index(u32::from(xf)))
             } else {
                 match present(&cell, context) {
                     Some(present) => present,
@@ -249,6 +253,11 @@ impl SheetRows {
             });
             self.set_array(array.take(), row, budget)?;
             row.push(column, value, style, formula, budget)
+                .and_then(|()| {
+                    let (_, style) = known_xf(&cell, context);
+                    let font = style.map(|style| &style.font);
+                    row.push_runs(runs, font, &context.run_fonts.cell, budget)
+                })
                 .map_err(|error| error.with_location(self.place(&cell)))?;
             array = cell.formula.is_some().then_some(cell);
         }

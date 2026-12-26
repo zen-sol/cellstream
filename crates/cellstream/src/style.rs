@@ -134,6 +134,15 @@ impl Font {
         }
     }
 
+    /// The whole Font of a Cell whose Style has the Font `style`, in a Workbook
+    /// whose default Style has the whole Font `default`.
+    pub(crate) fn of_cell(style: Option<&Self>, default: &Self) -> Self {
+        // shortcut: a Cell not underlined, or on the line, in a Workbook whose
+        // default is not, counts as the default, which is what its Style says
+        // too; when `Style` can tell the two apart (spec §5.3).
+        style.map_or_else(|| default.clone(), |font| font.over(default))
+    }
+
     /// The Font of a run as its Cell gives it (spec §5.1): what of `self`,
     /// the whole Font of the run in the file, differs from `cell`, the whole
     /// Font of the Cell; none if nothing does. What the Cell has and the run

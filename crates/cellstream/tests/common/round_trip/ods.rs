@@ -3,7 +3,7 @@
 //! translator, and the dates, Durations and negative Numbers with the
 //! Number Format of another type.
 
-use cellstream::{Border, BorderStyle, HAlign, Style, Underline, VAlign};
+use cellstream::{Border, BorderStyle, HAlign, RichText, Style, TextRun, Underline, VAlign};
 
 use super::Owned;
 use super::serial::{self, Kind, micros_of_day};
@@ -30,11 +30,7 @@ pub(super) fn approximated(style: &mut Style) {
         };
         *border = Border::new(approximated, border.color);
     }
-    style.font.underline = style.font.underline.map(|underline| match underline {
-        Underline::SingleAccounting => Underline::Single,
-        Underline::DoubleAccounting => Underline::Double,
-        other => other,
-    });
+    style.font.underline = style.font.underline.map(underline);
     // Excel keeps an indent in ods only to the left and to the right.
     if !matches!(style.h_align, Some(HAlign::Left | HAlign::Right)) {
         style.indent = None;
@@ -49,6 +45,52 @@ pub(super) fn approximated(style: &mut Style) {
         VAlign::Distributed => VAlign::Center,
         other => other,
     });
+}
+
+/// The underline ods has for `line`: not the accounting ones (§5.3).
+pub(super) fn underline(line: Underline) -> Underline {
+    match line {
+        Underline::SingleAccounting => Underline::Single,
+        Underline::DoubleAccounting => Underline::Double,
+        other => other,
+    }
+}
+
+/// The runs of `rich` as ods reads them back (§9.3): every end of a line is a
+/// LF with the Font of what comes before it.
+pub(super) fn lines(rich: &RichText) -> RichText {
+    let mut chars: Vec<TextRun> = Vec::new();
+    let mut after_cr = false;
+    for run in rich.runs() {
+        for c in run.text.chars() {
+            let second = after_cr && c == '\n';
+            after_cr = c == '\r';
+            if second {
+                continue;
+            }
+            let ends = matches!(c, '\r' | '\n');
+            let mut one = TextRun::new(if ends { '\n' } else { c });
+            one.font = match chars.last() {
+                Some(before) if ends => before.font.clone(),
+                None if ends => None,
+                _ => run.font.clone(),
+            };
+            chars.push(one);
+        }
+    }
+    joined(chars)
+}
+
+/// The Rich Text of `runs`, those next to each other with one Font as one.
+pub(super) fn joined(runs: impl IntoIterator<Item = TextRun>) -> RichText {
+    let mut out: Vec<TextRun> = Vec::new();
+    for run in runs {
+        match out.last_mut() {
+            Some(last) if last.font == run.font => last.text.push_str(&run.text),
+            _ => out.push(run),
+        }
+    }
+    RichText::new(out)
 }
 
 /// `value` as ods reads it back under a Number Format of `kind` (§9.3): a

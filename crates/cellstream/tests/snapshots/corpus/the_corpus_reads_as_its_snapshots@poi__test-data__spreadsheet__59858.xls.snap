@@ -30,6 +30,8 @@ cell 0 0 0 String("P&G Raw Material Information Workbook") None s0
 cell 0 0 1 Empty None s0
 style 1 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }), script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 0 5 String("Please Note, macros must be enabled in Excel for this application to work correctly.") None s1
+run 0 0 5 "Please Note, " None
+run 0 0 5 "macros must be enabled in Excel for this application to work correctly." Some(Font { name: None, size: None, bold: Some(false), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 0, g: 0, b: 0 }), script: None })
 cell 0 1 0 String("Version:") None s0
 style 2 Style { font: Font { name: Some("Cambria"), size: None, bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: Some(Right), v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@"), indent: None }
 cell 0 1 1 String("2.0") None s2
@@ -117,6 +119,8 @@ cell 0 32 2 String("Multiple materials may be included in each workbook.  Follow
 cell 0 33 2 String("submitting the workbook to P&G.") None s9
 style 13 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: Some(Single), strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: None, right: None, bottom: None, left: None, diagonal: None }, h_align: None, v_align: None, wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: None, indent: None }
 cell 0 35 2 String("Do Not rename any worksheets created by this application") None s13
+run 0 35 2 "Do Not" None
+run 0 35 2 " rename any worksheets created by this application" Some(Font { name: None, size: None, bold: Some(false), italic: None, underline: Some(None), strikethrough: None, color: None, script: None })
 merge 0 CellRange { first_row: 12, last_row: 12, first_column: 9, last_column: 12 }
 merge 0 CellRange { first_row: 16, last_row: 16, first_column: 9, last_column: 12 }
 merge 0 CellRange { first_row: 6, last_row: 6, first_column: 1, last_column: 12 }
@@ -284,4 +288,4 @@ cell 1 10 11 Empty None s46
 style 47 Style { font: Font { name: None, size: Some(12.0), bold: Some(true), italic: None, underline: None, strikethrough: None, color: Some(Color { r: 255, g: 0, b: 0 }), script: None }, fill: Some(Color { r: 191, g: 191, b: 191 }), borders: Borders { top: None, right: Some(Border { style: Thin, color: None }), bottom: Some(Border { style: Thin, color: None }), left: None, diagonal: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: None, shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@"), indent: None }
 cell 1 10 12 Empty None s47
 style 48 Style { font: Font { name: None, size: Some(12.0), bold: None, italic: None, underline: None, strikethrough: None, color: None, script: None }, fill: None, borders: Borders { top: Some(Border { style: Thin, color: None }), right: Some(Border { style: Thin, color: None }), bottom: None, left: Some(Border { style: Thin, color: None }), diagonal: None }, h_align: Some(Center), v_align: Some(Center), wrap_text: Some(true), shrink_to_fit: None, rotation: None, vertical_text: None, locked: None, hidden: None, number_format: Some("@"), indent: None }
-… 5052 more lines, 3911 Cells, sha256 507ba0235aadab002c9e0d40f6a42256c2bff8d4101a877fc7c0223fa0ee1fb0
+… 5062 more lines, 3911 Cells, sha256 df471d7b96237cdeffe02b0a35350cc9cc0b7314266347d0a5ac4fca47c021c8
