@@ -12,11 +12,12 @@ use crate::xls::container::STREAM_NAMES;
 use crate::{Error, Format, ReadOptions, Reader, Result};
 
 /// The streams the Readers look for besides the Workbook stream of xls
-/// ([`STREAM_NAMES`]): the two of the Document Properties and the one of an
-/// encrypted xlsx.
-const OTHER_STREAMS: [&str; 3] = [
+/// ([`STREAM_NAMES`]): the two of the Document Properties, the one that has
+/// them encrypted and the one of an encrypted xlsx.
+const OTHER_STREAMS: [&str; 4] = [
     "\u{5}SummaryInformation",
     "\u{5}DocumentSummaryInformation",
+    "encryption",
     "EncryptionInfo",
 ];
 

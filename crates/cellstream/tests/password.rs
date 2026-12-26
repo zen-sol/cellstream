@@ -4,7 +4,7 @@ use std::fs;
 use std::io::Cursor;
 
 use cellstream::{
-    ErrorKind, Format, ReadOptions, Reader, WriteOptions, Writer, create_path, open_path,
+    ErrorKind, Format, ReadOptions, Reader, Value, WriteOptions, Writer, create_path, open_path,
 };
 
 const PASSWORD: &str = "pàss€1";
@@ -100,6 +100,27 @@ fn a_missing_password_is_encrypted_and_not_wrong() {
             assert_eq!(error.kind(), ErrorKind::Encrypted, "{name}");
             assert!(!error.is_wrong_password(), "{name}");
         }
+    }
+}
+
+// Spec §9.5: RC4 CryptoAPI of 128 bits, as Excel 16 writes it.
+#[test]
+fn an_encrypted_xls_opens_with_its_password() {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/files/excel/protection-encrypted.xls"
+    );
+    let mut reader = open_path(path, ReadOptions::default().password("cellstream")).unwrap();
+    reader.select_sheet(0).unwrap();
+    let row = reader.next_row().unwrap().unwrap();
+    let cell = row.get(0).unwrap();
+    assert_eq!(cell.value(), Value::String("encrypted"));
+    assert!(reader.next_row().unwrap().is_none());
+    for password in ["Cellstream", "cellstream ", PASSWORD, &"a".repeat(300)] {
+        let error = open_path(path, ReadOptions::default().password(password)).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Encrypted, "{password}");
+        assert!(error.is_wrong_password(), "{password}");
+        assert_eq!(error.to_string(), "the password is wrong");
     }
 }
 

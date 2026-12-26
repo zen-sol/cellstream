@@ -16,6 +16,7 @@ use CellStream\SheetKind;
 use CellStream\SheetVisibility;
 use CellStream\UnreadContent;
 use CellStream\UnsupportedFormat;
+use CellStream\WrongPassword;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresOperatingSystemFamily;
 use PHPUnit\Framework\TestCase;
@@ -503,6 +504,17 @@ final class ReaderTest extends TestCase
         } catch (EncryptedWorkbook $e) {
             self::assertSame(EncryptedWorkbook::class, $e::class);
         }
+    }
+
+    public function testAnEncryptedXlsOpensOnlyWithItsPassword(): void
+    {
+        // Spec §8.5, §9.5 (#32, user decision).
+        $path = self::fixture('excel/protection-encrypted.xls');
+
+        self::assertSame(Format::Xls, Reader::open($path, password: 'cellstream')->format());
+
+        $this->expectException(WrongPassword::class);
+        Reader::open($path, password: 'Cellstream');
     }
 
     public function testAPasswordForAWorkbookInClearIsIgnored(): void
