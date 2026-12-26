@@ -39,6 +39,8 @@ pub fn register(module: ModuleBuilder) -> ModuleBuilder {
 pub struct Writer {
     /// `None` after `close()`.
     sink: Option<Sink>,
+    /// The id of the process that created the Writer (§7.2).
+    process: u32,
     /// The error of a `close()` that failed, or a panic, which poisons
     /// (§7.2, §7.3, §8.2).
     poison: Option<Poison>,
@@ -130,6 +132,7 @@ impl Writer {
         };
         Ok(Self {
             sink: Some(sink),
+            process: std::process::id(),
             poison: None,
             next_row: 0,
             sheets: 0,
@@ -235,10 +238,11 @@ impl Writer {
     }
 
     /// Discards the file of a Writer not closed, with `E_WARNING` (§7.2,
-    /// Q17); after a fatal error only `Drop` runs, silently.
+    /// Q17); after a fatal error only `Drop` runs, silently. The child of a
+    /// `fork` is silent too: the file stays with its parent (#845).
     #[php(name = "__destruct")]
     fn destruct(&mut self) {
-        if self.sink.take().is_some() {
+        if self.sink.take().is_some() && self.process == std::process::id() {
             php_error(
                 &ErrorType::Warning,
                 "the Writer was destroyed without close(): its file is discarded",
