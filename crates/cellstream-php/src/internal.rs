@@ -35,7 +35,7 @@ pub struct Stream(stream::Stream);
 impl Stream {
     /// Opens `$url` with `$mode` of `fopen()`.
     pub fn __construct(url: Bytes, mode: Bytes) -> PhpResult<Self> {
-        let Target::Url(url) = stream::target(url.0)? else {
+        let Target::Url(url) = stream::target(url.0, "$url")? else {
             return Err("a filesystem path, not a URL".into());
         };
         let mode = CString::new(mode.0).map_err(|error| error.to_string())?;
@@ -103,7 +103,7 @@ pub fn panic_in(writer: &mut Writer) -> PhpResult<()> {
 #[php_function]
 #[php(name = "CellStream\\Internal\\path")]
 pub fn filesystem_path(path: Bytes) -> PhpResult<Option<Bytes>> {
-    Ok(match stream::target(path.0)? {
+    Ok(match stream::target(path.0, "$path")? {
         Target::Path(path) => {
             let path = stream::allowed_path(path).map_err(|error| error.to_string())?;
             Some(Bytes(path.into_os_string().into_encoded_bytes()))

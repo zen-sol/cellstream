@@ -42,16 +42,17 @@ pub enum Target {
     Url(CString),
 }
 
-/// Reads `$path` as §7.2 does: a URL starts with `scheme://` and a scheme of
-/// two characters or more, so that `C:\x` and `C:/x` stay paths on Windows.
+/// Reads the argument `name`, such as `$path`, as §7.2 does: a URL starts with
+/// `scheme://` and a scheme of two characters or more, so that `C:\x` and
+/// `C:/x` stay paths on Windows.
 ///
 /// # Errors
 ///
 /// `\ValueError` for a NUL byte, as `fopen()`; `IoFailure` for a `file://`
 /// URL with a host other than `localhost`.
-pub fn target(path: Vec<u8>) -> PhpResult<Target> {
+pub fn target(path: Vec<u8>, name: &str) -> PhpResult<Target> {
     let path = CString::new(path)
-        .map_err(|_| exception::value_error("$path must not contain any null bytes"))?;
+        .map_err(|_| exception::value_error(format!("{name} must not contain any null bytes")))?;
     let bytes = path.as_bytes();
     // The characters of a scheme for PHP's php_stream_locate_url_wrapper.
     let scheme = bytes

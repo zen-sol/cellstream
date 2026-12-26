@@ -9,6 +9,7 @@ pub fn register(module: ModuleBuilder) -> ModuleBuilder {
         .enumeration::<SheetVisibility>()
         .enumeration::<SheetKind>()
         .enumeration::<UnreadContent>()
+        .enumeration::<LossReason>()
         .enumeration::<ArrayKind>()
         .enumeration::<FormulaErrorReason>()
         .enumeration::<StyleFidelity>()
@@ -56,6 +57,20 @@ pub enum UnreadContent {
     ConditionalFormat,
     Table,
     DefinedName,
+}
+
+/// What a conversion can lose (§6).
+#[php_enum]
+#[php(name = "CellStream\\LossReason")]
+#[derive(Clone, Copy)]
+pub enum LossReason {
+    Formula,
+    ErrorValue,
+    Style,
+    MergedRange,
+    DocumentProperties,
+    Sheet,
+    Visibility,
 }
 
 /// How an array Formula fills its Cells (§5.2).
@@ -141,6 +156,15 @@ from_core!(UnreadContent {
     ConditionalFormat,
     Table,
     DefinedName,
+});
+from_core!(LossReason {
+    Formula,
+    ErrorValue,
+    Style,
+    MergedRange,
+    DocumentProperties,
+    Sheet,
+    Visibility,
 });
 from_core!(ArrayKind { Dynamic, Classic });
 from_core!(Format {

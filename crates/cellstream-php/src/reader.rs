@@ -8,6 +8,7 @@
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::{Read, Seek};
+use std::path::Path;
 
 use cellstream::{ReadOptions, SheetInfo, SheetSelector, StyleId};
 use ext_php_rs::convert::{FromZvalMut, IntoZval};
@@ -78,17 +79,8 @@ impl Reader {
         let Coerced(Bytes(path)) = path;
         let memory_budget = ini::memory_budget(memoryBudget.0)?;
         let temp_dir = ini::temp_dir(tempDir.0)?;
-        let mut options = ReadOptions::default()
-            .memory_budget(memory_budget)
-            .temp_dir(&temp_dir)
-            .raw_dates(rawDates.0);
-        if let Some(format) = format {
-            options = options.format(format.into());
-        }
-        if let Some(csv) = csv {
-            options = options.csv(csv.read_options()?);
-        }
-        let reader = match stream::target(path)? {
+        let options = read_options(format, memory_budget, &temp_dir, rawDates.0, csv)?;
+        let reader = match stream::target(path, "$path")? {
             Target::Path(path) => {
                 let path = stream::allowed_path(path).or_throw()?;
                 Source::File(cellstream::open_path(path, options).or_throw()?)
@@ -134,20 +126,7 @@ impl Reader {
         self_: &mut ZendClassObject<Self>,
         nameOrIndex: Coerced<SheetKey>,
     ) -> PhpResult<Sheet> {
-        let name;
-        let selector = match nameOrIndex.0 {
-            SheetKey::Index(index) => {
-                SheetSelector::Index(usize::try_from(index).map_err(|_| {
-                    exception::usage(&format!("the Workbook has no Sheet at index {index}"))
-                })?)
-            }
-            SheetKey::Name(bytes) => {
-                // A name that is not UTF-8 matches no Sheet, as the Core says.
-                name = String::from_utf8_lossy(&bytes.0).into_owned();
-                SheetSelector::Name(&name)
-            }
-        };
-        choose(self_, selector)
+        choose(self_, nameOrIndex.0.selector(&mut String::new())?)
     }
 
     /// Chooses the first Sheet, as `sheet(0)`.
@@ -177,17 +156,7 @@ impl Reader {
     /// and how many (§6).
     fn unread_contents(&mut self) -> PhpResult<Vec<Vec<Zval>>> {
         let reader = self.source()?;
-        let contents = each!(reader, reader => reader.unread_contents()).or_throw()?;
-        contents
-            .into_iter()
-            .map(|(kind, count)| {
-                let count = i64::try_from(count).unwrap_or(i64::MAX);
-                Ok(vec![
-                    UnreadContent::from(kind).into_zval(false)?,
-                    count.into_zval(false)?,
-                ])
-            })
-            .collect()
+        unread_pairs(&each!(reader, reader => reader.unread_contents()).or_throw()?)
     }
 
     /// Closes the file or the stream; a second call does nothing (Q8).
@@ -342,13 +311,78 @@ impl Sheets {
 /// `mixed`: another type converts as for an internal function of PHP, or is
 /// a `\TypeError`.
 #[derive(ZvalConvert)]
-enum SheetKey {
+pub enum SheetKey {
     Index(i64),
     Name(Bytes),
 }
 
+impl SheetKey {
+    /// The Sheet for the Core, whose name `name` holds.
+    ///
+    /// # Errors
+    ///
+    /// `InvalidUsage` for a negative index.
+    pub fn selector(self, name: &mut String) -> PhpResult<SheetSelector<'_>> {
+        match self {
+            Self::Index(index) => usize::try_from(index)
+                .map(SheetSelector::Index)
+                .map_err(|_| {
+                    exception::usage(&format!("the Workbook has no Sheet at index {index}"))
+                }),
+            Self::Name(bytes) => {
+                // A name that is not UTF-8 matches no Sheet, as the Core says.
+                *name = String::from_utf8_lossy(&bytes.0).into_owned();
+                Ok(SheetSelector::Name(name))
+            }
+        }
+    }
+}
+
 impl Scalar for SheetKey {
     const MASK: u32 = <i64 as Scalar>::MASK | <Bytes as Scalar>::MASK;
+}
+
+/// The options of the Core for the arguments of `open`, which `convert` takes
+/// too.
+///
+/// # Errors
+///
+/// `\ValueError` for an invalid option of `csv`.
+pub fn read_options(
+    format: Option<Format>,
+    memory_budget: usize,
+    temp_dir: &Path,
+    raw_dates: bool,
+    csv: Option<&CsvOptions>,
+) -> PhpResult<ReadOptions> {
+    let mut options = ReadOptions::default()
+        .memory_budget(memory_budget)
+        .temp_dir(temp_dir)
+        .raw_dates(raw_dates);
+    if let Some(format) = format {
+        options = options.format(format.into());
+    }
+    if let Some(csv) = csv {
+        options = options.csv(csv.read_options()?);
+    }
+    Ok(options)
+}
+
+/// The unread contents of the Core as pairs of a kind and how many (§7).
+///
+/// # Errors
+///
+/// When PHP cannot create the case of a kind.
+pub fn unread_pairs(contents: &[(cellstream::UnreadContent, u64)]) -> PhpResult<Vec<Vec<Zval>>> {
+    contents
+        .iter()
+        .map(|&(kind, count)| {
+            Ok(vec![
+                UnreadContent::from(kind).into_zval(false)?,
+                exception::int(count).into_zval(false)?,
+            ])
+        })
+        .collect()
 }
 
 /// Chooses the Sheet of `selector` on the Reader `object`.
