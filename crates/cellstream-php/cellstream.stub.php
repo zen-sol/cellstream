@@ -62,9 +62,16 @@ function memory_peak_usage(): int {}
  * @param ?string $normalFont as in `Writer::create()`; `null`, with `$normalFontSize` too, keeps
  *     that of `$from`
  * @param ?float $normalFontSize as in `Writer::create()`
+ * @param ?string $fromPassword the password of `$from`, as in `Reader::open()`
+ * @param ?string $toPassword encrypts `$to`, as in `Writer::create()`; a `$from` with a password
+ *     needs it, or `$removePassword`
+ * @param bool $removePassword writes the content of a `$from` with a password to a `$to` without
+ *     one, which anyone can read; a csv and an xls always need it, since they hold none. It changes
+ *     nothing for a `$from` without a password, and with `$toPassword` it is a `\ValueError`
  * @throws \ValueError for an invalid option, or without `$toFormat` an extension that names none
- * @throws Exception an `InvalidUsage` for the same file twice, a `$csvSheet` that is not there or a
- *     Workbook without worksheets; an `InvalidValue` or a `LimitExceeded` for a value, a Sheet
+ * @throws Exception an `InvalidUsage` for the same file twice, a `$csvSheet` that is not there, a
+ *     Workbook without worksheets or a `$from` with a password and neither `$toPassword` nor
+ *     `$removePassword`; an `InvalidValue` or a `LimitExceeded` for a value, a Sheet
  *     name, a row or a column that `$to` cannot hold, and with `$strict` for the first loss;
  *     those of `Reader::open()` and `Writer::create()`
  */
@@ -86,6 +93,11 @@ function convert(
     int $compression = 5,
     ?string $normalFont = null,
     ?float $normalFontSize = null,
+    #[\SensitiveParameter]
+    ?string $fromPassword = null,
+    #[\SensitiveParameter]
+    ?string $toPassword = null,
+    bool $removePassword = false,
 ): ConversionReport {}
 
 /** A File Format, backed by its file extension. */

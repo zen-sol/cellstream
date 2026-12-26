@@ -15,12 +15,14 @@ use CellStream\InvalidFormula;
 use CellStream\InvalidUsage;
 use CellStream\InvalidValue;
 use CellStream\IoFailure;
+use CellStream\LimitExceeded;
 use CellStream\LossReason;
 use CellStream\Reader;
 use CellStream\Style;
 use CellStream\StyleFidelity;
 use CellStream\UnreadContent;
 use CellStream\Writer;
+use CellStream\WrongPassword;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -29,6 +31,7 @@ use function CellStream\convert;
 /** `CellStream\convert` (spec §7.2): what a conversion loses is the matter of the Core (§6). */
 final class ConvertTest extends TestCase
 {
+    use RunsPhp;
     use Workbooks;
 
     public function testAConversionGivesWhatTheTargetCannotHoldAsExceptions(): void
@@ -239,6 +242,71 @@ final class ConvertTest extends TestCase
         self::assertSame("a\r\n", file_get_contents($to));
     }
 
+    public function testAFileWithAPasswordNeedsOneForTheTargetOrItsRemoval(): void
+    {
+        // #32, user decision: a protected file never becomes readable by mistake.
+        $from = self::fixture('excel/protection-encrypted.xlsx');
+        $to = self::temporary('xlsx');
+        file_put_contents($to, 'before');
+
+        try {
+            convert($from, $to, fromPassword: 'cellstream');
+            self::fail('no exception');
+        } catch (InvalidUsage $e) {
+            self::assertStringContainsString('the source has a password', $e->getMessage());
+        }
+        self::assertSame('before', file_get_contents($to));
+
+        convert($from, $to, fromPassword: 'cellstream', toPassword: 'pàss€1');
+        $rows = Reader::open($to, password: 'pàss€1')->firstSheet()->rows();
+        self::assertSame([1 => ['encrypted']], iterator_to_array($rows));
+
+        convert($from, $to, fromPassword: 'cellstream', removePassword: true);
+        self::assertSame([1 => ['encrypted']], self::rows($to));
+
+        $this->expectException(WrongPassword::class);
+        convert($from, $to, fromPassword: 'wrong', removePassword: true);
+    }
+
+    public function testATooLongPasswordOfTheTargetIsALimit(): void
+    {
+        $this->expectException(LimitExceeded::class);
+        convert(self::dice(), self::temporary('xlsx'), toPassword: str_repeat('a', 256));
+    }
+
+    /** @return iterable<string, array{array<string, string>, string}> */
+    public static function passwordsNotUtf8(): iterable
+    {
+        yield 'of the source' => [['fromPassword' => "\xFF"], '$fromPassword is not UTF-8'];
+        yield 'of the target' => [['toPassword' => "\xFF"], '$toPassword is not UTF-8'];
+    }
+
+    /** @param array<string, string> $password */
+    #[DataProvider('passwordsNotUtf8')]
+    public function testAPasswordThatIsNotUtf8IsAnInvalidValue(array $password, string $message): void
+    {
+        $this->expectException(InvalidValue::class);
+        $this->expectExceptionMessage($message);
+        convert(...($password + ['from' => 'missing.csv', 'to' => 'missing-too.xlsx']));
+    }
+
+    public function testThePasswordsNeverShowInATrace(): void
+    {
+        $output = self::php(<<<'PHP'
+            try {
+                CellStream\convert('missing.xlsx', 'to.xlsx', fromPassword: 'secret', toPassword: 'secret');
+            } catch (\Throwable $e) {
+                foreach (array_slice($e->getTrace()[0]['args'], -2) as $argument) {
+                    echo get_debug_type($argument), "\n";
+                }
+                echo $e;
+            }
+            PHP, ['zend.exception_ignore_args=0', 'zend.exception_string_param_max_len=100']);
+
+        self::assertStringStartsWith("SensitiveParameterValue\nSensitiveParameterValue\n", $output);
+        self::assertStringNotContainsString('secret', $output);
+    }
+
     /** @return iterable<string, array{array<string, mixed>, string}> */
     public static function invalidOptions(): iterable
     {
@@ -256,6 +324,12 @@ final class ConvertTest extends TestCase
         yield 'csv options of the target' => [
             ['toCsv' => new CsvOptions('ab')],
             'CsvOptions::$delimiter must be one ASCII character, 2 bytes given',
+        ];
+        yield 'a password for a csv' => [['toPassword' => 'a'], 'a csv cannot have a password'];
+        yield 'an empty password' => [['to' => 'a.xlsx', 'toPassword' => ''], 'the password is empty'];
+        yield 'a password given and removed' => [
+            ['to' => 'a.xlsx', 'toPassword' => 'a', 'removePassword' => true],
+            '$toPassword and $removePassword exclude each other',
         ];
     }
 

@@ -90,7 +90,7 @@ pub fn create_path(path: impl AsRef<Path>, options: WriteOptions) -> Result<Writ
 /// Copia il Workbook di `from` in `to`, nel formato dell'estensione di `to`; dà ciò che si è perso.
 pub fn convert_path(from: impl AsRef<Path>, to: impl AsRef<Path>, options: ConvertOptions<'_>) -> Result<ConversionReport>;
 #[non_exhaustive] #[derive(Default)]
-pub struct ConvertOptions<'a> { /* read, write, strict, values_only, csv_sheet, con metodi builder */ }
+pub struct ConvertOptions<'a> { /* read, write, strict, values_only, csv_sheet, remove_password, con metodi builder */ }
 impl ConversionReport { pub fn is_empty(&self) -> bool; pub fn losses(&self) -> &[Losses];
                         pub fn unread_contents(&self) -> &[(UnreadContent, u64)];
                         pub fn unread_contents_incomplete(&self) -> bool; }
@@ -149,6 +149,7 @@ Regole di comportamento:
 **Conversion** (decisioni dell'utente, [Fase 11, 11.7b](https://github.com/zen-sol/cellstream/issues/827), [#473](https://github.com/zen-sol/cellstream/issues/473)):
 
 - **`convert_path`** copia ogni foglio di lavoro con la sua visibilità, Value (coi tratti dei Rich Text, §5.1), Formule, Style, larghezze delle colonne (anche quella di default, §5.4) e celle unite, più il font Normal e le Document Properties. Il formato di `to` è quello di `create_path`: l'estensione, o `WriteOptions::format`. Sorgente e destinazione uguali danno `Usage`, comunque sia scritto il percorso. Come con `create_path`, `to` non contiene mai un file parziale, e se la Conversion fallisce resta com'era.
+- **Sorgente con password**: la destinazione vuole la sua (`WriteOptions::password`), o `remove_password`; altrimenti è `Usage` (§9.5).
 - **Due passate per Sheet**: le celle unite si leggono dopo l'ultima riga e si scrivono prima della prima, quindi ogni Sheet si legge due volte, a memoria costante; da o verso un csv una volta sola.
 - **Perdite**: di default la Conversion va avanti, tiene i Value e dà un `ConversionReport`, con le perdite contate per motivo e le prime 10 di ognuno, con lo Sheet, la Cell e la causa. Con `strict` la prima perdita è l'errore.
 - **Contenuti non letti nel resoconto** (**Decisione dell'utente** ([Fase 11, 11.7f](https://github.com/zen-sol/cellstream/issues/827), [#835](https://github.com/zen-sol/cellstream/issues/835), 2026-12-25)): ciò che nessun Reader dà si perde sempre, e sta in un elenco a parte, `ConversionReport::unread_contents()`, quello del Reader della sorgente (sopra). Si contano sempre, anche se la Conversion dura un po' di più, e prima che il file nuovo prenda il posto di quello vecchio. Se una parte da contare è rotta o manca la Conversion non si ferma, nemmeno con `strict`, e `ConversionReport::unread_contents_incomplete()` dice che il conteggio è incompleto (**Decisione dell'utente** ([Fase 11, 11.7f](https://github.com/zen-sol/cellstream/issues/827), 2026-12-25)). L'elenco tiene allora ciò che si è potuto contare, e `is_empty()` è falso anche se è vuoto, perché non si può dire che non si è perso niente (**Decisione dell'utente** ([Fase 11, 11.7f](https://github.com/zen-sol/cellstream/issues/827), 2026-12-26)). `strict` non dà errore per questi; `is_empty()` è vero solo se manca anche questo elenco e il conteggio è completo.

@@ -21,7 +21,7 @@ use crate::enums::{Format, LossReason, StyleFidelity};
 use crate::exception::{self, OrThrow, value_error};
 use crate::reader::{self, SheetKey};
 use crate::stream::{self, Target};
-use crate::values::{Array, Bytes, CsvOptions, DocumentProperties, Readonly};
+use crate::values::{Array, Bytes, CsvOptions, DocumentProperties, Readonly, utf8};
 use crate::{ini, writer};
 
 /// Adds the function and the classes of this module.
@@ -42,7 +42,9 @@ pub fn register(module: ModuleBuilder) -> ModuleBuilder {
     rawDates = false,
     styleFidelity = StyleFidelity::Approximate,
     compression = 5,
+    removePassword = false,
 ))]
+#[php(sensitive(fromPassword, toPassword))]
 #[expect(clippy::too_many_arguments, reason = "the convert() of §7")]
 pub fn convert(
     from: Coerced<Bytes>,
@@ -62,11 +64,22 @@ pub fn convert(
     compression: Coerced<i64>,
     normalFont: Coerced<Option<Bytes>>,
     normalFontSize: Coerced<Option<f64>>,
+    fromPassword: Coerced<Option<Bytes>>,
+    toPassword: Coerced<Option<Bytes>>,
+    removePassword: Coerced<bool>,
 ) -> PhpResult<ConversionReport> {
+    if removePassword.0 && toPassword.0.is_some() {
+        return Err(value_error(
+            "$toPassword and $removePassword exclude each other",
+        ));
+    }
     let memory_budget = ini::memory_budget(memoryBudget.0)?;
     let temp_dir = ini::temp_dir(tempDir.0)?;
-    let read = reader::read_options(fromFormat, memory_budget, &temp_dir, rawDates.0, fromCsv)?;
-    let write = writer::write_options(
+    let mut read = reader::read_options(fromFormat, memory_budget, &temp_dir, rawDates.0, fromCsv)?;
+    if let Some(Bytes(password)) = fromPassword.0 {
+        read = read.password(utf8(&password, "$fromPassword")?);
+    }
+    let mut write = writer::write_options(
         memory_budget,
         &temp_dir,
         styleFidelity,
@@ -74,18 +87,23 @@ pub fn convert(
         toCsv,
         compression.0,
     )?;
+    if let Some(Bytes(password)) = toPassword.0 {
+        write = write.password(utf8(&password, "$toPassword")?);
+    }
     let from = file(from.0, "$from")?;
     let to = file(to.0, "$to")?;
     let format = match toFormat {
         Some(format) => format.into(),
         None => writer::format_of(&to, "$to", "$toFormat")?,
     };
+    writer::check_password(&write, format)?;
     let write = writer::with_normal_font(write, format, normalFont.0, normalFontSize.0)?;
     let mut options = ConvertOptions::default()
         .read(read)
         .write(write.format(format))
         .strict(strict.0)
-        .values_only(valuesOnly.0);
+        .values_only(valuesOnly.0)
+        .remove_password(removePassword.0);
     let mut name = String::new();
     // Ignored for the other File Formats, as in the Core.
     if let Some(sheet) = csvSheet.0

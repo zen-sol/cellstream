@@ -1,14 +1,17 @@
-"""Seeds of the Formula fuzz targets (spec §12), one file per distinct seed.
+"""Seeds of the Formula and encryption fuzz targets (spec §12), one file per
+distinct seed.
 
 Usage: python3 -I scripts/formula_seeds.py TARGET OUT DIR...
 
 formula: the text of each <f> of the xlsx files and of each table:formula
 of the ods files, after its namespace prefix; rgce: the CellParsedFormula
 of each Formula and ShrFmla record of the xls files ([MS-XLS] 2.4.127,
-2.4.260). The files are searched for in the DIRs; one that cannot be read
-is skipped.
+2.4.260); encryption: the FilePass record of each encrypted xls, the
+EncryptionInfo stream of each xlsx and the manifest of each ods. The files are
+searched for in the DIRs; one that cannot be read is skipped.
 """
 import hashlib
+import re
 import sys
 import zipfile
 import xml.etree.ElementTree as ET
@@ -53,8 +56,38 @@ def xls(path):
             yield body[8:]
 
 
+# [MS-OFFCRYPTO] 2.3.4.10 and 2.3.4.5: found in the bytes of the Compound
+# File, where the stream is usually in one piece.
+AGILE = re.compile(rb"\x04\0\x04\0\x40\0\0\0<\?xml.*?</encryption>", re.DOTALL)
+STANDARD = re.compile(rb"[\x02-\x04]\0\x02\0\x24\0\0\0.{248}", re.DOTALL)
+
+
+def info(path):
+    data = path.read_bytes()
+    yield from AGILE.findall(data)
+    yield from STANDARD.findall(data)
+
+
+def file_pass(path):
+    for kind, body in records(workbook_stream(path.read_bytes())):
+        if kind == 0x002F:
+            yield body
+            return
+
+
+def manifest(path):
+    with zipfile.ZipFile(path) as archive:
+        data = archive.read("META-INF/manifest.xml")
+        if b"encryption-data" in data:
+            yield data
+
+
 def main(target, out, dirs):
-    readers = {"formula": [("xlsx", xlsx), ("ods", ods)], "rgce": [("xls", xls)]}[target]
+    readers = {
+        "formula": [("xlsx", xlsx), ("ods", ods)],
+        "rgce": [("xls", xls)],
+        "encryption": [("xlsx", info), ("xls", file_pass), ("ods", manifest)],
+    }[target]
     seeds = set()
     for extension, read in readers:
         for path in files(dirs, extension):

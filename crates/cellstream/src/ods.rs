@@ -25,6 +25,8 @@ mod text_styles;
 mod unread;
 mod writer;
 
+#[cfg(fuzzing)]
+pub(crate) use self::decrypt::fuzz_manifest;
 pub use self::reader::Reader;
 pub(crate) use self::sheet::open_formula;
 pub use self::writer::Writer;

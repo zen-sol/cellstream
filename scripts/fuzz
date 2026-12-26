@@ -12,7 +12,8 @@
 # the fuzzer (fuzz/corpus/TARGET) and its crashes (fuzz/artifacts/TARGET)
 # stay there, out of git. A run seeds with the fixtures and the files of
 # corpus/files/ whose extension is TARGET (xls for cfb), in fuzz/seeds/TARGET;
-# formula and rgce with the Formulas in them (scripts/formula_seeds.py),
+# formula and rgce with the Formulas in them, encryption with the headers of
+# the encrypted ones (scripts/formula_seeds.py),
 # and with the minimal files of the crashes in fuzz/regressions/TARGET.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -43,7 +44,7 @@ run)
   rm -rf "seeds/$target"
   mkdir -p "seeds/$target" "corpus/$target"
   case $target in
-  formula | rgce)
+  formula | rgce | encryption)
     python3 -I ../scripts/formula_seeds.py "$target" "seeds/$target" \
       ../crates/cellstream/tests/files ../corpus/files
     ;;

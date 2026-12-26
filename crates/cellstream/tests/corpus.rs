@@ -185,7 +185,10 @@ fn the_corpus_converts_to_every_file_format() {
         let mut lines = String::new();
         for target in ["csv", "xls", "xlsx", "ods"] {
             let to = dir.path().join(format!("converted.{target}"));
-            let options = ConvertOptions::default().read(options::read_options(path));
+            // The encrypted files too, whose target would need a password.
+            let options = ConvertOptions::default()
+                .read(options::read_options(path))
+                .remove_password(true);
             let outcome = match convert_path(path, &to, options) {
                 Ok(report) => {
                     let mut outcome: Vec<String> = report

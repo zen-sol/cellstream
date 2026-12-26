@@ -10,6 +10,8 @@ mod cell;
 mod cell_order;
 pub(crate) mod container;
 mod decrypt;
+#[cfg(fuzzing)]
+pub(crate) use decrypt::fuzz_file_pass;
 mod formula;
 #[cfg(fuzzing)]
 pub(crate) use formula::{fuzz_compile, fuzz_decompile};

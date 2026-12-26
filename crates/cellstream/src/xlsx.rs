@@ -30,7 +30,7 @@ use std::mem::take;
 
 pub(crate) use self::decrypt::INFO_STREAM;
 #[cfg(fuzzing)]
-pub(crate) use self::decrypt::PACKAGE_STREAM;
+pub(crate) use self::decrypt::{PACKAGE_STREAM, fuzz_info};
 use self::encrypt::Sink;
 use self::package::CHUNK;
 pub use self::reader::Reader;

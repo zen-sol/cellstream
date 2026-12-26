@@ -11,6 +11,11 @@ use crate::{Error, ErrorKind, Result};
 /// own, and which it tries without asking (spec §9.5).
 pub(crate) const FIXED_PASSWORD: &str = "VelvetSweatshop";
 
+/// The most rounds with which the fuzz target tries a password: a million
+/// would take its whole time on one input (spec §12).
+#[cfg(fuzzing)]
+pub(crate) const FUZZ_ROUNDS: u32 = 1000;
+
 /// The bytes of a block of AES.
 pub(crate) const BLOCK: usize = 16;
 
