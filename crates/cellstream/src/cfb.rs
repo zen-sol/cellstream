@@ -29,7 +29,8 @@ pub(crate) struct Stream<'a> {
 type WriteFn<'a> = Box<dyn FnOnce(&mut dyn Write) -> Result<()> + 'a>;
 
 impl<'a> Stream<'a> {
-    /// A stream named `name` of exactly `len` bytes, written by `write`.
+    /// A stream named `name` of exactly `len` bytes, written by `write`; the
+    /// name comes after those of its storages, if any, as in `one/two/name`.
     ///
     /// `write` must write exactly `len` bytes: more or fewer is an
     /// [`ErrorKind::Io`] error of the container.
@@ -46,7 +47,7 @@ impl<'a> Stream<'a> {
     }
 }
 
-/// Writes a version 3 container holding `streams` at its root.
+/// Writes a version 3 container holding `streams`.
 ///
 /// # Errors
 ///
@@ -173,11 +174,12 @@ struct Layout {
 
 impl Layout {
     fn new(streams: &[(&str, u64)]) -> Result<Self> {
-        validate_names(streams)?;
+        let nodes = nodes(streams);
+        validate_names(&nodes)?;
         let too_large = || {
             Error::new(
                 ErrorKind::LimitExceeded,
-                "the xls container would exceed 2 GiB, the limit of a version 3 compound file",
+                "the container would exceed 2 GiB, the limit of a version 3 compound file",
             )
         };
         let mut mini_sectors: u64 = 0;
@@ -208,7 +210,7 @@ impl Layout {
         let mini_stream_len = mini_sectors * MINI_SECTOR;
         let mini_stream = mini_stream_len.div_ceil(SECTOR);
         let mini_fat = mini_sectors.div_ceil(IDS_PER_SECTOR);
-        let entries = 1 + streams.len() as u64;
+        let entries = 1 + nodes.len() as u64;
         let directory = entries.div_ceil(ENTRIES_PER_SECTOR);
         let data = [directory, mini_fat, mini_stream, regular]
             .into_iter()
@@ -381,13 +383,14 @@ impl Layout {
         out: &mut Output<'_, W>,
         streams: &[(&str, u64)],
     ) -> Result<()> {
-        let tree = Tree::new(streams);
+        let nodes = nodes(streams);
+        let tree = Tree::new(&nodes);
         let root_start = if self.mini_stream == 0 {
             ENDOFCHAIN
         } else {
             self.mini_stream_start()
         };
-        let mut entries = Vec::with_capacity(streams.len() + 1);
+        let mut entries = Vec::with_capacity(nodes.len() + 1);
         // [MS-CFB] 2.6.2 Root Directory Entry.
         entries.push(Entry {
             name: "Root Entry",
@@ -398,15 +401,20 @@ impl Layout {
             start: root_start,
             size: self.mini_stream_len,
         });
-        for (i, (&(name, len), placement)) in streams.iter().zip(&self.placements).enumerate() {
+        for (i, path) in nodes.iter().enumerate() {
+            // A storage has neither a sector nor a size.
+            let (object_type, start, size) = match (self.placements.get(i), streams.get(i)) {
+                (Some(placement), Some(&(_, len))) => (object_type::STREAM, placement.start, len),
+                _ => (object_type::STORAGE, 0, 0),
+            };
             entries.push(Entry {
-                name,
-                object_type: object_type::STREAM,
+                name: split_path(path).1,
+                object_type,
                 left: tree.left[i],
                 right: tree.right[i],
-                child: NOSTREAM,
-                start: placement.start,
-                size: len,
+                child: tree.child[i],
+                start,
+                size,
             });
         }
         let slots = u64::from(self.directory) * ENTRIES_PER_SECTOR;
@@ -430,21 +438,42 @@ impl Layout {
     }
 }
 
+/// The paths of the directory entries after the root: the streams in their
+/// order, then the storages that hold them.
+fn nodes<'a>(streams: &[(&'a str, u64)]) -> Vec<&'a str> {
+    let mut nodes: Vec<&str> = streams.iter().map(|&(path, _)| path).collect();
+    for &(path, _) in streams {
+        for (end, _) in path.match_indices('/') {
+            let storage = &path[..end];
+            if !nodes[streams.len()..].contains(&storage) {
+                nodes.push(storage);
+            }
+        }
+    }
+    nodes
+}
+
+/// The storage of `path`, empty for the root, and its name there.
+fn split_path(path: &str) -> (&str, &str) {
+    path.rsplit_once('/').unwrap_or(("", path))
+}
+
 /// Every name has 1 to 31 UTF-16 code units, none of `/ \ : !`, and is
-/// unique under the comparison of [MS-CFB] 2.6.4.
-fn validate_names(streams: &[(&str, u64)]) -> Result<()> {
-    for (i, &(name, _)) in streams.iter().enumerate() {
+/// unique in its storage under the comparison of [MS-CFB] 2.6.4.
+fn validate_names(nodes: &[&str]) -> Result<()> {
+    for (i, path) in nodes.iter().enumerate() {
+        let (storage, name) = split_path(path);
         let units = name.encode_utf16().count();
-        if units == 0 || units > MAX_NAME_UNITS || name.contains(['/', '\\', ':', '!']) {
+        if units == 0 || units > MAX_NAME_UNITS || name.contains(['\\', ':', '!']) {
             return Err(Error::new(
                 ErrorKind::Usage,
                 format!("{name:?} is not a valid compound file stream name"),
             ));
         }
-        if streams[..i]
-            .iter()
-            .any(|&(other, _)| compare_names(other, name).is_eq())
-        {
+        if nodes[..i].iter().any(|other| {
+            let (other_storage, other) = split_path(other);
+            other_storage == storage && compare_names(other, name).is_eq()
+        }) {
             return Err(Error::new(
                 ErrorKind::Usage,
                 format!("stream name {name:?} is not unique"),
@@ -476,25 +505,38 @@ fn upper(unit: u16) -> u16 {
         .unwrap_or(unit)
 }
 
-/// The siblings under the root as a balanced binary search tree, every node
-/// black ([MS-CFB] 2.6.4). Stream `i` has stream ID `i + 1`.
+/// The children of every storage as a balanced binary search tree, every
+/// node black ([MS-CFB] 2.6.4). Node `i` has stream ID `i + 1`.
 struct Tree {
     root: u32,
     left: Vec<u32>,
     right: Vec<u32>,
+    child: Vec<u32>,
 }
 
 impl Tree {
-    fn new(streams: &[(&str, u64)]) -> Self {
-        let mut order: Vec<usize> = (0..streams.len()).collect();
-        order.sort_by(|&a, &b| compare_names(streams[a].0, streams[b].0));
+    fn new(nodes: &[&str]) -> Self {
+        let none = vec![NOSTREAM; nodes.len()];
         let mut tree = Self {
             root: NOSTREAM,
-            left: vec![NOSTREAM; streams.len()],
-            right: vec![NOSTREAM; streams.len()],
+            left: none.clone(),
+            right: none.clone(),
+            child: none,
         };
-        tree.root = tree.build(&order);
+        tree.root = tree.children(nodes, "");
+        for (i, path) in nodes.iter().enumerate() {
+            tree.child[i] = tree.children(nodes, path);
+        }
         tree
+    }
+
+    /// Builds the tree of the nodes in `storage` and returns its stream ID.
+    fn children(&mut self, nodes: &[&str], storage: &str) -> u32 {
+        let mut order: Vec<usize> = (0..nodes.len())
+            .filter(|&i| split_path(nodes[i]).0 == storage)
+            .collect();
+        order.sort_by(|&a, &b| compare_names(split_path(nodes[a]).1, split_path(nodes[b]).1));
+        self.build(&order)
     }
 
     /// Builds the subtree of the sorted `order` and returns its stream ID.
@@ -1541,12 +1583,43 @@ mod tests {
         assert_eq!(error.kind(), ErrorKind::Io);
     }
 
+    // [MS-CFB] 2.6.1: a storage has the tree of its children, and the same
+    // name can come back in another one.
+    #[test]
+    fn a_path_puts_a_stream_in_its_storages() {
+        let paths = ["top", "one/leaf", "one/two/leaf", "one/two/other", "big"];
+        let lengths = [3, 100, 70, 0, 5000];
+        let bytes = write(
+            (0..)
+                .zip(paths)
+                .zip(lengths)
+                .map(|((seed, path), len)| pattern_stream(path, len, seed))
+                .collect(),
+        );
+        for ((seed, path), len) in (0..).zip(paths).zip(lengths) {
+            assert_pattern(&read_stream(&bytes, path), len, seed);
+        }
+        let file = ::cfb::CompoundFile::open_strict(Cursor::new(&bytes)).unwrap();
+        let storages: Vec<_> = file
+            .walk()
+            .filter(|entry| entry.is_storage() && !entry.is_root())
+            .map(|entry| entry.name().to_owned())
+            .collect();
+        assert_eq!(storages, ["one", "two"]);
+        assert_eq!(file.read_storage("/one").unwrap().count(), 2);
+    }
+
     // [MS-CFB] 2.6.1: at most 31 UTF-16 code units, none of `/ \ : !`;
     // 2.6.4: names unique without case.
     #[test]
     fn invalid_or_duplicate_names_are_usage() {
         for names in [
-            vec!["a/b"],
+            vec!["a//b"],
+            vec!["/a"],
+            vec!["a/"],
+            vec!["a/B", "a/b"],
+            vec!["a/b", "A/c"],
+            vec!["a", "a/b"],
             vec!["a:b"],
             vec!["a!b"],
             vec!["a\\b"],

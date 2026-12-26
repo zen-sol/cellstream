@@ -40,6 +40,7 @@
 | Operazione | Su disco | Caso peggiore |
 |---|---|---|
 | Scrittura xlsx | Shared Strings Table | ≈ byte delle stringhe |
+| Scrittura di un xlsx con password (§9.5) | anche il pacchetto in chiaro, cifrato con la chiave usa e getta | = dimensione del file |
 | Scrittura xls | Sheet e SST fino all'assemblaggio | ≈ BIFF non compresso (circa 250 MB per Sheet pieno) |
 | Scrittura ods | corpo di `content.xml`, compresso | ≈ dimensione del file |
 | Lettura da sorgente senza seek | copia dell'input (`spool`) | = dimensione del file |

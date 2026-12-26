@@ -26,6 +26,7 @@ use CellStream\SheetWriter;
 use CellStream\Style;
 use CellStream\StyleFidelity;
 use CellStream\Writer;
+use CellStream\WrongPassword;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
@@ -350,6 +351,21 @@ final class WriterTest extends TestCase
         }
 
         self::assertSame('before', file_get_contents($path));
+    }
+
+    public function testAnXlsxWithAPasswordOpensOnlyWithIt(): void
+    {
+        // #32, spec §9.5.
+        $path = self::temporary('xlsx');
+        $writer = Writer::create($path, password: 'pàss€1');
+        $writer->addSheet('S')->addRow(['secret', 1.5]);
+        $writer->close();
+
+        $reader = Reader::open($path, password: 'pàss€1');
+        self::assertSame([1 => ['secret', 1.5]], iterator_to_array($reader->firstSheet()->rows()));
+        $this->expectException(WrongPassword::class);
+
+        Reader::open($path, password: 'wrong');
     }
 
     public function testAnEmptyPasswordIsAValueError(): void

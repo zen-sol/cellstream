@@ -9,6 +9,7 @@ mod cell_metadata;
 mod core;
 mod custom;
 mod decrypt;
+mod encrypt;
 pub(crate) mod package;
 mod reader;
 mod shared_strings;
@@ -28,6 +29,7 @@ use std::mem::take;
 pub(crate) use self::decrypt::INFO_STREAM;
 #[cfg(fuzzing)]
 pub(crate) use self::decrypt::PACKAGE_STREAM;
+use self::encrypt::Sink;
 use self::package::CHUNK;
 pub use self::reader::Reader;
 use self::sst::{SharedStrings, si_len};
@@ -137,7 +139,7 @@ type Rename<W> = Box<dyn FnOnce(&W) -> Result<()> + Send>;
 /// # Ok::<(), cellstream::Error>(())
 /// ```
 pub struct Writer<W: Write> {
-    zip: ZipArchive<BufWriter<Owned<W>>>,
+    zip: ZipArchive<BufWriter<Owned<Sink<W>>>>,
     process: Process,
     rename: Option<Rename<W>>,
     budget: MemoryBudget,
@@ -207,13 +209,15 @@ impl<W: Write> Writer<W> {
     /// # Errors
     ///
     /// [`ErrorKind::Usage`] if the Memory Budget is below 1 MiB, the options
-    /// declare another File Format or the compression level is not from 1 to
-    /// 9; [`ErrorKind::LimitExceeded`] or
+    /// declare another File Format, the compression level is not from 1 to 9
+    /// or the password is empty; [`ErrorKind::LimitExceeded`] for a
+    /// [`WriteOptions::password`] that is too long; the same or
     /// [`ErrorKind::InvalidValue`] for Document Properties that no File Format
     /// can store or with a character that XML 1.0 cannot hold, or a
     /// [`WriteOptions::normal_font`] that xlsx cannot store;
-    /// [`ErrorKind::Io`] if the temporary file of the Shared Strings Table
-    /// cannot be created in [`WriteOptions::temp_dir`].
+    /// [`ErrorKind::Io`] if a temporary file, of the Shared Strings Table or
+    /// of the archive to encrypt, cannot be created in
+    /// [`WriteOptions::temp_dir`].
     pub fn create(sink: W, options: WriteOptions) -> Result<Self> {
         Format::Xlsx.check_declared(options.common.format)?;
         options.check_password(Format::Xlsx)?;
@@ -229,6 +233,10 @@ impl<W: Write> Writer<W> {
         }
         let dir = options.common.temp_dir(options.common.password.is_some());
         let registry = StyleRegistry::new(&mut budget)?;
+        let sink = match options.common.password() {
+            Some(password) => Sink::encrypted(sink, dir.file()?, password.to_owned()),
+            None => Sink::Clear(sink),
+        };
         Ok(Self {
             zip: ZipArchive::with_level(BufWriter::new(Owned::new(sink)), level),
             process: Process::current(),
@@ -664,6 +672,8 @@ impl<W: Write> Writer<W> {
     /// [`ErrorKind::Usage`] if no Sheet was started;
     /// [`ErrorKind::InvalidValue`] if a Formula cites a Sheet the Workbook
     /// does not have, located at the first Cell that cites it;
+    /// [`ErrorKind::LimitExceeded`] if with a password the file would exceed
+    /// 2 GiB, before anything goes to the sink;
     /// [`ErrorKind::Io`] if writing the sink fails.
     pub fn finish(mut self) -> Result<W> {
         self.poisoned.check()?;
@@ -742,7 +752,8 @@ impl<W: Write> Writer<W> {
             .finish()?
             .into_inner()
             .map_err(|e| Error::io("cannot write the output", e.into_error()))?
-            .into_inner();
+            .into_inner()
+            .finish()?;
         if let Some(rename) = self.rename {
             rename(&sink)?;
         }
