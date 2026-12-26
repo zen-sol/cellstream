@@ -1,12 +1,12 @@
 //! The ciphers of the entries of an encrypted ods package (spec §9.5; ODF
 //! 1.4 Part 2 §3.4): a layer of bytes between the entry that the ZIP archive
-//! stores and its inflation, a chunk in memory at a time.
+//! stores and its deflate stream, a chunk in memory at a time.
 
 use std::io::{self, Read};
 
 use aes::Aes256;
 use blowfish::Blowfish;
-use cbc::cipher::{Array, BlockCipherEncrypt, BlockModeDecrypt, InnerIvInit};
+use cbc::cipher::{Array, BlockCipherEncrypt, BlockModeDecrypt, BlockModeEncrypt, InnerIvInit};
 use cfb_mode::BufDecryptor;
 use ctr::cipher::StreamCipher;
 use ctr::{Ctr32BE, CtrCore};
@@ -204,12 +204,110 @@ impl<T: Read> Read for Deciphered<T> {
     }
 }
 
+/// The bytes of `T`, encrypted with AES-256 in CBC and padded as XML
+/// Encryption §5.2 says.
+pub(crate) struct Enciphered<T> {
+    inner: T,
+    /// The bytes of `inner` still to read; `None` after the padding.
+    left: Option<u64>,
+    cipher: cbc::Encryptor<Aes256>,
+    chunk: Box<[u8; CHUNK]>,
+    /// What of `chunk` is still to give.
+    start: usize,
+    end: usize,
+}
+
+impl<T: Read> Enciphered<T> {
+    /// The first `len` bytes of `inner`, encrypted with `cipher` from the
+    /// vector `iv`.
+    pub(crate) fn new(inner: T, len: u64, cipher: &Aes256, iv: [u8; BLOCK]) -> Self {
+        Self {
+            inner,
+            left: Some(len),
+            cipher: cbc::Encryptor::inner_iv_init(cipher.clone(), &iv.into()),
+            chunk: Box::new([0; CHUNK]),
+            start: 0,
+            end: 0,
+        }
+    }
+
+    /// How many bytes `len` become: at least one more, up to a whole block.
+    pub(crate) fn len_of(len: u64) -> u64 {
+        (len / BLOCK as u64 + 1) * BLOCK as u64
+    }
+
+    /// Encrypts the next chunk of the `left` bytes.
+    fn refill(&mut self, left: u64) -> io::Result<()> {
+        (self.start, self.end) = (0, 0);
+        let filled = usize::try_from(left).map_or(CHUNK, |left| left.min(CHUNK));
+        self.inner.read_exact(&mut self.chunk[..filled])?;
+        self.left = Some(left - filled as u64);
+        let mut end = filled;
+        if filled < CHUNK {
+            // The last byte is the length of the padding.
+            end = (filled / BLOCK + 1) * BLOCK;
+            self.chunk[filled..end].fill(0);
+            self.chunk[end - 1] = (end - filled).to_le_bytes()[0];
+            self.left = None;
+        }
+        let blocks = Array::slice_as_chunks_mut(&mut self.chunk[..end]).0;
+        self.cipher.encrypt_blocks(blocks);
+        self.end = end;
+        Ok(())
+    }
+}
+
+impl<T: Read> Read for Enciphered<T> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        if self.start == self.end
+            && !buf.is_empty()
+            && let Some(left) = self.left
+        {
+            self.refill(left)?;
+        }
+        let from = &self.chunk[self.start..self.end];
+        let read = from.len().min(buf.len());
+        buf[..read].copy_from_slice(&from[..read]);
+        self.start += read;
+        Ok(read)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use aes_gcm::Aes256Gcm;
     use aes_gcm::aead::{Aead, KeyInit};
 
     use super::*;
+
+    // XML Encryption §5.2, on every length around the blocks and the chunks:
+    // a whole block of padding after whole blocks. `Deciphered` reads the
+    // files of LibreOffice.
+    #[test]
+    fn cbc_pads_to_the_next_block() {
+        let aes = Aes256::new(&[7; 32].into());
+        let iv = [9; BLOCK];
+        for len in [0, 1, 15, 16, 17, 4080, 4095, 4096, 4097, 8192, 10_000] {
+            let plain: Vec<u8> = (0..len).map(|at: u32| at.to_le_bytes()[0]).collect();
+            let mut encrypted = Vec::new();
+            Enciphered::new(&plain[..], len.into(), &aes, iv)
+                .read_to_end(&mut encrypted)
+                .unwrap();
+            let encrypted_len = encrypted.len() as u64;
+            assert_eq!(encrypted_len, u64::from(len / 16 * 16 + 16));
+            assert_eq!(encrypted_len, Enciphered::<&[u8]>::len_of(len.into()));
+
+            let cipher = EntryCipher::AesCbc(Box::new(aes.clone()), iv);
+            let mut read = Vec::new();
+            Deciphered::new(&encrypted[..], encrypted_len, &cipher)
+                .unwrap()
+                .read_to_end(&mut read)
+                .unwrap();
+            assert!(read == plain, "{len}");
+        }
+        let short = Enciphered::new(&b"abc"[..], 4, &aes, iv).read(&mut [0; 16]);
+        assert_eq!(short.unwrap_err().kind(), io::ErrorKind::UnexpectedEof);
+    }
 
     // The crate `aes-gcm` is the oracle, on every length around the blocks
     // and the chunks.

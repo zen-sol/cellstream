@@ -3,20 +3,22 @@
 //! [`zip_source`](crate::zip_source), also ours (spec §4.6).
 //!
 //! Streaming to a plain [`Write`], one entry at a time (APPNOTE 6.3.10):
-//! every entry but the stored `mimetype` is deflated at the level given
-//! with a data descriptor, every timestamp is 1980-01-01 00:00. An entry
+//! every entry but the stored `mimetype` and the encrypted ones is deflated
+//! at the level given, every one but `mimetype` has a data descriptor, every
+//! timestamp is 1980-01-01 00:00. An entry
 //! written a piece at a time never uses Zip64: the caller asks
 //! [`ZipArchive::check_room`] before writing, so none reaches 4 GiB
 //! uncompressed (spec §9.1). An entry added whole with
-//! [`ZipArchive::add_deflated_entry`] uses Zip64 only when its sizes do not
+//! [`ZipArchive::add_deflated_entry`] or
+//! [`ZipArchive::add_encrypted_entry`] uses Zip64 only when its sizes do not
 //! fit in 4 bytes (spec §9.3, #523 8.11 R9), and an archive past 4 GiB ends
 //! with the Zip64 records (APPNOTE 4.4.1.4).
 
 use std::io::{self, Read, Write};
 
 use crc32fast::Hasher;
-use flate2::Compression;
 use flate2::write::DeflateEncoder;
+use flate2::{Compression, CrcReader};
 
 use crate::deflate::DeflateWriter;
 use crate::{Error, ErrorKind, Location, Result};
@@ -223,7 +225,7 @@ impl<W: Write> ZipArchive<W> {
         &mut self,
         name: &str,
         head: &[u8],
-        mut rest: impl Read,
+        rest: impl Read,
         rest_crc: &Hasher,
         rest_len: u64,
         rest_deflated_len: u64,
@@ -232,36 +234,62 @@ impl<W: Write> ZipArchive<W> {
         let mut crc = Hasher::new();
         crc.update(head);
         crc.combine(rest_crc);
-        let mut deflated_head = DeflateEncoder::new(Vec::new(), self.level);
-        // `flush` is a sync flush in `flate2`.
-        deflated_head
-            .write_all(head)
-            .and_then(|()| deflated_head.flush())
-            .map_err(|e| write_error(name, e))?;
-        let deflated_head = std::mem::take(deflated_head.get_mut());
+        let deflated_head = deflated_head(name, head, self.level)?;
         let compressed = deflated_head.len() as u64 + rest_deflated_len;
+        let bytes = deflated_head.chain(rest);
+        self.add_whole(name, DEFLATED, bytes, [compressed, len], |_| crc.finalize())
+    }
+
+    /// Closes the open entry, if any, and adds the entry `name` holding the
+    /// `len` bytes of `bytes`, which are encrypted: STORED, as ODF 1.4 Part 2
+    /// §3.4.1 says, and with a data descriptor, as `LibreOffice` writes it.
+    /// It uses Zip64 as [`add_deflated_entry`](Self::add_deflated_entry).
+    ///
+    /// # Errors
+    ///
+    /// As [`add_deflated_entry`](Self::add_deflated_entry).
+    pub(crate) fn add_encrypted_entry(
+        &mut self,
+        name: &str,
+        bytes: impl Read,
+        len: u64,
+    ) -> Result<()> {
+        let bytes = CrcReader::new(bytes);
+        self.add_whole(name, STORED, bytes, [len, len], |read| read.crc().sum())
+    }
+
+    /// Closes the open entry, if any, and adds the entry `name` as it is in
+    /// `bytes`, with its compressed length and its length; `crc` gives the
+    /// CRC-32 once they are read.
+    fn add_whole<R: Read>(
+        &mut self,
+        name: &str,
+        method: u16,
+        mut bytes: R,
+        [compressed, len]: [u64; 2],
+        crc: impl FnOnce(R) -> u32,
+    ) -> Result<()> {
         let zip64 = fit_32(len).is_none() || fit_32(compressed).is_none();
         let offset = self.start(name)?;
-        let header = local_header(name, DEFLATED, DATA_DESCRIPTOR, 0, 0, zip64);
+        let header = local_header(name, method, DATA_DESCRIPTOR, 0, 0, zip64);
         let out = self.plain(name)?;
         let data_start = out.len + header.len() as u64;
         let copied = out
             .write_all(&header)
-            .and_then(|()| out.write_all(&deflated_head))
-            .and_then(|()| io::copy(&mut rest, out));
+            .and_then(|()| io::copy(&mut bytes, out));
         if let Err(source) = copied {
             self.sink = Sink::Broken;
             return Err(write_error(name, source));
         }
         if out.len - data_start != compressed {
             self.sink = Sink::Broken;
-            return Err(unusable(name, "the deflated part is not as long as said"));
+            return Err(unusable(name, "the part is not as long as said"));
         }
         let entry = Record {
             name: name.to_owned(),
-            method: DEFLATED,
+            method,
             flags: DATA_DESCRIPTOR,
-            crc: crc.finalize(),
+            crc: crc(bytes),
             compressed,
             len,
             offset,
@@ -431,6 +459,23 @@ impl<W: Write> ZipArchive<W> {
         self.entries.push(entry);
         Ok(())
     }
+}
+
+/// `head`, the start of the part `name`, deflated at `level` up to a sync
+/// flush, for the stream that follows in
+/// [`ZipArchive::add_deflated_entry`].
+///
+/// # Errors
+///
+/// [`ErrorKind::Io`] if it does not compress.
+pub(crate) fn deflated_head(name: &str, head: &[u8], level: Compression) -> Result<Vec<u8>> {
+    let mut encoder = DeflateEncoder::new(Vec::new(), level);
+    // `flush` is a sync flush in `flate2`.
+    encoder
+        .write_all(head)
+        .and_then(|()| encoder.flush())
+        .map_err(|e| write_error(name, e))?;
+    Ok(std::mem::take(encoder.get_mut()))
 }
 
 /// A raw deflate stream (RFC 1951) with the CRC-32 of what it holds: an entry compressed ahead of

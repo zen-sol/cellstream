@@ -9,8 +9,8 @@ use std::fs;
 use std::io::{Cursor, Read, Seek, SeekFrom};
 
 use cellstream::{
-    CellInput, ErrorKind, Format, ReadOptions, Reader, Value, WriteOptions, Writer, create_path,
-    open_path,
+    CellInput, DocumentProperties, ErrorKind, Format, PageOrientation, ReadOptions, Reader,
+    SheetOptions, Value, WriteOptions, Writer, create_path, open_path,
 };
 
 const PASSWORD: &str = "pàss€1";
@@ -210,10 +210,15 @@ fn an_encrypted_ods_opens_with_its_password() {
     }
 }
 
+/// As [`write_rows`], an xlsx.
+fn write_xlsx(rows: u32, options: WriteOptions) -> Vec<u8> {
+    write_rows(Format::Xlsx, rows, options)
+}
+
 /// A Workbook of `rows` rows of texts that do not compress, so that the
 /// encrypted package has many segments.
-fn write_xlsx(rows: u32, options: WriteOptions) -> Vec<u8> {
-    let mut writer = Writer::create(Vec::new(), Format::Xlsx, options).unwrap();
+fn write_rows(format: Format, rows: u32, options: WriteOptions) -> Vec<u8> {
+    let mut writer = Writer::create(Vec::new(), format, options).unwrap();
     writer.start_sheet("Secret sheet", &[]).unwrap();
     let mut seed = 1_u64;
     for row in 0..rows {
@@ -229,7 +234,6 @@ fn write_xlsx(rows: u32, options: WriteOptions) -> Vec<u8> {
 
 fn cells_of(bytes: &[u8], options: ReadOptions) -> Vec<String> {
     let mut reader = Reader::open(Cursor::new(bytes), options).unwrap();
-    assert_eq!(reader.format(), Format::Xlsx);
     reader.select_sheet(0).unwrap();
     let mut all = Vec::new();
     while let Some(row) = reader.next_row().unwrap() {
@@ -397,10 +401,188 @@ fn an_encrypted_xlsx_replaces_the_path_only_at_finish() {
     assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
 }
 
+// Spec §9.5: the same Workbook as in clear, and only with its password, with
+// parts below and above the 1,024 bytes of the checksum.
+#[test]
+fn an_ods_written_with_a_password_opens_only_with_it() {
+    for (rows, password) in [
+        (1, PASSWORD),
+        (3000, "😀"),
+        (0, &"a".repeat(255)),
+        (1, "VelvetSweatshop"),
+    ] {
+        let clear = write_rows(Format::Ods, rows, WriteOptions::default());
+        let options = WriteOptions::default().password(password);
+        let bytes = write_rows(Format::Ods, rows, options);
+
+        let options = |password: &str| ReadOptions::default().password(password);
+        let read = cells_of(&bytes, options(password));
+        assert_eq!(read, cells_of(&clear, ReadOptions::default()));
+        assert_eq!(read.len(), rows as usize * 3);
+
+        let error = Reader::open(Cursor::new(&bytes), options("wrong")).unwrap_err();
+        assert!(error.is_wrong_password());
+        let error = Reader::open(Cursor::new(&bytes), ReadOptions::default()).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Encrypted);
+        assert!(!error.is_wrong_password());
+    }
+}
+
+// Spec §9.5: what the Reader takes from the parts besides `content.xml`,
+// `settings.xml` and `styles.xml` read again when asked for.
+#[test]
+fn every_part_of_an_encrypted_ods_is_read() {
+    let mut properties = DocumentProperties::default();
+    properties.title = Some("Secret title".into());
+    let options = WriteOptions::default()
+        .password(PASSWORD)
+        .properties(properties.clone())
+        .normal_font("Verdana", 12.0);
+    let mut writer = Writer::create(Vec::new(), Format::Ods, options).unwrap();
+    writer.start_sheet("one", &[]).unwrap();
+    let sheet = SheetOptions::default()
+        .active(true)
+        .frozen_panes(2, 1)
+        .page_orientation(PageOrientation::Landscape);
+    writer.start_sheet("two", sheet).unwrap();
+    let bytes = writer.finish().unwrap();
+
+    let options = ReadOptions::default().password(PASSWORD);
+    let mut reader = Reader::open(Cursor::new(&bytes), options).unwrap();
+    assert_eq!(reader.active_sheet().unwrap(), 1);
+    reader.select_sheet(1).unwrap();
+    assert!(reader.next_row().unwrap().is_none());
+    assert_eq!(reader.frozen_panes().unwrap(), (2, 1));
+    let orientation = reader.page_orientation().unwrap();
+    assert_eq!(orientation, Some(PageOrientation::Landscape));
+    assert_eq!(reader.properties().unwrap().title, properties.title);
+    assert_eq!(reader.unread_contents().unwrap(), []);
+}
+
+/// The entries of the ZIP archive in `bytes`: the name, the method and the
+/// bytes.
+fn entries_of(bytes: &[u8]) -> Vec<(String, zip::CompressionMethod, Vec<u8>)> {
+    let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).unwrap();
+    (0..archive.len())
+        .map(|at| {
+            let mut entry = archive.by_index(at).unwrap();
+            let mut bytes = Vec::new();
+            entry.read_to_end(&mut bytes).unwrap();
+            let name = entry.name().unwrap().into_owned();
+            (name, entry.compression(), bytes)
+        })
+        .collect()
+}
+
+// ODF 1.4 Part 2 §3.3, §3.4.1: `mimetype` first and in clear, the manifest in
+// clear, and the parts STORED. The crate `zip` checks each CRC-32.
+#[test]
+fn an_encrypted_ods_shows_only_its_manifest() {
+    let options = WriteOptions::default().password(PASSWORD);
+    let bytes = write_rows(Format::Ods, 1, options);
+    let entries = entries_of(&bytes);
+    let names: Vec<_> = entries.iter().map(|(name, ..)| name.as_str()).collect();
+    assert_eq!(
+        names,
+        [
+            "mimetype",
+            "styles.xml",
+            "content.xml",
+            "meta.xml",
+            "META-INF/manifest.xml"
+        ]
+    );
+    let manifest = String::from_utf8(entries[4].2.clone()).unwrap();
+    assert!(!manifest.contains("Secret"), "{manifest}");
+    for (name, method, bytes) in &entries[1..4] {
+        assert_eq!(*method, zip::CompressionMethod::Stored, "{name}");
+        assert!(bytes.len().is_multiple_of(16), "{name}");
+        assert!(manifest.contains(&format!("full-path=\"{name}\"")));
+    }
+    assert_eq!(manifest.matches("<manifest:encryption-data").count(), 3);
+}
+
+/// The manifest of `bytes` with what changes from file to file, sizes and
+/// random values, left out, for the entry of `content.xml`.
+fn encryption_of_content(bytes: &[u8]) -> Vec<String> {
+    let entries = entries_of(bytes);
+    let (.., manifest) = entries
+        .iter()
+        .find(|(name, ..)| name == "META-INF/manifest.xml")
+        .unwrap();
+    let manifest = std::str::from_utf8(manifest).unwrap();
+    let entry = manifest.split("<manifest:file-entry ");
+    let entry = entry
+        .filter(|entry| entry.contains("\"content.xml\""))
+        .last();
+    let entry = entry.unwrap().split("</manifest:file-entry>").next();
+    entry
+        .unwrap()
+        .split(['<', '>', ' ', '\n'])
+        .map(|token| {
+            let (name, value) = token.split_once('=').unwrap_or((token, ""));
+            let changes = ["size", "checksum", "vector", "salt"];
+            let random =
+                changes.iter().any(|end| name.ends_with(end)) && !name.ends_with("key-size");
+            let value = if random { "" } else { value };
+            format!("{name}={value}")
+        })
+        .filter(|token| token.len() > 2)
+        .collect()
+}
+
+// Spec §9.5, user decision: a standard form, the one of LibreOffice 26.8
+// with AES-256-CBC.
+#[test]
+fn an_encrypted_ods_says_what_libreoffice_says() {
+    let libreoffice = fs::read(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/files/libreoffice/encrypted/aes256-cbc.ods"
+    ))
+    .unwrap();
+    let options = WriteOptions::default().password(PASSWORD);
+    let ours = encryption_of_content(&write_rows(Format::Ods, 1, options));
+    assert!(ours.len() > 10, "{ours:?}");
+    assert_eq!(ours, encryption_of_content(&libreoffice));
+}
+
+// ODF 1.4 Part 2 §3.4.2: a salt and a vector for each part, new in every
+// file.
+#[test]
+fn no_part_of_an_encrypted_ods_shares_a_random_value() {
+    let mut values = HashSet::new();
+    for _ in 0..2 {
+        let options = WriteOptions::default().password(PASSWORD);
+        let entries = entries_of(&write_rows(Format::Ods, 1, options));
+        let manifest = std::str::from_utf8(&entries[4].2).unwrap();
+        for name in ["salt", "initialisation-vector"] {
+            for value in manifest.split(&format!("manifest:{name}=\"")).skip(1) {
+                let value = value.split('"').next().unwrap();
+                assert_eq!(value.len(), 24, "{value}");
+                values.insert(value.to_owned());
+            }
+        }
+    }
+    // Three parts, two values each, in two files.
+    assert_eq!(values.len(), 12);
+}
+
+// #32, user decision: why, and what to write instead.
+#[test]
+fn an_xls_with_a_password_is_usage_and_says_why() {
+    let options = WriteOptions::default().password(PASSWORD);
+    let error = Writer::create(Vec::new(), Format::Xls, options).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::Usage);
+    assert_eq!(
+        error.to_string(),
+        "an xls cannot have a password: its encryption, RC4, is weak; write an xlsx instead"
+    );
+}
+
 #[test]
 fn a_refused_password_leaves_the_path_as_it_was() {
     let dir = tempfile::tempdir().unwrap();
-    for extension in ["csv", "xls", "ods"] {
+    for extension in ["csv", "xls"] {
         let path = dir.path().join(format!("old.{extension}"));
         fs::write(&path, "before").unwrap();
         let options = WriteOptions::default().password(PASSWORD);
@@ -409,5 +591,5 @@ fn a_refused_password_leaves_the_path_as_it_was() {
         assert!(!format!("{error} {error:?}").contains("ss€1"));
         assert_eq!(fs::read(&path).unwrap(), b"before", "{extension}");
     }
-    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 3);
+    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 2);
 }

@@ -1,0 +1,232 @@
+//! The package of an ods being written (ODF 1.4 Part 2 §3; spec §9.3): the
+//! `mimetype`, the manifest and the parts, in clear or encrypted one by one
+//! with AES-256 in CBC and PBKDF2 (§3.4; spec §9.5), as `LibreOffice` does.
+
+use std::fmt::Write as _;
+use std::io::{BufReader, Read, Write};
+
+use aes::Aes256;
+use cbc::cipher::KeyInit;
+use crc32fast::Hasher;
+use flate2::Compression;
+use sha1::Sha1;
+use sha2::{Digest, Sha256};
+
+use super::decrypt::{CHECKED, MANIFEST};
+use super::{CONTENT, MANIFEST_NS, MEDIA_TYPE};
+use crate::encryption::{encode, random};
+use crate::zip_archive::{Deflated, ZipArchive, deflated_head};
+use crate::zip_cipher::Enciphered;
+use crate::{Error, Location, Result};
+
+/// The rounds of PBKDF2, those of `LibreOffice`.
+const ROUNDS: u32 = 100_000;
+
+/// The start key of a password (ODF 1.4 Part 2 §3.4.2), which gives the key
+/// of each part.
+pub(super) struct StartKey([u8; 32]);
+
+impl StartKey {
+    pub(super) fn of(password: &str) -> Self {
+        Self(Sha256::digest(password).into())
+    }
+}
+
+/// The package going to a sink, a part at a time.
+pub(super) struct Package<W: Write> {
+    zip: ZipArchive<W>,
+    level: Compression,
+    /// The XML of the manifest up to the last part added.
+    manifest: String,
+    /// `None` for a package in clear.
+    start_key: Option<StartKey>,
+}
+
+impl<W: Write> Package<W> {
+    /// The package that will hold `parts`, deflated at `level`, and encrypted
+    /// with `start_key`. The manifest comes before the parts, after them if
+    /// they are encrypted: it says the checksum of each.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Io`](crate::ErrorKind::Io) if writing fails, as for every
+    /// method.
+    pub(super) fn new(
+        sink: W,
+        level: Compression,
+        parts: &[&str],
+        start_key: Option<StartKey>,
+    ) -> Result<Self> {
+        let mut zip = ZipArchive::with_level(sink, level);
+        zip.add_stored_entry("mimetype", MEDIA_TYPE.as_bytes())?;
+        let manifest = format!(
+            "{}<manifest:manifest xmlns:manifest=\"{MANIFEST_NS}\" manifest:version=\"1.4\">\
+             <manifest:file-entry manifest:full-path=\"/\" manifest:version=\"1.4\" \
+             manifest:media-type=\"{MEDIA_TYPE}\"/>",
+            super::writer::DECLARATION,
+        );
+        let mut package = Self {
+            zip,
+            level,
+            manifest,
+            start_key,
+        };
+        if package.start_key.is_none() {
+            for part in parts {
+                let _ = write!(package.manifest, "{}/>", file_entry(part));
+            }
+            package.write_manifest()?;
+        }
+        Ok(package)
+    }
+
+    /// Adds the part `path` with the XML that `write` gives to its argument
+    /// in pieces.
+    pub(super) fn add(
+        &mut self,
+        path: &str,
+        write: impl FnOnce(&mut dyn FnMut(&[u8]) -> Result<()>) -> Result<()>,
+    ) -> Result<()> {
+        if self.start_key.is_none() {
+            self.zip.start_entry(path)?;
+            return write(&mut |xml| self.zip.write(xml));
+        }
+        let failed = |source| {
+            Error::io("cannot compress a part of the ods", source)
+                .with_location(Location::in_part(path))
+        };
+        let mut deflated = Deflated::new(Vec::new(), self.level);
+        let mut len = 0;
+        write(&mut |xml| {
+            len += xml.len() as u64;
+            deflated.write(xml).map_err(failed)
+        })?;
+        let (deflated, _) = deflated.finish().map_err(failed)?;
+        self.add_encrypted(path, &deflated[..], deflated.len() as u64, len)
+    }
+
+    /// Adds `content.xml`: `head`, and then `body`, `body_deflated_len` bytes
+    /// already deflated of `body_len` with the CRC-32 `body_crc`.
+    pub(super) fn add_content(
+        &mut self,
+        head: &[u8],
+        body: impl Read,
+        body_crc: &Hasher,
+        body_len: u64,
+        body_deflated_len: u64,
+    ) -> Result<()> {
+        if self.start_key.is_none() {
+            return self.zip.add_deflated_entry(
+                CONTENT,
+                head,
+                body,
+                body_crc,
+                body_len,
+                body_deflated_len,
+            );
+        }
+        let len = head.len() as u64 + body_len;
+        let head = deflated_head(CONTENT, head, self.level)?;
+        let deflated_len = head.len() as u64 + body_deflated_len;
+        let deflated = head.chain(BufReader::new(body));
+        self.add_encrypted(CONTENT, deflated, deflated_len, len)
+    }
+
+    /// Adds the part `path` of `len` bytes, `deflated_len` in `deflated`,
+    /// encrypted: with a key and a vector of its own (ODF 1.4 Part 2 §3.4.2).
+    fn add_encrypted(
+        &mut self,
+        path: &str,
+        mut deflated: impl Read,
+        deflated_len: u64,
+        len: u64,
+    ) -> Result<()> {
+        let Some(StartKey(start_key)) = &self.start_key else {
+            return Ok(());
+        };
+        let (salt, vector): ([u8; 16], [u8; 16]) = (random("ods")?, random("ods")?);
+        let mut key = [0; 32];
+        pbkdf2::pbkdf2_hmac::<Sha1>(start_key, &salt, ROUNDS, &mut key);
+        let cipher = Aes256::new(&key.into());
+        let mut start = Vec::new();
+        deflated
+            .by_ref()
+            .take(CHECKED)
+            .read_to_end(&mut start)
+            .map_err(|source| Error::io("cannot encrypt the ods", source))?;
+        // §4.3-§4.7, §4.16.
+        let _ = write!(
+            self.manifest,
+            "{entry} manifest:size=\"{len}\">\
+             <manifest:encryption-data manifest:checksum-type=\"{MANIFEST_NS}#sha256-1k\" \
+             manifest:checksum=\"{checksum}\">\
+             <manifest:algorithm \
+             manifest:algorithm-name=\"http://www.w3.org/2001/04/xmlenc#aes256-cbc\" \
+             manifest:initialisation-vector=\"{vector}\"/>\
+             <manifest:start-key-generation \
+             manifest:start-key-generation-name=\"http://www.w3.org/2000/09/xmldsig#sha256\" \
+             manifest:key-size=\"32\"/>\
+             <manifest:key-derivation manifest:key-derivation-name=\"PBKDF2\" \
+             manifest:iteration-count=\"{ROUNDS}\" manifest:salt=\"{salt}\" \
+             manifest:key-size=\"32\"/>\
+             </manifest:encryption-data></manifest:file-entry>",
+            entry = file_entry(path),
+            checksum = encode(&Sha256::digest(&start)),
+            vector = encode(&vector),
+            salt = encode(&salt),
+        );
+        let deflated = start.chain(deflated);
+        let bytes = Enciphered::new(deflated, deflated_len, &cipher, vector);
+        let bytes_len = Enciphered::<&[u8]>::len_of(deflated_len);
+        self.zip.add_encrypted_entry(path, bytes, bytes_len)
+    }
+
+    fn write_manifest(&mut self) -> Result<()> {
+        self.zip.start_entry(MANIFEST)?;
+        self.zip.write(self.manifest.as_bytes())?;
+        self.zip.write(b"</manifest:manifest>")
+    }
+
+    /// Ends the package and returns the sink.
+    pub(super) fn finish(mut self) -> Result<W> {
+        if self.start_key.is_some() {
+            self.write_manifest()?;
+        }
+        self.zip.finish()
+    }
+}
+
+/// The file entry of the part `path` (ODF 1.4 Part 2 §4.3), without its end.
+fn file_entry(path: &str) -> String {
+    format!("<manifest:file-entry manifest:full-path=\"{path}\" manifest:media-type=\"text/xml\"")
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::encryption::tests::PASSWORD;
+    use crate::ods::Writer;
+    use crate::temp::tests::with_full_disk;
+    use crate::{ErrorKind, SheetOptions, Value, WriteOptions};
+
+    // Spec §9.5, §10.3: the body of `content.xml` is the only temporary file,
+    // and nothing goes to the sink before `finish`.
+    #[test]
+    fn a_full_disk_is_io_and_leaves_the_sink_empty() {
+        for (rows, room) in [(1, 0), (20_000, 50_000)] {
+            let mut sink = Vec::new();
+            let written = with_full_disk(room, || {
+                let options = WriteOptions::default().password(PASSWORD);
+                let mut writer = Writer::create(&mut sink, options)?;
+                writer.start_sheet("S", SheetOptions::default())?;
+                for row in 0..rows {
+                    let number = Value::Number(f64::from(row).sqrt());
+                    writer.add_row(row, [(0, number.into())], None)?;
+                }
+                writer.finish().map(drop)
+            });
+            let error = written.unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::Io, "{rows}, {room}: {error}");
+            assert!(sink.is_empty(), "{rows}, {room}");
+        }
+    }
+}

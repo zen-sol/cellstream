@@ -305,15 +305,16 @@ impl WriteOptions {
 
     /// Encrypts the Workbook with `password`, which never appears in an
     /// error or in the `Debug` of the options. An xlsx is encrypted as Excel
-    /// does, with AES-256; the other File Formats are not written with a
-    /// password yet. Creating gives [`ErrorKind::Usage`] for them, for a csv,
-    /// which cannot be encrypted, and for an empty password, and
-    /// [`ErrorKind::LimitExceeded`] for one over 255 UTF-16 code units, the
-    /// most that Excel takes.
+    /// does, and an ods in the standard way of ODF, both with AES-256. Excel
+    /// opens no encrypted ods, not even with its password; `LibreOffice`
+    /// does. Creating gives [`ErrorKind::Usage`] for an xls, whose
+    /// encryption is weak, for a csv, which has none, and for an empty
+    /// password, and [`ErrorKind::LimitExceeded`] for one over 255 UTF-16
+    /// code units, the most that Excel takes.
     ///
     /// An encrypted xlsx stops at 2 GiB: past it, finishing gives
     /// [`ErrorKind::LimitExceeded`] and leaves the destination as it was.
-    /// `VelvetSweatshop` protects nothing: Excel tries that password by
+    /// `VelvetSweatshop` protects no xlsx: Excel tries that password by
     /// itself, and so does [`Reader::open`](crate::Reader::open).
     #[must_use]
     pub fn password(mut self, password: impl Into<String>) -> Self {
@@ -342,17 +343,18 @@ impl WriteOptions {
         if password.is_empty() {
             return usage("the password is empty");
         }
-        if format != Format::Xls && password.encode_utf16().count() > MAX_PASSWORD_UNITS {
+        if format == Format::Xls {
+            return usage(
+                "an xls cannot have a password: its encryption, RC4, is weak; write an xlsx instead",
+            );
+        }
+        if password.encode_utf16().count() > MAX_PASSWORD_UNITS {
             return Err(Error::new(
                 ErrorKind::LimitExceeded,
                 format!("the password is longer than {MAX_PASSWORD_UNITS} UTF-16 code units"),
             ));
         }
-        if format == Format::Xlsx {
-            return Ok(());
-        }
-        // 11.8f of #827 writes ods.
-        usage("writing an encrypted Workbook is not supported yet")
+        Ok(())
     }
 }
 

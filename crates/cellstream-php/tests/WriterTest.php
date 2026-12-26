@@ -359,10 +359,29 @@ final class WriterTest extends TestCase
         self::assertSame('before', file_get_contents($path));
     }
 
-    public function testAnXlsxWithAPasswordOpensOnlyWithIt(): void
+    public function testAnXlsWithAPasswordIsAValueErrorThatSaysWhy(): void
+    {
+        // #32, user decision: why, and what to write instead.
+        $this->expectException(\ValueError::class);
+        $this->expectExceptionMessage(
+            'an xls cannot have a password: its encryption, RC4, is weak; write an xlsx instead',
+        );
+
+        Writer::create(self::temporary('xls'), password: 'secret');
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function encryptedExtensions(): iterable
+    {
+        yield 'xlsx' => ['xlsx'];
+        yield 'ods' => ['ods'];
+    }
+
+    #[DataProvider('encryptedExtensions')]
+    public function testAWorkbookWithAPasswordOpensOnlyWithIt(string $extension): void
     {
         // #32, spec §9.5.
-        $path = self::temporary('xlsx');
+        $path = self::temporary($extension);
         $writer = Writer::create($path, password: 'pàss€1');
         $writer->addSheet('S')->addRow(['secret', 1.5]);
         $writer->close();

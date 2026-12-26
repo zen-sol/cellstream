@@ -1,5 +1,5 @@
 //! What the encryptions of xls, xlsx and ods share (spec §9.5;
-//! [MS-OFFCRYPTO] 2.3.2, 2.3.3): the errors, base64, and for xls and xlsx
+//! [MS-OFFCRYPTO] 2.3.2, 2.3.3): the errors, base64, keys, and for xls and xlsx
 //! the passwords to try and the header of `CryptoAPI`.
 
 use std::io;
@@ -101,6 +101,18 @@ impl<'a> CryptoApi<'a> {
     pub(crate) fn is_sha1(&self) -> bool {
         matches!(self.hash, 0 | 0x8004)
     }
+}
+
+/// New random bytes, for a key or a salt; `format` is for the error.
+pub(crate) fn random<const N: usize>(format: &str) -> Result<[u8; N]> {
+    let mut bytes = [0; N];
+    getrandom::fill(&mut bytes).map_err(|source| {
+        Error::io(
+            format!("cannot encrypt the {format}"),
+            io::Error::other(source),
+        )
+    })?;
+    Ok(bytes)
 }
 
 /// The bytes of `text`, an xsd:base64Binary, which can have white space;
