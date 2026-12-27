@@ -3747,6 +3747,45 @@ function Build-UnreadContents {
     } finally { Remove-Item $folder -Recurse -Force }
 }
 
+# --- array-continue (#827 11.11 R32, #122) ----------------------------------
+# An xlsx saved by Excel, its array formula patched with 950 array constants:
+# Excel opens it, saves it as xls with an `Array` record that goes on in
+# `Continue` records, and does not open that xls again.
+function Build-ArrayContinue {
+    $temp = Join-Path $env:TEMP 'cellstream-array-continue'
+    if (Test-Path $temp) { Remove-Item $temp -Recurse -Force }
+    [void](New-Item -ItemType Directory -Path $temp)
+    $path = Join-Path $temp 'long.xlsx'
+    $wb = New-Book; Set-FormulaArray $wb.Worksheets.Item(1).Range('C1') '=SUM({1;1})'
+    $wb.SaveAs($path, $xlOpenXMLWorkbook); $wb.Close($false)
+    $part = 'xl/worksheets/sheet1.xml'
+    $xml = Get-ZipText $path $part
+    if (-not $xml.Contains('SUM({1;1})')) { throw 'array-continue: no SUM({1;1}) in the base' }
+    Set-ZipText $path $part $xml.Replace('SUM({1;1})', 'SUM({' + ((@('1') * 950) -join ';') + '})')
+    $wb = $xl.Workbooks.Open($path, 0, $false)
+    $result = [ordered]@{ 'xlsx' = "opened, C1 '$($wb.Worksheets.Item(1).Range('C1').Text)'" }
+    $wb.CheckCompatibility = $false
+    $wb.RemovePersonalInformation = $true
+    Save-As $wb 'array-continue.xls' $xlExcel8
+    $wb.Close($false)
+    $result['xls'] = Get-OpenOutcome (Join-Path $Out 'array-continue.xls')
+    $log['arrayContinue'] = $result
+    Remove-Item $temp -Recurse -Force
+}
+
+# --- libreoffice-reopen (#827 11.11 R32, #799) ------------------------------
+# What Excel shows in the Formulas of an ods that LibreOffice converted: its
+# lowercase `_xlfn.` names give #NAME? (the exception of the ods reader).
+function Build-LibreOfficeReopen {
+    $source = (Resolve-Path (Join-Path $Out '..\libreoffice\spill-probes-typed.ods')).Path
+    $wb = $xl.Workbooks.Open($source, 0, $true)
+    $xl.CalculateFull()
+    $ws = $wb.Worksheets.Item(1)
+    $ws.Columns.Item(2).ColumnWidth = 20
+    $log['spillProbesTyped'] = Get-CellReport $ws @(1..8 | ForEach-Object { "B$_" })
+    $wb.Close($false)
+}
+
 # --- argument-counts (#827 11.1a, #113) -------------------------------------
 # Whether Excel opens a File whose Formula calls a function with a number of
 # arguments, each `D1`: every line of argument-counts.txt is `NAME TEXT COUNT
@@ -4102,6 +4141,8 @@ if ($Only -contains 'palette-checklist') { $builders['palette-checklist'] = ${fu
 if ($Only -contains 'xlpm-probes') { $builders['xlpm-probes'] = ${function:Build-XlpmProbes} }
 if ($Only -contains 'spill-probes') { $builders['spill-probes'] = ${function:Build-SpillProbes} }
 if ($Only -contains 'optional-parameters') { $builders['optional-parameters'] = ${function:Build-OptionalParameters} }
+if ($Only -contains 'array-continue') { $builders['array-continue'] = ${function:Build-ArrayContinue} }
+if ($Only -contains 'libreoffice-reopen') { $builders['libreoffice-reopen'] = ${function:Build-LibreOfficeReopen} }
 # Not part of a full run: it opens some thousand files.
 if ($Only -contains 'argument-counts') { $builders['argument-counts'] = ${function:Build-ArgumentCounts} }
 if ($Only -contains 'argument-counts-ods') { $builders['argument-counts-ods'] = ${function:Build-ArgumentCountsOds} }

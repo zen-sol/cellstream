@@ -1,0 +1,29 @@
+﻿{
+    "generatedAt":  "2026-12-27T17:13:02Z",
+    "excelVersion":  "16.0",
+    "excelBuild":  20625,
+    "uiLanguage":  1040,
+    "decimalSep":  ",",
+    "listSep":  ";",
+    "standardFont":  "Aptos Narrow 11",
+    "dpi":  96,
+    "columnWidths":  [
+
+                     ],
+    "notes":  [
+
+              ],
+    "spillProbesTyped":  {
+                             "B1":  "HasFormula True, Formula \u0027=SUM(_xlfn.anchorarray(E1):F5)\u0027, Formula2 \u0027=SUM(_xlfn.anchorarray(E1):F5)\u0027, Text \u0027#NOME?\u0027",
+                             "B2":  "HasFormula True, Formula \u0027=SUM(_xlfn.anchorarray(D1:E1))\u0027, Formula2 \u0027=SUM(_xlfn.anchorarray(D1:E1))\u0027, Text \u0027#NOME?\u0027",
+                             "B3":  "HasFormula True, Formula \u0027=SUM((_xlfn.anchorarray(E1),D1))\u0027, Formula2 \u0027=SUM((_xlfn.anchorarray(E1),D1))\u0027, Text \u0027#NOME?\u0027",
+                             "B4":  "HasFormula True, Formula \u0027=SUM(_xlfn.anchorarray(E1) E2:F2)\u0027, Formula2 \u0027=SUM(_xlfn.anchorarray(E1) E2:F2)\u0027, Text \u0027#NOME?\u0027",
+                             "B5":  "HasFormula True, Formula \u0027=SUM(_xlfn.anchorarray(E1):_xlfn.anchorarray(E1))\u0027, Formula2 \u0027=SUM(_xlfn.anchorarray(E1):_xlfn.anchorarray(E1))\u0027, Text \u0027#NOME?\u0027",
+                             "B6":  "HasFormula True, Formula \u0027=SUM((_xlfn.anchorarray(E1)):F5)\u0027, Formula2 \u0027=SUM((_xlfn.anchorarray(E1)):F5)\u0027, Text \u0027#NOME?\u0027",
+                             "B7":  "HasFormula True, Formula \u0027=ROWS(_xlfn.anchorarray(E1):F5)\u0027, Formula2 \u0027=ROWS(_xlfn.anchorarray(E1):F5)\u0027, Text \u0027#NOME?\u0027",
+                             "B8":  "HasFormula True, Formula \u0027=SUM(INDEX(_xlfn.anchorarray(E1),1):F5)\u0027, Formula2 \u0027=SUM(INDEX(_xlfn.anchorarray(E1),1):F5)\u0027, Text \u0027#NOME?\u0027"
+                         },
+    "failed":  [
+
+               ]
+}

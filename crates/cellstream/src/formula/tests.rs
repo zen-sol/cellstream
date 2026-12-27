@@ -549,7 +549,10 @@ proptest! {
 #[test]
 fn xlsx_refuses_the_argument_counts_excel_does_not_open() {
     let verdicts = include_str!("../../tests/files/excel/argument-counts.txt");
-    assert_argument_counts(verdicts, super::xlsx_text, 2100);
+    // 109 names that Excel does not let type, with 0, 1 and 3 arguments:
+    // Excel does not take them in a File either, and they pass all the same
+    // (spec §5.2, user decision 11.1a).
+    assert_argument_counts(verdicts, super::xlsx_text, 2440, 327);
 }
 
 // Spec §5.2 (#113): ods refuses the numbers of arguments with which Excel
@@ -557,16 +560,18 @@ fn xlsx_refuses_the_argument_counts_excel_does_not_open() {
 #[test]
 fn ods_refuses_the_argument_counts_excel_drops() {
     let verdicts = include_str!("../../tests/files/excel/argument-counts-ods.txt");
-    assert_argument_counts(verdicts, super::ods_text, 2111);
+    assert_argument_counts(verdicts, super::ods_text, 2111, 0);
 }
 
 fn assert_argument_counts(
     verdicts: &str,
     translate: fn(&str) -> crate::Result<super::WrittenFormula>,
     lines: usize,
+    refused_by_excel_alone: usize,
 ) {
     let mut wrong = Vec::new();
     let mut checked = 0;
+    let mut alone = 0;
     for line in verdicts.lines() {
         let [name, _, count, verdict] = line.split(' ').collect::<Vec<_>>()[..] else {
             panic!("{line:?}");
@@ -583,6 +588,13 @@ fn assert_argument_counts(
             {
                 Some(ErrorKind::LimitExceeded)
             }
+            "no" if super::functions::ARGUMENTS
+                .iter()
+                .all(|(known, ..)| *known != name) =>
+            {
+                alone += 1;
+                None
+            }
             "no" => Some(ErrorKind::InvalidValue),
             _ => panic!("{line:?}"),
         };
@@ -592,7 +604,7 @@ fn assert_argument_counts(
         checked += 1;
     }
     assert!(wrong.is_empty(), "{}: {wrong:#?}", wrong.len());
-    assert_eq!(checked, lines);
+    assert_eq!((checked, alone), (lines, refused_by_excel_alone));
 }
 
 // Spec §5.2 (#113): an unknown function passes, and so does one that Excel
@@ -1686,44 +1698,93 @@ fn xlsx_optional_parameters() {
     );
 }
 
-// Spec §5.2 (#616): what Excel does not take typed, and does not open in a
-// File (`generation-log-optional-parameters.json`).
+// Spec §5.2 (#616): the forms that Excel takes or refuses typed, and those it
+// opens in a File, against `generation-log-optional-parameters.json`, with the
+// differences declared.
 #[test]
 fn what_is_no_optional_parameter() {
+    let log = include_str!("../../tests/files/excel/generation-log-optional-parameters.json");
+    let log: serde_json::Value = serde_json::from_str(log.trim_start_matches('\u{feff}')).unwrap();
+    let verdicts = |key: &str| log["optionalParameters"][key].as_object().unwrap();
+    let written = |text: &str| super::xlsx_text(text).map(|_| ()).map_err(|e| e.kind());
+
+    let typed = verdicts("typed");
+    assert_eq!(typed.len(), 25);
+    for (text, verdict) in typed {
+        // Excel takes these: a parameter is a name, and `A1` is none (spec
+        // §9.1); `_xlpm.` in the body would read back as the parameter.
+        let refused_here = [
+            "=LAMBDA([A1],1)(1)",
+            "=LAMBDA(A1,1)(1)",
+            "=LAMBDA([b],_xlpm.b)(1)",
+        ];
+        // And Excel does not take `a.b` typed, but opens it in a File (below).
+        let taken_here = ["=LAMBDA([a.b],1)(1)", "=LAMBDA(a.b,1)(1)"];
+        let refused = verdict == "refused" && !taken_here.contains(&text.as_str());
+        let expected = if refused || refused_here.contains(&text.as_str()) {
+            Err(ErrorKind::InvalidValue)
+        } else {
+            Ok(())
+        };
+        assert_eq!(written(text), expected, "{text}: {verdict}");
+    }
+    // Forms that the probes do not have.
     for text in [
-        "=LAMBDA(a,[ b ],a)(1)",
-        "=LAMBDA([a],b,a)(1,2)",
-        "=LAMBDA([b])",
-        "=LAMBDA([1],1)(1)",
-        "=LAMBDA(a,A1:[b],1)(1)",
-        "=LET([x],1,x)",
         "=SUM([b],1)",
         "=[b]",
-        "=LAMBDA([_xlpm.b],1)(1)",
-        "=LAMBDA([xlpm.b],1)(1)",
-        "=LAMBDA([b],_xlpm.b)(1)",
-        // Nor the `_xlop.` of the file, or `xlop.` (user decision, 11.1e R1).
-        "=LAMBDA(_xlop.b,1)(1)",
         "=LAMBDA(XLOP.b,1)(1)",
-        "=LET(xlop.x,1,xlop.x)",
         "=LET(_XLOP.x,1,2)",
-        "=LAMBDA([_xlop.b],1)(1)",
-        "=LAMBDA([xlop.b],1)(1)",
     ] {
-        assert_eq!(
-            super::xlsx_text(text).map(|_| ()).map_err(|e| e.kind()),
-            Err(ErrorKind::InvalidValue),
-            "{text}"
-        );
+        assert_eq!(written(text), Err(ErrorKind::InvalidValue), "{text}");
     }
-    for f in [
-        "_xlfn.LAMBDA(_xlop.a,_xlpm.b,_xlpm.a)(1,2)",
-        "_xlfn.LAMBDA(_xlpm.a,[b],_xlpm.b)(1,2)",
-        "_xlfn.LAMBDA(_xlop.8,1)(1)",
-        "_xlfn.LAMBDA(_xlop.xlop.b,1)(1)",
-    ] {
-        assert_eq!(from_xlsx(f), None, "{f}");
-    }
+
+    let opened = verdicts("opened");
+    assert_eq!(opened.len(), 19);
+    let differences: Vec<_> = opened
+        .iter()
+        .filter_map(|(file, verdict)| {
+            let shown = verdict
+                .as_str()
+                .unwrap()
+                .strip_prefix("HasFormula True: ")
+                .and_then(|rest| rest.rsplit_once(" = "))
+                .map(|(formula, _)| formula.to_owned());
+            let read = from_xlsx(file);
+            (read != shown).then_some((file.as_str(), read))
+        })
+        .collect();
+    let some = |text: &str| Some(text.to_owned());
+    assert_eq!(
+        differences,
+        [
+            // Without its prefix the parameter is no name (spec §5.2, §9.1).
+            ("_xlfn.LAMBDA(_xlop.A1,1)(1)", None),
+            ("_xlfn.LAMBDA(_xlop._xlop.b,1)(1)", None),
+            ("_xlfn.LAMBDA(_xlpm.A1,1)(1)", None),
+            // The spaces stay, where Excel takes them off.
+            (
+                "_xlfn.LAMBDA(_xlpm.a, _xlop.b ,_xlpm.b)(1,2)",
+                some("=LAMBDA(a, [b] ,b)(1,2)")
+            ),
+            ("_xlfn.LAMBDA(_xlpm.a,_xlop._xlpm.b,1)(1,2)", None),
+            // Excel does not open these: `xlop.` of [MS-XLSX] 2.2.2 reads
+            // (user decision, 11.1e R1), and so does a `_xlop.` in a `LET`,
+            // which is part of the name.
+            (
+                "_xlfn.LAMBDA(_xlpm.a,xlop.b,_xlpm.b)(1,2)",
+                some("=LAMBDA(a,[b],b)(1,2)")
+            ),
+            (
+                "_xlfn.LAMBDA(_xlpm.a,xlop.b,xlpm.b)(1,2)",
+                some("=LAMBDA(a,[b],b)(1,2)")
+            ),
+            (
+                "_xlfn.LET(_xlop.x,1,_xlpm.x)",
+                some("=LET(_xlop.x,1,_xlpm.x)")
+            ),
+        ]
+    );
+    assert_eq!(from_xlsx("_xlfn.LAMBDA(_xlop.xlop.b,1)(1)"), None);
 }
 
 // Spec §5.2 (#616): ods reads `_xlop.` as xlsx, as Excel writes it inside

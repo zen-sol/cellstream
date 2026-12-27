@@ -1107,6 +1107,37 @@ fn long_array_constants() {
     );
 }
 
+// Spec §9.2 (#122): the reason for the refusal above. Excel saves such an xls
+// from an xlsx it opens, and does not open it again (`array-continue.xls`,
+// `generation-log-array-continue.json`); cellstream reads it.
+#[test]
+fn excel_does_not_open_an_array_record_that_goes_on() {
+    let fixture = |name: &str| {
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/files/excel")
+            .join(name)
+    };
+    let log = std::fs::read_to_string(fixture("generation-log-array-continue.json")).unwrap();
+    let log: serde_json::Value = serde_json::from_str(log.trim_start_matches('\u{feff}')).unwrap();
+    let outcome = |file: &str| log["arrayContinue"][file].as_str().unwrap().to_owned();
+    assert!(outcome("xlsx").starts_with("opened"));
+    assert!(outcome("xls").starts_with("not opened"));
+
+    let file = std::fs::read(fixture("array-continue.xls")).unwrap();
+    let kinds: Vec<u16> = split_records(&stream(&file, "Workbook").unwrap())
+        .into_iter()
+        .map(|(_, kind, _)| kind)
+        .collect();
+    assert!(kinds.windows(2).any(|pair| pair == [ARRAY, CONTINUE]));
+
+    let mut reader = Reader::open(Cursor::new(file), ReadOptions::default()).unwrap();
+    reader.select_sheet(0).unwrap();
+    let row = reader.next_row().unwrap().unwrap();
+    let (_, cell) = row.cells().next().unwrap();
+    let sum = format!("=SUM({{{}}})", vec!["1"; 950].join(";"));
+    assert_eq!(cell.formula().as_deref(), Some(sum.as_str()));
+}
+
 // Spec §5.2, §9.2: without a range the array is the Cell alone; a range
 // still open when the Sheet ends is filled then, with its String results in
 // a `String` record.
