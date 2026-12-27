@@ -91,6 +91,7 @@ Ogni cartella di lavoro si costruisce in xlsx e poi si salva negli altri formati
 | `indent`, `indent-limits`, `indent-ods` | xlsx, xls, ods; xlsx, ods; xlsx, ods | Rientri e bordi diagonali, una forma per riga con l'etichetta in A, scritti a mano da `scripts/indent_probes.py`, aperti da Excel e risalvati; `indent-ods.ods` è quello scritto a mano, il suo xlsx ciò che Excel ne legge | Rientro e diagonali ([#827](https://github.com/zen-sol/cellstream/issues/827) 11.3b, [#40](https://github.com/zen-sol/cellstream/issues/40)) |
 | `frozen-panes`, `frozen-panes/` | xlsx, xls, ods; xlsx, xls | Fogli `both`, `row`, `column`, `scrolled` (bloccato dopo aver scorso alla riga 5) e `split` (diviso), bloccati dalla finestra di Excel; in `frozen-panes/` le forme che Excel non scrive, da `scripts/frozen_panes_probes.py` (xlsx scritti a mano, copie di `frozen-panes.xls` coi record `Pane` e `Window2` cambiati). Lo script le apre; in `generation-log-frozen-panes.json` il `<pane>` che Excel ne risalva, o il rifiuto | Riquadri bloccati ([#827](https://github.com/zen-sol/cellstream/issues/827) 11.12b, 11.11 R25; `tests/frozen_panes.rs`) |
 | `page-orientation` | xlsx, xls, ods | Fogli `none` (orientamento mai impostato), `portrait` e `landscape`; log in `generation-log-page-orientation.json`. I test sono in `tests/page_orientation.rs` | Orientamento di stampa ([#827](https://github.com/zen-sol/cellstream/issues/827) 11.12d) |
+| `number-format-verdicts` | txt | Cosa fa Excel con ogni Number Format dell'esempio `number_format_verdicts`, un formato per file: formato, esito in xlsx, in xls (`opens`, `drops` se apre come General, `refused`), testo mostrato dall'xlsx; log in `generation-log-number-format-verdicts.json`. I test sono in `tests/number_formats.rs` e in `for_writing_accepts_dbnum1_to_dbnum4` | Validazione dei Number Format ([#827](https://github.com/zen-sol/cellstream/issues/827) 11.3a, 11.2c) |
 | `default-width`, `default-width-written`, `default-width-xls`, `default-width-ods` | xlsx, xls, ods; xlsx; xls, xlsx; ods, xlsx | Larghezza di default dello Sheet, una forma per foglio, scritte a mano da `scripts/default_width_probes.py`; `default-width-written.xlsx`, `default-width-xls.xls` e `default-width-ods.ods` sono quelle scritte a mano, le altre ciò che Excel ne legge e risalva; log in `generation-log-default-width.json` | Larghezza di default ([#827](https://github.com/zen-sol/cellstream/issues/827) 11.3d, [#175](https://github.com/zen-sol/cellstream/issues/175)) |
 | `normal-font-calibri11`, `-calibri12`, `-aptosnarrow11`, `-aptosnarrow12`, `-arial10`, `-arial11`, `-verdana10`, `-calibri20` | xlsx (`-verdana10` anche xls e ods) | Un font Normal per file, con le larghezze 0, 0,5, 1, 2, 8,43, 10, 15,5, 50, 100, 255 | Maximum Digit Width di ogni font ([#827](https://github.com/zen-sol/cellstream/issues/827) 11.3c, [#39](https://github.com/zen-sol/cellstream/issues/39)) |
 | `normal-font-style`, `-first-font`, `-upper-case`, `-no-size`, `-no-row-height`; `-style-xf`, `-first-font`, `-cell-xf`; `-default-style`, `-named-default`, `-no-font` | xlsx; xls; ods | Workbook che nominano più di un font, scritti a mano da `scripts/normal_font_probes.py` e non risalvati | Quale font conta per le larghezze (11.3c) |
@@ -657,6 +658,14 @@ Generate il 2026-12-27 con `make-fixtures.ps1 -Only frozen-panes` ([#827](https:
 Generate il 2026-12-27 con `make-fixtures.ps1 -Only page-orientation` ([#827](https://github.com/zen-sol/cellstream/issues/827) 11.11 R26).
 
 - Uno Sheet mai impostato non ha `pageSetup` nell'xlsx, e nell'ods il suo `style:page-layout` non ha `style:print-orientation`: si legge "non detto", anche nell'xls. Gli altri hanno `paperSize="9"` e l'orientamento.
+
+### Verdetti sui Number Format (`number-format-verdicts`, Excel 16.0.20625)
+
+Generati il 2026-12-27 con `make-fixtures.ps1 -Only number-format-verdicts` ([#827](https://github.com/zen-sol/cellstream/issues/827) 11.11 R27). Il valore è 45351,545… (29/02/2024 13:05) e Excel è in italiano.
+
+- Ogni formato che l'xlsx rifiuta (il file intero non si apre), l'xls lo apre e lo toglie: `General`.
+- `gg/mm/aaaa` e gli altri codici italiani si aprono ma mostrano `/02/giovedì`; `0 \u{1}` si apre.
+- `[DBNum1]`…`[DBNum3]` mostrano le cifre orientali solo con un LCID giapponese, coreano o cinese; `[DBNum10]` si apre come `[DBNum1]`.
 
 ### xlsx Strict (`strict`, Excel 16.0.20625)
 

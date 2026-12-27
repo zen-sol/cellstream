@@ -3990,6 +3990,41 @@ function Build-PageOrientation {
     $wb.Close($false)
 }
 
+# --- number-format-verdicts (#827 11.11 R27) --------------------------------
+# What Excel does with each Number Format of the example of the same name, one
+# per file, in xlsx and in xls: `opens`, `drops` (it opens as General) or
+# `refused`, and the text the xlsx shows.
+function Build-NumberFormatVerdicts {
+    $temp = Join-Path $env:TEMP 'cellstream-number-format-verdicts'
+    if (Test-Path $temp) { Remove-Item $temp -Recurse -Force }
+    [void](New-Item -ItemType Directory -Path $temp)
+    Push-Location $PSScriptRoot
+    try {
+        & cargo run --quiet --release --example number_format_verdicts -- $temp
+        if ($LASTEXITCODE -ne 0) { throw "cargo run --example number_format_verdicts failed ($LASTEXITCODE)" }
+    } finally { Pop-Location }
+    $formats = [IO.File]::ReadAllLines((Join-Path $temp 'formats.txt'))
+    $lines = New-Object System.Collections.Generic.List[string]
+    for ($i = 0; $i -lt $formats.Count; $i++) {
+        $verdicts = @(); $shown = ''
+        foreach ($extension in 'xlsx', 'xls') {
+            try {
+                $wb = $xl.Workbooks.Open((Join-Path $temp "$i.$extension"), 0, $true)
+                $c = $wb.Worksheets.Item(1).Range('A1')
+                [void]$c.EntireColumn.AutoFit()
+                $read = $c.GetType().InvokeMember('NumberFormat', [Reflection.BindingFlags]::GetProperty, $null, $c, $null, $null, $EnUs, $null)
+                $verdicts += if ($read -eq 'General' -and $formats[$i] -ne 'General') { 'drops' } else { 'opens' }
+                if ($extension -eq 'xlsx') { $shown = $c.Text }
+                $wb.Close($false)
+            } catch { $verdicts += 'refused' }
+        }
+        $lines.Add((@($formats[$i]) + $verdicts + $shown) -join "`t")
+    }
+    # UTF-8 without BOM, LF.
+    [IO.File]::WriteAllText((Join-Path $Out 'number-format-verdicts.txt'), ($lines -join "`n") + "`n")
+    Remove-Item $temp -Recurse -Force
+}
+
 # --- password-limits (#827 11.8a, #32) --------------------------------------
 # What Excel does with an empty password, with the longest ones, counted in
 # characters or in UTF-16 units, and with a password for a file that has none.
@@ -4151,6 +4186,8 @@ $builders = [ordered]@{
     'page-orientation' = ${function:Build-PageOrientation}
     'encrypted' = ${function:Build-Encrypted}; 'encrypted-ods' = ${function:Build-EncryptedOds}; 'ciphers' = ${function:Build-Ciphers}
 }
+# Not part of a full run: it needs cargo, and it opens some hundred files.
+if ($Only -contains 'number-format-verdicts') { $builders['number-format-verdicts'] = ${function:Build-NumberFormatVerdicts} }
 # Not part of a full run: it needs the corpus (`cargo xtask corpus fetch`).
 if ($Only -contains 'corpus-probes') { $builders['corpus-probes'] = ${function:Build-CorpusProbes} }
 # Not part of a full run: it needs cargo, and it saves files that cellstream
