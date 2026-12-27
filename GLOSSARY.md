@@ -149,7 +149,7 @@ Copia dei Value di un Workbook, e delle Formule dove c'è posto, in un formato c
 _Avoid_: Conversion, dump
 
 **Loss**:
-Ciò che cellstream legge dalla sorgente di una Conversion e la destinazione non tiene: una Formula, un Error Value, uno Style, un intervallo di Cell unite, le Document Properties, uno Sheet o la sua visibilità. Un altro Value non è mai una Loss: se la destinazione non lo tiene, la Conversion fallisce. In una Export è un Error Value, che diventa `null`, una Formula o uno Sheet.
+Ciò che cellstream legge dalla sorgente di una Conversion e la destinazione non tiene: una Formula, un Error Value, uno Style, un intervallo di Cell unite, le Document Properties, uno Sheet o la sua visibilità. Un altro Value non è mai una Loss: se la destinazione non lo tiene, la Conversion fallisce. In una Export è un Error Value, che diventa `null`, una Formula, uno Sheet o un carattere che il formato non tiene.
 _Avoid_: warning, avviso, degradazione
 
 **Conversion Report**:

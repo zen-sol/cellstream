@@ -11,6 +11,7 @@ pub fn register(module: ModuleBuilder) -> ModuleBuilder {
         .enumeration::<SheetKind>()
         .enumeration::<UnreadContent>()
         .enumeration::<LossReason>()
+        .enumeration::<Database>()
         .enumeration::<ArrayKind>()
         .enumeration::<FormulaErrorReason>()
         .enumeration::<StyleFidelity>()
@@ -82,6 +83,27 @@ pub enum LossReason {
     DocumentProperties,
     Sheet,
     Visibility,
+    Character,
+}
+
+/// The database that reads the file of `Export::sql` (§6).
+#[php_enum]
+#[php(name = "CellStream\\Database")]
+#[derive(Clone, Copy)]
+pub enum Database {
+    MySql,
+    PostgreSql,
+    Sqlite,
+}
+
+impl From<Database> for cellstream::export::Database {
+    fn from(value: Database) -> Self {
+        match value {
+            Database::MySql => Self::MySql,
+            Database::PostgreSql => Self::PostgreSql,
+            Database::Sqlite => Self::Sqlite,
+        }
+    }
 }
 
 /// How an array Formula fills its Cells (§5.2).
@@ -180,6 +202,7 @@ from_core!(LossReason {
     DocumentProperties,
     Sheet,
     Visibility,
+    Character,
 });
 from_core!(ArrayKind { Dynamic, Classic });
 from_core!(Format {

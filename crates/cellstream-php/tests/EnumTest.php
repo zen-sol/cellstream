@@ -6,6 +6,7 @@ namespace CellStream\Tests;
 
 use CellStream\ArrayKind;
 use CellStream\BorderStyle;
+use CellStream\Database;
 use CellStream\DateOrder;
 use CellStream\DiagonalDirection;
 use CellStream\Format;
@@ -44,8 +45,9 @@ final class EnumTest extends TestCase
             'DataValidation', 'ConditionalFormat', 'Table', 'DefinedName',
         ]];
         yield 'LossReason' => [LossReason::class, [
-            'Formula', 'ErrorValue', 'Style', 'MergedRange', 'DocumentProperties', 'Sheet', 'Visibility',
+            'Formula', 'ErrorValue', 'Style', 'MergedRange', 'DocumentProperties', 'Sheet', 'Visibility', 'Character',
         ]];
+        yield 'Database' => [Database::class, ['MySql', 'PostgreSql', 'Sqlite']];
         yield 'ArrayKind' => [ArrayKind::class, ['Dynamic', 'Classic']];
         yield 'FormulaErrorReason' => [FormulaErrorReason::class, [
             'Syntax', 'UnavailableFunction', 'ArgumentCount', 'UnsupportedReference', 'MissingSheet', 'Unsupported',

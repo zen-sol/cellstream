@@ -7,8 +7,11 @@ use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
+use std::thread;
 
-use cellstream::{ConvertOptions, convert_path, open_path};
+use cellstream::export::{self, Database, ExportOptions};
+use cellstream::{ConversionReport, ConvertOptions, SheetSelector, convert_path, open_path};
+use quick_xml::events::Event;
 use sha2::{Digest, Sha256};
 
 #[path = "common/dump.rs"]
@@ -210,6 +213,137 @@ fn the_corpus_converts_to_every_file_format() {
         lines
     });
     insta::assert_snapshot!(lines.concat());
+}
+
+// Spec §6, #645: each file exported to each format, without a panic; JSON and
+// JSON Lines read back with `serde_json`, and XML with `quick_xml`. One line for
+// each export that loses something or fails, as for the conversions.
+#[test]
+fn the_corpus_exports_to_every_format() {
+    let paths = files::files(&corpus_dir(), &["xlsx", "xlsm", "xls", "ods", "csv"]);
+    if paths.is_empty() {
+        return;
+    }
+    let lines = parallel::map(&paths, |path| {
+        let dir = tempfile::tempdir().expect("a folder for the exported files");
+        let to = |format: &str| dir.path().join(format);
+        let options = ExportOptions::default()
+            .read(options::read_options(path))
+            .remove_password(true);
+        let (header, first, options) = (Some(0), SheetSelector::Index(0), || options.clone());
+        let sqlite = Database::Sqlite;
+        let exports: [(
+            &str,
+            &(dyn Fn() -> cellstream::Result<ConversionReport> + Sync),
+        ); 6] = [
+            ("json", &|| {
+                export::json(path, to("json"), None, header, options())
+            }),
+            ("jsonl", &|| {
+                export::json_lines(path, to("jsonl"), first, header, options())
+            }),
+            ("md", &|| {
+                export::markdown(path, to("md"), None, header, options())
+            }),
+            ("sql", &|| {
+                export::sql(path, to("sql"), first, header, sqlite, "t", options())
+            }),
+            ("tsv", &|| {
+                export::tsv(path, to("tsv"), first, header, options())
+            }),
+            ("xml", &|| {
+                export::xml(path, to("xml"), first, header, options())
+            }),
+        ];
+        // At the same time: the csv of a million rows is as slow as the rest.
+        let outcomes = thread::scope(|scope| {
+            let running = exports.map(|(format, export)| (format, scope.spawn(export)));
+            running.map(|(format, export)| {
+                let outcome = export
+                    .join()
+                    .unwrap_or_else(|panic| std::panic::resume_unwind(panic));
+                (format, outcome)
+            })
+        });
+        let name = path.strip_prefix(corpus_dir()).unwrap_or(path);
+        let name = name.to_string_lossy().replace('\\', "/");
+        if to("json").exists() {
+            same_rows(dir.path(), &name);
+        }
+        // The formats with the same outcome share a line.
+        let mut lines: Vec<(String, String)> = Vec::new();
+        for (format, outcome) in outcomes {
+            let outcome = match outcome {
+                Ok(report) => report
+                    .losses()
+                    .iter()
+                    .map(|loss| format!("{:?} {}", loss.reason(), loss.count()))
+                    .collect::<Vec<_>>()
+                    .join(", "),
+                Err(error) => format!("error {:?}", error.kind()),
+            };
+            match lines.iter_mut().find(|(_, same)| *same == outcome) {
+                Some((formats, _)) => *formats = format!("{formats} {format}"),
+                None => lines.push((format.to_owned(), outcome)),
+            }
+        }
+        lines.retain(|(_, outcome)| !outcome.is_empty());
+        lines
+            .iter()
+            .fold(String::new(), |text, (formats, outcome)| {
+                format!("{text}{name} -> {formats}: {outcome}\n")
+            })
+    });
+    insta::assert_snapshot!(lines.concat());
+}
+
+/// Reads the exports in `dir` of the file `name` with the parsers of others:
+/// JSON Lines and XML have the rows that JSON has of the first Sheet.
+#[expect(
+    clippy::expect_used,
+    clippy::panic,
+    reason = "the helper of a test: a failure is a failing test"
+)]
+fn same_rows(dir: &Path, name: &str) {
+    let read = |format| std::fs::read_to_string(dir.join(format)).expect("an exported file");
+    let json: serde_json::Value = serde_json::from_str(&read("json"))
+        .unwrap_or_else(|error| panic!("{name}: the JSON is broken: {error}"));
+    let rows = json["sheets"][0]["rows"].as_array().expect("the rows");
+    // The first Sheet may be a chart, which only the other two leave out.
+    if !dir.join("jsonl").exists() {
+        return;
+    }
+    let text = read("jsonl");
+    let mut count = 0;
+    for (row, line) in rows.iter().zip(text.lines()) {
+        let line: serde_json::Value = serde_json::from_str(line)
+            .unwrap_or_else(|error| panic!("{name}: a line of JSON is broken: {error}"));
+        assert_eq!(row["values"], line, "{name}");
+        count += 1;
+    }
+    assert_eq!(
+        (count, text.lines().count()),
+        (rows.len(), rows.len()),
+        "{name}"
+    );
+
+    let xml = read("xml");
+    let mut reader = quick_xml::Reader::from_str(&xml);
+    let mut numbers = Vec::new();
+    loop {
+        match reader.read_event() {
+            Ok(Event::Eof) => break,
+            Ok(Event::Start(tag)) if tag.name().as_ref() == "row" => {
+                let number = tag.try_get_attribute("number").expect("an attribute");
+                let number = number.expect("the number of the row");
+                numbers.push(number.value.into_owned());
+            }
+            Ok(_) => {}
+            Err(error) => panic!("{name}: the XML is broken: {error}"),
+        }
+    }
+    let expected: Vec<String> = rows.iter().map(|row| row["row"].to_string()).collect();
+    assert_eq!(numbers, expected, "{name}");
 }
 
 /// Every row of every Sheet of the file at `path`.

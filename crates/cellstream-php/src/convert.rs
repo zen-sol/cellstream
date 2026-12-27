@@ -115,9 +115,13 @@ pub fn convert(
     ConversionReport::read(&report)
 }
 
-/// The file `path`, the argument `name` of `convert`: the Core reads the
-/// source twice and renames the target, which a URL cannot do.
-fn file(path: Bytes, name: &str) -> PhpResult<PathBuf> {
+/// The file `path`, the argument `name` of `convert` or of an export: the Core
+/// reads the source twice and renames the target, which a URL cannot do.
+///
+/// # Errors
+///
+/// `\ValueError` for a URL, `IoFailure` for a file outside `open_basedir`.
+pub fn file(path: Bytes, name: &str) -> PhpResult<PathBuf> {
     match stream::target(path.0, name)? {
         Target::Path(path) => stream::allowed_path(path).or_throw(),
         Target::Url(url) => Err(value_error(format!(
@@ -127,7 +131,7 @@ fn file(path: Bytes, name: &str) -> PhpResult<PathBuf> {
     }
 }
 
-/// What a conversion lost.
+/// What a conversion or an export lost.
 #[php_class]
 #[php(name = "CellStream\\ConversionReport")]
 #[php(flags = ClassFlags::Final)]
@@ -139,7 +143,12 @@ pub struct ConversionReport {
 }
 
 impl ConversionReport {
-    fn read(report: &cellstream::ConversionReport) -> PhpResult<Self> {
+    /// The report of the Core as a PHP object.
+    ///
+    /// # Errors
+    ///
+    /// When PHP cannot create an object of it.
+    pub fn read(report: &cellstream::ConversionReport) -> PhpResult<Self> {
         let losses = report
             .losses()
             .iter()
