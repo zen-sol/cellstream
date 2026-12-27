@@ -1,0 +1,19 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/libreoffice/optional-parameters-written.ods
+---
+[default width]
+0 - → 63
+[formula]
+0!C1 Some("=LAMBDA(a,[b],IF(ISOMITTED(b),a,a+b))(5)") → None
+0!C2 Some("=LAMBDA(a,[b],IF(ISOMITTED(b),a,a+b))(5,3)") → None
+0!C3 Some("=LAMBDA([a],[b],1)()") → None
+0!C6 Some("=LAMBDA([f],IF(ISOMITTED(f),1,f(2)))(LAMBDA(x,[y],x+1))") → None
+[value]
+0!C1 Number(99.0) → Error(Other("Err:509"))
+0!C2 Number(99.0) → Error(Other("Err:509"))
+0!C3 Number(99.0) → Error(Other("Err:509"))
+0!C4 Number(99.0) → Error(Other("Err:509"))
+0!C6 Number(99.0) → Error(Other("Err:509"))
+[width]
+0!A:XFD - → 63

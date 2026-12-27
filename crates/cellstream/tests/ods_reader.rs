@@ -1533,7 +1533,8 @@ fn the_rows_of_excel_and_libreoffice_read() {
                                 // (`reader.rs`, the `ods_oracle` snapshots).
                                 if cell.formula().is_none() && !name.starts_with("immediate-calls")
                                 {
-                                    untranslated.push(format!("{name} {} {column}", row.index()));
+                                    untranslated
+                                        .push(format!("{folder}/{name} {} {column}", row.index()));
                                 }
                             }
                         }
@@ -1553,16 +1554,29 @@ fn the_rows_of_excel_and_libreoffice_read() {
     assert_eq!(
         untranslated,
         [
-            "excel-13-formula-65-levels.ods 0 1",
-            "external-links-resaved.ods 0 0",
-            "external-links-resaved.ods 0 1",
-            "external-links-resaved.ods 0 2",
-            "ods-formulas.ods 49 2",
+            "excel/external-links-resaved.ods 0 0",
+            "excel/external-links-resaved.ods 0 1",
+            "excel/external-links-resaved.ods 0 2",
+            "libreoffice/excel-13-formula-65-levels.ods 0 1",
+            "libreoffice/external-links-cache.ods 0 0",
+            "libreoffice/external-links-cache.ods 0 1",
+            "libreoffice/external-links-cache.ods 0 2",
+            "libreoffice/external-links-resaved.ods 0 0",
+            "libreoffice/external-links-resaved.ods 0 1",
+            "libreoffice/external-links-resaved.ods 0 2",
+            "libreoffice/external-links.ods 0 0",
+            "libreoffice/external-links.ods 0 1",
+            "libreoffice/external-links.ods 0 2",
+            "libreoffice/ods-formulas.ods 49 2",
             // The immediate calls that LibreOffice writes.
-            "optional-parameters.ods 0 2",
-            "optional-parameters.ods 1 2",
-            "optional-parameters.ods 2 2",
-            "optional-parameters.ods 5 2",
+            "libreoffice/optional-parameters-written.ods 0 2",
+            "libreoffice/optional-parameters-written.ods 1 2",
+            "libreoffice/optional-parameters-written.ods 2 2",
+            "libreoffice/optional-parameters-written.ods 5 2",
+            "libreoffice/optional-parameters.ods 0 2",
+            "libreoffice/optional-parameters.ods 1 2",
+            "libreoffice/optional-parameters.ods 2 2",
+            "libreoffice/optional-parameters.ods 5 2",
         ]
     );
 }

@@ -1,0 +1,14 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/libreoffice/rich-text-empty-run-end.ods
+---
+[default width]
+0 - → 63
+[font.name]
+0!A1 - → Some("Calibri")
+[font.script]
+0!C1 Some(Superscript) → -
+[font.size]
+0!A1 - → Some(11.0)
+[width]
+0!A:XFD - → 63
