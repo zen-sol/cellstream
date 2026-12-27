@@ -3981,6 +3981,45 @@ function Build-EncryptedOds {
     $log['encryptedOds'] = $result
 }
 
+# The two older encryptions of an xls (#827 11.11 R31), and Excel on them and
+# on the Standard xlsx of LibreOffice, with their password and with another.
+# Excel 16 has no option that asks for them, and its SaveAs replaces them with
+# CryptoAPI, but its Save keeps them: it saves in place a file that has XOR
+# (a clear one of Excel, obfuscated by scripts/xor_xls.py) and one that has
+# RC4 of 40 bits (of LibreOffice, scripts/encrypted_fixtures.py).
+function Build-Ciphers {
+    $libre = (Resolve-Path (Join-Path $Out '..\libreoffice\encrypted')).Path
+    $xor = Join-Path $Out 'protection-encrypted-xor.xls'
+    $rc4 = Join-Path $Out 'protection-encrypted-rc4.xls'
+
+    $clear = Join-Path $env:TEMP 'cellstream-ciphers-clear.xls'
+    if (Test-Path $clear) { Remove-Item $clear -Force }
+    $wb = New-Book; $ws = $wb.Worksheets.Item(1); $ws.Name = 'secret'
+    Set-Value $ws.Range('A1') ('encrypted')
+    $wb.SaveAs($clear, $xlExcel8)
+    $wb.Close($false)
+    $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\..\..')).Path
+    & python -I (Join-Path $repo 'scripts\xor_xls.py') $clear $xor $SharedPassword
+    if ($LASTEXITCODE -ne 0) { throw "scripts/xor_xls.py failed ($LASTEXITCODE)" }
+    Remove-Item $clear -Force
+    Copy-Item (Join-Path $libre 'rc4.xls') $rc4 -Force
+
+    foreach ($path in $xor, $rc4) {
+        $wb = $xl.Workbooks.Open($path, 0, $false, 5, $SharedPassword)
+        $wb.RemovePersonalInformation = $true
+        $wb.Save()
+        $wb.Close($false)
+        Write-Host "  saved $(Split-Path $path -Leaf)"
+    }
+    $result = [ordered]@{}
+    foreach ($path in $xor, $rc4, (Join-Path $libre 'standard.xlsx')) {
+        $name = Split-Path $path -Leaf
+        $result["$name with its password"] = Get-OpenOutcome $path $SharedPassword
+        $result["$name with a wrong password"] = Get-OpenOutcome $path 'wrong'
+    }
+    $log['ciphers'] = $result
+}
+
 function Build-PasswordLimits {
     $temp = Join-Path $env:TEMP 'cellstream-password-limits'
     if (Test-Path $temp) { Remove-Item $temp -Recurse -Force }
@@ -4052,7 +4091,7 @@ $builders = [ordered]@{
     'password-limits' = ${function:Build-PasswordLimits}
     'frozen-panes' = ${function:Build-FrozenPanes}
     'page-orientation' = ${function:Build-PageOrientation}
-    'encrypted' = ${function:Build-Encrypted}; 'encrypted-ods' = ${function:Build-EncryptedOds}
+    'encrypted' = ${function:Build-Encrypted}; 'encrypted-ods' = ${function:Build-EncryptedOds}; 'ciphers' = ${function:Build-Ciphers}
 }
 # Not part of a full run: it needs the corpus (`cargo xtask corpus fetch`).
 if ($Only -contains 'corpus-probes') { $builders['corpus-probes'] = ${function:Build-CorpusProbes} }

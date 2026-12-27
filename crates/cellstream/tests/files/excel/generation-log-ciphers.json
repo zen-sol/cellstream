@@ -1,0 +1,27 @@
+﻿{
+    "generatedAt":  "2026-12-27T17:01:37Z",
+    "excelVersion":  "16.0",
+    "excelBuild":  20625,
+    "uiLanguage":  1040,
+    "decimalSep":  ",",
+    "listSep":  ";",
+    "standardFont":  "Aptos Narrow 11",
+    "dpi":  96,
+    "columnWidths":  [
+
+                     ],
+    "notes":  [
+
+              ],
+    "ciphers":  {
+                    "protection-encrypted-xor.xls with its password":  "opened, A1 \u0027encrypted\u0027",
+                    "protection-encrypted-xor.xls with a wrong password":  "not opened: La password fornita non è corretta. Verificare che il tasto BLOC MAIUSC non sia attivato e che le lettere maiuscole siano corrette.",
+                    "protection-encrypted-rc4.xls with its password":  "opened, A1 \u0027see document properties\u0027",
+                    "protection-encrypted-rc4.xls with a wrong password":  "not opened: La password fornita non è corretta. Verificare che il tasto BLOC MAIUSC non sia attivato e che le lettere maiuscole siano corrette.",
+                    "standard.xlsx with its password":  "opened, A1 \u0027see document properties\u0027",
+                    "standard.xlsx with a wrong password":  "not opened: La password fornita non è corretta. Verificare che il tasto BLOC MAIUSC non sia attivato e che le lettere maiuscole siano corrette."
+                },
+    "failed":  [
+
+               ]
+}

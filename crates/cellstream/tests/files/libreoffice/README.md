@@ -24,6 +24,8 @@ Non convertite: `protection-encrypted.xlsx`, `protection-encrypted-255.xlsx` e `
 
 In [`encrypted/`](encrypted/) `properties.xlsx` salvata in ods con la password `pàss€1` da LibreOffice 26.8.3.1, con l'interfaccia in inglese, in tre versioni di ODF (`DefaultVersion` di `/org.openoffice.Office.Common/Save/ODF`): `blowfish.ods` (1.0/1.1), `aes256-cbc.ods` (1.4) e `argon2id.ods` (1.4 esteso, il default, un solo `encrypted-package`). Si leggono come `properties.ods` (`tests/password.rs`); le forme e i parametri sono in §9.5 della spec. `cargo xtask libreoffice fixtures` non le rigenera.
 
+Nella stessa cartella `excel/properties.xlsx` salvata con la stessa password da `scripts/encrypted_fixtures.py`: `standard.xlsx` (cifratura Standard, AES-128) e `rc4.xls` (RC4 a 40 bit), ciò che LibreOffice 26.8.3.1 scrive da sé nei due formati.
+
 ## I nostri file cifrati ([Fase 11, 11.11 R30](https://github.com/zen-sol/cellstream/issues/827))
 
 In [`written-encrypted/`](written-encrypted/), rifatti da `scripts/encrypted_fixtures.py` col Python di LibreOffice: `written.xlsx` e `written.ods`, scritti da cellstream (esempio `encrypted`) con la password `pàss€1`, e ciò che LibreOffice ne salva senza password nell'altro formato (`from-xlsx.ods`, `from-ods.xlsx`). La conversione headless non prende password: lo script passa da UNO, e i test (`tests/password.rs`) leggono i file senza LibreOffice. Rigenerarli cambia sale e chiavi.

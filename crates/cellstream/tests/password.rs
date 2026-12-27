@@ -209,6 +209,105 @@ fn an_encrypted_ods_opens_with_its_password() {
     }
 }
 
+// Spec §9.5: the XOR obfuscation and the RC4 of 40 bits of an xls, saved by
+// Excel 16, and the Standard AES-128 of an xlsx, as LibreOffice 26.8 writes it
+// (`make-fixtures.ps1 -Only ciphers`, `scripts/encrypted_fixtures.py`). Agile
+// with AES-128 and SHA-1 is only in the files of the corpus (`encryptAES.xlsx`,
+// `encryptSHA1.xlsx`): neither Excel nor LibreOffice writes it here.
+#[test]
+fn the_older_encryptions_open_with_their_password() {
+    let fixtures = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/files");
+    let properties = read_all(
+        &format!("{fixtures}/excel/properties.xlsx"),
+        ReadOptions::default(),
+    );
+    let secret = ["None", "secret", "0 0 String(\"encrypted\")"].map(String::from);
+    // With the start of the record or of the stream that says which one it is.
+    for (name, says, clear) in [
+        (
+            "excel/protection-encrypted-xor.xls",
+            &b"\x2f\0\x06\0\0\0"[..],
+            &secret[..],
+        ),
+        (
+            "excel/protection-encrypted-rc4.xls",
+            &b"\x2f\0\x36\0\x01\0\x01\0"[..],
+            &properties[..],
+        ),
+        (
+            "libreoffice/encrypted/standard.xlsx",
+            &b"\x03\0\x02\0\x24\0\0\0"[..],
+            &properties[..],
+        ),
+    ] {
+        let path = format!("{fixtures}/{name}");
+        let bytes = fs::read(&path).unwrap();
+        assert!(bytes.windows(says.len()).any(|part| part == says), "{name}");
+        let options = |password: &str| ReadOptions::default().password(password);
+        assert_eq!(
+            read_all(&path, options(PASSWORD))[1..],
+            clear[1..],
+            "{name}"
+        );
+        let error = open_path(&path, options("wrong")).unwrap_err();
+        assert!(error.is_wrong_password(), "{name}");
+        let error = open_path(&path, ReadOptions::default()).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Encrypted, "{name}");
+        assert!(!error.is_wrong_password(), "{name}");
+    }
+}
+
+// #32, user decision: the limits of a password are those of Excel 16, as
+// `make-fixtures.ps1 -Only password-limits` found them.
+#[test]
+fn the_limits_of_a_password_are_those_of_excel() {
+    let log = include_str!("files/excel/generation-log-password-limits.json");
+    let log: serde_json::Value = serde_json::from_str(log.trim_start_matches('\u{feff}')).unwrap();
+    let outcomes = log["passwordLimits"].as_object().unwrap();
+    assert_eq!(outcomes.len(), 5);
+    for (case, outcome) in outcomes {
+        let outcome = outcome.as_str().unwrap();
+        let password = match case.as_str() {
+            "empty" => String::new(),
+            "255 characters" => format!("{}b", "a".repeat(254)),
+            "256 characters" => format!("{}bc", "a".repeat(254)),
+            "127 emoji, 254 units" => "😀".repeat(127),
+            "128 emoji, 256 units" => "😀".repeat(128),
+            other => panic!("a case without its password: {other}"),
+        };
+        let mut other = password.clone();
+        other.pop();
+        other.push('z');
+        let options = |password: &str| WriteOptions::default().password(password.to_owned());
+        let written = Writer::create(Vec::new(), Format::Xlsx, options(&password))
+            .map(|_| ())
+            .map_err(|error| error.kind());
+        if outcome.starts_with("not saved") {
+            assert_eq!(written, Err(ErrorKind::LimitExceeded), "{case}");
+        } else if outcome.starts_with("saved encrypted") {
+            assert!(outcome.ends_with("another last character: not opened"));
+            let bytes = write_xlsx(1, options(&password));
+            let read = |password: &str| {
+                let options = ReadOptions::default().password(password.to_owned());
+                Reader::open(Cursor::new(&bytes), options)
+            };
+            assert!(read(&password).is_ok(), "{case}");
+            assert!(read(&other).unwrap_err().is_wrong_password(), "{case}");
+        } else {
+            // Excel saves in clear; cellstream refuses (user decision), and
+            // reads such a file with any password, as Excel does.
+            assert!(outcome.starts_with("saved in clear"), "{case}: {outcome}");
+            assert!(outcome.contains("another last character: opened"));
+            assert_eq!(written, Err(ErrorKind::Usage), "{case}");
+            let bytes = write_xlsx(1, WriteOptions::default());
+            for password in [&password, &other] {
+                let options = ReadOptions::default().password(password.clone());
+                assert_eq!(cells_of(&bytes, options).len(), 3, "{case}");
+            }
+        }
+    }
+}
+
 /// As [`write_rows`], an xlsx.
 fn assert_encrypted(path: &str) {
     let error = open_path(path, ReadOptions::default()).unwrap_err();

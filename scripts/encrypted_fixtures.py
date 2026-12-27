@@ -5,6 +5,10 @@ writes into tests/files/libreoffice/written-encrypted/ an xlsx and an ods of
 cellstream with a password (the `encrypted` example), and what LibreOffice
 saves of them in the other format, without one. Through UNO: a headless
 conversion takes no password.
+
+It also saves `excel/properties.xlsx` with the password into
+libreoffice/encrypted/, as standard.xlsx and rc4.xls: LibreOffice encrypts
+them with the Standard encryption and with RC4 of 40 bits (#827 11.11 R31).
 """
 
 import subprocess
@@ -70,6 +74,25 @@ def main():
             saved = PropertyValue(Name="FilterName", Value=filter_name)
             book.storeToURL((out / target).as_uri(), (saved,))
             book.close(True)
+        files = repo / "crates/cellstream/tests/files"
+        book = desktop.loadComponentFromURL(
+            (files / "excel/properties.xlsx").as_uri(),
+            "_blank",
+            0,
+            (PropertyValue(Name="Hidden", Value=True),),
+        )
+        for name, filter_name in [
+            ("standard.xlsx", "Calc MS Excel 2007 XML"),
+            ("rc4.xls", "MS Excel 97"),
+        ]:
+            book.storeToURL(
+                (files / "libreoffice/encrypted" / name).as_uri(),
+                (
+                    PropertyValue(Name="FilterName", Value=filter_name),
+                    PropertyValue(Name="Password", Value=PASSWORD),
+                ),
+            )
+        book.close(True)
         try:
             desktop.terminate()
         except Exception:

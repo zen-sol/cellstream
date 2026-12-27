@@ -1260,7 +1260,7 @@ mod tests {
     }
 
     // Spec §9.2: every xls saved by Excel desktop has a BIFF8 Workbook
-    // stream; only `protection-encrypted.xls` is encrypted.
+    // stream; only the `protection-encrypted*` ones are encrypted.
     #[test]
     fn the_xls_of_excel_pass_the_container() {
         let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/files/excel");
@@ -1270,7 +1270,10 @@ mod tests {
             if path.extension().is_some_and(|extension| extension == "xls") {
                 let result =
                     Reader::open(std::fs::File::open(&path).unwrap(), ReadOptions::default());
-                let encrypted = path.ends_with("protection-encrypted.xls");
+                let encrypted = path
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .is_some_and(|name| name.starts_with("protection-encrypted"));
                 match result {
                     Ok(mut reader) => {
                         assert!(!encrypted);
