@@ -667,6 +667,136 @@ fn a_csv_is_exported() {
     assert_eq!(rows(&from, Some(0)), expected);
 }
 
+const XML: OneSheet = export::xml;
+
+// #645: the form the user chose, with the Formula beside the Value.
+#[test]
+fn xml_is_an_element_for_each_row() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("from.xlsx");
+    let mut writer = create_path(&path, WriteOptions::default()).unwrap();
+    writer.start_sheet("A<\"B\">&", &[]).unwrap();
+    let header = ["Cliente", "Totale", "Note"].map(CellInput::new);
+    writer.add_row(0, (0..).zip(header), None).unwrap();
+    let cells = [
+        CellInput::new("a<&>\"\r\n\tb"),
+        CellInput::new(12.5).with_formula("=\"<\"&B1"),
+    ];
+    writer.add_row(1, (0..).zip(cells), None).unwrap();
+    writer.finish().unwrap();
+    let (text, report) = one_sheet(XML, &path, Some(0), ExportOptions::default()).unwrap();
+    assert_eq!(
+        text,
+        "<sheet name=\"A&lt;&quot;B&quot;&gt;&amp;\">\n\
+         <row number=\"2\"><value name=\"Cliente\" type=\"string\">a&lt;&amp;&gt;\"&#13;\n\tb</value>\
+         <value name=\"Totale\" type=\"number\" formula=\"=&quot;&lt;&quot;&amp;B1\">12.5</value>\
+         <value name=\"Note\" type=\"null\"/></row>\n\
+         </sheet>\n"
+    );
+    assert!(report.is_empty(), "{report:?}");
+    let values = ExportOptions::default().values_only(true).strict(true);
+    let (text, _) = one_sheet(XML, &path, Some(0), values).unwrap();
+    assert!(!text.contains("formula"), "{text}");
+}
+
+// User decision (#645, 2026-12-27): the types; an Error Value is null.
+#[test]
+fn xml_says_the_type_of_each_value() {
+    let dir = tempfile::tempdir().unwrap();
+    let date = Date::new(2026, 12, 25).unwrap();
+    let cells = vec![
+        Value::Bool(true),
+        Value::Date(date),
+        Value::DateTime(DateTime::new(date, 10, 30, 0, 0).unwrap()),
+        Value::Duration(Duration::from_micros(131_400_000_000)),
+        Value::Error(ErrorValue::Na),
+    ];
+    let from = xlsx(&dir, vec![(0, cells)]);
+    let (text, report) = one_sheet(XML, &from, None, ExportOptions::default()).unwrap();
+    for element in [
+        r#"<value name="A" type="boolean">true</value>"#,
+        r#"<value name="B" type="date">2026-12-25</value>"#,
+        r#"<value name="C" type="datetime">2026-12-25T10:30:00</value>"#,
+        r#"<value name="D" type="duration">36:30:00</value>"#,
+        r#"<value name="E" type="null"/>"#,
+    ] {
+        assert!(text.contains(element), "{element} is not in {text}");
+    }
+    let losses = &report.losses()[0];
+    assert_eq!(losses.reason(), LossReason::ErrorValue);
+    let (text, _) = one_sheet(XML, &from, Some(9), ExportOptions::default()).unwrap();
+    assert_eq!(text, "<sheet name=\"Data\">\n</sheet>\n");
+}
+
+// User decision (#645, 2026-12-27): a Value with a character XML cannot hold
+// is null, in a name it is U+FFFD; each is a loss, the error with `strict`.
+#[test]
+fn xml_has_no_characters_it_cannot_hold() {
+    let dir = tempfile::tempdir().unwrap();
+    let from = dir.path().join("from.csv");
+    std::fs::write(&from, "a\u{1},a\u{2}\r\nx\u{B}y,ok\r\nz\u{FFFF},ok\r\n").unwrap();
+    let (text, report) = one_sheet(XML, &from, Some(0), ExportOptions::default()).unwrap();
+    // The two names are still told apart.
+    let row = "<value name=\"a\u{FFFD}\" type=\"null\"/>\
+               <value name=\"a\u{FFFD}_2\" type=\"string\">ok</value>";
+    assert_eq!(text.matches(row).count(), 2, "{text}");
+    let losses = &report.losses()[0];
+    assert_eq!(
+        (losses.reason(), losses.count()),
+        (LossReason::Character, 4)
+    );
+    assert_eq!(place(&losses.first()[1]).2, Some(1));
+    assert_eq!(place(&losses.first()[2]).1, Some(1));
+    let strict = ExportOptions::default().strict(true);
+    let error = one_sheet(XML, &from, Some(0), strict.clone()).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::InvalidValue);
+    let error = one_sheet(XML, &from, None, strict).unwrap_err();
+    assert_eq!(place(&error).1, Some(0));
+}
+
+// User decision (#645, 2026-12-27): a Formula with such a character is not
+// written, and counted; so is the name of the Sheet. Only an xls can hold
+// them, patched into what was written.
+#[test]
+fn xml_leaves_out_a_formula_it_cannot_hold() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("from.xls");
+    let mut writer = create_path(&path, WriteOptions::default()).unwrap();
+    writer.start_sheet("Data#", &[]).unwrap();
+    let cell = CellInput::new(1.0).with_formula("=LEN(\"q#\")");
+    writer.add_row(0, [(0, cell)], None).unwrap();
+    writer.finish().unwrap();
+    let mut bytes = std::fs::read(&path).unwrap();
+    // The name of the Sheet is in UTF-16, the string of the Formula is not.
+    for name in [b"D\0a\0t\0a\0#".as_slice(), b"q#"] {
+        let ends: Vec<usize> = (0..bytes.len())
+            .filter(|&at| bytes[at..].starts_with(name))
+            .map(|at| at + name.len() - 1)
+            .collect();
+        assert_ne!(ends, [] as [usize; 0]);
+        for end in ends {
+            bytes[end] = 1;
+        }
+    }
+    std::fs::write(&path, bytes).unwrap();
+    let (text, report) = one_sheet(XML, &path, None, ExportOptions::default()).unwrap();
+    assert_eq!(
+        text,
+        "<sheet name=\"Data\u{FFFD}\">\n\
+         <row number=\"1\"><value name=\"A\" type=\"number\">1</value></row>\n\
+         </sheet>\n"
+    );
+    let counts: Vec<_> = report
+        .losses()
+        .iter()
+        .map(|losses| (losses.reason(), losses.count()))
+        .collect();
+    assert_eq!(
+        counts,
+        [(LossReason::Character, 1), (LossReason::Formula, 1)]
+    );
+}
+
 // Spec §10.1: the names of the fields count in the Memory Budget.
 #[test]
 fn the_names_are_in_the_memory_budget() {

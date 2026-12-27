@@ -20,6 +20,7 @@ use crate::convert::{
 use crate::error::column_name;
 use crate::memory::Charge;
 use crate::output::{PendingRename, SiblingFile};
+use crate::xml::{is_xml_char, push_attribute, push_text};
 use crate::{
     CellRef, ConversionReport, Error, ErrorKind, Format, Location, LossReason, ReadOptions, Reader,
     Result, RowRef, SheetKind, SheetSelector, Value, csv, open_path,
@@ -307,6 +308,118 @@ pub fn tsv(
     source.log.count_unread(&mut source.reader)?;
     out.finish()?;
     Ok(source.log.report)
+}
+
+/// Exports the worksheet `sheet` of the Workbook at `from` to a new XML file at
+/// `to`, in UTF-8: an element for each row, on its own line, with a `value` for
+/// each field.
+///
+/// ```xml
+/// <sheet name="Orders">
+/// <row number="2"><value name="Customer" type="string">Ada</value><value name="Total" type="number" formula="=B2*C2">12.5</value><value name="Note" type="null"/></row>
+/// </sheet>
+/// ```
+///
+/// The `type` is `string`, `number`, `null`, `boolean` (`true` or `false`),
+/// `date`, `datetime` or `duration`. The header, the names of the fields, the
+/// Values, the Formulas and the file at `to` are those of [`json`].
+///
+/// XML 1.0 cannot hold some characters, as most control characters: in the
+/// name of the Sheet or of a field each one becomes U+FFFD, a Value with one
+/// is `null`, and a Formula with one is not written. Each of them is a loss of
+/// the report.
+///
+/// # Errors
+///
+/// Those of [`json`].
+///
+/// # Examples
+///
+/// ```
+/// use cellstream::export::{self, ExportOptions};
+///
+/// let dir = std::env::temp_dir();
+/// let from = dir.join("cellstream-doc-xml.csv");
+/// let to = dir.join("cellstream-doc-xml.xml");
+/// std::fs::write(&from, "Customer\r\nAda\r\n")?;
+///
+/// export::xml(&from, &to, 0.into(), Some(0), ExportOptions::default())?;
+/// let xml = std::fs::read_to_string(&to)?;
+/// assert!(xml.contains(r#"<value name="Customer" type="string">Ada</value>"#));
+/// # std::fs::remove_file(from).ok();
+/// # std::fs::remove_file(to).ok();
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
+pub fn xml(
+    from: impl AsRef<Path>,
+    to: impl AsRef<Path>,
+    sheet: SheetSelector<'_>,
+    header_row: Option<u32>,
+    options: ExportOptions,
+) -> Result<ConversionReport> {
+    let mut source = Source::open(from.as_ref(), to.as_ref(), options)?;
+    let mut table = source.one_table(sheet, header_row)?;
+    let mut name = table.sheet.clone();
+    let location = Location::default().with_sheet(&table.sheet);
+    xml_name(&mut source.log, &mut name, location)?;
+    // Without a header the names are letters, which XML holds.
+    if let Some(header) = header_row {
+        let mut names = std::mem::take(&mut table.names);
+        for (column, name) in names.iter_mut().enumerate() {
+            xml_name(&mut source.log, name, table.location(header, column))?;
+        }
+        // Two names can now be the same.
+        let width = names.len();
+        table.names = field_names(names.into_iter().enumerate().collect(), width);
+    }
+    let mut out = Output::create(to.as_ref())?;
+    out.text("<sheet name=\"")?;
+    out.xml(&name, push_attribute)?;
+    out.text("\">\n")?;
+    source.rows(table, |table, row, log| {
+        let number = u64::from(row.index()) + 1;
+        out.text(&format!("<row number=\"{number}\">"))?;
+        table.fields(row, |column, name, cell| {
+            let at = || table.location(row.index(), column);
+            let mut value = table.value(log, cell, row.index(), column)?;
+            if value.text().is_some_and(|text| !is_xml_text(text)) {
+                let message = "XML cannot hold a character of the Value: it becomes null";
+                let error = Error::new(ErrorKind::InvalidValue, message).with_location(at());
+                log.add(LossReason::Character, error)?;
+                value = Value::Empty;
+            }
+            let mut formula = table.formula(log, cell, row.index(), column)?;
+            if formula.as_deref().is_some_and(|text| !is_xml_text(text)) {
+                let message = "XML cannot hold a character of the Formula: the Value only is kept";
+                let error = Error::new(ErrorKind::InvalidValue, message).with_location(at());
+                log.add(LossReason::Formula, error)?;
+                formula = None;
+            }
+            out.xml_value(name, &value, formula.as_deref())
+        })?;
+        out.text("</row>\n")
+    })?;
+    out.text("</sheet>\n")?;
+    source.log.count_unread(&mut source.reader)?;
+    out.finish()?;
+    Ok(source.log.report)
+}
+
+/// `true` if XML 1.0 can hold all of `text`.
+fn is_xml_text(text: &str) -> bool {
+    text.chars().all(is_xml_char)
+}
+
+/// Puts U+FFFD in `name` for each character XML cannot hold; a `name` with
+/// one is a loss.
+fn xml_name(log: &mut LossLog, name: &mut String, location: Location) -> Result<()> {
+    if is_xml_text(name) {
+        return Ok(());
+    }
+    *name = name.replace(|c| !is_xml_char(c), "\u{FFFD}");
+    let message = "XML cannot hold a character of the name: it becomes U+FFFD";
+    let error = Error::new(ErrorKind::InvalidValue, message).with_location(location);
+    log.add(LossReason::Character, error)
 }
 
 /// The Workbook an export reads, and what it loses.
@@ -706,6 +819,61 @@ impl Output {
         self.text(&text)?;
         self.scratch = text;
         Ok(())
+    }
+
+    /// Writes the `value` element of the field `name`.
+    fn xml_value(&mut self, name: &str, value: &Value<'_>, formula: Option<&str>) -> Result<()> {
+        let kind = match value {
+            Value::Empty | Value::Error(_) => "null",
+            Value::String(_) | Value::RichText(_) => "string",
+            Value::Number(_) => "number",
+            Value::Bool(_) => "boolean",
+            Value::Date(_) => "date",
+            Value::DateTime(_) => "datetime",
+            Value::Duration(_) => "duration",
+        };
+        self.text("<value name=\"")?;
+        self.xml(name, push_attribute)?;
+        self.text("\" type=\"")?;
+        self.text(kind)?;
+        if let Some(formula) = formula {
+            self.text("\" formula=\"")?;
+            self.xml(formula, push_attribute)?;
+        }
+        if kind == "null" {
+            return self.text("\"/>");
+        }
+        self.text("\">")?;
+        if let Some(text) = value.text() {
+            self.xml(text, push_text)?;
+        } else if let Value::Bool(bool) = value {
+            self.text(if *bool { "true" } else { "false" })?;
+        } else {
+            let mut text = std::mem::take(&mut self.scratch);
+            text.clear();
+            value_text(value, &mut text)?;
+            self.text(&text)?;
+            self.scratch = text;
+        }
+        self.text("</value>")
+    }
+
+    /// Writes `text` with `escape`, one of those of `xml.rs`, a piece at a
+    /// time: no copy of a long text.
+    fn xml(&mut self, text: &str, escape: fn(&mut String, &str)) -> Result<()> {
+        let mut rest = text;
+        while let Some(at) = rest.find(['&', '<', '>', '"', '\t', '\n', '\r']) {
+            let (plain, special) = rest.split_at(at);
+            self.text(plain)?;
+            let (special, after) = special.split_at(1);
+            let mut escaped = std::mem::take(&mut self.scratch);
+            escaped.clear();
+            escape(&mut escaped, special);
+            self.text(&escaped)?;
+            self.scratch = escaped;
+            rest = after;
+        }
+        self.text(rest)
     }
 
     /// Puts the file in its place.

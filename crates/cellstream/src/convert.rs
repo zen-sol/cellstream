@@ -250,6 +250,10 @@ pub enum LossReason {
     /// target would be, and in ods, which has no very hidden Sheets, one is
     /// hidden, so that the user can show it.
     Visibility,
+    /// A character an [`export`](crate::export) cannot hold, as a control
+    /// character in XML: a Value with one becomes `null`, and in the name of
+    /// a Sheet or of a field it becomes U+FFFD.
+    Character,
 }
 
 /// Converts the Workbook at `from` to a new file at `to`, in the File Format
