@@ -197,11 +197,12 @@ fn a_header_of_equal_names_is_not_quadratic() {
 fn a_header_can_be_a_number_or_a_date() {
     let dir = tempfile::tempdir().unwrap();
     let date = Date::new(2026, 12, 25).unwrap();
-    let header = vec![2026.0.into(), Value::Date(date), true.into()];
-    let row = vec![1.0.into(), 2.0.into(), 3.0.into()];
+    let time = Value::DateTime(DateTime::new(date, 10, 30, 0, 0).unwrap());
+    let header = vec![2026.0.into(), Value::Date(date), true.into(), time];
+    let row = vec![1.0.into(), 2.0.into(), 3.0.into(), 4.0.into()];
     let from = xlsx(&dir, vec![(0, header), (1, row)]);
     let expected = serde_json::json!([
-        {"row": 2, "values": {"2026": 1, "2026-12-25": 2, "TRUE": 3}},
+        {"row": 2, "values": {"2026": 1, "2026-12-25": 2, "TRUE": 3, "2026-12-25 10:30:00": 4}},
     ]);
     assert_eq!(rows(&from, Some(0)), expected);
 }
