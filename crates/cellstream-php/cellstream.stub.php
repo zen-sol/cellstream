@@ -25,8 +25,10 @@ function memory_peak_usage(): int {}
  * of its extension or of `$toFormat`, one row at a time in constant memory.
  *
  * It copies the worksheets with their visibility, values with the runs of
- * their Rich Texts, Formulas, Styles, column widths and merged ranges, the
- * Normal font and the Document Properties. **Images, charts, comments, macros,
+ * their Rich Texts, Formulas, Styles, column widths, merged ranges, frozen
+ * rows and columns and page orientation (on A4), which one is active (the
+ * first visible one, if that is hidden or not copied), the Normal font and the
+ * Document Properties. **Images, charts, comments, macros,
  * pivot tables, data validations, conditional formats, tables and defined
  * names are always lost**, because cellstream does not read them: the report counts them. What
  * `$to` cannot hold is left out and listed in the report too: a Formula leaves
@@ -50,8 +52,9 @@ function memory_peak_usage(): int {}
  * @param bool $valuesOnly writes the Cached Results in place of the Formulas, which is no loss
  * @param string|int|null $csvSheet the Sheet a csv takes, by name or 0-based index; `null` is the
  *     first visible worksheet; ignored for the other File Formats
- * @param ?int $memoryBudget in bytes, at least 1 MiB, for the reading and for the writing each;
- *     `null` takes `cellstream.memory_budget`
+ * @param ?int $memoryBudget in bytes, at least 1 MiB, for the reading, for the writing and for the
+ *     report of the losses, with what else the conversion holds, each; `null` takes
+ *     `cellstream.memory_budget`
  * @param ?string $tempDir `null` takes `cellstream.temp_dir`, or `sys_get_temp_dir()` when empty
  * @param bool $rawDates converts the dates of xlsx and xls to their serial numbers
  * @param StyleFidelity $styleFidelity with `Strict`, a Style `$to` cannot hold is an exception
@@ -1049,6 +1052,8 @@ final class Losses
  * - `$valuesOnly` leaves out the Formulas, which are then not a loss;
  * - `$fromFormat`, `$memoryBudget`, `$tempDir`, `$rawDates`, `$fromCsv` and
  *   `$fromPassword` are for the reading of `$from`, as in `Reader::open()`;
+ *   the losses, with what else the export holds, have a `$memoryBudget` of
+ *   their own, of the same size;
  * - `$removePassword` is needed to export a `$from` with a password, whose
  *   content anyone can then read.
  *
@@ -1261,7 +1266,7 @@ final class Export
  * Style. The constructor checks nothing, and keeps a Formula that is not
  * UTF-8: the Writer checks the Cell when it writes it. Read from a Workbook,
  * `$hasFormula` is `true` with `$formula` `null` for a Formula that cannot be
- * translated. Writing a property throws an `\Exception` and leaves it as it
+ * translated. Writing a property throws an `\Error` and leaves it as it
  * is.
  *
  * A Formula whose result is an array needs its `$arrayKind`, because a file
@@ -1330,7 +1335,7 @@ final class TextRun
 /**
  * An error value of a Cell, such as `#DIV/0!`. The constructor does not check
  * the code: writing an unknown one, or one that is not UTF-8, throws
- * `InvalidValue`. Writing the property throws an `\Exception` and leaves it
+ * `InvalidValue`. Writing the property throws an `\Error` and leaves it
  * as it is.
  */
 final class ErrorValue
@@ -1342,7 +1347,7 @@ final class ErrorValue
  * The Document Properties of a Workbook: `null` is not set, the empty string
  * is set and empty. The constructor checks nothing, and keeps a string that is
  * not UTF-8: the Writer does in `create()`. A date stays the object passed
- * in. Writing a property throws an `\Exception` and leaves it as it is.
+ * in. Writing a property throws an `\Error` and leaves it as it is.
  *
  * `$custom` holds the custom properties by name, each a string, an int, a
  * float, a bool or a date, which comes back in UTC. A name such as `42` is an
@@ -1383,7 +1388,7 @@ final class DocumentProperties
  * `Writer::create` throw a `\ValueError` for an invalid option. `delimiter`,
  * `enclosure` and `escape` are ASCII characters different from one another,
  * never CR or LF; `lineEnding` is `"\r\n"`, `"\n"` or `"\r"`; `bom` needs
- * UTF-8, UTF-16 or UTF-32. Writing a property throws an `\Exception` and
+ * UTF-8, UTF-16 or UTF-32. Writing a property throws an `\Error` and
  * leaves it as it is.
  *
  * Unlike `fgetcsv()`, the escape is not kept in the value: inside an enclosed
