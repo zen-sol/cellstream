@@ -123,7 +123,7 @@ impl ExportOptions {
 ///   worksheets, or for a `from` with a password without
 ///   [`remove_password`](ExportOptions::remove_password);
 /// - with [`strict`](ExportOptions::strict), the first loss;
-/// - those of [`open_path`](crate::open_path) and of the methods of
+/// - those of [`open_path`] and of the methods of
 ///   [`Reader`], and [`ErrorKind::Io`] if `to` cannot be written.
 ///
 /// # Examples
