@@ -586,6 +586,12 @@ impl Database {
 /// UTF-8: one started in GBK, Big5 or Shift-JIS stops with an error before the
 /// first row, and wants `--default-character-set=utf8mb4`.
 ///
+/// The names are written whole, whatever their length or their last character,
+/// and the database may not take them. MySQL and MariaDB refuse one of more
+/// than 64 characters, or with a space at its end. PostgreSQL cuts one to 63
+/// bytes with a notice, so two that begin with the same 63 bytes are an error,
+/// and takes a space at the end. SQLite has neither limit.
+///
 /// The header, the Values and the file at `to` are those of [`json`], but a
 /// boolean is `TRUE` or `FALSE`, and dates and Durations are texts. The format
 /// has no place for Formulas: each one below the header is a loss of the
