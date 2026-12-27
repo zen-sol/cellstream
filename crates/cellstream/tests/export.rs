@@ -637,6 +637,42 @@ fn tsv_has_the_names_of_a_header_only() {
     assert_eq!(text(Some(9)), "");
 }
 
+// User decision (11.11 R6, 2026-12-27): a reader takes U+FEFF at the start of a
+// file for a BOM, so there it is a `Character` loss: U+FFFD in a name, and no
+// Value. Anywhere else, and between quotes, the file keeps it.
+#[test]
+fn tsv_cannot_start_with_a_bom() {
+    let dir = tempfile::tempdir().unwrap();
+    let bom = Value::String("\u{FEFF}Nome");
+    let other = Value::String("\u{FEFF}Totale");
+    let from = xlsx(&dir, vec![(0, vec![bom.clone(), other]), (1, vec![bom])]);
+    for (header_row, text) in [
+        (
+            Some(0),
+            "\u{FFFD}Nome\t\u{FEFF}Totale\r\n\u{FEFF}Nome\t\r\n",
+        ),
+        (None, "\t\u{FEFF}Totale\r\n\u{FEFF}Nome\t\r\n"),
+    ] {
+        let (written, report) =
+            one_sheet(TSV, &from, header_row, ExportOptions::default()).unwrap();
+        assert_eq!(written, text);
+        let losses = &report.losses()[0];
+        assert_eq!(
+            (losses.reason(), losses.count()),
+            (LossReason::Character, 1)
+        );
+        assert_eq!(place(&losses.first()[0]).1, Some(0));
+        assert_eq!(place(&losses.first()[0]).2, Some(0));
+        let strict = ExportOptions::default().strict(true);
+        let error = one_sheet(TSV, &from, header_row, strict).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::InvalidValue);
+    }
+    let from = xlsx(&dir, vec![(0, vec!["\u{FEFF}a ".into()])]);
+    let strict = ExportOptions::default().strict(true);
+    let (written, _) = one_sheet(TSV, &from, Some(0), strict).unwrap();
+    assert_eq!(written, "\"\u{FEFF}a \"\r\n");
+}
+
 // Spec §6: where there is no place for a Formula, each one below the header is
 // a loss, but with `values_only`; the one of the header is not (#645).
 #[test]

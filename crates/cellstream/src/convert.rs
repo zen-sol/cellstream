@@ -251,8 +251,9 @@ pub enum LossReason {
     /// hidden, so that the user can show it.
     Visibility,
     /// A character an [`export`](crate::export) cannot hold, as a control
-    /// character in XML: a Value with one becomes `null`, and in the name of
-    /// a Sheet or of a field it becomes U+FFFD.
+    /// character in XML or a U+FEFF at the start of a TSV: a Value with one
+    /// becomes `null`, and in the name of a Sheet or of a field it becomes
+    /// U+FFFD.
     Character,
 }
 
