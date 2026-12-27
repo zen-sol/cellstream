@@ -13,8 +13,8 @@ use std::fs::File;
 use std::io::Seek;
 
 use cellstream::{
-    CellInput, DEFAULT_MEMORY_BUDGET, ErrorKind, Format, MIN_MEMORY_BUDGET, Value, WriteOptions,
-    Writer,
+    CellInput, ConvertOptions, DEFAULT_MEMORY_BUDGET, ErrorKind, Format, MIN_MEMORY_BUDGET,
+    ReadOptions, Style, Value, WriteOptions, Writer, convert_path, create_path,
 };
 
 #[path = "common/blocks.rs"]
@@ -76,6 +76,13 @@ fn the_writer_holds_what_the_budget_accounts() {
         assert!(buffer.capacity() >= 4 * MIB);
     });
     assert!(grown < 5 * MIB, "{grown} bytes");
+    // Spec §10.1 (#827 11.11 R14): a Conversion of a row of 256 new Styles
+    // on a Sheet with the longest name stays within the budget.
+    let peak_of_styles = convert_styled_row(&"S".repeat(31));
+    assert!(
+        peak_of_styles <= MIN_MEMORY_BUDGET + FIXED,
+        "{peak_of_styles} bytes"
+    );
     // Spec §10.1: the row buffer is in the budget, so a row as wide as the
     // grid either fits the smallest budget or stops the Writer.
     let budget = MIN_MEMORY_BUDGET;
@@ -200,6 +207,31 @@ fn inferred_csv(field: &str, decimal_separator: char, budget: usize) -> Option<E
         Ok(())
     };
     read().err().map(|error| error.kind())
+}
+
+/// Converts, with the smallest budget, an xls of one row of 256 Cells of as
+/// many Styles on the Sheet `sheet`; gives the peak of the conversion.
+fn convert_styled_row(sheet: &str) -> usize {
+    let dir = tempfile::tempdir().unwrap();
+    let (from, to) = (dir.path().join("from.xls"), dir.path().join("to.xls"));
+    let mut writer = create_path(&from, WriteOptions::default()).unwrap();
+    writer.start_sheet(sheet, &[]).unwrap();
+    let cells: Vec<_> = (0..256)
+        .map(|column| {
+            let mut style = Style::default();
+            style.font.size = Some(f64::from(column) + 1.0);
+            let style = writer.add_style(style).unwrap();
+            (column, CellInput::new(Value::Number(1.0)).with_style(style))
+        })
+        .collect();
+    writer.add_row(0, cells, None).unwrap();
+    writer.finish().unwrap();
+    let small = ReadOptions::default().memory_budget(MIN_MEMORY_BUDGET);
+    let write = WriteOptions::default().memory_budget(MIN_MEMORY_BUDGET);
+    let options = ConvertOptions::default().read(small).write(write);
+    peak(|| {
+        convert_path(&from, &to, options).unwrap();
+    })
 }
 
 /// Writes a csv of one row with `text` in `encoding` with a budget of

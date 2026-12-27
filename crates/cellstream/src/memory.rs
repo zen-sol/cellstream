@@ -6,7 +6,7 @@
 //! on `false`; the others call [`MemoryBudget::reserve`], which fails with
 //! [`ErrorKind::MemoryBudgetExceeded`].
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::hash::Hash;
 
 use crate::{Error, ErrorKind, Result};
@@ -246,21 +246,53 @@ impl Charge {
         budget: &mut MemoryBudget,
     ) -> Result<()> {
         if map.len() == map.capacity() {
-            let old = buckets(map.capacity());
-            let new = old.saturating_mul(2).max(4);
-            let table = |buckets: usize| {
-                if buckets == 0 {
-                    0
-                } else {
-                    table_bytes(buckets, size_of::<(K, V)>())
-                }
-            };
-            self.add(budget, table(new).saturating_sub(table(old)))?;
+            let new = self.double_table(map.capacity(), size_of::<(K, V)>(), budget)?;
             map.reserve(1);
             debug_assert!(buckets(map.capacity()) <= new);
         }
         map.insert(key, value);
         Ok(())
+    }
+
+    /// [`insert`](Self::insert) in a set.
+    ///
+    /// # Errors
+    ///
+    /// As [`insert`](Self::insert).
+    pub(crate) fn insert_in_set<K: Eq + Hash>(
+        &mut self,
+        set: &mut HashSet<K>,
+        key: K,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        if set.len() == set.capacity() {
+            let new = self.double_table(set.capacity(), size_of::<K>(), budget)?;
+            set.reserve(1);
+            debug_assert!(buckets(set.capacity()) <= new);
+        }
+        set.insert(key);
+        Ok(())
+    }
+
+    /// Accounts the doubling of a full table with `capacity` and entries of
+    /// `entry` bytes; gives the new buckets.
+    fn double_table(
+        &mut self,
+        capacity: usize,
+        entry: usize,
+        budget: &mut MemoryBudget,
+    ) -> Result<usize> {
+        let old = buckets(capacity);
+        let new = old.saturating_mul(2).max(4);
+        let table = |buckets: usize| {
+            if buckets == 0 {
+                0
+            } else {
+                table_bytes(buckets, entry)
+            }
+        };
+        self.add(budget, table(new).saturating_sub(table(old)))?;
+        Ok(new)
     }
 }
 

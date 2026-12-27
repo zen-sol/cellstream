@@ -18,7 +18,7 @@ use crate::convert::{
     LossLog, check_paths, find_worksheet, no_worksheet, open_source, open_unprotected,
 };
 use crate::error::column_name;
-use crate::memory::Charge;
+use crate::memory::{Charge, MemoryBudget};
 use crate::output::{PendingRename, SiblingFile};
 use crate::sheet_name::sheet_name_key;
 use crate::xml::{is_xml_char, push_attribute, push_text};
@@ -826,6 +826,7 @@ impl Source {
         let sheet = sheet.map_or_else(String::new, |sheet| sheet.name().to_owned());
         self.reader.select_sheet(index)?;
         let mut header = Vec::new();
+        let mut header_charge = Charge::default();
         let mut charge = Charge::default();
         let mut width = 0;
         while let Some(row) = self.reader.next_row()? {
@@ -844,21 +845,21 @@ impl Source {
                         text.push('\'');
                     }
                     csv_text(&value, &mut text)?;
-                    // The text here and in the names, and the entry of a map.
-                    let bytes = text.len().saturating_mul(2).saturating_add(NAME_ESTIMATE);
-                    charge.add(&mut self.log.budget, bytes)?;
-                    header.push((column, text));
+                    charge.add(&mut self.log.budget, text.capacity())?;
+                    header_charge.push(&mut header, (column, text), &mut self.log.budget)?;
                 }
             }
         }
-        charge.add(&mut self.log.budget, width.saturating_mul(NAME_ESTIMATE))?;
+        let budget = &mut self.log.budget;
+        let names = field_names(header, width, self.name_key, &mut charge, budget)?;
+        header_charge.clear(budget);
         Ok(Table {
             index,
             sheet,
             header_row,
             values_only: self.values_only,
             name_key: self.name_key,
-            names: field_names(header, width, self.name_key),
+            names,
             charge,
         })
     }
@@ -894,10 +895,6 @@ const BOM_LOSS: &str = "a reader takes U+FEFF at the start of a file for a BOM";
 fn loses_bom(tsv: &csv::Text, text: &str) -> bool {
     text.starts_with('\u{FEFF}') && !tsv.must_quote("", text)
 }
-
-/// Bytes counted for the name of a field besides its text: the `String` here
-/// and in the map that finds the double ones, with their allocations.
-const NAME_ESTIMATE: usize = 128;
 
 /// A Sheet as the table of an export.
 struct Table {
@@ -999,11 +996,15 @@ impl Table {
         };
         let mut names = std::mem::take(&mut self.names);
         for (column, name) in names.iter_mut().enumerate() {
+            let before = name.capacity();
             chars.fit_name(log, name, self.location(header, column))?;
+            // What U+FFFD adds is counted once the name has grown, which
+            // puts one name at most outside the budget.
+            let more = name.capacity().saturating_sub(before);
+            self.charge.add(&mut log.budget, more)?;
         }
         self.names = names;
-        self.number_names();
-        Ok(())
+        self.number_names(log)
     }
 
     /// Puts U+FFFD for a U+FEFF that would start a TSV with the header: a
@@ -1021,16 +1022,21 @@ impl Table {
         let error =
             Error::new(ErrorKind::InvalidValue, message).with_location(self.location(header, 0));
         log.add(LossReason::Character, error)?;
-        self.number_names();
-        Ok(())
+        self.number_names(log)
     }
 
     /// Numbers again the names that a change made the same.
-    fn number_names(&mut self) {
+    fn number_names(&mut self, log: &mut LossLog) -> Result<()> {
         let width = self.names.len();
         let names = std::mem::take(&mut self.names);
-        let names = names.into_iter().enumerate().collect();
-        self.names = field_names(names, width, self.name_key);
+        let mut list = Charge::default();
+        let mut header = Vec::new();
+        list.reserve(&mut header, width, &mut log.budget)?;
+        header.extend(names.into_iter().enumerate());
+        let budget = &mut log.budget;
+        self.names = field_names(header, width, self.name_key, &mut self.charge, budget)?;
+        list.clear(budget);
+        Ok(())
     }
 
     /// Reports each Formula of `row`, for a format that keeps the Values only;
@@ -1068,18 +1074,37 @@ fn filled<'r>(row: &RowRef<'r>) -> impl Iterator<Item = (usize, CellRef<'r>)> {
 /// columns: a column without a text has its letter, and a name already used
 /// the first number that gives one no other column has. Two names with the same
 /// `key` are the same.
-fn field_names(header: Vec<(usize, String)>, width: usize, key: fn(&str) -> String) -> Vec<String> {
+///
+/// `charge` holds the texts of `header` already, and then the names too.
+fn field_names(
+    header: Vec<(usize, String)>,
+    width: usize,
+    key: fn(&str) -> String,
+    charge: &mut Charge,
+    budget: &mut MemoryBudget,
+) -> Result<Vec<String>> {
     let mut header = header.into_iter().peekable();
-    let mut names: Vec<String> = (0..width)
-        .map(|column| {
-            let text = header.next_if(|(at, _)| *at == column);
-            text.map(|(_, text)| text)
-                .filter(|text| !text.is_empty())
-                .unwrap_or_else(|| column_name(u16::try_from(column).unwrap_or(u16::MAX)))
-        })
-        .collect();
+    let mut list = Charge::default();
+    let mut names: Vec<String> = Vec::new();
+    list.reserve(&mut names, width, budget)?;
+    for column in 0..width {
+        let text = header.next_if(|(at, _)| *at == column);
+        let text = text.map(|(_, text)| text).filter(|text| !text.is_empty());
+        let name = if let Some(text) = text {
+            text
+        } else {
+            let letters = column_name(u16::try_from(column).unwrap_or(u16::MAX));
+            charge.add(budget, letters.capacity())?;
+            letters
+        };
+        names.push(name);
+    }
     // Of each name the last number given to it, 0 before its first column.
-    let mut numbers: HashMap<String, u32> = names.iter().map(|name| (key(name), 0)).collect();
+    let mut numbers: HashMap<String, u32> = HashMap::new();
+    let mut map = Charge::default();
+    for name in &names {
+        insert_name(&mut numbers, key(name), 0, &mut map, budget)?;
+    }
     for name in &mut names {
         let first = key(name);
         let mut number = numbers.get(&first).copied().unwrap_or_default();
@@ -1088,11 +1113,37 @@ fn field_names(header: Vec<(usize, String)>, width: usize, key: fn(&str) -> Stri
             number += 1;
             unique = format!("{name}_{number}");
         }
+        // `first` is in the map already.
         numbers.insert(first, number.max(1));
-        numbers.entry(key(&unique)).or_insert(1);
-        *name = unique;
+        let taken = key(&unique);
+        if !numbers.contains_key(&taken) {
+            insert_name(&mut numbers, taken, 1, &mut map, budget)?;
+        }
+        if unique != *name {
+            unique.shrink_to_fit();
+            // The old name is dropped: what the new one adds is counted.
+            charge.add(budget, unique.capacity().saturating_sub(name.capacity()))?;
+            *name = unique;
+        }
     }
-    names
+    map.clear(budget);
+    charge.absorb(&mut list);
+    Ok(names)
+}
+
+/// [`Charge::insert`] in the numbers of [`field_names`], with the bytes of
+/// the key.
+fn insert_name(
+    numbers: &mut HashMap<String, u32>,
+    key: String,
+    number: u32,
+    map: &mut Charge,
+    budget: &mut MemoryBudget,
+) -> Result<()> {
+    if !numbers.contains_key(&key) {
+        map.add(budget, key.capacity())?;
+    }
+    map.insert(numbers, key, number, budget)
 }
 
 /// Appends to `out` the text of `value` in a csv, and the code of any Error

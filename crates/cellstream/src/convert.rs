@@ -370,7 +370,7 @@ pub fn convert_path(
         show_next: false,
         active: 0,
         styles: HashMap::new(),
-        styles_charge: Charge::default(),
+        maps_charge: Charge::default(),
         log,
     };
     if matches!(conversion.writer, Writer::Csv(_)) {
@@ -681,7 +681,8 @@ struct Conversion {
     /// The Style of the Writer for each one of the Reader met so far, `None`
     /// for the default one.
     styles: HashMap<StyleId, Option<StyleId>>,
-    styles_charge: Charge,
+    /// What `sheets` and `styles` hold of the Memory Budget.
+    maps_charge: Charge,
     log: LossLog,
 }
 
@@ -698,8 +699,9 @@ impl Conversion {
             if sheet.kind() == SheetKind::Worksheet {
                 self.show_next &= sheet.visibility() != SheetVisibility::Visible;
                 let key = sheet_name_key(sheet.name());
-                self.log.budget.reserve(key.len() + size_of::<String>())?;
-                self.sheets.insert(key);
+                self.maps_charge.add(&mut self.log.budget, key.capacity())?;
+                self.maps_charge
+                    .insert_in_set(&mut self.sheets, key, &mut self.log.budget)?;
             }
         }
         // Before any loss, or a strict conversion fails on a chart instead.
@@ -838,32 +840,35 @@ impl Conversion {
     /// Reads the selected Sheet, `sheet`, to its end and registers in the
     /// Writer the Styles of its Cells, in the order they come.
     fn copy_styles(&mut self, sheet: &str) -> Result<()> {
-        // Those of the row that are not registered yet.
-        let mut new: Vec<(StyleId, Location)> = Vec::new();
+        // Those of the row that are not registered yet, with their columns.
+        let mut new: Vec<(StyleId, u16)> = Vec::new();
+        let mut new_charge = Charge::default();
         let mut last = None;
         let grid = blank_grid(&self.writer);
         while let Some(row) = self.reader.next_row()? {
+            let index = row.index();
             for (column, cell) in row.cells() {
-                if is_left_out(grid, row.index(), column, &cell) {
+                if is_left_out(grid, index, column, &cell) {
                     continue;
                 }
                 let id = cell.style();
                 if last.replace(id) == Some(id) || self.styles.contains_key(&id) {
                     continue;
                 }
-                self.styles_charge
+                self.maps_charge
                     .insert(&mut self.styles, id, None, &mut self.log.budget)?;
+                new_charge.push(&mut new, (id, column), &mut self.log.budget)?;
+            }
+            for (id, column) in new.drain(..) {
                 let at = Location::default()
                     .with_sheet(sheet)
-                    .with_row(row.index())
+                    .with_row(index)
                     .with_column(column);
-                new.push((id, at));
-            }
-            for (id, at) in new.drain(..) {
                 let written = self.add_style(id, at)?;
                 self.styles.insert(id, written);
             }
         }
+        new_charge.clear(&mut self.log.budget);
         Ok(())
     }
 
@@ -965,6 +970,7 @@ impl<'r> RowCopy<'r, '_> {
     /// or does not hold in the copy is a loss.
     fn formulas(&mut self, charge: &mut Charge) -> Result<Vec<RowFormula<'r>>> {
         let mut formulas = Vec::new();
+        let mut list = Charge::default();
         for (column, cell) in self.row.cells() {
             if !cell.has_formula() {
                 continue;
@@ -974,9 +980,8 @@ impl<'r> RowCopy<'r, '_> {
             let error = match cell.formula() {
                 Some(text) => match formula::check_copy(&text, self.sheets) {
                     Ok(()) => {
-                        let bytes = text.len().saturating_add(size_of::<RowFormula<'_>>());
-                        charge.add(&mut self.log.budget, bytes)?;
-                        formulas.push((column, text));
+                        charge.add(&mut self.log.budget, text.len())?;
+                        list.push(&mut formulas, (column, text), &mut self.log.budget)?;
                         continue;
                     }
                     Err(error) => error,
@@ -986,6 +991,7 @@ impl<'r> RowCopy<'r, '_> {
             let error = error.with_location(self.location(column));
             self.log.add(LossReason::Formula, error)?;
         }
+        charge.absorb(&mut list);
         Ok(formulas)
     }
 
@@ -996,14 +1002,16 @@ impl<'r> RowCopy<'r, '_> {
         if matches!(self.writer, Writer::Csv(_)) {
             return Ok(riches);
         }
+        let mut list = Charge::default();
         for (column, cell) in self.row.cells() {
             if let Some(rich) = cell.rich_text() {
                 let runs = rich.runs().len().saturating_mul(size_of::<TextRun>());
                 let bytes = rich.text().len().saturating_mul(2).saturating_add(runs);
                 charge.add(&mut self.log.budget, bytes)?;
-                riches.push((column, rich));
+                list.push(&mut riches, (column, rich), &mut self.log.budget)?;
             }
         }
+        charge.absorb(&mut list);
         Ok(riches)
     }
 
