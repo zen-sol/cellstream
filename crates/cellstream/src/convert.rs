@@ -563,6 +563,11 @@ fn is_left_out(grid: Option<Grid>, row: u32, column: u16, cell: &CellRef<'_>) ->
         && grid.is_none_or(|grid| row > grid.last_row || column > grid.last_column)
 }
 
+/// The loss of the Formula at `location`, whose text the Reader does not give.
+pub(crate) fn unreadable_formula(location: Location) -> Error {
+    Error::new(ErrorKind::InvalidValue, "the Formula cannot be read").with_location(location)
+}
+
 /// The error of a Workbook with no Sheet to convert or to export.
 pub(crate) fn no_worksheet() -> Error {
     Error::new(ErrorKind::Usage, "the Workbook has no worksheet")
@@ -631,9 +636,24 @@ impl LossLog {
     ///
     /// The loss itself if the conversion is strict.
     pub(crate) fn lose_sheet(&mut self, sheet: &SheetInfo, message: String) -> Result<()> {
-        let error = Error::new(ErrorKind::InvalidValue, message)
-            .with_location(Location::default().with_sheet(sheet.name()));
-        self.add(LossReason::Sheet, error)
+        let location = Location::default().with_sheet(sheet.name());
+        self.lose(LossReason::Sheet, message, location)
+    }
+
+    /// Adds the loss of what is invalid at `location`, for the reason in
+    /// `message`.
+    ///
+    /// # Errors
+    ///
+    /// The loss itself if the conversion is strict.
+    pub(crate) fn lose(
+        &mut self,
+        reason: LossReason,
+        message: impl Into<String>,
+        location: Location,
+    ) -> Result<()> {
+        let error = Error::new(ErrorKind::InvalidValue, message.into()).with_location(location);
+        self.add(reason, error)
     }
 
     /// Adds the loss of a conversion that is not strict.
@@ -831,9 +851,8 @@ impl Conversion {
         } else {
             return Ok(sheet.visibility());
         };
-        let error = Error::new(ErrorKind::InvalidValue, message)
-            .with_location(Location::default().with_sheet(sheet.name()));
-        self.log.add(LossReason::Visibility, error)?;
+        let location = Location::default().with_sheet(sheet.name());
+        self.log.lose(LossReason::Visibility, message, location)?;
         Ok(visibility)
     }
 
@@ -984,11 +1003,10 @@ impl<'r> RowCopy<'r, '_> {
                         list.push(&mut formulas, (column, text), &mut self.log.budget)?;
                         continue;
                     }
-                    Err(error) => error,
+                    Err(error) => error.with_location(self.location(column)),
                 },
-                None => Error::new(ErrorKind::InvalidValue, "the Formula cannot be read"),
+                None => unreadable_formula(self.location(column)),
             };
-            let error = error.with_location(self.location(column));
             self.log.add(LossReason::Formula, error)?;
         }
         charge.absorb(&mut list);
