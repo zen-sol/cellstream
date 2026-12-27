@@ -138,11 +138,10 @@ impl SharedStrings {
                 .flat_map(|run| [run.ich.to_le_bytes(), run.ifnt.to_le_bytes()])
                 .flatten()
                 .collect();
-            let head = packer
+            let placed = packer
                 .string(&chars, &runs, &mut None)
-                .map_err(write_failed)?
-                .head;
-            for bytes in [&head, &chars.bytes, &runs] {
+                .map_err(write_failed)?;
+            for bytes in [placed.head(), &chars.bytes, &runs] {
                 file.write_all(bytes).map_err(write_failed)?;
             }
             Ok(())
@@ -215,24 +214,21 @@ impl SharedStrings {
         packer.buf.extend(self.unique.to_le_bytes());
         let mut sink = Some(out);
         let mut infos = Vec::new();
+        // One buffer for every string, not an allocation each (#861).
+        let mut chars = Chars::new("");
         for index in 0..self.unique {
             let mut head = [0_u8; 3];
             input.read_exact(&mut head).map_err(failed)?;
-            let count = usize::from(u16::from_le_bytes([head[0], head[1]]));
-            let high_byte = head[2] & HIGH_BYTE != 0;
+            chars.count = usize::from(u16::from_le_bytes([head[0], head[1]]));
+            chars.high_byte = head[2] & HIGH_BYTE != 0;
             let mut run_count = [0; 2];
             if head[2] & RICH != 0 {
                 input.read_exact(&mut run_count).map_err(failed)?;
             }
-            let mut bytes = vec![0; count * if high_byte { 2 } else { 1 }];
-            input.read_exact(&mut bytes).map_err(failed)?;
+            chars.bytes.resize(chars.count * chars.width(), 0);
+            input.read_exact(&mut chars.bytes).map_err(failed)?;
             let mut runs = vec![0; usize::from(u16::from_le_bytes(run_count)) * RUN_LEN];
             input.read_exact(&mut runs).map_err(failed)?;
-            let chars = Chars {
-                high_byte,
-                count,
-                bytes,
-            };
             let placed = packer.string(&chars, &runs, &mut sink).map_err(failed)?;
             if index % bucket == 0 {
                 // [MS-XLS] 2.5.167 ISSTInf; cbOffset counts from the start of
@@ -281,7 +277,16 @@ struct Placed {
     record: u64,
     /// The offset of its header from that of its record.
     in_record: u64,
-    head: Vec<u8>,
+    /// `cch`, the flags and `cRun`, which only a string with runs has. Not a
+    /// `Vec`: two allocations per string were 2% of a write (#861).
+    head: [u8; 5],
+    head_len: usize,
+}
+
+impl Placed {
+    fn head(&self) -> &[u8] {
+        &self.head[..self.head_len]
+    }
 }
 
 impl Packer {
@@ -309,25 +314,29 @@ impl Packer {
     ) -> io::Result<Placed> {
         let too_long = |what| io::Error::new(io::ErrorKind::InvalidInput, what);
         let cch = u16::try_from(chars.count).map_err(|_| too_long("string over 65,535 units"))?;
-        let mut head = cch.to_le_bytes().to_vec();
-        head.push(if chars.high_byte { HIGH_BYTE } else { 0 });
+        let [cch_low, cch_high] = cch.to_le_bytes();
+        let flags = if chars.high_byte { HIGH_BYTE } else { 0 };
+        let mut head = [cch_low, cch_high, flags, 0, 0];
+        let mut head_len = 3;
         if !runs.is_empty() {
             head[2] |= RICH;
             let count = u16::try_from(runs.len() / RUN_LEN)
                 .map_err(|_| too_long("string over 65,535 runs"))?;
-            head.extend(count.to_le_bytes());
+            head[3..].copy_from_slice(&count.to_le_bytes());
+            head_len = head.len();
         }
         let width = chars.width();
         let first_char = if chars.count > 0 { width } else { 0 };
-        if self.used + head.len() + first_char > MAX_DATA {
+        if self.used + head_len + first_char > MAX_DATA {
             self.close(sink)?;
         }
         let placed = Placed {
             record: self.closed,
             in_record: 4 + self.used as u64,
             head,
+            head_len,
         };
-        self.push(sink, &placed.head);
+        self.push(sink, placed.head());
         let mut written = 0;
         while written < chars.bytes.len() {
             let room = (MAX_DATA - self.used) / width * width;
