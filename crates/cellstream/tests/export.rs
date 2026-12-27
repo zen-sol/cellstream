@@ -639,7 +639,7 @@ fn tsv_has_the_names_of_a_header_only() {
 fn a_format_of_values_loses_the_formulas() {
     let dir = tempfile::tempdir().unwrap();
     let from = formulas_file(&dir);
-    for export in [JSON_LINES, TSV] {
+    for export in [JSON_LINES, TSV, MARKDOWN] {
         let (text, report) = one_sheet(export, &from, Some(0), ExportOptions::default()).unwrap();
         assert!(text.contains("12.5") && !text.contains('='), "{text}");
         let losses = &report.losses()[0];
@@ -655,6 +655,88 @@ fn a_format_of_values_loses_the_formulas() {
         let (_, report) = one_sheet(export, &from, Some(1), ExportOptions::default()).unwrap();
         assert_eq!(report.losses()[0].count(), 1);
     }
+}
+
+const MARKDOWN: OneSheet =
+    |from, to, sheet, header, options| export::markdown(from, to, Some(sheet), header, options);
+
+// #645: a table with the names, `<br>` for a line end, booleans as in a csv,
+// and an empty field for an empty Cell or an Error Value.
+#[test]
+fn markdown_is_a_table_under_the_name_of_the_sheet() {
+    let dir = tempfile::tempdir().unwrap();
+    let date = Date::new(2026, 12, 25).unwrap();
+    let time = DateTime::new(date, 10, 30, 0, 0).unwrap();
+    let from = xlsx(
+        &dir,
+        vec![
+            (
+                0,
+                vec!["a|b".into(), "c".into(), Value::Error(ErrorValue::Na)],
+            ),
+            (1, vec![true.into(), Value::DateTime(time), (-1.5).into()]),
+            (3, vec![Value::Error(ErrorValue::Na), "x\r\ny\nz\r".into()]),
+        ],
+    );
+    let (text, report) = one_sheet(MARKDOWN, &from, Some(0), ExportOptions::default()).unwrap();
+    assert_eq!(
+        text,
+        "## Data\n\
+         \n\
+         | a\\|b | c | #N/A |\n\
+         | --- | --- | --- |\n\
+         | TRUE | 2026-12-25T10:30:00 | -1.5 |\n\
+         |  | x<br>y<br>z<br> |  |\n"
+    );
+    let losses = &report.losses()[0];
+    assert_eq!(
+        (losses.reason(), losses.count()),
+        (LossReason::ErrorValue, 1)
+    );
+}
+
+// #645: the special characters have `\` before them, so that the text is seen
+// as it is in the Cell; a `_` inside a word is not one.
+#[test]
+fn markdown_shows_a_text_as_it_is() {
+    let dir = tempfile::tempdir().unwrap();
+    let from = xlsx(
+        &dir,
+        vec![(0, vec![r"\`*[]<&~| # _a_ b_2 é_è a__b -1. $".into()])],
+    );
+    let (text, _) = one_sheet(MARKDOWN, &from, None, ExportOptions::default()).unwrap();
+    assert_eq!(
+        text,
+        "## Data\n\n| A |\n| --- |\n\
+         | \\\\\\`\\*\\[\\]\\<\\&\\~\\| # \\_a\\_ b_2 é_è a\\_\\_b -1. $ |\n"
+    );
+}
+
+// User decisions (#645, 2026-12-27): every worksheet has its title, also one
+// without rows, and its table with the header only if it has columns.
+#[test]
+fn markdown_has_a_title_for_every_sheet() {
+    let dir = tempfile::tempdir().unwrap();
+    let from = dir.path().join("from.xlsx");
+    let mut writer = create_path(&from, WriteOptions::default()).unwrap();
+    for (name, header) in [("C# _1_ #", Some("h")), ("Empty", None), ("Two", Some("x"))] {
+        writer.start_sheet(name, &[]).unwrap();
+        if let Some(header) = header {
+            writer
+                .add_row(0, [(0, CellInput::new(header))], None)
+                .unwrap();
+        }
+    }
+    writer.finish().unwrap();
+    let to = dir.path().join("to.md");
+    let report = export::markdown(&from, &to, None, Some(0), ExportOptions::default()).unwrap();
+    assert!(report.is_empty(), "{report:?}");
+    assert_eq!(
+        std::fs::read_to_string(to).unwrap(),
+        "## C\\# \\_1\\_ \\#\n\n| h |\n| --- |\n\
+         \n## Empty\n\
+         \n## Two\n\n| x |\n| --- |\n"
+    );
 }
 
 // A csv, which only its extension names, and its rows without a type.

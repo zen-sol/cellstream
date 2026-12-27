@@ -310,6 +310,96 @@ pub fn tsv(
     Ok(source.log.report)
 }
 
+/// Exports the Workbook at `from` to a new Markdown file at `to`, in UTF-8: for
+/// each worksheet its name as a title and then a table of GitHub Flavored
+/// Markdown. `sheet` chooses them as in [`json`].
+///
+/// ```text
+/// ## Orders
+///
+/// | Customer | Total |
+/// | --- | --- |
+/// | Ada | 12.5 |
+/// ```
+///
+/// The first line of a table has the names of the fields, and with `None` as
+/// `header_row` the letters of the columns. A Sheet without rows has that line
+/// only, and one without columns the title only.
+///
+/// The header, the Values and the file at `to` are those of [`json`], but a
+/// boolean is `TRUE` or `FALSE`, and an empty Cell or an Error Value an empty
+/// field. So that a text is seen as it is in the Cell, a line end is `<br>`,
+/// and ``\ ` * _ [ ] < & ~ |`` have `\` before them, and in a title also `#`;
+/// a `_` between two letters or digits is left alone. The format has no place
+/// for Formulas: each one below the header is a loss of the report, without
+/// [`values_only`](ExportOptions::values_only), and its Cell has the Value.
+///
+/// # Errors
+///
+/// Those of [`json`].
+///
+/// # Examples
+///
+/// ```
+/// use cellstream::export::{self, ExportOptions};
+///
+/// let dir = std::env::temp_dir();
+/// let from = dir.join("cellstream-doc-markdown.csv");
+/// let to = dir.join("cellstream-doc-markdown.md");
+/// std::fs::write(&from, "Customer,City\r\nAda,Rome\r\n")?;
+///
+/// export::markdown(&from, &to, None, Some(0), ExportOptions::default())?;
+/// let markdown = std::fs::read_to_string(&to)?;
+/// assert!(markdown.ends_with("| Customer | City |\n| --- | --- |\n| Ada | Rome |\n"));
+/// # std::fs::remove_file(from).ok();
+/// # std::fs::remove_file(to).ok();
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
+pub fn markdown(
+    from: impl AsRef<Path>,
+    to: impl AsRef<Path>,
+    sheet: Option<SheetSelector<'_>>,
+    header_row: Option<u32>,
+    options: ExportOptions,
+) -> Result<ConversionReport> {
+    let mut source = Source::open(from.as_ref(), to.as_ref(), options)?;
+    let sheets = source.worksheets(sheet)?;
+    let mut out = Output::create(to.as_ref())?;
+    for (at, index) in sheets.into_iter().enumerate() {
+        let table = source.table(index, header_row)?;
+        out.text(if at == 0 { "## " } else { "\n## " })?;
+        out.markdown(&table.sheet, true)?;
+        out.text("\n")?;
+        if !table.names.is_empty() {
+            out.text("\n|")?;
+            for name in &table.names {
+                out.text(" ")?;
+                out.markdown(name, false)?;
+                out.text(" |")?;
+            }
+            out.text("\n|")?;
+            for _ in &table.names {
+                out.text(" --- |")?;
+            }
+            out.text("\n")?;
+        }
+        source.rows(table, |table, row, log| {
+            table.lose_formulas(log, row)?;
+            out.text("|")?;
+            table.fields(row, |column, _, cell| {
+                let value = table.value(log, cell, row.index(), column)?;
+                out.text(" ")?;
+                out.markdown_value(&value)?;
+                out.text(" |")
+            })?;
+            out.text("\n")
+        })?;
+    }
+    source.log.count_unread(&mut source.reader)?;
+    out.finish()?;
+    Ok(source.log.report)
+}
+
 /// Exports the worksheet `sheet` of the Workbook at `from` to a new XML file at
 /// `to`, in UTF-8: an element for each row, on its own line, with a `value` for
 /// each field.
@@ -819,6 +909,49 @@ impl Output {
         self.text(&text)?;
         self.scratch = text;
         Ok(())
+    }
+
+    /// Writes `value` in a table of Markdown.
+    fn markdown_value(&mut self, value: &Value<'_>) -> Result<()> {
+        if let Some(text) = value.text() {
+            return self.markdown(text, false);
+        }
+        // Numbers, dates and booleans have nothing to escape.
+        let mut text = std::mem::take(&mut self.scratch);
+        text.clear();
+        value_text(value, &mut text)?;
+        self.text(&text)?;
+        self.scratch = text;
+        Ok(())
+    }
+
+    /// Writes `text` on one line of Markdown, to be seen as it is: `\` before
+    /// what would be read as markup, `CommonMark` §2.4, and `<br>` for a line
+    /// end. In a `title` a `#` at the end would be left out, §4.2.
+    fn markdown(&mut self, text: &str, title: bool) -> Result<()> {
+        let word = |c: Option<char>| c.is_some_and(char::is_alphanumeric);
+        let mut written = 0;
+        for (at, c) in text.char_indices() {
+            // What goes before `c`, and whether it takes its place.
+            let (before, replaces) = match c {
+                '\\' | '`' | '*' | '[' | ']' | '<' | '&' | '~' | '|' => ("\\", false),
+                '#' if title => ("\\", false),
+                // Inside a word a `_` is no emphasis, §6.2, and a `\` there
+                // would be seen in a link of GFM.
+                '_' if !(word(text[..at].chars().next_back())
+                    && word(text[at + 1..].chars().next())) =>
+                {
+                    ("\\", false)
+                }
+                '\r' if text[at + 1..].starts_with('\n') => ("", true),
+                '\r' | '\n' => ("<br>", true),
+                _ => continue,
+            };
+            self.text(&text[written..at])?;
+            self.text(before)?;
+            written = at + usize::from(replaces);
+        }
+        self.text(&text[written..])
     }
 
     /// Writes the `value` element of the field `name`.
