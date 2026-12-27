@@ -496,6 +496,7 @@ impl<R: Read + Seek> Reader<R> {
         self.sheet.as_ref().map_or(Ok((0, 0)), |sheet| {
             sheet
                 .frozen_panes()
+                .map(Into::into)
                 .ok_or_else(|| Error::before_last_row("frozen_panes"))
         })
     }

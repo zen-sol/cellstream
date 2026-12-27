@@ -244,14 +244,20 @@ impl<R: Read> Reader<R> {
     /// [`ErrorKind::Usage`] before any `select_sheet`, before the last row
     /// or if an earlier error poisoned the Reader.
     pub fn merged_ranges(&mut self) -> Result<&[CellRange]> {
+        self.after_last_row("merged_ranges")?;
+        Ok(&[])
+    }
+
+    /// The guard of `method`, which comes after the last row.
+    fn after_last_row(&self, method: &str) -> Result<()> {
         self.poisoned.check()?;
         if !self.selected {
-            return Err(Error::no_selected_sheet("merged_ranges"));
+            return Err(Error::no_selected_sheet(method));
         }
         if !self.done {
-            return Err(Error::before_last_row("merged_ranges"));
+            return Err(Error::before_last_row(method));
         }
-        Ok(&[])
+        Ok(())
     }
 
     /// The frozen panes, as rows and columns: a csv has none, but as in the
@@ -262,13 +268,7 @@ impl<R: Read> Reader<R> {
     /// [`ErrorKind::Usage`] before any `select_sheet`, before the last row
     /// or if an earlier error poisoned the Reader.
     pub fn frozen_panes(&mut self) -> Result<(u32, u16)> {
-        self.poisoned.check()?;
-        if !self.selected {
-            return Err(Error::no_selected_sheet("frozen_panes"));
-        }
-        if !self.done {
-            return Err(Error::before_last_row("frozen_panes"));
-        }
+        self.after_last_row("frozen_panes")?;
         Ok((0, 0))
     }
 
@@ -280,13 +280,7 @@ impl<R: Read> Reader<R> {
     /// [`ErrorKind::Usage`] before any `select_sheet`, before the last row
     /// or if an earlier error poisoned the Reader.
     pub fn page_orientation(&mut self) -> Result<Option<PageOrientation>> {
-        self.poisoned.check()?;
-        if !self.selected {
-            return Err(Error::no_selected_sheet("page_orientation"));
-        }
-        if !self.done {
-            return Err(Error::before_last_row("page_orientation"));
-        }
+        self.after_last_row("page_orientation")?;
         Ok(None)
     }
 

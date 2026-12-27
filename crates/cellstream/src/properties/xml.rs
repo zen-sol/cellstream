@@ -260,6 +260,14 @@ fn custom_value(kind: Kind, text: String) -> Option<PropertyValue> {
     }
 }
 
+/// A custom property being read: its name, its type and its text so far.
+#[derive(Default)]
+struct OpenCustom {
+    name: String,
+    value_type: Kind,
+    text: String,
+}
+
 /// The texts of the properties read so far, in the Memory Budget.
 #[derive(Default)]
 struct Texts {
@@ -269,8 +277,8 @@ struct Texts {
     keywords: Option<String>,
     /// The keyword being read, for [`Keywords::Joined`].
     keyword: String,
-    /// The name, the type and the text of the custom property being read.
-    open_custom: (String, Kind, String),
+    /// The custom property being read.
+    open_custom: OpenCustom,
     custom: CustomProperties,
     /// What each growing text holds in the Memory Budget: those of
     /// `fields`, `keywords`, `keyword` and the text of `open_custom`.
@@ -335,7 +343,7 @@ impl Texts {
                             .zip(self.field_charges.get_mut(field as usize)),
                         Some(Open::Keyword) => Some((&mut self.keyword, &mut self.keyword_charge)),
                         Some(Open::Custom) => {
-                            Some((&mut self.open_custom.2, &mut self.text_charge))
+                            Some((&mut self.open_custom.text, &mut self.text_charge))
                         }
                         None => None,
                     };
@@ -350,10 +358,14 @@ impl Texts {
                         match open.take() {
                             Some(Open::Keyword) => self.add_keyword(budget, part)?,
                             Some(Open::Custom) => {
-                                let (name, kind, text) = std::mem::take(&mut self.open_custom);
+                                let OpenCustom {
+                                    name,
+                                    value_type,
+                                    text,
+                                } = std::mem::take(&mut self.open_custom);
                                 self.custom.charge.absorb(&mut self.text_charge);
                                 self.custom
-                                    .add(name, custom_value(kind, text), budget)
+                                    .add(name, custom_value(value_type, text), budget)
                                     .map_err(|error| error.with_location(at()))?;
                             }
                             Some(Open::Field(_)) | None => {}
@@ -391,7 +403,11 @@ impl Texts {
             let name = element.attribute(namespace, "name")?.unwrap_or_default();
             let kind = Kind::of(element.attribute(namespace, "value-type")?.as_deref());
             self.custom.charge.add(budget, name.len())?;
-            self.open_custom = (name.into_owned(), kind, String::new());
+            self.open_custom = OpenCustom {
+                name: name.into_owned(),
+                value_type: kind,
+                text: String::new(),
+            };
             return Ok(Some(Open::Custom));
         }
         let Some(&(field, _)) = layout

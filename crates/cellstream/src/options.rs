@@ -2,6 +2,7 @@
 
 use std::path::PathBuf;
 
+use crate::columns::FrozenPanes;
 use crate::csv::Encoding;
 use crate::style::validate;
 use crate::temp::TempDir;
@@ -383,7 +384,7 @@ pub struct SheetOptions<'a> {
     pub(crate) default_column_width: Option<f64>,
     pub(crate) visibility: SheetVisibility,
     pub(crate) active: bool,
-    pub(crate) frozen_panes: (u32, u16),
+    pub(crate) frozen_panes: FrozenPanes,
     pub(crate) page_orientation: Option<PageOrientation>,
 }
 
@@ -433,7 +434,7 @@ impl<'a> SheetOptions<'a> {
     /// `LibreOffice` does not.
     #[must_use]
     pub fn frozen_panes(mut self, rows: u32, columns: u16) -> Self {
-        self.frozen_panes = (rows, columns);
+        self.frozen_panes = FrozenPanes { rows, columns };
         self
     }
 

@@ -498,7 +498,7 @@ impl<R: Read + Seek> Reader<R> {
     pub fn frozen_panes(&mut self) -> Result<(u32, u16)> {
         self.check_selected("frozen_panes")?;
         match &self.rows {
-            Some(rows) if rows.is_done() => Ok(rows.frozen_panes()),
+            Some(rows) if rows.is_done() => Ok(rows.frozen_panes().into()),
             Some(_) => Err(Error::before_last_row("frozen_panes")),
             None => Ok((0, 0)),
         }

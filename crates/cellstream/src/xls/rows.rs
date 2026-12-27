@@ -21,7 +21,7 @@ use super::sheet::{MAX_COLUMN, SETUP_NO_ORIENT, SETUP_NO_PLS, SETUP_PORTRAIT};
 use super::string_table::StringTable;
 use super::strings::xl_unicode_string;
 use super::stylesheet::{DEFAULT_XF, RunFonts};
-use crate::columns::DigitWidth;
+use crate::columns::{DigitWidth, FrozenPanes};
 use crate::le::{get_u16, u16_at};
 use crate::memory::{Charge, MemoryBudget};
 use crate::options::FirstPageSetup;
@@ -116,7 +116,7 @@ enum Window {
     /// Its panes are frozen, and its `Pane` is still to come.
     Frozen,
     /// Its frozen rows and columns are known.
-    Read(u32, u16),
+    Read(FrozenPanes),
 }
 
 /// The reading of the rows of one Sheet.
@@ -484,10 +484,10 @@ impl SheetRows {
     }
 
     /// The frozen rows and columns read so far.
-    pub(super) fn frozen_panes(&self) -> (u32, u16) {
+    pub(super) fn frozen_panes(&self) -> FrozenPanes {
         match self.window {
-            Window::Read(rows, columns) => (rows, columns),
-            Window::Unread | Window::Frozen => (0, 0),
+            Window::Read(panes) => panes,
+            Window::Unread | Window::Frozen => FrozenPanes::default(),
         }
     }
 
@@ -525,13 +525,13 @@ impl SheetRows {
                 let mut flags = [0; 2];
                 records.read(&mut flags)?;
                 if u16::from_le_bytes(flags) & FROZEN == 0 {
-                    Window::Read(0, 0)
+                    Window::Read(FrozenPanes::default())
                 } else {
                     Window::Frozen
                 }
             }
-            Window::Unread | Window::Frozen => Window::Read(0, 0),
-            read @ Window::Read(..) => read,
+            Window::Unread | Window::Frozen => Window::Read(FrozenPanes::default()),
+            read @ Window::Read(_) => read,
         };
         Ok(())
     }
@@ -541,12 +541,15 @@ impl SheetRows {
     /// be, is none (spec §9.2).
     fn pane<R: Read>(&mut self, records: &mut Records<R>) -> Result<()> {
         if matches!(self.window, Window::Frozen) {
-            self.window = Window::Read(0, 0);
+            self.window = Window::Read(FrozenPanes::default());
             if records.left() >= 4 {
                 let mut data = [0; 4];
                 records.read(&mut data)?;
                 let columns = Some(u16_at(&data, 0)).filter(|&x| x <= MAX_COLUMN);
-                self.window = Window::Read(u32::from(u16_at(&data, 2)), columns.unwrap_or(0));
+                self.window = Window::Read(FrozenPanes {
+                    rows: u32::from(u16_at(&data, 2)),
+                    columns: columns.unwrap_or(0),
+                });
             }
         }
         Ok(())

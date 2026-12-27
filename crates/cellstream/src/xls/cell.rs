@@ -133,12 +133,22 @@ pub(crate) struct FormulaCell<'a> {
     /// Its `RgbExtra` and the units of it, as [`with_rgb_extra`] takes
     /// them.
     pub(crate) extra: &'a [u8],
-    pub(crate) units: &'a [(usize, usize)],
+    pub(crate) units: &'a [Unit],
     /// Whether the cell format has a fill or center-across-selection
     /// alignment.
     pub(crate) fill: bool,
     /// Whether the Formula calls a volatile function (spec §9.2).
     pub(crate) always_calc: bool,
+}
+
+/// A header or value of an `RgbExtra`: a record goes on in a `Continue`
+/// only between them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Unit {
+    /// Where it ends in the `RgbExtra`.
+    pub(crate) end: usize,
+    /// The room a record must have to take it.
+    pub(crate) space: usize,
 }
 
 /// The `rgce` of every Cell of an array Formula: a [MS-XLS] 2.5.198.58
@@ -182,15 +192,13 @@ pub(crate) const ARRAY_HEAD: usize = 14;
 
 /// `record`, which ends with the `rgce` of a Formula, then its `RgbExtra`,
 /// going on in `Continue` records. As Excel (array-constants.xls), a record
-/// holds whole headers and values of the array constants: `units` gives, for
-/// each, where it ends in `extra` and the room a record must have to take
-/// it.
-fn with_rgb_extra(mut record: Record, extra: &[u8], units: &[(usize, usize)]) -> Vec<Record> {
+/// holds whole headers and values of the array constants, the `units`.
+fn with_rgb_extra(mut record: Record, extra: &[u8], units: &[Unit]) -> Vec<Record> {
     let mut records = Vec::new();
     let mut start = 0;
-    for &(end, room) in units {
+    for &Unit { end, space } in units {
         // Excel keeps the record within 8,220 of the 8,224 it can hold.
-        if record.data.len() + room > MAX_DATA - 4 {
+        if record.data.len() + space > MAX_DATA - 4 {
             records.push(std::mem::replace(&mut record, Record::new(kind::CONTINUE)));
         }
         record = record.bytes(&extra[start..end]);

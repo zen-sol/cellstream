@@ -267,13 +267,11 @@ impl<W: Write> Writer<W> {
             check_sheet_name(name, others.chain(this.current.as_ref().map(Sheet::name)))?;
             let digit = this.styles.digit();
             let default = digit.check_options(options, GRID)?;
-            let (rows, columns) = options.frozen_panes;
-            let frozen_panes = (fit(rows, "y")?, columns);
             this.active.add(options)?;
             this.close_sheet()?;
             let mut sheet = Sheet::new(name.into(), options.column_widths, default, digit)?;
             sheet.visibility = options.visibility;
-            sheet.frozen_panes = frozen_panes;
+            sheet.frozen_panes = options.frozen_panes;
             sheet.page_orientation = options.page_orientation;
             this.budget.reserve(sheet.estimate())?;
             this.current = Some(sheet);

@@ -11,7 +11,7 @@ use super::shared_strings::SharedStrings;
 use super::stylesheet::RunFonts;
 use super::xstring::decode_xstring_counted;
 use super::{broken, flag};
-use crate::columns::DigitWidth;
+use crate::columns::{DigitWidth, FrozenPanes};
 use crate::grid::{MAX_COLUMN, MAX_ROW, PAST_THE_GRID};
 use crate::iso8601;
 use crate::memory::{Charge, MemoryBudget};
@@ -81,7 +81,7 @@ pub(super) struct SheetReader<R> {
     /// The pixels that `<sheetFormatPr>` gives to the other columns.
     default_width: Option<u16>,
     /// The frozen rows and columns of the first `<sheetView>`.
-    frozen_panes: (u32, u16),
+    frozen_panes: FrozenPanes,
     /// The digits of the Normal font, which give the pixels.
     digit: DigitWidth,
     /// The merged ranges of `<mergeCells>`, complete after the rows.
@@ -161,7 +161,7 @@ impl<R: Read + Seek> SheetReader<R> {
             at_end: false,
             widths: Vec::new(),
             default_width: None,
-            frozen_panes: (0, 0),
+            frozen_panes: FrozenPanes::default(),
             digit,
             merges: Vec::new(),
             page_setup: FirstPageSetup::default(),
@@ -661,7 +661,7 @@ impl<R: Read + Seek> SheetReader<R> {
     }
 
     /// The frozen rows and columns, once all the rows are read.
-    pub(super) fn frozen_panes(&self) -> Option<(u32, u16)> {
+    pub(super) fn frozen_panes(&self) -> Option<FrozenPanes> {
         self.done.then_some(self.frozen_panes)
     }
 
@@ -773,13 +773,13 @@ fn default_width(element: &Element<'_>, digit: DigitWidth) -> Option<u16> {
 /// §18.3.1.66), freezes: none if it only splits the window. As Excel, a split
 /// is cut to a whole number, and one that cannot be read is none (tried on
 /// 2026-12-26; spec §9.1).
-fn frozen_panes(element: &Element<'_>) -> (u32, u16) {
+fn frozen_panes(element: &Element<'_>) -> FrozenPanes {
     let attribute = |name| element.attribute(None, name).ok().flatten();
     if !matches!(
         attribute("state").as_deref(),
         Some("frozen" | "frozenSplit")
     ) {
-        return (0, 0);
+        return FrozenPanes::default();
     }
     let split = |name, last: u32| {
         let split = attribute(name).and_then(|split| split.parse::<f64>().ok());
@@ -793,10 +793,10 @@ fn frozen_panes(element: &Element<'_>) -> (u32, u16) {
             .map_or(0, |split| split as u32)
     };
     let columns = split("xSplit", u32::from(MAX_COLUMN));
-    (
-        split("ySplit", MAX_ROW),
-        u16::try_from(columns).unwrap_or(0),
-    )
+    FrozenPanes {
+        rows: split("ySplit", MAX_ROW),
+        columns: u16::try_from(columns).unwrap_or(0),
+    }
 }
 
 /// The orientation that `element`, a `<pageSetup>` ([ECMA-376-1] §18.3.1.63),
