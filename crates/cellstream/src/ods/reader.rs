@@ -1107,6 +1107,36 @@ mod tests {
         }
     }
 
+    // Spec §9.3 e §6 (#827 11.11 R17): the exact name wins, the one equal
+    // regardless of case is only the fallback, as in select_sheet.
+    #[test]
+    fn the_frozen_panes_are_those_of_the_exact_name_first() {
+        let frozen = |name: &str, rows: &str| {
+            let items = [("VerticalSplitMode", "2"), ("VerticalSplitPosition", rows)];
+            table_view(name, &items)
+        };
+        // One view whose `Tables` has both entries.
+        let both = frozen("Dati", "1").replace(
+            "</config:config-item-map-named></config:config-item-map-entry>",
+            r#"<config:config-item-map-entry config:name="DATI"><config:config-item config:name="VerticalSplitMode" config:type="short">2</config:config-item><config:config-item config:name="VerticalSplitPosition" config:type="int">2</config:config-item></config:config-item-map-entry></config:config-item-map-named></config:config-item-map-entry>"#,
+        );
+        let tables = r#"<table:table table:name="Dati"/><table:table table:name="DATI"/>"#;
+        for (views, sheet, expected) in [
+            (both.clone(), "Dati", (1, 0)),
+            (both, "DATI", (2, 0)),
+            (frozen("dati", "3"), "Dati", (3, 0)),
+        ] {
+            let source = zip(&[
+                ("mimetype", SPREADSHEET),
+                ("content.xml", &content("", tables)),
+                ("settings.xml", &settings("ooo:view-settings", &views)),
+            ]);
+            let mut reader = open(source).unwrap();
+            reader.select_sheet(sheet).unwrap();
+            assert_eq!(reader.frozen_panes().unwrap(), expected, "{sheet}: {views}");
+        }
+    }
+
     // Spec §9.3 (#827 11.12d): only `style:print-orientation` of the master
     // page that the style of the Sheet names counts, as in Excel (tried on
     // 2026-12-26); ODF 1.4 Part 3 §16.5, §16.9, §19.501, §20.333.

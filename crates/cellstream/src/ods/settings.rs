@@ -222,7 +222,11 @@ fn parse_panes<B: BufRead>(
 ) -> Result<Option<(u32, u16)>> {
     let mut place = Place::default();
     let mut in_tables = false;
-    let mut in_table = false;
+    // Of the open entry: whether it is of this Sheet, and by its exact name.
+    let mut exact = None;
+    // Spec §6: an entry equal regardless of case counts only without one of
+    // the exact name, as in select_sheet.
+    let mut fallback = None;
     // The place among the items of the one that is open.
     let mut item = None;
     let mut frozen = [false; 2];
@@ -235,11 +239,20 @@ fn parse_panes<B: BufRead>(
                         is_named(&element, "config-item-map-named", |name| name == "Tables")?;
                 }
                 7 if in_tables => {
-                    in_table = is_named(&element, "config-item-map-entry", |name| {
-                        same_sheet_name(name, sheet)
-                    })?;
+                    let entry = "config-item-map-entry";
+                    exact = if is_named(&element, entry, |name| name == sheet)? {
+                        Some(true)
+                    } else {
+                        let other = fallback.is_none()
+                            && is_named(&element, entry, |name| same_sheet_name(name, sheet))?;
+                        other.then_some(false)
+                    };
+                    if exact.is_some() {
+                        frozen = [false; 2];
+                        positions = [0; 2];
+                    }
                 }
-                8 if in_table => {
+                8 if exact.is_some() => {
                     text.clear();
                     for (at, name) in PANE_ITEMS.iter().enumerate() {
                         if is_named(&element, "config-item", |found| found == *name)? {
@@ -257,16 +270,20 @@ fn parse_panes<B: BufRead>(
                         Some(at) => positions[at / 2] = text.parse().unwrap_or(0),
                         None => {}
                     },
-                    7 if in_table => {
+                    7 if exact.is_some() => {
                         let split = |at: usize, last: u32| {
                             Some(positions[at]).filter(|&split| frozen[at] && split <= last)
                         };
                         let columns = split(0, u32::from(MAX_COLUMN)).unwrap_or(0);
                         let rows = split(1, MAX_ROW).unwrap_or(0);
-                        return Ok(Some((rows, u16::try_from(columns).unwrap_or(0))));
+                        let panes = Some((rows, u16::try_from(columns).unwrap_or(0)));
+                        if exact.take() == Some(true) {
+                            return Ok(panes);
+                        }
+                        fallback = panes;
                     }
                     6 => in_tables = false,
-                    5 if place.in_views => return Ok(None),
+                    5 if place.in_views => return Ok(fallback),
                     _ => {}
                 }
                 place.leave();
