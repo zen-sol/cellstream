@@ -166,7 +166,6 @@ fn an_encrypted_xlsx_opens_with_its_password() {
 /// its title.
 fn read_all(path: &str, options: ReadOptions) -> Vec<String> {
     let mut reader = open_path(path, options).unwrap();
-    assert_eq!(reader.format(), Format::Ods);
     let mut all = vec![format!("{:?}", reader.properties().unwrap().title)];
     for sheet in 0..reader.sheets().unwrap().len() {
         reader.select_sheet(sheet).unwrap();
@@ -211,6 +210,77 @@ fn an_encrypted_ods_opens_with_its_password() {
 }
 
 /// As [`write_rows`], an xlsx.
+fn assert_encrypted(path: &str) {
+    let error = open_path(path, ReadOptions::default()).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::Encrypted, "{path}");
+}
+
+/// What the `encrypted` example writes, as `read_all` shows it.
+const WRITTEN: [&str; 5] = [
+    "Some(\"a secret title\")",
+    "secret",
+    "0 0 String(\"segreto\")",
+    "0 1 Number(1234.5)",
+    "0 2 Bool(true)",
+];
+
+// Spec §9.5: LibreOffice reads what cellstream encrypts
+// (`scripts/encrypted_fixtures.py`, whose conversions are in clear).
+#[test]
+fn libreoffice_reads_our_encrypted_files() {
+    let folder = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/files/libreoffice/written-encrypted"
+    );
+    let password = || ReadOptions::default().password(PASSWORD);
+    for (ours, theirs) in [
+        ("written.xlsx", "from-xlsx.ods"),
+        ("written.ods", "from-ods.xlsx"),
+    ] {
+        let ours = format!("{folder}/{ours}");
+        assert_encrypted(&ours);
+        assert_eq!(read_all(&ours, password()), WRITTEN, "{ours}");
+        let theirs = read_all(&format!("{folder}/{theirs}"), ReadOptions::default());
+        assert_eq!(theirs, WRITTEN, "{ours}");
+    }
+}
+
+// Spec §9.5: Excel opens our xlsx and saves it back with the same password
+// (`make-fixtures.ps1 -Only encrypted`).
+#[test]
+fn excel_saves_back_our_encrypted_xlsx() {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/files/excel/protection-encrypted-written-resaved.xlsx"
+    );
+    assert_encrypted(path);
+    let read = read_all(path, ReadOptions::default().password(PASSWORD));
+    assert_eq!(read, WRITTEN);
+}
+
+// Spec §9.5: Excel encrypts with its own password and then asks for none,
+// whatever it is given (`generation-log-encrypted.json`).
+#[test]
+fn the_files_of_excel_with_its_password_open_without_one() {
+    let fixtures = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/files/excel");
+    for name in ["velvet-sweatshop.xlsx", "velvet-sweatshop.xls"] {
+        let path = format!("{fixtures}/{name}");
+        let bytes = fs::read(&path).unwrap();
+        assert_eq!(bytes[..4], [0xD0, 0xCF, 0x11, 0xE0], "{name}");
+        for options in [
+            ReadOptions::default(),
+            ReadOptions::default().password("wrong"),
+        ] {
+            let read = read_all(&path, options);
+            assert_eq!(read[1..], ["secret", "0 0 String(\"encrypted\")"], "{name}");
+        }
+    }
+    // An xls in clear starts with the same bytes: that this one is encrypted
+    // shows in its `FilePass`.
+    let xls = fs::read(format!("{fixtures}/velvet-sweatshop.xls")).unwrap();
+    assert!(!xls.windows(9).any(|bytes| bytes == b"encrypted"));
+}
+
 fn write_xlsx(rows: u32, options: WriteOptions) -> Vec<u8> {
     write_rows(Format::Xlsx, rows, options)
 }

@@ -18,11 +18,15 @@ Rigenerare cambia i byte (LibreOffice registra date e versione in `meta.xml`): s
 
 Il 2026-12-23 con LibreOffice 26.8.3.1 (build `861effc5289d539f15c4c18d1ba8579ffd78728b`, Windows x86-64; la versione è anche in `meta:generator` di ogni `meta.xml`), con l'interfaccia in inglese ([#393](https://github.com/zen-sol/cellstream/issues/393)): 52 ods su 53 xlsx. Rispetto alla generazione del 2026-11-29, stessa versione con l'interfaccia in italiano, cambiano solo i nomi degli Error Value, `Pagina` e `Estremità linea` negli stili, l'ordine delle pagine master e i risultati di `NOW`, `TODAY`, `RAND` e `RANDARRAY`, che LibreOffice ricalcola sempre.
 
-Non convertite: `protection-encrypted.xlsx` e `protection-encrypted-255.xlsx`, cifrate con password; LibreOffice headless esce con il codice 1.
+Non convertite: `protection-encrypted.xlsx`, `protection-encrypted-255.xlsx` e `protection-encrypted-written-resaved.xlsx`, cifrate con password (LibreOffice headless esce con il codice 1), e `velvet-sweatshop.xlsx`.
 
 ## File cifrati ([Fase 11, 11.8d](https://github.com/zen-sol/cellstream/issues/827))
 
 In [`encrypted/`](encrypted/) `properties.xlsx` salvata in ods con la password `pàss€1` da LibreOffice 26.8.3.1, con l'interfaccia in inglese, in tre versioni di ODF (`DefaultVersion` di `/org.openoffice.Office.Common/Save/ODF`): `blowfish.ods` (1.0/1.1), `aes256-cbc.ods` (1.4) e `argon2id.ods` (1.4 esteso, il default, un solo `encrypted-package`). Si leggono come `properties.ods` (`tests/password.rs`); le forme e i parametri sono in §9.5 della spec. `cargo xtask libreoffice fixtures` non le rigenera.
+
+## I nostri file cifrati ([Fase 11, 11.11 R30](https://github.com/zen-sol/cellstream/issues/827))
+
+In [`written-encrypted/`](written-encrypted/), rifatti da `scripts/encrypted_fixtures.py` col Python di LibreOffice: `written.xlsx` e `written.ods`, scritti da cellstream (esempio `encrypted`) con la password `pàss€1`, e ciò che LibreOffice ne salva senza password nell'altro formato (`from-xlsx.ods`, `from-ods.xlsx`). La conversione headless non prende password: lo script passa da UNO, e i test (`tests/password.rs`) leggono i file senza LibreOffice. Rigenerarli cambia sale e chiavi.
 
 ## Sheet attivo ([Fase 11, 11.11 R24](https://github.com/zen-sol/cellstream/issues/827))
 
