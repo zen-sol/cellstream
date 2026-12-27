@@ -254,6 +254,8 @@ fn custom_value(kind: Kind, text: String) -> Option<PropertyValue> {
     match kind {
         Kind::Text => Some(PropertyValue::String(text)),
         Kind::Float => PropertyValue::number(&text),
+        // Excel also reads `1` as Yes here, but no `0` (spec §5.6).
+        Kind::Boolean if text.trim() == "1" => Some(PropertyValue::Bool(true)),
         Kind::Boolean => odf_boolean(&text).map(PropertyValue::Bool),
         Kind::Date => iso8601::instant(&text).map(PropertyValue::Timestamp),
         Kind::Other => None,
