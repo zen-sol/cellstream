@@ -116,6 +116,10 @@ In [`frozen-panes/`](frozen-panes/), rifatti da `scripts/frozen_panes_probes.py 
 
 In [`empty-paragraph/`](empty-paragraph/), rifatti da `scripts/empty_paragraph_probes.py`: `source.ods`, scritto a mano, con `="a"` e `zz` in cache tre volte (col testo, senza paragrafo, con `<text:p/>` vuoto), e l'xlsx che LibreOffice 26.8.3.1 ne fa con `ODFRecalcMode` "mai": `zz`, `zz`, `a`. Col paragrafo vuoto scarta il Cached Result e ricalcola, ciò che §9.3 evita allo zero. La prova usa una String perché le Formule numeriche, Bool e di durata di un ods le ricalcola comunque (provati i modi 0, 1 e 2: `=1+1` con 99 in cache dà sempre 2).
 
+## Nomi e codici per lingua ([Fase 11, 11.11 R33](https://github.com/zen-sol/cellstream/issues/827))
+
+`add-in-names-by-language.txt` (lingua, nome inglese, nome localizzato delle 93 funzioni dell'Analysis ToolPak) e `error-codes-by-language.txt` (lingua, codice inglese, codice localizzato degli Error Value che LibreOffice traduce), separati da tab, per 29 lingue: li rifà `python -I scripts/language_probes.py SOFFICE` da LibreOffice 26.8.3.1 (il nome con `FORMULA()`, il codice dal testo della Cell). Li leggono per intero i test di `xls/add_in_names.rs` e di `ods/error_codes.rs`; i 13 nomi che sono solo di LibreOffice (`INT.EFFETTIVO`, `LAUFZEIT`…) stanno nel test come eccezioni.
+
 ## Codici d'errore localizzati ([#800](https://github.com/zen-sol/cellstream/issues/800))
 
 `written/localized-errors-de.ods` è un fods con una costante d'errore per riga (`of:=10^1000`, `#NUM!`, `#NULL!`, `#N/A`, `#REF!`, `#NAME?`, `#VALUE!`, `#DIV/0!`, `#SPILL!`, `#CALC!`, `#GETTING_DATA` e altre), convertito da LibreOffice 26.8.3.1 con `UILocale` `de`. Lo stesso giro in 29 lingue ha dato la tabella di `ods/error_codes.rs`: LibreOffice traduce quei primi nove (non `#CALC!` e i successivi, che per lui sono `#NAME?`). Serve l'MSI completo, estratto con `msiexec /a`: un'installazione senza i pacchetti delle lingue scrive quella del sistema.
