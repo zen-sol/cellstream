@@ -1,0 +1,19 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/excel/sheets.ods
+---
+[property]
+company Some("") → None
+modified Some(Timestamp { seconds: 1795035067 }) → Some(Timestamp { seconds: 1798383470 })
+[sheet]
+1 "Foglio con spazi" Visible → "Foglio_con_spazi" Visible
+2 "àèé 日本" Visible → "àèé_日本" Visible
+5 "veryhidden" VeryHidden → "veryhidden" Hidden
+[width]
+0!A:XFD - → 64
+1!A:XFD - → 64
+2!A:XFD - → 64
+3!A:XFD - → 64
+4!A:XFD - → 64
+5!A:XFD - → 64
+6!A:XFD - → 64

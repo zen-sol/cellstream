@@ -1551,6 +1551,63 @@ function Build-Sheets {
     }
 }
 
+# --- sheet-visibility (#827 11.7a, #473) ------------------------------------
+# What Excel does with a Workbook without a visible Sheet, which it cannot save:
+# Sheet `Aa` of a Workbook with `Bb` hidden and `Cc` very hidden (hidden in ods)
+# is hidden in the bytes. The log has `Visible` of each Sheet, or null if Excel
+# does not open the file. Also the ods of `sheets.xlsx`.
+function Build-SheetVisibility {
+    $dir = Join-Path $Out 'sheet-visibility'
+    [void](New-Item -ItemType Directory -Force $dir)
+    $result = [ordered]@{}
+    foreach ($fmt in 'xlsx', 'xls', 'ods') {
+        $wb = New-Book
+        $s = $wb.Worksheets.Item(1); $s.Name = 'Aa'; Set-Value $s.Range('A1') ('Aa')
+        foreach ($n in 'Bb', 'Cc') {
+            $s = $wb.Worksheets.Add([Type]::Missing, $s); $s.Name = $n; Set-Value $s.Range('A1') ($n)
+        }
+        $wb.Worksheets.Item('Bb').Visible = $xlSheetHidden
+        $wb.Worksheets.Item('Cc').Visible = if ($fmt -eq 'ods') { $xlSheetHidden } else { $xlSheetVeryHidden }
+        $wb.Worksheets.Item('Aa').Activate()
+        Save-All $wb "sheet-visibility\base" @($fmt)
+        $wb.Close($false)
+        $path = Join-Path $dir "hidden.$fmt"
+        Copy-Item (Join-Path $dir "base.$fmt") $path -Force
+        if ($fmt -eq 'xlsx') {
+            $xml = Get-ZipText $path 'xl/workbook.xml'
+            if (-not $xml.Contains('name="Aa"')) { throw "no Sheet Aa in $xml" }
+            Set-ZipText $path 'xl/workbook.xml' $xml.Replace('name="Aa"', 'name="Aa" state="hidden"')
+        } elseif ($fmt -eq 'xls') {
+            # BoundSheet8 of `Aa`: hsState is 2 bytes before its name.
+            $bytes = [IO.File]::ReadAllBytes($path)
+            $at = [Text.Encoding]::GetEncoding(28591).GetString($bytes).IndexOf("$([char]2)$([char]0)Aa", [StringComparison]::Ordinal)
+            if ($at -lt 10 -or $bytes[$at - 10] -ne 0x85) { throw "no BoundSheet8 of Aa in $path" }
+            $bytes[$at - 2] = 1
+            [IO.File]::WriteAllBytes($path, $bytes)
+        } else {
+            # `Aa` takes the table style of `Bb`, which hides it.
+            $xml = Get-ZipText $path 'content.xml'
+            if ($xml -notmatch 'table:name="Bb" table:style-name="([^"]+)"') { throw "no table Bb in $xml" }
+            $hidden = $Matches[1]
+            $new = $xml -replace '(table:name="Aa" table:style-name=")[^"]+', "`${1}$hidden"
+            if ($new -ceq $xml) { throw "no table Aa to hide in $xml" }
+            Set-ZipText $path 'content.xml' $new
+        }
+        foreach ($name in "base.$fmt", "hidden.$fmt") {
+            try {
+                $wb = $xl.Workbooks.Open((Join-Path $dir $name), 0, $true)
+                $result[$name] = @{ visible = @($wb.Sheets | ForEach-Object { $_.Visible }) }
+                $wb.Close($false)
+            } catch { $result[$name] = @{ visible = $null; error = $_.Exception.Message } }
+        }
+    }
+    $log['sheetVisibility'] = $result
+    $wb = $xl.Workbooks.Open((Join-Path $Out 'sheets.xlsx'), 0, $true)
+    $wb.RemovePersonalInformation = $true
+    Save-All $wb 'sheets' @('ods')
+    $wb.Close($false)
+}
+
 # --- protection ------------------------------------------------------------
 function Build-Protection {
     $wb = New-Book; $ws = $wb.Worksheets.Item(1); $ws.Name = 'secret'
@@ -3907,7 +3964,7 @@ function Build-PasswordLimits {
 $builders = [ordered]@{
     'values' = ${function:Build-Values}; 'dates-1904' = ${function:Build-Dates1904}; 'formulas' = ${function:Build-Formulas}; 'formula-probes' = ${function:Build-FormulaProbes}
     'styles' = ${function:Build-Styles}; 'merged' = ${function:Build-Merged}; 'column-widths' = ${function:Build-ColumnWidths}
-    'properties' = ${function:Build-Properties}; 'sheets' = ${function:Build-Sheets}; 'protection' = ${function:Build-Protection}
+    'properties' = ${function:Build-Properties}; 'sheets' = ${function:Build-Sheets}; 'sheet-visibility' = ${function:Build-SheetVisibility};'protection' = ${function:Build-Protection}
     'macro' = ${function:Build-Macro}; 'rich-errors' = ${function:Build-RichErrors}; 'theme-colors' = ${function:Build-ThemeColors}
     'sst-rich-continue' = ${function:Build-SstRichContinue}; 'formula-names' = ${function:Build-FormulaNames}
     'shared-formulas' = ${function:Build-SharedFormulas}; 'array-formulas' = ${function:Build-ArrayFormulas}

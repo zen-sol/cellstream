@@ -1,0 +1,60 @@
+﻿{
+    "generatedAt":  "2026-12-27T14:57:49Z",
+    "excelVersion":  "16.0",
+    "excelBuild":  20625,
+    "uiLanguage":  1040,
+    "decimalSep":  ",",
+    "listSep":  ";",
+    "standardFont":  "Aptos Narrow 11",
+    "dpi":  96,
+    "columnWidths":  [
+
+                     ],
+    "notes":  [
+
+              ],
+    "sheetVisibility":  {
+                            "base.xlsx":  {
+                                              "visible":  [
+                                                              -1,
+                                                              0,
+                                                              2
+                                                          ]
+                                          },
+                            "hidden.xlsx":  {
+                                                "error":  "Impossibile trovare la proprietà Open per la classe Workbooks.",
+                                                "visible":  null
+                                            },
+                            "base.xls":  {
+                                             "visible":  [
+                                                             -1,
+                                                             0,
+                                                             2
+                                                         ]
+                                         },
+                            "hidden.xls":  {
+                                               "visible":  [
+                                                               0,
+                                                               0,
+                                                               2
+                                                           ]
+                                           },
+                            "base.ods":  {
+                                             "visible":  [
+                                                             -1,
+                                                             0,
+                                                             0
+                                                         ]
+                                         },
+                            "hidden.ods":  {
+                                               "visible":  [
+                                                               -1,
+                                                               0,
+                                                               0
+                                                           ]
+                                           }
+                        },
+    "failed":  [
+
+               ]
+}
