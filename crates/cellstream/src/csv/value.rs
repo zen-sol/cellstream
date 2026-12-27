@@ -15,7 +15,7 @@ use crate::{Date, Value};
 /// # Errors
 ///
 /// [`ErrorKind::InvalidValue`] for NaN or ±∞, leaving `out` as it was.
-pub(super) fn value_text(
+pub(crate) fn value_text(
     value: &Value<'_>,
     decimal_separator: char,
     out: &mut String,
