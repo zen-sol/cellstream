@@ -699,20 +699,22 @@ impl Conversion {
                 self.sheets.insert(key);
             }
         }
-        let mut copied = false;
+        // Before any loss, or a strict conversion fails on a chart instead.
+        if self.sheets.is_empty() {
+            return Err(no_worksheet());
+        }
         for index in 0..self.reader.sheets()?.len() {
             let Some(sheet) = self.sheet(index)? else {
                 continue;
             };
             if sheet.kind() == SheetKind::Worksheet {
                 self.copy_sheet(index)?;
-                copied = true;
             } else {
                 let message = format!("a {:?} has no Cells to convert", sheet.kind());
                 self.log.lose_sheet(&sheet, message)?;
             }
         }
-        if copied { Ok(()) } else { Err(no_worksheet()) }
+        Ok(())
     }
 
     /// The Sheet a csv takes: `chosen`, or the first visible worksheet, or

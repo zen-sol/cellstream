@@ -468,9 +468,12 @@ fn a_workbook_of_charts_only_is_an_error() {
     }
     let from = dir.path().join("from.xls");
     std::fs::write(&from, bytes).unwrap();
-    let error = json(&from, None, ExportOptions::default()).unwrap_err();
-    assert_eq!(error.kind(), ErrorKind::Usage, "{error}");
-    assert!(!from.with_extension("json").exists());
+    for strict in [false, true] {
+        let options = ExportOptions::default().strict(strict);
+        let error = json(&from, None, options).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Usage, "{error}");
+        assert!(!from.with_extension("json").exists());
+    }
 }
 
 // User decision (#645, 2026-12-27): an array Formula has its text as the
