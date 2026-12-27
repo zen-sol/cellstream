@@ -14,6 +14,10 @@ input=$(cat)
 # Cargo.toml does not block a later `grep` of a .rs file (#311).
 commands=$(sed -e 's/"command": *"/\n/' -e 's/\\n/\n/g' <<<"$input" | tr ';&|' '\n\n\n')
 
+# A redirection to a folder of probes edits no source: it goes away before the
+# match, unless a `../` on its line could lead back to the sources (phase 11).
+commands=$(sed -E '/\.\.\//!s#>>? *(([^ <>"]*/)?(\.ralph|target)/|[^ <>"]*/tmp/)[^ <>"]*##g' <<<"$commands")
+
 per_command=(
   # sed -i / --in-place at the start of a command (not in prose, such as
   # a commit message), with a .rs file as the last argument (a .rs named

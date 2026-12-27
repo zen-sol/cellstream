@@ -16,6 +16,10 @@ scripts/ralph.py notifies the boxes a session has done.
 Fails without editing when the line is missing, already ticked or ambiguous,
 or when a comment of the issue already starts with `**SUBPART fatta**`:
 another session may have done it.
+Fails too when the box, without the boxes nested under it, names Excel,
+LibreOffice or .ralph/prove and its commit or PR touches no file of
+crates/cellstream/tests/files/, unless HANDOFF has a line `Fixture: `: the
+fixture that already proves the fact, or why none is needed.
 Warns about each issue the box, or a box nested under it, cites and that is
 still open: the PR that completes it has `Closes #N` in its body.
 A fix of the phase review is a sub-part too: `7.16 R2`, nested under 7.16.
@@ -29,6 +33,7 @@ from pathlib import Path
 
 STATE = Path(__file__).resolve().parent.parent / ".ralph"
 DONE = STATE / "fatte.txt"
+FIXTURES = "crates/cellstream/tests/files/"
 
 
 def gh(*args, stdin=None):
@@ -70,6 +75,22 @@ def box_lines(body, line):
             break
         text.append(below)
     return text
+
+
+def lacks_fixture(box, files, handoff):
+    """Whether `box`, the lines of box_lines, states a fact on Excel or
+    LibreOffice that neither `files`, the paths of its commit or PR, nor a
+    `Fixture: ` line of `handoff` proves. A nested box answers for itself."""
+    own = [box[0]]
+    for line in box[1:]:
+        if re.match(r"\s*- \[[ x]\] ", line):
+            break
+        own.append(line)
+    return (
+        re.search(r"\bExcel\b|\bLibreOffice\b|\.ralph/prove", "\n".join(own)) is not None
+        and not any(path.startswith(FIXTURES) for path in files)
+        and not re.search(r"^[-* ]*Fixture:[* ]*[^\s*]", handoff or "", re.M)
+    )
 
 
 def cited_issues(body, line, tracking):
@@ -123,9 +144,21 @@ def main(args):
         ).stdout.strip()
         repo = gh("repo", "view", "--json", "url", "-q", ".url").strip()
         link = commit_link(repo, sha)
+        files = subprocess.run(
+            ["git", "show", "--name-only", "--format=", sha],
+            capture_output=True, text=True, encoding="utf8", check=True,
+        ).stdout
     else:
         url = gh("pr", "view", pr, "--json", "url", "-q", ".url").strip()
         link = f" ([PR #{pr}]({url}))"
+        pages = f"repos/{{owner}}/{{repo}}/pulls/{pr}/files?per_page=100"
+        files = gh("api", "--paginate", pages, "-q", ".[].filename")
+    if lacks_fixture(box_lines(body, line), files.splitlines(), handoff):
+        sys.exit(
+            f"tick: {subpart} names Excel, LibreOffice or .ralph/prove, and {pr} touches no"
+            f" file of {FIXTURES}: add the fixture and its test, or a line `Fixture: ` to the"
+            " handoff with the one that already proves the fact, or why none is needed"
+        )
     ticked = line.group(0).replace("- [ ]", "- [x]", 1) + link
     cited = cited_issues(body, line, issue)
     body = body[: line.start()] + ticked + body[line.end() :]

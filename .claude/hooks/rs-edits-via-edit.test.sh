@@ -42,6 +42,19 @@ expect block "sed -i 's/a/b/' crates/cellstream/src/xls/reader.rs 2>&1"
 expect block "sed -i 's/a/b/' src/x.rs 2>/dev/null"
 expect block "perl -pi -e 's/a/b/' src/x.rs 2>&1"
 
+# Phase 11 (#827): a redirection to a folder of probes passes, one to a source
+# on the same line does not.
+expect allow "cat > .ralph/prove/x.rs <<'EOF'
+fn main() {}
+EOF"
+expect allow "echo x > target/x.rs"
+expect allow "echo x >> /c/Users/me/cellstream/target/probe/x.rs"
+expect allow "echo x > /tmp/x.rs"
+expect block "echo x > .ralph/x.rs; echo x > src/x.rs"
+expect block "echo x > target/../src/x.rs"
+expect block "echo x > src/mytarget/x.rs"
+expect block "sed -i 's/a/b/' src/x.rs > target/x.rs"
+
 expect allow "cargo test -q"
 expect allow "sed -n 1,10p a.rs 2>&1"
 expect allow "sed -n 1,20p src/x.rs"
