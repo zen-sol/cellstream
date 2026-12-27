@@ -1751,13 +1751,16 @@ fn immediate_calls_as_excel_saves_them() {
 
 // Spec §5.2 (#616): the optional parameters of `LAMBDA`, typed into Excel and
 // saved as xlsx, xls and ods, and the xlsx of cellstream (README of the
-// fixtures). In xls Excel loses every one, in ods it keeps only `MAP`.
+// fixtures). In xls Excel loses every one, in ods it keeps only `MAP`;
+// LibreOffice writes them all, with `_xlfn.lambda` and `_xlop.` (#799).
 #[test]
 fn optional_parameters_as_excel_saves_them() {
     for (name, kept) in [
         ("optional-parameters.xlsx", 1..=6),
         ("optional-parameters-written.xlsx", 1..=6),
         ("optional-parameters.ods", 5..=5),
+        // The immediate calls of the other rows read as `None` in ods (§9.3).
+        ("../libreoffice/optional-parameters.ods", 4..=5),
     ] {
         let calls = immediate_calls(name);
         assert_eq!(calls.len(), 6, "{name}");
@@ -1768,6 +1771,38 @@ fn optional_parameters_as_excel_saves_them() {
     }
     for call in immediate_calls("optional-parameters.xls") {
         assert_eq!(call.2.as_deref(), Some("=#VALUE!"), "{}", call.0);
+    }
+}
+
+// Spec §5.2 (#799): the ods that LibreOffice converts from the typed spill
+// probes reads each `#` as the xlsx, while Excel shows `#NAME?` in every one
+// of its Formulas (`generation-log-libreoffice-reopen.json`).
+#[test]
+fn libreoffice_spills_read_where_excel_shows_no_name() {
+    let log = std::fs::read_to_string(fixture("generation-log-libreoffice-reopen.json")).unwrap();
+    let log: serde_json::Value = serde_json::from_str(log.trim_start_matches('\u{feff}')).unwrap();
+    let shown = log["spillProbesTyped"].as_object().unwrap();
+    assert_eq!(shown.len(), 8);
+    let mut reader = open_path(
+        fixture("../libreoffice/spill-probes-typed.ods"),
+        ReadOptions::default(),
+    )
+    .unwrap();
+    reader.select_sheet(0).unwrap();
+    let rows: Vec<cellstream::Row> = reader.rows().collect::<cellstream::Result<_>>().unwrap();
+    for (row, (address, excel)) in rows.iter().zip(shown) {
+        let excel = excel.as_str().unwrap();
+        assert!(excel.ends_with("Text '#NOME?'"), "{address}: {excel}");
+        assert!(excel.contains("_xlfn.anchorarray("), "{address}: {excel}");
+        let formula = row.get(1).unwrap().formula().unwrap();
+        // LibreOffice turns `D1:E1#` into a spill of `D1:E1`, which no `#`
+        // writes: the call stays.
+        if address == "B2" {
+            assert_eq!(formula, "=SUM(_xlfn.anchorarray(D1:E1))");
+        } else {
+            assert!(formula.contains("E1#"), "{address}: {formula}");
+            assert!(!formula.contains("_xlfn"), "{address}: {formula}");
+        }
     }
 }
 

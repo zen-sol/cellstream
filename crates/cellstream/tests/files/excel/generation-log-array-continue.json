@@ -1,0 +1,23 @@
+﻿{
+    "generatedAt":  "2026-12-27T17:11:48Z",
+    "excelVersion":  "16.0",
+    "excelBuild":  20625,
+    "uiLanguage":  1040,
+    "decimalSep":  ",",
+    "listSep":  ";",
+    "standardFont":  "Aptos Narrow 11",
+    "dpi":  96,
+    "columnWidths":  [
+
+                     ],
+    "notes":  [
+
+              ],
+    "arrayContinue":  {
+                          "xlsx":  "opened, C1 \u00272\u0027",
+                          "xls":  "not opened: Problema durante il tentativo di apertura del file. Per garantire la protezione del computer è stata pertanto impedita l\u0027apertura del file."
+                      },
+    "failed":  [
+
+               ]
+}

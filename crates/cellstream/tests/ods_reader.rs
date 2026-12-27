@@ -1526,6 +1526,11 @@ fn the_rows_of_excel_and_libreoffice_read() {
             "external-links-resaved.ods 0 1",
             "external-links-resaved.ods 0 2",
             "ods-formulas.ods 49 2",
+            // The immediate calls that LibreOffice writes.
+            "optional-parameters.ods 0 2",
+            "optional-parameters.ods 1 2",
+            "optional-parameters.ods 2 2",
+            "optional-parameters.ods 5 2",
         ]
     );
 }
