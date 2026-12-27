@@ -3796,6 +3796,57 @@ function Build-NormalFont {
     Remove-Item $temp -Recurse -Force
 }
 
+# --- frozen-panes (#827 11.11 R25) ------------------------------------------
+# One Sheet for each case, frozen or split as in the window of Excel, saved in
+# the three formats. Then the forms that Excel does not write
+# (scripts/frozen_panes_probes.py): the log has the `<pane>` that Excel saves
+# of what it reads in the first Sheet of each, or that it refuses the file.
+function Build-FrozenPanes {
+    $wb = New-Book
+    # name, rows, columns, scroll before the split, frozen
+    $sheets = @(
+        @('both', 2, 1, 1, $true), @('row', 1, 0, 1, $true), @('column', 0, 1, 1, $true),
+        @('scrolled', 2, 0, 5, $true), @('split', 3, 0, 1, $false))
+    for ($i = 0; $i -lt $sheets.Count; $i++) {
+        $name, $rows, $columns, $scroll, $frozen = $sheets[$i]
+        if ($i -gt 0) { [void]$wb.Worksheets.Add($Missing, $wb.Worksheets.Item($i)) }
+        $ws = $wb.Worksheets.Item($i + 1); $ws.Name = $name
+        Set-Value $ws.Range('A1') ($name)
+        $ws.Activate()
+        $window = $wb.Windows.Item(1)
+        $window.ScrollRow = $scroll
+        if ($frozen) {
+            # As the user does: select the first Cell that scrolls, then
+            # Freeze Panes. A split set first would save `frozenSplit`.
+            [void]$ws.Cells.Item($scroll + $rows, 1 + $columns).Select()
+            $window.FreezePanes = $true
+        } else {
+            $window.SplitRow = $rows
+        }
+    }
+    $wb.Worksheets.Item(1).Activate()
+    Save-All $wb 'frozen-panes' @('xlsx', 'ods', 'xls')
+    $wb.Close($false)
+
+    $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\..\..')).Path
+    $cases = Join-Path $Out 'frozen-panes'
+    & python -I (Join-Path $repo 'scripts\frozen_panes_probes.py') $cases (Join-Path $Out 'frozen-panes.xls')
+    if ($LASTEXITCODE -ne 0) { throw "scripts/frozen_panes_probes.py failed ($LASTEXITCODE)" }
+    $copy = Join-Path $env:TEMP 'cellstream-frozen-panes.xlsx'
+    $result = [ordered]@{}
+    foreach ($f in Get-ChildItem $cases -File | Sort-Object Name) {
+        try { $wb = $xl.Workbooks.Open($f.FullName, 0, $true) }
+        catch { $result[$f.Name] = [ordered]@{ refused = $true }; continue }
+        if (Test-Path $copy) { Remove-Item $copy -Force }
+        $wb.SaveAs($copy, $xlOpenXMLWorkbook)
+        $wb.Close($false)
+        $pane = [regex]::Match((Get-ZipText $copy 'xl/worksheets/sheet1.xml'), '<pane [^>]*/>').Value
+        $result[$f.Name] = [ordered]@{ pane = $pane }
+    }
+    if (Test-Path $copy) { Remove-Item $copy -Force }
+    $log['frozenPanes'] = $result
+}
+
 # --- password-limits (#827 11.8a, #32) --------------------------------------
 # What Excel does with an empty password, with the longest ones, counted in
 # characters or in UTF-16 units, and with a password for a file that has none.
@@ -3869,6 +3920,7 @@ $builders = [ordered]@{
     'unread-contents' = ${function:Build-UnreadContents}
     'script' = ${function:Build-Script}; 'rich-text' = ${function:Build-RichText}
     'password-limits' = ${function:Build-PasswordLimits}
+    'frozen-panes' = ${function:Build-FrozenPanes}
 }
 # Not part of a full run: it needs the corpus (`cargo xtask corpus fetch`).
 if ($Only -contains 'corpus-probes') { $builders['corpus-probes'] = ${function:Build-CorpusProbes} }

@@ -123,6 +123,70 @@ fn a_csv_ignores_the_frozen_panes_and_has_none() {
     assert_eq!(panes(&mut reader, 0), (0, 0));
 }
 
+/// The frozen panes of each of the first `sheets` Sheets of the file `name` in
+/// `tests/files`.
+fn fixture(name: &str, sheets: usize) -> Vec<(u32, u16)> {
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/files");
+    let mut reader = open(std::fs::read(folder.join(name)).unwrap());
+    (0..sheets).map(|index| panes(&mut reader, index)).collect()
+}
+
+// Sheets `both`, `row`, `column`, `scrolled` (frozen after scrolling to row 5)
+// and `split`, frozen in the window of Excel. Excel writes no `settings.xml`.
+#[test]
+fn the_frozen_panes_of_excel_read_the_same_in_xlsx_and_xls() {
+    let expected = [(2, 1), (1, 0), (0, 1), (2, 0), (0, 0)];
+    for format in ["xlsx", "xls"] {
+        let read = fixture(&format!("excel/frozen-panes.{format}"), 5);
+        assert_eq!(read, expected, "{format}");
+    }
+    assert_eq!(fixture("excel/frozen-panes.ods", 5), [(0, 0); 5]);
+}
+
+/// The frozen rows and columns of the `<pane>` that Excel saves.
+fn saved(pane: &str) -> (u32, u16) {
+    let value = |name: &str| {
+        let (_, rest) = pane.split_once(&format!(" {name}=\""))?;
+        rest.split_once('"').map(|(value, _)| value)
+    };
+    if !matches!(value("state"), Some("frozen" | "frozenSplit")) {
+        return (0, 0);
+    }
+    let count = |name| value(name).map_or(0, |count| count.parse().unwrap());
+    (count("ySplit"), u16::try_from(count("xSplit")).unwrap())
+}
+
+// The log has the `<pane>` that Excel saves of each file, or that it refuses
+// it: then we read what spec §9.1 says of an unreadable axis.
+#[test]
+fn a_pane_reads_as_excel_saves_it() {
+    let log = include_str!("files/excel/generation-log-frozen-panes.json");
+    let log: serde_json::Value = serde_json::from_str(log.trim_start_matches('\u{feff}')).unwrap();
+    let cases = log["frozenPanes"].as_object().unwrap();
+    assert_eq!(cases.len(), 13);
+    for (name, seen) in cases {
+        let expected = match name.as_str() {
+            "min.xlsx" => (1, 0),
+            "negative.xlsx" | "rows-1048576.xlsx" => (0, 0),
+            // Excel keeps it: spec §9.2 reads an `x` past 255 as 0.
+            "x-256.xls" => (2, 0),
+            _ => saved(seen["pane"].as_str().unwrap()),
+        };
+        let read = fixture(&format!("excel/frozen-panes/{name}"), 1);
+        assert_eq!(read, [expected], "{name}");
+    }
+}
+
+// Sheets `row`, `column` and `both`, written by cellstream in ods, and the xlsx
+// that LibreOffice saves of it.
+#[test]
+fn libreoffice_keeps_the_frozen_panes_of_our_ods() {
+    for name in ["written.ods", "written.xlsx"] {
+        let read = fixture(&format!("libreoffice/frozen-panes/{name}"), 3);
+        assert_eq!(read, [(1, 0), (0, 1), (2, 3)], "{name}");
+    }
+}
+
 // Excel refuses an xlsx with a pane that has neither `topLeftCell` nor
 // `activePane` (tried on 2026-12-26).
 #[test]

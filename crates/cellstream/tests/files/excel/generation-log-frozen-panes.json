@@ -1,0 +1,60 @@
+﻿{
+    "generatedAt":  "2026-12-27T14:42:16Z",
+    "excelVersion":  "16.0",
+    "excelBuild":  20625,
+    "uiLanguage":  1040,
+    "decimalSep":  ",",
+    "listSep":  ";",
+    "standardFont":  "Aptos Narrow 11",
+    "dpi":  96,
+    "columnWidths":  [
+
+                     ],
+    "notes":  [
+
+              ],
+    "frozenPanes":  {
+                        "fraction.xlsx":  {
+                                              "pane":  "\u003cpane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\"/\u003e"
+                                          },
+                        "frozen-split.xlsx":  {
+                                                  "pane":  "\u003cpane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozenSplit\"/\u003e"
+                                              },
+                        "min.xlsx":  {
+                                         "refused":  true
+                                     },
+                        "negative.xlsx":  {
+                                              "refused":  true
+                                          },
+                        "no-split-0.xls":  {
+                                               "pane":  "\u003cpane xSplit=\"1\" ySplit=\"2\" topLeftCell=\"B3\" activePane=\"bottomRight\" state=\"frozenSplit\"/\u003e"
+                                           },
+                        "no-split-1.xls":  {
+                                               "pane":  "\u003cpane xSplit=\"1\" ySplit=\"2\" topLeftCell=\"B3\" activePane=\"bottomRight\" state=\"frozen\"/\u003e"
+                                           },
+                        "rows-1048575.xlsx":  {
+                                                  "pane":  "\u003cpane ySplit=\"1048575\" topLeftCell=\"A1048576\" activePane=\"bottomLeft\" state=\"frozen\"/\u003e"
+                                              },
+                        "rows-1048576.xlsx":  {
+                                                  "refused":  true
+                                              },
+                        "unknown-state.xlsx":  {
+                                                   "pane":  "\u003cpane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\"/\u003e"
+                                               },
+                        "x-255-no-split-0.xls":  {
+                                                     "pane":  "\u003cpane xSplit=\"255\" ySplit=\"2\" topLeftCell=\"B3\" activePane=\"bottomRight\" state=\"frozenSplit\"/\u003e"
+                                                 },
+                        "x-255-no-split-1.xls":  {
+                                                     "pane":  "\u003cpane xSplit=\"255\" ySplit=\"2\" topLeftCell=\"B3\" activePane=\"bottomRight\" state=\"frozen\"/\u003e"
+                                                 },
+                        "x-256.xls":  {
+                                          "pane":  "\u003cpane xSplit=\"256\" ySplit=\"2\" topLeftCell=\"B3\" activePane=\"bottomRight\" state=\"frozen\"/\u003e"
+                                      },
+                        "zero.xlsx":  {
+                                          "pane":  "\u003cpane activePane=\"bottomRight\" state=\"frozen\"/\u003e"
+                                      }
+                    },
+    "failed":  [
+
+               ]
+}
