@@ -1,0 +1,12 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/libreoffice/external-links-resaved.ods
+---
+[custom property]
+AppVersion - → String("16.0300")
+[value]
+0!A1 Error(Ref) → Number(0.0)
+0!B1 Error(Ref) → Number(1.0)
+0!C1 Error(Name) → Error(Other("Err:520"))
+[width]
+0!A:XFD - → 64

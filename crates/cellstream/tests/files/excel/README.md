@@ -507,7 +507,7 @@ Generate il 2026-12-24 con `make-fixtures.ps1 -Only external-links` ([#174](http
 
 ### File del corpus (`corpus-probes`, Excel 16.0.20625)
 
-- `readxl/tests/testthat/sheets/encryptSHA512.xlsx`, con la FAT più lunga del file: Excel chiede la password (con una sbagliata risponde «La password fornita non è corretta»), e cellstream dà `Encrypted` (spec §9.2).
+- `readxl/tests/testthat/sheets/encryptSHA512.xlsx`, con la FAT più lunga del file: Excel chiede la password (con una sbagliata risponde «La password fornita non è corretta»), e cellstream senza password dà `Encrypted` (spec §9.2) e con la password lo legge ([Fase 11, 11.8](https://github.com/zen-sol/cellstream/issues/827)).
 - `poi/test-data/spreadsheet/53984.xls`, coi `ColInfo` dopo i dati e le Cell fuori ordine: Excel lo apre, un foglio, `A3:H211`, con le larghezze di quei `ColInfo`.
 
 ### Spazi delle Formule in xls (`formula-spaces`, Excel 16.0.20625)
