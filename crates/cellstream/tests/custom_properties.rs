@@ -199,6 +199,8 @@ fn custom_properties_outside_the_limits_are_refused_by_create() {
         (custom([("Name", text()), ("nAME", text())]), InvalidValue),
         (custom([("È", text()), ("è", text())]), InvalidValue),
         (custom([("", text())]), InvalidValue),
+        (custom([("a\0", text())]), InvalidValue),
+        (custom([("a\0b", text())]), InvalidValue),
         (custom([(&"n".repeat(256), text())]), LimitExceeded),
         (custom([("n", string(&"x".repeat(32_768)))]), LimitExceeded),
         (
