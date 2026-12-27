@@ -16,6 +16,8 @@ use cellstream::{
 #[path = "common/package.rs"]
 mod package;
 
+use crate::helpers::open;
+
 const WORKBOOKS: [Format; 3] = [Format::Xlsx, Format::Xls, Format::Ods];
 const SHEETS: [(&str, Option<PageOrientation>); 4] = [
     ("none", None),
@@ -36,10 +38,6 @@ fn write(format: Format, sheets: &[(&str, Option<PageOrientation>)]) -> Vec<u8> 
         writer.add_row(0, [(0, CellInput::new(1.0))], None).unwrap();
     }
     writer.finish().unwrap()
-}
-
-fn open(file: Vec<u8>) -> Reader<Cursor<Vec<u8>>> {
-    Reader::open(Cursor::new(file), ReadOptions::default()).unwrap()
 }
 
 /// The orientation of the Sheet at `index`.

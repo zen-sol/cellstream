@@ -15,6 +15,8 @@ use cellstream::{
 use zip::ZipWriter;
 use zip::write::SimpleFileOptions;
 
+use crate::helpers::range;
+
 type Reader = ods::Reader<Cursor<Vec<u8>>>;
 
 /// A package with the automatic styles `styles` and the tables `tables`
@@ -1916,12 +1918,6 @@ fn merges_of(rows: &str) -> cellstream::Result<Vec<CellRange>> {
     let mut reader = reader("", &table("A", rows), 0);
     self::rows(&mut reader)?;
     Ok(reader.merged_ranges()?.to_vec())
-}
-
-/// The range from (`first_row`, `first_column`) to (`last_row`,
-/// `last_column`).
-fn range(first_row: u32, first_column: u16, last_row: u32, last_column: u16) -> CellRange {
-    CellRange::new(first_row, first_column, last_row, last_column).unwrap()
 }
 
 // Spec §9.3 (Q10): the merged ranges come from `table:number-columns-spanned`

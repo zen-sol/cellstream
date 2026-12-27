@@ -16,8 +16,8 @@ use cellstream::{
 #[path = "common/files.rs"]
 #[expect(dead_code, reason = "only the fixtures here")]
 mod files;
-#[path = "common/package.rs"]
-mod package;
+
+use crate::helpers::part;
 
 /// What Excel shows for each fixture, from the log: its name, and the pixels
 /// of its first columns.
@@ -88,12 +88,6 @@ fn write(
     let styles = read.into_iter().map(|id| reader.style(id).cloned());
     let styles = styles.collect::<Result<_, _>>()?;
     Ok((file, widths, styles))
-}
-
-/// The part `name` of the package `file`.
-fn part(file: &[u8], name: &str) -> String {
-    let parts = package::parts(file);
-    parts.into_iter().find(|(part, _)| part == name).unwrap().1
 }
 
 /// The text of `xml` from `start` to `end`, both included.

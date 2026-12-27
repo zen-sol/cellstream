@@ -20,6 +20,8 @@ use tempfile::TempDir;
 #[path = "common/files.rs"]
 mod files;
 
+use crate::helpers::place;
+
 /// The rows of a Sheet, each with its 0-based index and its Values from A.
 type Rows<'a> = Vec<(u32, Vec<Value<'a>>)>;
 
@@ -82,12 +84,6 @@ fn names(texts: &[&str]) -> Vec<String> {
         serde_json::from_str(name).unwrap()
     });
     fields.collect()
-}
-
-/// Where `error` is: its Sheet, row and column.
-fn place(error: &Error) -> (Option<&str>, Option<u32>, Option<u16>) {
-    let location = error.location();
-    (location.sheet(), location.row(), location.column())
 }
 
 // #645: the form the user chose, one row per line.
