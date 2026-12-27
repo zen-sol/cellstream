@@ -251,13 +251,20 @@ impl<R: Read + Seek> Reader<R> {
     /// [`ErrorKind::Usage`] before any `select_sheet`, before the last row
     /// or if an earlier error poisoned the Reader.
     pub fn merged_ranges(&mut self) -> Result<&[CellRange]> {
+        Ok(self.after_last_row("merged_ranges")?.1)
+    }
+
+    /// The index of the selected Sheet and its merged ranges, for `method`,
+    /// which comes after its last row.
+    fn after_last_row(&self, method: &str) -> Result<(usize, &[CellRange])> {
         self.poisoned.check()?;
-        let Some(sheet) = self.sheet.as_ref() else {
-            return Err(Error::no_selected_sheet("merged_ranges"));
+        let Some((sheet, index)) = self.sheet.as_ref().zip(self.selected) else {
+            return Err(Error::no_selected_sheet(method));
         };
-        sheet
+        let merges = sheet
             .merges()
-            .ok_or_else(|| Error::before_last_row("merged_ranges"))
+            .ok_or_else(|| Error::before_last_row(method))?;
+        Ok((index, merges))
     }
 
     /// The frozen panes of the selected Sheet, as rows and columns, after its
@@ -271,17 +278,10 @@ impl<R: Read + Seek> Reader<R> {
     /// - [`ErrorKind::MemoryBudgetExceeded`] if a setting does not fit;
     /// - [`ErrorKind::Io`] if reading the source fails.
     pub fn frozen_panes(&mut self) -> Result<(u32, u16)> {
-        self.poisoned.check()?;
-        let sheet = self.sheet.as_ref().zip(self.selected);
-        let Some((sheet, index)) = sheet else {
-            return Err(Error::no_selected_sheet("frozen_panes"));
-        };
-        if sheet.merges().is_none() {
-            return Err(Error::before_last_row("frozen_panes"));
-        }
+        let (index, _) = self.after_last_row("frozen_panes")?;
         let name = self.sheets.get(index).map_or("", SheetInfo::name);
         let panes = settings::frozen_panes(&mut self.zip, name, &mut self.budget);
-        self.poisoned.record(panes)
+        self.poisoned.record(panes).map(Into::into)
     }
 
     /// The page orientation of the selected Sheet, after its last row, read
@@ -295,14 +295,7 @@ impl<R: Read + Seek> Reader<R> {
     /// - [`ErrorKind::MemoryBudgetExceeded`] if the page layouts do not fit;
     /// - [`ErrorKind::Io`] if reading the source fails.
     pub fn page_orientation(&mut self) -> Result<Option<PageOrientation>> {
-        self.poisoned.check()?;
-        let sheet = self.sheet.as_ref().zip(self.selected);
-        let Some((sheet, index)) = sheet else {
-            return Err(Error::no_selected_sheet("page_orientation"));
-        };
-        if sheet.merges().is_none() {
-            return Err(Error::before_last_row("page_orientation"));
-        }
+        let (index, _) = self.after_last_row("page_orientation")?;
         let master = self.masters.get(index).map_or("", String::as_str);
         if master.is_empty() {
             return Ok(None);

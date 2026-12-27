@@ -10,6 +10,14 @@ use crate::style::ods::run_properties;
 use crate::style::validate_font;
 use crate::{Font, Result, RichText, StyleFidelity};
 
+/// How many [`TextStyles`] held at [`TextStyles::mark`].
+pub(super) struct Mark {
+    ids: usize,
+    /// Bytes of the XML.
+    xml: usize,
+    fonts: usize,
+}
+
 /// The automatic text styles of a Workbook: `Tn`, from 1.
 pub(super) struct TextStyles {
     /// The Normal font, the one of a Cell of the default Style.
@@ -28,15 +36,10 @@ pub(super) struct TextStyles {
 }
 
 impl TextStyles {
-    /// No style yet, for a Workbook with the Normal font of name `name` and
-    /// `size` points.
-    pub(super) fn new((name, size): &(String, f64), fidelity: StyleFidelity) -> Self {
+    /// No style yet, for a Workbook with the Normal font `normal`.
+    pub(super) fn new(normal: &Font, fidelity: StyleFidelity) -> Self {
         Self {
-            normal: Font {
-                name: Some(name.clone()),
-                size: Some(*size),
-                ..Font::default()
-            },
+            normal: normal.clone(),
             fidelity,
             ids: HashMap::new(),
             ids_charge: Charge::default(),
@@ -86,17 +89,17 @@ impl TextStyles {
     }
 
     /// The styles so far, for [`truncate`](Self::truncate).
-    pub(super) fn mark(&self) -> (usize, usize, usize) {
-        (self.ids.len(), self.xml.len(), self.fonts.len())
+    pub(super) fn mark(&self) -> Mark {
+        Mark {
+            ids: self.ids.len(),
+            xml: self.xml.len(),
+            fonts: self.fonts.len(),
+        }
     }
 
     /// Forgets what was added after `mark` and gives it back to the Memory
     /// Budget: a refused row has no effect (spec §8.2).
-    pub(super) fn truncate(
-        &mut self,
-        (ids, xml, fonts): (usize, usize, usize),
-        budget: &mut MemoryBudget,
-    ) {
+    pub(super) fn truncate(&mut self, Mark { ids, xml, fonts }: Mark, budget: &mut MemoryBudget) {
         if self.ids.len() > ids {
             self.ids.retain(|properties, id| {
                 let keep = *id <= ids;

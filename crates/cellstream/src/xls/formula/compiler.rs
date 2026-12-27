@@ -14,7 +14,7 @@ use crate::formula::ast::{
 use crate::formula::ast::{REFERENCE_FUNCTIONS, UNION};
 use crate::formula::{cited_sheets, parse, walk};
 use crate::memory::MemoryBudget;
-use crate::xls::cell::{ARRAY_HEAD, error_code, number};
+use crate::xls::cell::{ARRAY_HEAD, Unit, error_code, number};
 use crate::xls::links::Links;
 use crate::xls::record::{Chars, MAX_DATA, xl_unicode_string};
 use crate::{Error, ErrorKind, ErrorValue, FormulaErrorReason, Result};
@@ -109,10 +109,8 @@ pub(in crate::xls) struct Compiled {
     pub(in crate::xls) rgce: Vec<u8>,
     /// The `RgbExtra` after it: a `PtgExtraArray` for each `PtgArray`.
     pub(in crate::xls) extra: Vec<u8>,
-    /// For each header and value of `extra`, where it ends and the room a
-    /// record must have to take it: it goes on in a `Continue` only between
-    /// them.
-    pub(in crate::xls) units: Vec<(usize, usize)>,
+    /// The headers and values of `extra`, in order.
+    pub(in crate::xls) units: Vec<Unit>,
     /// The Sheets it cites, possibly repeated, to check at `finish` (spec
     /// §5.2).
     pub(in crate::xls) sheets: Vec<CitedSheet>,
@@ -126,11 +124,7 @@ impl Compiled {
         self.rgce
             .capacity()
             .saturating_add(self.extra.capacity())
-            .saturating_add(
-                self.units
-                    .capacity()
-                    .saturating_mul(size_of::<(usize, usize)>()),
-            )
+            .saturating_add(self.units.capacity().saturating_mul(size_of::<Unit>()))
             .saturating_add(crate::cited_sheets::bytes(&self.sheets))
     }
 }
@@ -211,7 +205,7 @@ pub(in crate::xls) fn compile(
 struct Tokens {
     rgce: Vec<u8>,
     extra: Vec<u8>,
-    units: Vec<(usize, usize)>,
+    units: Vec<Unit>,
     volatile: bool,
     weight: usize,
 }
@@ -315,7 +309,7 @@ struct Compiler<'a> {
     holder: Holder,
     rgce: Vec<u8>,
     extra: Vec<u8>,
-    units: Vec<(usize, usize)>,
+    units: Vec<Unit>,
     /// Whether an array constant here is of class array even where a value
     /// is expected, as Excel writes it (array-constants.xls): under an
     /// operator or a function in the position of a reference that cannot
@@ -610,7 +604,10 @@ impl<'a> Compiler<'a> {
         // ACTUAL_PTG_SIZE 15.
         self.extra_weight += 7;
         self.extra.extend([columns, low, high]);
-        self.units.push((self.extra.len(), 3));
+        self.units.push(Unit {
+            end: self.extra.len(),
+            space: 3,
+        });
         for constant in rows.iter().flatten() {
             let start = self.extra.len();
             match constant {
@@ -638,7 +635,10 @@ impl<'a> Compiler<'a> {
                 Constant::Text(_) => LONGEST_SER_STR,
                 _ => self.extra.len() - start,
             };
-            self.units.push((self.extra.len(), room));
+            self.units.push(Unit {
+                end: self.extra.len(),
+                space: room,
+            });
         }
         Ok(())
     }

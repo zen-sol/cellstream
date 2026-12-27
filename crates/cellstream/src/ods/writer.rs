@@ -23,7 +23,7 @@ use super::styles::STYLES;
 use super::text_styles::TextStyles;
 use crate::arrays::ArrayRanges;
 use crate::cited_sheets::CitedSheets;
-use crate::columns::DigitWidth;
+use crate::columns::{DigitWidth, FrozenPanes};
 use crate::error::Poison;
 use crate::formula::{self, WrittenFormula};
 use crate::grid::{GRID, MAX_COLUMN, MAX_ROW};
@@ -34,6 +34,7 @@ use crate::number_format::ods::{approximate_style, boolean_style, data_style, de
 use crate::number_text::number_text;
 use crate::options::ActiveSheet;
 use crate::process::{Owned, Process};
+use crate::reader::WidthRange;
 use crate::serial::{DateKind, date_serial_and_format, duration_serial};
 use crate::sheet_name::same_sheet_name;
 use crate::style::StyleRegistry;
@@ -42,8 +43,8 @@ use crate::value::check_finite;
 use crate::xml::{check_xml_text, push_attribute, push_text};
 use crate::zip_archive::Deflated;
 use crate::{
-    CellInput, CellRange, Date, DocumentProperties, Duration, Error, ErrorKind, ErrorValue, Format,
-    Location, PageOrientation, Result, SheetOptions, SheetVisibility, Style, StyleFidelity,
+    CellInput, CellRange, Date, DocumentProperties, Duration, Error, ErrorKind, ErrorValue, Font,
+    Format, Location, PageOrientation, Result, SheetOptions, SheetVisibility, Style, StyleFidelity,
     StyleId, Value, WriteOptions,
 };
 
@@ -62,7 +63,7 @@ const COLUMN_STYLE_ESTIMATE: usize = 16;
 /// Bytes kept for a cell style with a default data style until `finish`.
 const DEFAULT_STYLE_ESTIMATE: usize = 64;
 
-/// The parts in their order; the last, `settings.xml`, not in every ods.
+/// The parts in their order; `settings.xml` is not in every ods.
 const PARTS: [&str; 4] = [STYLES, CONTENT, META, SETTINGS];
 
 /// As Excel writes it, so that `*` and `?` stay wildcards when a Formula is
@@ -119,8 +120,8 @@ pub struct Writer<W: Write> {
     sheets: Vec<String>,
     /// The table style of each of `sheets`.
     table_styles: Vec<TableStyle>,
-    /// The frozen rows and columns of each of `sheets`.
-    frozen_panes: Vec<(u32, u16)>,
+    /// The frozen panes of each of `sheets`.
+    frozen_panes: Vec<FrozenPanes>,
     active: ActiveSheet,
     current: Option<Sheet>,
     /// The XML of the row being written, reused.
@@ -153,8 +154,8 @@ pub struct Writer<W: Write> {
     /// the width at `n - 1`, each once, in order of first use.
     column_styles: Vec<u16>,
     /// The Normal font, the one of the default style of the cells (spec
-    /// §5.4), and its size in points.
-    normal: (String, f64),
+    /// §5.4), with its name and size.
+    normal: Font,
     /// The automatic styles of the runs of the Rich Texts.
     texts: TextStyles,
     /// The digits of the Normal font.
@@ -169,7 +170,7 @@ pub struct Writer<W: Write> {
 }
 
 /// The automatic style of a table (§17.15, §19.501, §20.416).
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, Default, PartialEq)]
 struct TableStyle {
     hidden: bool,
     orientation: Option<PageOrientation>,
@@ -191,8 +192,9 @@ impl TableStyle {
         name.to_owned() + self.orientation.map_or("", master_page)
     }
 
-    /// Appends the `style:style` of each style of `used`, and always `ta1`:
-    /// `OpenSpout` 4.33 does not read a table without a style (spec §9.3).
+    /// Appends the `style:style` of each style of `used`, and always the
+    /// default one, `ta1`: `OpenSpout` 4.33 does not read a table without a
+    /// style (spec §9.3).
     fn push_all(xml: &mut String, used: &[Self]) {
         for hidden in [false, true] {
             for orientation in [None].into_iter().chain(ORIENTATIONS.map(Some)) {
@@ -200,7 +202,7 @@ impl TableStyle {
                     hidden,
                     orientation,
                 };
-                if style.name() != "ta1" && !used.contains(&style) {
+                if style != Self::default() && !used.contains(&style) {
                     continue;
                 }
                 let _ = write!(
@@ -306,7 +308,11 @@ impl<W: Write> Writer<W> {
         let font = options.normal_style()?.unwrap_or_default().font;
         let name = font.name.unwrap_or_else(|| DEFAULT_FONT.into());
         check_font_name(&name)?;
-        let normal = (name, font.size.unwrap_or(DEFAULT_SIZE));
+        let normal = Font {
+            name: Some(name),
+            size: Some(font.size.unwrap_or(DEFAULT_SIZE)),
+            ..Font::default()
+        };
         let registry = StyleRegistry::new(&mut budget)?;
         let dir = options.common.temp_dir(options.common.password.is_some());
         Ok(Self {
@@ -338,7 +344,7 @@ impl<W: Write> Writer<W> {
             fonts: Vec::new(),
             column_styles: Vec::new(),
             texts: TextStyles::new(&normal, options.style_fidelity),
-            digit: DigitWidth::of(Some(&normal.0), Some(normal.1)),
+            digit: DigitWidth::of_font(&normal),
             normal,
             cited: CitedSheets::default(),
             properties: options.properties,
@@ -509,7 +515,7 @@ impl<W: Write> Writer<W> {
             let runs = this.digit.runs(options.column_widths, default);
             let new_styles = runs
                 .iter()
-                .map(|&(_, _, px)| px)
+                .map(|run| run.pixels)
                 .chain((default != this.digit.default_pixels()).then_some(default))
                 .filter(|&px| px != 0 && !this.column_styles.contains(&px))
                 .count();
@@ -534,10 +540,15 @@ impl<W: Write> Writer<W> {
     /// widths of `runs`, and `default` pixels for the other columns (spec
     /// §5.4, §9.3): they cover the grid, since the schema of `table:table`
     /// (ODF 1.4 Part 3 §9.1.2) asks for at least one.
-    fn push_columns(&mut self, xml: &mut String, runs: &[(u16, u16, u16)], default: u16) {
+    fn push_columns(&mut self, xml: &mut String, runs: &[WidthRange], default: u16) {
         let other = Some(default).filter(|&px| px != self.digit.default_pixels());
         let mut next: u32 = 0;
-        for &(first, last, px) in runs {
+        for &WidthRange {
+            first,
+            last,
+            pixels: px,
+        } in runs
+        {
             self.push_column(xml, other, u32::from(first) - next);
             self.push_column(xml, Some(px), u32::from(last - first) + 1);
             next = u32::from(last) + 1;
@@ -939,7 +950,8 @@ impl<W: Write> Writer<W> {
         // panes or another active Sheet than the first, which is the one
         // without settings.
         let active = self.active.index()?;
-        let settings = active != 0 || self.frozen_panes.iter().any(|&panes| panes != (0, 0));
+        let none = FrozenPanes::default();
+        let settings = active != 0 || self.frozen_panes.iter().any(|&panes| panes != none);
         self.close_sheet()?;
         self.cited.check(&self.sheets)?;
         self.write_body(b"</office:spreadsheet></office:body></office:document-content>")?;
@@ -954,9 +966,12 @@ impl<W: Write> Writer<W> {
             .seek(SeekFrom::End(0))
             .and_then(|len| body.seek(SeekFrom::Start(0)).map(|_| len))
             .map_err(|source| Error::io("cannot read the temporary file of content.xml", source))?;
-        let parts = if settings { &PARTS[..] } else { &PARTS[..3] };
+        let parts: Vec<&str> = PARTS
+            .into_iter()
+            .filter(|&part| settings || part != SETTINGS)
+            .collect();
         let sink = BufWriter::new(self.sink);
-        let mut package = Package::new(sink, self.level, parts, self.start_key)?;
+        let mut package = Package::new(sink, self.level, &parts, self.start_key)?;
         let xml = styles(&self.normal, self.digit, &self.table_styles);
         package.add(STYLES, &mut self.budget, |write| write(xml.as_bytes()))?;
         let head = format!(
@@ -1025,7 +1040,10 @@ pub(super) fn check_font_name(name: &str) -> Result<()> {
 /// `styles.xml`: only the default styles of cells, with the Normal font of
 /// digits `digit` (spec §5.4), and of columns, as wide as its default (spec
 /// §9.3, Q13, Q29), and the master pages that `tables` name.
-fn styles((name, size): &(String, f64), digit: DigitWidth, tables: &[TableStyle]) -> String {
+fn styles(normal: &Font, digit: DigitWidth, tables: &[TableStyle]) -> String {
+    // The Writer gives it both.
+    let name = normal.name.as_deref().unwrap_or(DEFAULT_FONT);
+    let size = normal.size.unwrap_or(DEFAULT_SIZE);
     let mut attribute = String::new();
     push_attribute(&mut attribute, name);
     format!(

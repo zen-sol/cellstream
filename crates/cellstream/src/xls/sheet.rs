@@ -15,11 +15,12 @@ use super::record::{Record, kind};
 use super::rows::RK_REC;
 use super::stylesheet::{DEFAULT_XF, ICV_FOREGROUND};
 use crate::arrays::ArrayRanges;
-use crate::columns::DigitWidth;
+use crate::columns::{DigitWidth, FrozenPanes};
 use crate::error::fit;
 use crate::grid::Grid;
 use crate::memory::MemoryBudget;
 use crate::merges::MergedRanges;
+use crate::reader::WidthRange;
 use crate::{CellInput, CellRange, Error, Location, PageOrientation, Result, SheetVisibility};
 
 /// [MS-XLS] 2.2.1: the grid of BIFF8.
@@ -181,8 +182,7 @@ struct UsedRange {
 pub(crate) struct SheetSummary {
     pub(crate) name: String,
     pub(crate) visibility: SheetVisibility,
-    /// The frozen rows and columns.
-    frozen_panes: (u16, u16),
+    frozen_panes: FrozenPanes,
     page_orientation: Option<PageOrientation>,
     col_infos: Vec<Record>,
     used: Option<UsedRange>,
@@ -205,7 +205,9 @@ impl SheetSummary {
     /// the active Sheet is `selected`, which is known when the last one has
     /// started.
     pub(crate) fn window(&self, selected: bool) -> Vec<Record> {
-        let (rows, columns) = self.frozen_panes;
+        let FrozenPanes { rows, columns } = self.frozen_panes;
+        // The Writer checked the rows against the 65,536 of the grid.
+        let rows = u16::try_from(rows).unwrap_or(u16::MAX);
         let frozen = (rows, columns) != (0, 0);
         let mut flags = WINDOW2_FLAGS;
         if selected {
@@ -374,8 +376,7 @@ fn setup(orientation: Option<PageOrientation>) -> Record {
 pub(crate) struct Sheet {
     name: String,
     pub(crate) visibility: SheetVisibility,
-    /// The frozen rows and columns.
-    pub(crate) frozen_panes: (u16, u16),
+    pub(crate) frozen_panes: FrozenPanes,
     pub(crate) page_orientation: Option<PageOrientation>,
     col_infos: Vec<Record>,
     /// The pixels of the columns without a `ColInfo`.
@@ -411,7 +412,7 @@ impl Sheet {
         Ok(Self {
             name,
             visibility: SheetVisibility::Visible,
-            frozen_panes: (0, 0),
+            frozen_panes: FrozenPanes::default(),
             page_orientation: None,
             col_infos: col_infos(widths, default_width, digit)?,
             default_width,
@@ -713,7 +714,12 @@ impl Sheet {
 /// equal columns in one record, the default width, in pixels, left out.
 fn col_infos(widths: &[(u16, f64)], default: u16, digit: DigitWidth) -> Result<Vec<Record>> {
     let mut records = Vec::new();
-    for (first, last, px) in digit.runs(widths, default) {
+    for WidthRange {
+        first,
+        last,
+        pixels: px,
+    } in digit.runs(widths, default)
+    {
         let coldx: u16 = fit(digit.width_256ths(px), "coldx")?;
         // [MS-XLS] 2.4.53: fHidden for 0 characters, fUserSet always.
         let flags = if px == 0 {

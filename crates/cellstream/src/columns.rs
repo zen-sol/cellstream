@@ -1,7 +1,22 @@
 //! Column widths in characters, shared by the writers (spec §5.4).
 
 use crate::grid::Grid;
+use crate::reader::WidthRange;
 use crate::{Error, ErrorKind, Font, Location, Result, SheetOptions};
+
+/// The frozen panes of a Sheet: how many rows and columns stay; the public
+/// API takes and gives them as `(rows, columns)`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct FrozenPanes {
+    pub(crate) rows: u32,
+    pub(crate) columns: u16,
+}
+
+impl From<FrozenPanes> for (u32, u16) {
+    fn from(panes: FrozenPanes) -> Self {
+        (panes.rows, panes.columns)
+    }
+}
 
 /// Spec §5.4: widths from 0 to 255 characters, columns inside `grid` and
 /// given once.
@@ -182,7 +197,7 @@ impl DigitWidth {
     /// column to scroll, which Excel refuses.
     pub(crate) fn check_options(self, options: SheetOptions<'_>, grid: Grid) -> Result<u16> {
         check_widths(options.column_widths, grid)?;
-        let (rows, columns) = options.frozen_panes;
+        let FrozenPanes { rows, columns } = options.frozen_panes;
         if rows > grid.last_row || columns > grid.last_column {
             return Err(Error::new(
                 ErrorKind::LimitExceeded,
@@ -203,9 +218,8 @@ impl DigitWidth {
     }
 
     /// The columns of `widths` that differ from `default`, the pixels of the
-    /// others, as (first column, last column, pixels) runs: adjacent columns
-    /// of the same width share a run.
-    pub(crate) fn runs(self, widths: &[(u16, f64)], default: u16) -> Vec<(u16, u16, u16)> {
+    /// others, as runs: adjacent columns of the same width share one.
+    pub(crate) fn runs(self, widths: &[(u16, f64)], default: u16) -> Vec<WidthRange> {
         let mut columns: Vec<(u16, u16)> = widths
             .iter()
             .filter_map(|&(column, chars)| {
@@ -214,11 +228,15 @@ impl DigitWidth {
             })
             .collect();
         columns.sort_unstable();
-        let mut runs: Vec<(u16, u16, u16)> = Vec::new();
-        for (column, px) in columns {
+        let mut runs: Vec<WidthRange> = Vec::new();
+        for (column, pixels) in columns {
             match runs.last_mut() {
-                Some((_, last, run_px)) if *last + 1 == column && *run_px == px => *last = column,
-                _ => runs.push((column, column, px)),
+                Some(run) if run.last + 1 == column && run.pixels == pixels => run.last = column,
+                _ => runs.push(WidthRange {
+                    first: column,
+                    last: column,
+                    pixels,
+                }),
             }
         }
         runs
@@ -269,12 +287,17 @@ mod tests {
             (6, 0.0),
         ];
         let digit = DigitWidth::default();
+        let range = |first, last, pixels| WidthRange {
+            first,
+            last,
+            pixels,
+        };
         assert_eq!(
             digit.runs(&widths, digit.default_pixels()),
-            [(0, 1, 75), (3, 4, 75), (6, 6, 0)]
+            [range(0, 1, 75), range(3, 4, 75), range(6, 6, 0)]
         );
         // Another default: the columns of 64 px stay, its own go.
-        assert_eq!(digit.runs(&widths, 75), [(2, 2, 64), (6, 6, 0)]);
+        assert_eq!(digit.runs(&widths, 75), [range(2, 2, 64), range(6, 6, 0)]);
     }
 
     #[test]

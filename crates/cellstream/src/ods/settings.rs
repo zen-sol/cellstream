@@ -6,6 +6,7 @@ use std::fmt::Write as _;
 use std::io::{BufRead, BufReader, Read, Seek};
 
 use super::OFFICE_NS;
+use crate::columns::FrozenPanes;
 use crate::grid::{MAX_COLUMN, MAX_ROW};
 use crate::memory::{Charge, MemoryBudget};
 use crate::reader::{SheetInfo, SheetSelector, find_sheet};
@@ -31,7 +32,7 @@ const FROZEN: &str = "2";
 /// Those of `write`.
 pub(super) fn write_xml<'a>(
     active: &str,
-    sheets: impl Iterator<Item = (&'a str, (u32, u16))>,
+    sheets: impl Iterator<Item = (&'a str, FrozenPanes)>,
     mut write: impl FnMut(&[u8]) -> Result<()>,
 ) -> Result<()> {
     let mut xml = format!(
@@ -41,10 +42,12 @@ pub(super) fn write_xml<'a>(
          <config:config-item-map-indexed config:name=\"Views\"><config:config-item-map-entry>\
          <config:config-item config:name=\"ViewId\" config:type=\"string\">view1</config:config-item>"
     );
-    let mut frozen = sheets.filter(|&(_, panes)| panes != (0, 0)).peekable();
+    let mut frozen = sheets
+        .filter(|&(_, panes)| panes != FrozenPanes::default())
+        .peekable();
     if frozen.peek().is_some() {
         xml.push_str("<config:config-item-map-named config:name=\"Tables\">");
-        for (name, (rows, columns)) in frozen {
+        for (name, FrozenPanes { rows, columns }) in frozen {
             xml.push_str("<config:config-item-map-entry config:name=\"");
             push_attribute(&mut xml, name);
             xml.push_str("\">");
@@ -104,7 +107,7 @@ pub(super) fn frozen_panes<R: Read + Seek>(
     zip: &mut ZipSource<R>,
     name: &str,
     budget: &mut MemoryBudget,
-) -> Result<(u32, u16)> {
+) -> Result<FrozenPanes> {
     read(zip, budget, |xml, text, charge, budget| {
         parse_panes(xml, name, text, charge, budget)
     })
@@ -219,7 +222,7 @@ fn parse_panes<B: BufRead>(
     text: &mut String,
     charge: &mut Charge,
     budget: &mut MemoryBudget,
-) -> Result<Option<(u32, u16)>> {
+) -> Result<Option<FrozenPanes>> {
     let mut place = Place::default();
     let mut in_tables = false;
     // Of the open entry: whether it is of this Sheet, and by its exact name.
@@ -276,7 +279,10 @@ fn parse_panes<B: BufRead>(
                         };
                         let columns = split(0, u32::from(MAX_COLUMN)).unwrap_or(0);
                         let rows = split(1, MAX_ROW).unwrap_or(0);
-                        let panes = Some((rows, u16::try_from(columns).unwrap_or(0)));
+                        let panes = Some(FrozenPanes {
+                            rows,
+                            columns: u16::try_from(columns).unwrap_or(0),
+                        });
                         if exact.take() == Some(true) {
                             return Ok(panes);
                         }

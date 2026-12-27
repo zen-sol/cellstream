@@ -5,9 +5,10 @@
 
 use std::fmt::Write as _;
 
-use crate::columns::DigitWidth;
+use crate::columns::{DigitWidth, FrozenPanes};
 use crate::error::column_name;
 use crate::number_text::number_text;
+use crate::reader::WidthRange;
 use crate::xml::push_attribute;
 use crate::{CellRange, PageOrientation, SheetVisibility};
 
@@ -104,15 +105,15 @@ pub(super) fn sheet_part(index: usize) -> String {
 /// The start of a Worksheet part, up to the opening `<sheetData>`, with
 /// the `frozen` rows and columns, if any (§18.3.1.66 pane), the
 /// `defaultColWidth` of `default` pixels, if they are not the usual ones,
-/// and the `<cols>` of the (first column, last column, pixels) runs of spec
+/// and the `<cols>` of the `runs` of widths of spec
 /// §5.4 ([ECMA-376-1] §18.3.1.81 sheetFormatPr, §18.3.1.13 col, §18.3.1.17
 /// cols), in digits of `digit`. `defaultRowHeight`, which the schema
 /// requires, is the one of Excel for Calibri 11: Excel takes the one of the
 /// Normal font instead, but only if the element is there, so with a font that
 /// the options choose it always is (spec §9.1).
 pub(super) fn sheet_head(
-    frozen: (u32, u16),
-    runs: &[(u16, u16, u16)],
+    frozen: FrozenPanes,
+    runs: &[WidthRange],
     default: u16,
     digit: DigitWidth,
     normal_chosen: bool,
@@ -131,7 +132,12 @@ pub(super) fn sheet_head(
     }
     if !runs.is_empty() {
         xml.push_str("<cols>");
-        for &(first, last, px) in runs {
+        for &WidthRange {
+            first,
+            last,
+            pixels: px,
+        } in runs
+        {
             let (min, max) = (u32::from(first) + 1, u32::from(last) + 1);
             if px == 0 {
                 let _ = write!(
@@ -157,7 +163,7 @@ pub(super) fn sheet_head(
 /// Appends the `<sheetViews>` that freezes the first `rows` and `columns`,
 /// if any ([ECMA-376-1] §18.3.1.88 sheetViews, §18.3.1.66 pane). Excel
 /// refuses a pane without `topLeftCell` and `activePane` (spec §9.1).
-fn push_frozen_panes(xml: &mut String, (rows, columns): (u32, u16)) {
+fn push_frozen_panes(xml: &mut String, FrozenPanes { rows, columns }: FrozenPanes) {
     if (rows, columns) == (0, 0) {
         return;
     }
