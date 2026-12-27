@@ -533,6 +533,130 @@ fn a_password_is_removed_only_on_purpose() {
     assert!(text.contains(r#"{"A": 1}"#), "{text}");
 }
 
+/// An export of one Sheet: `export::json_lines` or `export::tsv`.
+type OneSheet = fn(
+    PathBuf,
+    PathBuf,
+    SheetSelector<'static>,
+    Option<u32>,
+    ExportOptions,
+) -> cellstream::Result<ConversionReport>;
+
+/// The text of the export of the first Sheet of `from`.
+fn one_sheet(
+    export: OneSheet,
+    from: &Path,
+    header_row: Option<u32>,
+    options: ExportOptions,
+) -> cellstream::Result<(String, ConversionReport)> {
+    let to = from.with_extension("out");
+    let report = export(
+        from.into(),
+        to.clone(),
+        SheetSelector::Index(0),
+        header_row,
+        options,
+    )?;
+    Ok((std::fs::read_to_string(to).unwrap(), report))
+}
+
+const JSON_LINES: OneSheet = export::json_lines;
+
+// #645: one object for each row, on its own line.
+#[test]
+fn json_lines_is_an_object_for_each_row() {
+    let dir = tempfile::tempdir().unwrap();
+    let from = xlsx(
+        &dir,
+        vec![
+            (0, vec!["Cliente".into(), "Totale".into()]),
+            (1, vec!["Ada".into(), 12.5.into()]),
+            (3, vec!["Bo".into()]),
+        ],
+    );
+    let (text, report) = one_sheet(JSON_LINES, &from, Some(0), ExportOptions::default()).unwrap();
+    assert_eq!(
+        text,
+        "{\"Cliente\": \"Ada\", \"Totale\": 12.5}\n{\"Cliente\": \"Bo\", \"Totale\": null}\n"
+    );
+    assert!(report.is_empty(), "{report:?}");
+    let (text, _) = one_sheet(JSON_LINES, &from, Some(9), ExportOptions::default()).unwrap();
+    assert_eq!(text, "");
+}
+
+const TSV: OneSheet = export::tsv;
+
+// #645: the names, then the rows; a tab, a line end and, as in a csv, an
+// enclosure or a space at an end put the field between quotes.
+#[test]
+fn tsv_is_a_line_for_each_row() {
+    let dir = tempfile::tempdir().unwrap();
+    let date = Date::new(2026, 12, 25).unwrap();
+    let time = DateTime::new(date, 10, 30, 0, 0).unwrap();
+    let from = xlsx(
+        &dir,
+        vec![
+            (0, vec!["ID".into(), "a\tb".into(), "c".into()]),
+            (
+                1,
+                vec![true.into(), Value::DateTime(time), "x\ny, \"z\"".into()],
+            ),
+            (3, vec![Value::Error(ErrorValue::Na), " s".into()]),
+        ],
+    );
+    let (text, report) = one_sheet(TSV, &from, Some(0), ExportOptions::default()).unwrap();
+    assert_eq!(
+        text,
+        "\"ID\"\t\"a\tb\"\tc\r\n\
+         TRUE\t2026-12-25T10:30:00\t\"x\ny, \"\"z\"\"\"\r\n\
+         \t\" s\"\t\r\n"
+    );
+    let losses = &report.losses()[0];
+    assert_eq!(
+        (losses.reason(), losses.count()),
+        (LossReason::ErrorValue, 1)
+    );
+}
+
+// User decision (#645, 2026-12-27): without a header there are the data only,
+// not the letters. With one and no row below, the names are there.
+#[test]
+fn tsv_has_the_names_of_a_header_only() {
+    let dir = tempfile::tempdir().unwrap();
+    let from = xlsx(&dir, vec![(0, vec!["a".into(), Value::Empty, 1.5.into()])]);
+    let text = |header_row| {
+        let options = ExportOptions::default().strict(true);
+        one_sheet(TSV, &from, header_row, options).unwrap().0
+    };
+    assert_eq!(text(None), "a\t\t1.5\r\n");
+    assert_eq!(text(Some(0)), "a\tB\t1.5\r\n");
+    assert_eq!(text(Some(9)), "");
+}
+
+// Spec §6: where there is no place for a Formula, each one below the header is
+// a loss, but with `values_only`; the one of the header is not (#645).
+#[test]
+fn a_format_of_values_loses_the_formulas() {
+    let dir = tempfile::tempdir().unwrap();
+    let from = formulas_file(&dir);
+    for export in [JSON_LINES, TSV] {
+        let (text, report) = one_sheet(export, &from, Some(0), ExportOptions::default()).unwrap();
+        assert!(text.contains("12.5") && !text.contains('='), "{text}");
+        let losses = &report.losses()[0];
+        assert_eq!((losses.reason(), losses.count()), (LossReason::Formula, 3));
+        assert_eq!(place(&losses.first()[0]), (Some("Data"), Some(1), Some(1)));
+        let strict = ExportOptions::default().strict(true);
+        let error = one_sheet(export, &from, Some(0), strict.clone()).unwrap_err();
+        assert_eq!(place(&error), (Some("Data"), Some(1), Some(1)));
+        // The Formula of the row 2 is now the header.
+        let values = strict.values_only(true);
+        let (_, report) = one_sheet(export, &from, Some(1), values).unwrap();
+        assert!(report.is_empty(), "{report:?}");
+        let (_, report) = one_sheet(export, &from, Some(1), ExportOptions::default()).unwrap();
+        assert_eq!(report.losses()[0].count(), 1);
+    }
+}
+
 // A csv, which only its extension names, and its rows without a type.
 #[test]
 fn a_csv_is_exported() {
