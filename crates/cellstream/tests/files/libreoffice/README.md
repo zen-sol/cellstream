@@ -90,6 +90,10 @@ CELLSTREAM_SOFFICE="C:/Program Files/LibreOffice/program/soffice.exe" cargo test
 - **Unioni**: si rileggono uguali quelle sulle righe scritte, sulle righe non scritte (anche con l'ancora in una riga non scritta) e oltre l'ultima riga; il Value scritto in una Cell coperta resta nell'xlsx.
 - **Larghezze**: LibreOffice tiene esatti i cm che scriviamo (risalvando in ods, `3.83645833333333cm` diventa `1.5102in`), ma nel suo xlsx li converte in caratteri con le sue metriche, e i pixel tornano più stretti del 5,5% circa (145 → 137, 1790 → 1693); la colonna nascosta e quella larga quanto il default si rileggono uguali.
 
+## Riquadri bloccati ([Fase 11, 11.11 R25](https://github.com/zen-sol/cellstream/issues/827))
+
+In [`frozen-panes/`](frozen-panes/), rifatti da `scripts/frozen_panes_probes.py libreoffice` col Python di LibreOffice: `written.ods`, scritto da cellstream (esempio `frozen_panes`), e l'xlsx che LibreOffice ne salva, con gli stessi riquadri. I test sono in `tests/frozen_panes.rs`.
+
 ## Codici d'errore localizzati ([#800](https://github.com/zen-sol/cellstream/issues/800))
 
 `written/localized-errors-de.ods` è un fods con una costante d'errore per riga (`of:=10^1000`, `#NUM!`, `#NULL!`, `#N/A`, `#REF!`, `#NAME?`, `#VALUE!`, `#DIV/0!`, `#SPILL!`, `#CALC!`, `#GETTING_DATA` e altre), convertito da LibreOffice 26.8.3.1 con `UILocale` `de`. Lo stesso giro in 29 lingue ha dato la tabella di `ods/error_codes.rs`: LibreOffice traduce quei primi nove (non `#CALC!` e i successivi, che per lui sono `#NAME?`). Serve l'MSI completo, estratto con `msiexec /a`: un'installazione senza i pacchetti delle lingue scrive quella del sistema.
