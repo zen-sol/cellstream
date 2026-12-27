@@ -109,10 +109,13 @@ pub mod export {
                       header_row: Option<u32>, options: ExportOptions) -> Result<ConversionReport>;
     pub fn tsv(from: impl AsRef<Path>, to: impl AsRef<Path>, sheet: SheetSelector<'_>,
                header_row: Option<u32>, options: ExportOptions) -> Result<ConversionReport>;
+    /// Lo Sheet `sheet` in XML, un elemento per riga, con le Formule.
+    pub fn xml(from: impl AsRef<Path>, to: impl AsRef<Path>, sheet: SheetSelector<'_>,
+               header_row: Option<u32>, options: ExportOptions) -> Result<ConversionReport>;
     #[non_exhaustive] #[derive(Default)]
     pub struct ExportOptions { /* read, strict, values_only, remove_password, con metodi builder */ }
 }
-#[non_exhaustive] pub enum LossReason { Formula, ErrorValue, Style, MergedRange, DocumentProperties, Sheet, Visibility }
+#[non_exhaustive] pub enum LossReason { Formula, ErrorValue, Style, MergedRange, DocumentProperties, Sheet, Visibility, Character }
 
 #[non_exhaustive]
 pub struct CellInput<'a> { pub value: Value<'a>, pub formula: Option<&'a str>, pub style: Option<StyleId>,
@@ -161,7 +164,7 @@ Regole di comportamento:
 
 **Export** (decisioni dell'utente, [Fase 11, 11.10](https://github.com/zen-sol/cellstream/issues/827), pre-volo, 2026-12-26, [#645](https://github.com/zen-sol/cellstream/issues/645)):
 
-- **Una funzione per formato**, in `export`, coi parametri che a quel formato servono. Un'Export dà i Value e, in JSON, le Formule: Style, larghezze e celle unite si ignorano, e non sono perdite.
+- **Una funzione per formato**, in `export`, coi parametri che a quel formato servono. Un'Export dà i Value e, in JSON e XML, le Formule: Style, larghezze e celle unite si ignorano, e non sono perdite.
 - **`header_row`** non ha un default: è la riga coi nomi dei campi, o `None`. Si esportano le righe sotto; quelle sopra no. Oltre la fine dello Sheet dà zero righe.
 - **Nomi dei campi**: il testo dell'intestazione. Vuoto, o senza intestazione, la lettera della colonna; doppio, `Totale_2`. Un'intestazione che non è una String ha il testo che avrebbe in csv (`2026`, `2026-12-25`, `TRUE`), e un Error Value il suo codice (`#N/A`), che così non è una perdita. Un nome doppio prende il primo numero che non dà il nome di un'altra colonna, quindi un titolo del file non cambia mai: `x`, `x`, `x_2` danno `x`, `x_3`, `x_2`; fra due nomi uguali, anche se uno è una lettera, resta com'è quello più a sinistra: `B` e una colonna B senza titolo danno `B`, `B_2` (**Decisione dell'utente** ([#645](https://github.com/zen-sol/cellstream/issues/645), 2026-12-27)).
 - **Righe**: ogni riga ha gli stessi campi, `null` per una Cell vuota; una riga vuota si salta. Per la larghezza e per dire se una riga è vuota conta solo una Cell con un Value o con una Formula, anche senza risultato salvato; una che ha solo uno Style no (**Decisione dell'utente** ([#645](https://github.com/zen-sol/cellstream/issues/645), 2026-12-27)). La larghezza viene da una prima lettura dello Sheet, a memoria costante; un csv, che si legge una volta sola, si riapre.
@@ -174,6 +177,7 @@ Regole di comportamento:
 - **JSON Lines** (`export::json_lines`): `{"Cliente": "Ada", "Totale": 12.5}`, un oggetto per riga dello Sheet, ognuno su una riga del file che finisce con LF.
 - **TSV** (`export::tsv`): UTF-8 senza BOM, i campi separati da tabulazioni, le righe finite da CR LF. Un campo va fra virgolette con le regole di scrittura del csv (§9.4): con una tabulazione, un ritorno a capo o una virgoletta, con uno spazio a un estremo, o primo del file che comincia con `ID` o `sep=`. Un testo si scrive com'è, anche se comincia con `=`. Vero e falso sono `TRUE` e `FALSE`; Cell vuota ed Error Value sono un campo vuoto. Con `header_row` la prima riga ha i nomi dei campi, anche se sotto non ce ne sono; se lo Sheet non ha colonne, o con `None`, ci sono solo le righe (**Decisione dell'utente** ([#645](https://github.com/zen-sol/cellstream/issues/645), 2026-12-27): senza intestazione, solo i dati e non le lettere).
 - **Markdown** (**Decisione dell'utente** ([#645](https://github.com/zen-sol/cellstream/issues/645), 2026-12-27)): il titolo `## Nome` di uno Sheet c'è sempre, anche se non ha righe da esportare; se ha colonne c'è anche la tabella, con la sola intestazione.
+- **XML** (`export::xml`, [#645](https://github.com/zen-sol/cellstream/issues/645)): `<sheet name="Ordini">`, poi `<row number="2">` per ogni riga dello Sheet, col numero che mostra Excel, da 1, e in ogni riga un `<value name="Totale" type="number" formula="=B2*C2">12.5</value>` per campo, `formula` solo nelle Cell che ne hanno una. UTF-8 senza BOM e senza dichiarazione XML; `<sheet …>`, ogni `<row>` intera e `</sheet>` stanno ognuno su una riga del file che finisce con LF, anche senza righe. I `type` sono `string`, `number`, `null` (elemento vuoto, `<value name="Note" type="null"/>`), `boolean` (`true`, `false`), `date`, `datetime`, `duration`. Un carattere che XML 1.0 non tiene diventa `U+FFFD` nel nome di uno Sheet o di un campo (e due nomi che diventano uguali si numerano come i doppi); un Value che ne ha uno è `null`; una Formula che ne ha uno non si scrive. Sono perdite: `LossReason::Character` per nomi e Value, `LossReason::Formula` per la Formula (**Decisione dell'utente** ([#645](https://github.com/zen-sol/cellstream/issues/645), 2026-12-27): i `type`, i caratteri e che si contino).
 
 **Conversion** (decisioni dell'utente, [Fase 11, 11.7b](https://github.com/zen-sol/cellstream/issues/827), [#473](https://github.com/zen-sol/cellstream/issues/473)):
 
