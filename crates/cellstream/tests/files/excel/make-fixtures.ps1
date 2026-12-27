@@ -3464,6 +3464,19 @@ function Build-RichText {
     Save-All $wb 'rich-text-written-resaved' @('xlsx')
     $wb.Close($false)
     Copy-Item (Join-Path $temp 'rich-text-written.xlsx') (Join-Path $Out 'rich-text-written.xlsx') -Force
+    # A run without text (`<r>` with no `<t>`, `<t></t>`, `<t/>`), in the middle
+    # and at the end: what Excel opens. The pair with `<t></t>` is a fixture.
+    $log['emptyRun'] = @(foreach ($place in 'middle', 'end') {
+        foreach ($at in 0..2) {
+            $form = @('no <t>', '<t></t>', '<t/>')[$at]
+            try {
+                $wb = $xl.Workbooks.Open((Join-Path $temp "empty-run-$place-$at.xlsx"), 0, $true)
+                "$place, ${form}: '$($wb.Worksheets.Item(1).Range('A1').Value2)'"
+                $wb.Close($false)
+            } catch { "$place, ${form}: Excel does not open it" }
+        }
+        Copy-Item (Join-Path $temp "empty-run-$place-1.xlsx") (Join-Path $Out "rich-text-empty-run-$place.xlsx") -Force
+    })
     Remove-Item $temp -Recurse -Force
 }
 
@@ -3547,6 +3560,7 @@ function Build-CustomProperties {
     $written = [ordered]@{}
     foreach ($extension in 'xlsx', 'xls', 'ods') { $written[$extension] = @(Read-CustomProperties (Join-Path $temp "written.$extension")) }
     $log['written'] = $written
+    Copy-Item (Join-Path $temp 'forms.json') (Join-Path $Out 'custom-property-forms.json') -Force
     Remove-Item $temp -Recurse -Force
 }
 

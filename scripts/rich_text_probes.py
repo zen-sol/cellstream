@@ -58,10 +58,14 @@ CASES = [
     ("an empty last run", run("abcd") + run("", GREEN)),
 ]
 
+# A run without text, in its three forms: Excel refuses the file unless the run
+# is the last. One file each, so that a refused one hides nothing else.
+EMPTY = [f"<r><rPr>{GREEN}</rPr>{t}</r>" for t in ("", "<t></t>", "<t/>")]
 
-def sheet() -> str:
+
+def sheet(cases: list[tuple[str, str]]) -> str:
     rows = []
-    for row, (name, _) in enumerate(CASES, 1):
+    for row, (name, _) in enumerate(cases, 1):
         cells = "".join(
             f'<c r="{column}{row}" s="{style}" t="s"><v>{row - 1}</v></c>'
             for style, column in enumerate("ABC")
@@ -86,8 +90,8 @@ def styles() -> str:
     )
 
 
-def parts() -> dict[str, str]:
-    strings = "".join(f"<si>{item}</si>" for _, item in CASES)
+def parts(cases: list[tuple[str, str]]) -> dict[str, str]:
+    strings = "".join(f"<si>{item}</si>" for _, item in cases)
     overrides = "".join(
         f'<Override PartName="/xl/{name}.xml" ContentType="{TYPE}.{kind}+xml"/>'
         for name, kind in [
@@ -112,18 +116,26 @@ def parts() -> dict[str, str]:
         "xl/workbook.xml": f'<workbook xmlns="{MAIN}" xmlns:r="{OFFICE}"><sheets>'
         '<sheet name="runs" sheetId="1" r:id="r1"/></sheets></workbook>',
         "xl/_rels/workbook.xml.rels": f'<Relationships xmlns="{PACKAGE}/relationships">{related}</Relationships>',
-        "xl/worksheets/sheet1.xml": sheet(),
+        "xl/worksheets/sheet1.xml": sheet(cases),
         "xl/styles.xml": styles(),
         "xl/sharedStrings.xml": f'<sst xmlns="{MAIN}">{strings}</sst>',
     }
 
 
-def main() -> None:
-    with zipfile.ZipFile(Path(sys.argv[1]) / "rich-text-written.xlsx", "w") as archive:
-        for name, xml in parts().items():
+def save(path: Path, cases: list[tuple[str, str]]) -> None:
+    with zipfile.ZipFile(path, "w") as archive:
+        for name, xml in parts(cases).items():
             entry = zipfile.ZipInfo(name, (1980, 1, 1, 0, 0, 0))
             entry.compress_type = zipfile.ZIP_DEFLATED
             archive.writestr(entry, f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n{xml}')
+
+
+def main() -> None:
+    folder = Path(sys.argv[1])
+    save(folder / "rich-text-written.xlsx", CASES)
+    for at, empty in enumerate(EMPTY):
+        for place, item in [("middle", run("ab") + empty + run("cd")), ("end", run("abcd") + empty)]:
+            save(folder / f"empty-run-{place}-{at}.xlsx", [(place, item)])
 
 
 if __name__ == "__main__":

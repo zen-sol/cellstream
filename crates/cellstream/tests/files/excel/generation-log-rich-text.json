@@ -1,5 +1,5 @@
 ﻿{
-    "generatedAt":  "2026-12-26T08:55:32Z",
+    "generatedAt":  "2026-12-27T17:50:24Z",
     "excelVersion":  "16.0",
     "excelBuild":  20625,
     "uiLanguage":  1040,
@@ -50,6 +50,14 @@
                      "an empty last run, A12 \u0027abcd\u0027: Calibri 11 bold False italic False underline -4142 struck False color 0/1 superscript False | Calibri 11 bold False italic False underline -4142 struck False color 0/1 superscript False",
                      "an empty last run, B12 \u0027abcd\u0027: Arial 20 bold True italic False underline 2 struck True color 255/3 superscript False | Arial 20 bold True italic False underline 2 struck True color 255/3 superscript False",
                      "an empty last run, C12 \u0027abcd\u0027: Courier New 16 bold False italic True underline -4142 struck False color 0/-4105 superscript True | Courier New 16 bold False italic True underline -4142 struck False color 0/-4105 superscript True"
+                 ],
+    "emptyRun":  [
+                     "middle, no \u003ct\u003e: Excel does not open it",
+                     "middle, \u003ct\u003e\u003c/t\u003e: Excel does not open it",
+                     "middle, \u003ct/\u003e: Excel does not open it",
+                     "end, no \u003ct\u003e: Excel does not open it",
+                     "end, \u003ct\u003e\u003c/t\u003e: \u0027abcd\u0027",
+                     "end, \u003ct/\u003e: \u0027abcd\u0027"
                  ],
     "failed":  [
 
