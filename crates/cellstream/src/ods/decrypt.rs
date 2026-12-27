@@ -361,11 +361,8 @@ impl Draft {
             "http://www.w3.org/2001/04/xmlenc#aes256-cbc" => {
                 PartAlgorithm::AesCbc(vector()?.try_into().map_err(|_| broken_manifest())?)
             }
-            // Its tag covers the whole entry: checked when opening, on the
-            // one entry that is there.
-            "http://www.w3.org/2009/xmlenc11#aes256-gcm" if self.kind == Kind::Whole => {
-                PartAlgorithm::AesGcm
-            }
+            // Its tag covers the whole entry: checked when opening.
+            "http://www.w3.org/2009/xmlenc11#aes256-gcm" => PartAlgorithm::AesGcm,
             other => return Err(unknown(&format!("the algorithm {other:?}"))),
         };
         // §4.16.7.
@@ -410,6 +407,20 @@ impl Draft {
             }
             other => return Err(unknown(&format!("the key derivation {other:?}"))),
         };
+        // Only the two forms of spec §9.5: a whole package without its tag
+        // could give rows of a changed file.
+        let whole = self.kind == Kind::Whole;
+        match (&algorithm, &derivation) {
+            (PartAlgorithm::AesGcm, Derivation::Argon2id(_)) if whole => {}
+            (PartAlgorithm::Blowfish(_) | PartAlgorithm::AesCbc(_), Derivation::Pbkdf2(_))
+                if !whole => {}
+            _ => {
+                return Err(unknown(&format!(
+                    "{:?} with {:?} for {:?}",
+                    self.algorithm, self.derivation, self.path
+                )));
+            }
+        }
         // §4.16.3. AES-GCM has its tag.
         let checksum = match (&algorithm, &*self.checksum_type) {
             (PartAlgorithm::AesGcm, _) => None,
@@ -904,7 +915,33 @@ mod tests {
         let cbc = sealed(&plain, AES_CBC);
         let gcm = sealed(&plain, AES_GCM);
         let salt = encode(SALT);
+        // The two forms mixed, all else right: a whole package in CBC has no
+        // tag to tell a changed file from the one that was encrypted.
+        let sum = encode(&[0; 32]);
+        let whole_cbc = gcm
+            .with(AES_GCM, AES_CBC)
+            .with(&encode(&[5; 12]), &encode(&[5; 16]))
+            .with(
+                "<manifest:encryption-data >",
+                &format!(
+                    r#"<manifest:encryption-data manifest:checksum-type="{MANIFEST_NS}#sha256-1k" manifest:checksum="{sum}">"#
+                ),
+            );
+        let argon2id = "urn:org:documentfoundation:names:experimental:office:manifest:argon2id";
+        let part_argon2id = cbc.with(
+            "\"PBKDF2\"",
+            &format!(
+                r#""{argon2id}" loext:argon2-memory="64" loext:argon2-iterations="1" loext:argon2-lanes="2""#
+            ),
+        );
+        let whole_pbkdf2 = gcm.with(
+            &format!("\"{argon2id}\""),
+            "\"PBKDF2\" manifest:iteration-count=\"1000\"",
+        );
         for (files, why) in [
+            (whole_cbc, "aes256-cbc\" with"),
+            (part_argon2id, "argon2id\" for"),
+            (whole_pbkdf2, "\"PBKDF2\" for \"encrypted-package\""),
             (cbc.with("aes256-cbc", "aes192-cbc"), "aes192-cbc"),
             (cbc.with(AES_CBC, AES_GCM), "aes256-gcm"),
             (cbc.with("PBKDF2", "PGP"), "PGP"),
