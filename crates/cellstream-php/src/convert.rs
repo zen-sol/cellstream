@@ -21,7 +21,7 @@ use crate::enums::{Format, LossReason, StyleFidelity};
 use crate::exception::{self, OrThrow, value_error};
 use crate::reader::{self, SheetKey};
 use crate::stream::{self, Target};
-use crate::values::{Array, Bytes, CsvOptions, DocumentProperties, Readonly, utf8};
+use crate::values::{Array, Bytes, CsvOptions, DocumentProperties, Readonly, with_password};
 use crate::{ini, writer};
 
 /// Adds the function and the classes of this module.
@@ -76,9 +76,9 @@ pub fn convert(
     let memory_budget = ini::memory_budget(memoryBudget.0)?;
     let temp_dir = ini::temp_dir(tempDir.0)?;
     let mut read = reader::read_options(fromFormat, memory_budget, &temp_dir, rawDates.0, fromCsv)?;
-    if let Some(Bytes(password)) = fromPassword.0 {
-        read = read.password(utf8(&password, "$fromPassword")?);
-    }
+    read = with_password(read, fromPassword.0, "$fromPassword", |read, password| {
+        read.password(password)
+    })?;
     let mut write = writer::write_options(
         memory_budget,
         &temp_dir,
@@ -87,9 +87,9 @@ pub fn convert(
         toCsv,
         compression.0,
     )?;
-    if let Some(Bytes(password)) = toPassword.0 {
-        write = write.password(utf8(&password, "$toPassword")?);
-    }
+    write = with_password(write, toPassword.0, "$toPassword", |write, password| {
+        write.password(password)
+    })?;
     let from = file(from.0, "$from")?;
     let to = file(to.0, "$to")?;
     let format = match toFormat {

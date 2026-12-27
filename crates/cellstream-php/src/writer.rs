@@ -104,9 +104,9 @@ impl Writer {
             csv,
             compression.0,
         )?;
-        if let Some(Bytes(password)) = password.0 {
-            options = options.password(utf8(&password, "$password")?);
-        }
+        options = values::with_password(options, password.0, "$password", |options, password| {
+            options.password(password)
+        })?;
         let format = |path: &Path| match format {
             Some(format) => Ok(format.into()),
             None => format_of(path, "$path", "$format"),

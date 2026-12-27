@@ -44,6 +44,11 @@ const MAX_ATTRIBUTE: usize = 1024;
 const MAX_KEY: usize = 56;
 /// The compressed bytes that a checksum covers (ODF 1.4 Part 2 §4.16.3).
 pub(super) const CHECKED: u64 = 1024;
+/// The algorithms that the Writer names and the Reader knows (§4.16; XML
+/// Encryption 1.1 §5): a part, its start key and its checksum.
+pub(super) const AES_CBC: &str = "http://www.w3.org/2001/04/xmlenc#aes256-cbc";
+pub(super) const SHA256: &str = "http://www.w3.org/2000/09/xmldsig#sha256";
+pub(super) const SHA256_1K: &str = "urn:oasis:names:tc:opendocument:xmlns:manifest:1.0#sha256-1k";
 
 fn unknown(reason: &str) -> Error {
     encryption::unknown("ods", reason)
@@ -358,9 +363,7 @@ impl Draft {
             "Blowfish CFB" | "urn:oasis:names:tc:opendocument:xmlns:manifest:1.0#blowfish" => {
                 PartAlgorithm::Blowfish(vector()?.try_into().map_err(|_| broken_manifest())?)
             }
-            "http://www.w3.org/2001/04/xmlenc#aes256-cbc" => {
-                PartAlgorithm::AesCbc(vector()?.try_into().map_err(|_| broken_manifest())?)
-            }
+            AES_CBC => PartAlgorithm::AesCbc(vector()?.try_into().map_err(|_| broken_manifest())?),
             // Its tag covers the whole entry: checked when opening.
             "http://www.w3.org/2009/xmlenc11#aes256-gcm" => PartAlgorithm::AesGcm,
             other => return Err(unknown(&format!("the algorithm {other:?}"))),
@@ -380,8 +383,7 @@ impl Draft {
         // §4.16.6, whose default is SHA1.
         let start_hash = match &*self.start_key {
             "" | "SHA1" | "http://www.w3.org/2000/09/xmldsig#sha1" => Hash::Sha1,
-            "http://www.w3.org/2000/09/xmldsig#sha256"
-            | "http://www.w3.org/2001/04/xmlenc#sha256" => Hash::Sha256,
+            SHA256 | "http://www.w3.org/2001/04/xmlenc#sha256" => Hash::Sha256,
             other => return Err(unknown(&format!("the start key {other:?}"))),
         };
         let salt = base64(&self.salt)
@@ -427,9 +429,7 @@ impl Draft {
             (_, "SHA1/1K" | "urn:oasis:names:tc:opendocument:xmlns:manifest:1.0#sha1-1k") => {
                 Some(Hash::Sha1)
             }
-            (_, "urn:oasis:names:tc:opendocument:xmlns:manifest:1.0#sha256-1k") => {
-                Some(Hash::Sha256)
-            }
+            (_, SHA256_1K) => Some(Hash::Sha256),
             (_, other) => return Err(unknown(&format!("the checksum {other:?}"))),
         };
         let checksum = checksum

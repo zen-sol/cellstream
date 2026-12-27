@@ -20,7 +20,7 @@ use crate::convert::{ConversionReport, file};
 use crate::enums::{Database, Format};
 use crate::exception::OrThrow;
 use crate::reader::{self, SheetKey};
-use crate::values::{Bytes, CsvOptions, utf8};
+use crate::values::{Bytes, CsvOptions, utf8, with_password};
 use crate::{ini, writer};
 
 /// Adds the class of this module.
@@ -61,7 +61,7 @@ impl Export {
         fromPassword: Coerced<Option<Bytes>>,
         removePassword: Coerced<bool>,
     ) -> PhpResult<ConversionReport> {
-        let (from, to, header, options) = arguments(
+        let arguments = arguments(
             from,
             to,
             headerRow,
@@ -77,8 +77,7 @@ impl Export {
         )?;
         let mut name = String::new();
         let sheet = sheet.0.map(|key| key.selector(&mut name)).transpose()?;
-        let report = export::json(from, to, sheet, header, options).or_throw()?;
-        ConversionReport::read(&report)
+        arguments.run(|from, to, header, options| export::json(from, to, sheet, header, options))
     }
 
     /// Exports one worksheet to JSON Lines.
@@ -105,7 +104,7 @@ impl Export {
         fromPassword: Coerced<Option<Bytes>>,
         removePassword: Coerced<bool>,
     ) -> PhpResult<ConversionReport> {
-        let (from, to, header, options) = arguments(
+        let arguments = arguments(
             from,
             to,
             headerRow,
@@ -121,8 +120,8 @@ impl Export {
         )?;
         let mut name = String::new();
         let sheet = sheet.0.selector(&mut name)?;
-        let report = export::json_lines(from, to, sheet, header, options).or_throw()?;
-        ConversionReport::read(&report)
+        arguments
+            .run(|from, to, header, options| export::json_lines(from, to, sheet, header, options))
     }
 
     /// Exports one worksheet to TSV.
@@ -151,7 +150,7 @@ impl Export {
         removePassword: Coerced<bool>,
         escapeFormulas: Coerced<bool>,
     ) -> PhpResult<ConversionReport> {
-        let (from, to, header, options) = arguments(
+        let arguments = arguments(
             from,
             to,
             headerRow,
@@ -167,9 +166,10 @@ impl Export {
         )?;
         let mut name = String::new();
         let sheet = sheet.0.selector(&mut name)?;
-        let options = options.escape_formulas(escapeFormulas.0);
-        let report = export::tsv(from, to, sheet, header, options).or_throw()?;
-        ConversionReport::read(&report)
+        arguments.run(|from, to, header, options| {
+            let options = options.escape_formulas(escapeFormulas.0);
+            export::tsv(from, to, sheet, header, options)
+        })
     }
 
     /// Exports one worksheet, or all of them, to tables of Markdown.
@@ -196,7 +196,7 @@ impl Export {
         fromPassword: Coerced<Option<Bytes>>,
         removePassword: Coerced<bool>,
     ) -> PhpResult<ConversionReport> {
-        let (from, to, header, options) = arguments(
+        let arguments = arguments(
             from,
             to,
             headerRow,
@@ -212,8 +212,8 @@ impl Export {
         )?;
         let mut name = String::new();
         let sheet = sheet.0.map(|key| key.selector(&mut name)).transpose()?;
-        let report = export::markdown(from, to, sheet, header, options).or_throw()?;
-        ConversionReport::read(&report)
+        arguments
+            .run(|from, to, header, options| export::markdown(from, to, sheet, header, options))
     }
 
     /// Exports one worksheet to XML.
@@ -240,7 +240,7 @@ impl Export {
         fromPassword: Coerced<Option<Bytes>>,
         removePassword: Coerced<bool>,
     ) -> PhpResult<ConversionReport> {
-        let (from, to, header, options) = arguments(
+        let arguments = arguments(
             from,
             to,
             headerRow,
@@ -256,8 +256,7 @@ impl Export {
         )?;
         let mut name = String::new();
         let sheet = sheet.0.selector(&mut name)?;
-        let report = export::xml(from, to, sheet, header, options).or_throw()?;
-        ConversionReport::read(&report)
+        arguments.run(|from, to, header, options| export::xml(from, to, sheet, header, options))
     }
 
     /// Exports one worksheet to the `INSERT`s of a table.
@@ -286,7 +285,7 @@ impl Export {
         fromPassword: Coerced<Option<Bytes>>,
         removePassword: Coerced<bool>,
     ) -> PhpResult<ConversionReport> {
-        let (from, to, header, options) = arguments(
+        let arguments = arguments(
             from,
             to,
             headerRow,
@@ -305,13 +304,38 @@ impl Export {
         let mut name = String::new();
         let sheet = sheet.0.selector(&mut name)?;
         let database = database.into();
-        let report = export::sql(from, to, sheet, header, database, table, options).or_throw()?;
-        ConversionReport::read(&report)
+        arguments.run(|from, to, header, options| {
+            export::sql(from, to, sheet, header, database, table, options)
+        })
     }
 }
 
 /// The arguments that every export has, for the Core: the two files, the
 /// 0-based header and the options.
+struct Arguments {
+    from: PathBuf,
+    to: PathBuf,
+    header: Option<u32>,
+    options: ExportOptions,
+}
+
+impl Arguments {
+    /// The body of every method of [`Export`] once its Sheet is chosen:
+    /// `export` with the arguments, and its report.
+    fn run(
+        self,
+        export: impl FnOnce(
+            PathBuf,
+            PathBuf,
+            Option<u32>,
+            ExportOptions,
+        ) -> cellstream::Result<cellstream::ConversionReport>,
+    ) -> PhpResult<ConversionReport> {
+        let report = export(self.from, self.to, self.header, self.options).or_throw()?;
+        ConversionReport::read(&report)
+    }
+}
+
 fn arguments(
     from: Coerced<Bytes>,
     to: Coerced<Bytes>,
@@ -325,7 +349,7 @@ fn arguments(
     fromCsv: Option<&CsvOptions>,
     fromPassword: Coerced<Option<Bytes>>,
     removePassword: Coerced<bool>,
-) -> PhpResult<(PathBuf, PathBuf, Option<u32>, ExportOptions)> {
+) -> PhpResult<Arguments> {
     let header = headerRow
         .0
         .map(|row| writer::row_index("headerRow", row))
@@ -333,9 +357,9 @@ fn arguments(
     let memory_budget = ini::memory_budget(memoryBudget.0)?;
     let temp_dir = ini::temp_dir(tempDir.0)?;
     let mut read = reader::read_options(fromFormat, memory_budget, &temp_dir, rawDates.0, fromCsv)?;
-    if let Some(Bytes(password)) = fromPassword.0 {
-        read = read.password(utf8(&password, "$fromPassword")?);
-    }
+    read = with_password(read, fromPassword.0, "$fromPassword", |read, password| {
+        read.password(password)
+    })?;
     let from = file(from.0, "$from")?;
     let to = file(to.0, "$to")?;
     let options = ExportOptions::default()
@@ -343,5 +367,10 @@ fn arguments(
         .strict(strict.0)
         .values_only(valuesOnly.0)
         .remove_password(removePassword.0);
-    Ok((from, to, header, options))
+    Ok(Arguments {
+        from,
+        to,
+        header,
+        options,
+    })
 }
