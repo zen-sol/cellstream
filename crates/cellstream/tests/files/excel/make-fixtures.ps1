@@ -3937,6 +3937,50 @@ function Build-PageOrientation {
 # characters or in UTF-16 units, and with a password for a file that has none.
 # Only the longest one it accepts stays as a fixture; its password is 254 `a`
 # and a `b`, so a reader that cuts it is found out.
+# --- encrypted files (#827 11.11 R30) ----------------------------------------
+# The password of the encrypted fixtures: a-grave and euro, the file has no BOM.
+$SharedPassword = 'p' + [char]0xE0 + 'ss' + [char]0x20AC + '1'
+function Get-OpenOutcome([string] $path, $password = $Missing) {
+    try {
+        $wb = $xl.Workbooks.Open($path, 0, $true, 5, $password)
+        $outcome = "opened, A1 '$($wb.Worksheets.Item(1).Range('A1').Text)'"
+        $wb.Close($false)
+        $outcome
+    } catch { "not opened: $($_.Exception.Message)" }
+}
+
+function Build-Encrypted {
+    $source = Join-Path $Out '..\libreoffice\written-encrypted\written.xlsx'
+    $wb = $xl.Workbooks.Open((Resolve-Path $source).Path, 0, $false, 5, $SharedPassword)
+    $wb.RemovePersonalInformation = $true
+    Save-As $wb 'protection-encrypted-written-resaved.xlsx' $xlOpenXMLWorkbook
+    $wb.Close($false)
+
+    $wb = New-Book; $ws = $wb.Worksheets.Item(1); $ws.Name = 'secret'
+    Set-Value $ws.Range('A1') ('encrypted')
+    Save-As $wb 'velvet-sweatshop.xlsx' $xlOpenXMLWorkbook 'VelvetSweatshop'
+    Save-As $wb 'velvet-sweatshop.xls' $xlExcel8 'VelvetSweatshop'
+    $wb.Close($false)
+
+    $result = [ordered]@{}
+    foreach ($name in 'velvet-sweatshop.xlsx', 'velvet-sweatshop.xls') {
+        $path = Join-Path $Out $name
+        $result["$name without a password"] = Get-OpenOutcome $path
+        $result["$name with a wrong password"] = Get-OpenOutcome $path 'wrong'
+    }
+    $log['encrypted'] = $result
+}
+
+# Excel on the encrypted ods of LibreOffice, with their password.
+function Build-EncryptedOds {
+    $result = [ordered]@{}
+    foreach ($name in 'aes256-cbc', 'argon2id', 'blowfish') {
+        $path = (Resolve-Path (Join-Path $Out "..\libreoffice\encrypted\$name.ods")).Path
+        $result["$name.ods"] = Get-OpenOutcome $path $SharedPassword
+    }
+    $log['encryptedOds'] = $result
+}
+
 function Build-PasswordLimits {
     $temp = Join-Path $env:TEMP 'cellstream-password-limits'
     if (Test-Path $temp) { Remove-Item $temp -Recurse -Force }
@@ -4008,6 +4052,7 @@ $builders = [ordered]@{
     'password-limits' = ${function:Build-PasswordLimits}
     'frozen-panes' = ${function:Build-FrozenPanes}
     'page-orientation' = ${function:Build-PageOrientation}
+    'encrypted' = ${function:Build-Encrypted}; 'encrypted-ods' = ${function:Build-EncryptedOds}
 }
 # Not part of a full run: it needs the corpus (`cargo xtask corpus fetch`).
 if ($Only -contains 'corpus-probes') { $builders['corpus-probes'] = ${function:Build-CorpusProbes} }

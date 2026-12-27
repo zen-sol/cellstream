@@ -1,0 +1,24 @@
+﻿{
+    "generatedAt":  "2026-12-27T16:47:46Z",
+    "excelVersion":  "16.0",
+    "excelBuild":  20625,
+    "uiLanguage":  1040,
+    "decimalSep":  ",",
+    "listSep":  ";",
+    "standardFont":  "Aptos Narrow 11",
+    "dpi":  96,
+    "columnWidths":  [
+
+                     ],
+    "notes":  [
+
+              ],
+    "encryptedOds":  {
+                         "aes256-cbc.ods":  "not opened: Impossibile aprire \u0027aes256-cbc.ods\u0027. Il file è protetto con una password e non può essere aperto.",
+                         "argon2id.ods":  "not opened: Impossibile aprire \u0027argon2id.ods\u0027. Il file è protetto con una password e non può essere aperto.",
+                         "blowfish.ods":  "not opened: Impossibile aprire \u0027blowfish.ods\u0027. Il file è protetto con una password e non può essere aperto."
+                     },
+    "failed":  [
+
+               ]
+}

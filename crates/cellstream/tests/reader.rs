@@ -1108,7 +1108,11 @@ fn excel_xlsx_rows_read_to_the_end() {
         .collect();
     assert!(names.len() > 20);
     // Spec §9.0, [MS-OFFCRYPTO] 2.3.4: those Excel encrypted are refused.
-    let encrypted = ["protection-encrypted.xlsx", "protection-encrypted-255.xlsx"];
+    let encrypted = [
+        "protection-encrypted.xlsx",
+        "protection-encrypted-255.xlsx",
+        "protection-encrypted-written-resaved.xlsx",
+    ];
     for name in encrypted {
         assert_eq!(
             kind(open_path(fixture(name), ReadOptions::default())),

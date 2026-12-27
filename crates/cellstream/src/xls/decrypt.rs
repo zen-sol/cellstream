@@ -731,7 +731,8 @@ mod tests {
     }
 
     // Spec §9.5: Excel opens it without asking, whatever password it is
-    // given (`.ralph/prove-fase11/password/fatti/`).
+    // given (`tests/files/excel/velvet-sweatshop.xls`,
+    // `generation-log-encrypted.json`).
     #[test]
     fn the_fixed_password_of_excel_opens_by_itself() {
         let file = encrypt(&plain(), rc4(FIXED_PASSWORD));
