@@ -17,6 +17,7 @@ expression: "differences(&facts(&ods), &facts(&dir.join(\"written.xlsx\")))"
 3 - → 81
 4 89 → 84
 5 - → 81
+6 - → 81
 [font.name]
 2!A1 Some("Arial") → -
 [font.script]
@@ -81,6 +82,8 @@ expression: "differences(&facts(&ods), &facts(&dir.join(\"written.xlsx\")))"
 5!G2 Number(99.0) → Number(3.0)
 5!E3 Number(99.0) → Number(4.0)
 5!G3 Number(99.0) → Number(6.0)
+6!C1 Number(99.0) → Number(2.0)
+6!D1 Number(99.0) → Number(2.0)
 [width]
 4!A 145 → 137
 4!C 64 → 61

@@ -106,6 +106,45 @@ fn the_calculation_settings_of_excel_come_before_the_sheets() {
     );
 }
 
+// #856: `use-wildcards` is what an ods of Excel says, and with it Excel
+// recalculates our `COUNTIF` and `MATCH` of `Ind*`, written with a Cached Result
+// of 99, to 2 and 2 (`wildcards-written-resaved.xlsx`).
+#[test]
+fn excel_reads_the_wildcards_we_write() {
+    let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/files/excel");
+    let excel = std::fs::read(format!("{folder}/values.ods")).unwrap();
+    let (_, content) = parts(&excel)
+        .into_iter()
+        .find(|(name, _)| name == "content.xml")
+        .unwrap();
+    assert!(content.contains(r#"table:use-wildcards="true""#));
+    let resaved = format!("{folder}/wildcards-written-resaved.xlsx");
+    let mut reader = cellstream::open_path(resaved, ReadOptions::default()).unwrap();
+    reader.select_sheet(0).unwrap();
+    let first = reader.next_row().unwrap().unwrap();
+    let values: Vec<_> = first
+        .cells()
+        .skip(1)
+        .map(|(_, cell)| cell.value())
+        .collect();
+    assert_eq!(values, [Value::Number(2.0), Value::Number(2.0)]);
+}
+
+// Spec §9.3 (#850): LibreOffice throws away a Cached Result beside an empty
+// `<text:p/>` and recalculates, which is why the Writer gives a zero Cached
+// Result its text. `source.ods` holds `="a"` three times with `zz` in cache:
+// with its text, with no paragraph and with an empty one.
+#[test]
+fn libreoffice_recalculates_a_cached_result_beside_an_empty_paragraph() {
+    let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/files/libreoffice");
+    let converted = format!("{folder}/empty-paragraph/source.xlsx");
+    let mut reader = cellstream::open_path(converted, ReadOptions::default()).unwrap();
+    reader.select_sheet(0).unwrap();
+    let first = reader.next_row().unwrap().unwrap();
+    let values: Vec<_> = first.cells().map(|(_, cell)| cell.value()).collect();
+    assert_eq!(values, ["zz", "zz", "a"].map(Value::from));
+}
+
 // Spec §9.3 (#850): PhpSpreadsheet refuses an ods without `meta.xml`, so it is
 // there, and in the manifest, without properties too.
 #[test]
