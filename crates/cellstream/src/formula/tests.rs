@@ -6,7 +6,7 @@ use proptest::prelude::*;
 use super::ast::{Area, Expr, InfixOp, OperandKind};
 use super::emit::canonical;
 use super::parser::{MAX_NESTING, parse};
-use crate::ErrorKind;
+use crate::{ErrorKind, FormulaErrorReason};
 
 /// The canonical text of `text`, which must parse.
 fn round(text: &str) -> String {
@@ -549,10 +549,9 @@ proptest! {
 #[test]
 fn xlsx_refuses_the_argument_counts_excel_does_not_open() {
     let verdicts = include_str!("../../tests/files/excel/argument-counts.txt");
-    // 109 names that Excel does not let type, with 0, 1 and 3 arguments:
-    // Excel does not take them in a File either, and they pass all the same
-    // (spec §5.2, user decision 11.1a).
-    assert_argument_counts(verdicts, super::xlsx_text, 2440, 327);
+    // Among them 109 names that Excel does not let type, refused with any
+    // number (spec §5.2, user decision #827 11.11 R37).
+    assert_argument_counts(verdicts, super::xlsx_text, 2440, 0);
 }
 
 // Spec §5.2 (#113): ods refuses the numbers of arguments with which Excel
@@ -560,7 +559,9 @@ fn xlsx_refuses_the_argument_counts_excel_does_not_open() {
 #[test]
 fn ods_refuses_the_argument_counts_excel_drops() {
     let verdicts = include_str!("../../tests/files/excel/argument-counts-ods.txt");
-    assert_argument_counts(verdicts, super::ods_text, 2111, 0);
+    // The 327 lines of the 109 names that Excel does not let type: it drops
+    // those Formulas, and they pass all the same (#827 11.11 R37).
+    assert_argument_counts(verdicts, super::ods_text, 2450, 327);
 }
 
 fn assert_argument_counts(
@@ -588,9 +589,10 @@ fn assert_argument_counts(
             {
                 Some(ErrorKind::LimitExceeded)
             }
-            "no" if super::functions::ARGUMENTS
-                .iter()
-                .all(|(known, ..)| *known != name) =>
+            "no" if refused_by_excel_alone > 0
+                && super::functions::ARGUMENTS
+                    .iter()
+                    .all(|(known, ..)| *known != name) =>
             {
                 alone += 1;
                 None
@@ -608,11 +610,28 @@ fn assert_argument_counts(
 }
 
 // Spec §5.2 (#113): an unknown function passes, and so does one that Excel
-// does not let type in a Cell.
+// does not let type in a Cell but takes in a File.
 #[test]
 fn xlsx_takes_any_number_of_arguments_of_functions_not_in_the_table() {
-    for text in ["=PIPPO(1,2)", "=EVALUATE(1,2,3)", "=_xlfn.NEWFN()"] {
+    for text in ["=PIPPO(1,2)", "=GET.FIELD(1,2,3)", "=_xlfn.NEWFN()"] {
         assert!(super::xlsx_text(text).is_ok(), "{text}");
+    }
+}
+
+// Spec §5.2 (#827 11.11 R37): a macro function that Excel does not take in
+// an xlsx, in any case, and inside another call.
+#[test]
+fn xlsx_refuses_the_functions_excel_does_not_open() {
+    for text in ["=EVALUATE(1,2,3)", "=sum(1,call(A1))"] {
+        let Err(error) = super::xlsx_text(text) else {
+            panic!("{text} passes");
+        };
+        assert_eq!(error.kind(), ErrorKind::InvalidValue, "{text}");
+        assert_eq!(
+            error.formula().map(crate::FormulaError::reason),
+            Some(FormulaErrorReason::UnavailableFunction),
+            "{text}"
+        );
     }
 }
 

@@ -129,8 +129,30 @@ EXCEL_ARGUMENTS = {
     "WEBSERVICE": (None, 1, 1),
 }
 
+# Excel does not open an xlsx that calls one of these, with any number of
+# arguments (spec §5.2, #827 11.11 R37; `argument-counts.txt`).
+NOT_IN_XLSX = (
+    "ABSREF ACTIVE.CELL ADD.BAR ADD.COMMAND ADD.MENU ADD.TOOLBAR "
+    "APP.TITLE ARGUMENT BREAK CALL CALLER CANCEL.KEY CHECK.COMMAND "
+    "CREATE.OBJECT CUSTOM.REPEAT CUSTOM.UNDO DELETE.BAR DELETE.COMMAND "
+    "DELETE.MENU DELETE.TOOLBAR DEREF DIALOG.BOX DIRECTORY DOCUMENTS ECHO "
+    "ELSE ELSE.IF ENABLE.COMMAND ENABLE.TOOL END.IF ERROR EVALUATE EXEC "
+    "EXECUTE FCLOSE FILES FOPEN FOR FOR.CELL FORMULA.CONVERT FPOS FREAD "
+    "FREADLN FSIZE FWRITE FWRITELN GET.BAR GET.CELL GET.CHART.ITEM "
+    "GET.DEF GET.DOCUMENT GET.FORMULA GET.LINK.INFO GET.MOVIE GET.NAME "
+    "GET.NOTE GET.OBJECT GET.TOOL GET.TOOLBAR GET.WINDOW GET.WORKBOOK "
+    "GET.WORKSPACE GOTO GROUP HALT HELP INITIATE INPUT LAST.ERROR LINKS "
+    "MOVIE.COMMAND NAMES NEXT NOTE OPEN.DIALOG OPTIONS.LISTS.GET PAUSE "
+    "POKE PRESS.TOOL REFTEXT REGISTER REGISTER.ID RELREF RENAME.COMMAND "
+    "REQUEST RESET.TOOLBAR RESTART RESULT RESUME RETURN SAVE.DIALOG "
+    "SAVE.TOOLBAR SCENARIO.GET SELECTION SERIES SET.NAME SET.VALUE "
+    "SHOW.BAR SPELLING.CHECK STEP TERMINATE TEXT.BOX TEXTREF UNREGISTER "
+    "VIEW.GET VOLATILE WHILE WINDOW.TITLE WINDOWS"
+).split()
+
 # Any number of arguments passes: `LET` and `LAMBDA` are the parser's, the
-# others are in doubt or cannot be typed in Excel.
+# others are in doubt or cannot be typed in Excel (most of those are in
+# NOT_IN_XLSX, and ods takes them).
 ANY_ARGUMENTS = set(
     "LAMBDA LET PY COPILOT PYTHON_STR PYTHON_TYPE PYTHON_TYPENAME _XLFN._LONGTEXT LONGTEXT "
     "ABSREF ACTIVE.CELL CALL CALLER EVALUATE GET.DOCUMENT INPUT LAST.ERROR SCENARIO.GET "
@@ -235,6 +257,12 @@ def main():
         "WORKSHEET_ONLY",
         "[MS-XLSX] 2.2.2 `worksheet-only-function-list` without `_xlfn._xlws.`, sorted.",
         worksheet_only,
+    ))
+    print()
+    print(rust_list(
+        "NOT_IN_XLSX",
+        "The functions that Excel does not open in an xlsx (spec 5.2, #827), sorted.",
+        NOT_IN_XLSX,
     ))
     print()
     print("/// The arguments Excel takes, from the `...-params` rules of [MS-XLSX] 2.2.2")
