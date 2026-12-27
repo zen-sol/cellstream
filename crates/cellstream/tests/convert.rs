@@ -993,20 +993,67 @@ fn a_refused_merged_range_is_reported() {
 }
 
 // #827 11.7b: a Cell past the grid of the target stops the conversion: data
-// is never cut.
+// is never cut. A Formula without a Cached Result is data too.
 #[test]
 fn a_cell_past_the_grid_is_an_error() {
+    let formula = || CellInput::new(Value::Empty).with_formula("=1+1");
+    for (row, column, cell) in [
+        (0, 256, CellInput::new(1.0)),
+        (0, 256, formula()),
+        (65_536, 0, CellInput::new(1.0)),
+        (65_536, 0, formula()),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let source = dir.path().join("from.xlsx");
+        let mut writer = create_path(&source, WriteOptions::default()).unwrap();
+        writer.start_sheet("Data", &[]).unwrap();
+        writer.add_row(row, [(column, cell)], None).unwrap();
+        writer.finish().unwrap();
+        let error = convert(&source, &dir.path().join("to.xls")).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::LimitExceeded, "{row} {column}");
+        assert_eq!(names(&dir), ["from.xlsx"]);
+    }
+}
+
+// #827 11.11 R1: a Cell with a Style only past the grid of an xls is left
+// out and is not a loss, whatever its Style; the ones inside stay.
+#[test]
+fn a_style_only_past_the_grid_is_left_out() {
     let dir = tempfile::tempdir().unwrap();
     let source = dir.path().join("from.xlsx");
+    let target = dir.path().join("to.xls");
     let mut writer = create_path(&source, WriteOptions::default()).unwrap();
-    writer.start_sheet("Data", &[]).unwrap();
-    writer
-        .add_row(0, [(256, CellInput::new(1.0))], None)
+    let bold = writer
+        .add_style(styled(|style| style.font.bold = Some(true)))
         .unwrap();
+    let refused = writer
+        .add_style(styled(|style| style.number_format = Some("0.000".into())))
+        .unwrap();
+    let empty = |style| CellInput::new(Value::Empty).with_style(style);
+    writer.start_sheet("Data", &[]).unwrap();
+    let cells = [
+        (0, CellInput::new(1.0)),
+        (255, empty(bold)),
+        (256, empty(bold)),
+        (257, empty(refused)),
+    ];
+    writer.add_row(0, cells, None).unwrap();
+    writer.add_row(1, [(256, empty(bold))], None).unwrap();
+    writer.add_row(65_535, [(0, empty(bold))], None).unwrap();
+    writer.add_row(65_536, [(0, empty(bold))], None).unwrap();
     writer.finish().unwrap();
-    let error = convert(&source, &dir.path().join("to.xls")).unwrap_err();
-    assert_eq!(error.kind(), ErrorKind::LimitExceeded);
-    assert_eq!(names(&dir), ["from.xlsx"]);
+    patch(&source, "xl/styles.xml", ("0.000", "gg/mm/aaaa"));
+
+    let options = ConvertOptions::default().strict(true);
+    let report = convert_path(&source, &target, options).unwrap();
+    assert!(report.is_empty(), "{report:?}");
+    let mut reader = open_path(&target, ReadOptions::default()).unwrap();
+    reader.select_sheet(0).unwrap();
+    let mut present = Vec::new();
+    while let Some(row) = reader.next_row().unwrap() {
+        present.extend(row.cells().map(|(column, _)| (row.index(), column)));
+    }
+    assert_eq!(present, [(0, 0), (0, 255), (65_535, 0)]);
 }
 
 // #827 11.7c: an Error Value the target cannot store becomes `#VALUE!`, as

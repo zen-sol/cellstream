@@ -7,12 +7,12 @@ use std::fs::File;
 use std::io;
 use std::path::Path;
 
-use crate::grid::GRID;
+use crate::grid::{GRID, Grid};
 use crate::memory::{Charge, MemoryBudget};
 use crate::reader::find_sheet;
 use crate::sheet_name::sheet_name_key;
 use crate::{
-    CellInput, DocumentProperties, Error, ErrorKind, ErrorValue, Font, Format, Location,
+    CellInput, CellRef, DocumentProperties, Error, ErrorKind, ErrorValue, Font, Format, Location,
     ReadOptions, Reader, Result, RichText, RowRef, SheetInfo, SheetKind, SheetOptions,
     SheetSelector, SheetVisibility, StyleFidelity, StyleId, TextRun, UnreadContent, Value,
     WriteOptions, Writer, create_path, formula, ods, open_path, xls, xlsx,
@@ -534,6 +534,23 @@ fn is_refusal(error: &Error) -> bool {
     )
 }
 
+/// The grid of the File Format that `writer` writes.
+fn grid_of(writer: &Writer<File>) -> Grid {
+    match writer {
+        Writer::Xls(_) => xls::GRID,
+        _ => GRID,
+    }
+}
+
+/// Whether the copy leaves out `cell`, at `row` and `column`: it is past
+/// `grid` and holds neither a Value nor a Formula. It is not a loss (user
+/// decision, #827 11.11 R1).
+fn is_left_out(grid: Grid, row: u32, column: u16, cell: &CellRef<'_>) -> bool {
+    (row > grid.last_row || column > grid.last_column)
+        && !cell.has_formula()
+        && matches!(cell.value(), Value::Empty)
+}
+
 /// The error of a Workbook with no Sheet to convert or to export.
 pub(crate) fn no_worksheet() -> Error {
     Error::new(ErrorKind::Usage, "the Workbook has no worksheet")
@@ -733,11 +750,8 @@ impl Conversion {
             self.copy_styles(sheet.name())?;
             let widths = self.reader.column_widths()?;
             // An ods gives a width to every column of its grid: those past the
-            // one of an xls are not a loss, since a Cell there is an error.
-            let grid = match self.writer {
-                Writer::Xls(_) => xls::GRID,
-                _ => GRID,
-            };
+            // one of an xls are not a loss, since a Value there is an error.
+            let grid = grid_of(&self.writer);
             let columns: Vec<_> = widths
                 .iter()
                 .take_while(|&(column, _)| column <= grid.last_column)
@@ -813,8 +827,12 @@ impl Conversion {
         // Those of the row that are not registered yet.
         let mut new: Vec<(StyleId, Location)> = Vec::new();
         let mut last = None;
+        let grid = grid_of(&self.writer);
         while let Some(row) = self.reader.next_row()? {
             for (column, cell) in row.cells() {
+                if is_left_out(grid, row.index(), column, &cell) {
+                    continue;
+                }
                 let id = cell.style();
                 if last.replace(id) == Some(id) || self.styles.contains_key(&id) {
                     continue;
@@ -875,8 +893,14 @@ struct RowCopy<'r, 'c> {
 impl<'r> RowCopy<'r, '_> {
     /// Writes the row; a Formula the Writer refuses is a loss, and its Cell
     /// keeps the Value; so is an Error Value, which becomes `#VALUE!`. With
-    /// `values_only` no Formula is written.
+    /// `values_only` no Formula is written. A row whose Cells are all left out
+    /// is not written.
     fn write(mut self, values_only: bool) -> Result<()> {
+        let (grid, row) = (grid_of(self.writer), self.row.index());
+        let mut cells = self.row.cells();
+        if cells.all(|(column, cell)| is_left_out(grid, row, column, &cell)) {
+            return Ok(());
+        }
         self.report_error_values()?;
         // A csv never holds a Formula, which is then not a loss.
         let mut charge = Charge::default();
@@ -1003,7 +1027,10 @@ impl<'r> RowCopy<'r, '_> {
         let format = self.writer.format();
         let mut formulas = formulas.iter().peekable();
         let mut riches = riches.iter().peekable();
-        let cells = self.row.cells().map(|(column, cell)| {
+        let (grid, row) = (grid_of(self.writer), self.row.index());
+        let cells = self.row.cells();
+        let cells = cells.filter(|(column, cell)| !is_left_out(grid, row, *column, cell));
+        let cells = cells.map(|(column, cell)| {
             let value = match riches.next_if(|(at, _)| *at == column) {
                 Some((_, rich)) => Value::RichText(rich),
                 None => match cell.value() {
@@ -1022,7 +1049,7 @@ impl<'r> RowCopy<'r, '_> {
             }
             (column, input)
         });
-        self.writer.add_row(self.row.index(), cells, None)
+        self.writer.add_row(row, cells, None)
     }
 
     /// After a Formula refused, drops the ones from `start` on whose text the
