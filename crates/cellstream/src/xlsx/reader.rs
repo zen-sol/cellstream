@@ -3882,11 +3882,11 @@ mod tests {
     }
 
     // Spec §5.1, §9.1 (#827 11.9c), [ECMA-376-1] §18.4.4 r, §18.4.7 rPr: as
-    // Excel shows them (the probes of `.ralph/prove-fase11/tratti-xlsx/`),
-    // the runs before the first with a Font have that of the Cell and those
-    // after it the Normal font, which also gives a missing name or size; a
-    // missing colour is black; `<rPr/>` is as none, and each `<t>` decodes
-    // on its own.
+    // Excel shows them (`generation-log-rich-text.json`, the Cells of
+    // `rich-text-written.xlsx`), the runs before the first with a Font have
+    // that of the Cell and those after it the Normal font, which also gives a
+    // missing name or size; a missing colour is black; `<rPr/>` is as none,
+    // and each `<t>` decodes on its own.
     #[test]
     fn runs_read_as_excel_shows_them() {
         let green =

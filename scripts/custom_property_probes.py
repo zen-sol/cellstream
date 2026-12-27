@@ -5,6 +5,7 @@ plain ones, `Before` and `After` (#827 11.4a): Excel opens each, and the log of
 Usage: python -I scripts/custom_property_probes.py DIRECTORY
 """
 
+import json
 import sys
 import zipfile
 from pathlib import Path
@@ -137,8 +138,12 @@ def ods(path, form):
 if __name__ == "__main__":
     directory = Path(sys.argv[1])
     labels = []
+    # For the tests of cellstream: the XML of each form, under the key of the log.
+    written = {}
     for write, extension, forms in ((xlsx, "xlsx", XLSX), (ods, "ods", ODS)):
         for at, (label, form) in enumerate(forms.items()):
             write(directory / f"{at:02}.{extension}", form)
             labels.append(f"{at:02}.{extension}\t{label}")
+            written[f"{extension}, {label}"] = form
     (directory / "labels.txt").write_text("\n".join(labels), encoding="utf-8")
+    (directory / "forms.json").write_text(json.dumps(written, indent=1) + "\n", encoding="utf-8", newline="\n")

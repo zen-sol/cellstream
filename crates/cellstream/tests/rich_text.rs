@@ -57,6 +57,23 @@ fn the_xls_and_the_ods_of_excel_have_the_runs_of_its_xlsx() {
     assert_eq!(fixture_runs("rich-text.ods"), runs);
 }
 
+// §5.1: a run without text is not read, also where Excel refuses the file
+// (`generation-log-rich-text.json`, `emptyRun`).
+#[test]
+fn a_run_without_text_is_not_read() {
+    for place in ["middle", "end"] {
+        let path = files::fixture(&format!("rich-text-empty-run-{place}.xlsx"));
+        let file = std::fs::read(path).unwrap();
+        let text = (Some("abcd".to_owned()), false);
+        assert_eq!(
+            first_row(Format::Xlsx, file.clone(), 3),
+            [text.clone(), text.clone(), text],
+            "{place}"
+        );
+        assert_eq!(runs(file, 3), [None, None, None], "{place}");
+    }
+}
+
 const FORMATS: [Format; 4] = [Format::Csv, Format::Xls, Format::Xlsx, Format::Ods];
 
 fn bold(text: &str) -> TextRun {

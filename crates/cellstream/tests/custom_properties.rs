@@ -71,7 +71,8 @@ fn ods(body: &str) -> Vec<(String, PropertyValue)> {
     let file = create(Format::Ods, custom([("a", string("b"))])).unwrap();
     let text = format!(
         "<office:document-meta xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" \
-         xmlns:meta=\"urn:oasis:names:tc:opendocument:xmlns:meta:1.0\"><office:meta>{body}\
+         xmlns:meta=\"urn:oasis:names:tc:opendocument:xmlns:meta:1.0\" \
+         xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\"><office:meta>{body}\
          </office:meta></office:document-meta>"
     );
     read(with_part(&file, "meta.xml", &text)).unwrap().custom
@@ -241,103 +242,137 @@ fn custom_properties_outside_the_limits_are_refused_by_create() {
     }
 }
 
+/// The custom properties of a File, in its order.
+type Custom = Vec<(String, PropertyValue)>;
+
+/// For each form of `extension`: its label, its XML, and the custom property
+/// that Excel reads in it, none if it does not open the file
+/// (`generation-log-custom-properties.json`).
+fn probes(extension: &str) -> Vec<(String, String, Custom)> {
+    let json = |name: &str| -> serde_json::Value {
+        let text = std::fs::read_to_string(fixture(name)).unwrap();
+        serde_json::from_str(text.trim_start_matches('\u{feff}')).unwrap()
+    };
+    let forms = json("custom-property-forms.json");
+    let log = json("generation-log-custom-properties.json");
+    log["read"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .filter_map(|(key, shown)| {
+            let label = key.strip_prefix(extension)?.strip_prefix(", ")?;
+            let form = forms[key].as_str().unwrap().to_owned();
+            let shown = shown_property(shown.as_str().unwrap());
+            Some((label.to_owned(), form, shown.into_iter().collect()))
+        })
+        .collect()
+}
+
+/// `name: type value` of the log, with the types of `msoPropertyType`; a long
+/// name or text is there its length, and is made of `n` or of `x`.
+fn shown_property(shown: &str) -> Option<(String, PropertyValue)> {
+    if shown.is_empty() || shown == "Excel does not open it" {
+        return None;
+    }
+    let (name, typed) = shown.split_once(": ").unwrap();
+    let (kind, value) = typed.split_once(' ').unwrap();
+    let long = |text: &str, prefix: &str, of: &str| match text.strip_prefix(prefix) {
+        Some(length) => of.repeat(length.parse().unwrap()),
+        None => text.to_owned(),
+    };
+    let value = match kind {
+        "1" | "5" => PropertyValue::Number(value.parse().unwrap()),
+        "2" => PropertyValue::Bool(value == "True"),
+        "3" => {
+            // The seconds after 2026-12-24T00:00:00Z.
+            let time = value.strip_prefix("2026-12-24T").unwrap();
+            let time = time.strip_suffix('Z').unwrap().split(':');
+            let seconds = time.fold(0, |all, part| all * 60 + part.parse::<i64>().unwrap());
+            at(1_798_070_400 + seconds)
+        }
+        _ => string(&long(value, "text of ", "x")),
+    };
+    Some((long(name, "name of ", "n"), value))
+}
+
+/// Checks that `read` gives each form of `extension`, between the properties
+/// `Before` and `After`, as Excel does, but for the forms of `ours`.
+fn reads_as_excel(
+    extension: &str,
+    read: impl Fn(&str) -> Vec<(String, PropertyValue)>,
+    [before, after]: [String; 2],
+    ours: &[(&str, Vec<(String, PropertyValue)>)],
+) {
+    let probes = probes(extension);
+    let mut differences = Vec::new();
+    for (label, form, shown) in &probes {
+        let mut custom = read(&format!("{before}{form}{after}"));
+        custom.retain(|(name, _)| name != "Before" && name != "After");
+        let ours = ours.iter().find(|(other, _)| other == label);
+        let expected = ours.map_or(shown, |(_, expected)| expected);
+        if custom != *expected {
+            differences.push(format!("{label}: {custom:?}, not {expected:?}"));
+        }
+    }
+    assert!(differences.is_empty(), "{}", differences.join("\n"));
+    for (label, _) in ours {
+        assert!(probes.iter().any(|(other, ..)| other == label), "{label}");
+    }
+}
+
 // Spec §5.6: xlsx reads the types Excel reads; another type, or a value
 // that cannot be read, is a property that is not there.
 #[test]
 fn xlsx_reads_the_types_excel_reads() {
-    let property = |name: &str, value: &str| {
+    let property = |name: &str, pid: u8| {
         format!(
-            "<property fmtid=\"{{D5CDD505-2E9C-101B-9397-08002B2CF9AE}}\" pid=\"2\" name=\"{name}\">{value}</property>"
+            "<property fmtid=\"{{D5CDD505-2E9C-101B-9397-08002B2CF9AE}}\" pid=\"{pid}\" \
+             name=\"{name}\"><vt:bool>1</vt:bool></property>"
         )
     };
-    for (value, expected) in [
-        ("<vt:lpwstr>a_x0001_b</vt:lpwstr>", Some(string("a\u{1}b"))),
-        ("<vt:lpwstr/>", Some(string(""))),
-        ("<vt:lpstr>a</vt:lpstr>", Some(string("a"))),
-        ("<vt:i4> -5 </vt:i4>", Some(PropertyValue::Number(-5.0))),
-        ("<vt:r8>1.5</vt:r8>", Some(PropertyValue::Number(1.5))),
-        ("<vt:bool>1</vt:bool>", Some(PropertyValue::Bool(true))),
-        ("<vt:bool>false</vt:bool>", Some(PropertyValue::Bool(false))),
-        (
-            "<vt:filetime>1970-01-01T02:00:00+02:00</vt:filetime>",
-            Some(at(0)),
-        ),
-        ("<vt:filetime>1970-01-02</vt:filetime>", Some(at(86_400))),
-        ("<vt:r8>NaN</vt:r8>", None),
-        ("<vt:i4>abc</vt:i4>", None),
-        ("<vt:bool>si</vt:bool>", None),
-        ("<vt:filetime>ieri</vt:filetime>", None),
-        ("<vt:i8>5</vt:i8>", None),
-        ("<vt:empty/>", None),
-        (
-            "<vt:vector size=\"1\" baseType=\"lpwstr\"><vt:lpwstr>a</vt:lpwstr></vt:vector>",
-            None,
-        ),
-        ("", None),
-    ] {
-        let body = property("X", value) + &property("After", "<vt:bool>1</vt:bool>");
-        let mut all: Vec<_> = expected
-            .map(|value| ("X".to_owned(), value))
-            .into_iter()
-            .collect();
-        all.push(("After".into(), PropertyValue::Bool(true)));
-        assert_eq!(xlsx(&body), all, "{value}");
-    }
-    // Of two with the same name the first; none without a name.
-    let one = "<vt:lpwstr>1</vt:lpwstr>";
-    let two = "<vt:lpwstr>2</vt:lpwstr>";
-    let body = [
-        property("Name", one),
-        property("nAME", two),
-        property("", two),
-        "<property pid=\"9\"><vt:lpwstr>v</vt:lpwstr></property>".into(),
-    ]
-    .concat();
-    assert_eq!(xlsx(&body), [("Name".into(), string("1"))]);
+    let around = [property("Before", 2), property("After", 9)];
+    let one = |name: &str, value| vec![(name.to_owned(), value)];
+    let x = |value| one("X", value);
+    let text = |value: &str| x(string(value));
+    let ours = [
+        // Excel does not open these files. Of two names the first one wins;
+        // neither the `pid` nor the `fmtid` is looked at.
+        ("name twice", text("1")),
+        ("name twice, other case", one("è", string("1"))),
+        ("pid 1", text("v")),
+        ("pid missing", text("v")),
+        ("pid twice", [text("1"), one("Y", string("2"))].concat()),
+        // Excel skips the property.
+        ("other fmtid", text("v")),
+        // A long name stays whole.
+        ("name 256", one(&"n".repeat(256), string("v"))),
+        // A number that is not finite is not read.
+        ("r8 NaN", vec![]),
+        // Here the spec does not say: the question of #827 11.11 R34.
+        ("r8 INF", vec![]),
+        ("i4 1.5", x(PropertyValue::Number(1.5))),
+        ("i4 3000000000", x(PropertyValue::Number(3e9))),
+        ("filetime 1600", x(at(-11_676_096_000))),
+    ];
+    reads_as_excel("xlsx", xlsx, around, &ours);
 }
 
 // Spec §5.6: the same rules in ods; `time` is no type of a custom property,
 // and a `_xHHHH_` stays as it is.
 #[test]
 fn ods_reads_the_types_excel_reads() {
-    let property = |name: &str, kind: &str, value: &str| {
-        let kind = if kind.is_empty() {
-            String::new()
-        } else {
-            format!(" meta:value-type=\"{kind}\"")
-        };
-        format!("<meta:user-defined meta:name=\"{name}\"{kind}>{value}</meta:user-defined>")
-    };
-    for (kind, value, expected) in [
-        ("", "a_x0041_b", Some(string("a_x0041_b"))),
-        ("string", " a ", Some(string(" a "))),
-        ("float", "1E3", Some(PropertyValue::Number(1000.0))),
-        ("boolean", "true", Some(PropertyValue::Bool(true))),
-        ("date", "1970-01-02", Some(at(86_400))),
-        ("date", "1970-01-01T00:01:00.5", Some(at(60))),
-        ("float", "abc", None),
-        ("float", "", None),
-        ("boolean", "si", None),
-        ("date", "ieri", None),
-        ("time", "PT1H15M", None),
-        ("percentage", "0.5", None),
-    ] {
-        let body = property("X", kind, value) + &property("After", "", "v");
-        let mut all: Vec<_> = expected
-            .map(|value| ("X".to_owned(), value))
-            .into_iter()
-            .collect();
-        all.push(("After".into(), string("v")));
-        assert_eq!(ods(&body), all, "{kind} {value}");
-    }
-    let body = [
-        property("Name", "", "1"),
-        property("nAME", "", "2"),
-        property("", "", "v"),
-        "<meta:user-defined>v</meta:user-defined>".into(),
-    ]
-    .concat();
-    assert_eq!(ods(&body), [("Name".into(), string("1"))]);
+    let property = |name: &str| format!("<meta:user-defined meta:name=\"{name}\"/>");
+    let around = [property("Before"), property("After")];
+    let x = |value| vec![("X".to_owned(), value)];
+    let ours = [
+        ("None a_x0041_b", x(string("a_x0041_b"))),
+        ("float NaN", vec![]),
+        ("name 256", vec![("n".repeat(256), string("v"))]),
+        // Here the spec does not say: the question of #827 11.11 R34.
+        ("boolean 1", vec![]),
+        ("float  5 ", x(PropertyValue::Number(5.0))),
+    ];
+    reads_as_excel("ods", ods, around, &ours);
 }
 
 // Spec §5.6: a broken `docProps/custom.xml`, or `DocumentSummaryInformation`
