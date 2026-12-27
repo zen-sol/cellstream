@@ -12,7 +12,7 @@ Qui ci sono solo le regole che nessun tool controlla. Ciò che impongono `Cargo.
 - **Nomi**: i termini del [glossario](GLOSSARY.md) così come sono, mai i sinonimi elencati in _Avoid_. Le abbreviazioni delle specifiche (`sst`, `xf`, `biff`, `cfb`) si usano solo dentro il modulo del rispettivo File Format.
 - **Citazioni**: il codice di un File Format cita la sezione della specifica che implementa (`// [MS-XLS] 2.4.265 SST`), e il suo test cita la stessa sezione.
 - **TDD** per il codice che codifica o decodifica una specifica.
-- **Un fatto su Excel o LibreOffice** che una casella usa ha la sua fixture e il suo test nel commit della casella; una prova in `.ralph/`, che git ignora, non basta. Se la fixture dice altro dalla decisione, è una domanda.
+- **Un fatto su Excel o LibreOffice** che una casella usa ha la sua fixture e il suo test nel commit della casella; una prova in `.ralph/`, che git ignora, non basta. Se la fixture dice altro dalla decisione, è una domanda. `scripts/tick.py` rifiuta una casella che nomina Excel, LibreOffice o `.ralph/prove` se il suo commit non tocca `crates/cellstream/tests/files/`, salvo una riga `Fixture: ` nel passaggio: la fixture già esistente che prova il fatto, o perché non serve.
 - **Un dato nuovo della Cell, dello Style o dello Sheet** entra nel round trip generato (`round_trip/generate.rs`) nella stessa casella, combinato con quelli che c'erano.
 - **Un panic è sempre un bug di cellstream**, mai la conseguenza di un input. Un input malformato produce un `Error`, anche negli accessi per indice.
 - **Conteggi letti dal file**: non sono mai affidabili e non si usano per preallocare. Passano per `checked_*` e `try_from`.

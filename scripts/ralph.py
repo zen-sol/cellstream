@@ -237,12 +237,23 @@ def phase_end(prompt):
     return match.group(1) if match else None
 
 
+def git_bash(git):
+    """The bash of the Git for Windows installation that `git` (its path) is
+    in, or None. The first `bash` of the PATH can be the one of WSL, in
+    WindowsApps, where scripts/check does not work."""
+    for folder in Path(git).parents:
+        bash = folder / "bin" / "bash.exe"
+        if bash.exists():
+            return str(bash)
+    return None
+
+
 def linux_check():
     """Pulls main and runs `scripts/check --linux` on it; whether it passed.
     Its lock in WSL makes a second check wait for the first."""
-    bash = shutil.which("bash")
+    bash = git_bash(shutil.which("git") or "") if os.name == "nt" else shutil.which("bash")
     if bash is None:
-        sys.exit("ralph: bash is not on PATH")
+        sys.exit("ralph: no bash: on Windows the one of Git, with git on PATH")
     steps = [["git", "switch", "-q", "main"], ["git", "pull", "-q", "--ff-only"]]
     steps.append([bash, "scripts/check", "--linux"])
     for step in steps:

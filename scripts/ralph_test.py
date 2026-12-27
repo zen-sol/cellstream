@@ -13,6 +13,7 @@ from ralph import (  # noqa: E402
     cap_memory,
     first_box,
     five_hour_limit,
+    git_bash,
     lock,
     merged_into_main,
     model_for,
@@ -50,6 +51,18 @@ assert not weekly_full({"status": "allowed"}, 0.9)
 assert five_hour_limit("/mattpocock-skills:code-review Code review della Fase 9", 0.9) == 0.65
 assert five_hour_limit("/mattpocock-skills:retro Retrospettiva della Fase 9", 0.9) == 0.65
 assert five_hour_limit("/mattpocock-skills:tdd #523 8.18 R21. retrospettiva, code-review", 0.9) == 0.9
+
+# The bash of the installation of git, from cmd/ or ucrt64/bin/; None without it.
+with tempfile.TemporaryDirectory() as directory:
+    bash = os.path.join(directory, "Git", "bin", "bash.exe")
+    gits = [
+        os.path.join(directory, "Git", "cmd", "git.exe"),
+        os.path.join(directory, "Git", "ucrt64", "bin", "git.exe"),
+    ]
+    assert [git_bash(git) for git in gits] == [None, None]
+    os.makedirs(os.path.dirname(bash))
+    open(bash, "w").close()
+    assert [git_bash(git) for git in gits] == [bash, bash]
 
 # A second loop does not get the lock while the first holds it.
 with tempfile.TemporaryDirectory() as directory:
