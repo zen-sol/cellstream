@@ -9,6 +9,7 @@ use CellStream\ConversionReport;
 use CellStream\CsvOptions;
 use CellStream\DocumentProperties;
 use CellStream\ErrorValue;
+use CellStream\Font;
 use CellStream\Format;
 use CellStream\FormulaErrorReason;
 use CellStream\InvalidFormula;
@@ -191,6 +192,23 @@ final class ConvertTest extends TestCase
         self::assertLessThan(filesize($fast), filesize($small));
         // The Cells have the font of the Workbook, which is no Style of theirs.
         self::assertSame([1, 'text 1'], self::rows($small)[2]);
+    }
+
+    public function testHalfANormalFontKeepsTheOtherHalfOfTheSource(): void
+    {
+        $from = self::temporary('xlsx');
+        $writer = Writer::create($from, normalFont: 'Verdana', normalFontSize: 10);
+        // Read back, a Cell names only what differs from the Normal font.
+        $style = new Style(font: new Font(name: 'Calibri', size: 12));
+        $writer->addSheet('S')->addRow([new Cell('x', style: $style)]);
+        $writer->close();
+        $to = self::temporary('xlsx');
+
+        convert($from, $to, normalFontSize: 12);
+
+        $font = iterator_to_array(Reader::open($to)->sheet('S')->cells())[1][0]?->style?->font;
+        self::assertSame('Calibri', $font?->name);
+        self::assertNull($font->size);
     }
 
     public function testRawDatesConvertsTheDatesToNumbers(): void

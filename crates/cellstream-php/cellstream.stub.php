@@ -62,9 +62,8 @@ function memory_peak_usage(): int {}
  * @param ?CsvOptions $fromCsv ignored if `$from` is not a csv, but checked
  * @param ?CsvOptions $toCsv ignored if `$to` is not a csv, but checked
  * @param int $compression as in `Writer::create()`
- * @param ?string $normalFont as in `Writer::create()`; `null`, with `$normalFontSize` too, keeps
- *     that of `$from`
- * @param ?float $normalFontSize as in `Writer::create()`
+ * @param ?string $normalFont as in `Writer::create()`; `null` keeps the name of that of `$from`
+ * @param ?float $normalFontSize as in `Writer::create()`; `null` keeps the size of that of `$from`
  * @param ?string $fromPassword the password of `$from`, as in `Reader::open()`
  * @param ?string $toPassword encrypts `$to`, as in `Writer::create()`; a `$from` with a password
  *     needs it, or `$removePassword`

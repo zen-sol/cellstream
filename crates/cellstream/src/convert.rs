@@ -12,7 +12,7 @@ use crate::memory::{Charge, MemoryBudget};
 use crate::reader::find_sheet;
 use crate::sheet_name::sheet_name_key;
 use crate::{
-    CellInput, CellRef, DocumentProperties, Error, ErrorKind, ErrorValue, Font, Format, Location,
+    CellInput, CellRef, DocumentProperties, Error, ErrorKind, ErrorValue, Format, Location,
     ReadOptions, Reader, Result, RichText, RowRef, SheetInfo, SheetKind, SheetOptions,
     SheetSelector, SheetVisibility, StyleFidelity, StyleId, TextRun, UnreadContent, Value,
     WriteOptions, Writer, create_path, formula, ods, open_path, xls, xlsx,
@@ -60,7 +60,8 @@ impl<'a> ConvertOptions<'a> {
     /// The options to write the target. Each of the
     /// [`properties`](WriteOptions::properties) that is set replaces the one
     /// of the source, and so does the
-    /// [`normal_font`](WriteOptions::normal_font); the others are copied.
+    /// [`normal_font`](WriteOptions::normal_font), name and size; the others
+    /// are copied.
     #[must_use]
     pub fn write(mut self, options: WriteOptions) -> Self {
         self.write = options;
@@ -444,8 +445,9 @@ pub(crate) fn open_unprotected(
     }
 }
 
-/// The Writer to `path`, with the Normal font of `reader` unless `options`
-/// choose one, and its Document Properties where `options` have none.
+/// The Writer to `path`, with the name and the size of the Normal font of
+/// `reader` where `options` choose none, and its Document Properties where
+/// `options` have none.
 ///
 /// # Errors
 ///
@@ -462,10 +464,9 @@ fn create_target(
     if format == Some(Format::Csv) {
         return create_path(path, options);
     }
-    let of_source = options.normal_font == Font::default();
-    if of_source {
-        options.normal_font = reader.normal_font();
-    }
+    let asked = options.normal_font.clone();
+    // What the caller does not say of it comes from the source.
+    options.normal_font = asked.over(&reader.normal_font());
     let given = options.properties.clone();
     options.properties = match reader.properties() {
         Ok(properties) => given.clone().or(properties),
@@ -477,7 +478,7 @@ fn create_target(
     };
     let mut created = create_path(path, options.clone());
     if refused(&created)
-        && of_source
+        && asked != options.normal_font
         && let Some(format) = format
         && let Err(error) = check_normal_font(format, &options)
     {
@@ -485,7 +486,8 @@ fn create_target(
             return Err(error);
         }
         log.add(LossReason::Style, error)?;
-        options.normal_font = Font::default();
+        // Without the part of the source; one of the caller refused fails again.
+        options.normal_font = asked;
         created = create_path(path, options.clone());
     }
     match created {

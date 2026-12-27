@@ -911,6 +911,37 @@ fn the_normal_font_and_the_default_width_are_kept() {
     }
 }
 
+// #827 11.11 R5, user decision: the part of the Normal font that the caller
+// does not give, its name or its size, is that of the source.
+#[test]
+fn half_a_normal_font_keeps_the_other_half_of_the_source() {
+    for from in WORKBOOKS {
+        for to in WORKBOOKS {
+            for (name, size, expected) in [
+                (None, Some(12.0), ("Aptos Narrow", "12")),
+                (Some("Arial"), None, ("Arial", "11")),
+            ] {
+                let dir = tempfile::tempdir().unwrap();
+                let source = dir.path().join(format!("from.{}", extension(from)));
+                let target = dir.path().join(format!("to.{}", extension(to)));
+                normal_font_file(&source, ("Aptos Narrow", 11.0));
+                let write = WriteOptions::default().normal_font_parts(name.map(Into::into), size);
+                let options = ConvertOptions::default().write(write);
+                assert!(convert_path(&source, &target, options).unwrap().is_empty());
+                let xlsx = dir.path().join("back.xlsx");
+                convert(&target, &xlsx).unwrap();
+                let styles = styles_part(&xlsx);
+                let (name, size) = expected;
+                assert!(
+                    styles.contains(&format!("<name val=\"{name}\"/>"))
+                        && styles.contains(&format!("<sz val=\"{size}\"/>")),
+                    "{from:?} {to:?}: {styles}"
+                );
+            }
+        }
+    }
+}
+
 /// The xlsx at `path` with `old` replaced by `new` in the part `name`.
 fn patch(path: &Path, name: &str, (old, new): (&str, &str)) {
     let parts = package::parts(&std::fs::read(path).unwrap());
@@ -1362,6 +1393,25 @@ fn a_refused_normal_font_is_a_loss() {
             let given = WriteOptions::default().normal_font("Arial", 11.0);
             let options = ConvertOptions::default().write(given).strict(true);
             assert!(convert_path(&source, &target, options).unwrap().is_empty());
+
+            // #827 11.11 R5, user decision: with the other part given by the
+            // caller, that stays and the refused one is the format's: a loss.
+            let (name_given, size_given, kept) = if font == long {
+                (None, Some(12.0), "<sz val=\"12\"/>")
+            } else {
+                (Some("Arial".to_owned()), None, "<name val=\"Arial\"/>")
+            };
+            let half = WriteOptions::default().normal_font_parts(name_given, size_given);
+            let options = ConvertOptions::default().write(half.clone());
+            let report = convert_path(&source, &target, options).unwrap();
+            assert_eq!(counts(&report), [(LossReason::Style, 1)], "{font}");
+            let back = dir.path().join("back.xlsx");
+            convert(&target, &back).unwrap();
+            let styles = styles_part(&back);
+            assert!(styles.contains(kept) && !styles.contains(font), "{styles}");
+            assert!(!styles.contains("<sz val=\"500\"/>"), "{styles}");
+            let options = ConvertOptions::default().write(half).strict(true);
+            convert_path(&source, &target, options).unwrap_err();
         }
     }
 }
