@@ -249,6 +249,10 @@ pub fn json_lines(
 /// there are the rows only. A field is between quotes as in a csv: with a tab,
 /// a line end or a quote in it, or a space at one end. A line ends with CR LF.
 ///
+/// The file has no BOM, so a U+FEFF that starts its first field, without
+/// quotes, would be read as one: it is a
+/// [`Character`](crate::LossReason::Character) loss of the report.
+///
 /// The header, the Values and the file at `to` are those of [`json`], but a
 /// boolean is `TRUE` or `FALSE`, and an empty Cell or an Error Value an empty
 /// field. A text is written as it is, also one that starts with `=`, which a
@@ -284,13 +288,14 @@ pub fn tsv(
     options: ExportOptions,
 ) -> Result<ConversionReport> {
     let mut source = Source::open(from.as_ref(), to.as_ref(), options)?;
-    let table = source.one_table(sheet, header_row)?;
+    let mut table = source.one_table(sheet, header_row)?;
     let mut out = Output::create(to.as_ref())?;
     // The quoting of a csv, whose first field is protected from `ID` and
     // `sep=`.
     let text = csv::Text::new(&CsvOptions::default().delimiter('\t'));
     let mut first = true;
     if header_row.is_some() && !table.names.is_empty() {
+        table.fit_first_name(&mut source.log, &text)?;
         for (column, name) in table.names.iter().enumerate() {
             out.tsv_field(&text, column, &Value::String(name), first)?;
         }
@@ -300,7 +305,14 @@ pub fn tsv(
     source.rows(table, |table, row, log| {
         table.lose_formulas(log, row)?;
         table.fields(row, |column, _, cell| {
-            let value = table.value(log, cell, row.index(), column)?;
+            let mut value = table.value(log, cell, row.index(), column)?;
+            if first && column == 0 && value.text().is_some_and(|it| loses_bom(&text, it)) {
+                let message = format!("{BOM_LOSS}: the Value becomes null");
+                let error = Error::new(ErrorKind::InvalidValue, message)
+                    .with_location(table.location(row.index(), column));
+                log.add(LossReason::Character, error)?;
+                value = Value::Empty;
+            }
             out.tsv_field(&text, column, &value, first)
         })?;
         first = false;
@@ -834,6 +846,15 @@ impl Source {
     }
 }
 
+/// Why a TSV cannot start with U+FEFF.
+const BOM_LOSS: &str = "a reader takes U+FEFF at the start of a file for a BOM";
+
+/// Whether `text`, the first field of a TSV, would lose its first character.
+/// Between quotes it keeps it.
+fn loses_bom(tsv: &csv::Text, text: &str) -> bool {
+    text.starts_with('\u{FEFF}') && !tsv.must_quote("", text)
+}
+
 /// Bytes counted for the name of a field besides its text: the `String` here
 /// and in the map that finds the double ones, with their allocations.
 const NAME_ESTIMATE: usize = 128;
@@ -940,11 +961,36 @@ impl Table {
         for (column, name) in names.iter_mut().enumerate() {
             chars.fit_name(log, name, self.location(header, column))?;
         }
-        // Two names can now be the same.
-        let width = names.len();
+        self.names = names;
+        self.number_names();
+        Ok(())
+    }
+
+    /// Puts U+FFFD for a U+FEFF that would start a TSV with the header: a
+    /// loss.
+    fn fit_first_name(&mut self, log: &mut LossLog, tsv: &csv::Text) -> Result<()> {
+        // A name from a letter has none.
+        let Some(header) = self.header_row else {
+            return Ok(());
+        };
+        let Some(name) = self.names.first_mut().filter(|name| loses_bom(tsv, name)) else {
+            return Ok(());
+        };
+        name.replace_range(..'\u{FEFF}'.len_utf8(), "\u{FFFD}");
+        let message = format!("{BOM_LOSS}: in the name it becomes U+FFFD");
+        let error =
+            Error::new(ErrorKind::InvalidValue, message).with_location(self.location(header, 0));
+        log.add(LossReason::Character, error)?;
+        self.number_names();
+        Ok(())
+    }
+
+    /// Numbers again the names that a change made the same.
+    fn number_names(&mut self) {
+        let width = self.names.len();
+        let names = std::mem::take(&mut self.names);
         let names = names.into_iter().enumerate().collect();
         self.names = field_names(names, width, self.name_key);
-        Ok(())
     }
 
     /// Reports each Formula of `row`, for a format that keeps the Values only;

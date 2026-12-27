@@ -89,6 +89,25 @@ fn convert(from: &Path, to: &Path) -> cellstream::Result<ConversionReport> {
     convert_path(from, to, ConvertOptions::default())
 }
 
+// User decision (#74, 11.11 R6, 2026-12-27): an empty String is written as an
+// Empty Cell, and that is no loss, also with `strict`. In `empty-string`, saved
+// by Excel desktop, it is in A1.
+#[test]
+fn an_empty_string_becomes_empty_without_a_loss() {
+    let dir = tempfile::tempdir().unwrap();
+    let from = files::fixture("empty-string.xlsx");
+    for name in ["to.xlsx", "to.xls", "to.ods", "to.csv"] {
+        let to = dir.path().join(name);
+        let report = convert_path(&from, &to, ConvertOptions::default().strict(true)).unwrap();
+        assert_eq!(counts(&report), [], "{name}");
+        if name == "to.csv" {
+            assert!(text(&to).starts_with(','), "{}", text(&to));
+        } else {
+            assert!(row_of(&to).iter().all(|cell| cell.0 != 0), "{name}");
+        }
+    }
+}
+
 /// The names of the files in `dir`, sorted.
 fn names(dir: &TempDir) -> Vec<String> {
     let mut names: Vec<String> = std::fs::read_dir(dir.path())

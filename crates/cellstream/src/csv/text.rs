@@ -174,7 +174,7 @@ impl Text {
 
     /// `true` when `prefix` followed by `text` has the delimiter, the
     /// enclosure, CR or LF, or starts or ends with a space or tab.
-    fn must_quote(&self, prefix: &str, text: &str) -> bool {
+    pub(crate) fn must_quote(&self, prefix: &str, text: &str) -> bool {
         let space = |c: char| c == ' ' || c == '\t';
         let special = |text: &str| {
             text.contains([self.delimiter, self.enclosure, '\r', '\n'])

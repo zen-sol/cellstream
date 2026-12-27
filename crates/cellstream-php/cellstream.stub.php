@@ -205,9 +205,9 @@ enum LossReason
     case Visibility;
 
     /**
-     * Only in an export: a character that XML or the database cannot hold. The
-     * value that has it becomes `null`; in the name of a Sheet or of a field
-     * it becomes U+FFFD.
+     * Only in an export: a character that XML or the database cannot hold, or a
+     * U+FEFF at the start of a TSV. The value that has it becomes `null`; in
+     * the name of a Sheet or of a field it becomes U+FFFD.
      */
     case Character;
 }
