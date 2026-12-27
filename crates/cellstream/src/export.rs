@@ -41,6 +41,7 @@ use crate::{
 ///     .strict(true);
 /// # let _ = options;
 /// ```
+#[expect(clippy::struct_excessive_bools, reason = "independent options of §6")]
 #[non_exhaustive]
 #[derive(Debug, Clone, Default)]
 pub struct ExportOptions {
@@ -48,6 +49,7 @@ pub struct ExportOptions {
     strict: bool,
     values_only: bool,
     remove_password: bool,
+    escape_formulas: bool,
 }
 
 impl ExportOptions {
@@ -83,6 +85,17 @@ impl ExportOptions {
     #[must_use]
     pub fn remove_password(mut self, remove_password: bool) -> Self {
         self.remove_password = remove_password;
+        self
+    }
+
+    /// Prefixes `'` to a String that starts with `=`, `+`, `-`, `@`, tab or
+    /// CR, so that a spreadsheet does not run it as a Formula, as
+    /// [`CsvOptions::escape_formulas`]. It is the same for the names of the
+    /// fields, and two that the `'` makes the same are numbered. Off by
+    /// default; for [`tsv`] only.
+    #[must_use]
+    pub fn escape_formulas(mut self, escape_formulas: bool) -> Self {
+        self.escape_formulas = escape_formulas;
         self
     }
 }
@@ -256,9 +269,10 @@ pub fn json_lines(
 /// The header, the Values and the file at `to` are those of [`json`], but a
 /// boolean is `TRUE` or `FALSE`, and an empty Cell or an Error Value an empty
 /// field. A text is written as it is, also one that starts with `=`, which a
-/// spreadsheet reads as a Formula. The format has no place for Formulas: each
-/// one below the header is a loss of the report, without
-/// [`values_only`](ExportOptions::values_only), and its Cell has the Value.
+/// spreadsheet reads as a Formula: for the texts of people you do not trust
+/// there is [`escape_formulas`](ExportOptions::escape_formulas). The format
+/// has no place for Formulas: each one below the header is a loss of the
+/// report, without [`values_only`](ExportOptions::values_only), and its Cell has the Value.
 ///
 /// # Errors
 ///
@@ -287,17 +301,27 @@ pub fn tsv(
     header_row: Option<u32>,
     options: ExportOptions,
 ) -> Result<ConversionReport> {
-    let mut source = Source::open(from.as_ref(), to.as_ref(), options)?;
-    let mut table = source.one_table(sheet, header_row)?;
-    let mut out = Output::create(to.as_ref())?;
     // The quoting of a csv, whose first field is protected from `ID` and
     // `sep=`.
-    let text = csv::Text::new(&CsvOptions::default().delimiter('\t'));
+    let text = csv::Text::new(
+        &CsvOptions::default()
+            .delimiter('\t')
+            .escape_formulas(options.escape_formulas),
+    );
+    let escape_names = options.escape_formulas;
+    let mut source = Source::open(from.as_ref(), to.as_ref(), options)?;
+    source.escape_names = escape_names;
+    let mut table = source.one_table(sheet, header_row)?;
+    let mut out = Output::create(to.as_ref())?;
     let mut first = true;
     if header_row.is_some() && !table.names.is_empty() {
         table.fit_first_name(&mut source.log, &text)?;
         for (column, name) in table.names.iter().enumerate() {
-            out.tsv_field(&text, column, &Value::String(name), first)?;
+            // Not `tsv_field`: the name of a Number header gets no `'`.
+            if column > 0 {
+                out.text("\t")?;
+            }
+            text.field("", name, column == 0, &mut |piece| out.text(piece))?;
         }
         out.text("\r\n")?;
         first = false;
@@ -715,6 +739,9 @@ struct Source {
     values_only: bool,
     /// Two names of fields with the same key are the same name.
     name_key: fn(&str) -> String,
+    /// The names from Strings get the `'` of
+    /// [`escape_formulas`](ExportOptions::escape_formulas): for a TSV.
+    escape_names: bool,
     reader: Reader<File>,
     log: LossLog,
 }
@@ -744,6 +771,7 @@ impl Source {
             read,
             values_only: options.values_only,
             name_key: str::to_owned,
+            escape_names: false,
             reader,
             log,
         })
@@ -809,7 +837,13 @@ impl Source {
             if header_row == Some(row.index()) {
                 for (column, cell) in filled(&row) {
                     let mut text = String::new();
-                    csv_text(&cell.value(), &mut text)?;
+                    let value = cell.value();
+                    // Here, so that the names the `'` makes the same are
+                    // numbered.
+                    if self.escape_names && value.text().is_some_and(csv::looks_like_formula) {
+                        text.push('\'');
+                    }
+                    csv_text(&value, &mut text)?;
                     // The text here and in the names, and the entry of a map.
                     let bytes = text.len().saturating_mul(2).saturating_add(NAME_ESTIMATE);
                     charge.add(&mut self.log.budget, bytes)?;
@@ -1152,7 +1186,7 @@ impl Output {
         }
         let protect = first && column == 0;
         if let Some(text) = value.text() {
-            return csv.field("", text, protect, &mut |piece| self.text(piece));
+            return csv.string_field(text, protect, &mut |piece| self.text(piece));
         }
         let mut text = std::mem::take(&mut self.scratch);
         text.clear();

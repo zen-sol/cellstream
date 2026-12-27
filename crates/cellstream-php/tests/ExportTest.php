@@ -73,6 +73,21 @@ final class ExportTest extends TestCase
         self::assertStringContainsString('<value name="Total" type="number" formula="=5*2.5">12.5</value>', $xml);
     }
 
+    public function testATsvEscapesTheFormulasOnlyOnRequest(): void
+    {
+        $from = self::temporary('xlsx');
+        $writer = Writer::create($from);
+        $writer->addSheet('S')->addRow(['=1+1', -2]);
+        $writer->close();
+        $to = self::temporary('tsv');
+
+        Export::tsv($from, $to, null, 0);
+        self::assertSame("=1+1\t-2\r\n", file_get_contents($to));
+
+        Export::tsv($from, $to, null, 0, escapeFormulas: true);
+        self::assertSame("'=1+1\t-2\r\n", file_get_contents($to));
+    }
+
     public function testSqlHasTheQuotesOfTheDatabase(): void
     {
         $from = self::orders();

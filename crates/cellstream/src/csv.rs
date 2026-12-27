@@ -9,7 +9,7 @@ mod tokenizer;
 mod value;
 mod writer;
 
-pub(crate) use text::Text;
+pub(crate) use text::{Text, looks_like_formula};
 pub(crate) use value::value_text;
 
 pub use reader::Reader;

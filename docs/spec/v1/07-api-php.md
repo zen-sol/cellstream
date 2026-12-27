@@ -94,7 +94,7 @@ final class Export {
         bool $strict = false, bool $valuesOnly = false, ?Format $fromFormat = null, ?int $memoryBudget = null,
         ?string $tempDir = null, bool $rawDates = false, ?CsvOptions $fromCsv = null,
         #[\SensitiveParameter] ?string $fromPassword = null, bool $removePassword = false): ConversionReport;
-    // Con gli stessi argomenti: markdown; con `string|int $sheet` obbligatorio: jsonLines, tsv, xml.
+    // Con gli stessi argomenti: markdown; con `string|int $sheet` obbligatorio: jsonLines, xml e tsv, che in fondo ha anche `bool $escapeFormulas = false`.
     /** @param string|int $sheet */
     public static function sql(string $from, string $to, ?int $headerRow, mixed $sheet, Database $database, string $table,
         bool $strict = false, bool $valuesOnly = false, ?Format $fromFormat = null, ?int $memoryBudget = null,

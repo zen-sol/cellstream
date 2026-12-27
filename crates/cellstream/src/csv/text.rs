@@ -27,6 +27,11 @@ impl<T> Field<T> {
     }
 }
 
+/// Whether a spreadsheet can take `text` for a Formula (spec §9.4, Q11).
+pub(crate) fn looks_like_formula(text: &str) -> bool {
+    text.starts_with(['=', '+', '-', '@', '\t', '\r'])
+}
+
 /// The text of the records of a csv, with the options of the writer.
 pub(crate) struct Text {
     delimiter: char,
@@ -109,16 +114,31 @@ impl Text {
             let protect = first && index == 0;
             match field {
                 Field::Empty => {}
-                Field::String(text)
-                    if self.escape_formulas
-                        && text.starts_with(['=', '+', '-', '@', '\t', '\r']) =>
-                {
-                    self.field("'", text, protect, push)?;
-                }
-                Field::String(text) | Field::Other(text) => self.field("", text, protect, push)?,
+                Field::String(text) => self.string_field(text, protect, push)?,
+                Field::Other(text) => self.field("", text, protect, push)?,
             }
         }
         push(self.line_ending)
+    }
+
+    /// Appends with `push` the field of a String, which `escapeFormulas`
+    /// protects (spec §9.4, Q11), as [`Text::field`].
+    ///
+    /// # Errors
+    ///
+    /// The first error of `push`.
+    pub(crate) fn string_field(
+        &self,
+        text: &str,
+        protect: bool,
+        push: &mut impl FnMut(&str) -> Result<()>,
+    ) -> Result<()> {
+        let prefix = if self.escape_formulas && looks_like_formula(text) {
+            "'"
+        } else {
+            ""
+        };
+        self.field(prefix, text, protect, push)
     }
 
     /// Appends with `push` the field of `prefix` followed by `text`, between

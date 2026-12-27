@@ -1133,8 +1133,9 @@ final class Export
      * of the fields, without a `$headerRow` there are the rows only.
      *
      * A text is written as it is, also one that starts with `=`, which a
-     * spreadsheet that opens the file reads as a Formula: do not open there the
-     * texts of people you do not trust.
+     * spreadsheet that opens the file reads as a Formula. For the texts of people
+     * you do not trust, `$escapeFormulas` puts a `'` before a string that starts
+     * with `=`, `+`, `-`, `@`, tab or CR, as in `CsvOptions`.
      *
      * @param ?int $headerRow the row with the names of the fields, from 1, or `null` if there is none
      * @param string|int $sheet by name or 0-based index
@@ -1156,6 +1157,7 @@ final class Export
         #[\SensitiveParameter]
         ?string $fromPassword = null,
         bool $removePassword = false,
+        bool $escapeFormulas = false,
     ): ConversionReport {}
 
     /**

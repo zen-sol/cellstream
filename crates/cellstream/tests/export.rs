@@ -673,6 +673,46 @@ fn tsv_cannot_start_with_a_bom() {
     assert_eq!(written, "\"\u{FEFF}a \"\r\n");
 }
 
+// User decision (11.10h, 2026-12-27): `escape_formulas` is the rule of the csv
+// (§9.4), an apostrophe before a String only, off by default.
+#[test]
+fn tsv_escapes_the_strings_that_look_like_formulas() {
+    let dir = tempfile::tempdir().unwrap();
+    let from = xlsx(
+        &dir,
+        vec![
+            (0, vec!["=x".into(), "b".into(), "c".into(), "d".into()]),
+            (
+                1,
+                vec!["=1+1".into(), "+x".into(), "-x".into(), "@x".into()],
+            ),
+            (2, vec!["\tx".into(), "\rx".into(), (-1.5).into()]),
+            (3, vec!["a=1".into(), "'=1".into(), " =1".into()]),
+        ],
+    );
+    let text = |options| one_sheet(TSV, &from, Some(0), options).unwrap().0;
+    assert_eq!(
+        text(ExportOptions::default().escape_formulas(true)),
+        "'=x\tb\tc\td\r\n\
+         '=1+1\t'+x\t'-x\t'@x\r\n\
+         \"'\tx\"\t\"'\rx\"\t-1.5\t\r\n\
+         a=1\t'=1\t\" =1\"\t\r\n"
+    );
+    assert!(text(ExportOptions::default()).starts_with("=x\tb\tc\td\r\n=1+1\t+x\t-x\t@x\r\n"));
+}
+
+// User decision (11.10h, 2026-12-27): the name of a Number header stays as it
+// is, and two names that the apostrophe makes the same are numbered.
+#[test]
+fn tsv_escapes_the_names_that_come_from_strings_and_numbers_the_same_ones() {
+    let dir = tempfile::tempdir().unwrap();
+    let header = vec![(-5.0).into(), "=x".into(), "'=x".into(), "-5".into()];
+    let from = xlsx(&dir, vec![(0, header)]);
+    let options = ExportOptions::default().escape_formulas(true);
+    let written = one_sheet(TSV, &from, Some(0), options).unwrap().0;
+    assert_eq!(written, "-5\t'=x\t'=x_2\t'-5\r\n");
+}
+
 // Spec §6: where there is no place for a Formula, each one below the header is
 // a loss, but with `values_only`; the one of the header is not (#645).
 #[test]
