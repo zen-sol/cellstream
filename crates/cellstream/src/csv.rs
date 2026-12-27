@@ -9,6 +9,8 @@ mod tokenizer;
 mod value;
 mod writer;
 
+pub(crate) use value::value_text;
+
 pub use reader::Reader;
 pub use writer::Writer;
 

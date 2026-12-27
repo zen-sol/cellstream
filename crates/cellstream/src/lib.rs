@@ -14,6 +14,7 @@ mod date;
 mod deflate;
 mod encryption;
 mod error;
+pub mod export;
 mod formula;
 #[cfg(fuzzing)]
 #[doc(hidden)]

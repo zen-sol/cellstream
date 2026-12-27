@@ -99,6 +99,14 @@ impl Losses {  // una per motivo
     pub fn count(&self) -> u64;
     pub fn first(&self) -> &[Error];  // le prime 10: gli errori che darebbe `strict`
 }
+// ── Export
+pub mod export {
+    /// Esporta uno Sheet in JSON; `header_row` (base 0) è la riga coi nomi dei campi, `None` se non c'è.
+    pub fn json<'a>(from: impl AsRef<Path>, to: impl AsRef<Path>, sheet: impl Into<SheetSelector<'a>>,
+                    header_row: Option<u32>, options: ExportOptions) -> Result<ConversionReport>;
+    #[non_exhaustive] #[derive(Default)]
+    pub struct ExportOptions { /* read, strict, remove_password, con metodi builder */ }
+}
 #[non_exhaustive] pub enum LossReason { Formula, ErrorValue, Style, MergedRange, DocumentProperties, Sheet, Visibility }
 
 #[non_exhaustive]
@@ -145,6 +153,16 @@ Regole di comportamento:
 - **Password** (decisione dell'utente, [Fase 11, 11.8](https://github.com/zen-sol/cellstream/issues/827), [#32](https://github.com/zen-sol/cellstream/issues/32)): `password` di `ReadOptions` e di `WriteOptions`. Non compare mai in un messaggio, nel `Debug` delle opzioni o in un log. In scrittura un csv con una password è un'opzione in conflitto, `Usage` prima di toccare la destinazione: mai un file in chiaro. Ogni Writer passa da `WriteOptions::check_password`, che rifiuta anche una password vuota (`Usage`) o troppo lunga (`LimitExceeded`), e un xls, col motivo. Le regole sono in §9.5.
 - **`SheetOptions`** (**Decisione dell'utente** ([Fase 11, 11.3d](https://github.com/zen-sol/cellstream/issues/827), [#175](https://github.com/zen-sol/cellstream/issues/175))): il secondo argomento di `start_sheet`, con le larghezze delle colonne (`column_widths`) quella di default (`default_column_width`) e, dalla 11.7a, la visibilità (`visibility`, default `Visible`, §9.0) e, dalla 11.12a, lo Sheet attivo (`active`, default `false`, §9.0) e, dalla 11.12b, le righe e le colonne bloccate (`frozen_panes(righe, colonne)`, default nessuna, §9.1-§9.3; il csv le ignora) e, dalla 11.12d, l'orientamento di stampa (`page_orientation`, default non detto, §9.0); ci si aggiungeranno le altre opzioni dello Sheet senza rompere chi chiama. Le sole larghezze (`&[(u16, f64)]`, un array o un `Vec` per riferimento) si convertono in `SheetOptions`.
 - **Contenuti non letti** (**Decisione dell'utente** ([Fase 11, 11.7f](https://github.com/zen-sol/cellstream/issues/827), [#835](https://github.com/zen-sol/cellstream/issues/835), 2026-12-25)): `Reader::unread_contents()` dice che cosa il Workbook contiene e cellstream non legge, a coppie tipo e numero, solo i tipi presenti e nell'ordine di `UnreadContent`; un csv non ne ha. Conta tutto il file ogni volta che lo si chiede, scorrendolo: chi non lo chiede non paga niente. Si può chiamare in qualsiasi momento, senza perdere il punto della lettura. Si conta ciò che l'utente vede: ogni immagine e ogni grafico tante volte quante appare, anche in un gruppo o, per le immagini, in una Cell o come sfondo dello Sheet; un grafico che è un foglio; ogni Cell con un commento, una volta anche se ha risposte; ogni regola di convalida e di formattazione condizionale; le macro 1 per file, in VBA o in fogli macro. Restano fuori, e la documentazione lo dice, forme, pulsanti e altri controlli, documenti incorporati, filtri e impostazioni di stampa, quindi anche le immagini di un'intestazione, i nomi definiti di filtri e stampa e quelli nascosti. Una parte da contare che è rotta o manca, per esempio un disegno citato da uno Sheet, dà `Corrupt`, che non avvelena: il Reader continua a leggere, come dopo `properties()` (**Decisione dell'utente** ([Fase 11, 11.7f](https://github.com/zen-sol/cellstream/issues/827), 2026-12-25)). Un ods senza `META-INF/manifest.xml`, che dice quali oggetti sono grafici, è fra questi: le righe si leggono, `unread_contents()` dà `Corrupt` (**Decisione dell'utente** ([Fase 11, 11.7f](https://github.com/zen-sol/cellstream/issues/827), 2026-12-26)). Come si trovano in ogni formato: §9.1, §9.2, §9.3.
+
+**Export** (decisioni dell'utente, [Fase 11, 11.10](https://github.com/zen-sol/cellstream/issues/827), pre-volo, 2026-12-26, [#645](https://github.com/zen-sol/cellstream/issues/645)):
+
+- **Una funzione per formato**, in `export`, coi parametri che a quel formato servono. Un'Export dà solo i Value: Style, larghezze e celle unite si ignorano, e non sono perdite.
+- **`header_row`** non ha un default: è la riga coi nomi dei campi, o `None`. Si esportano le righe sotto; quelle sopra no. Oltre la fine dello Sheet dà zero righe.
+- **Nomi dei campi**: il testo dell'intestazione. Vuoto, o senza intestazione, la lettera della colonna; doppio, `Totale_2`. Un'intestazione che non è una String ha il testo che avrebbe in csv (`2026`, `2026-12-25`, `TRUE`), e un Error Value il suo codice (`#N/A`), che così non è una perdita. Un nome doppio prende il primo numero che non dà il nome di un'altra colonna, quindi un titolo del file non cambia mai: `x`, `x`, `x_2` danno `x`, `x_3`, `x_2`; fra due nomi uguali, anche se uno è una lettera, resta com'è quello più a sinistra: `B` e una colonna B senza titolo danno `B`, `B_2` (**Decisione dell'utente** ([#645](https://github.com/zen-sol/cellstream/issues/645), 2026-12-27)).
+- **Righe**: ogni riga ha gli stessi campi, `null` per una Cell vuota; una riga vuota si salta. Per la larghezza e per dire se una riga è vuota conta solo una Cell con un Value o con una Formula, anche senza risultato salvato; una che ha solo uno Style no (**Decisione dell'utente** ([#645](https://github.com/zen-sol/cellstream/issues/645), 2026-12-27)). La larghezza viene da una prima lettura dello Sheet, a memoria costante; un csv, che si legge una volta sola, si riapre.
+- **Value**: date in ISO 8601 (`2026-12-25T10:30:00`); Duration (`36:30:00`) e Number come in csv (§9.4); un Error Value è `null`, ed è una perdita.
+- **Resoconto, `strict`, password, file di arrivo**: come in `convert_path`, sotto. Una sorgente con password vuole `remove_password`, perché un'Export non ne ha (§9.5).
+- **JSON** (`export::json`): la forma di #645, con una riga del file per ogni riga dello Sheet; `row` è il numero che mostra Excel, da 1.
 
 **Conversion** (decisioni dell'utente, [Fase 11, 11.7b](https://github.com/zen-sol/cellstream/issues/827), [#473](https://github.com/zen-sol/cellstream/issues/473)):
 

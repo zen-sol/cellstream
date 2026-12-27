@@ -104,7 +104,8 @@ impl<'a> ConvertOptions<'a> {
     }
 }
 
-/// What a conversion lost, from [`convert_path`].
+/// What a conversion lost, from [`convert_path`] or an
+/// [`export`](crate::export).
 ///
 /// The [`losses`](Self::losses) are what cellstream reads and the target
 /// cannot hold; the [`unread_contents`](Self::unread_contents), such as
@@ -227,7 +228,8 @@ pub enum LossReason {
     /// keeps its Value.
     Formula,
     /// An Error Value the target cannot store, such as `#CALC!`, alone or as
-    /// a Cached Result: it becomes `#VALUE!`.
+    /// a Cached Result: it becomes `#VALUE!`. In an
+    /// [`export`](crate::export) any Error Value, which becomes `null`.
     ErrorValue,
     /// A Style the target refuses, counted once at the first Cell that has
     /// it: it loses its Number Format or, if that is not enough, everything.
@@ -321,15 +323,7 @@ pub fn convert_path(
     options: ConvertOptions<'_>,
 ) -> Result<ConversionReport> {
     let (from, to) = (from.as_ref(), to.as_ref());
-    // A path that does not resolve is no file yet, or fails when opened.
-    if let (Ok(source), Ok(target)) = (from.canonicalize(), to.canonicalize())
-        && source == target
-    {
-        return Err(Error::new(
-            ErrorKind::Usage,
-            format!("'{}' is both the source and the target", from.display()),
-        ));
-    }
+    check_paths(from, to)?;
     let ConvertOptions {
         read,
         mut write,
@@ -352,7 +346,12 @@ pub fn convert_path(
     let mut reader = if remove_password || has_password {
         open_source(from, read)?
     } else {
-        open_unprotected(from, read)?
+        open_unprotected(
+            from,
+            read,
+            "the source has a password and the target would have none: give the target \
+             one, or choose to remove the password",
+        )?
     };
     let strict_styles = write.style_fidelity == StyleFidelity::Strict;
     let writer = create_target(&mut reader, to, write, &mut log)?;
@@ -375,15 +374,32 @@ pub fn convert_path(
         conversion.copy_sheets()?;
     }
     // Before the target replaces a file: an error leaves that one intact.
-    let report = &mut conversion.log.report;
-    (report.unread, report.unread_incomplete) = conversion.reader.count_unread()?.into_partial();
+    conversion.log.count_unread(&mut conversion.reader)?;
     conversion.writer.finish()?;
     Ok(conversion.log.report)
 }
 
+/// Checks that `from` and `to` are not the same file.
+///
+/// # Errors
+///
+/// [`ErrorKind::Usage`] if they are.
+pub(crate) fn check_paths(from: &Path, to: &Path) -> Result<()> {
+    // A path that does not resolve is no file yet, or fails when opened.
+    if let (Ok(source), Ok(target)) = (from.canonicalize(), to.canonicalize())
+        && source == target
+    {
+        return Err(Error::new(
+            ErrorKind::Usage,
+            format!("'{}' is both the source and the target", from.display()),
+        ));
+    }
+    Ok(())
+}
+
 /// The Workbook at `path`: a `.csv` whose content names no File Format is a
 /// csv.
-fn open_source(path: &Path, options: ReadOptions) -> Result<Reader<File>> {
+pub(crate) fn open_source(path: &Path, options: ReadOptions) -> Result<Reader<File>> {
     let undeclared = options.common.format.is_none();
     match open_path(path, options.clone()) {
         Err(error)
@@ -405,19 +421,19 @@ fn open_source(path: &Path, options: ReadOptions) -> Result<Reader<File>> {
 /// # Errors
 ///
 /// Those of [`open_source`], a wrong password first, and
-/// [`ErrorKind::Usage`] for a protected Workbook.
-fn open_unprotected(path: &Path, options: ReadOptions) -> Result<Reader<File>> {
+/// [`ErrorKind::Usage`], with the message `refusal`, for a protected Workbook.
+pub(crate) fn open_unprotected(
+    path: &Path,
+    options: ReadOptions,
+    refusal: &'static str,
+) -> Result<Reader<File>> {
     // To read, an empty password is one not given.
     match open_source(path, options.clone().password("")) {
         Err(error)
             if error.kind() == ErrorKind::Encrypted && options.common.password().is_some() =>
         {
             open_source(path, options)?;
-            Err(Error::new(
-                ErrorKind::Usage,
-                "the source has a password and the target would have none: give the target \
-                 one, or choose to remove the password",
-            ))
+            Err(Error::new(ErrorKind::Usage, refusal))
         }
         opened => opened,
     }
@@ -519,16 +535,43 @@ fn no_worksheet() -> Error {
     Error::new(ErrorKind::Usage, "the Workbook has no worksheet to convert")
 }
 
+/// The index of the worksheet that `selector` names among `sheets`.
+///
+/// # Errors
+///
+/// [`ErrorKind::Usage`] for one that is not there or is not a worksheet.
+pub(crate) fn find_worksheet(sheets: &[SheetInfo], selector: SheetSelector<'_>) -> Result<usize> {
+    let index = find_sheet(sheets, selector)?;
+    match sheets.get(index) {
+        Some(sheet) if sheet.kind() != SheetKind::Worksheet => Err(Error::new(
+            ErrorKind::Usage,
+            format!(
+                "Sheet {:?} is a {:?}, not a worksheet",
+                sheet.name(),
+                sheet.kind()
+            ),
+        )),
+        _ => Ok(index),
+    }
+}
+
 /// The losses found so far, kept in a Memory Budget of their own with what
 /// else the conversion holds.
-struct LossLog {
+pub(crate) struct LossLog {
     strict: bool,
-    report: ConversionReport,
-    budget: MemoryBudget,
+    pub(crate) report: ConversionReport,
+    pub(crate) budget: MemoryBudget,
 }
 
 impl LossLog {
-    fn new(strict: bool, memory_budget: usize) -> Result<Self> {
+    /// Adds to the report what `reader` does not read.
+    pub(crate) fn count_unread(&mut self, reader: &mut Reader<File>) -> Result<()> {
+        let report = &mut self.report;
+        (report.unread, report.unread_incomplete) = reader.count_unread()?.into_partial();
+        Ok(())
+    }
+
+    pub(crate) fn new(strict: bool, memory_budget: usize) -> Result<Self> {
         Ok(Self {
             strict,
             report: ConversionReport::default(),
@@ -541,7 +584,7 @@ impl LossLog {
     /// # Errors
     ///
     /// `error` itself if the conversion is strict.
-    fn add(&mut self, reason: LossReason, error: Error) -> Result<()> {
+    pub(crate) fn add(&mut self, reason: LossReason, error: Error) -> Result<()> {
         if self.strict {
             return Err(error);
         }
@@ -641,18 +684,7 @@ impl Conversion {
     fn sheet_for_csv(&mut self, chosen: Option<SheetSelector<'_>>) -> Result<usize> {
         let sheets = self.reader.sheets()?;
         if let Some(selector) = chosen {
-            let index = find_sheet(sheets, selector)?;
-            return match sheets.get(index) {
-                Some(sheet) if sheet.kind() != SheetKind::Worksheet => Err(Error::new(
-                    ErrorKind::Usage,
-                    format!(
-                        "Sheet {:?} is a {:?}, not a worksheet",
-                        sheet.name(),
-                        sheet.kind()
-                    ),
-                )),
-                _ => Ok(index),
-            };
+            return find_worksheet(sheets, selector);
         }
         let is_worksheet = |sheet: &SheetInfo| sheet.kind() == SheetKind::Worksheet;
         let taken = sheets
