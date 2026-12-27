@@ -122,6 +122,51 @@ fn a_csv_ignores_the_orientation_and_has_none() {
     assert_eq!(orientation(&mut reader, 0), None);
 }
 
+/// The orientation of each of the first `sheets` Sheets of the file `name` in
+/// `tests/files`.
+fn fixture(name: &str, sheets: usize) -> Vec<Option<PageOrientation>> {
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/files");
+    let mut reader = open(std::fs::read(folder.join(name)).unwrap());
+    (0..sheets)
+        .map(|index| orientation(&mut reader, index))
+        .collect()
+}
+
+// Sheets `none`, never set in Excel, `portrait` and `landscape`. LibreOffice
+// writes the portrait of `none` in its ods.
+#[test]
+fn the_orientation_of_excel_and_libreoffice() {
+    let said = [None, Some(Portrait), Some(Landscape)];
+    for format in ["xlsx", "xls", "ods"] {
+        let read = fixture(&format!("excel/page-orientation.{format}"), 3);
+        assert_eq!(read, said, "{format}");
+    }
+    let read = fixture("libreoffice/page-orientation.ods", 3);
+    assert_eq!(read, [Some(Portrait), Some(Portrait), Some(Landscape)]);
+    // Only the Sheet `two`, the third after a chart sheet, has a page setup.
+    for format in ["xlsx", "ods"] {
+        let read = fixture(&format!("excel/unread-contents.{format}"), 4);
+        assert_eq!(read, [None, None, Some(Portrait), None], "{format}");
+    }
+}
+
+// The PDF that LibreOffice 26.8 prints of our landscape ods, and of a copy
+// without the size of the page: the reason we write it (user decision, #827
+// 11.12d). The log has the width and height of the pages, in points.
+#[test]
+fn libreoffice_prints_a_landscape_page_only_with_its_size() {
+    let log = include_str!("files/libreoffice/page-orientation/log.json");
+    let log: serde_json::Value = serde_json::from_str(log).unwrap();
+    for (name, landscape) in [("written", true), ("without-size", false)] {
+        let pages = log[name].as_array().unwrap();
+        assert_eq!(pages.len(), 1, "{name}");
+        let side = |index: usize| pages[0][index].as_f64().unwrap();
+        assert_eq!(side(0) > side(1), landscape, "{name}");
+        let book = format!("libreoffice/page-orientation/{name}.ods");
+        assert_eq!(fixture(&book, 1), [Some(Landscape)], "{name}");
+    }
+}
+
 // User decision (#827 11.12d): A4, and only where the orientation is given:
 // without `paperSize` Excel and LibreOffice take Letter.
 #[test]

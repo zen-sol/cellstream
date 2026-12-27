@@ -1,0 +1,10 @@
+---
+source: crates/cellstream/tests/ods_oracle.rs
+input_file: crates/cellstream/tests/files/excel/page-orientation.ods
+---
+[property]
+company Some("") → None
+[width]
+0!A:XFD - → 64
+1!A:XFD - → 64
+2!A:XFD - → 64
