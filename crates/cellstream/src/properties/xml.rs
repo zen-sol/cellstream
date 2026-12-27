@@ -11,7 +11,7 @@ use super::{CustomProperties, DocumentProperties, Field, FieldSlot, FieldValue, 
 use crate::iso8601;
 use crate::memory::{Charge, MemoryBudget};
 use crate::number_text::number_text;
-use crate::sheet_name::same_sheet_name;
+use crate::sheet_name::same_caseless;
 use crate::xml::{check_xml_text, push_attribute, push_text};
 use crate::xml_reader::{Element, XmlEvent, XmlReader, odf_boolean};
 use crate::zip_source::ZipSource;
@@ -87,7 +87,7 @@ impl Layout {
                 && let Some((custom, _)) = properties
                     .custom
                     .iter()
-                    .find(|(custom, _)| same_sheet_name(custom, name))
+                    .find(|(custom, _)| same_caseless(custom, name))
             {
                 return Err(Error::new(
                     ErrorKind::InvalidValue,

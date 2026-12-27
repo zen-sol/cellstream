@@ -22,7 +22,7 @@ use self::scope::{Arguments, Parameters};
 use crate::cited_sheets::CitedSheet;
 use crate::grid::{MAX_COLUMN, MAX_ROW};
 use crate::row::Shift;
-use crate::sheet_name::sheet_name_key;
+use crate::sheet_name::caseless_key;
 use crate::{Error, ErrorKind, ErrorValue, FormulaErrorReason, Result};
 use std::collections::HashSet;
 use std::convert::Infallible;
@@ -366,7 +366,7 @@ pub(crate) fn check_copy(text: &str, sheets: &HashSet<String>) -> Result<()> {
     let cited = cited_sheets(text, &formula);
     if let Some(missing) = cited
         .iter()
-        .find(|cited| !sheets.contains(&sheet_name_key(&cited.name)))
+        .find(|cited| !sheets.contains(&caseless_key(&cited.name)))
     {
         return Err(missing.missing());
     }

@@ -105,7 +105,12 @@ pub(super) fn duration(text: &str) -> Option<Duration> {
     }
     if let Some(mut clock) = clock {
         // Hours, minutes and seconds, each at most once and in this order.
-        let mut units = [('H', 3_600 * SECOND), ('M', 60 * SECOND), ('S', SECOND)].iter();
+        let units = [
+            ('H', i128::from(SECONDS_PER_HOUR) * SECOND),
+            ('M', i128::from(SECONDS_PER_MINUTE) * SECOND),
+            ('S', SECOND),
+        ];
+        let mut units = units.iter();
         let mut in_clock = 0;
         while !clock.is_empty() {
             let at = clock.find(|c: char| !c.is_ascii_digit() && c != '.')?;

@@ -309,7 +309,8 @@ pub(crate) fn styles(dir: &Path) -> Result {
     Ok(())
 }
 
-/// 57 distinct colours: the first 56 exact, the 57th the nearest (spec §5.3).
+/// 57 distinct colours, all exact: the 57th through `XFExt`, the nearest of
+/// the palette before Excel 2007 (spec §5.3).
 pub(crate) fn palette(dir: &Path) -> Result {
     let mut w = create(dir, "04-palette-57.xls", WriteOptions::default())?;
     let colors: Vec<Color> = (0..57_u8)

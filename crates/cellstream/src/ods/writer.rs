@@ -36,7 +36,7 @@ use crate::options::ActiveSheet;
 use crate::process::{Owned, Process};
 use crate::reader::WidthRange;
 use crate::serial::{DateKind, date_serial_and_format, duration_serial};
-use crate::sheet_name::same_sheet_name;
+use crate::sheet_name::same_caseless;
 use crate::style::StyleRegistry;
 use crate::temp::TempFile;
 use crate::value::check_finite;
@@ -1279,7 +1279,7 @@ fn check_name(name: &str, others: &[String]) -> Result<()> {
             "a Sheet name cannot be empty",
         ));
     }
-    if let Some(other) = others.iter().find(|other| same_sheet_name(name, other)) {
+    if let Some(other) = others.iter().find(|other| same_caseless(name, other)) {
         return Err(Error::new(
             ErrorKind::InvalidValue,
             format!("Sheet name {name:?} is already used by Sheet {other:?}"),

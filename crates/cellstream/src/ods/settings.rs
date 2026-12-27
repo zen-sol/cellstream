@@ -10,7 +10,7 @@ use crate::columns::FrozenPanes;
 use crate::grid::{MAX_COLUMN, MAX_ROW};
 use crate::memory::{Charge, MemoryBudget};
 use crate::reader::{SheetInfo, SheetSelector, find_sheet};
-use crate::sheet_name::same_sheet_name;
+use crate::sheet_name::same_caseless;
 use crate::xml::{push_attribute, push_text};
 use crate::xml_reader::{Element, XmlEvent, XmlReader};
 use crate::zip_source::ZipSource;
@@ -247,7 +247,7 @@ fn parse_panes<B: BufRead>(
                         Some(true)
                     } else {
                         let other = fallback.is_none()
-                            && is_named(&element, entry, |name| same_sheet_name(name, sheet))?;
+                            && is_named(&element, entry, |name| same_caseless(name, sheet))?;
                         other.then_some(false)
                     };
                     if exact.is_some() {

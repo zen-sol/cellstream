@@ -4,7 +4,7 @@
 
 use crate::insertion_order::InsertionOrder;
 use crate::memory::MemoryBudget;
-use crate::sheet_name::sheet_name_key;
+use crate::sheet_name::caseless_key;
 use crate::{Error, FormulaErrorReason, Location, Result};
 
 /// Bytes counted for an entry besides its two names: the map node and the
@@ -37,7 +37,7 @@ fn missing_sheet(name: &str, position: u32) -> Error {
     .in_formula(Some(position))
 }
 
-/// The heap bytes of `sheets`:the capacity of the list and of each name.
+/// The heap bytes of `sheets`: the capacity of the list and of each name.
 pub(crate) fn bytes(sheets: &Vec<CitedSheet>) -> usize {
     sheets.iter().map(|sheet| sheet.name.capacity()).fold(
         sheets.capacity().saturating_mul(size_of::<CitedSheet>()),
@@ -49,7 +49,7 @@ pub(crate) fn bytes(sheets: &Vec<CitedSheet>) -> usize {
 /// in the Memory Budget.
 #[derive(Debug, Default)]
 pub(crate) struct CitedSheets {
-    /// Keyed by [`sheet_name_key`], as Sheet names ignore case, in the
+    /// Keyed by [`caseless_key`], as Sheet names ignore case, in the
     /// order of first citation for the error at `finish`.
     names: InsertionOrder<String, Cited>,
 }
@@ -119,7 +119,7 @@ impl CitedSheets {
     ) -> Result<()> {
         let mut new: Vec<(String, &str, CellAt)> = Vec::new();
         for (name, at) in cited {
-            let key = sheet_name_key(name);
+            let key = caseless_key(name);
             if self.names.index(&key).is_none() && !new.iter().any(|(k, _, _)| *k == key) {
                 new.push((key, name, at));
             }
@@ -156,7 +156,7 @@ impl CitedSheets {
     pub(crate) fn check(&self, sheets: &[impl AsRef<str>]) -> Result<()> {
         let existing: Vec<String> = sheets
             .iter()
-            .map(|name| sheet_name_key(name.as_ref()))
+            .map(|name| caseless_key(name.as_ref()))
             .collect();
         for (key, cited) in self.names.iter() {
             if existing.contains(key) {

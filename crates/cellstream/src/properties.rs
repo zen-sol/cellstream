@@ -5,7 +5,7 @@ pub(crate) mod xml;
 use std::collections::HashSet;
 
 use crate::memory::{Charge, MemoryBudget};
-use crate::sheet_name::sheet_name_key;
+use crate::sheet_name::caseless_key;
 use crate::value::MAX_STRING_UNITS;
 use crate::xml::check_xml_text;
 use crate::{Error, ErrorKind, Result};
@@ -206,7 +206,7 @@ impl CustomProperties {
         value: Option<PropertyValue>,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
-        let key = sheet_name_key(&name);
+        let key = caseless_key(&name);
         if name.is_empty() || self.names.contains(&key) {
             return Ok(());
         }
@@ -287,11 +287,11 @@ impl DocumentProperties {
                 | (FieldSlot::Date(_), FieldSlot::Text(_)) => {}
             }
         }
-        let given = self.custom.iter().map(|(name, _)| sheet_name_key(name));
+        let given = self.custom.iter().map(|(name, _)| caseless_key(name));
         let given: HashSet<String> = given.collect();
         let others = other.custom.into_iter();
         self.custom
-            .extend(others.filter(|(name, _)| !given.contains(&sheet_name_key(name))));
+            .extend(others.filter(|(name, _)| !given.contains(&caseless_key(name))));
         self
     }
 
@@ -339,7 +339,7 @@ impl DocumentProperties {
                     ),
                 ));
             }
-            if !names.insert(sheet_name_key(name)) {
+            if !names.insert(caseless_key(name)) {
                 return invalid("has the name of another, regardless of case");
             }
             match value {

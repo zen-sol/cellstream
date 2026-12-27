@@ -37,27 +37,25 @@ pub(crate) fn check_sheet_name<'a>(
     if name.starts_with('\'') || name.ends_with('\'') {
         return invalid("cannot start or end with an apostrophe");
     }
-    if let Some(other) = others
-        .into_iter()
-        .find(|other| same_sheet_name(name, other))
-    {
+    if let Some(other) = others.into_iter().find(|other| same_caseless(name, other)) {
         return invalid(&format!("is already used by Sheet {other:?}"));
     }
     Ok(())
 }
 
-/// Whether two Sheet names are equal regardless of case: the comparison of
-/// the uniqueness of names and of the selection by name (spec §6).
-pub(crate) fn same_sheet_name(a: &str, b: &str) -> bool {
-    sheet_name_key(a) == sheet_name_key(b)
+/// Whether two names, of Sheets or of custom document properties, are equal
+/// regardless of case: the comparison of their uniqueness and of the
+/// selection of a Sheet by name (spec §5.6, §6).
+pub(crate) fn same_caseless(a: &str, b: &str) -> bool {
+    caseless_key(a) == caseless_key(b)
 }
 
-/// The key of a Sheet name under [`same_sheet_name`]: two names are the
-/// same exactly when their keys are equal. Each character becomes its
+/// The key of a name under [`same_caseless`]: two names are the same
+/// exactly when their keys are equal. Each character becomes its
 /// lowercase, as Excel compares names but for rare letters (spec §5.2,
 /// `sheet-names.xlsx`): `ς` is `σ`, and `İ`, whose lowercase is two
 /// characters, stays as it is.
-pub(crate) fn sheet_name_key(name: &str) -> String {
+pub(crate) fn caseless_key(name: &str) -> String {
     name.chars()
         .map(|c| {
             let mut lower = c.to_lowercase();

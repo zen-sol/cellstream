@@ -21,7 +21,7 @@ use crate::convert::{
 use crate::error::column_name;
 use crate::memory::{Charge, MemoryBudget};
 use crate::output::{PendingRename, SiblingFile};
-use crate::sheet_name::sheet_name_key;
+use crate::sheet_name::caseless_key;
 use crate::xml::{is_xml_char, push_attribute, push_text};
 use crate::{
     CellRef, ConversionReport, Error, ErrorKind, Format, Location, LossReason, ReadOptions, Reader,
@@ -679,7 +679,7 @@ pub fn sql(
         return Err(Error::new(ErrorKind::Usage, message));
     }
     let mut source = Source::open(from.as_ref(), to.as_ref(), options)?;
-    source.name_key = sheet_name_key;
+    source.name_key = caseless_key;
     let mut table = source.one_table(sheet, header_row)?;
     table.fit_names(&mut source.log, &database.name_chars())?;
     let mut out = Output::create(to.as_ref())?;

@@ -10,7 +10,7 @@ use std::path::Path;
 use crate::grid::{GRID, Grid};
 use crate::memory::{Charge, MemoryBudget};
 use crate::reader::find_sheet;
-use crate::sheet_name::sheet_name_key;
+use crate::sheet_name::caseless_key;
 use crate::{
     CellInput, CellRef, DocumentProperties, Error, ErrorKind, ErrorValue, Format, Location,
     ReadOptions, Reader, Result, RichText, RowRef, SheetInfo, SheetKind, SheetOptions,
@@ -718,7 +718,7 @@ impl Conversion {
         for sheet in self.reader.sheets()? {
             if sheet.kind() == SheetKind::Worksheet {
                 self.show_next &= sheet.visibility() != SheetVisibility::Visible;
-                let key = sheet_name_key(sheet.name());
+                let key = caseless_key(sheet.name());
                 self.maps_charge.add(&mut self.log.budget, key.capacity())?;
                 self.maps_charge
                     .insert_in_set(&mut self.sheets, key, &mut self.log.budget)?;
