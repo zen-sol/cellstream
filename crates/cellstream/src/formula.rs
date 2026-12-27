@@ -173,19 +173,33 @@ fn check_argument_count(name: &str, count: usize) -> Result<()> {
     ))
 }
 
+/// `InvalidValue` for a call of a function that Excel does not open in an
+/// xlsx (spec §5.2, user decision #827 11.11 R37).
+fn check_in_xlsx(name: &str) -> Result<()> {
+    if functions::NOT_IN_XLSX.binary_search(&name).is_err() {
+        return Ok(());
+    }
+    Err(Error::invalid_formula(
+        FormulaErrorReason::UnavailableFunction,
+        format!("the function {name} is not available in xlsx: Excel would not open the File"),
+    ))
+}
+
 /// The text of `<f>` and the Sheets cited by `text`, a Formula in
 /// Canonical Formula Syntax
 /// (spec §5.2, §9.1).
 ///
 /// # Errors
 ///
-/// As [`parse`]; [`ErrorKind::InvalidValue`] also for a number of arguments
-/// with which Excel does not open the File; [`ErrorKind::LimitExceeded`]
-/// also if the text of `<f>` is longer than 8,192 characters.
+/// As [`parse`]; [`ErrorKind::InvalidValue`] also for a function or a number
+/// of arguments with which Excel does not open the File;
+/// [`ErrorKind::LimitExceeded`] also if the text of `<f>` is longer than
+/// 8,192 characters.
 pub(crate) fn xlsx_text(text: &str) -> Result<WrittenFormula> {
     let formula = parse(text)?;
     check(text, &formula, |kind| match kind {
-        OperandKind::Call(call) => check_argument_count(&call.name, call.args.len()),
+        OperandKind::Call(call) => check_in_xlsx(&call.name)
+            .and_then(|()| check_argument_count(&call.name, call.args.len())),
         _ => Ok(()),
     })?;
     let written = emit::xlsx(&formula);
