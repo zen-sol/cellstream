@@ -1,0 +1,96 @@
+﻿{
+    "generatedAt":  "2026-12-27T14:38:14Z",
+    "excelVersion":  "16.0",
+    "excelBuild":  20625,
+    "uiLanguage":  1040,
+    "decimalSep":  ",",
+    "listSep":  ";",
+    "standardFont":  "Aptos Narrow 11",
+    "dpi":  96,
+    "columnWidths":  [
+
+                     ],
+    "notes":  [
+
+              ],
+    "activeSheet":  {
+                        "a-1.xlsx":  {
+                                         "active":  "S2"
+                                     },
+                        "a-empty.xlsx":  {
+                                             "active":  "work1"
+                                         },
+                        "a-first-hidden.xlsx":  {
+                                                    "active":  "S1"
+                                                },
+                        "a-frac.xlsx":  {
+                                            "active":  "work1"
+                                        },
+                        "a-hidden.xlsx":  {
+                                              "active":  "S2"
+                                          },
+                        "a-huge.xlsx":  {
+                                            "active":  "work1"
+                                        },
+                        "a-itab0.xls":  {
+                                            "active":  "work1"
+                                        },
+                        "a-itab1.xls":  {
+                                            "active":  "chart"
+                                        },
+                        "a-itab2.xls":  {
+                                            "active":  "dialog"
+                                        },
+                        "a-itab4.xls":  {
+                                            "active":  "work2"
+                                        },
+                        "a-itab65535.xls":  {
+                                                "refused":  "Problema durante il tentativo di apertura del file. Per garantire la protezione del computer è stata pertanto impedita l\u0027apertura del file."
+                                            },
+                        "a-itab9.xls":  {
+                                            "refused":  "Problema durante il tentativo di apertura del file. Per garantire la protezione del computer è stata pertanto impedita l\u0027apertura del file."
+                                        },
+                        "a-kind0.xlsx":  {
+                                             "active":  "work1"
+                                         },
+                        "a-kind1.xlsx":  {
+                                             "active":  "chart"
+                                         },
+                        "a-kind2.xlsx":  {
+                                             "active":  "dialog"
+                                         },
+                        "a-kind3.xlsx":  {
+                                             "active":  "macro4"
+                                         },
+                        "a-kind4.xlsx":  {
+                                             "active":  "work2"
+                                         },
+                        "a-neg.xlsx":  {
+                                           "active":  "work1"
+                                       },
+                        "a-none.xlsx":  {
+                                            "active":  "S1"
+                                        },
+                        "a-out.xlsx":  {
+                                           "active":  "S1"
+                                       },
+                        "a-plus.xlsx":  {
+                                            "active":  "work1"
+                                        },
+                        "a-space.xlsx":  {
+                                             "active":  "work1"
+                                         },
+                        "a-tabsel.xlsx":  {
+                                              "active":  "S3"
+                                          },
+                        "a-text.xlsx":  {
+                                            "active":  "work1"
+                                        },
+                        "a-two.xlsx":  {
+                                           "active":  "S2"
+                                       }
+                    },
+    "failed":  [
+
+               ]
+}

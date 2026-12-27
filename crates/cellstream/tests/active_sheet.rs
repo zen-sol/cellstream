@@ -63,7 +63,8 @@ fn the_sheet_written_as_active_reads_back() {
     }
 }
 
-// Spec §9.0: the first visible Sheet, which Excel and LibreOffice open.
+// Spec §9.0: the Writers make the first visible Sheet the active one, as Excel,
+// told nothing, would show the first Sheet, hidden or not.
 #[test]
 fn without_an_active_sheet_the_first_visible_one_is() {
     for format in WORKBOOKS {
@@ -148,6 +149,63 @@ fn a_sheet_of_any_kind_can_be_active_in_an_xls() {
         let (_, read, read_kind) = active(file);
         assert_eq!((read.as_str(), read_kind), (name, kind), "{tab}");
     }
+}
+
+/// The name of the active Sheet of the fixture `name`.
+fn active_of(name: &str) -> String {
+    active(std::fs::read(files().join(name)).unwrap()).1
+}
+
+fn files() -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/files")
+}
+
+// The log says which Sheet Excel shows; a file it refuses, we read from its
+// first Sheet.
+#[test]
+fn the_active_sheet_is_the_one_excel_shows() {
+    let log = include_str!("files/excel/generation-log-active-sheet.json");
+    let log: serde_json::Value = serde_json::from_str(log.trim_start_matches('\u{feff}')).unwrap();
+    let cases = log["activeSheet"].as_object().unwrap();
+    assert_eq!(cases.len(), 25);
+    for (name, seen) in cases {
+        let expected = seen["active"].as_str().unwrap_or("work1");
+        let read = active_of(&format!("excel/active-sheet/{name}"));
+        assert_eq!(read, expected, "{name}");
+    }
+}
+
+// Each ods says which Sheet is active, hidden or not; the xlsx is what
+// LibreOffice shows of it: the next visible one, or the one before.
+#[test]
+fn the_active_sheet_of_a_libreoffice_ods_is_its_active_table() {
+    for (name, expected) in [
+        ("active.ods", "S2"),
+        ("hidden-2.ods", "S2"),
+        ("hidden-2.xlsx", "S3"),
+        ("hidden-3.ods", "S3"),
+        ("hidden-3.xlsx", "S2"),
+    ] {
+        let read = active_of(&format!("libreoffice/active-sheet/{name}"));
+        assert_eq!(read, expected, "{name}");
+    }
+}
+
+// Spec §9.3: Excel does not write `settings.xml`.
+#[test]
+fn no_ods_of_excel_has_settings() {
+    let mut read = 0;
+    for entry in std::fs::read_dir(files().join("excel")).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().is_some_and(|extension| extension == "ods") {
+            let file = std::fs::File::open(&path).unwrap();
+            let zip = zip::ZipArchive::new(file).unwrap();
+            let has = zip.index_for_name("settings.xml").is_some();
+            assert!(!has, "{}", path.display());
+            read += 1;
+        }
+    }
+    assert!(read > 0);
 }
 
 #[test]
