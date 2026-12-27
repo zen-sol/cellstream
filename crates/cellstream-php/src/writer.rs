@@ -353,6 +353,25 @@ impl SheetWriter {
     }
 }
 
+/// The 0-based index of the row `number` from 1, the argument `name`.
+///
+/// # Errors
+///
+/// `\ValueError` for a number below 1, `LimitExceeded` for one past the last
+/// row of the API.
+pub fn row_index(name: &str, number: i64) -> PhpResult<u32> {
+    if number < 1 {
+        return Err(value_error(format!(
+            "{name}: {number} is not a row number from 1"
+        )));
+    }
+    u32::try_from(number - 1).map_err(|_| {
+        exception::limit_exceeded(&format!(
+            "{name}: {number} is past row 4,294,967,296, the last of the API"
+        ))
+    })
+}
+
 /// The empty `buffer` with its allocation, for elements of another lifetime,
 /// as `recycled` of the Core.
 fn recycled<T, U>(buffer: Vec<T>) -> Vec<U> {
@@ -368,18 +387,8 @@ fn add_row<'a>(
     style: Option<Object<Style>>,
     at: Option<i64>,
 ) -> PhpResult<()> {
-    let at = match at {
-        Some(at) if at < 1 => {
-            return Err(value_error(format!("at: {at} is not a row number from 1")));
-        }
-        Some(at) => Some(u32::try_from(at - 1).map_err(|_| {
-            exception::limit_exceeded(&format!(
-                "at: {at} is past row 4,294,967,296, the last of the API"
-            ))
-        })?),
-        None => None,
-    };
     // Before the values, whose errors name it (§8.3).
+    let at = at.map(|at| row_index("at", at)).transpose()?;
     let row = match at {
         Some(row) => row,
         None => u32::try_from(writer.next_row).map_err(|_| {

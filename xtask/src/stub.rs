@@ -457,6 +457,10 @@ impl<'a> Parser<'a> {
         if self.eat("=") {
             parameter.push_str(" = ");
             parameter.push_str(&self.constant_expression()?);
+        } else if parameter.starts_with('?') {
+            // cargo-php gives the default null to every nullable parameter,
+            // also a required one: PHPUnit checks which are (ExportTest).
+            parameter.push_str(" = null");
         }
         Ok(parameter)
     }
@@ -602,6 +606,15 @@ mod tests {
             public ?string $name = null;\n\n        \
             public static string $version;\n\n        \
             public function __construct(?string $name = null) {}\n    }\n}\n";
+        assert_eq!(differences(stub, generated), Ok(vec![]));
+    }
+
+    #[test]
+    fn a_required_nullable_parameter_has_a_default_in_the_generated_stub() {
+        let stub = "<?php\n\nnamespace CellStream;\n\n\
+            function export(?int $headerRow, int $sheet): void {}\n";
+        let generated = "<?php\n\nnamespace CellStream {\n    \
+            function export(?int $headerRow = null, int $sheet): void {}\n}\n";
         assert_eq!(differences(stub, generated), Ok(vec![]));
     }
 

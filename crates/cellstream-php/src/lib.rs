@@ -10,6 +10,7 @@ mod convert;
 mod dates;
 mod enums;
 mod exception;
+mod export;
 mod ini;
 #[cfg(feature = "test-hooks")]
 mod internal;
@@ -45,7 +46,7 @@ pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
             memory::register(module.name("cellstream")),
         )))),
     ))));
-    let module = rich_text::register(convert::register(module));
+    let module = rich_text::register(export::register(convert::register(module)));
     #[cfg(feature = "test-hooks")]
     let module = internal::register(module);
     module

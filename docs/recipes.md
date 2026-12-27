@@ -5,6 +5,7 @@ Common jobs in PHP. Each one works with `.xlsx`, `.xls`, `.ods` and `.csv`: the 
 - [Export a database query](#export-a-database-query)
 - [Send a file to the browser](#send-a-file-to-the-browser)
 - [Import a file and report the errors row by row](#import-a-file-and-report-the-errors-row-by-row)
+- [Export a sheet to JSON, SQL, Markdown, XML or TSV](#export-a-sheet-to-json-sql-markdown-xml-or-tsv)
 - [Files with a password](#files-with-a-password)
 - [Format a report](#format-a-report)
 - [Read and write a European csv](#read-and-write-a-european-csv)
@@ -101,6 +102,43 @@ try {
 - A row is as long as its last filled cell, hence the `+ [null, null, null]`.
 - Empty rows are skipped, and the numbers of the others do not change. `rows(skipEmptyRows: false)` gives them as `[]`.
 - A file that is not a spreadsheet is an `UnsupportedFormat`, one with a password an `EncryptedWorkbook`, a broken one a `CorruptWorkbook`: catch them one by one to give each its message.
+
+## Export a sheet to JSON, SQL, Markdown, XML or TSV
+
+One call for each format, one row at a time, in constant memory. `headerRow` is the number of the row with the names of the fields, as Excel shows it, or `null` if there is none: it has no default, and only the rows below it are exported.
+
+```php
+use CellStream\{Database, Export};
+
+Export::json('orders.xlsx', 'orders.json', headerRow: 1);         // every sheet
+Export::markdown('orders.xlsx', 'orders.md', headerRow: 1);       // every sheet
+Export::jsonLines('orders.xlsx', 'orders.jsonl', 1, 'Orders');    // one sheet, by name
+Export::xml('orders.xlsx', 'orders.xml', 1, 0);                   // or by index, from 0
+Export::tsv('orders.xlsx', 'orders.tsv', 1, 0);
+Export::sql('orders.xlsx', 'orders.sql', 1, 0, Database::MySql, 'orders');
+```
+
+JSON is read back as it is:
+
+```php
+$workbook = json_decode(file_get_contents('orders.json'), true);
+foreach ($workbook['sheets'][0]['rows'] as $row) {
+    echo $row['row'], ': ', $row['values']['Customer'], "\n";
+}
+```
+
+The SQL is an `INSERT` for each row, in one transaction. Create the table first, then load the file with the client of its database:
+
+```sh
+mysql --default-character-set=utf8mb4 shop < orders.sql
+psql -v ON_ERROR_STOP=1 -f orders.sql shop
+sqlite3 -bail shop.db < orders.sql
+```
+
+- `mysql` must read the file as UTF-8, and `sqlite3` without `-bail` goes on after an error and keeps the other rows.
+- Dates are in ISO 8601 (`2026-12-25T10:30:00`). An empty cell and an error such as `#N/A` are `null`, or an empty field in TSV and Markdown.
+- Formulas are beside the values in JSON and XML. The other formats have no place for them: the report that every method returns, the same as that of `convert()`, counts them, unless you ask for `valuesOnly: true`.
+- A TSV keeps a text that starts with `=` as it is, and a spreadsheet that opens the file runs it as a formula: do not open there the texts of people you do not trust.
 
 ## Files with a password
 

@@ -1,0 +1,1435 @@
+---
+source: crates/cellstream/tests/corpus.rs
+expression: lines.concat()
+---
+calamine/tests/EMSI_JobChange_UK.xlsx -> json md: ErrorValue 35
+calamine/tests/OOM_alloc.xls -> json: Formula 79
+calamine/tests/OOM_alloc.xls -> jsonl sql tsv: Formula 127
+calamine/tests/OOM_alloc.xls -> md: Formula 704
+calamine/tests/OOM_alloc2.xls -> json jsonl md sql tsv xml: error UnsupportedFormat
+calamine/tests/OOM_alloc3.xls -> json jsonl md sql tsv xml: error Corrupt
+calamine/tests/absolute_shared_formula.xlsx -> jsonl md sql tsv: Formula 10
+calamine/tests/any_sheets.xls -> json md: Sheet 1
+calamine/tests/any_sheets.xlsx -> json md: Sheet 1
+calamine/tests/biff5_defined_name_array_constant.xls -> json jsonl md sql tsv xml: error UnsupportedFormat
+calamine/tests/biff5_formula_ptg_ref.xls -> json jsonl md sql tsv xml: error UnsupportedFormat
+calamine/tests/biff5_truncated_defined_name.xls -> json jsonl md sql tsv xml: error UnsupportedFormat
+calamine/tests/biff5_write.xls -> json jsonl md sql tsv xml: error UnsupportedFormat
+calamine/tests/bool_cell_values.xlsx -> json jsonl md sql tsv xml: error Corrupt
+calamine/tests/boundsheet_offset_past_end.xls -> json jsonl md sql tsv xml: error Corrupt
+calamine/tests/cached_error_text.ods -> json xml: ErrorValue 2
+calamine/tests/cached_error_text.ods -> jsonl md sql tsv: Formula 3, ErrorValue 2
+calamine/tests/cfb_difat_oom.xls -> json jsonl md sql tsv xml: error Corrupt
+calamine/tests/cfb_dir_short_chunk_panic.xls -> json jsonl md sql tsv xml: error Corrupt
+calamine/tests/cfb_huge_sector_counts.xls -> json jsonl md sql tsv xml: error Corrupt
+calamine/tests/chart_sheet_range.xlsx -> json md: Sheet 1
+calamine/tests/column_row_ranges.xlsx -> jsonl sql tsv: Formula 12
+calamine/tests/column_row_ranges.xlsx -> md: Formula 22
+calamine/tests/dimensions_16_bytes.xls -> json jsonl md sql tsv xml: error Corrupt
+calamine/tests/dos_protection.ods -> json jsonl md sql tsv xml: error Corrupt
+calamine/tests/errors.xlsx -> json xml: ErrorValue 6, Formula 1
+calamine/tests/errors.xlsx -> jsonl md sql tsv: Formula 6, ErrorValue 6
+calamine/tests/formula-date-format.xls -> jsonl md sql tsv: Formula 1
+calamine/tests/formula.issue.xlsx -> jsonl md sql tsv: Formula 2
+calamine/tests/formula_range_without_column_component.xlsx -> jsonl md sql tsv: Formula 22
+calamine/tests/formula_references.xls -> jsonl md sql tsv: Formula 15
+calamine/tests/formula_sheet_names.xls -> jsonl md sql tsv: Formula 19
+calamine/tests/incorrect_sst_unique_count.xls -> json: ErrorValue 56
+calamine/tests/incorrect_sst_unique_count.xls -> md: Formula 8, ErrorValue 56
+calamine/tests/invalid_relationship_errors.xlsx -> json jsonl md sql tsv xml: error Corrupt
+calamine/tests/issues.ods -> jsonl sql tsv: Formula 2
+calamine/tests/issues.ods -> md: Formula 5
+calamine/tests/issues.xls -> jsonl sql tsv: Formula 2
+calamine/tests/issues.xls -> md: Formula 5
+calamine/tests/issues.xlsx -> jsonl sql tsv: Formula 2
+calamine/tests/issues.xlsx -> md: Formula 5
+calamine/tests/macro_sheets.xls -> json: Sheet 2
+calamine/tests/macro_sheets.xls -> jsonl sql tsv: Formula 1
+calamine/tests/macro_sheets.xls -> md: Sheet 2, Formula 1
+calamine/tests/macro_sheets.xlsm -> json: Sheet 2
+calamine/tests/macro_sheets.xlsm -> jsonl sql tsv: Formula 1
+calamine/tests/macro_sheets.xlsm -> md: Sheet 2, Formula 1
+calamine/tests/malformed_format.xls -> json jsonl md sql tsv xml: error UnsupportedFormat
+calamine/tests/misc_biff5_parsing.xls -> json jsonl md sql tsv xml: error UnsupportedFormat
+calamine/tests/multi_axis_shared_formula.xlsx -> jsonl md sql tsv: Formula 7
+calamine/tests/new_error_values.xlsx -> json: ErrorValue 11
+calamine/tests/new_error_values.xlsx -> jsonl sql tsv: Formula 2, ErrorValue 2
+calamine/tests/new_error_values.xlsx -> md: Formula 2, ErrorValue 11
+calamine/tests/new_error_values.xlsx -> xml: ErrorValue 2
+calamine/tests/non_ascii_shared_formula.xlsx -> jsonl md sql tsv: Formula 19
+calamine/tests/non_monotonic_si.xlsx -> jsonl md sql tsv: Formula 15
+calamine/tests/optional_records.xls -> jsonl sql tsv: Formula 112
+calamine/tests/optional_records.xls -> md: Formula 118
+calamine/tests/picture_richdata.xlsx -> json jsonl md sql tsv xml: ErrorValue 1
+calamine/tests/pictures_in_cell_and_over_cell.xlsx -> json jsonl md sql tsv xml: ErrorValue 1
+calamine/tests/pivots.xlsx -> json: ErrorValue 4
+calamine/tests/pivots.xlsx -> md: Formula 22, ErrorValue 4
+calamine/tests/ptgexp-truncated-operand.xls -> json jsonl md sql tsv xml: error UnsupportedFormat
+calamine/tests/richtext_issue.ods -> md: Formula 3
+calamine/tests/shared_formula_bench.xlsx -> jsonl md sql tsv: Formula 99
+calamine/tests/shared_formula_dragged.xlsx -> jsonl md sql tsv: Formula 6
+calamine/tests/shared_formula_function_names.xlsx -> jsonl md sql tsv: Formula 9
+calamine/tests/shared_formula_reversed.xlsx -> jsonl sql tsv: Formula 4
+calamine/tests/shared_formula_reversed.xlsx -> md: Formula 8
+calamine/tests/shared_formula_simple.xlsx -> jsonl md sql tsv: Formula 2
+calamine/tests/short_bof.xls -> json jsonl md sql tsv xml: error Corrupt
+calamine/tests/short_codepage.xls -> json jsonl md sql tsv xml: error Corrupt
+calamine/tests/short_externsheet.xls -> json jsonl md sql tsv xml: error Corrupt
+calamine/tests/string-ref.xlsx -> md: Formula 1
+calamine/tests/table_with_insertrow_attribute.xlsx -> jsonl md sql tsv: Formula 62
+calamine/tests/too_small.xls -> json jsonl md sql tsv xml: error UnsupportedFormat
+calamine/tests/unclosed_table.ods -> json jsonl md sql tsv xml: error Corrupt
+calamine/tests/unrecognized_error_value.xlsx -> json xml: ErrorValue 2
+calamine/tests/unrecognized_error_value.xlsx -> jsonl md sql tsv: Formula 1, ErrorValue 2
+calamine/tests/xls_formula.xls -> jsonl md sql tsv: Formula 3
+calamine/tests/xls_formula_columns_beyond_z.xls -> jsonl md sql tsv: Formula 1
+calamine/tests/xls_ref_String.xls -> jsonl md sql tsv: Formula 2
+ironcalc/bindings/nodejs/example.xlsx -> json: Sheet 1, ErrorValue 8
+ironcalc/bindings/nodejs/example.xlsx -> jsonl sql tsv: Formula 18, ErrorValue 8
+ironcalc/bindings/nodejs/example.xlsx -> md: Sheet 1, Formula 31, ErrorValue 8
+ironcalc/bindings/nodejs/example.xlsx -> xml: ErrorValue 8
+ironcalc/xlsx/tests/DynamicArrays.xlsx -> json xml: Formula 8
+ironcalc/xlsx/tests/DynamicArrays.xlsx -> jsonl sql tsv: Formula 13
+ironcalc/xlsx/tests/DynamicArrays.xlsx -> md: Formula 14
+ironcalc/xlsx/tests/calc_test_no_export/tables.xlsx -> json: ErrorValue 6
+ironcalc/xlsx/tests/calc_test_no_export/tables.xlsx -> jsonl sql tsv: Formula 20
+ironcalc/xlsx/tests/calc_test_no_export/tables.xlsx -> md: Formula 212, ErrorValue 6
+ironcalc/xlsx/tests/calc_tests/DATABASE/DAVERAGE.xlsx -> jsonl md sql tsv: Formula 4
+ironcalc/xlsx/tests/calc_tests/DATABASE/DCOUNT_DCOUNTA_DGET_DPRODUCT.xlsx -> json: ErrorValue 65
+ironcalc/xlsx/tests/calc_tests/DATABASE/DCOUNT_DCOUNTA_DGET_DPRODUCT.xlsx -> jsonl sql tsv: Formula 107, ErrorValue 20
+ironcalc/xlsx/tests/calc_tests/DATABASE/DCOUNT_DCOUNTA_DGET_DPRODUCT.xlsx -> md: Formula 209, ErrorValue 65
+ironcalc/xlsx/tests/calc_tests/DATABASE/DCOUNT_DCOUNTA_DGET_DPRODUCT.xlsx -> xml: ErrorValue 20
+ironcalc/xlsx/tests/calc_tests/DATABASE/DMIN_DMAX_DAVERAGE_DSUM.xlsx -> json xml: ErrorValue 41
+ironcalc/xlsx/tests/calc_tests/DATABASE/DMIN_DMAX_DAVERAGE_DSUM.xlsx -> jsonl md sql tsv: Formula 174, ErrorValue 41
+ironcalc/xlsx/tests/calc_tests/DATABASE/DVAR_DVARP_DSTDEV_DSTDEVP.xlsx -> json xml: ErrorValue 62
+ironcalc/xlsx/tests/calc_tests/DATABASE/DVAR_DVARP_DSTDEV_DSTDEVP.xlsx -> jsonl md sql tsv: Formula 174, ErrorValue 62
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/DATE.xlsx -> json xml: ErrorValue 22
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/DATE.xlsx -> jsonl md sql tsv: Formula 64, ErrorValue 22
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/DATEVALUE.xlsx -> json xml: ErrorValue 41
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/DATEVALUE.xlsx -> jsonl sql tsv: Formula 73, ErrorValue 41
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/DATEVALUE.xlsx -> md: Formula 78, ErrorValue 41
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/DATE_DAY_MONTH_YEAR.xlsx -> json: ErrorValue 21
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/DATE_DAY_MONTH_YEAR.xlsx -> jsonl sql tsv: Formula 68, ErrorValue 16
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/DATE_DAY_MONTH_YEAR.xlsx -> md: Formula 75, ErrorValue 21
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/DATE_DAY_MONTH_YEAR.xlsx -> xml: ErrorValue 16
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/DATE_LibreOffice.xlsx -> json xml: ErrorValue 3
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/DATE_LibreOffice.xlsx -> jsonl md sql tsv: Formula 107, ErrorValue 3
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/DATE_around_1900.xlsx -> json xml: ErrorValue 4
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/DATE_around_1900.xlsx -> jsonl sql tsv: Formula 31, ErrorValue 4
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/DATE_around_1900.xlsx -> md: Formula 37, ErrorValue 4
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/DATE_excel_1904.xlsx -> json xml: ErrorValue 8
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/DATE_excel_1904.xlsx -> jsonl md sql tsv: Formula 40, ErrorValue 8
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/DATE_issue_1364.xlsx -> jsonl md sql tsv: Formula 4
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/DAYS_DAYS360.xlsx -> json xml: ErrorValue 27
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/DAYS_DAYS360.xlsx -> jsonl md sql tsv: Formula 277, ErrorValue 27
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/DAY_MONTH_YEAR.xlsx -> json xml: ErrorValue 38
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/DAY_MONTH_YEAR.xlsx -> jsonl md sql tsv: Formula 115, ErrorValue 38
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/EDATE.xlsx -> json xml: ErrorValue 15
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/EDATE.xlsx -> jsonl md sql tsv: Formula 83, ErrorValue 15
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/EDATE_issue_1399.xlsx -> json xml: ErrorValue 2
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/EDATE_issue_1399.xlsx -> jsonl md sql tsv: Formula 4, ErrorValue 2
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/EOMONTH.xlsx -> json: ErrorValue 17
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/EOMONTH.xlsx -> jsonl sql tsv: Formula 105, ErrorValue 13
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/EOMONTH.xlsx -> md: Formula 115, ErrorValue 17
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/EOMONTH.xlsx -> xml: ErrorValue 13
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/EOMONTH_issue_1409.xlsx -> json xml: ErrorValue 2
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/EOMONTH_issue_1409.xlsx -> jsonl md sql tsv: Formula 6, ErrorValue 2
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/NETWORKDAYS_NETWORKDAYS.INTL.xlsx -> json xml: ErrorValue 54
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/NETWORKDAYS_NETWORKDAYS.INTL.xlsx -> jsonl md sql tsv: Formula 286, ErrorValue 54
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/NOW_TODAY.xlsx -> jsonl sql tsv: Formula 2
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/NOW_TODAY.xlsx -> md: Formula 3
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/TIMEVALUE.xlsx -> json xml: ErrorValue 41
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/TIMEVALUE.xlsx -> jsonl sql tsv: Formula 68, ErrorValue 41
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/TIMEVALUE.xlsx -> md: Formula 69, ErrorValue 41
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/TIME_HOUR_MINUTE_SECOND.xlsx -> json: ErrorValue 80
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/TIME_HOUR_MINUTE_SECOND.xlsx -> jsonl sql tsv: Formula 252, ErrorValue 69
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/TIME_HOUR_MINUTE_SECOND.xlsx -> md: Formula 274, ErrorValue 80
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/TIME_HOUR_MINUTE_SECOND.xlsx -> xml: ErrorValue 69
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/TIME_HOUR_MINUTE_SECOND_issue_538.xlsx -> json xml: ErrorValue 41
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/TIME_HOUR_MINUTE_SECOND_issue_538.xlsx -> jsonl md sql tsv: Formula 42, ErrorValue 41
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/TIME_HOUR_MINUTE_SECOND_issue_539.xlsx -> json xml: ErrorValue 71
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/TIME_HOUR_MINUTE_SECOND_issue_539.xlsx -> jsonl md sql tsv: Formula 151, ErrorValue 71
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/WEEKDAY_WEEKNUM_ISOWEEKNUM.xlsx -> json: ErrorValue 446
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/WEEKDAY_WEEKNUM_ISOWEEKNUM.xlsx -> jsonl sql tsv: Formula 341, ErrorValue 152
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/WEEKDAY_WEEKNUM_ISOWEEKNUM.xlsx -> md: Formula 798, ErrorValue 446
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/WEEKDAY_WEEKNUM_ISOWEEKNUM.xlsx -> xml: ErrorValue 152
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/WEEKDAY_WEEKNUM_ISOWEEKNUM_1900.xlsx -> json: ErrorValue 558
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/WEEKDAY_WEEKNUM_ISOWEEKNUM_1900.xlsx -> jsonl sql tsv: Formula 488, ErrorValue 277
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/WEEKDAY_WEEKNUM_ISOWEEKNUM_1900.xlsx -> md: Formula 955, ErrorValue 558
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/WEEKDAY_WEEKNUM_ISOWEEKNUM_1900.xlsx -> xml: ErrorValue 277
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/WORKDAY_NETWORKDAYS_issue_624.xlsx -> json xml: ErrorValue 12
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/WORKDAY_NETWORKDAYS_issue_624.xlsx -> jsonl md sql tsv: Formula 41, ErrorValue 12
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/WORKDAY_WORKDAY.INTL.xlsx -> json: ErrorValue 58
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/WORKDAY_WORKDAY.INTL.xlsx -> jsonl sql tsv: Formula 213, ErrorValue 54
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/WORKDAY_WORKDAY.INTL.xlsx -> md: Formula 221, ErrorValue 58
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/WORKDAY_WORKDAY.INTL.xlsx -> xml: ErrorValue 54
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/YEARFRAC_DATEDIF.xlsx -> json xml: ErrorValue 41
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/YEARFRAC_DATEDIF.xlsx -> jsonl md sql tsv: Formula 197, ErrorValue 41
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/YEARFRAC_DATEDIF_issue_610.xlsx -> json xml: ErrorValue 16
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/YEARFRAC_DATEDIF_issue_610.xlsx -> jsonl md sql tsv: Formula 31, ErrorValue 16
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/rounding.xlsx -> json xml: ErrorValue 2
+ironcalc/xlsx/tests/calc_tests/DATE_AND_TIME/rounding.xlsx -> jsonl md sql tsv: Formula 135, ErrorValue 2
+ironcalc/xlsx/tests/calc_tests/ENGINEERING/BESSEL.xlsx -> json: ErrorValue 167
+ironcalc/xlsx/tests/calc_tests/ENGINEERING/BESSEL.xlsx -> jsonl sql tsv: Formula 95, ErrorValue 19
+ironcalc/xlsx/tests/calc_tests/ENGINEERING/BESSEL.xlsx -> md: Formula 476, ErrorValue 167
+ironcalc/xlsx/tests/calc_tests/ENGINEERING/BESSEL.xlsx -> xml: ErrorValue 19
+ironcalc/xlsx/tests/calc_tests/ENGINEERING/BITs.xlsx -> json xml: ErrorValue 45
+ironcalc/xlsx/tests/calc_tests/ENGINEERING/BITs.xlsx -> jsonl md sql tsv: Formula 164, ErrorValue 45
+ironcalc/xlsx/tests/calc_tests/ENGINEERING/COMPLEXs.xlsx -> json xml: ErrorValue 107
+ironcalc/xlsx/tests/calc_tests/ENGINEERING/COMPLEXs.xlsx -> jsonl sql tsv: Formula 923, ErrorValue 107
+ironcalc/xlsx/tests/calc_tests/ENGINEERING/COMPLEXs.xlsx -> md: Formula 958, ErrorValue 107
+ironcalc/xlsx/tests/calc_tests/ENGINEERING/CONVERT.xlsx -> json: ErrorValue 102
+ironcalc/xlsx/tests/calc_tests/ENGINEERING/CONVERT.xlsx -> md: Formula 509, ErrorValue 102
+ironcalc/xlsx/tests/calc_tests/ENGINEERING/CONVERT_issue_1725.xlsx -> jsonl md sql tsv: Formula 6
+ironcalc/xlsx/tests/calc_tests/ENGINEERING/ERFs.xlsx -> json xml: ErrorValue 11
+ironcalc/xlsx/tests/calc_tests/ENGINEERING/ERFs.xlsx -> jsonl md sql tsv: Formula 96, ErrorValue 11
+ironcalc/xlsx/tests/calc_tests/ENGINEERING/GESTEP_DELTA.xlsx -> json xml: ErrorValue 9
+ironcalc/xlsx/tests/calc_tests/ENGINEERING/GESTEP_DELTA.xlsx -> jsonl md sql tsv: Formula 63, ErrorValue 9
+ironcalc/xlsx/tests/calc_tests/ENGINEERING/NUMBER_SYSTEMS.xlsx -> json: ErrorValue 245
+ironcalc/xlsx/tests/calc_tests/ENGINEERING/NUMBER_SYSTEMS.xlsx -> jsonl sql tsv: Formula 150, ErrorValue 39
+ironcalc/xlsx/tests/calc_tests/ENGINEERING/NUMBER_SYSTEMS.xlsx -> md: Formula 710, ErrorValue 245
+ironcalc/xlsx/tests/calc_tests/ENGINEERING/NUMBER_SYSTEMS.xlsx -> xml: ErrorValue 39
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/1682.xlsx -> jsonl md sql tsv: Formula 21
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/ACCRINT.xlsx -> json xml: ErrorValue 11
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/ACCRINT.xlsx -> jsonl md sql tsv: Formula 38, ErrorValue 11
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/ACCRINTM.xlsx -> json xml: ErrorValue 4
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/ACCRINTM.xlsx -> jsonl md sql tsv: Formula 17, ErrorValue 4
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/ACCRINT_ACCRINTM.xlsx -> jsonl md sql tsv: Formula 51
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/ACCRINT_extended.xlsx -> jsonl sql tsv: Formula 116
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/ACCRINT_extended.xlsx -> md: Formula 259
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/COUPDAYS.xlsx -> jsonl md sql tsv: Formula 225
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/CUMPRINC_CUMIPMT.xlsx -> json xml: ErrorValue 25
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/CUMPRINC_CUMIPMT.xlsx -> jsonl md sql tsv: Formula 70, ErrorValue 25
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/DB_DDB.xlsx -> json xml: ErrorValue 29
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/DB_DDB.xlsx -> jsonl md sql tsv: Formula 80, ErrorValue 29
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/DISC.xlsx -> json xml: ErrorValue 2
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/DISC.xlsx -> jsonl md sql tsv: Formula 19, ErrorValue 2
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/FV.xlsx -> json xml: ErrorValue 8
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/FV.xlsx -> jsonl md sql tsv: Formula 45, ErrorValue 8
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/FVSCHEDULE.xlsx -> jsonl md sql tsv: Formula 5
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/INTRATE.xlsx -> jsonl md sql tsv: Formula 10
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/IPMT_PPMT.xlsx -> json xml: ErrorValue 33
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/IPMT_PPMT.xlsx -> jsonl md sql tsv: Formula 128, ErrorValue 33
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/IRR.xlsx -> json: ErrorValue 18
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/IRR.xlsx -> jsonl sql tsv: Formula 88, ErrorValue 13
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/IRR.xlsx -> md: Formula 127, ErrorValue 18
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/IRR.xlsx -> xml: ErrorValue 13
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/ISPMT.xlsx -> json xml: ErrorValue 11
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/ISPMT.xlsx -> jsonl md sql tsv: Formula 29, ErrorValue 11
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/MIRR.xlsx -> json: ErrorValue 16
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/MIRR.xlsx -> jsonl sql tsv: Formula 16, ErrorValue 2
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/MIRR.xlsx -> md: Formula 224, ErrorValue 16
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/MIRR.xlsx -> xml: ErrorValue 2
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/NOMINAL_EFFECT.xlsx -> json xml: ErrorValue 50
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/NOMINAL_EFFECT.xlsx -> jsonl md sql tsv: Formula 90, ErrorValue 50
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/NPER.xlsx -> json xml: ErrorValue 26
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/NPER.xlsx -> jsonl md sql tsv: Formula 45, ErrorValue 26
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/NPV.xlsx -> json xml: ErrorValue 9
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/NPV.xlsx -> jsonl md sql tsv: Formula 34, ErrorValue 9
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/NPV_issue_1838.xlsx -> json xml: ErrorValue 13
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/NPV_issue_1838.xlsx -> jsonl md sql tsv: Formula 20, ErrorValue 13
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/PDURATION.xlsx -> json xml: ErrorValue 10
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/PDURATION.xlsx -> jsonl md sql tsv: Formula 20, ErrorValue 10
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/PMT.xlsx -> json xml: ErrorValue 97
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/PMT.xlsx -> jsonl md sql tsv: Formula 309, ErrorValue 97
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/PRICE_YIELD.xlsx -> json: ErrorValue 4
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/PRICE_YIELD.xlsx -> jsonl sql tsv: Formula 60
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/PRICE_YIELD.xlsx -> md: Formula 352, ErrorValue 4
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/PV.xlsx -> json xml: ErrorValue 8
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/PV.xlsx -> jsonl md sql tsv: Formula 45, ErrorValue 8
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/RATE.xlsx -> json xml: ErrorValue 17
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/RATE.xlsx -> jsonl md sql tsv: Formula 51, ErrorValue 17
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/RATE_guess.xlsx -> json xml: ErrorValue 6
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/RATE_guess.xlsx -> jsonl md sql tsv: Formula 20, ErrorValue 6
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/RRI.xlsx -> json xml: ErrorValue 6
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/RRI.xlsx -> jsonl md sql tsv: Formula 22, ErrorValue 6
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/SLN_SYD.xlsx -> json xml: ErrorValue 14
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/SLN_SYD.xlsx -> jsonl md sql tsv: Formula 43, ErrorValue 14
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/TBILLs.xlsx -> json xml: ErrorValue 66
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/TBILLs.xlsx -> jsonl md sql tsv: Formula 273, ErrorValue 66
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/XIRR.xlsx -> json xml: ErrorValue 17
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/XIRR.xlsx -> jsonl md sql tsv: Formula 42, ErrorValue 17
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/XNPV.xlsx -> json xml: ErrorValue 14
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/XNPV.xlsx -> jsonl md sql tsv: Formula 24, ErrorValue 14
+ironcalc/xlsx/tests/calc_tests/FINANCIAL/accrint_cases.xlsx -> jsonl md sql tsv: Formula 400
+ironcalc/xlsx/tests/calc_tests/INFORMATION/CELL.xlsx -> json xml: ErrorValue 12
+ironcalc/xlsx/tests/calc_tests/INFORMATION/CELL.xlsx -> jsonl md sql tsv: Formula 32, ErrorValue 12
+ironcalc/xlsx/tests/calc_tests/INFORMATION/ERROR.TYPE.xlsx -> json xml: ErrorValue 13
+ironcalc/xlsx/tests/calc_tests/INFORMATION/ERROR.TYPE.xlsx -> jsonl md sql tsv: Formula 16, ErrorValue 13
+ironcalc/xlsx/tests/calc_tests/INFORMATION/FORMULATEXT.xlsx -> json xml: ErrorValue 9
+ironcalc/xlsx/tests/calc_tests/INFORMATION/FORMULATEXT.xlsx -> jsonl md sql tsv: Formula 25, ErrorValue 9
+ironcalc/xlsx/tests/calc_tests/INFORMATION/ISOMITTED.xlsx -> jsonl md sql tsv: Formula 2
+ironcalc/xlsx/tests/calc_tests/INFORMATION/ISREF.xlsx -> json xml: ErrorValue 4
+ironcalc/xlsx/tests/calc_tests/INFORMATION/ISREF.xlsx -> jsonl md sql tsv: Formula 38, ErrorValue 4
+ironcalc/xlsx/tests/calc_tests/INFORMATION/ISREF_ISFORMULA_ISODD_ISEVEN.xlsx -> json: ErrorValue 10
+ironcalc/xlsx/tests/calc_tests/INFORMATION/ISREF_ISFORMULA_ISODD_ISEVEN.xlsx -> jsonl sql tsv: Formula 20, ErrorValue 1
+ironcalc/xlsx/tests/calc_tests/INFORMATION/ISREF_ISFORMULA_ISODD_ISEVEN.xlsx -> md: Formula 65, ErrorValue 10
+ironcalc/xlsx/tests/calc_tests/INFORMATION/ISREF_ISFORMULA_ISODD_ISEVEN.xlsx -> xml: ErrorValue 1
+ironcalc/xlsx/tests/calc_tests/INFORMATION/IS_INFORMATION.xlsx -> json xml: ErrorValue 3
+ironcalc/xlsx/tests/calc_tests/INFORMATION/IS_INFORMATION.xlsx -> jsonl md sql tsv: Formula 106, ErrorValue 3
+ironcalc/xlsx/tests/calc_tests/INFORMATION/N.xlsx -> json: ErrorValue 4
+ironcalc/xlsx/tests/calc_tests/INFORMATION/N.xlsx -> md: Formula 21, ErrorValue 4
+ironcalc/xlsx/tests/calc_tests/INFORMATION/SHEET_SHEETS.xlsx -> json xml: ErrorValue 3
+ironcalc/xlsx/tests/calc_tests/INFORMATION/SHEET_SHEETS.xlsx -> jsonl md sql tsv: Formula 5, ErrorValue 3
+ironcalc/xlsx/tests/calc_tests/INFORMATION/TYPE.xlsx -> json xml: ErrorValue 1
+ironcalc/xlsx/tests/calc_tests/INFORMATION/TYPE.xlsx -> jsonl md sql tsv: Formula 7, ErrorValue 1
+ironcalc/xlsx/tests/calc_tests/INFORMATION/error_broadcast.xlsx -> json: ErrorValue 181
+ironcalc/xlsx/tests/calc_tests/INFORMATION/error_broadcast.xlsx -> jsonl sql tsv: Formula 81, ErrorValue 176
+ironcalc/xlsx/tests/calc_tests/INFORMATION/error_broadcast.xlsx -> md: Formula 84, ErrorValue 181
+ironcalc/xlsx/tests/calc_tests/INFORMATION/error_broadcast.xlsx -> xml: ErrorValue 176
+ironcalc/xlsx/tests/calc_tests/LOGICAL/AND_OR_XOR.xlsx -> json xml: ErrorValue 85
+ironcalc/xlsx/tests/calc_tests/LOGICAL/AND_OR_XOR.xlsx -> jsonl md sql tsv: Formula 313, ErrorValue 85
+ironcalc/xlsx/tests/calc_tests/LOGICAL/AND_OR_issue_1675.xlsx -> json xml: ErrorValue 10
+ironcalc/xlsx/tests/calc_tests/LOGICAL/AND_OR_issue_1675.xlsx -> jsonl md sql tsv: Formula 13, ErrorValue 10
+ironcalc/xlsx/tests/calc_tests/LOGICAL/BYCOL_BYROW.xlsx -> jsonl md sql tsv: Formula 2
+ironcalc/xlsx/tests/calc_tests/LOGICAL/IFERROR.xlsx -> json xml: ErrorValue 9
+ironcalc/xlsx/tests/calc_tests/LOGICAL/IFERROR.xlsx -> jsonl md sql tsv: Formula 30, ErrorValue 9
+ironcalc/xlsx/tests/calc_tests/LOGICAL/IFNA.xlsx -> json xml: ErrorValue 4
+ironcalc/xlsx/tests/calc_tests/LOGICAL/IFNA.xlsx -> jsonl md sql tsv: Formula 11, ErrorValue 4
+ironcalc/xlsx/tests/calc_tests/LOGICAL/IFS.xlsx -> json xml: ErrorValue 25
+ironcalc/xlsx/tests/calc_tests/LOGICAL/IFS.xlsx -> jsonl md sql tsv: Formula 45, ErrorValue 25
+ironcalc/xlsx/tests/calc_tests/LOGICAL/IF_ARRAY.xlsx -> json xml: ErrorValue 8
+ironcalc/xlsx/tests/calc_tests/LOGICAL/IF_ARRAY.xlsx -> jsonl sql tsv: ErrorValue 8, Formula 10
+ironcalc/xlsx/tests/calc_tests/LOGICAL/IF_ARRAY.xlsx -> md: ErrorValue 8, Formula 14
+ironcalc/xlsx/tests/calc_tests/LOGICAL/IS_family_array.xlsx -> json xml: ErrorValue 6, Formula 5
+ironcalc/xlsx/tests/calc_tests/LOGICAL/IS_family_array.xlsx -> jsonl md sql tsv: Formula 28, ErrorValue 6
+ironcalc/xlsx/tests/calc_tests/LOGICAL/LAMBDA.xlsx -> jsonl md sql tsv: Formula 7
+ironcalc/xlsx/tests/calc_tests/LOGICAL/LET.xlsx -> json xml: ErrorValue 1
+ironcalc/xlsx/tests/calc_tests/LOGICAL/LET.xlsx -> jsonl md sql tsv: Formula 5, ErrorValue 1
+ironcalc/xlsx/tests/calc_tests/LOGICAL/NOT.xlsx -> json xml: ErrorValue 31
+ironcalc/xlsx/tests/calc_tests/LOGICAL/NOT.xlsx -> jsonl md sql tsv: Formula 87, ErrorValue 31
+ironcalc/xlsx/tests/calc_tests/LOGICAL/NOT_implicit_array.xlsx -> json xml: ErrorValue 2
+ironcalc/xlsx/tests/calc_tests/LOGICAL/NOT_implicit_array.xlsx -> jsonl md sql tsv: Formula 30, ErrorValue 2
+ironcalc/xlsx/tests/calc_tests/LOGICAL/SCAN.xlsx -> jsonl md sql tsv: Formula 1
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/ADDRESS.xlsx -> json xml: ErrorValue 13
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/ADDRESS.xlsx -> jsonl md sql tsv: Formula 34, ErrorValue 13
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/CHOOSE.xlsx -> json xml: ErrorValue 9
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/CHOOSE.xlsx -> jsonl md sql tsv: Formula 24, ErrorValue 9
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/CHOOSECOLS_CHOOSEROWS.xlsx -> jsonl md sql tsv: Formula 3
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/DROP_TAKE.xlsx -> json xml: ErrorValue 5
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/DROP_TAKE.xlsx -> jsonl md sql tsv: Formula 14, ErrorValue 5
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/EMPTY_OPTIONAL_ARGS.xlsx -> json xml: ErrorValue 1
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/EMPTY_OPTIONAL_ARGS.xlsx -> jsonl md sql tsv: Formula 13, ErrorValue 1
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/EXPAND.xlsx -> json xml: ErrorValue 12
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/EXPAND.xlsx -> jsonl md sql tsv: Formula 2, ErrorValue 12
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/FILTER_ERRORS.xlsx -> jsonl md sql tsv: Formula 2
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/HLOOKUP_VLOOKUP_issue_1762.xlsx -> json xml: ErrorValue 6
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/HLOOKUP_VLOOKUP_issue_1762.xlsx -> jsonl md sql tsv: Formula 11, ErrorValue 6
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/HSTACK_VSTACK.xlsx -> json xml: ErrorValue 4
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/HSTACK_VSTACK.xlsx -> jsonl md sql tsv: Formula 5, ErrorValue 4
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/HVLOOKUP.xlsx -> json: ErrorValue 39
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/HVLOOKUP.xlsx -> jsonl sql tsv: Formula 37, ErrorValue 19
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/HVLOOKUP.xlsx -> md: Formula 103, ErrorValue 39
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/HVLOOKUP.xlsx -> xml: ErrorValue 19
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/INDEX.xlsx -> json xml: ErrorValue 2
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/INDEX.xlsx -> jsonl md sql tsv: Formula 11, ErrorValue 2
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/INDIRECT.xlsx -> json: ErrorValue 23, Formula 8
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/INDIRECT.xlsx -> jsonl sql tsv: Formula 11, ErrorValue 4
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/INDIRECT.xlsx -> md: Formula 106, ErrorValue 23
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/INDIRECT.xlsx -> xml: ErrorValue 4
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/MATCH.xlsx -> json xml: ErrorValue 15
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/MATCH.xlsx -> jsonl md sql tsv: Formula 34, ErrorValue 15
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/MATCH_LOOKUP_arrays.xlsx -> jsonl sql tsv: Formula 6
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/MATCH_LOOKUP_arrays.xlsx -> md: Formula 23
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/ROW_COLUM.xlsx -> json: ErrorValue 39, Formula 2
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/ROW_COLUM.xlsx -> jsonl sql tsv: Formula 74, ErrorValue 13
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/ROW_COLUM.xlsx -> md: Formula 188, ErrorValue 39
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/ROW_COLUM.xlsx -> xml: ErrorValue 13
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/SORT.xlsx -> json xml: ErrorValue 23
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/SORT.xlsx -> jsonl sql tsv: ErrorValue 23, Formula 3
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/SORT.xlsx -> md: ErrorValue 23, Formula 5
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/TOCOL.xlsx -> json xml: ErrorValue 4
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/TOCOL.xlsx -> jsonl md sql tsv: Formula 6, ErrorValue 4
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/TRANSPOSE.xlsx -> jsonl md sql tsv: Formula 4
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/TRIMRANGE.xlsx -> jsonl md sql tsv: Formula 3
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/WRAPCOLS_ROWS.xlsx -> json: ErrorValue 13
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/WRAPCOLS_ROWS.xlsx -> jsonl sql tsv: Formula 5, ErrorValue 7
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/WRAPCOLS_ROWS.xlsx -> md: Formula 12, ErrorValue 13
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/WRAPCOLS_ROWS.xlsx -> xml: ErrorValue 7
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/XLOOKUP.xlsx -> json: ErrorValue 99
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/XLOOKUP.xlsx -> jsonl sql tsv: Formula 9, ErrorValue 7
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/XLOOKUP.xlsx -> md: Formula 435, ErrorValue 99
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/XLOOKUP.xlsx -> xml: ErrorValue 7
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/XMATCH.xlsx -> json xml: ErrorValue 1
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/XMATCH.xlsx -> jsonl md sql tsv: Formula 8, ErrorValue 1
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/XMATCH_arrays.xlsx -> json xml: ErrorValue 4
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/XMATCH_arrays.xlsx -> jsonl md sql tsv: Formula 11, ErrorValue 4
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/ABS.xlsx -> json xml: ErrorValue 5
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/ABS.xlsx -> jsonl md sql tsv: Formula 13, ErrorValue 5
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/ARABIC_ROMAN.xlsx -> json: ErrorValue 184
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/ARABIC_ROMAN.xlsx -> jsonl sql tsv: Formula 20381, ErrorValue 157
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/ARABIC_ROMAN.xlsx -> md: Formula 40427, ErrorValue 184
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/ARABIC_ROMAN.xlsx -> xml: ErrorValue 157
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/ATAN2_POWER.xlsx -> json xml: ErrorValue 21
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/ATAN2_POWER.xlsx -> jsonl md sql tsv: Formula 61, ErrorValue 21
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/BASE_DECIMAL.xlsx -> json: ErrorValue 163
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/BASE_DECIMAL.xlsx -> jsonl sql tsv: Formula 241, ErrorValue 97
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/BASE_DECIMAL.xlsx -> md: Formula 421, ErrorValue 163
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/BASE_DECIMAL.xlsx -> xml: ErrorValue 97
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/BASE_DECIMAL_issue_1591.xlsx -> json xml: ErrorValue 1
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/BASE_DECIMAL_issue_1591.xlsx -> jsonl md sql tsv: Formula 2, ErrorValue 1
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/COMBIN_COMBINA.xlsx -> json xml: ErrorValue 31
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/COMBIN_COMBINA.xlsx -> jsonl md sql tsv: Formula 76, ErrorValue 31
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/DEGREES_RADIANS.xlsx -> json xml: ErrorValue 12
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/DEGREES_RADIANS.xlsx -> jsonl md sql tsv: Formula 54, ErrorValue 12
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/EVEN_ODD.xlsx -> json xml: ErrorValue 8
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/EVEN_ODD.xlsx -> jsonl md sql tsv: Formula 87, ErrorValue 8
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/EXP_SIGN.xlsx -> json xml: ErrorValue 33
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/EXP_SIGN.xlsx -> jsonl md sql tsv: Formula 132, ErrorValue 33
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/FACT_DOUBLEFACT.xlsx -> jsonl md sql tsv: Formula 14
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/FLOOR_CEILING.xlsx -> json: ErrorValue 5435
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/FLOOR_CEILING.xlsx -> jsonl sql tsv: Formula 4901, ErrorValue 2377
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/FLOOR_CEILING.xlsx -> md: Formula 11474, ErrorValue 5435
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/FLOOR_CEILING.xlsx -> xml: ErrorValue 2377
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/GCD_LCM.xlsx -> json xml: ErrorValue 97
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/GCD_LCM.xlsx -> jsonl md sql tsv: Formula 351, ErrorValue 97
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/LCM_GCD.xlsx -> json xml: ErrorValue 49
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/LCM_GCD.xlsx -> jsonl md sql tsv: Formula 132, ErrorValue 49
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/LOG_LOG10_LN.xlsx -> json xml: ErrorValue 60
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/LOG_LOG10_LN.xlsx -> jsonl md sql tsv: Formula 227, ErrorValue 60
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/MAX_MIN.xlsx -> json xml: ErrorValue 14
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/MAX_MIN.xlsx -> jsonl md sql tsv: Formula 53, ErrorValue 14
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/MIN_MAX_extras.xlsx -> json xml: ErrorValue 1
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/MIN_MAX_extras.xlsx -> jsonl sql tsv: Formula 17, ErrorValue 1
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/MIN_MAX_extras.xlsx -> md: Formula 19, ErrorValue 1
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/MMULT.xlsx -> json xml: ErrorValue 30
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/MMULT.xlsx -> jsonl md sql tsv: Formula 89, ErrorValue 30
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/MOD_QUOTIENT.xlsx -> json xml: ErrorValue 16
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/MOD_QUOTIENT.xlsx -> jsonl md sql tsv: Formula 93, ErrorValue 16
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/MROUND_TRUNC_INT.xlsx -> json: ErrorValue 71
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/MROUND_TRUNC_INT.xlsx -> jsonl sql tsv: Formula 92, ErrorValue 34
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/MROUND_TRUNC_INT.xlsx -> md: Formula 249, ErrorValue 71
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/MROUND_TRUNC_INT.xlsx -> xml: ErrorValue 34
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/MULTINOMIAL.xlsx -> json xml: ErrorValue 6
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/MULTINOMIAL.xlsx -> jsonl md sql tsv: Formula 12, ErrorValue 6
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/MUNIT_MDETERM_MINVERSE.xlsx -> json xml: ErrorValue 6
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/MUNIT_MDETERM_MINVERSE.xlsx -> jsonl md sql tsv: Formula 16, ErrorValue 6
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/POWER.xlsx -> json: ErrorValue 9, Formula 2
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/POWER.xlsx -> jsonl sql tsv: Formula 15, ErrorValue 3
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/POWER.xlsx -> md: Formula 27, ErrorValue 9
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/POWER.xlsx -> xml: ErrorValue 3
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/POWER_issue_1828.xlsx -> json xml: ErrorValue 17
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/POWER_issue_1828.xlsx -> jsonl md sql tsv: Formula 21, ErrorValue 17
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/PRODUCT.xlsx -> json xml: ErrorValue 4
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/PRODUCT.xlsx -> jsonl md sql tsv: Formula 30, ErrorValue 4
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/PRODUCT_SUM.xlsx -> json xml: ErrorValue 13
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/PRODUCT_SUM.xlsx -> jsonl md sql tsv: Formula 77, ErrorValue 13
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/ROUND_ROUNDUP_ROUNDDOWN.xlsx -> json xml: ErrorValue 52
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/ROUND_ROUNDUP_ROUNDDOWN.xlsx -> jsonl md sql tsv: Formula 326, ErrorValue 52
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/SEQUENCE.xlsx -> json xml: ErrorValue 7
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/SEQUENCE.xlsx -> jsonl md sql tsv: Formula 15, ErrorValue 7
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/SERIESSUM.xlsx -> json xml: ErrorValue 3
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/SERIESSUM.xlsx -> jsonl md sql tsv: Formula 10, ErrorValue 3
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/SQRT_SQRTPI.xlsx -> json xml: ErrorValue 12
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/SQRT_SQRTPI.xlsx -> jsonl md sql tsv: Formula 31, ErrorValue 12
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/SUBTOTAL_HIDDEN_ROWS_PRODUCT.xlsx -> json xml: ErrorValue 53
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/SUBTOTAL_HIDDEN_ROWS_PRODUCT.xlsx -> jsonl md sql tsv: Formula 161, ErrorValue 53
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/SUMIFS.xlsx -> json: ErrorValue 92
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/SUMIFS.xlsx -> jsonl sql tsv: Formula 168, ErrorValue 52
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/SUMIFS.xlsx -> md: Formula 285, ErrorValue 92
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/SUMIFS.xlsx -> xml: ErrorValue 52
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/SUMIF_AVERAGE_IF.xlsx -> json xml: ErrorValue 16
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/SUMIF_AVERAGE_IF.xlsx -> jsonl md sql tsv: Formula 50, ErrorValue 16
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/SUMIF_array.xlsx -> jsonl md sql tsv: Formula 9
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/SUMSQ.xlsx -> json xml: ErrorValue 11
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/SUMSQ.xlsx -> jsonl md sql tsv: Formula 60, ErrorValue 11
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/SUMX2MY2_SUMX2PY2_SUMXMY2.xlsx -> jsonl md sql tsv: Formula 2
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/TRIGONOMETRIC.xlsx -> json: ErrorValue 370
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/TRIGONOMETRIC.xlsx -> jsonl sql tsv: Formula 174, ErrorValue 35
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/TRIGONOMETRIC.xlsx -> md: Formula 1187, ErrorValue 370
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/TRIGONOMETRIC.xlsx -> xml: ErrorValue 35
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/T_INV_issue_1807.xlsx -> json xml: ErrorValue 15
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/T_INV_issue_1807.xlsx -> jsonl md sql tsv: Formula 30, ErrorValue 15
+ironcalc/xlsx/tests/calc_tests/SHEET_REFERENCE_DELETED.xlsx -> json xml: ErrorValue 7
+ironcalc/xlsx/tests/calc_tests/SHEET_REFERENCE_DELETED.xlsx -> jsonl md sql tsv: Formula 14, ErrorValue 7
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/AVEDEV.xlsx -> jsonl md sql tsv: Formula 1
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/AVERAGE.xlsx -> json xml: ErrorValue 17
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/AVERAGE.xlsx -> jsonl sql tsv: Formula 49, ErrorValue 17
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/AVERAGE.xlsx -> md: Formula 52, ErrorValue 17
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/BETADIST_BETAINV.xlsx -> json xml: ErrorValue 66
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/BETADIST_BETAINV.xlsx -> jsonl md sql tsv: Formula 147, ErrorValue 66
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/BETA_GAMMA.xlsx -> json: ErrorValue 16
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/BETA_GAMMA.xlsx -> jsonl sql tsv: Formula 12, ErrorValue 3
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/BETA_GAMMA.xlsx -> md: Formula 48, ErrorValue 16
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/BETA_GAMMA.xlsx -> xml: ErrorValue 3
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/BINOM.xlsx -> json: ErrorValue 111
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/BINOM.xlsx -> jsonl sql tsv: Formula 81, ErrorValue 23
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/BINOM.xlsx -> md: Formula 276, ErrorValue 111
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/BINOM.xlsx -> xml: ErrorValue 23
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/CHISQ.xlsx -> jsonl md sql tsv: Formula 8
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/CONFIDENCE.xlsx -> json xml: ErrorValue 69
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/CONFIDENCE.xlsx -> jsonl md sql tsv: Formula 115, ErrorValue 69
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/CORREL_SLOPE_INTERCEPT_RSQ_STEYX.xlsx -> jsonl md sql tsv: Formula 5
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/CORREL_SLOPE_INTERCEPT_RSQ_STEYX_issue_1827.xlsx -> json xml: ErrorValue 9
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/CORREL_SLOPE_INTERCEPT_RSQ_STEYX_issue_1827.xlsx -> jsonl md sql tsv: Formula 33, ErrorValue 9
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/COUNT.xlsx -> json xml: ErrorValue 3
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/COUNT.xlsx -> jsonl md sql tsv: Formula 61, ErrorValue 3
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/COUNTIF.xlsx -> json: ErrorValue 18
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/COUNTIF.xlsx -> jsonl sql tsv: Formula 276, ErrorValue 9
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/COUNTIF.xlsx -> md: Formula 530, ErrorValue 18
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/COUNTIF.xlsx -> xml: ErrorValue 9
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/COUNTIFS.xlsx -> json: ErrorValue 10
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/COUNTIFS.xlsx -> jsonl sql tsv: Formula 67, ErrorValue 1
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/COUNTIFS.xlsx -> md: Formula 311, ErrorValue 10
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/COUNTIFS.xlsx -> xml: ErrorValue 1
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/COVARIANCE.xlsx -> json xml: ErrorValue 25
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/COVARIANCE.xlsx -> jsonl md sql tsv: Formula 74, ErrorValue 25
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/EXPONDIST.xlsx -> json xml: ErrorValue 22
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/EXPONDIST.xlsx -> jsonl md sql tsv: Formula 58, ErrorValue 22
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/EXPON_DIST.xlsx -> jsonl md sql tsv: Formula 2
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/FISHER.xlsx -> json xml: ErrorValue 3
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/FISHER.xlsx -> jsonl md sql tsv: Formula 10, ErrorValue 3
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/FISHER_FISHERINV.xlsx -> json xml: ErrorValue 38
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/FISHER_FISHERINV.xlsx -> jsonl md sql tsv: Formula 83, ErrorValue 38
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/FREQUENCY.xlsx -> json xml: ErrorValue 1
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/FREQUENCY.xlsx -> jsonl md sql tsv: Formula 4, ErrorValue 1
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/F_DIST.xlsx -> jsonl md sql tsv: Formula 8
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/F_TEST.xlsx -> jsonl md sql tsv: Formula 1
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/GAMMA.xlsx -> json: ErrorValue 63
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/GAMMA.xlsx -> jsonl sql tsv: Formula 29, ErrorValue 14
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/GAMMA.xlsx -> md: Formula 167, ErrorValue 63
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/GAMMA.xlsx -> xml: ErrorValue 14
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/GAMMALN_GAMMALNPRECISE.xlsx -> json xml: ErrorValue 31
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/GAMMALN_GAMMALNPRECISE.xlsx -> jsonl md sql tsv: Formula 91, ErrorValue 31
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/GAUSS.xlsx -> json xml: ErrorValue 8
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/GAUSS.xlsx -> jsonl md sql tsv: Formula 39, ErrorValue 8
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/GEOMEAN.xlsx -> json xml: ErrorValue 1
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/GEOMEAN.xlsx -> jsonl sql tsv: Formula 30, ErrorValue 1
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/GEOMEAN.xlsx -> md: Formula 33, ErrorValue 1
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/HYPERGEOM_DIST.xlsx -> jsonl md sql tsv: Formula 2
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/LINEST_LOGEST.xlsx -> jsonl md sql tsv: Formula 8
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/LOGNORM.xlsx -> json xml: ErrorValue 57
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/LOGNORM.xlsx -> jsonl md sql tsv: Formula 147, ErrorValue 57
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/MEDIAN_KURT_SKEW_HARMEAN.xlsx -> json: ErrorValue 5
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/MEDIAN_KURT_SKEW_HARMEAN.xlsx -> jsonl sql tsv: Formula 6
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/MEDIAN_KURT_SKEW_HARMEAN.xlsx -> md: Formula 13, ErrorValue 5
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/MINA_MAXA.xlsx -> json xml: ErrorValue 1
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/MINA_MAXA.xlsx -> jsonl md sql tsv: Formula 5, ErrorValue 1
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/MIN_MAX.xlsx -> json xml: ErrorValue 8
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/MIN_MAX.xlsx -> jsonl md sql tsv: Formula 14, ErrorValue 8
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/MODE.xlsx -> json xml: ErrorValue 4
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/MODE.xlsx -> jsonl md sql tsv: Formula 15, ErrorValue 4
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/NORM_DIST.xlsx -> json: ErrorValue 75
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/NORM_DIST.xlsx -> jsonl sql tsv: Formula 141, ErrorValue 48
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/NORM_DIST.xlsx -> md: Formula 252, ErrorValue 75
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/NORM_DIST.xlsx -> xml: ErrorValue 48
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/PERCENTIL_QUARTIL.xlsx -> json xml: ErrorValue 22
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/PERCENTIL_QUARTIL.xlsx -> jsonl md sql tsv: Formula 68, ErrorValue 22
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/PERMUT_PERMUTATIONA.xlsx -> json xml: ErrorValue 9
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/PERMUT_PERMUTATIONA.xlsx -> jsonl md sql tsv: Formula 35, ErrorValue 9
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/PHI.xlsx -> jsonl md sql tsv: Formula 7
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/POISSON.xlsx -> json xml: ErrorValue 15
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/POISSON.xlsx -> jsonl md sql tsv: Formula 63, ErrorValue 15
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/PROB.xlsx -> json xml: ErrorValue 5
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/PROB.xlsx -> jsonl md sql tsv: Formula 28, ErrorValue 5
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/RANK_EQ_RANK_AVG.xlsx -> json xml: ErrorValue 8
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/RANK_EQ_RANK_AVG.xlsx -> jsonl md sql tsv: Formula 16, ErrorValue 8
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/SMALL_LARGE.xlsx -> json xml: ErrorValue 8
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/SMALL_LARGE.xlsx -> jsonl md sql tsv: Formula 24, ErrorValue 8
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/SMALL_LARGE_issue_1815.xlsx -> json xml: ErrorValue 24
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/SMALL_LARGE_issue_1815.xlsx -> jsonl md sql tsv: Formula 52, ErrorValue 24
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/STANDARIZE.xlsx -> jsonl md sql tsv: Formula 4
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/STDEV.xlsx -> jsonl md sql tsv: Formula 4
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/TREND_GROWTH.xlsx -> json xml: ErrorValue 4
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/TREND_GROWTH.xlsx -> jsonl md sql tsv: Formula 12, ErrorValue 4
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/TRIMMEAN.xlsx -> json xml: ErrorValue 6
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/TRIMMEAN.xlsx -> jsonl md sql tsv: Formula 19, ErrorValue 6
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/T_DIST.xlsx -> json: ErrorValue 103
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/T_DIST.xlsx -> jsonl sql tsv: Formula 177, ErrorValue 54
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/T_DIST.xlsx -> md: Formula 295, ErrorValue 103
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/T_DIST.xlsx -> xml: ErrorValue 54
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/T_TEST.xlsx -> json xml: ErrorValue 2
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/T_TEST.xlsx -> jsonl md sql tsv: Formula 9, ErrorValue 2
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/VARIANCE.xlsx -> jsonl md sql tsv: Formula 6
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/VAR_issue_1790.xlsx -> jsonl md sql tsv: Formula 63
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/WEIBULL_DIST.xlsx -> jsonl md sql tsv: Formula 2
+ironcalc/xlsx/tests/calc_tests/STATISTICAL/Z_TEST.xlsx -> jsonl md sql tsv: Formula 4
+ironcalc/xlsx/tests/calc_tests/TEXT/ARRAYTOTEXT.xlsx -> json xml: ErrorValue 1
+ironcalc/xlsx/tests/calc_tests/TEXT/ARRAYTOTEXT.xlsx -> jsonl md sql tsv: Formula 3, ErrorValue 1
+ironcalc/xlsx/tests/calc_tests/TEXT/CHAR.xlsx -> json: ErrorValue 2
+ironcalc/xlsx/tests/calc_tests/TEXT/CHAR.xlsx -> jsonl md sql tsv: Formula 256, ErrorValue 2
+ironcalc/xlsx/tests/calc_tests/TEXT/CHAR.xlsx -> xml: Character 28, ErrorValue 2
+ironcalc/xlsx/tests/calc_tests/TEXT/CHAR_issue_1663.xlsx -> json: ErrorValue 38
+ironcalc/xlsx/tests/calc_tests/TEXT/CHAR_issue_1663.xlsx -> jsonl md sql tsv: Formula 369, ErrorValue 38
+ironcalc/xlsx/tests/calc_tests/TEXT/CHAR_issue_1663.xlsx -> xml: Character 34, ErrorValue 38
+ironcalc/xlsx/tests/calc_tests/TEXT/CONCAT.xlsx -> json xml: ErrorValue 3
+ironcalc/xlsx/tests/calc_tests/TEXT/CONCAT.xlsx -> jsonl md sql tsv: Formula 29, ErrorValue 3
+ironcalc/xlsx/tests/calc_tests/TEXT/CONCATENATE.xlsx -> json xml: ErrorValue 4
+ironcalc/xlsx/tests/calc_tests/TEXT/CONCATENATE.xlsx -> jsonl sql tsv: Formula 28, ErrorValue 4
+ironcalc/xlsx/tests/calc_tests/TEXT/CONCATENATE.xlsx -> md: Formula 30, ErrorValue 4
+ironcalc/xlsx/tests/calc_tests/TEXT/DOLLARs.xlsx -> json xml: ErrorValue 12
+ironcalc/xlsx/tests/calc_tests/TEXT/DOLLARs.xlsx -> jsonl md sql tsv: Formula 36, ErrorValue 12
+ironcalc/xlsx/tests/calc_tests/TEXT/ENCODEURL.xlsx -> json: ErrorValue 6
+ironcalc/xlsx/tests/calc_tests/TEXT/ENCODEURL.xlsx -> jsonl md sql tsv: Formula 65, ErrorValue 6
+ironcalc/xlsx/tests/calc_tests/TEXT/ENCODEURL.xlsx -> xml: Character 1, ErrorValue 6
+ironcalc/xlsx/tests/calc_tests/TEXT/EXACT.xlsx -> json xml: ErrorValue 2
+ironcalc/xlsx/tests/calc_tests/TEXT/EXACT.xlsx -> jsonl md sql tsv: Formula 13, ErrorValue 2
+ironcalc/xlsx/tests/calc_tests/TEXT/FIND_SEARCH.xlsx -> json xml: ErrorValue 28
+ironcalc/xlsx/tests/calc_tests/TEXT/FIND_SEARCH.xlsx -> jsonl md sql tsv: Formula 62, ErrorValue 28
+ironcalc/xlsx/tests/calc_tests/TEXT/MID_LEFT_RIGHT_arrays.xlsx -> json: ErrorValue 47
+ironcalc/xlsx/tests/calc_tests/TEXT/MID_LEFT_RIGHT_arrays.xlsx -> jsonl sql tsv: Formula 16, ErrorValue 30
+ironcalc/xlsx/tests/calc_tests/TEXT/MID_LEFT_RIGHT_arrays.xlsx -> md: Formula 21, ErrorValue 47
+ironcalc/xlsx/tests/calc_tests/TEXT/MID_LEFT_RIGHT_arrays.xlsx -> xml: ErrorValue 30
+ironcalc/xlsx/tests/calc_tests/TEXT/MINUS_MINUS.xlsx -> json xml: ErrorValue 7
+ironcalc/xlsx/tests/calc_tests/TEXT/MINUS_MINUS.xlsx -> jsonl md sql tsv: Formula 42, ErrorValue 7
+ironcalc/xlsx/tests/calc_tests/TEXT/NUMBERVALUE.xlsx -> json xml: ErrorValue 6
+ironcalc/xlsx/tests/calc_tests/TEXT/NUMBERVALUE.xlsx -> jsonl md sql tsv: Formula 22, ErrorValue 6
+ironcalc/xlsx/tests/calc_tests/TEXT/PROPER.xlsx -> jsonl md sql tsv: Formula 10
+ironcalc/xlsx/tests/calc_tests/TEXT/REGEX.xlsx -> jsonl sql tsv: Formula 2
+ironcalc/xlsx/tests/calc_tests/TEXT/REGEX.xlsx -> md: Formula 6
+ironcalc/xlsx/tests/calc_tests/TEXT/REPT.xlsx -> json xml: ErrorValue 7
+ironcalc/xlsx/tests/calc_tests/TEXT/REPT.xlsx -> jsonl md sql tsv: Formula 17, ErrorValue 7
+ironcalc/xlsx/tests/calc_tests/TEXT/STRING_HANDLING.xlsx -> json xml: ErrorValue 37
+ironcalc/xlsx/tests/calc_tests/TEXT/STRING_HANDLING.xlsx -> jsonl md sql tsv: Formula 147, ErrorValue 37
+ironcalc/xlsx/tests/calc_tests/TEXT/SUBSTITUTE.xlsx -> json xml: ErrorValue 6
+ironcalc/xlsx/tests/calc_tests/TEXT/SUBSTITUTE.xlsx -> jsonl md sql tsv: Formula 34, ErrorValue 6
+ironcalc/xlsx/tests/calc_tests/TEXT/TEXT.xlsx -> json: ErrorValue 35
+ironcalc/xlsx/tests/calc_tests/TEXT/TEXT.xlsx -> jsonl sql tsv: Formula 216
+ironcalc/xlsx/tests/calc_tests/TEXT/TEXT.xlsx -> md: Formula 374, ErrorValue 35
+ironcalc/xlsx/tests/calc_tests/TEXT/TEXTBEFORE_TEXTAFTER.xlsx -> json xml: ErrorValue 47
+ironcalc/xlsx/tests/calc_tests/TEXT/TEXTBEFORE_TEXTAFTER.xlsx -> jsonl sql tsv: Formula 139, ErrorValue 47
+ironcalc/xlsx/tests/calc_tests/TEXT/TEXTBEFORE_TEXTAFTER.xlsx -> md: Formula 143, ErrorValue 47
+ironcalc/xlsx/tests/calc_tests/TEXT/TEXTBEFORE_TEXTAFTER_issue_1728.xlsx -> json xml: ErrorValue 2
+ironcalc/xlsx/tests/calc_tests/TEXT/TEXTBEFORE_TEXTAFTER_issue_1728.xlsx -> jsonl md sql tsv: Formula 10, ErrorValue 2
+ironcalc/xlsx/tests/calc_tests/TEXT/TEXTJOIN.xlsx -> json xml: ErrorValue 8
+ironcalc/xlsx/tests/calc_tests/TEXT/TEXTJOIN.xlsx -> jsonl md sql tsv: Formula 42, ErrorValue 8
+ironcalc/xlsx/tests/calc_tests/TEXT/TEXTSPLIT.xlsx -> json xml: ErrorValue 10
+ironcalc/xlsx/tests/calc_tests/TEXT/TEXTSPLIT.xlsx -> jsonl md sql tsv: Formula 17, ErrorValue 10
+ironcalc/xlsx/tests/calc_tests/TEXT/T_VALUE_VALUETOTEXT.xlsx -> json xml: ErrorValue 11
+ironcalc/xlsx/tests/calc_tests/TEXT/T_VALUE_VALUETOTEXT.xlsx -> jsonl md sql tsv: Formula 63, ErrorValue 11
+ironcalc/xlsx/tests/calc_tests/TEXT/UNICODE.xlsx -> json: ErrorValue 6
+ironcalc/xlsx/tests/calc_tests/TEXT/UNICODE.xlsx -> md: Formula 24, ErrorValue 6
+ironcalc/xlsx/tests/calc_tests/TEXT/UPPER_LOWER.xlsx -> jsonl md sql tsv: Formula 7
+ironcalc/xlsx/tests/calc_tests/TEXT/UPPER_LOWER_issue_1823.xlsx -> json xml: ErrorValue 1
+ironcalc/xlsx/tests/calc_tests/TEXT/UPPER_LOWER_issue_1823.xlsx -> jsonl md sql tsv: Formula 21, ErrorValue 1
+ironcalc/xlsx/tests/calc_tests/arithmetic.xlsx -> json: ErrorValue 14
+ironcalc/xlsx/tests/calc_tests/arithmetic.xlsx -> jsonl sql tsv: Formula 49, ErrorValue 9
+ironcalc/xlsx/tests/calc_tests/arithmetic.xlsx -> md: Formula 55, ErrorValue 14
+ironcalc/xlsx/tests/calc_tests/arithmetic.xlsx -> xml: ErrorValue 9
+ironcalc/xlsx/tests/calc_tests/defined_names.xlsx -> json: ErrorValue 1
+ironcalc/xlsx/tests/calc_tests/defined_names.xlsx -> jsonl sql tsv: Formula 10
+ironcalc/xlsx/tests/calc_tests/defined_names.xlsx -> md: Formula 23, ErrorValue 1
+ironcalc/xlsx/tests/calc_tests/defined_names_for_unit_test.xlsx -> jsonl md sql tsv: Formula 3
+ironcalc/xlsx/tests/calc_tests/escape_strings.xlsx -> jsonl md sql tsv: Formula 2
+ironcalc/xlsx/tests/calc_tests/issue_341.xlsx -> jsonl md sql tsv: Formula 5
+ironcalc/xlsx/tests/calc_tests/logical.xlsx -> json: ErrorValue 34
+ironcalc/xlsx/tests/calc_tests/logical.xlsx -> jsonl sql tsv: Formula 34, ErrorValue 18
+ironcalc/xlsx/tests/calc_tests/logical.xlsx -> md: Formula 188, ErrorValue 34
+ironcalc/xlsx/tests/calc_tests/logical.xlsx -> xml: ErrorValue 18
+ironcalc/xlsx/tests/calc_tests/named_ranges.xlsx -> jsonl sql tsv: Formula 172
+ironcalc/xlsx/tests/calc_tests/named_ranges.xlsx -> md: Formula 194
+ironcalc/xlsx/tests/calc_tests/percentage.xlsx -> jsonl md sql tsv: Formula 5
+ironcalc/xlsx/tests/calc_tests/quotes.xlsx -> jsonl sql tsv: Formula 4
+ironcalc/xlsx/tests/calc_tests/quotes.xlsx -> md: Formula 5
+ironcalc/xlsx/tests/calc_tests/range_operator.xlsx -> jsonl sql tsv: Formula 6
+ironcalc/xlsx/tests/calc_tests/range_operator.xlsx -> md: Formula 7
+ironcalc/xlsx/tests/calc_tests/simple_functions.xlsx -> json: ErrorValue 21
+ironcalc/xlsx/tests/calc_tests/simple_functions.xlsx -> jsonl sql tsv: Formula 24, ErrorValue 4
+ironcalc/xlsx/tests/calc_tests/simple_functions.xlsx -> md: Formula 194, ErrorValue 21
+ironcalc/xlsx/tests/calc_tests/simple_functions.xlsx -> xml: ErrorValue 4
+ironcalc/xlsx/tests/calc_tests/spill_operator.xlsx -> json xml: ErrorValue 3
+ironcalc/xlsx/tests/calc_tests/spill_operator.xlsx -> jsonl md sql tsv: Formula 10, ErrorValue 3
+ironcalc/xlsx/tests/calc_tests/tables_issue_1735.xlsx -> jsonl sql tsv: Formula 9
+ironcalc/xlsx/tests/calc_tests/tables_issue_1735.xlsx -> md: Formula 12
+ironcalc/xlsx/tests/conditional_formatting/cf_tests.xlsx -> jsonl sql tsv: Formula 5
+ironcalc/xlsx/tests/conditional_formatting/cf_tests.xlsx -> md: Formula 12
+ironcalc/xlsx/tests/crossword_ranges.xlsx -> jsonl md sql tsv: Formula 4
+ironcalc/xlsx/tests/custom_theme_colors.xlsx -> jsonl md sql tsv: Formula 16
+ironcalc/xlsx/tests/docs/CHOOSE.xlsx -> jsonl md sql tsv: Formula 6
+ironcalc/xlsx/tests/docs/COS.xlsx -> json xml: ErrorValue 3
+ironcalc/xlsx/tests/docs/COS.xlsx -> jsonl md sql tsv: Formula 20, ErrorValue 3
+ironcalc/xlsx/tests/docs/DATE.xlsx -> jsonl md sql tsv: Formula 16
+ironcalc/xlsx/tests/docs/DAY.xlsx -> json xml: ErrorValue 5
+ironcalc/xlsx/tests/docs/DAY.xlsx -> jsonl md sql tsv: Formula 30, ErrorValue 5
+ironcalc/xlsx/tests/docs/ERF-PRECISE.xlsx -> json xml: ErrorValue 3
+ironcalc/xlsx/tests/docs/ERF-PRECISE.xlsx -> jsonl md sql tsv: Formula 72, ErrorValue 3
+ironcalc/xlsx/tests/docs/ERF.xlsx -> json xml: ErrorValue 3
+ironcalc/xlsx/tests/docs/ERF.xlsx -> jsonl md sql tsv: Formula 84, ErrorValue 3
+ironcalc/xlsx/tests/docs/ERFC-PRECISE.xlsx -> json xml: ErrorValue 3
+ironcalc/xlsx/tests/docs/ERFC-PRECISE.xlsx -> jsonl md sql tsv: Formula 72, ErrorValue 3
+ironcalc/xlsx/tests/docs/ERFC.xlsx -> json xml: ErrorValue 3
+ironcalc/xlsx/tests/docs/ERFC.xlsx -> jsonl md sql tsv: Formula 72, ErrorValue 3
+ironcalc/xlsx/tests/docs/FV.xlsx -> json xml: ErrorValue 5
+ironcalc/xlsx/tests/docs/FV.xlsx -> jsonl md sql tsv: Formula 20, ErrorValue 5
+ironcalc/xlsx/tests/docs/MONTH.xlsx -> json xml: ErrorValue 5
+ironcalc/xlsx/tests/docs/MONTH.xlsx -> jsonl md sql tsv: Formula 30, ErrorValue 5
+ironcalc/xlsx/tests/docs/PV.xlsx -> json xml: ErrorValue 5
+ironcalc/xlsx/tests/docs/PV.xlsx -> jsonl md sql tsv: Formula 20, ErrorValue 5
+ironcalc/xlsx/tests/docs/SIN.xlsx -> json xml: ErrorValue 3
+ironcalc/xlsx/tests/docs/SIN.xlsx -> jsonl md sql tsv: Formula 20, ErrorValue 3
+ironcalc/xlsx/tests/docs/TAN.xlsx -> json xml: ErrorValue 3
+ironcalc/xlsx/tests/docs/TAN.xlsx -> jsonl md sql tsv: Formula 32, ErrorValue 3
+ironcalc/xlsx/tests/docs/YEAR.xlsx -> json xml: ErrorValue 5
+ironcalc/xlsx/tests/docs/YEAR.xlsx -> jsonl md sql tsv: Formula 30, ErrorValue 5
+ironcalc/xlsx/tests/dynamic_arrays.xlsx -> json xml: ErrorValue 6
+ironcalc/xlsx/tests/dynamic_arrays.xlsx -> jsonl md sql tsv: Formula 5, ErrorValue 6
+ironcalc/xlsx/tests/example.xlsx -> json: Sheet 1, ErrorValue 8
+ironcalc/xlsx/tests/example.xlsx -> jsonl sql tsv: Formula 18, ErrorValue 8
+ironcalc/xlsx/tests/example.xlsx -> md: Sheet 1, Formula 31, ErrorValue 8
+ironcalc/xlsx/tests/example.xlsx -> xml: ErrorValue 8
+ironcalc/xlsx/tests/libreoffice_888_example.xlsx -> jsonl md sql tsv: Formula 16
+ironcalc/xlsx/tests/link_test.xlsx -> json xml: ErrorValue 2, Formula 1
+ironcalc/xlsx/tests/link_test.xlsx -> jsonl md sql tsv: Formula 9, ErrorValue 2
+ironcalc/xlsx/tests/openpyxl_example.xlsx -> jsonl md sql tsv: Formula 1
+ironcalc/xlsx/tests/shared_formula_volatile.xlsx -> jsonl md sql tsv: Formula 2
+ironcalc/xlsx/tests/templates/crossword.xlsx -> jsonl md sql tsv: Formula 3
+ironcalc/xlsx/tests/templates/event_calendar.xlsx -> json xml: Formula 492
+ironcalc/xlsx/tests/templates/event_calendar.xlsx -> jsonl sql tsv: Formula 906
+ironcalc/xlsx/tests/templates/event_calendar.xlsx -> md: Formula 907
+ironcalc/xlsx/tests/templates/gantt_project_tracker.xlsx -> jsonl sql tsv: Formula 400
+ironcalc/xlsx/tests/templates/gantt_project_tracker.xlsx -> md: Formula 443
+ironcalc/xlsx/tests/templates/invoice.xlsx -> jsonl sql tsv: Formula 24
+ironcalc/xlsx/tests/templates/invoice.xlsx -> md: Formula 25
+ironcalc/xlsx/tests/templates/travel_expenses_tracker.xlsx -> jsonl md sql tsv: Formula 40
+ironcalc/xlsx/tests/templates/weekly_timesheet.xlsx -> json xml: Formula 60
+ironcalc/xlsx/tests/templates/weekly_timesheet.xlsx -> jsonl sql tsv: Formula 62
+ironcalc/xlsx/tests/templates/weekly_timesheet.xlsx -> md: Formula 108
+ironcalc/xlsx/tests/templates/wordle.xlsx -> jsonl sql tsv: Formula 62
+ironcalc/xlsx/tests/templates/wordle.xlsx -> md: Formula 782
+ironcalc/xlsx/tests/templates/yearly_calendar.xlsx -> json xml: Formula 492
+ironcalc/xlsx/tests/templates/yearly_calendar.xlsx -> jsonl sql tsv: Formula 529
+ironcalc/xlsx/tests/templates/yearly_calendar.xlsx -> md: Formula 530
+openspout/tests/resources/csv/csv_with_encoding_utf16le_no_bom.csv -> sql: Character 3
+openspout/tests/resources/csv/csv_with_encoding_utf16le_no_bom.csv -> xml: Character 9
+openspout/tests/resources/ods/attack_billion_laughs.ods -> json jsonl md sql tsv xml: error Corrupt
+openspout/tests/resources/ods/attack_quadratic_blowup.ods -> json jsonl md sql tsv xml: error Corrupt
+openspout/tests/resources/ods/file_corrupted.ods -> json jsonl md sql tsv xml: error Corrupt
+openspout/tests/resources/ods/non_zip.ods -> json jsonl md sql tsv xml: error UnsupportedFormat
+openspout/tests/resources/ods/sheet_with_all_cell_types.ods -> json jsonl md sql tsv xml: error Corrupt
+openspout/tests/resources/ods/sheet_with_formulas.ods -> jsonl md sql tsv: Formula 4
+openspout/tests/resources/ods/sheet_with_invalid_date_time.ods -> json jsonl md sql tsv xml: error Corrupt
+openspout/tests/resources/xlsx/attack_billion_laughs.xlsx -> json jsonl md sql tsv xml: error Corrupt
+openspout/tests/resources/xlsx/attack_quadratic_blowup.xlsx -> json jsonl md sql tsv xml: error Corrupt
+openspout/tests/resources/xlsx/encrypted_standard_libreoffice_unicode_password.xlsx -> json jsonl md sql tsv xml: error Encrypted
+openspout/tests/resources/xlsx/file_corrupted.xlsx -> json jsonl md sql tsv xml: error UnsupportedFormat
+openspout/tests/resources/xlsx/file_with_no_sheets_in_workbook_xml.xlsx -> json jsonl md sql tsv xml: error Usage
+openspout/tests/resources/xlsx/file_with_sheet_xml_not_matching_content_types.xlsx -> json jsonl md sql tsv xml: error Corrupt
+openspout/tests/resources/xlsx/one_sheet_with_invalid_xml_characters.xlsx -> json jsonl md sql tsv xml: error Corrupt
+openspout/tests/resources/xlsx/sheet_with_all_cell_types.xlsx -> json jsonl md sql tsv xml: error Corrupt
+openspout/tests/resources/xlsx/sheet_with_formulas.xlsx -> jsonl md sql tsv: Formula 6
+openspout/tests/resources/xlsx/sheet_with_malformed_shared_strings.xlsx -> json jsonl md sql tsv xml: error Corrupt
+phpspreadsheet/docs/topics/images/Behind the Mask/Stock Portfolio.xlsx -> jsonl sql tsv: Formula 43
+phpspreadsheet/docs/topics/images/Behind the Mask/Stock Portfolio.xlsx -> md: Formula 78
+phpspreadsheet/samples/Reader/sampleData/example1.xls -> json xml: ErrorValue 2
+phpspreadsheet/samples/Reader/sampleData/example1.xls -> jsonl md sql tsv: Formula 4, ErrorValue 2
+phpspreadsheet/samples/Reader/sampleData/example2.csv -> json jsonl md sql tsv xml: error Corrupt
+phpspreadsheet/samples/Reader/sampleData/issue.1767.xlsx -> json: ErrorValue 3
+phpspreadsheet/samples/Reader/sampleData/issue.1767.xlsx -> jsonl sql tsv: Formula 19, ErrorValue 1
+phpspreadsheet/samples/Reader/sampleData/issue.1767.xlsx -> md: Formula 53, ErrorValue 3
+phpspreadsheet/samples/Reader/sampleData/issue.1767.xlsx -> xml: ErrorValue 1
+phpspreadsheet/samples/Reading_Properties/sampleData/example2.xls -> json xml: ErrorValue 2
+phpspreadsheet/samples/Reading_Properties/sampleData/example2.xls -> jsonl md sql tsv: Formula 4, ErrorValue 2
+phpspreadsheet/samples/templates/21d_FitToHeightPdf.xlsx -> jsonl md sql tsv: Formula 34
+phpspreadsheet/samples/templates/30template.xls -> jsonl md sql tsv: Formula 4
+phpspreadsheet/samples/templates/30templatebiff5.xls -> json jsonl md sql tsv xml: error UnsupportedFormat
+phpspreadsheet/samples/templates/32chartreadwrite.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/samples/templates/32complexChartreadwrite.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/samples/templates/32readwriteAreaChart1.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/samples/templates/32readwriteAreaChart2.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/samples/templates/32readwriteAreaChart3.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/samples/templates/32readwriteAreaChart3D1.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/samples/templates/32readwriteAreaChart4.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/samples/templates/32readwriteAreaPercentageChart1.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/samples/templates/32readwriteAreaPercentageChart2.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/samples/templates/32readwriteAreaPercentageChart3D1.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/samples/templates/32readwriteAreaStackedChart1.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/samples/templates/32readwriteAreaStackedChart2.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/samples/templates/32readwriteAreaStackedChart3D1.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/samples/templates/32readwriteBarChart1.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/samples/templates/32readwriteBarChart2.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/samples/templates/32readwriteBarChart3.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/samples/templates/32readwriteBarChart3D1.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/samples/templates/32readwriteBarPercentageChart1.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/samples/templates/32readwriteBarPercentageChart2.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/samples/templates/32readwriteBarPercentageChart3D1.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/samples/templates/32readwriteBarStackedChart1.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/samples/templates/32readwriteBarStackedChart2.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/samples/templates/32readwriteBarStackedChart3D1.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/samples/templates/32readwriteBubbleChart1.xlsx -> jsonl md sql tsv: Formula 96
+phpspreadsheet/samples/templates/32readwriteBubbleChart3D1.xlsx -> jsonl md sql tsv: Formula 96
+phpspreadsheet/samples/templates/32readwriteChartWithImages1.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/samples/templates/32readwriteColumnChart1.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/samples/templates/32readwriteColumnChart2.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/samples/templates/32readwriteColumnChart3.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/samples/templates/32readwriteColumnChart3D1.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/samples/templates/32readwriteColumnChart4.xlsx -> jsonl md sql tsv: Formula 96
+phpspreadsheet/samples/templates/32readwriteColumnPercentageChart1.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/samples/templates/32readwriteColumnPercentageChart2.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/samples/templates/32readwriteColumnPercentageChart3D1.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/samples/templates/32readwriteColumnStackedChart1.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/samples/templates/32readwriteColumnStackedChart2.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/samples/templates/32readwriteColumnStackedChart3D1.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/samples/templates/32readwriteComboChart1.xlsx -> json: ErrorValue 78
+phpspreadsheet/samples/templates/32readwriteComboChart1.xlsx -> jsonl sql tsv: Formula 693, ErrorValue 2
+phpspreadsheet/samples/templates/32readwriteComboChart1.xlsx -> md: Formula 776, ErrorValue 78
+phpspreadsheet/samples/templates/32readwriteComboChart1.xlsx -> xml: ErrorValue 2
+phpspreadsheet/samples/templates/32readwriteDonutChart1.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/samples/templates/32readwriteDonutChart2.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/samples/templates/32readwriteDonutChart3.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/samples/templates/32readwriteDonutChart4.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/samples/templates/32readwriteDonutChartExploded1.xlsx -> jsonl md sql tsv: Formula 96
+phpspreadsheet/samples/templates/32readwriteDonutChartMultiseries1.xlsx -> jsonl md sql tsv: Formula 96
+phpspreadsheet/samples/templates/32readwriteLineChart1.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/samples/templates/32readwriteLineChart2.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/samples/templates/32readwriteLineChart3.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/samples/templates/32readwriteLineChart3D1.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/samples/templates/32readwriteLineChartNoPointMarkers1.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/samples/templates/32readwriteLineDateAxisChart1.xlsx -> jsonl md sql tsv: Formula 8
+phpspreadsheet/samples/templates/32readwriteLinePercentageChart1.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/samples/templates/32readwriteLinePercentageChart2.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/samples/templates/32readwriteLineStackedChart1.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/samples/templates/32readwriteLineStackedChart2.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/samples/templates/32readwritePieChart1.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/samples/templates/32readwritePieChart2.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/samples/templates/32readwritePieChart3.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/samples/templates/32readwritePieChart3D1.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/samples/templates/32readwritePieChart4.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/samples/templates/32readwritePieChartExploded1.xlsx -> jsonl md sql tsv: Formula 96
+phpspreadsheet/samples/templates/32readwritePieChartExploded3D1.xlsx -> jsonl md sql tsv: Formula 96
+phpspreadsheet/samples/templates/32readwriteRadarChart1.xlsx -> jsonl md sql tsv: Formula 96
+phpspreadsheet/samples/templates/32readwriteRadarChart2.xlsx -> jsonl md sql tsv: Formula 96
+phpspreadsheet/samples/templates/32readwriteRadarChart3.xlsx -> jsonl md sql tsv: Formula 96
+phpspreadsheet/samples/templates/32readwriteRadarChart4.xlsx -> jsonl md sql tsv: Formula 96
+phpspreadsheet/samples/templates/32readwriteScatterChart1.xlsx -> jsonl md sql tsv: Formula 96
+phpspreadsheet/samples/templates/32readwriteScatterChart10.xlsx -> jsonl md sql tsv: Formula 4
+phpspreadsheet/samples/templates/32readwriteScatterChart2.xlsx -> jsonl md sql tsv: Formula 96
+phpspreadsheet/samples/templates/32readwriteScatterChart3.xlsx -> jsonl md sql tsv: Formula 96
+phpspreadsheet/samples/templates/32readwriteScatterChart4.xlsx -> jsonl md sql tsv: Formula 96
+phpspreadsheet/samples/templates/32readwriteScatterChart5.xlsx -> jsonl md sql tsv: Formula 96
+phpspreadsheet/samples/templates/32readwriteScatterChart6.xlsx -> jsonl md sql tsv: Formula 96
+phpspreadsheet/samples/templates/32readwriteScatterChart7.xlsx -> jsonl md sql tsv: Formula 96
+phpspreadsheet/samples/templates/32readwriteScatterChart9.xlsx -> jsonl md sql tsv: Formula 4
+phpspreadsheet/samples/templates/32readwriteScatterChartTrendlines1.xlsx -> jsonl md sql tsv: Formula 8
+phpspreadsheet/samples/templates/32readwriteStockChart1.xlsx -> jsonl md sql tsv: Formula 96
+phpspreadsheet/samples/templates/32readwriteStockChart3.xlsx -> jsonl md sql tsv: Formula 96
+phpspreadsheet/samples/templates/32readwriteStockChart4.xlsx -> jsonl md sql tsv: Formula 96
+phpspreadsheet/samples/templates/32readwriteStockChart5.xlsx -> jsonl md sql tsv: Formula 96
+phpspreadsheet/samples/templates/32readwriteSurfaceChart1.xlsx -> jsonl md sql tsv: Formula 96
+phpspreadsheet/samples/templates/32readwriteSurfaceChart2.xlsx -> jsonl md sql tsv: Formula 96
+phpspreadsheet/samples/templates/32readwriteSurfaceChart3.xlsx -> jsonl md sql tsv: Formula 96
+phpspreadsheet/samples/templates/32readwriteSurfaceChart4.xlsx -> jsonl md sql tsv: Formula 96
+phpspreadsheet/samples/templates/36writeLineChart1.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/samples/templates/56_MixedDateFormats.ods -> jsonl md sql tsv: Formula 2
+phpspreadsheet/samples/templates/ColourScale.xlsx -> jsonl md sql tsv: Formula 2
+phpspreadsheet/samples/templates/ConditionalFormattingConditions.xlsx -> jsonl md sql tsv: Formula 2
+phpspreadsheet/samples/templates/OOCalcTest.ods -> json xml: ErrorValue 2
+phpspreadsheet/samples/templates/OOCalcTest.ods -> jsonl sql tsv: Formula 13, ErrorValue 2
+phpspreadsheet/samples/templates/OOCalcTest.ods -> md: Formula 52, ErrorValue 2
+phpspreadsheet/tests/PhpSpreadsheetTests/Calculation/Functions/Web/redirect.xlsx -> jsonl md sql tsv: Formula 1
+phpspreadsheet/tests/data/Calculation/DefinedNames/NamedFormulae.xlsx -> jsonl md sql tsv: Formula 7
+phpspreadsheet/tests/data/Calculation/DefinedNames/NamedRanges.xlsx -> jsonl md sql tsv: Formula 7
+phpspreadsheet/tests/data/Calculation/LookupRef/IndirectDefinedName.xlsx -> jsonl md sql tsv: Formula 1
+phpspreadsheet/tests/data/Calculation/LookupRef/IndirectFormulaSelection.xlsx -> jsonl md sql tsv: Formula 1
+phpspreadsheet/tests/data/Calculation/TableFormulae.xlsx -> jsonl md sql tsv: Formula 9
+phpspreadsheet/tests/data/Reader/CSV/encoding.iso88591.csv -> json jsonl md sql tsv xml: error Corrupt
+phpspreadsheet/tests/data/Reader/CSV/encoding.utf16be.csv -> json jsonl md sql tsv xml: error Corrupt
+phpspreadsheet/tests/data/Reader/CSV/encoding.utf16le.csv -> json jsonl md sql tsv xml: error Corrupt
+phpspreadsheet/tests/data/Reader/CSV/encoding.utf32be.csv -> json jsonl md sql tsv xml: error Corrupt
+phpspreadsheet/tests/data/Reader/CSV/encoding.utf32le.csv -> json jsonl md sql tsv xml: error Corrupt
+phpspreadsheet/tests/data/Reader/CSV/line_break_escaped_32le.csv -> sql: Character 3
+phpspreadsheet/tests/data/Reader/CSV/line_break_escaped_32le.csv -> xml: Character 32
+phpspreadsheet/tests/data/Reader/CSV/premiere.utf16be.csv -> json jsonl md sql tsv xml: error Corrupt
+phpspreadsheet/tests/data/Reader/CSV/premiere.utf16le.csv -> json jsonl md sql tsv xml: error Corrupt
+phpspreadsheet/tests/data/Reader/CSV/premiere.utf32be.csv -> json jsonl md sql tsv xml: error Corrupt
+phpspreadsheet/tests/data/Reader/CSV/premiere.utf32le.csv -> json jsonl md sql tsv xml: error Corrupt
+phpspreadsheet/tests/data/Reader/CSV/premiere.win1252.csv -> json jsonl md sql tsv xml: error Corrupt
+phpspreadsheet/tests/data/Reader/Ods/ArrayFormulaTest.ods -> jsonl md sql tsv: Formula 6
+phpspreadsheet/tests/data/Reader/Ods/BadRepeatCol.ods -> json jsonl md sql tsv xml: error Corrupt
+phpspreadsheet/tests/data/Reader/Ods/BadRepeatRow.ods -> json jsonl md sql tsv xml: error Corrupt
+phpspreadsheet/tests/data/Reader/Ods/DefinedNames.apostrophe.ods -> jsonl md sql tsv: Formula 1
+phpspreadsheet/tests/data/Reader/Ods/DefinedNames.ods -> jsonl md sql tsv: Formula 1
+phpspreadsheet/tests/data/Reader/Ods/HiddenMergeCellsTest.ods -> jsonl md sql tsv: Formula 2
+phpspreadsheet/tests/data/Reader/Ods/PageSetup.ods -> jsonl sql tsv: Formula 2
+phpspreadsheet/tests/data/Reader/Ods/PageSetup.ods -> md: Formula 8
+phpspreadsheet/tests/data/Reader/Ods/StyleHyperlinks.ods -> jsonl md sql tsv: Formula 3
+phpspreadsheet/tests/data/Reader/Ods/badcontent.ods -> json jsonl md sql tsv xml: error Corrupt
+phpspreadsheet/tests/data/Reader/Ods/badstyle.ods -> json jsonl md sql tsv xml: error Corrupt
+phpspreadsheet/tests/data/Reader/Ods/issue.3658.ods -> jsonl md sql tsv: Formula 3
+phpspreadsheet/tests/data/Reader/Ods/issue.407.ods -> jsonl md sql tsv: Formula 6
+phpspreadsheet/tests/data/Reader/Ods/issue.4528.ods -> jsonl md sql tsv: Formula 1574
+phpspreadsheet/tests/data/Reader/Ods/nomimetype.ods -> json jsonl md sql tsv xml: error UnsupportedFormat
+phpspreadsheet/tests/data/Reader/XLS/1900_Calendar.xls -> jsonl md sql tsv: Formula 1
+phpspreadsheet/tests/data/Reader/XLS/1904_Calendar.xls -> jsonl md sql tsv: Formula 1
+phpspreadsheet/tests/data/Reader/XLS/HiddenMergeCellsTest.xls -> jsonl md sql tsv: Formula 2
+phpspreadsheet/tests/data/Reader/XLS/PageSetup.xls -> jsonl sql tsv: Formula 2
+phpspreadsheet/tests/data/Reader/XLS/PageSetup.xls -> md: Formula 8
+phpspreadsheet/tests/data/Reader/XLS/chartsheet.xls -> json: Sheet 1
+phpspreadsheet/tests/data/Reader/XLS/chartsheet.xls -> jsonl sql tsv: Formula 48
+phpspreadsheet/tests/data/Reader/XLS/chartsheet.xls -> md: Sheet 1, Formula 48
+phpspreadsheet/tests/data/Reader/XLS/formulas.database.xls -> jsonl md sql tsv: Formula 20
+phpspreadsheet/tests/data/Reader/XLS/formulas.other.xls -> jsonl md sql tsv: Formula 8
+phpspreadsheet/tests/data/Reader/XLS/formulas.xls -> json xml: ErrorValue 4
+phpspreadsheet/tests/data/Reader/XLS/formulas.xls -> jsonl md sql tsv: Formula 221, ErrorValue 4
+phpspreadsheet/tests/data/Reader/XLS/issue.3658.xls -> jsonl md sql tsv: Formula 3
+phpspreadsheet/tests/data/Reader/XLS/issue2239.xls -> jsonl md sql tsv: Formula 17
+phpspreadsheet/tests/data/Reader/XLS/maccentraleurope.biff5.xls -> json jsonl md sql tsv xml: error UnsupportedFormat
+phpspreadsheet/tests/data/Reader/XLS/oleloop.xls -> json jsonl md sql tsv xml: error Corrupt
+phpspreadsheet/tests/data/Reader/XLS/pr607.sum_data.xls -> jsonl md sql tsv: Formula 27
+phpspreadsheet/tests/data/Reader/XLS/pwtest2.xls -> json jsonl md sql tsv xml: error Encrypted
+phpspreadsheet/tests/data/Reader/XLSX/1900_Calendar.xlsx -> jsonl md sql tsv: Formula 1
+phpspreadsheet/tests/data/Reader/XLSX/1904_Calendar.xlsx -> jsonl md sql tsv: Formula 1
+phpspreadsheet/tests/data/Reader/XLSX/ChartSheet.xlsx -> json md: Sheet 1
+phpspreadsheet/tests/data/Reader/XLSX/HiddenMergeCellsTest.xlsx -> jsonl md sql tsv: Formula 2
+phpspreadsheet/tests/data/Reader/XLSX/PageSetup.xlsx -> jsonl sql tsv: Formula 2
+phpspreadsheet/tests/data/Reader/XLSX/PageSetup.xlsx -> md: Formula 8
+phpspreadsheet/tests/data/Reader/XLSX/TableWithoutFilter.xlsx -> jsonl md sql tsv: Formula 9
+phpspreadsheet/tests/data/Reader/XLSX/agile-encrypted-excel.xlsx -> json jsonl md sql tsv xml: error Encrypted
+phpspreadsheet/tests/data/Reader/XLSX/bug1686b.xlsx -> json xml: ErrorValue 4
+phpspreadsheet/tests/data/Reader/XLSX/bug1686b.xlsx -> jsonl md sql tsv: Formula 4, ErrorValue 4
+phpspreadsheet/tests/data/Reader/XLSX/colortabs.xlsx -> jsonl sql tsv: Formula 3
+phpspreadsheet/tests/data/Reader/XLSX/colortabs.xlsx -> md: Formula 5
+phpspreadsheet/tests/data/Reader/XLSX/conditionalFormattingTest.xlsx -> jsonl md sql tsv: Formula 1
+phpspreadsheet/tests/data/Reader/XLSX/dataValidation2Test.xlsx -> jsonl md sql tsv: Formula 2
+phpspreadsheet/tests/data/Reader/XLSX/double_attr_drawing.xlsx -> json xml: ErrorValue 12
+phpspreadsheet/tests/data/Reader/XLSX/double_attr_drawing.xlsx -> jsonl sql tsv: Formula 132, ErrorValue 12
+phpspreadsheet/tests/data/Reader/XLSX/double_attr_drawing.xlsx -> md: Formula 178, ErrorValue 12
+phpspreadsheet/tests/data/Reader/XLSX/drawing_in_cell.xlsx -> json md: ErrorValue 3
+phpspreadsheet/tests/data/Reader/XLSX/drawing_in_cell.xlsx -> jsonl sql tsv xml: ErrorValue 2
+phpspreadsheet/tests/data/Reader/XLSX/excel-groupby-one.xlsx -> jsonl md sql tsv: Formula 1
+phpspreadsheet/tests/data/Reader/XLSX/excelChartsTest.xlsx -> jsonl md sql tsv: Formula 10
+phpspreadsheet/tests/data/Reader/XLSX/explicitdate.xlsx -> jsonl md sql tsv: Formula 2
+phpspreadsheet/tests/data/Reader/XLSX/ignoreerror.xlsx -> json: ErrorValue 2
+phpspreadsheet/tests/data/Reader/XLSX/ignoreerror.xlsx -> md: Formula 48, ErrorValue 2
+phpspreadsheet/tests/data/Reader/XLSX/issue.1637.xlsx -> jsonl md sql tsv: Formula 9
+phpspreadsheet/tests/data/Reader/XLSX/issue.2301.xlsx -> jsonl md sql tsv: Formula 1337
+phpspreadsheet/tests/data/Reader/XLSX/issue.2506.xlsx -> jsonl md sql tsv: Formula 1
+phpspreadsheet/tests/data/Reader/XLSX/issue.2542.xlsx -> jsonl md sql tsv: Formula 3
+phpspreadsheet/tests/data/Reader/XLSX/issue.2677.namespace.xlsx -> jsonl md sql tsv: Formula 2
+phpspreadsheet/tests/data/Reader/XLSX/issue.2677.removeformula1.xlsx -> jsonl md sql tsv: Formula 2
+phpspreadsheet/tests/data/Reader/XLSX/issue.2778.xlsx -> jsonl md sql tsv: Formula 1
+phpspreadsheet/tests/data/Reader/XLSX/issue.2965.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/tests/data/Reader/XLSX/issue.3145.xlsx -> md: Formula 2
+phpspreadsheet/tests/data/Reader/XLSX/issue.3435.xlsx -> jsonl md sql tsv: Formula 1
+phpspreadsheet/tests/data/Reader/XLSX/issue.3453.xlsx -> json xml: ErrorValue 1
+phpspreadsheet/tests/data/Reader/XLSX/issue.3453.xlsx -> jsonl md sql tsv: Formula 1, ErrorValue 1
+phpspreadsheet/tests/data/Reader/XLSX/issue.3552.xlsx -> jsonl md sql tsv: Formula 12
+phpspreadsheet/tests/data/Reader/XLSX/issue.3613.xlsx -> jsonl sql tsv: Formula 28
+phpspreadsheet/tests/data/Reader/XLSX/issue.3613.xlsx -> md: Formula 172
+phpspreadsheet/tests/data/Reader/XLSX/issue.3658.xlsx -> jsonl md sql tsv: Formula 3
+phpspreadsheet/tests/data/Reader/XLSX/issue.3720.xlsx -> md: Formula 121
+phpspreadsheet/tests/data/Reader/XLSX/issue.3807.xlsx -> jsonl md sql tsv: Formula 1
+phpspreadsheet/tests/data/Reader/XLSX/issue.3833.logarithm.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/tests/data/Reader/XLSX/issue.3833.units.xlsx -> jsonl md sql tsv: Formula 48
+phpspreadsheet/tests/data/Reader/XLSX/issue.3909b.xlsx -> jsonl md sql tsv: Formula 19
+phpspreadsheet/tests/data/Reader/XLSX/issue.4248.xlsx -> json xml: ErrorValue 5
+phpspreadsheet/tests/data/Reader/XLSX/issue.4248.xlsx -> jsonl sql tsv: Formula 31, ErrorValue 5
+phpspreadsheet/tests/data/Reader/XLSX/issue.4248.xlsx -> md: Formula 48, ErrorValue 5
+phpspreadsheet/tests/data/Reader/XLSX/issue.4312c.xlsx -> jsonl md sql tsv: Formula 36
+phpspreadsheet/tests/data/Reader/XLSX/issue.4415.xlsx -> jsonl md sql tsv: Formula 9
+phpspreadsheet/tests/data/Reader/XLSX/issue.5087.xlsx -> jsonl md sql tsv: Formula 5
+phpspreadsheet/tests/data/Reader/XLSX/misleading.xlsx -> jsonl md sql tsv: Formula 2
+phpspreadsheet/tests/data/Reader/XLSX/namespacenonstd.xlsx -> jsonl md sql tsv: Formula 10
+phpspreadsheet/tests/data/Reader/XLSX/namespacestd.xlsx -> jsonl md sql tsv: Formula 10
+phpspreadsheet/tests/data/Reader/XLSX/outline.xlsx -> jsonl md sql tsv: Formula 4
+phpspreadsheet/tests/data/Reader/XLSX/sec36jj.bomb-rels.xlsx -> json jsonl md sql tsv xml: error MemoryBudgetExceeded
+phpspreadsheet/tests/data/Reader/XLSX/sec937c.xlsx -> json jsonl md sql tsv xml: error Corrupt
+phpspreadsheet/tests/data/Reader/XLSX/sharedformulae.xlsx -> jsonl md sql tsv: Formula 12
+phpspreadsheet/tests/data/Reader/XLSX/sheetsChartsTest.xlsx -> jsonl sql tsv: Formula 18
+phpspreadsheet/tests/data/Reader/XLSX/sheetsChartsTest.xlsx -> md: Formula 32
+phpspreadsheet/tests/data/Reader/XLSX/tableTest.xlsx -> jsonl md sql tsv: Formula 19
+phpspreadsheet/tests/data/Style/ConditionalFormatting/CellMatcher.xlsx -> json: ErrorValue 1
+phpspreadsheet/tests/data/Style/ConditionalFormatting/CellMatcher.xlsx -> jsonl sql tsv: Formula 1
+phpspreadsheet/tests/data/Style/ConditionalFormatting/CellMatcher.xlsx -> md: Formula 197, ErrorValue 1
+phpspreadsheet/tests/data/Worksheet/Table/TableFormulae.xlsx -> jsonl md sql tsv: Formula 9
+poi/poi-examples/src/main/java/org/apache/poi/examples/ss/formula/mortgage-calculation.xls -> jsonl md sql tsv: Formula 1
+poi/test-data/integration/stress002.xlsx -> md: Formula 620
+poi/test-data/integration/stress020.xlsx -> json jsonl md sql tsv xml: Formula 1
+poi/test-data/integration/stress024.xlsx -> json: Sheet 2
+poi/test-data/integration/stress024.xlsx -> md: Sheet 2, Formula 444
+poi/test-data/openxml4j/64473.xlsx -> json xml: ErrorValue 3
+poi/test-data/openxml4j/64473.xlsx -> jsonl md sql tsv: Formula 3, ErrorValue 3
+poi/test-data/openxml4j/OPCCompliance_NoCoreProperties.xlsx -> jsonl md sql tsv: Formula 1
+poi/test-data/openxml4j/invalid.xlsx -> json jsonl md sql tsv xml: error UnsupportedFormat
+poi/test-data/openxml4j/sample.xlsx -> jsonl md sql tsv: Formula 1
+poi/test-data/poifs/60320-protected.xlsx -> json jsonl md sql tsv xml: error Encrypted
+poi/test-data/poifs/protected_sha512.xlsx -> json jsonl md sql tsv xml: error Encrypted
+poi/test-data/spreadsheet/0-www-crossref-org.lib.rivier.edu_education-files_suffix-generator.xlsm -> md: Formula 91
+poi/test-data/spreadsheet/12561-2.xls -> jsonl md sql tsv: Formula 1
+poi/test-data/spreadsheet/12843-1.xls -> json: Sheet 17
+poi/test-data/spreadsheet/12843-1.xls -> jsonl sql tsv: Formula 60
+poi/test-data/spreadsheet/12843-1.xls -> md: Sheet 17, Formula 766
+poi/test-data/spreadsheet/13224.xls -> jsonl md sql tsv: Formula 1
+poi/test-data/spreadsheet/13796.xls -> json xml: ErrorValue 8, Formula 2
+poi/test-data/spreadsheet/13796.xls -> jsonl md sql tsv: Formula 8, ErrorValue 8
+poi/test-data/spreadsheet/14330-1.xls -> json xml: ErrorValue 8, Formula 2
+poi/test-data/spreadsheet/14330-1.xls -> jsonl md sql tsv: Formula 8, ErrorValue 8
+poi/test-data/spreadsheet/14460.xls -> jsonl md sql tsv: Formula 1
+poi/test-data/spreadsheet/15228.xls -> jsonl sql tsv: Formula 3
+poi/test-data/spreadsheet/15228.xls -> md: Formula 11230
+poi/test-data/spreadsheet/15375.xls -> jsonl md sql tsv: Formula 18
+poi/test-data/spreadsheet/15556.xls -> jsonl sql tsv: Formula 4
+poi/test-data/spreadsheet/15556.xls -> md: Formula 8
+poi/test-data/spreadsheet/19599-1.xls -> json md: Formula 408, ErrorValue 14
+poi/test-data/spreadsheet/25695.xls -> jsonl md sql tsv: Formula 3
+poi/test-data/spreadsheet/26100.xls -> jsonl md sql tsv: Formula 1
+poi/test-data/spreadsheet/27272_2.xls -> jsonl md sql tsv: Formula 380
+poi/test-data/spreadsheet/27349-vlookupAcrossSheets.xls -> jsonl md sql tsv: Formula 1
+poi/test-data/spreadsheet/27364.xls -> json jsonl md sql tsv xml: Formula 2
+poi/test-data/spreadsheet/27852.xls -> jsonl md sql tsv: Formula 2
+poi/test-data/spreadsheet/27933.xls -> jsonl md sql tsv: Formula 7
+poi/test-data/spreadsheet/29982.xls -> jsonl md sql tsv: Formula 52
+poi/test-data/spreadsheet/31661.xls -> json jsonl md sql tsv xml: Formula 1
+poi/test-data/spreadsheet/31749.xls -> json xml: ErrorValue 560, Formula 395
+poi/test-data/spreadsheet/31749.xls -> jsonl md sql tsv: Formula 597, ErrorValue 560
+poi/test-data/spreadsheet/34775.xls -> json: Sheet 4
+poi/test-data/spreadsheet/34775.xls -> jsonl sql tsv: Formula 355
+poi/test-data/spreadsheet/34775.xls -> md: Sheet 4, Formula 628
+poi/test-data/spreadsheet/35564.xls -> jsonl md sql tsv: Formula 3
+poi/test-data/spreadsheet/35565.xls -> jsonl md sql tsv: Formula 3
+poi/test-data/spreadsheet/36947.xls -> jsonl md sql tsv: Formula 444
+poi/test-data/spreadsheet/37684-2.xls -> md: Formula 2
+poi/test-data/spreadsheet/39634.xls -> md: Formula 360
+poi/test-data/spreadsheet/3dFormulas.xls -> jsonl md sql tsv: Formula 6
+poi/test-data/spreadsheet/42016.xls -> jsonl md sql tsv: Formula 6
+poi/test-data/spreadsheet/42464-ExpPtg-bad.xls -> jsonl md sql tsv: Formula 675
+poi/test-data/spreadsheet/42464-ExpPtg-ok.xls -> jsonl md sql tsv: Formula 668
+poi/test-data/spreadsheet/43623.xls -> jsonl md sql tsv: Formula 16
+poi/test-data/spreadsheet/44010-SingleChart.xls -> json: Sheet 1
+poi/test-data/spreadsheet/44010-SingleChart.xls -> jsonl sql tsv: Formula 24
+poi/test-data/spreadsheet/44010-SingleChart.xls -> md: Sheet 1, Formula 24
+poi/test-data/spreadsheet/44010-TwoCharts.xls -> json: Sheet 2
+poi/test-data/spreadsheet/44010-TwoCharts.xls -> jsonl sql tsv: Formula 24
+poi/test-data/spreadsheet/44010-TwoCharts.xls -> md: Sheet 2, Formula 24
+poi/test-data/spreadsheet/44235.xls -> jsonl md sql tsv: Formula 32
+poi/test-data/spreadsheet/44297.xls -> jsonl md sql tsv: Formula 9
+poi/test-data/spreadsheet/44636.xls -> jsonl md sql tsv: Formula 5
+poi/test-data/spreadsheet/44861.xls -> jsonl md sql tsv: Formula 68
+poi/test-data/spreadsheet/44891.xls -> jsonl sql tsv: Formula 2056
+poi/test-data/spreadsheet/44891.xls -> md: Formula 3118
+poi/test-data/spreadsheet/44958.xls -> json: Formula 2
+poi/test-data/spreadsheet/44958.xls -> md: Formula 22
+poi/test-data/spreadsheet/44958_1.xls -> json xml: Formula 1
+poi/test-data/spreadsheet/44958_1.xls -> jsonl md sql tsv: Formula 3
+poi/test-data/spreadsheet/45538_classic_Footer.xls -> jsonl sql tsv: Formula 9
+poi/test-data/spreadsheet/45538_classic_Footer.xls -> md: Formula 104
+poi/test-data/spreadsheet/45538_classic_Header.xls -> jsonl sql tsv: Formula 9
+poi/test-data/spreadsheet/45538_classic_Header.xls -> md: Formula 104
+poi/test-data/spreadsheet/45540_classic_Footer.xlsx -> jsonl sql tsv: Formula 9
+poi/test-data/spreadsheet/45540_classic_Footer.xlsx -> md: Formula 104
+poi/test-data/spreadsheet/45540_classic_Header.xlsx -> jsonl sql tsv: Formula 9
+poi/test-data/spreadsheet/45540_classic_Header.xlsx -> md: Formula 104
+poi/test-data/spreadsheet/45544.xlsx -> jsonl sql tsv: Formula 9
+poi/test-data/spreadsheet/45544.xlsx -> md: Formula 104
+poi/test-data/spreadsheet/45672.xls -> jsonl md sql tsv: Formula 20
+poi/test-data/spreadsheet/46368.xls -> jsonl md sql tsv: Formula 2
+poi/test-data/spreadsheet/46535.xlsx -> json: ErrorValue 331
+poi/test-data/spreadsheet/46535.xlsx -> md: Formula 340, ErrorValue 331
+poi/test-data/spreadsheet/46536.xlsx -> jsonl md sql tsv: Formula 2
+poi/test-data/spreadsheet/47737.xlsx -> jsonl md sql tsv: Formula 11
+poi/test-data/spreadsheet/47804.xlsx -> jsonl md sql tsv: Formula 9
+poi/test-data/spreadsheet/47813.xlsx -> json: Sheet 1
+poi/test-data/spreadsheet/47813.xlsx -> jsonl sql tsv: Formula 1440
+poi/test-data/spreadsheet/47813.xlsx -> md: Sheet 1, Formula 1440
+poi/test-data/spreadsheet/48539.xlsx -> jsonl md sql tsv: Formula 27
+poi/test-data/spreadsheet/48703.xlsx -> jsonl md sql tsv: Formula 1
+poi/test-data/spreadsheet/48968.xls -> jsonl md sql tsv: Formula 21
+poi/test-data/spreadsheet/49156.xlsx -> jsonl md sql tsv: Formula 20
+poi/test-data/spreadsheet/49219.xls -> json xml: ErrorValue 2751, Formula 1399
+poi/test-data/spreadsheet/49219.xls -> jsonl md sql tsv: Formula 2755, ErrorValue 2751
+poi/test-data/spreadsheet/49761.xls -> json jsonl md sql tsv xml: error Corrupt
+poi/test-data/spreadsheet/49783.xlsx -> json xml: ErrorValue 2
+poi/test-data/spreadsheet/49783.xlsx -> jsonl md sql tsv: Formula 2, ErrorValue 2
+poi/test-data/spreadsheet/49872.xlsx -> jsonl md sql tsv: Formula 4
+poi/test-data/spreadsheet/49896.xls -> json xml: ErrorValue 2, Formula 2
+poi/test-data/spreadsheet/49896.xls -> jsonl sql tsv: Formula 2, ErrorValue 2
+poi/test-data/spreadsheet/49896.xls -> md: Formula 4, ErrorValue 2
+poi/test-data/spreadsheet/50096.xlsx -> jsonl md sql tsv: Formula 300
+poi/test-data/spreadsheet/50755_workday_formula_example.xlsx -> jsonl md sql tsv: Formula 3
+poi/test-data/spreadsheet/50939.xls -> json: ErrorValue 1, Formula 1
+poi/test-data/spreadsheet/50939.xls -> md: Formula 6, ErrorValue 1
+poi/test-data/spreadsheet/51461.xls -> jsonl md sql tsv: Formula 2
+poi/test-data/spreadsheet/51498.xls -> jsonl md sql tsv: Formula 23
+poi/test-data/spreadsheet/51710.xlsx -> jsonl md sql tsv: Formula 13176
+poi/test-data/spreadsheet/51832.xls -> json jsonl md sql tsv xml: error Encrypted
+poi/test-data/spreadsheet/52527.xls -> json xml: ErrorValue 19
+poi/test-data/spreadsheet/52527.xls -> jsonl md sql tsv: Formula 15, ErrorValue 19
+poi/test-data/spreadsheet/52575_main.xls -> json jsonl md sql tsv xml: Formula 2
+poi/test-data/spreadsheet/52575_main.xlsx -> json jsonl md sql tsv xml: Formula 2
+poi/test-data/spreadsheet/53105.xlsx -> jsonl md sql tsv: Formula 1
+poi/test-data/spreadsheet/53433.xls -> jsonl sql tsv: Formula 6
+poi/test-data/spreadsheet/53433.xls -> md: Formula 12
+poi/test-data/spreadsheet/53446.xls -> json md: ErrorValue 173
+poi/test-data/spreadsheet/54206.xls -> jsonl md sql tsv: Formula 176
+poi/test-data/spreadsheet/54206.xlsx -> jsonl md sql tsv: Formula 176
+poi/test-data/spreadsheet/54436.xlsx -> jsonl md sql tsv: Formula 1
+poi/test-data/spreadsheet/54524.xlsx -> jsonl md sql tsv: Formula 1
+poi/test-data/spreadsheet/54686_fraction_formats.xls -> jsonl md sql tsv: Formula 4245
+poi/test-data/spreadsheet/54764-2.xlsx -> json jsonl md sql tsv xml: error Corrupt
+poi/test-data/spreadsheet/54764.xlsx -> json jsonl md sql tsv xml: error Corrupt
+poi/test-data/spreadsheet/55906-MultiSheetRefs.xls -> jsonl md sql tsv: Formula 13
+poi/test-data/spreadsheet/55906-MultiSheetRefs.xlsx -> jsonl md sql tsv: Formula 13
+poi/test-data/spreadsheet/55926.xlsx -> jsonl md sql tsv: Formula 2
+poi/test-data/spreadsheet/55927.xlsx -> jsonl md sql tsv: Formula 1
+poi/test-data/spreadsheet/56315.xlsx -> jsonl md sql tsv: Formula 1
+poi/test-data/spreadsheet/56420.xlsx -> jsonl md sql tsv: Formula 1
+poi/test-data/spreadsheet/56502.xlsx -> json jsonl md sql tsv xml: Formula 1
+poi/test-data/spreadsheet/56557.xlsx -> json md: Sheet 1
+poi/test-data/spreadsheet/56574.xlsx -> md: Formula 48
+poi/test-data/spreadsheet/56644.xlsx -> md: Formula 4
+poi/test-data/spreadsheet/56688_1.xlsx -> jsonl md sql tsv: Formula 1
+poi/test-data/spreadsheet/56688_2.xlsx -> json xml: ErrorValue 1
+poi/test-data/spreadsheet/56688_2.xlsx -> jsonl md sql tsv: Formula 1, ErrorValue 1
+poi/test-data/spreadsheet/56688_3.xlsx -> json xml: ErrorValue 1
+poi/test-data/spreadsheet/56688_3.xlsx -> jsonl md sql tsv: Formula 1, ErrorValue 1
+poi/test-data/spreadsheet/56688_4.xlsx -> jsonl md sql tsv: Formula 2
+poi/test-data/spreadsheet/56737.xls -> jsonl md sql tsv: Formula 6
+poi/test-data/spreadsheet/56737.xlsx -> jsonl md sql tsv: Formula 6
+poi/test-data/spreadsheet/57003-FixedFunctionTestCaseData.xls -> json: ErrorValue 6
+poi/test-data/spreadsheet/57003-FixedFunctionTestCaseData.xls -> md: Formula 20, ErrorValue 6
+poi/test-data/spreadsheet/57181.xlsm -> json: Sheet 2
+poi/test-data/spreadsheet/57181.xlsm -> md: Sheet 2, Formula 3087
+poi/test-data/spreadsheet/57196.xlsx -> jsonl md sql tsv: Formula 60
+poi/test-data/spreadsheet/57231_MixedGasReport.xls -> json: Formula 1080
+poi/test-data/spreadsheet/57231_MixedGasReport.xls -> jsonl sql tsv: Formula 104
+poi/test-data/spreadsheet/57231_MixedGasReport.xls -> md: Formula 16695
+poi/test-data/spreadsheet/57535.xlsx -> jsonl md sql tsv: Formula 5
+poi/test-data/spreadsheet/57925.xls -> json: ErrorValue 6
+poi/test-data/spreadsheet/57925.xls -> md: Formula 26, ErrorValue 6
+poi/test-data/spreadsheet/58106.xlsx -> jsonl md sql tsv: Formula 7
+poi/test-data/spreadsheet/58616.xlsx -> json: ErrorValue 532
+poi/test-data/spreadsheet/58616.xlsx -> jsonl sql tsv: Formula 352
+poi/test-data/spreadsheet/58616.xlsx -> md: Formula 1431, ErrorValue 532
+poi/test-data/spreadsheet/58648.xlsx -> jsonl md sql tsv: Formula 1
+poi/test-data/spreadsheet/59074.xls -> json jsonl md sql tsv xml: error UnsupportedFormat
+poi/test-data/spreadsheet/59106.xlsx -> jsonl md sql tsv: Formula 2
+poi/test-data/spreadsheet/59132.xlsx -> jsonl md sql tsv: Formula 4
+poi/test-data/spreadsheet/59736.xlsx -> jsonl md sql tsv: Formula 2
+poi/test-data/spreadsheet/60255_extra_drawingparts.xlsx -> json md: Sheet 1
+poi/test-data/spreadsheet/60284.xls -> json jsonl md sql tsv xml: error UnsupportedFormat
+poi/test-data/spreadsheet/60405.xls -> json md: Sheet 1
+poi/test-data/spreadsheet/60460.xls -> json xml: Formula 110
+poi/test-data/spreadsheet/60460.xls -> jsonl sql tsv: Formula 221
+poi/test-data/spreadsheet/60460.xls -> md: Formula 370
+poi/test-data/spreadsheet/60509.xlsx -> jsonl md sql tsv: Formula 7
+poi/test-data/spreadsheet/60512.xlsm -> json xml: ErrorValue 3
+poi/test-data/spreadsheet/60512.xlsm -> jsonl md sql tsv: Formula 219, ErrorValue 3
+poi/test-data/spreadsheet/60825.xlsx -> json md: error Corrupt
+poi/test-data/spreadsheet/61045_govdocs1_626534.xls -> json jsonl md sql tsv xml: error Corrupt
+poi/test-data/spreadsheet/61063.xlsx -> jsonl md sql tsv: Formula 1
+poi/test-data/spreadsheet/61116.xls -> md: Formula 14
+poi/test-data/spreadsheet/61300.xls -> json jsonl md sql tsv xml: error Corrupt
+poi/test-data/spreadsheet/61495-test.xlsm -> jsonl md sql tsv: Formula 1
+poi/test-data/spreadsheet/61652.xlsx -> jsonl sql tsv: Formula 3
+poi/test-data/spreadsheet/61652.xlsx -> md: Formula 11
+poi/test-data/spreadsheet/61869.xlsx -> jsonl md sql tsv: Formula 2
+poi/test-data/spreadsheet/62834.xlsx -> jsonl md sql tsv: Formula 3
+poi/test-data/spreadsheet/63819.xls -> jsonl md sql tsv: Formula 9
+poi/test-data/spreadsheet/63934.xlsx -> jsonl md sql tsv: Formula 1
+poi/test-data/spreadsheet/64130.xls -> json jsonl md sql tsv xml: error UnsupportedFormat
+poi/test-data/spreadsheet/64420.xlsm -> json md: Sheet 1
+poi/test-data/spreadsheet/70005-countifs.xlsx -> jsonl md sql tsv: Formula 4
+poi/test-data/spreadsheet/AbnormalSharedFormulaFlag.xls -> jsonl sql tsv: Formula 3
+poi/test-data/spreadsheet/AbnormalSharedFormulaFlag.xls -> md: Formula 10
+poi/test-data/spreadsheet/Basic_Expense_Template_2011.xls -> jsonl sql tsv: Formula 61
+poi/test-data/spreadsheet/Basic_Expense_Template_2011.xls -> md: Formula 1365
+poi/test-data/spreadsheet/BooleanFunctionsTestCaseData.xls -> json: ErrorValue 6
+poi/test-data/spreadsheet/BooleanFunctionsTestCaseData.xls -> md: Formula 26, ErrorValue 6
+poi/test-data/spreadsheet/Booleans.xlsx -> jsonl md sql tsv: Formula 1
+poi/test-data/spreadsheet/CVLKRA-KYC_Download_File_Structure_V3.1.xlsx -> jsonl sql tsv: Formula 1
+poi/test-data/spreadsheet/CVLKRA-KYC_Download_File_Structure_V3.1.xlsx -> md: Formula 103
+poi/test-data/spreadsheet/CodeFunctionTestCaseData.xls -> json: ErrorValue 2
+poi/test-data/spreadsheet/CodeFunctionTestCaseData.xls -> md: Formula 4, ErrorValue 2
+poi/test-data/spreadsheet/ComplexFunctionTestCaseData.xls -> json: ErrorValue 10
+poi/test-data/spreadsheet/ComplexFunctionTestCaseData.xls -> md: Formula 12, ErrorValue 10
+poi/test-data/spreadsheet/ConditionalFormattingSamples.xls -> md: Formula 346
+poi/test-data/spreadsheet/ConditionalFormattingSamples.xlsx -> md: Formula 351
+poi/test-data/spreadsheet/DGet.xls -> json: ErrorValue 114
+poi/test-data/spreadsheet/DGet.xls -> md: Formula 163, ErrorValue 114
+poi/test-data/spreadsheet/DStar.xls -> md: Formula 16
+poi/test-data/spreadsheet/DataTableCities.xlsx -> jsonl sql tsv: Formula 8
+poi/test-data/spreadsheet/DataTableCities.xlsx -> md: Formula 14
+poi/test-data/spreadsheet/DataValidationEvaluations.xlsx -> json xml: ErrorValue 1
+poi/test-data/spreadsheet/DataValidationEvaluations.xlsx -> jsonl md sql tsv: Formula 1, ErrorValue 1
+poi/test-data/spreadsheet/DateFormatNumberTests.xlsx -> md: Formula 10
+poi/test-data/spreadsheet/DateFormatTests.xlsx -> md: Formula 45
+poi/test-data/spreadsheet/DateTimeToNumberTestCases.xls -> json: ErrorValue 8
+poi/test-data/spreadsheet/DateTimeToNumberTestCases.xls -> md: Formula 30, ErrorValue 8
+poi/test-data/spreadsheet/DeltaFunctionTestCaseData.xls -> json: ErrorValue 4
+poi/test-data/spreadsheet/DeltaFunctionTestCaseData.xls -> md: Formula 7, ErrorValue 4
+poi/test-data/spreadsheet/ElapsedFormatTests.xlsx -> md: Formula 234
+poi/test-data/spreadsheet/ErrPtg.xls -> jsonl md sql tsv: Formula 6
+poi/test-data/spreadsheet/ExcelTables.xlsx -> jsonl md sql tsv: Formula 6
+poi/test-data/spreadsheet/FactDoubleFunctionTestCaseData.xls -> json: ErrorValue 4
+poi/test-data/spreadsheet/FactDoubleFunctionTestCaseData.xls -> md: Formula 9, ErrorValue 4
+poi/test-data/spreadsheet/ForShifting.xls -> jsonl sql tsv: Formula 24
+poi/test-data/spreadsheet/ForShifting.xls -> md: Formula 27
+poi/test-data/spreadsheet/ForShifting.xlsx -> jsonl sql tsv: Formula 24
+poi/test-data/spreadsheet/ForShifting.xlsx -> md: Formula 27
+poi/test-data/spreadsheet/FormatChoiceTests.xls -> md: Formula 51
+poi/test-data/spreadsheet/FormatChoiceTests.xlsx -> md: Formula 51
+poi/test-data/spreadsheet/FormatConditionTests.xlsx -> md: Formula 38
+poi/test-data/spreadsheet/FormatKM.xls -> jsonl md sql tsv: Formula 22
+poi/test-data/spreadsheet/FormatKM.xlsx -> jsonl md sql tsv: Formula 22
+poi/test-data/spreadsheet/FormulaEvalTestData.xls -> json: ErrorValue 597
+poi/test-data/spreadsheet/FormulaEvalTestData.xls -> jsonl sql tsv: Formula 1310, ErrorValue 592
+poi/test-data/spreadsheet/FormulaEvalTestData.xls -> md: Formula 1413, ErrorValue 597
+poi/test-data/spreadsheet/FormulaEvalTestData.xls -> xml: ErrorValue 592
+poi/test-data/spreadsheet/FormulaEvalTestData_Copy.xlsx -> json: ErrorValue 527
+poi/test-data/spreadsheet/FormulaEvalTestData_Copy.xlsx -> jsonl sql tsv: Formula 1189, ErrorValue 522
+poi/test-data/spreadsheet/FormulaEvalTestData_Copy.xlsx -> md: Formula 1292, ErrorValue 527
+poi/test-data/spreadsheet/FormulaEvalTestData_Copy.xlsx -> xml: ErrorValue 522
+poi/test-data/spreadsheet/FormulaRefs.xls -> json xml: Formula 2
+poi/test-data/spreadsheet/FormulaRefs.xls -> jsonl md sql tsv: Formula 4
+poi/test-data/spreadsheet/FormulaSheetRange.xls -> jsonl md sql tsv: Formula 2
+poi/test-data/spreadsheet/FormulaSheetRange.xlsx -> jsonl md sql tsv: Formula 2
+poi/test-data/spreadsheet/GeneralFormatTests.xlsx -> md: Formula 72
+poi/test-data/spreadsheet/HsGetVal.xlsx -> json jsonl md sql tsv xml: Formula 2
+poi/test-data/spreadsheet/IfFormulaTest.xls -> jsonl md sql tsv: Formula 2
+poi/test-data/spreadsheet/IfFunctionTestCaseData.xls -> json: ErrorValue 4
+poi/test-data/spreadsheet/IfFunctionTestCaseData.xls -> md: Formula 32, ErrorValue 4
+poi/test-data/spreadsheet/IfNaTestCaseData.xls -> json: ErrorValue 10
+poi/test-data/spreadsheet/IfNaTestCaseData.xls -> md: Formula 14, ErrorValue 10
+poi/test-data/spreadsheet/ImRealFunctionTestCaseData.xls -> json: ErrorValue 2
+poi/test-data/spreadsheet/ImRealFunctionTestCaseData.xls -> md: Formula 8, ErrorValue 2
+poi/test-data/spreadsheet/ImaginaryFunctionTestCaseData.xls -> json: ErrorValue 2
+poi/test-data/spreadsheet/ImaginaryFunctionTestCaseData.xls -> md: Formula 8, ErrorValue 2
+poi/test-data/spreadsheet/IndexFunctionTestCaseData.xls -> json: ErrorValue 104
+poi/test-data/spreadsheet/IndexFunctionTestCaseData.xls -> md: Formula 98, ErrorValue 104
+poi/test-data/spreadsheet/IndirectFunctionTestCaseData.xls -> json: ErrorValue 12
+poi/test-data/spreadsheet/IndirectFunctionTestCaseData.xls -> md: Formula 17, ErrorValue 12
+poi/test-data/spreadsheet/InlineStrings.xlsx -> jsonl md sql tsv: Formula 6
+poi/test-data/spreadsheet/Intersection-52111-xssf.xlsx -> json xml: ErrorValue 1
+poi/test-data/spreadsheet/Intersection-52111-xssf.xlsx -> jsonl md sql tsv: Formula 3, ErrorValue 1
+poi/test-data/spreadsheet/Intersection-52111.xls -> json xml: ErrorValue 1
+poi/test-data/spreadsheet/Intersection-52111.xls -> jsonl md sql tsv: Formula 3, ErrorValue 1
+poi/test-data/spreadsheet/IntersectionPtg.xls -> jsonl md sql tsv: Formula 1
+poi/test-data/spreadsheet/IrrNpvTestCaseData.xls -> json: ErrorValue 1
+poi/test-data/spreadsheet/IrrNpvTestCaseData.xls -> jsonl sql tsv: Formula 27
+poi/test-data/spreadsheet/IrrNpvTestCaseData.xls -> md: Formula 29, ErrorValue 1
+poi/test-data/spreadsheet/LIBRE_OFFICE-128382-0.xlsx -> jsonl md sql tsv: Formula 6
+poi/test-data/spreadsheet/LogicalFunctionsTestCaseData.xls -> json: ErrorValue 2
+poi/test-data/spreadsheet/LogicalFunctionsTestCaseData.xls -> md: Formula 13, ErrorValue 2
+poi/test-data/spreadsheet/LookupFunctionsTestCaseData.xls -> json: ErrorValue 188
+poi/test-data/spreadsheet/LookupFunctionsTestCaseData.xls -> md: Formula 214, ErrorValue 188
+poi/test-data/spreadsheet/MatchFunctionTestCaseData.xls -> json: ErrorValue 13
+poi/test-data/spreadsheet/MatchFunctionTestCaseData.xls -> md: Formula 53, ErrorValue 13
+poi/test-data/spreadsheet/MatrixFormulaEvalTestData.xls -> json xml: ErrorValue 246
+poi/test-data/spreadsheet/MatrixFormulaEvalTestData.xls -> jsonl md sql tsv: Formula 36, ErrorValue 246
+poi/test-data/spreadsheet/MatrixFormulaEvalTestData.xlsx -> json xml: ErrorValue 246
+poi/test-data/spreadsheet/MatrixFormulaEvalTestData.xlsx -> jsonl md sql tsv: Formula 36, ErrorValue 246
+poi/test-data/spreadsheet/NewStyleConditionalFormattings.xls -> jsonl md sql tsv: Formula 304
+poi/test-data/spreadsheet/NewStyleConditionalFormattings.xlsx -> jsonl md sql tsv: Formula 304
+poi/test-data/spreadsheet/NewlineInFormulas.xlsx -> jsonl md sql tsv: Formula 8
+poi/test-data/spreadsheet/NumberFormatApproxTests.xlsx -> md: Formula 249
+poi/test-data/spreadsheet/NumberFormatTests.xlsx -> md: Formula 325
+poi/test-data/spreadsheet/PercentPtg.xls -> jsonl md sql tsv: Formula 1
+poi/test-data/spreadsheet/QuotientFunctionTestCaseData.xls -> json: ErrorValue 6
+poi/test-data/spreadsheet/QuotientFunctionTestCaseData.xls -> md: Formula 8, ErrorValue 6
+poi/test-data/spreadsheet/RangePtg.xls -> jsonl md sql tsv: Formula 1
+poi/test-data/spreadsheet/ReferencePtg.xls -> jsonl md sql tsv: Formula 4
+poi/test-data/spreadsheet/ReptFunctionTestCaseData.xls -> json: ErrorValue 4
+poi/test-data/spreadsheet/ReptFunctionTestCaseData.xls -> md: Formula 6, ErrorValue 4
+poi/test-data/spreadsheet/RomanFunctionTestCaseData.xls -> json: ErrorValue 6
+poi/test-data/spreadsheet/RomanFunctionTestCaseData.xls -> md: Formula 36, ErrorValue 6
+poi/test-data/spreadsheet/RowFunctionTestCaseData.xls -> md: Formula 3
+poi/test-data/spreadsheet/SampleSS.ods -> md: Formula 1
+poi/test-data/spreadsheet/SampleSS.strict.xlsx -> md: Formula 1
+poi/test-data/spreadsheet/SampleSS.xls -> md: Formula 1
+poi/test-data/spreadsheet/SampleSS.xlsx -> md: Formula 1
+poi/test-data/spreadsheet/SharedFormulaTest.xls -> jsonl md sql tsv: Formula 30
+poi/test-data/spreadsheet/SimpleNormal.xlsx -> md: Formula 2
+poi/test-data/spreadsheet/SimpleScatterChart.xls -> json md: Sheet 1
+poi/test-data/spreadsheet/SimpleScatterChart.xlsx -> json md: Sheet 1
+poi/test-data/spreadsheet/SimpleStrict.xlsx -> md: Formula 2
+poi/test-data/spreadsheet/SimpleWithChoose.xls -> jsonl md sql tsv: Formula 1
+poi/test-data/spreadsheet/SimpleWithFormula.xls -> jsonl md sql tsv: Formula 1
+poi/test-data/spreadsheet/SingleLetterRanges.xls -> jsonl md sql tsv: Formula 3
+poi/test-data/spreadsheet/SquareMacro.xls -> jsonl md sql tsv: Formula 4
+poi/test-data/spreadsheet/StringContinueRecords.xls -> json xml: ErrorValue 121
+poi/test-data/spreadsheet/StringContinueRecords.xls -> jsonl sql tsv: Formula 6678, ErrorValue 121
+poi/test-data/spreadsheet/StringContinueRecords.xls -> md: Formula 6702, ErrorValue 121
+poi/test-data/spreadsheet/StructuredReferences.xlsx -> jsonl sql tsv: Formula 2
+poi/test-data/spreadsheet/StructuredReferences.xlsx -> md: Formula 8
+poi/test-data/spreadsheet/StructuredRefs-lots-with-lookups.xlsx -> jsonl sql tsv: Formula 211
+poi/test-data/spreadsheet/StructuredRefs-lots-with-lookups.xlsx -> md: Formula 7274
+poi/test-data/spreadsheet/SubtotalsNested.xls -> jsonl md sql tsv: Formula 8
+poi/test-data/spreadsheet/Tables.xlsx -> md: Formula 21
+poi/test-data/spreadsheet/TestShiftRowSharedFormula.xlsx -> jsonl md sql tsv: Formula 6
+poi/test-data/spreadsheet/TextFormatTests.xlsx -> md: Formula 27
+poi/test-data/spreadsheet/Trend.xls -> json: ErrorValue 40
+poi/test-data/spreadsheet/Trend.xls -> md: Formula 98, ErrorValue 40
+poi/test-data/spreadsheet/TwoOperandNumericFunctionTestCaseData.xls -> json: ErrorValue 48
+poi/test-data/spreadsheet/TwoOperandNumericFunctionTestCaseData.xls -> md: Formula 11, ErrorValue 48
+poi/test-data/spreadsheet/UnionPtg.xls -> jsonl md sql tsv: Formula 1
+poi/test-data/spreadsheet/VLookupFullColumn.xlsx -> json xml: ErrorValue 307
+poi/test-data/spreadsheet/VLookupFullColumn.xlsx -> jsonl md sql tsv: Formula 308, ErrorValue 307
+poi/test-data/spreadsheet/WeekNumFunctionTestCaseData.xls -> json: ErrorValue 8
+poi/test-data/spreadsheet/WeekNumFunctionTestCaseData.xls -> md: Formula 8, ErrorValue 8
+poi/test-data/spreadsheet/WeekNumFunctionTestCaseData2013.xls -> json: ErrorValue 8
+poi/test-data/spreadsheet/WeekNumFunctionTestCaseData2013.xls -> md: Formula 8, ErrorValue 8
+poi/test-data/spreadsheet/WithChartSheet.xlsx -> json md: Sheet 1
+poi/test-data/spreadsheet/WithConditionalFormatting.xls -> jsonl md sql tsv: Formula 1
+poi/test-data/spreadsheet/WithConditionalFormatting.xlsx -> jsonl md sql tsv: Formula 1
+poi/test-data/spreadsheet/WithThreeCharts.xls -> jsonl md sql tsv: Formula 5
+poi/test-data/spreadsheet/WithThreeCharts.xlsx -> jsonl md sql tsv: Formula 5
+poi/test-data/spreadsheet/WithTwoCharts.xls -> jsonl md sql tsv: Formula 5
+poi/test-data/spreadsheet/WithTwoCharts.xlsx -> jsonl md sql tsv: Formula 5
+poi/test-data/spreadsheet/XRefCalc.xls -> json xml: Formula 4
+poi/test-data/spreadsheet/XRefCalc.xls -> jsonl md sql tsv: Formula 5
+poi/test-data/spreadsheet/XSSFSheet.copyRows.xlsx -> json xml: ErrorValue 2
+poi/test-data/spreadsheet/XSSFSheet.copyRows.xlsx -> jsonl md sql tsv: Formula 10, ErrorValue 2
+poi/test-data/spreadsheet/angelo.edu_content_files_19555-nsse-2011-multiyear-benchmark.xls -> json: ErrorValue 73, Formula 1
+poi/test-data/spreadsheet/angelo.edu_content_files_19555-nsse-2011-multiyear-benchmark.xls -> md: Formula 1, ErrorValue 73
+poi/test-data/spreadsheet/ar.org.apsme.www_Form%20Inscripcion%20Curso%20NO%20Socios.xls -> jsonl md sql tsv: Formula 2
+poi/test-data/spreadsheet/at.gv.land-oberoesterreich.www_cps_rde_xbcr_SID-4A1B954F-5C07F98E_ooe_stat_download_bp10.xls -> json: ErrorValue 4266, Formula 4266
+poi/test-data/spreadsheet/at.gv.land-oberoesterreich.www_cps_rde_xbcr_SID-4A1B954F-5C07F98E_ooe_stat_download_bp10.xls -> jsonl sql tsv: Formula 11316
+poi/test-data/spreadsheet/at.gv.land-oberoesterreich.www_cps_rde_xbcr_SID-4A1B954F-5C07F98E_ooe_stat_download_bp10.xls -> md: Formula 15582, ErrorValue 4266
+poi/test-data/spreadsheet/atp.xls -> jsonl md sql tsv: Formula 6
+poi/test-data/spreadsheet/atp.xlsx -> jsonl md sql tsv: Formula 6
+poi/test-data/spreadsheet/bug60848_sumproduct_unary_minus.xlsx -> jsonl md sql tsv: Formula 1
+poi/test-data/spreadsheet/bug60858.xlsx -> jsonl md sql tsv: Formula 4
+poi/test-data/spreadsheet/bug65306.xlsx -> jsonl md sql tsv: Formula 1
+poi/test-data/spreadsheet/bug65464.xlsx -> jsonl md sql tsv: Formula 17
+poi/test-data/spreadsheet/bug66215.xlsx -> jsonl md sql tsv: Formula 10
+poi/test-data/spreadsheet/bug67784.xlsx -> json xml: ErrorValue 6, Formula 1
+poi/test-data/spreadsheet/bug67784.xlsx -> jsonl md sql tsv: Formula 8, ErrorValue 6
+poi/test-data/spreadsheet/chart_sheet.xlsx -> json md: Sheet 1
+poi/test-data/spreadsheet/clone_sheet.xlsx -> json xml: Formula 16
+poi/test-data/spreadsheet/clone_sheet.xlsx -> jsonl md sql tsv: Formula 85
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIFuzzer-5040805309710336.xlsx -> json jsonl md sql tsv xml: error Corrupt
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-4651309315719168.xls -> json jsonl md sql tsv xml: error Corrupt
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-4657005060816896.xls -> json jsonl md sql tsv xml: error Corrupt
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-4734163573080064.xls -> json jsonl md sql tsv xml: error Corrupt
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-4819588401201152.xls -> json jsonl md sql tsv xml: error Corrupt
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-5175219985448960.xls -> json jsonl md sql tsv xml: error Corrupt
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-5436547081830400.xls -> json jsonl md sql tsv xml: error Corrupt
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-5786329142919168.xls -> json jsonl md sql tsv xml: error UnsupportedFormat
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-5816431116615680.xls -> json jsonl md sql tsv xml: error Corrupt
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-5889658057523200.xls -> json jsonl md sql tsv xml: error Corrupt
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-6137883240824832.xls -> json jsonl md sql tsv xml: error Corrupt
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-6322470200934400.xls -> json jsonl md sql tsv xml: error Corrupt
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-6483562584932352.xls -> json jsonl md sql tsv xml: error Corrupt
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-6537773940867072.xls -> json jsonl md sql tsv xml: error Corrupt
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-4828727001088000.xlsx -> json jsonl md sql tsv xml: error Corrupt
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-5089447305609216.xlsx -> json jsonl md sql tsv xml: error Corrupt
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-5185049589579776.xlsx -> json jsonl md sql tsv xml: error Corrupt
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-5265527465181184.xlsx -> json jsonl md sql tsv xml: error Corrupt
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-5937385319563264.xlsx -> json md: error Corrupt
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-6123461607817216.xlsx -> json jsonl md sql tsv xml: error Corrupt
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-6419366255919104.xlsx -> json jsonl md sql tsv xml: error Corrupt
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-6448258963341312.xlsx -> json jsonl md sql tsv xml: error Corrupt
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-XLSX2CSVFuzzer-5025401116950528.xlsx -> json jsonl md sql tsv xml: error Corrupt
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-XLSX2CSVFuzzer-5542865479270400.xlsx -> json jsonl md sql tsv xml: error Corrupt
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-XLSX2CSVFuzzer-5636439151607808.xlsx -> json jsonl md sql tsv xml: error Corrupt
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-XLSX2CSVFuzzer-6504225896792064.xlsx -> json jsonl md sql tsv xml: error Corrupt
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-XLSX2CSVFuzzer-6594557414080512.xlsx -> json jsonl md sql tsv xml: error Corrupt
+poi/test-data/spreadsheet/conditional_formatting_cell_is.xlsx -> json xml: ErrorValue 1
+poi/test-data/spreadsheet/conditional_formatting_cell_is.xlsx -> jsonl md sql tsv: Formula 1, ErrorValue 1
+poi/test-data/spreadsheet/countblankExamples.xls -> jsonl md sql tsv: Formula 6
+poi/test-data/spreadsheet/countifExamples.xls -> jsonl sql tsv: Formula 52
+poi/test-data/spreadsheet/countifExamples.xls -> md: Formula 64
+poi/test-data/spreadsheet/crash-274d6342e4842d61be0fb48eaadad6208ae767ae.xlsx -> json jsonl md sql tsv xml: error Corrupt
+poi/test-data/spreadsheet/crash-9bf3cd4bd6f50a8a9339d363c2c7af14b536865c.xlsx -> json jsonl md sql tsv xml: error Encrypted
+poi/test-data/spreadsheet/crash-e329fca9087fe21bca4a80c8bc472a661c98d860.xls -> md: Formula 2
+poi/test-data/spreadsheet/dataValidationTableRange.xlsx -> jsonl sql tsv: Formula 85
+poi/test-data/spreadsheet/dataValidationTableRange.xlsx -> md: Formula 87
+poi/test-data/spreadsheet/deep-data.xlsx -> json jsonl md sql tsv xml: error Corrupt
+poi/test-data/spreadsheet/duplicate-filename-case-insensitive.xlsx -> json jsonl md sql tsv xml: error Corrupt
+poi/test-data/spreadsheet/duplicate-filename.xlsx -> json jsonl md sql tsv xml: error Corrupt
+poi/test-data/spreadsheet/evaluate_formula_with_structured_table_references.xlsx -> jsonl md sql tsv: Formula 1
+poi/test-data/spreadsheet/ex42570-20305.xls -> json md: Sheet 1, Formula 36
+poi/test-data/spreadsheet/ex42570-20305.xls -> jsonl sql tsv xml: Formula 36
+poi/test-data/spreadsheet/ex44921-21902.xls -> jsonl md sql tsv: Formula 40
+poi/test-data/spreadsheet/ex45046-21984.xls -> jsonl md sql tsv: Formula 22
+poi/test-data/spreadsheet/ex45978-extraLinkTableSheets.xls -> json xml: ErrorValue 9
+poi/test-data/spreadsheet/ex45978-extraLinkTableSheets.xls -> jsonl md sql tsv: Formula 10, ErrorValue 9
+poi/test-data/spreadsheet/ex47747-sharedFormula.xls -> jsonl md sql tsv: Formula 20
+poi/test-data/spreadsheet/excelant.xls -> json xml: ErrorValue 1
+poi/test-data/spreadsheet/excelant.xls -> jsonl sql tsv: Formula 1, ErrorValue 1
+poi/test-data/spreadsheet/excelant.xls -> md: Formula 2, ErrorValue 1
+poi/test-data/spreadsheet/externalFunctionExample.xls -> jsonl md sql tsv: Formula 4
+poi/test-data/spreadsheet/external_image.xls -> jsonl sql tsv: Formula 1
+poi/test-data/spreadsheet/external_image.xls -> md: Formula 32
+poi/test-data/spreadsheet/external_name.xls -> json: ErrorValue 39
+poi/test-data/spreadsheet/external_name.xls -> md: Formula 607, ErrorValue 39
+poi/test-data/spreadsheet/finance.xls -> jsonl sql tsv: Formula 2
+poi/test-data/spreadsheet/finance.xls -> md: Formula 4
+poi/test-data/spreadsheet/florida_data.ashx.xls -> jsonl sql tsv: Formula 4743
+poi/test-data/spreadsheet/florida_data.ashx.xls -> md: Formula 5233
+poi/test-data/spreadsheet/intercept.xls -> jsonl md sql tsv: Formula 1
+poi/test-data/spreadsheet/invalid_cell_reference.xlsx -> json jsonl md sql tsv xml: error Corrupt
+poi/test-data/spreadsheet/maxindextest.xls -> jsonl sql tsv: Formula 5
+poi/test-data/spreadsheet/maxindextest.xls -> md: Formula 10
+poi/test-data/spreadsheet/mirrTest.xls -> json xml: ErrorValue 1
+poi/test-data/spreadsheet/mirrTest.xls -> jsonl md sql tsv: Formula 6, ErrorValue 1
+poi/test-data/spreadsheet/missingFuncs44675.xls -> jsonl md sql tsv: Formula 6
+poi/test-data/spreadsheet/mortgage-calculation.xls -> jsonl md sql tsv: Formula 1
+poi/test-data/spreadsheet/multibookFormulaA.xls -> json jsonl md sql tsv xml: Formula 1
+poi/test-data/spreadsheet/multibookFormulaB.xls -> json jsonl md sql tsv xml: Formula 1
+poi/test-data/spreadsheet/mv-calculator-final-2-20-2013.xlsm -> md: Formula 3
+poi/test-data/spreadsheet/overlapSharedFormula.xls -> jsonl sql tsv: Formula 31
+poi/test-data/spreadsheet/overlapSharedFormula.xls -> md: Formula 54
+poi/test-data/spreadsheet/poc-shared-strings.xlsx -> json jsonl md sql tsv xml: error Corrupt
+poi/test-data/spreadsheet/poc-xmlbomb-empty.xlsx -> json jsonl md sql tsv xml: error Corrupt
+poi/test-data/spreadsheet/poc-xmlbomb.xlsx -> json jsonl md sql tsv xml: error Corrupt
+poi/test-data/spreadsheet/rank.xls -> jsonl sql tsv: Formula 2
+poi/test-data/spreadsheet/rank.xls -> md: Formula 42
+poi/test-data/spreadsheet/rde.imf.ru_sites_default_files_rde_documents_vodootvedenie_2020.xlsb.xls -> json jsonl md sql tsv xml: error Corrupt
+poi/test-data/spreadsheet/ref-56737.xlsx -> json jsonl md sql tsv xml: Formula 3
+poi/test-data/spreadsheet/ref2-56737.xlsx -> json jsonl md sql tsv xml: Formula 6
+poi/test-data/spreadsheet/sample-beta.xlsx -> json jsonl md sql tsv xml: error Corrupt
+poi/test-data/spreadsheet/sample.strict.xlsx -> jsonl md sql tsv: Formula 1
+poi/test-data/spreadsheet/sample.xlsx -> jsonl md sql tsv: Formula 1
+poi/test-data/spreadsheet/shared_formulas.xls -> jsonl md sql tsv: Formula 40
+poi/test-data/spreadsheet/shared_formulas.xlsx -> jsonl md sql tsv: Formula 40
+poi/test-data/spreadsheet/simple-monthly-budget.xlsx -> jsonl md sql tsv: Formula 5
+poi/test-data/spreadsheet/simple-table-named-range.xlsx -> jsonl md sql tsv: Formula 1
+poi/test-data/spreadsheet/styles-3563.xls -> jsonl md sql tsv: Formula 102
+poi/test-data/spreadsheet/sumifs.xls -> jsonl sql tsv: Formula 2
+poi/test-data/spreadsheet/sumifs.xls -> md: Formula 11
+poi/test-data/spreadsheet/table-sample.xlsx -> jsonl md sql tsv: Formula 12
+poi/test-data/spreadsheet/tableStyle.xlsx -> jsonl md sql tsv: Formula 1
+poi/test-data/spreadsheet/testArraysAndTables.xls -> json xml: Formula 3
+poi/test-data/spreadsheet/testArraysAndTables.xls -> jsonl md sql tsv: Formula 14
+poi/test-data/spreadsheet/testEXCEL_3.xls -> json jsonl md sql tsv xml: error UnsupportedFormat
+poi/test-data/spreadsheet/testEXCEL_4.xls -> json jsonl md sql tsv xml: error UnsupportedFormat
+poi/test-data/spreadsheet/testEXCEL_5.xls -> json jsonl md sql tsv xml: error UnsupportedFormat
+poi/test-data/spreadsheet/testEXCEL_95.xls -> json jsonl md sql tsv xml: error UnsupportedFormat
+poi/test-data/spreadsheet/testNames.xls -> json xml: ErrorValue 1
+poi/test-data/spreadsheet/testNames.xls -> jsonl md sql tsv: Formula 5, ErrorValue 1
+poi/test-data/spreadsheet/testNames.xlsm -> json xml: ErrorValue 1
+poi/test-data/spreadsheet/testNames.xlsm -> jsonl md sql tsv: Formula 5, ErrorValue 1
+poi/test-data/spreadsheet/testRVA.xls -> json xml: ErrorValue 5
+poi/test-data/spreadsheet/testRVA.xls -> jsonl md sql tsv: Formula 67, ErrorValue 5
+poi/test-data/spreadsheet/testSharedFormulasRangeSetBlankBug.xlsx -> jsonl md sql tsv: Formula 83
+poi/test-data/spreadsheet/testSharedFormulasSetBlank.xlsx -> jsonl md sql tsv: Formula 9
+poi/test-data/spreadsheet/test_conditional_formatting.xlsx -> jsonl md sql tsv: Formula 1
+poi/test-data/spreadsheet/tile-range-test.xls -> jsonl sql tsv: Formula 5
+poi/test-data/spreadsheet/tile-range-test.xls -> md: Formula 7
+poi/test-data/spreadsheet/tile-range-test.xlsx -> jsonl sql tsv: Formula 5
+poi/test-data/spreadsheet/tile-range-test.xlsx -> md: Formula 7
+poi/test-data/spreadsheet/xlmmacro.xlsm -> json md: Sheet 1
+poi/test-data/spreadsheet/xlmmacro.xlsm -> jsonl sql tsv xml: error Usage
+poi/test-data/spreadsheet/xlookup.xlsx -> jsonl sql tsv: Formula 1
+poi/test-data/spreadsheet/xlookup.xlsx -> md: Formula 4
+poi/test-data/spreadsheet/xlsx-corrupted.xlsx -> json jsonl md sql tsv xml: error Corrupt
+poi/test-data/spreadsheet/yearfracExamples.xls -> jsonl md sql tsv: Formula 99
+readxl/inst/extdata/deaths.xls -> jsonl sql tsv: Formula 10
+readxl/inst/extdata/deaths.xls -> md: Formula 20
+readxl/inst/extdata/deaths.xlsx -> jsonl sql tsv: Formula 10
+readxl/inst/extdata/deaths.xlsx -> md: Formula 20
+readxl/inst/extdata/type-me.xls -> jsonl sql tsv: Formula 1
+readxl/inst/extdata/type-me.xls -> md: Formula 2
+readxl/inst/extdata/type-me.xlsx -> jsonl sql tsv: Formula 1
+readxl/inst/extdata/type-me.xlsx -> md: Formula 2
+readxl/tests/testthat/sheets/biff5-label-records.xls -> json jsonl md sql tsv xml: error UnsupportedFormat
+readxl/tests/testthat/sheets/big-texty-numbers-xls.xls -> jsonl md sql tsv: Formula 11
+readxl/tests/testthat/sheets/big-texty-numbers-xlsx.xlsx -> jsonl md sql tsv: Formula 11
+readxl/tests/testthat/sheets/dates-leap-year-1900-xls.xls -> jsonl sql tsv: Formula 7
+readxl/tests/testthat/sheets/dates-leap-year-1900-xls.xls -> md: Formula 17
+readxl/tests/testthat/sheets/dates-leap-year-1900-xlsx.xlsx -> jsonl sql tsv: Formula 7
+readxl/tests/testthat/sheets/dates-leap-year-1900-xlsx.xlsx -> md: Formula 17
+readxl/tests/testthat/sheets/datetime-rounding.xls -> jsonl md sql tsv: Formula 4
+readxl/tests/testthat/sheets/datetime-rounding.xlsx -> jsonl md sql tsv: Formula 4
+readxl/tests/testthat/sheets/embedded-chartsheet.xlsx -> json md: Sheet 1
+readxl/tests/testthat/sheets/missing-v-node-xlsx.xlsx -> jsonl md sql tsv: Formula 1
+readxl/tests/testthat/sheets/missing-values-xls.xls -> jsonl md sql tsv: Formula 3
+readxl/tests/testthat/sheets/missing-values-xlsx.xlsx -> jsonl md sql tsv: Formula 3
+readxl/tests/testthat/sheets/types.xls -> json: ErrorValue 8
+readxl/tests/testthat/sheets/types.xls -> jsonl sql tsv: Formula 8
+readxl/tests/testthat/sheets/types.xls -> md: Formula 24, ErrorValue 8
+readxl/tests/testthat/sheets/types.xlsx -> json: ErrorValue 8
+readxl/tests/testthat/sheets/types.xlsx -> jsonl sql tsv: Formula 8
+readxl/tests/testthat/sheets/types.xlsx -> md: Formula 24, ErrorValue 8
+readxl/tests/testthat/sheets/whitespace-xls.xls -> jsonl md sql tsv: Formula 4
+readxl/tests/testthat/sheets/whitespace-xlsx.xlsx -> jsonl md sql tsv: Formula 4

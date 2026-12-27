@@ -167,17 +167,21 @@ enum UnreadContent
     case DefinedName;
 }
 
-/** What a conversion can lose: the reason of `Losses`. */
+/** What a conversion or an export can lose: the reason of `Losses`. */
 enum LossReason
 {
     /**
      * A Formula `$to` cannot hold, that cannot be read, or that has a defined
      * name, calls an unknown one or cites a Sheet left out: the Cell keeps its
-     * value.
+     * value. In an export, one that cannot be read or that the format has no
+     * place for.
      */
     case Formula;
 
-    /** An Error Value `$to` cannot store, such as `#CALC!`: it becomes `#VALUE!`. */
+    /**
+     * An Error Value `$to` cannot store, such as `#CALC!`: it becomes
+     * `#VALUE!`. In an export every one, which becomes `null`.
+     */
     case ErrorValue;
 
     /**
@@ -199,6 +203,24 @@ enum LossReason
 
     /** The visibility of a Sheet: the first one is shown if none would be, and in ods a very hidden one is hidden. */
     case Visibility;
+
+    /**
+     * Only in an export: a character that XML or the database cannot hold. The
+     * value that has it becomes `null`; in the name of a Sheet or of a field
+     * it becomes U+FFFD.
+     */
+    case Character;
+}
+
+/** The database that reads the file of `Export::sql()`, as each one has its rules for the quotes. */
+enum Database
+{
+    /** MySQL, and also MariaDB. */
+    case MySql;
+    case PostgreSql;
+
+    /** SQLite, from the version 3.23. */
+    case Sqlite;
 }
 
 /**
@@ -942,7 +964,7 @@ final class SheetWriter
 }
 
 /**
- * What `convert()` lost. The losses are what cellstream reads and the new file
+ * What `convert()` or a method of `Export` lost. The losses are what cellstream reads and the new file
  * cannot hold; the unread contents are what no Reader gives, always lost. The
  * approximation of a Style is in neither.
  */
@@ -994,6 +1016,244 @@ final class Losses
 
     /** Not callable: it throws an `\Exception`. */
     public function __construct() {}
+}
+
+/**
+ * Exports the data of a Workbook to a format that is not a spreadsheet, one
+ * row at a time in constant memory: each method reads `$from` and writes a new
+ * file at `$to`.
+ *
+ *     $report = Export::json('orders.xlsx', 'orders.json', headerRow: 1);
+ *     Export::sql('orders.xlsx', 'orders.sql', 1, 'Orders', Database::MySql, 'orders');
+ *
+ * Only the values go there, and in JSON and XML the Formulas beside them:
+ * Styles, column widths and merged ranges are ignored, and are not a loss.
+ *
+ * `$headerRow` has no default: it is the number of the row with the names of
+ * the fields, as Excel shows it, or `null` for a Sheet without one. Only the
+ * rows below it are exported. A column without a name has its letter (`B`),
+ * and a name already used gets a number (`Total_2`). Every row has all the
+ * fields, and an empty row is left out.
+ *
+ * Dates are in ISO 8601 (`2026-12-25T10:30:00`), durations as `36:30:00`,
+ * numbers as in a csv. An empty Cell and an Error Value are `null`, or an
+ * empty field in TSV and Markdown; the Error Value is a loss of the report.
+ *
+ * The arguments that every method has are those of `convert()`:
+ *
+ * - `$from` and `$to` are filesystem paths or `file://`, not the same file;
+ *   `$to` never holds a partial file, and an existing one stays as it was if
+ *   anything fails;
+ * - `$strict` throws the first loss instead of listing it, but for the unread
+ *   contents;
+ * - `$valuesOnly` leaves out the Formulas, which are then not a loss;
+ * - `$fromFormat`, `$memoryBudget`, `$tempDir`, `$rawDates`, `$fromCsv` and
+ *   `$fromPassword` are for the reading of `$from`, as in `Reader::open()`;
+ * - `$removePassword` is needed to export a `$from` with a password, whose
+ *   content anyone can then read.
+ *
+ * Every method throws a `\ValueError` for an invalid option, and as an
+ * `Exception` an `InvalidUsage` for the same file twice, a `$sheet` that is not
+ * there or is not a worksheet, a Workbook without worksheets or a `$from` with
+ * a password without `$removePassword`; with `$strict` the first loss; those of
+ * `Reader::open()`, and an `IoFailure` if `$to` cannot be written.
+ */
+final class Export
+{
+    /** Not callable: it throws an `\Exception`. */
+    public function __construct() {}
+
+    /**
+     * To JSON, with the Formulas, if the row has any. The `row` is the number that Excel shows.
+     *
+     *     {"sheets": [{"name": "Orders", "rows": [
+     *       {"row": 2, "values": {"Customer": "Ada", "Total": 12.5}, "formulas": {"Total": "=B2*C2"}}
+     *     ]}]}
+     *
+     * Without `$sheet`, a Sheet that is not a worksheet, such as a chart, is a loss.
+     *
+     * @param ?int $headerRow the row with the names of the fields, from 1, or `null` if there is none
+     * @param string|int|null $sheet by name or 0-based index; `null` is every worksheet, the hidden
+     *     ones too
+     * @throws \ValueError for an invalid argument
+     * @throws Exception see the class
+     */
+    public static function json(
+        string $from,
+        string $to,
+        ?int $headerRow,
+        mixed $sheet = null,
+        bool $strict = false,
+        bool $valuesOnly = false,
+        ?Format $fromFormat = null,
+        ?int $memoryBudget = null,
+        ?string $tempDir = null,
+        bool $rawDates = false,
+        ?CsvOptions $fromCsv = null,
+        #[\SensitiveParameter]
+        ?string $fromPassword = null,
+        bool $removePassword = false,
+    ): ConversionReport {}
+
+    /**
+     * To JSON Lines, an object for each row on its own line; each Formula is a loss.
+     *
+     *     {"Customer": "Ada", "Total": 12.5}
+     *
+     * @param ?int $headerRow the row with the names of the fields, from 1, or `null` if there is none
+     * @param string|int $sheet by name or 0-based index
+     * @throws \ValueError for an invalid argument
+     * @throws Exception see the class
+     */
+    public static function jsonLines(
+        string $from,
+        string $to,
+        ?int $headerRow,
+        mixed $sheet,
+        bool $strict = false,
+        bool $valuesOnly = false,
+        ?Format $fromFormat = null,
+        ?int $memoryBudget = null,
+        ?string $tempDir = null,
+        bool $rawDates = false,
+        ?CsvOptions $fromCsv = null,
+        #[\SensitiveParameter]
+        ?string $fromPassword = null,
+        bool $removePassword = false,
+    ): ConversionReport {}
+
+    /**
+     * To TSV in UTF-8, a line for each row with its fields separated by tabs and
+     * quoted as in a csv; each Formula is a loss. The first line has the names
+     * of the fields, without a `$headerRow` there are the rows only.
+     *
+     * A text is written as it is, also one that starts with `=`, which a
+     * spreadsheet that opens the file reads as a Formula: do not open there the
+     * texts of people you do not trust.
+     *
+     * @param ?int $headerRow the row with the names of the fields, from 1, or `null` if there is none
+     * @param string|int $sheet by name or 0-based index
+     * @throws \ValueError for an invalid argument
+     * @throws Exception see the class
+     */
+    public static function tsv(
+        string $from,
+        string $to,
+        ?int $headerRow,
+        mixed $sheet,
+        bool $strict = false,
+        bool $valuesOnly = false,
+        ?Format $fromFormat = null,
+        ?int $memoryBudget = null,
+        ?string $tempDir = null,
+        bool $rawDates = false,
+        ?CsvOptions $fromCsv = null,
+        #[\SensitiveParameter]
+        ?string $fromPassword = null,
+        bool $removePassword = false,
+    ): ConversionReport {}
+
+    /**
+     * To Markdown, for each Sheet its name as a title and a table of GitHub
+     * Flavored Markdown; each Formula is a loss. A text is seen as it is in the
+     * Cell: the characters of Markdown have a `\` before them, and a line end is
+     * `<br>`.
+     *
+     *     ## Orders
+     *
+     *     | Customer | Total |
+     *     | --- | --- |
+     *     | Ada | 12.5 |
+     *
+     * Without `$sheet`, a Sheet that is not a worksheet, such as a chart, is a loss.
+     *
+     * @param ?int $headerRow the row with the names of the fields, from 1, or `null` if there is none
+     * @param string|int|null $sheet by name or 0-based index; `null` is every worksheet, the hidden
+     *     ones too
+     * @throws \ValueError for an invalid argument
+     * @throws Exception see the class
+     */
+    public static function markdown(
+        string $from,
+        string $to,
+        ?int $headerRow,
+        mixed $sheet = null,
+        bool $strict = false,
+        bool $valuesOnly = false,
+        ?Format $fromFormat = null,
+        ?int $memoryBudget = null,
+        ?string $tempDir = null,
+        bool $rawDates = false,
+        ?CsvOptions $fromCsv = null,
+        #[\SensitiveParameter]
+        ?string $fromPassword = null,
+        bool $removePassword = false,
+    ): ConversionReport {}
+
+    /**
+     * To XML, an element for each row, with the Formulas. The types are `string`,
+     * `number`, `null`, `boolean`, `date`, `datetime` and `duration`.
+     *
+     *     <sheet name="Orders">
+     *     <row number="2"><value name="Total" type="number" formula="=B2*C2">12.5</value></row>
+     *     </sheet>
+     *
+     * @param ?int $headerRow the row with the names of the fields, from 1, or `null` if there is none
+     * @param string|int $sheet by name or 0-based index
+     * @throws \ValueError for an invalid argument
+     * @throws Exception see the class
+     */
+    public static function xml(
+        string $from,
+        string $to,
+        ?int $headerRow,
+        mixed $sheet,
+        bool $strict = false,
+        bool $valuesOnly = false,
+        ?Format $fromFormat = null,
+        ?int $memoryBudget = null,
+        ?string $tempDir = null,
+        bool $rawDates = false,
+        ?CsvOptions $fromCsv = null,
+        #[\SensitiveParameter]
+        ?string $fromPassword = null,
+        bool $removePassword = false,
+    ): ConversionReport {}
+
+    /**
+     * To SQL, an `INSERT` for each row, all in one transaction; each Formula is a
+     * loss. The table must be there: no `CREATE TABLE` is written. Dates and
+     * durations are texts. Without a `$headerRow` the columns are not named.
+     *
+     * Load the file with `mysql --default-character-set=utf8mb4`, with `psql`, or
+     * with `sqlite3 -bail`, which without `-bail` goes on after an error and keeps
+     * the other rows.
+     *
+     * @param ?int $headerRow the row with the names of the fields, from 1, or `null` if there is none
+     * @param string|int $sheet by name or 0-based index
+     * @param Database $database the one that reads the file
+     * @param string $table one name, also with a dot in it
+     * @throws \ValueError for an invalid argument
+     * @throws Exception see the class; an `InvalidUsage` also for a `$table` the database cannot have
+     */
+    public static function sql(
+        string $from,
+        string $to,
+        ?int $headerRow,
+        mixed $sheet,
+        Database $database,
+        string $table,
+        bool $strict = false,
+        bool $valuesOnly = false,
+        ?Format $fromFormat = null,
+        ?int $memoryBudget = null,
+        ?string $tempDir = null,
+        bool $rawDates = false,
+        ?CsvOptions $fromCsv = null,
+        #[\SensitiveParameter]
+        ?string $fromPassword = null,
+        bool $removePassword = false,
+    ): ConversionReport {}
 }
 
 /**
