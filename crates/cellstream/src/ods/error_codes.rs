@@ -100,3 +100,28 @@ pub(super) fn error_value(code: &str) -> ErrorValue {
         .find(|(localized, _)| *localized == code)
         .map_or_else(|| ErrorValue::from_code(code), |(_, value)| value.clone())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{LOCALIZED, error_value};
+    use crate::ErrorValue;
+
+    // Spec §9.3 (#800, #827 11.11): the codes that `LibreOffice` writes in 29
+    // languages, one line each (language, English code, localized code). The
+    // table has them all and no other.
+    #[test]
+    fn the_codes_of_libreoffice_in_every_language_read() {
+        let codes =
+            include_str!("../../tests/files/libreoffice/error-codes-by-language.txt").lines();
+        let mut met = std::collections::HashSet::new();
+        for line in codes {
+            let mut fields = line.split('\t').skip(1);
+            let (english, code) = (fields.next().unwrap(), fields.next().unwrap());
+            assert_eq!(error_value(code), ErrorValue::from_code(english), "{line}");
+            if code != english {
+                met.insert(code);
+            }
+        }
+        assert_eq!(met.len(), LOCALIZED.len());
+    }
+}
