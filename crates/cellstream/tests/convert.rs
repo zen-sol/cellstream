@@ -620,6 +620,30 @@ fn only_worksheets_are_converted() {
     assert_eq!(error.kind(), ErrorKind::Usage);
 }
 
+// Spec §6: a Workbook without worksheets is `Usage`, with `strict` too.
+#[test]
+fn a_workbook_of_charts_only_is_an_error() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut bytes = std::fs::read(files::fixture("sheet-kinds.xls")).unwrap();
+    for name in [b"\x05\x00work1", b"\x05\x00work2"] {
+        // BoundSheet8, [MS-XLS] 2.4.28: the type is before the name, 2 a chart.
+        let at = bytes.windows(name.len()).position(|found| found == name);
+        bytes[at.unwrap() - 1] = 2;
+    }
+    let source = dir.path().join("from.xls");
+    std::fs::write(&source, bytes).unwrap();
+    for (to, strict) in ["to.xlsx", "to.csv"]
+        .into_iter()
+        .flat_map(|to| [(to, false), (to, true)])
+    {
+        let target = dir.path().join(to);
+        let options = ConvertOptions::default().strict(strict);
+        let error = convert_path(&source, &target, options).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Usage, "{to} {strict}: {error}");
+        assert!(!target.exists());
+    }
+}
+
 // #827 11.7b: in a csv the Formulas, the Styles, the widths and the merged
 // ranges are never there, so they are not losses.
 #[test]

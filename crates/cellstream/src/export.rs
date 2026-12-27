@@ -743,6 +743,13 @@ impl Source {
         if let Some(selector) = chosen {
             return Ok(vec![find_worksheet(sheets, selector)?]);
         }
+        // Before any loss, or a strict export fails on a chart instead.
+        if sheets
+            .iter()
+            .all(|sheet| sheet.kind() != SheetKind::Worksheet)
+        {
+            return Err(no_worksheet());
+        }
         let mut worksheets = Vec::new();
         for (index, sheet) in sheets.iter().enumerate() {
             if sheet.kind() == SheetKind::Worksheet {
@@ -751,9 +758,6 @@ impl Source {
                 let message = format!("a {:?} has no Cells to export", sheet.kind());
                 self.log.lose_sheet(sheet, message)?;
             }
-        }
-        if worksheets.is_empty() {
-            return Err(no_worksheet());
         }
         Ok(worksheets)
     }
