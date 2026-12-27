@@ -903,13 +903,10 @@ phpspreadsheet/tests/data/Reader/Ods/issue.407.ods -> xlsx: ErrorValue 2
 phpspreadsheet/tests/data/Reader/Ods/issue.407.ods -> ods: ErrorValue 2
 phpspreadsheet/tests/data/Reader/Ods/issue.4528.ods -> xls: Formula 18
 phpspreadsheet/tests/data/Reader/Ods/issue.4528.ods -> xlsx: Formula 514
-phpspreadsheet/tests/data/Reader/Ods/leading0.N0.ods -> xls: error LimitExceeded
-phpspreadsheet/tests/data/Reader/Ods/leading0.N2.ods -> xls: error LimitExceeded
 phpspreadsheet/tests/data/Reader/Ods/nomimetype.ods -> csv: error UnsupportedFormat
 phpspreadsheet/tests/data/Reader/Ods/nomimetype.ods -> xls: error UnsupportedFormat
 phpspreadsheet/tests/data/Reader/Ods/nomimetype.ods -> xlsx: error UnsupportedFormat
 phpspreadsheet/tests/data/Reader/Ods/nomimetype.ods -> ods: error UnsupportedFormat
-phpspreadsheet/tests/data/Reader/Ods/odsstyles5.ods -> xls: error LimitExceeded
 phpspreadsheet/tests/data/Reader/XLS/HiddenSheet.xls -> csv: Sheet 1
 phpspreadsheet/tests/data/Reader/XLS/PageSetup.xls -> csv: Sheet 3
 phpspreadsheet/tests/data/Reader/XLS/RichTextFontSize.xls -> csv: Sheet 4
@@ -1008,7 +1005,6 @@ phpspreadsheet/tests/data/Reader/XLSX/issue.3833.units.xlsx -> xls: Formula 48
 phpspreadsheet/tests/data/Reader/XLSX/issue.3909b.xlsx -> xls: Formula 13
 phpspreadsheet/tests/data/Reader/XLSX/issue.3909b.xlsx -> xlsx: Formula 13
 phpspreadsheet/tests/data/Reader/XLSX/issue.3909b.xlsx -> ods: Formula 13
-phpspreadsheet/tests/data/Reader/XLSX/issue.3982.xlsx -> xls: error LimitExceeded
 phpspreadsheet/tests/data/Reader/XLSX/issue.4248.xlsx -> csv: Sheet 4
 phpspreadsheet/tests/data/Reader/XLSX/issue.4312c.xlsx -> csv: Sheet 1
 phpspreadsheet/tests/data/Reader/XLSX/issue.4629.xlsx -> csv: Sheet 1
@@ -1309,7 +1305,6 @@ poi/test-data/spreadsheet/51461.xls -> csv: Sheet 1
 poi/test-data/spreadsheet/51519.xlsx -> csv: Sheet 2
 poi/test-data/spreadsheet/51535.xls -> csv: Sheet 2
 poi/test-data/spreadsheet/51585.xlsx -> csv: Sheet 2
-poi/test-data/spreadsheet/51585.xlsx -> xls: error LimitExceeded
 poi/test-data/spreadsheet/51626.xlsx -> csv: Sheet 2
 poi/test-data/spreadsheet/51626_contact.xlsx -> csv: Sheet 2
 poi/test-data/spreadsheet/51675.xls -> csv: Sheet 2
@@ -1527,7 +1522,6 @@ poi/test-data/spreadsheet/BooleanFunctionsTestCaseData.xls -> ods: Formula 1
 poi/test-data/spreadsheet/Booleans.xlsx -> csv: Sheet 2
 poi/test-data/spreadsheet/BrNotClosed.xlsx -> csv: Sheet 2
 poi/test-data/spreadsheet/CVLKRA-KYC_Download_File_Structure_V3.1.xlsx -> csv: Sheet 29
-poi/test-data/spreadsheet/CVLKRA-KYC_Download_File_Structure_V3.1.xlsx -> xls: error LimitExceeded
 poi/test-data/spreadsheet/CodeFunctionTestCaseData.xls -> csv: Sheet 1
 poi/test-data/spreadsheet/ColumnStyle1dp.xls -> csv: Sheet 2
 poi/test-data/spreadsheet/ColumnStyle1dpColoured.xls -> csv: Sheet 2
