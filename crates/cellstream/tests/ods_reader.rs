@@ -900,18 +900,16 @@ fn a_colour_wins_over_the_inherited_colour_of_the_window() {
             let rich = cell.rich_text().unwrap();
             rich.runs()[1].font.as_ref().and_then(|font| font.color)
         };
-        row.cells().take(2).map(colour).collect::<Vec<_>>()
+        row.cells().map(colour).collect::<Vec<_>>()
     };
-    let expected = colours("source.xlsx");
-    assert_eq!(
-        expected,
-        [
-            Some(cellstream::Color::rgb(0, 255, 0)),
-            // The automatic colour, as each format reads it in a red Cell.
-            Some(cellstream::Color::rgb(0, 0, 0))
-        ],
-    );
-    assert_eq!(colours("source.ods"), expected);
+    let green = Some(cellstream::Color::rgb(0, 255, 0));
+    // The automatic colour, as each format reads it in a red Cell.
+    let automatic = Some(cellstream::Color::rgb(0, 0, 0));
+    // C1 of the xlsx has no colour of its own: the red of the Cell.
+    assert_eq!(colours("source.xlsx"), [green, automatic, None]);
+    // C1, where only the parent says it: the automatic colour as ODF
+    // inherits, not the red of LibreOffice (user decision, #827 11.11).
+    assert_eq!(colours("source.ods"), [green, automatic, automatic]);
 }
 
 /// The runs of a Cell in bold red of 20 points for each of `contents`, with
