@@ -90,6 +90,30 @@ fn the_first_visible_sheet_of_an_xlsx_is_active() {
     assert!(!xml.contains("bookViews"), "{xml}");
 }
 
+// The reason a Workbook without a visible Sheet is refused: what Excel does
+// with three files of its own, patched to have none (`Visible` of each Sheet in
+// the log: -1 visible, 0 hidden, 2 very hidden). The xlsx does not open, the
+// xls opens with no tab, the ods shows its first Sheet.
+#[test]
+fn excel_and_a_workbook_without_a_visible_sheet() {
+    let log = include_str!("files/excel/generation-log-sheet-visibility.json");
+    let log: serde_json::Value = serde_json::from_str(log.trim_start_matches('\u{feff}')).unwrap();
+    let log = &log["sheetVisibility"];
+    let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/files/excel");
+    for (name, sheets, excel) in [
+        ("hidden.xlsx", [Hidden, Hidden, VeryHidden], None),
+        ("hidden.xls", [Hidden, Hidden, VeryHidden], Some([0, 0, 2])),
+        ("hidden.ods", [Hidden, Hidden, Hidden], Some([-1, 0, 0])),
+    ] {
+        assert_eq!(log[name]["visible"], serde_json::json!(excel), "{name}");
+        let file = std::fs::read(format!("{folder}/sheet-visibility/{name}")).unwrap();
+        assert_eq!(read(file), sheets, "{name}");
+        // Unpatched, the same Workbook opens with its first Sheet visible.
+        let base = name.replace("hidden", "base");
+        assert_eq!(log[&base]["visible"][0], -1, "{base}");
+    }
+}
+
 #[test]
 fn a_csv_ignores_the_visibility() {
     assert_eq!(
