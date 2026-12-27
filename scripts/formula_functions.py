@@ -129,9 +129,10 @@ EXCEL_ARGUMENTS = {
     "WEBSERVICE": (None, 1, 1),
 }
 
-# Excel does not open an xlsx that calls one of these, with any number of
-# arguments (spec §5.2, #827 11.11 R37; `argument-counts.txt`).
-NOT_IN_XLSX = (
+# The macro functions that Excel does not open in an xlsx, and drops in an
+# ods, with any number of arguments (spec §5.2, #827 11.11 R37;
+# `argument-counts.txt`, `argument-counts-ods.txt`).
+MACRO_FUNCTIONS = (
     "ABSREF ACTIVE.CELL ADD.BAR ADD.COMMAND ADD.MENU ADD.TOOLBAR "
     "APP.TITLE ARGUMENT BREAK CALL CALLER CANCEL.KEY CHECK.COMMAND "
     "CREATE.OBJECT CUSTOM.REPEAT CUSTOM.UNDO DELETE.BAR DELETE.COMMAND "
@@ -152,7 +153,7 @@ NOT_IN_XLSX = (
 
 # Any number of arguments passes: `LET` and `LAMBDA` are the parser's, the
 # others are in doubt or cannot be typed in Excel (most of those are in
-# NOT_IN_XLSX, and ods takes them).
+# MACRO_FUNCTIONS, refused before).
 ANY_ARGUMENTS = set(
     "LAMBDA LET PY COPILOT PYTHON_STR PYTHON_TYPE PYTHON_TYPENAME _XLFN._LONGTEXT LONGTEXT "
     "ABSREF ACTIVE.CELL CALL CALLER EVALUATE GET.DOCUMENT INPUT LAST.ERROR SCENARIO.GET "
@@ -260,9 +261,9 @@ def main():
     ))
     print()
     print(rust_list(
-        "NOT_IN_XLSX",
-        "The functions that Excel does not open in an xlsx (spec 5.2, #827), sorted.",
-        NOT_IN_XLSX,
+        "MACRO_FUNCTIONS",
+        "The functions that Excel does not take in xlsx and ods (spec 5.2, #827), sorted.",
+        MACRO_FUNCTIONS,
     ))
     print()
     print("/// The arguments Excel takes, from the `...-params` rules of [MS-XLSX] 2.2.2")

@@ -551,7 +551,7 @@ fn xlsx_refuses_the_argument_counts_excel_does_not_open() {
     let verdicts = include_str!("../../tests/files/excel/argument-counts.txt");
     // Among them 109 names that Excel does not let type, refused with any
     // number (spec §5.2, user decision #827 11.11 R37).
-    assert_argument_counts(verdicts, super::xlsx_text, 2440, 0);
+    assert_argument_counts(verdicts, super::xlsx_text, 2440);
 }
 
 // Spec §5.2 (#113): ods refuses the numbers of arguments with which Excel
@@ -559,20 +559,18 @@ fn xlsx_refuses_the_argument_counts_excel_does_not_open() {
 #[test]
 fn ods_refuses_the_argument_counts_excel_drops() {
     let verdicts = include_str!("../../tests/files/excel/argument-counts-ods.txt");
-    // The 327 lines of the 109 names that Excel does not let type: it drops
-    // those Formulas, and they pass all the same (#827 11.11 R37).
-    assert_argument_counts(verdicts, super::ods_text, 2450, 327);
+    // Among them the 109 names that Excel does not let type, refused with any
+    // number as in xlsx (user decision #827 11.11 R37).
+    assert_argument_counts(verdicts, super::ods_text, 2450);
 }
 
 fn assert_argument_counts(
     verdicts: &str,
     translate: fn(&str) -> crate::Result<super::WrittenFormula>,
     lines: usize,
-    refused_by_excel_alone: usize,
 ) {
     let mut wrong = Vec::new();
     let mut checked = 0;
-    let mut alone = 0;
     for line in verdicts.lines() {
         let [name, _, count, verdict] = line.split(' ').collect::<Vec<_>>()[..] else {
             panic!("{line:?}");
@@ -589,14 +587,6 @@ fn assert_argument_counts(
             {
                 Some(ErrorKind::LimitExceeded)
             }
-            "no" if refused_by_excel_alone > 0
-                && super::functions::ARGUMENTS
-                    .iter()
-                    .all(|(known, ..)| *known != name) =>
-            {
-                alone += 1;
-                None
-            }
             "no" => Some(ErrorKind::InvalidValue),
             _ => panic!("{line:?}"),
         };
@@ -606,7 +596,7 @@ fn assert_argument_counts(
         checked += 1;
     }
     assert!(wrong.is_empty(), "{}: {wrong:#?}", wrong.len());
-    assert_eq!((checked, alone), (lines, refused_by_excel_alone));
+    assert_eq!(checked, lines);
 }
 
 // Spec §5.2 (#113): an unknown function passes, and so does one that Excel
@@ -619,19 +609,21 @@ fn xlsx_takes_any_number_of_arguments_of_functions_not_in_the_table() {
 }
 
 // Spec §5.2 (#827 11.11 R37): a macro function that Excel does not take in
-// an xlsx, in any case, and inside another call.
+// an xlsx or keeps in an ods, in any case, and inside another call.
 #[test]
-fn xlsx_refuses_the_functions_excel_does_not_open() {
+fn xlsx_and_ods_refuse_the_functions_excel_does_not_take() {
     for text in ["=EVALUATE(1,2,3)", "=sum(1,call(A1))"] {
-        let Err(error) = super::xlsx_text(text) else {
-            panic!("{text} passes");
-        };
-        assert_eq!(error.kind(), ErrorKind::InvalidValue, "{text}");
-        assert_eq!(
-            error.formula().map(crate::FormulaError::reason),
-            Some(FormulaErrorReason::UnavailableFunction),
-            "{text}"
-        );
+        for translate in [super::xlsx_text, super::ods_text] {
+            let Err(error) = translate(text) else {
+                panic!("{text} passes");
+            };
+            assert_eq!(error.kind(), ErrorKind::InvalidValue, "{text}");
+            assert_eq!(
+                error.formula().map(crate::FormulaError::reason),
+                Some(FormulaErrorReason::UnavailableFunction),
+                "{text}"
+            );
+        }
     }
 }
 
