@@ -66,7 +66,7 @@ foreach ($report->unreadContents as [$kind, $count]) {
 }
 ```
 
-> **A conversion always loses images, charts, comments, macros, pivot tables, data validations, conditional formats, tables and defined names**, because cellstream does not read them. It copies values, rich text, formulas, styles, number formats, column widths, merged cells and document properties.
+> **A conversion always loses images, charts, comments, macros, pivot tables, data validations, conditional formats, tables and defined names**, because cellstream does not read them. It copies values, rich text, formulas, styles, number formats, column widths, merged cells, frozen panes, page orientation, which sheet is active and document properties.
 
 ## Installation
 

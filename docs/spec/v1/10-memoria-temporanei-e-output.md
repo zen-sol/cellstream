@@ -4,7 +4,7 @@
 
 ([Contabilità e budget della memoria del Core in PHP](https://github.com/zen-sol/cellstream/issues/14))
 
-- **Per istanza**: ogni Reader e Writer ha il suo. Default **64 MB**, slegato da `memory_limit`. Valori sotto 1 MiB rifiutati. Nessun valore "illimitato".
+- **Per istanza**: ogni Reader e Writer ha il suo. Default **64 MB**, slegato da `memory_limit`. Valori sotto 1 MiB rifiutati. Nessun valore "illimitato". Una Conversion e un Export ne hanno anche uno per il `LossLog`, a parte e della stessa dimensione (quella del Writer per la Conversion, quella del Reader per l'Export): le Loss tenute nel report, oltre il quale si contano soltanto, e ciò che altro tengono fuori dal Reader e dal Writer, come i nomi degli Sheet e le Formule e i Rich Text della riga.
 - **Contabilità esplicita** (stima conservativa: capacità allocata più overhead stimato per voce) su: deposito delle stringhe in lettura, cache di deduplicazione della SST in scrittura, tabelle degli Style, buffer di riga, master delle formule condivise, celle unite, blocco di 32 righe di xls, singolo evento XML, singolo campo csv.
 - **Al raggiungimento**: il deposito delle stringhe si riversa su disco, la cache di deduplicazione si congela; tutto il resto dà `MemoryBudgetExceeded` (avvelenante).
 - **Non si contano** le strutture di dimensione fissa: il compressore deflate (circa 300 KB) e i blocchi che vanno e vengono dal suo thread (al più 4, ognuno con 64 KiB di XML e lo spazio per la sua forma compressa; §4.6). Rientra nel margine di §11.

@@ -153,7 +153,7 @@ Ciò che cellstream legge dalla sorgente di una Conversion e la destinazione non
 _Avoid_: warning, avviso, degradazione
 
 **Conversion Report**:
-L'elenco delle Loss di una Conversion: per ogni motivo quante sono e le prime, con lo Sheet, la Cell e la causa. A parte, gli Unread Content della sorgente.
+L'elenco delle Loss di una Conversion o di un Export: per ogni motivo quante sono e le prime, con lo Sheet, la Cell e la causa. A parte, gli Unread Content della sorgente.
 _Avoid_: log, summary
 
 ## Prodotto
