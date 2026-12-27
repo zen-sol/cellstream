@@ -1170,6 +1170,33 @@ fn the_names_are_in_the_memory_budget() {
     assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
 }
 
+// Spec §10.1 (#827 11.11 R14): U+FFFD takes 3 bytes for a character of one,
+// and the name that grows stays in the Memory Budget.
+#[test]
+fn the_names_that_grow_with_u_fffd_are_in_the_memory_budget() {
+    let dir = tempfile::tempdir().unwrap();
+    let export = |character: &str, prefix: fn(u32) -> u32| {
+        let names: Vec<String> = (0..10)
+            .map(|n| format!("{}{}", prefix(n), character.repeat(32_766)))
+            .collect();
+        let header = names.iter().map(|name| Value::String(name)).collect();
+        let from = xlsx(&dir, vec![(0, header)]);
+        let small = ReadOptions::default().memory_budget(cellstream::MIN_MEMORY_BUDGET);
+        let options = ExportOptions::default().read(small);
+        export::xml(&from, dir.path().join("to.xml"), 0.into(), Some(0), options)
+            .map(drop)
+            .map_err(|error| error.kind())
+    };
+    let different = |n| n;
+    assert_eq!(export("x", different), Ok(()));
+    assert_eq!(
+        export("\u{1}", different),
+        Err(ErrorKind::MemoryBudgetExceeded)
+    );
+    // A numbered name takes the place of the text: it is not counted twice.
+    assert_eq!(export("x", |_| 0), Ok(()));
+}
+
 // Spec §10.1: those of a Sheet are given back before the next one.
 #[test]
 fn the_names_of_one_sheet_at_a_time_are_in_the_memory_budget() {
