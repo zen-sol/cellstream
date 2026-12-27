@@ -12,98 +12,38 @@ use cellstream::{
     CellInput, ErrorKind, Format, ReadOptions, Reader, Style, StyleFidelity, WriteOptions, Writer,
 };
 
-const OPENED: &[&str] = &[
-    "DD/MM/YYYY",
-    "dd/mm/yyyy",
-    "YYYY-MM-DD HH:MM:SS",
-    "HH:MM",
-    "hh:mm AM/PM",
-    "hh:mm am/pm",
-    "[RED]0",
-    "[Red]0",
-    "[red]0",
-    "0;0;0;[Red]@",
-    "\"\"0",
-    "0\"\"",
-    "[$€-410] #,##0.00",
-    "€ #,##0.00",
-    "#,##0.00 €",
-    "0 \"kg\"",
-    "yyyy年m月",
-    "D MMMM YYYY",
-    "DDDD",
-    "GENERAL",
-    "general",
-    "General",
-    "0,00",
-    "0.0.0",
-    "[Blue][>5]0",
-    "[>5][Blue]0",
-    "[COLOR3]0",
-    "[Color 3]0",
-    "0E+00",
-    "S",
-    "ss.000",
-    "[HH]:MM",
-    "# ??/??",
-    "yyyy\"/\"mm",
-    "%0",
-    "0%",
-    "Dd",
-    "mmmmmm",
-    "yyy",
-    "0 x",
-    "@@",
-    "0/0",
-    "(0)",
-    "+0",
-    "0!",
-    "0^2",
-    "0&1",
-    "0=1",
-    "0<1",
-    "0{1}",
-    "0'a'",
-    "0`",
-    "0;[Red]-0",
-    "0 ]",
-    // Other forms Excel opens: letters that are no code, dates of the East
-    // Asian and Buddhist calendars, colours and conditions after the content.
-    "0 k",
-    "0 à",
-    "0 \\é",
-    "0 |",
-    "1/2",
-    "0 0/1 x",
-    ".",
-    "%",
-    "0[Red]",
-    "[h][>5]",
-    "[>5]0",
-    "[h] h",
-    "[m] m",
-    "General x",
-    "h:mm General",
-    "h.",
-    "yyyy ,",
-    "@,",
-    "@\\/",
-    "@\"/\"@",
-    // After an AM/PM Excel takes a `/`.
-    "@ AM/PM/",
-    "AM/PM /@",
-    "[$]0",
-    "ggge",
-    "[$-411]ggge\"年\"m\"月\"d\"日\"",
-    "aaaa",
-    "e",
-    "bb",
-    "B2yyyy/mm/dd",
-    "gg\"年\"m\"月\"",
-    "Generall",
-    "dd.mm.yyyy",
-    "d mmmm, yyyy",
+/// One format per line: format, what Excel does with it in xlsx and in xls,
+/// and the text the xlsx shows (`make-fixtures.ps1`).
+const VERDICTS: &str = include_str!("files/excel/number-format-verdicts.txt");
+
+/// Refused although Excel opens them: dates in the codes of the Italian
+/// interface, which show as `/02/giovedì` (spec §5.3.1), U+0001, which the
+/// ABNF of [MS-XLS] 2.4.126 does not hold, and `[DBNum10]`, which is none of
+/// `[DBNum1]` to `[DBNum4]`.
+const REFUSED_THOUGH_OPENED: [&str; 8] = [
+    "[DBNum10]0",
+    "gg/mm/aaaa",
+    "AAAA-MM-GG",
+    "g/mm/aa",
+    "gg mm aaaa",
+    "mm/gg/aaaa",
+    "gg\"/\"mm\"/\"aaaa",
+    "0 \u{1}",
 ];
+
+/// The formats of the verdicts that the writers take, or the ones they refuse.
+fn formats(taken: bool) -> Vec<String> {
+    VERDICTS
+        .lines()
+        .filter_map(|line| {
+            let mut fields = line.split('\t');
+            let format = fields.next().unwrap().replace("\\u{1}", "\u{1}");
+            let opened = fields.next().unwrap() == "opens" && fields.next().unwrap() == "opens";
+            let kept = opened && !REFUSED_THOUGH_OPENED.contains(&format.as_str());
+            (kept == taken).then_some(format)
+        })
+        .collect()
+}
 
 /// In a date the dot and the comma are text, which ods keeps.
 #[test]
@@ -119,52 +59,6 @@ fn ods_keeps_the_dots_and_commas_of_a_date() {
         );
     }
 }
-
-const REFUSED: &[&str] = &[
-    "0.00 kg",
-    "Standard",
-    "E+00",
-    "0e+00",
-    "ss.0000",
-    "\\",
-    "0\\",
-    "\"abc",
-    "0_",
-    "0*",
-    "0;;;;@",
-    "0 b",
-    "0 n",
-    "0 N",
-    "0 [",
-    "0 \"a",
-    "0 é",
-    "0 ñ",
-    "0 ḋ",
-    "n",
-    "E",
-    "yyyy B",
-    "@y",
-    "x/x",
-    "@/",
-    "/@",
-    "@ / @",
-    "0;0;0;@ / @",
-    "@/ AM/PM",
-    "0/",
-    "E+0",
-    "[h] [m]",
-    "0;0;[>5]0",
-    "0[Red][Blue]",
-    "[ Red]0",
-    "0 \u{1}",
-    // Excel opens these as `/02/giovedì`: Italian codes for a date.
-    "gg/mm/aaaa",
-    "AAAA-MM-GG",
-    "g/mm/aa",
-    "gg mm aaaa",
-    "mm/gg/aaaa",
-    "gg\"/\"mm\"/\"aaaa",
-];
 
 fn style(format: &str) -> Style {
     let mut style = Style::default();
@@ -198,11 +92,11 @@ fn read_back(format: Format, number_format: &str) -> Option<String> {
 #[test]
 fn xls_and_xlsx_keep_what_excel_opens_as_given() {
     for format in [Format::Xls, Format::Xlsx] {
-        for number_format in OPENED {
+        for number_format in &formats(true) {
             assert_eq!(
                 read_back(format, number_format).as_deref(),
                 // The default Number Format is no attribute (spec §5.3).
-                Some(*number_format).filter(|f| *f != "General"),
+                Some(number_format.as_str()).filter(|f| *f != "General"),
                 "{format:?} {number_format}"
             );
         }
@@ -212,7 +106,7 @@ fn xls_and_xlsx_keep_what_excel_opens_as_given() {
 #[test]
 fn every_format_refuses_what_excel_does_not_show() {
     for format in [Format::Xls, Format::Xlsx, Format::Ods] {
-        for number_format in REFUSED {
+        for number_format in &formats(false) {
             let error = writer(format, StyleFidelity::Approximate)
                 .add_style(style(number_format))
                 .unwrap_err();
@@ -235,7 +129,7 @@ fn a_date_in_italian_codes_names_the_ones_to_use() {
 
 #[test]
 fn ods_takes_what_excel_opens() {
-    for number_format in OPENED {
+    for number_format in &formats(true) {
         writer(Format::Ods, StyleFidelity::Approximate)
             .add_style(style(number_format))
             .unwrap();

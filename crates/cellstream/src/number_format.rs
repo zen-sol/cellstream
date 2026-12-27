@@ -928,38 +928,25 @@ mod tests {
     /// with any locale or none, anywhere in a section, once (spec §5.3, #810).
     #[test]
     fn for_writing_accepts_dbnum1_to_dbnum4() {
-        for format in [
-            "[DBNum1]0",
-            "[DBNum2][$-804]0",
-            "[DBNum3][$-409]0",
-            "[DBNum4][$-411]0",
-            "[$-804][DBNum1]0",
-            "[dbnum1]0",
-            "[DBNUM1]0",
-            "[DBNum1][Red]0",
-            "[Red][DBNum1]0",
-            "[>5][DBNum1]0;0",
-            "0[DBNum1]",
-            "[DBNum1]",
-            "[DBNum1]General",
-            "[DBNum1]@",
-            "[DBNum1]yyyy\"年\"m\"月\"",
-            "0;0;0;[DBNum1]@",
-        ] {
-            assert!(for_writing(format).is_ok(), "{format}");
-        }
-        for format in [
-            "[DBNum0]0",
-            "[DBNum5]0",
-            "[DBNum01]0",
-            "[DBNum]0",
-            "[DBNum1][DBNum2]0",
-        ] {
-            assert_eq!(
-                for_writing(format).unwrap_err().kind(),
-                ErrorKind::InvalidValue,
-                "{format}"
-            );
+        let verdicts = include_str!("../tests/files/excel/number-format-verdicts.txt");
+        for line in verdicts.lines() {
+            let fields: Vec<&str> = line.split('\t').collect();
+            let [format, xlsx, xls, _] = fields[..] else {
+                panic!("{line}");
+            };
+            if !format.to_ascii_lowercase().contains("[dbnum") {
+                continue;
+            }
+            // Excel opens `[DBNum10]`, which is none of 1 to 4.
+            if xlsx == "opens" && xls == "opens" && format != "[DBNum10]0" {
+                assert!(for_writing(format).is_ok(), "{format}");
+            } else {
+                assert_eq!(
+                    for_writing(format).unwrap_err().kind(),
+                    ErrorKind::InvalidValue,
+                    "{format}"
+                );
+            }
         }
     }
 

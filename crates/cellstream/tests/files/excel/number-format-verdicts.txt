@@ -1,0 +1,201 @@
+DD/MM/YYYY	opens	opens	29/02/2024
+dd/mm/yyyy	opens	opens	29/02/2024
+YYYY-MM-DD HH:MM:SS	opens	opens	2024-02-29 13:05:00
+HH:MM	opens	opens	13:05
+hh:mm AM/PM	opens	opens	01:05 PM
+hh:mm am/pm	opens	opens	01:05 PM
+[RED]0	opens	opens	45352
+[Red]0	opens	opens	45352
+[red]0	opens	opens	45352
+0;0;0;[Red]@	opens	opens	45352
+""0	opens	opens	45352
+0""	opens	opens	45352
+[$€-410] #,##0.00	opens	opens	€ 45.351,55
+€ #,##0.00	opens	opens	€ 45.351,55
+#,##0.00 €	opens	opens	45.351,55 €
+0 "kg"	opens	opens	45352 kg
+yyyy年m月	opens	opens	2024年2月
+D MMMM YYYY	opens	opens	29 febbraio 2024
+DDDD	opens	opens	giovedì
+GENERAL	opens	opens	45351,54514
+general	opens	opens	45351,54514
+General	opens	opens	45351,54514
+0,00	opens	opens	45.352
+0.0.0	opens	opens	45351,5,5
+[Blue][>5]0	opens	opens	45352
+[>5][Blue]0	opens	opens	45352
+[COLOR3]0	opens	opens	45352
+[Color 3]0	opens	opens	45352
+0E+00	opens	opens	5E+04
+S	opens	opens	0
+ss.000	opens	opens	00,000
+[HH]:MM	opens	opens	1088437:05
+# ??/??	opens	opens	45351  6/11
+yyyy"/"mm	opens	opens	2024/02
+%0	opens	opens	%4535155
+0%	opens	opens	4535155%
+Dd	opens	opens	29
+mmmmmm	opens	opens	febbraio
+yyy	opens	opens	2024
+0 x	opens	opens	45352 x
+@@	opens	opens	45351,5451
+0/0	opens	opens	90703/2
+(0)	opens	opens	(45352)
++0	opens	opens	+45352
+0!	opens	opens	45352!
+0^2	opens	opens	45352^2
+0&1	opens	opens	45352&1
+0=1	opens	opens	45352=1
+0<1	opens	opens	45352<1
+0{1}	opens	opens	45352{1}
+0'a'	opens	opens	45352'a'
+0`	opens	opens	45352`
+0;[Red]-0	opens	opens	45352
+0 ]	opens	opens	45352 ]
+0 k	opens	opens	45352 k
+0 à	opens	opens	45352 à
+0 \é	opens	opens	45352 é
+0 |	opens	opens	45352 |
+1/2	opens	opens	########
+0 0/1 x	opens	opens	45352 0/1 x
+.	opens	opens	45352,
+%	opens	opens	%
+0[Red]	opens	opens	45352
+[h][>5]	opens	opens	1088437
+[>5]0	opens	opens	45352
+[h] h	opens	opens	1088437 1088437
+[m] m	opens	opens	65306225 2
+General x	opens	opens	45351,54514 x
+h:mm General	opens	opens	13:05 0,499999942
+h.	opens	opens	13.
+yyyy ,	opens	opens	2024 ,
+@,	opens	opens	45351,5451
+@\/	opens	opens	45351,5451
+@"/"@	opens	opens	45351,5451
+@ AM/PM/	opens	opens	45351,5451
+AM/PM /@	opens	opens	45351,5451
+[$]0	opens	opens	45352
+ggge	opens	opens	2024
+[$-411]ggge"年"m"月"d"日"	opens	opens	令和6年2月29日
+aaaa	opens	opens	giovedì
+e	opens	opens	2024
+bb	opens	opens	67
+B2yyyy/mm/dd	opens	opens	1445/08/20
+gg"年"m"月"	opens	opens	年2月
+Generall	opens	opens	45351,5451l
+dd.mm.yyyy	opens	opens	29.02.2024
+d mmmm, yyyy	opens	opens	29 febbraio, 2024
+0.00 kg	refused	drops	
+Standard	refused	drops	
+E+00	refused	drops	
+0e+00	refused	drops	
+ss.0000	refused	drops	
+\	refused	drops	
+0\	refused	drops	
+"abc	refused	drops	
+0_	refused	drops	
+0*	refused	drops	
+0;;;;@	refused	drops	
+0 b	refused	drops	
+0 n	refused	drops	
+0 N	refused	drops	
+0 [	refused	drops	
+0 "a	refused	drops	
+0 é	refused	drops	
+0 ñ	refused	drops	
+0 ḋ	refused	drops	
+n	refused	drops	
+E	refused	drops	
+yyyy B	refused	drops	
+@y	refused	drops	
+x/x	refused	drops	
+@/	refused	drops	
+/@	refused	drops	
+@ / @	refused	drops	
+0;0;0;@ / @	refused	drops	
+@/ AM/PM	refused	drops	
+0/	refused	drops	
+E+0	refused	drops	
+[h] [m]	refused	drops	
+0;0;[>5]0	refused	drops	
+0[Red][Blue]	refused	drops	
+[ Red]0	refused	drops	
+0 \u{1}	opens	opens	45352 
+gg/mm/aaaa	opens	opens	/02/giovedì
+AAAA-MM-GG	opens	opens	giovedì-02-
+g/mm/aa	opens	opens	/02/aa
+gg mm aaaa	opens	opens	 02 giovedì
+mm/gg/aaaa	opens	opens	02//giovedì
+gg"/"mm"/"aaaa	opens	opens	/02/giovedì
+[DBNum0]0	refused	drops	
+[DBNum0][$-411]0	refused	drops	
+[DBNum0][$-412]0	refused	drops	
+[DBNum0][$-804]0	refused	drops	
+[DBNum0][$-404]0	refused	drops	
+[DBNum0][$-409]0	refused	drops	
+[DBNum0][$-410]0	refused	drops	
+[DBNum1]0	opens	opens	45352
+[DBNum1][$-411]0	opens	opens	四五三五二
+[DBNum1][$-412]0	opens	opens	四五三五二
+[DBNum1][$-804]0	opens	opens	四五三五二
+[DBNum1][$-404]0	opens	opens	四五三五二
+[DBNum1][$-409]0	opens	opens	45352
+[DBNum1][$-410]0	opens	opens	45352
+[DBNum2]0	opens	opens	45352
+[DBNum2][$-411]0	opens	opens	四伍参伍弐
+[DBNum2][$-412]0	opens	opens	四伍參伍貳
+[DBNum2][$-804]0	opens	opens	肆伍叁伍贰
+[DBNum2][$-404]0	opens	opens	肆伍參伍貳
+[DBNum2][$-409]0	opens	opens	45352
+[DBNum2][$-410]0	opens	opens	45352
+[DBNum3]0	opens	opens	45352
+[DBNum3][$-411]0	opens	opens	４５３５２
+[DBNum3][$-412]0	opens	opens	４５３５２
+[DBNum3][$-804]0	opens	opens	４５３５２
+[DBNum3][$-404]0	opens	opens	４５３５２
+[DBNum3][$-409]0	opens	opens	45352
+[DBNum3][$-410]0	opens	opens	45352
+[DBNum4]0	opens	opens	45352
+[DBNum4][$-411]0	opens	opens	45352
+[DBNum4][$-412]0	opens	opens	45352
+[DBNum4][$-804]0	opens	opens	45352
+[DBNum4][$-404]0	opens	opens	45352
+[DBNum4][$-409]0	opens	opens	45352
+[DBNum4][$-410]0	opens	opens	45352
+[DBNum5]0	refused	drops	
+[DBNum5][$-411]0	refused	drops	
+[DBNum5][$-412]0	refused	drops	
+[DBNum5][$-804]0	refused	drops	
+[DBNum5][$-404]0	refused	drops	
+[DBNum5][$-409]0	refused	drops	
+[DBNum5][$-410]0	refused	drops	
+[$-804][DBNum1]0	opens	opens	四五三五二
+[dbnum1]0	opens	opens	45352
+[DBNUM1]0	opens	opens	45352
+[DBNum]0	refused	drops	
+[DBNum01]0	refused	drops	
+[DBNum10]0	opens	opens	45352
+[DBNum1][DBNum2]0	refused	drops	
+[DBNum1][Red]0	opens	opens	45352
+[Red][DBNum1]0	opens	opens	45352
+[DBNum1][>5]0	opens	opens	45352
+[>5][DBNum1]0	opens	opens	45352
+[>5][DBNum1]0;0	opens	opens	45352
+0[DBNum1]	opens	opens	45352
+[DBNum1]General	opens	opens	45351,5451388889
+[DBNum1]	opens	opens	45351,5451388889
+[DBNum1]@	opens	opens	45351,5451
+[DBNum1]yyyy"年"m"月"	opens	opens	2024年2月
+[DBNum1]yyyy"年"m"月"d"日"	opens	opens	2024年2月29日
+[DBNum1]h:mm	opens	opens	13:05
+[DBNum1][h]:mm	opens	opens	1088437:05
+[DBNum1]# ?/?	opens	opens	45351 1/2
+[DBNum1]0.00E+00	opens	opens	4,54E+04
+0;[DBNum1]0	opens	opens	45352
+0;0;0;[DBNum1]@	opens	opens	45352
+[DBNum1][$-804]General;[Red]0	opens	opens	四万五千三百五十一,五四五一三八八八八九
+[DBNum1][$-F800]dddd	opens	opens	giovedì 29 febbraio 2024
+[DBNum1][$€-411]0	opens	opens	€四五三五二
+[NatNum1]0	refused	drops	
+[$-1130411]0	opens	opens	45352
+[DBNum1][$-1030411]0	opens	opens	45352
