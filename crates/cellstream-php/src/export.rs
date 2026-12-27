@@ -131,7 +131,8 @@ impl Export {
         strict = false,
         valuesOnly = false,
         rawDates = false,
-        removePassword = false
+        removePassword = false,
+        escapeFormulas = false
     ))]
     #[php(sensitive(fromPassword))]
     fn tsv(
@@ -148,6 +149,7 @@ impl Export {
         fromCsv: Option<&CsvOptions>,
         fromPassword: Coerced<Option<Bytes>>,
         removePassword: Coerced<bool>,
+        escapeFormulas: Coerced<bool>,
     ) -> PhpResult<ConversionReport> {
         let (from, to, header, options) = arguments(
             from,
@@ -165,6 +167,7 @@ impl Export {
         )?;
         let mut name = String::new();
         let sheet = sheet.0.selector(&mut name)?;
+        let options = options.escape_formulas(escapeFormulas.0);
         let report = export::tsv(from, to, sheet, header, options).or_throw()?;
         ConversionReport::read(&report)
     }

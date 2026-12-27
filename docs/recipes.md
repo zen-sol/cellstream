@@ -138,7 +138,7 @@ sqlite3 -bail shop.db < orders.sql
 - `mysql` must read the file as UTF-8, and `sqlite3` without `-bail` goes on after an error and keeps the other rows.
 - Dates are in ISO 8601 (`2026-12-25T10:30:00`). An empty cell and an error such as `#N/A` are `null`, or an empty field in TSV and Markdown.
 - Formulas are beside the values in JSON and XML. The other formats have no place for them: the report that every method returns, the same as that of `convert()`, counts them, unless you ask for `valuesOnly: true`.
-- A TSV keeps a text that starts with `=` as it is, and a spreadsheet that opens the file runs it as a formula: do not open there the texts of people you do not trust.
+- A TSV keeps a text that starts with `=` as it is, and a spreadsheet that opens the file runs it as a formula: if it holds text written by your users, add `escapeFormulas: true`.
 
 ## Files with a password
 
