@@ -95,16 +95,44 @@ pub(crate) fn gcm_tag_is_right(
     Ok(tag.ct_eq(&expected).into())
 }
 
+/// The chunk that a `Read` gives piece by piece.
+struct Chunk {
+    bytes: Box<[u8; CHUNK]>,
+    /// What of `bytes` is still to give.
+    start: usize,
+    end: usize,
+}
+
+impl Chunk {
+    fn new() -> Self {
+        Self {
+            bytes: Box::new([0; CHUNK]),
+            start: 0,
+            end: 0,
+        }
+    }
+
+    fn is_empty(&self) -> bool {
+        self.start == self.end
+    }
+
+    /// Moves into `buf` as many bytes as fit, and says how many.
+    fn give(&mut self, buf: &mut [u8]) -> usize {
+        let from = &self.bytes[self.start..self.end];
+        let read = from.len().min(buf.len());
+        buf[..read].copy_from_slice(&from[..read]);
+        self.start += read;
+        read
+    }
+}
+
 /// The bytes of `T`, decrypted.
 pub(crate) struct Deciphered<T> {
     inner: T,
     /// The encrypted bytes of `inner` still to read.
     left: u64,
     state: State,
-    chunk: Box<[u8; CHUNK]>,
-    /// What of `chunk` is still to give.
-    start: usize,
-    end: usize,
+    chunk: Chunk,
 }
 
 enum State {
@@ -148,9 +176,7 @@ impl<T: Read> Deciphered<T> {
             inner,
             left,
             state,
-            chunk: Box::new([0; CHUNK]),
-            start: 0,
-            end: 0,
+            chunk: Chunk::new(),
         })
     }
 
@@ -162,12 +188,12 @@ impl<T: Read> Deciphered<T> {
 
     /// Decrypts the next chunk.
     fn refill(&mut self) -> io::Result<()> {
-        (self.start, self.end) = (0, 0);
+        (self.chunk.start, self.chunk.end) = (0, 0);
         let len = usize::try_from(self.left).map_or(CHUNK, |left| left.min(CHUNK));
-        let chunk = &mut self.chunk[..len];
+        let chunk = &mut self.chunk.bytes[..len];
         self.inner.read_exact(chunk)?;
         self.left -= len as u64;
-        self.end = len;
+        self.chunk.end = len;
         match &mut self.state {
             State::Blowfish(cipher) => cipher.decrypt(chunk),
             State::AesCbc(cipher) => {
@@ -177,7 +203,7 @@ impl<T: Read> Deciphered<T> {
                 // entry that does not inflate.
                 let padding = chunk.last().map_or(0, |last| usize::from(*last));
                 if self.left == 0 && (1..=BLOCK).contains(&padding) {
-                    self.end -= padding;
+                    self.chunk.end -= padding;
                 }
             }
             State::AesGcm(cipher) => {
@@ -193,14 +219,10 @@ impl<T: Read> Deciphered<T> {
 
 impl<T: Read> Read for Deciphered<T> {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
-        if self.start == self.end && self.left > 0 && !buf.is_empty() {
+        if self.chunk.is_empty() && self.left > 0 && !buf.is_empty() {
             self.refill()?;
         }
-        let from = &self.chunk[self.start..self.end];
-        let read = from.len().min(buf.len());
-        buf[..read].copy_from_slice(&from[..read]);
-        self.start += read;
-        Ok(read)
+        Ok(self.chunk.give(buf))
     }
 }
 
@@ -211,10 +233,7 @@ pub(crate) struct Enciphered<T> {
     /// The bytes of `inner` still to read; `None` after the padding.
     left: Option<u64>,
     cipher: cbc::Encryptor<Aes256>,
-    chunk: Box<[u8; CHUNK]>,
-    /// What of `chunk` is still to give.
-    start: usize,
-    end: usize,
+    chunk: Chunk,
 }
 
 impl<T: Read> Enciphered<T> {
@@ -225,9 +244,7 @@ impl<T: Read> Enciphered<T> {
             inner,
             left: Some(len),
             cipher: cbc::Encryptor::inner_iv_init(cipher.clone(), &iv.into()),
-            chunk: Box::new([0; CHUNK]),
-            start: 0,
-            end: 0,
+            chunk: Chunk::new(),
         }
     }
 
@@ -238,38 +255,34 @@ impl<T: Read> Enciphered<T> {
 
     /// Encrypts the next chunk of the `left` bytes.
     fn refill(&mut self, left: u64) -> io::Result<()> {
-        (self.start, self.end) = (0, 0);
+        (self.chunk.start, self.chunk.end) = (0, 0);
         let filled = usize::try_from(left).map_or(CHUNK, |left| left.min(CHUNK));
-        self.inner.read_exact(&mut self.chunk[..filled])?;
+        self.inner.read_exact(&mut self.chunk.bytes[..filled])?;
         self.left = Some(left - filled as u64);
         let mut end = filled;
         if filled < CHUNK {
             // The last byte is the length of the padding.
             end = (filled / BLOCK + 1) * BLOCK;
-            self.chunk[filled..end].fill(0);
-            self.chunk[end - 1] = (end - filled).to_le_bytes()[0];
+            self.chunk.bytes[filled..end].fill(0);
+            self.chunk.bytes[end - 1] = (end - filled).to_le_bytes()[0];
             self.left = None;
         }
-        let blocks = Array::slice_as_chunks_mut(&mut self.chunk[..end]).0;
+        let blocks = Array::slice_as_chunks_mut(&mut self.chunk.bytes[..end]).0;
         self.cipher.encrypt_blocks(blocks);
-        self.end = end;
+        self.chunk.end = end;
         Ok(())
     }
 }
 
 impl<T: Read> Read for Enciphered<T> {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
-        if self.start == self.end
+        if self.chunk.is_empty()
             && !buf.is_empty()
             && let Some(left) = self.left
         {
             self.refill(left)?;
         }
-        let from = &self.chunk[self.start..self.end];
-        let read = from.len().min(buf.len());
-        buf[..read].copy_from_slice(&from[..read]);
-        self.start += read;
-        Ok(read)
+        Ok(self.chunk.give(buf))
     }
 }
 

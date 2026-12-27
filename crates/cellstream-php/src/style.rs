@@ -193,6 +193,25 @@ fn unknown_property<C: RegisteredClass>(name: &Bytes) -> PhpException {
     ))
 }
 
+/// The `without()` of `C`: a copy of `this` on which `clear` sets to `null`
+/// each of `properties`, or refuses its name.
+///
+/// # Errors
+///
+/// `\ArgumentCountError` for an argument by name, and the errors of `clear`.
+fn without_properties<C: RegisteredClass + Clone>(
+    this: &C,
+    properties: &[Coerced<Bytes>],
+    clear: impl Fn(&mut C, &Bytes) -> PhpResult<()>,
+) -> PhpResult<C> {
+    refuse_named_arguments::<C>("without")?;
+    let mut copy = this.clone();
+    for property in properties {
+        clear(&mut copy, &property.0)?;
+    }
+    Ok(copy)
+}
+
 impl Font {
     /// A Font of the Core as a PHP object.
     ///
@@ -344,10 +363,8 @@ impl Style {
     /// `\ValueError` for an unknown name, `\ArgumentCountError` for an argument
     /// by name.
     fn without(&self, properties: &[Coerced<Bytes>]) -> PhpResult<Self> {
-        refuse_named_arguments::<Self>("without")?;
-        let mut copy = self.clone();
-        for property in properties {
-            match property.0.0.as_slice() {
+        without_properties(self, properties, |copy, name| {
+            match name.0.as_slice() {
                 b"font" => copy.font = None,
                 b"fill" => copy.fill = None,
                 b"borders" => copy.borders = None,
@@ -361,10 +378,10 @@ impl Style {
                 b"hidden" => copy.hidden = None,
                 b"numberFormat" => copy.number_format = None,
                 b"indent" => copy.indent = None,
-                _ => return Err(unknown_property::<Self>(&property.0)),
+                _ => return Err(unknown_property::<Self>(name)),
             }
-        }
-        Ok(copy)
+            Ok(())
+        })
     }
 
     #[php(getter)]
@@ -575,10 +592,8 @@ impl Font {
     /// `\ValueError` for an unknown name, `\ArgumentCountError` for an argument
     /// by name.
     fn without(&self, properties: &[Coerced<Bytes>]) -> PhpResult<Self> {
-        refuse_named_arguments::<Self>("without")?;
-        let mut copy = self.clone();
-        for property in properties {
-            match property.0.0.as_slice() {
+        without_properties(self, properties, |copy, name| {
+            match name.0.as_slice() {
                 b"name" => copy.name = None,
                 b"size" => copy.size = None,
                 b"bold" => copy.bold = None,
@@ -587,10 +602,10 @@ impl Font {
                 b"strikethrough" => copy.strikethrough = None,
                 b"color" => copy.color = None,
                 b"script" => copy.script = None,
-                _ => return Err(unknown_property::<Self>(&property.0)),
+                _ => return Err(unknown_property::<Self>(name)),
             }
-        }
-        Ok(copy)
+            Ok(())
+        })
     }
 
     #[php(getter)]
@@ -733,19 +748,17 @@ impl Borders {
     /// `\ValueError` for an unknown name, `\ArgumentCountError` for an argument
     /// by name.
     fn without(&self, properties: &[Coerced<Bytes>]) -> PhpResult<Self> {
-        refuse_named_arguments::<Self>("without")?;
-        let mut copy = self.clone();
-        for property in properties {
-            match property.0.0.as_slice() {
+        without_properties(self, properties, |copy, name| {
+            match name.0.as_slice() {
                 b"top" => copy.top = None,
                 b"right" => copy.right = None,
                 b"bottom" => copy.bottom = None,
                 b"left" => copy.left = None,
                 b"diagonal" => copy.diagonal = None,
-                _ => return Err(unknown_property::<Self>(&property.0)),
+                _ => return Err(unknown_property::<Self>(name)),
             }
-        }
-        Ok(copy)
+            Ok(())
+        })
     }
 
     #[php(getter)]
@@ -877,10 +890,8 @@ impl Border {
     /// `\ValueError` for an unknown name and for `style`, never `null`,
     /// `\ArgumentCountError` for an argument by name.
     fn without(&self, properties: &[Coerced<Bytes>]) -> PhpResult<Self> {
-        refuse_named_arguments::<Self>("without")?;
-        let mut copy = self.clone();
-        for property in properties {
-            match property.0.0.as_slice() {
+        without_properties(self, properties, |copy, name| {
+            match name.0.as_slice() {
                 b"style" => {
                     return Err(exception::value_error(format!(
                         "{}::$style cannot be null",
@@ -888,10 +899,10 @@ impl Border {
                     )));
                 }
                 b"color" => copy.color = None,
-                _ => return Err(unknown_property::<Self>(&property.0)),
+                _ => return Err(unknown_property::<Self>(name)),
             }
-        }
-        Ok(copy)
+            Ok(())
+        })
     }
 
     #[php(getter)]

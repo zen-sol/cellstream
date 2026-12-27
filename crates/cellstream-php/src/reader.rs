@@ -24,7 +24,7 @@ use crate::exception::OrThrow;
 use crate::sheet::{self, Generation, Generator, Sheet};
 use crate::stream::{self, Target};
 use crate::style::Style;
-use crate::values::{Bytes, Cell, CsvOptions, DocumentProperties, Object, utf8};
+use crate::values::{Bytes, Cell, CsvOptions, DocumentProperties, Object, with_password};
 use crate::{exception, ini};
 
 /// Adds the classes of this module.
@@ -82,9 +82,9 @@ impl Reader {
         let memory_budget = ini::memory_budget(memoryBudget.0)?;
         let temp_dir = ini::temp_dir(tempDir.0)?;
         let mut options = read_options(format, memory_budget, &temp_dir, rawDates.0, csv)?;
-        if let Some(Bytes(password)) = password.0 {
-            options = options.password(utf8(&password, "$password")?);
-        }
+        options = with_password(options, password.0, "$password", |options, password| {
+            options.password(password)
+        })?;
         let reader = match stream::target(path, "$path")? {
             Target::Path(path) => {
                 let path = stream::allowed_path(path).or_throw()?;

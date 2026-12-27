@@ -254,6 +254,23 @@ pub fn utf8<'a>(bytes: &'a [u8], what: &str) -> Result<&'a str, Refused> {
     std::str::from_utf8(bytes).map_err(|_| exception::invalid_value(format!("{what} is not UTF-8")))
 }
 
+/// `options` with the password of the argument `name`, if there is one.
+///
+/// # Errors
+///
+/// `InvalidValue` when the password is not UTF-8.
+pub fn with_password<O>(
+    options: O,
+    password: Option<Bytes>,
+    name: &str,
+    set: impl FnOnce(O, &str) -> O,
+) -> Result<O, Refused> {
+    match password {
+        Some(Bytes(password)) => Ok(set(options, utf8(&password, name)?)),
+        None => Ok(options),
+    }
+}
+
 /// The object of `value` if it is a `class`, a class or interface of PHP.
 pub fn instance_of<'a>(value: &'a Zval, class: &str) -> Option<&'a ZendObject> {
     let class = ClassEntry::try_find(class)?;

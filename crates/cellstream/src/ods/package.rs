@@ -12,7 +12,7 @@ use flate2::Compression;
 use sha1::Sha1;
 use sha2::{Digest, Sha256};
 
-use super::decrypt::{CHECKED, MANIFEST};
+use super::decrypt::{AES_CBC, CHECKED, MANIFEST, SHA256, SHA256_1K};
 use super::{CONTENT, MANIFEST_NS, MEDIA_TYPE};
 use crate::encryption::{encode, random};
 use crate::memory::{Charge, MemoryBudget};
@@ -169,13 +169,13 @@ impl<W: Write> Package<W> {
         let _ = write!(
             self.manifest,
             "{entry} manifest:size=\"{len}\">\
-             <manifest:encryption-data manifest:checksum-type=\"{MANIFEST_NS}#sha256-1k\" \
+             <manifest:encryption-data manifest:checksum-type=\"{SHA256_1K}\" \
              manifest:checksum=\"{checksum}\">\
              <manifest:algorithm \
-             manifest:algorithm-name=\"http://www.w3.org/2001/04/xmlenc#aes256-cbc\" \
+             manifest:algorithm-name=\"{AES_CBC}\" \
              manifest:initialisation-vector=\"{vector}\"/>\
              <manifest:start-key-generation \
-             manifest:start-key-generation-name=\"http://www.w3.org/2000/09/xmldsig#sha256\" \
+             manifest:start-key-generation-name=\"{SHA256}\" \
              manifest:key-size=\"32\"/>\
              <manifest:key-derivation manifest:key-derivation-name=\"PBKDF2\" \
              manifest:iteration-count=\"{ROUNDS}\" manifest:salt=\"{salt}\" \
