@@ -1,23 +1,27 @@
 //! Export of the data of a Workbook to a format that is no File Format, one
 //! function for each (spec §6, #645).
 //!
-//! Only the Values go there, one row at a time in constant memory: Styles,
-//! column widths and merged ranges are ignored. The Sheet is read twice, the
-//! first time for its widest row, so that every row has the same fields.
+//! Only the Values go there, and the Formulas where the format has a place for
+//! them, one row at a time in constant memory: Styles, column widths and
+//! merged ranges are ignored. Each Sheet is read twice, the first time for its
+//! widest row, so that every row has the same fields.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::fs::File;
 use std::io::{BufWriter, Write as _};
 use std::path::{Path, PathBuf};
 
-use crate::convert::{LossLog, check_paths, find_worksheet, open_source, open_unprotected};
+use crate::convert::{
+    LossLog, check_paths, find_worksheet, no_worksheet, open_source, open_unprotected,
+};
 use crate::error::column_name;
 use crate::memory::Charge;
 use crate::output::{PendingRename, SiblingFile};
 use crate::{
     CellRef, ConversionReport, Error, ErrorKind, Format, Location, LossReason, ReadOptions, Reader,
-    Result, RowRef, SheetSelector, Value, csv, open_path,
+    Result, RowRef, SheetKind, SheetSelector, Value, csv, open_path,
 };
 
 /// Options of every export.
@@ -39,6 +43,7 @@ use crate::{
 pub struct ExportOptions {
     read: ReadOptions,
     strict: bool,
+    values_only: bool,
     remove_password: bool,
 }
 
@@ -59,6 +64,14 @@ impl ExportOptions {
         self
     }
 
+    /// Exports the Cached Results without the Formulas, which are then not a
+    /// loss. Off by default.
+    #[must_use]
+    pub fn values_only(mut self, values_only: bool) -> Self {
+        self.values_only = values_only;
+        self
+    }
+
     /// Exports a source with a password, whose content anyone can then read:
     /// without this it is an error. It changes nothing for a source without
     /// a password. Off by default.
@@ -69,22 +82,30 @@ impl ExportOptions {
     }
 }
 
-/// Exports one Sheet of the Workbook at `from` to a new JSON file at `to`.
+/// Exports the Workbook at `from` to a new JSON file at `to`: the worksheet
+/// `sheet`, or with `None` all of them, the hidden ones too; the Sheets of
+/// another kind, such as a chart, are then left out, a loss of the report.
 ///
-/// `header_row` is the 0-based row with the names of the fields: the rows
-/// below it are exported, the ones above are not. With `None` there is no
-/// header, and every row is exported. A column without a name has its letter
-/// (`B`), and a name already used has a number (`Total_2`).
+/// `header_row`, the same for every Sheet, is the 0-based row with the names
+/// of the fields: the rows below it are exported, the ones above are not. With
+/// `None` there is no header, and every row is exported. A column without a
+/// name has its letter (`B`), and a name already used has a number
+/// (`Total_2`).
 ///
 /// Every row has all the fields, `null` for an empty Cell; an empty row is
-/// left out. The `row` is the number that Excel shows, from 1:
+/// left out. The `row` is the number that Excel shows, from 1, and `formulas`
+/// is only in the rows that have one, without
+/// [`values_only`](ExportOptions::values_only):
 ///
 /// ```json
 /// {"sheets": [{"name": "Orders", "rows": [
-///   {"row": 2, "values": {"Customer": "Ada", "Total": 12.5}}
+///   {"row": 2, "values": {"Customer": "Ada", "Total": 12.5}, "formulas": {"Total": "=B2*C2"}}
 /// ]}]}
 /// ```
 ///
+/// A Formula that cannot be read is a loss, and its Cell keeps the Value. An
+/// array Formula has its text only, and one in the header only gives the name:
+/// neither is a loss.
 /// Dates are in ISO 8601 (`2026-12-25T10:30:00`), Durations as `36:30:00`,
 /// Numbers as in a csv. An Error Value is `null`, and a loss of the report.
 /// As with [`create_path`](crate::create_path), `to` never holds a partial
@@ -93,8 +114,9 @@ impl ExportOptions {
 /// # Errors
 ///
 /// - [`ErrorKind::Usage`] if `from` and `to` are the same file, for a `sheet`
-///   that is not there or is not a worksheet, or for a `from` with a password
-///   without [`remove_password`](ExportOptions::remove_password);
+///   that is not there or is not a worksheet, for a Workbook without
+///   worksheets, or for a `from` with a password without
+///   [`remove_password`](ExportOptions::remove_password);
 /// - with [`strict`](ExportOptions::strict), the first loss;
 /// - those of [`open_path`](crate::open_path) and of the methods of
 ///   [`Reader`], and [`ErrorKind::Io`] if `to` cannot be written.
@@ -109,49 +131,66 @@ impl ExportOptions {
 /// let to = dir.join("cellstream-doc-export.json");
 /// std::fs::write(&from, "Customer,City\r\nAda,Rome\r\n")?;
 ///
-/// export::json(&from, &to, 0, Some(0), ExportOptions::default())?;
+/// export::json(&from, &to, None, Some(0), ExportOptions::default())?;
 /// let json = std::fs::read_to_string(&to)?;
 /// assert!(json.contains(r#"{"row": 2, "values": {"Customer": "Ada", "City": "Rome"}}"#));
 /// # std::fs::remove_file(from).ok();
 /// # std::fs::remove_file(to).ok();
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
-pub fn json<'a>(
+pub fn json(
     from: impl AsRef<Path>,
     to: impl AsRef<Path>,
-    sheet: impl Into<SheetSelector<'a>>,
+    sheet: Option<SheetSelector<'_>>,
     header_row: Option<u32>,
     options: ExportOptions,
 ) -> Result<ConversionReport> {
     let mut source = Source::open(from.as_ref(), to.as_ref(), options)?;
-    let index = find_worksheet(source.reader.sheets()?, sheet.into())?;
+    let sheets = source.worksheets(sheet)?;
     let mut out = Output::create(to.as_ref())?;
     out.text("{\"sheets\": [")?;
-    let table = source.table(index, header_row)?;
-    out.text("{\"name\": ")?;
-    out.json_string(&table.sheet)?;
-    out.text(", \"rows\": [")?;
-    let mut first = true;
-    source.rows(&table, |row, log| {
-        out.text(if first { "\n" } else { ",\n" })?;
-        first = false;
-        let number = u64::from(row.index()) + 1;
-        out.text(&format!("  {{\"row\": {number}, \"values\": {{"))?;
-        table.fields(row, |column, name, cell| {
-            if column > 0 {
-                out.text(", ")?;
-            }
-            out.json_string(name)?;
-            out.text(": ")?;
-            let value = cell.map_or(Value::Empty, |cell| cell.value());
-            if let Value::Error(code) = &value {
-                table.lose_error(log, code.code(), row.index(), column)?;
-            }
-            out.json_value(&value)
+    for (at, index) in sheets.into_iter().enumerate() {
+        let table = source.table(index, header_row)?;
+        out.text(if at == 0 { "" } else { ", " })?;
+        out.text("{\"name\": ")?;
+        out.json_string(&table.sheet)?;
+        out.text(", \"rows\": [")?;
+        let mut first = true;
+        source.rows(table, |table, row, log| {
+            out.text(if first { "\n" } else { ",\n" })?;
+            first = false;
+            let number = u64::from(row.index()) + 1;
+            out.text(&format!("  {{\"row\": {number}, \"values\": {{"))?;
+            table.fields(row, |column, name, cell| {
+                if column > 0 {
+                    out.text(", ")?;
+                }
+                out.json_string(name)?;
+                out.text(": ")?;
+                let value = cell.map_or(Value::Empty, |cell| cell.value());
+                if let Value::Error(code) = &value {
+                    table.lose_error(log, code.code(), row.index(), column)?;
+                }
+                out.json_value(&value)
+            })?;
+            out.text("}")?;
+            let mut formulas = false;
+            table.fields(row, |column, name, cell| {
+                let Some(formula) = table.formula(log, cell, row.index(), column)? else {
+                    return Ok(());
+                };
+                let before = if formulas { ", " } else { ", \"formulas\": {" };
+                formulas = true;
+                out.text(before)?;
+                out.json_string(name)?;
+                out.text(": ")?;
+                out.json_string(&formula)
+            })?;
+            out.text(if formulas { "}}" } else { "}" })
         })?;
-        out.text("}}")
-    })?;
-    out.text("\n]}]}\n")?;
+        out.text("\n]}")?;
+    }
+    out.text("]}\n")?;
     source.log.count_unread(&mut source.reader)?;
     out.finish()?;
     Ok(source.log.report)
@@ -161,6 +200,7 @@ pub fn json<'a>(
 struct Source {
     path: PathBuf,
     read: ReadOptions,
+    values_only: bool,
     reader: Reader<File>,
     log: LossLog,
 }
@@ -188,9 +228,37 @@ impl Source {
         Ok(Self {
             path: from.to_path_buf(),
             read,
+            values_only: options.values_only,
             reader,
             log,
         })
+    }
+
+    /// The indexes of the worksheets to export: the `chosen` one, or all of
+    /// them, and then each other Sheet is a loss.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] for a `chosen` that is not there or is not a
+    /// worksheet, or for a Workbook without worksheets.
+    fn worksheets(&mut self, chosen: Option<SheetSelector<'_>>) -> Result<Vec<usize>> {
+        let sheets = self.reader.sheets()?;
+        if let Some(selector) = chosen {
+            return Ok(vec![find_worksheet(sheets, selector)?]);
+        }
+        let mut worksheets = Vec::new();
+        for (index, sheet) in sheets.iter().enumerate() {
+            if sheet.kind() == SheetKind::Worksheet {
+                worksheets.push(index);
+            } else {
+                let message = format!("a {:?} has no Cells to export", sheet.kind());
+                self.log.lose_sheet(sheet, message)?;
+            }
+        }
+        if worksheets.is_empty() {
+            return Err(no_worksheet());
+        }
+        Ok(worksheets)
     }
 
     /// Reads the Sheet at `index` to its end for its widest row and the names
@@ -224,15 +292,18 @@ impl Source {
             index,
             sheet,
             header_row,
+            values_only: self.values_only,
             names: field_names(header, width),
+            charge,
         })
     }
 
-    /// Gives to `write` the rows of `table` that are not empty, in order.
+    /// Gives to `write` the rows of `table` that are not empty, in order, then
+    /// gives back what its names hold of the Memory Budget.
     fn rows(
         &mut self,
-        table: &Table,
-        mut write: impl FnMut(&RowRef<'_>, &mut LossLog) -> Result<()>,
+        mut table: Table,
+        mut write: impl FnMut(&Table, &RowRef<'_>, &mut LossLog) -> Result<()>,
     ) -> Result<()> {
         // A csv is read once: again from its start, it is opened again.
         if matches!(self.reader, Reader::Csv(_)) {
@@ -242,9 +313,10 @@ impl Source {
         while let Some(row) = self.reader.next_row()? {
             let above = table.header_row.is_some_and(|header| row.index() <= header);
             if !above && filled(&row).next().is_some() {
-                write(&row, &mut self.log)?;
+                write(&table, &row, &mut self.log)?;
             }
         }
+        table.charge.clear(&mut self.log.budget);
         Ok(())
     }
 }
@@ -258,8 +330,11 @@ struct Table {
     index: usize,
     sheet: String,
     header_row: Option<u32>,
+    values_only: bool,
     /// The names of the fields, one for each column from the first.
     names: Vec<String>,
+    /// What the names hold of the Memory Budget.
+    charge: Charge,
 }
 
 impl Table {
@@ -278,15 +353,40 @@ impl Table {
         Ok(())
     }
 
+    /// The Formula of `cell`, if the export writes it; one that cannot be read
+    /// is a loss.
+    fn formula<'r>(
+        &self,
+        log: &mut LossLog,
+        cell: Option<CellRef<'r>>,
+        row: u32,
+        column: usize,
+    ) -> Result<Option<Cow<'r, str>>> {
+        let Some(cell) = cell.filter(|cell| !self.values_only && cell.has_formula()) else {
+            return Ok(None);
+        };
+        let formula = cell.formula();
+        if formula.is_none() {
+            let error = Error::new(ErrorKind::InvalidValue, "the Formula cannot be read")
+                .with_location(self.location(row, column));
+            log.add(LossReason::Formula, error)?;
+        }
+        Ok(formula)
+    }
+
     /// Reports the Error Value `code` of a Cell, which becomes `null`.
     fn lose_error(&self, log: &mut LossLog, code: &str, row: u32, column: usize) -> Result<()> {
-        let at = Location::default()
+        let message = format!("an export has no Error Values: {code} becomes null");
+        let error =
+            Error::new(ErrorKind::InvalidValue, message).with_location(self.location(row, column));
+        log.add(LossReason::ErrorValue, error)
+    }
+
+    fn location(&self, row: u32, column: usize) -> Location {
+        Location::default()
             .with_sheet(&self.sheet)
             .with_row(row)
-            .with_column(u16::try_from(column).unwrap_or(u16::MAX));
-        let message = format!("an export has no Error Values: {code} becomes null");
-        let error = Error::new(ErrorKind::InvalidValue, message).with_location(at);
-        log.add(LossReason::ErrorValue, error)
+            .with_column(u16::try_from(column).unwrap_or(u16::MAX))
     }
 }
 

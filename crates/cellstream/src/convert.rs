@@ -530,9 +530,9 @@ fn is_refusal(error: &Error) -> bool {
     )
 }
 
-/// The error of a Workbook with no Sheet to convert.
-fn no_worksheet() -> Error {
-    Error::new(ErrorKind::Usage, "the Workbook has no worksheet to convert")
+/// The error of a Workbook with no Sheet to convert or to export.
+pub(crate) fn no_worksheet() -> Error {
+    Error::new(ErrorKind::Usage, "the Workbook has no worksheet")
 }
 
 /// The index of the worksheet that `selector` names among `sheets`.
@@ -590,6 +590,17 @@ impl LossLog {
         }
         self.note(reason, error);
         Ok(())
+    }
+
+    /// Adds the loss of `sheet`, left out for the reason in `message`.
+    ///
+    /// # Errors
+    ///
+    /// The loss itself if the conversion is strict.
+    pub(crate) fn lose_sheet(&mut self, sheet: &SheetInfo, message: String) -> Result<()> {
+        let error = Error::new(ErrorKind::InvalidValue, message)
+            .with_location(Location::default().with_sheet(sheet.name()));
+        self.add(LossReason::Sheet, error)
     }
 
     /// Adds the loss of a conversion that is not strict.
@@ -668,7 +679,7 @@ impl Conversion {
                 copied = true;
             } else {
                 let message = format!("a {:?} has no Cells to convert", sheet.kind());
-                self.lose_sheet(&sheet, message)?;
+                self.log.lose_sheet(&sheet, message)?;
             }
         }
         if copied { Ok(()) } else { Err(no_worksheet()) }
@@ -696,16 +707,11 @@ impl Conversion {
             if index != taken
                 && let Some(sheet) = self.sheet(index)?
             {
-                self.lose_sheet(&sheet, "a csv holds one Sheet only".to_owned())?;
+                let message = "a csv holds one Sheet only".to_owned();
+                self.log.lose_sheet(&sheet, message)?;
             }
         }
         Ok(taken)
-    }
-
-    fn lose_sheet(&mut self, sheet: &SheetInfo, message: String) -> Result<()> {
-        let error = Error::new(ErrorKind::InvalidValue, message)
-            .with_location(Location::default().with_sheet(sheet.name()));
-        self.log.add(LossReason::Sheet, error)
     }
 
     /// Copies the worksheet at `index`. A first pass over its rows gives its
