@@ -11,11 +11,9 @@ use cellstream::{
     WriteOptions, Writer,
 };
 
-const WORKBOOKS: [Format; 3] = [Format::Xls, Format::Xlsx, Format::Ods];
+use crate::helpers::text_range as range;
 
-fn range(text: &str) -> CellRange {
-    text.parse().unwrap()
-}
+const WORKBOOKS: [Format; 3] = [Format::Xls, Format::Xlsx, Format::Ods];
 
 fn total() -> CellInput<'static> {
     CellInput::new(1.0).with_formula("=SUM(A1:A3)")

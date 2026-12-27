@@ -16,17 +16,10 @@ mod cells;
 #[path = "common/package.rs"]
 mod package;
 
+use crate::helpers::part;
 use crate::soffice::Soffice;
 use cells::cells;
 use package::parts;
-
-fn part(file: &[u8], name: &str) -> String {
-    parts(file)
-        .into_iter()
-        .find(|(n, _)| n == name)
-        .map(|(_, text)| text)
-        .expect("part missing")
-}
 
 /// The XML between `<sheetData>` and `</sheetData>`.
 fn sheet_data(file: &[u8], index: usize) -> String {

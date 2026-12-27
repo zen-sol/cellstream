@@ -24,6 +24,13 @@ mod default_width;
 mod export;
 mod formula_errors;
 mod frozen_panes;
+#[path = "common/helpers.rs"]
+#[expect(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "the helpers of a test crate: a failure is a failing test"
+)]
+mod helpers;
 mod io_errors;
 mod model;
 mod normal_font;

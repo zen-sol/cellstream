@@ -8,9 +8,9 @@
 use std::io::Cursor;
 
 use cellstream::{
-    ArrayKind, BorderStyle, Borders, CellInput, CellRange, Color, Date, DateTime,
-    DocumentProperties, Duration, ErrorKind, ErrorValue, Format, HAlign, ReadOptions,
-    SheetVisibility, Style, StyleFidelity, Timestamp, Value, WriteOptions, Writer, ods,
+    ArrayKind, BorderStyle, Borders, CellInput, Color, Date, DateTime, DocumentProperties,
+    Duration, ErrorKind, ErrorValue, Format, HAlign, ReadOptions, SheetVisibility, Style,
+    StyleFidelity, Timestamp, Value, WriteOptions, Writer, ods,
 };
 
 #[path = "common/cells.rs"]
@@ -19,6 +19,7 @@ mod cells;
 #[path = "common/package.rs"]
 mod package;
 
+use crate::helpers::range;
 use cells::cells;
 use package::parts;
 
@@ -1554,10 +1555,6 @@ fn automatic_styles_precede_the_body() {
         "{}",
         tables(&file)
     );
-}
-
-fn range(first_row: u32, first_column: u16, last_row: u32, last_column: u16) -> CellRange {
-    CellRange::new(first_row, first_column, last_row, last_column).unwrap()
 }
 
 // Spec §5.5, §9.3 (Q30), ODF 1.4 Part 3 §9.1.5, §19.681, §19.683: the

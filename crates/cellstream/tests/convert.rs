@@ -11,11 +11,11 @@ use std::io::Write as _;
 use std::path::{Path, PathBuf};
 
 use cellstream::{
-    ArrayKind, BorderStyle, Borders, CellInput, CellRange, ConversionReport, ConvertOptions,
-    CsvOptions, DocumentProperties, Error, ErrorKind, ErrorValue, Font, Format, FormulaErrorReason,
-    LossReason, PageOrientation, PropertyValue, ReadOptions, RichText, SheetInfo, SheetKind,
-    SheetOptions, SheetVisibility, Style, StyleFidelity, TextRun, Timestamp, UnreadContent, Value,
-    WriteOptions, convert_path, create_path, open_path,
+    ArrayKind, BorderStyle, Borders, CellInput, ConversionReport, ConvertOptions, CsvOptions,
+    DocumentProperties, ErrorKind, ErrorValue, Font, Format, FormulaErrorReason, LossReason,
+    PageOrientation, PropertyValue, ReadOptions, RichText, SheetInfo, SheetKind, SheetOptions,
+    SheetVisibility, Style, StyleFidelity, TextRun, Timestamp, UnreadContent, Value, WriteOptions,
+    convert_path, create_path, open_path,
 };
 use tempfile::TempDir;
 
@@ -24,6 +24,8 @@ use tempfile::TempDir;
 mod files;
 #[path = "common/package.rs"]
 mod package;
+
+use crate::helpers::{place, text_range as range};
 
 const WORKBOOKS: [Format; 3] = [Format::Xls, Format::Xlsx, Format::Ods];
 
@@ -34,10 +36,6 @@ fn extension(format: Format) -> &'static str {
         Format::Ods => "ods",
         _ => "csv",
     }
-}
-
-fn range(text: &str) -> CellRange {
-    text.parse().unwrap()
 }
 
 fn styled(change: impl FnOnce(&mut Style)) -> Style {
@@ -77,12 +75,6 @@ fn text(path: &Path) -> String {
 fn counts(report: &ConversionReport) -> Vec<(LossReason, u64)> {
     let losses = report.losses().iter();
     losses.map(|loss| (loss.reason(), loss.count())).collect()
-}
-
-/// Where `error` is: its Sheet, row and column.
-fn place(error: &Error) -> (Option<&str>, Option<u32>, Option<u16>) {
-    let location = error.location();
-    (location.sheet(), location.row(), location.column())
 }
 
 fn convert(from: &Path, to: &Path) -> cellstream::Result<ConversionReport> {
