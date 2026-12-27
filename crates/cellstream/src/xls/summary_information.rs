@@ -279,7 +279,7 @@ fn decode_custom(stream: &[u8], budget: &mut MemoryBudget) -> Result<Vec<(String
     };
     let mut custom = CustomProperties::default();
     let read = read_dictionary(set, count, &mut custom, budget);
-    custom.charge.clear(budget);
+    custom.release(budget);
     read.map_err(|error| error.at_part(DOCUMENT_STREAM_NAME))?;
     Ok(custom.values)
 }

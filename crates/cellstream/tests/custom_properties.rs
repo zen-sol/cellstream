@@ -5,7 +5,7 @@
     reason = "the helpers of a test crate: a failure is a failing test"
 )]
 
-use std::io::{Cursor, Read, Write};
+use std::io::{Cursor, Write};
 
 use cellstream::{
     DocumentProperties, ErrorKind, Format, PropertyValue, ReadOptions, Reader, Timestamp,
@@ -17,9 +17,12 @@ use cellstream::{
 mod files;
 #[path = "common/package.rs"]
 mod package;
+#[path = "common/rezip.rs"]
+mod rezip;
 
 use files::fixture;
 use package::parts;
+use rezip::with_part;
 
 const FORMATS: [Format; 3] = [Format::Xlsx, Format::Xls, Format::Ods];
 
@@ -49,26 +52,6 @@ fn create(format: Format, properties: DocumentProperties) -> cellstream::Result<
 
 fn read(file: Vec<u8>) -> cellstream::Result<DocumentProperties> {
     Reader::open(Cursor::new(file), ReadOptions::default())?.properties()
-}
-
-/// A copy of the ZIP `file` with the part `name` holding `text`.
-fn with_part(file: &[u8], name: &str, text: &str) -> Vec<u8> {
-    let mut archive = zip::ZipArchive::new(Cursor::new(file)).unwrap();
-    let mut out = zip::ZipWriter::new(Cursor::new(Vec::new()));
-    for index in 0..archive.len() {
-        let mut entry = archive.by_index(index).unwrap();
-        let entry_name = entry.name().unwrap().into_owned();
-        out.start_file(&*entry_name, zip::write::SimpleFileOptions::default())
-            .unwrap();
-        if entry_name == name {
-            out.write_all(text.as_bytes()).unwrap();
-        } else {
-            let mut bytes = Vec::new();
-            entry.read_to_end(&mut bytes).unwrap();
-            out.write_all(&bytes).unwrap();
-        }
-    }
-    out.finish().unwrap().into_inner()
 }
 
 /// What an xlsx whose `docProps/custom.xml` holds `body` reads.

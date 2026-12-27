@@ -3,7 +3,7 @@
 //! with AES-256 in CBC and PBKDF2 (§3.4; spec §9.5), as `LibreOffice` does.
 
 use std::fmt::Write as _;
-use std::io::{BufReader, Read, Write};
+use std::io::{self, BufReader, Read, Write};
 
 use aes::Aes256;
 use cbc::cipher::KeyInit;
@@ -15,6 +15,7 @@ use sha2::{Digest, Sha256};
 use super::decrypt::{CHECKED, MANIFEST};
 use super::{CONTENT, MANIFEST_NS, MEDIA_TYPE};
 use crate::encryption::{encode, random};
+use crate::memory::{Charge, MemoryBudget};
 use crate::zip_archive::{Deflated, ZipArchive, deflated_head};
 use crate::zip_cipher::Enciphered;
 use crate::{Error, Location, Result};
@@ -81,28 +82,38 @@ impl<W: Write> Package<W> {
     }
 
     /// Adds the part `path` with the XML that `write` gives to its argument
-    /// in pieces.
+    /// in pieces. An encrypted part waits compressed in the Memory Budget.
     pub(super) fn add(
         &mut self,
         path: &str,
+        budget: &mut MemoryBudget,
         write: impl FnOnce(&mut dyn FnMut(&[u8]) -> Result<()>) -> Result<()>,
     ) -> Result<()> {
         if self.start_key.is_none() {
             self.zip.start_entry(path)?;
             return write(&mut |xml| self.zip.write(xml));
         }
-        let failed = |source| {
-            Error::io("cannot compress a part of the ods", source)
+        let failed = |source: io::Error| {
+            Error::carried_by(&source)
+                .unwrap_or_else(|| Error::io("cannot compress a part of the ods", source))
                 .with_location(Location::in_part(path))
         };
-        let mut deflated = Deflated::new(Vec::new(), self.level);
+        let mut charge = Charge::default();
+        let waiting = Waiting {
+            bytes: Vec::new(),
+            charge: &mut charge,
+            budget: &mut *budget,
+        };
+        let mut deflated = Deflated::new(waiting, self.level);
         let mut len = 0;
         write(&mut |xml| {
             len += xml.len() as u64;
             deflated.write(xml).map_err(failed)
         })?;
-        let (deflated, _) = deflated.finish().map_err(failed)?;
-        self.add_encrypted(path, &deflated[..], deflated.len() as u64, len)
+        let (Waiting { bytes, .. }, _) = deflated.finish().map_err(failed)?;
+        let added = self.add_encrypted(path, &bytes[..], bytes.len() as u64, len);
+        charge.clear(budget);
+        added
     }
 
     /// Adds `content.xml`: `head`, and then `body`, `body_deflated_len` bytes
@@ -196,6 +207,27 @@ impl<W: Write> Package<W> {
     }
 }
 
+/// The compressed bytes of a part that waits to be encrypted.
+struct Waiting<'a> {
+    bytes: Vec<u8>,
+    charge: &'a mut Charge,
+    budget: &'a mut MemoryBudget,
+}
+
+impl Write for Waiting<'_> {
+    fn write(&mut self, piece: &[u8]) -> io::Result<usize> {
+        self.charge
+            .reserve(&mut self.bytes, piece.len(), self.budget)
+            .map_err(Error::into_io)?;
+        self.bytes.extend_from_slice(piece);
+        Ok(piece.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
 /// The file entry of the part `path` (ODF 1.4 Part 2 §4.3), without its end.
 fn file_entry(path: &str) -> String {
     format!("<manifest:file-entry manifest:full-path=\"{path}\" manifest:media-type=\"text/xml\"")
@@ -203,10 +235,35 @@ fn file_entry(path: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use flate2::Compression;
+
+    use super::{Package, StartKey};
     use crate::encryption::tests::PASSWORD;
+    use crate::memory::budget;
     use crate::ods::Writer;
     use crate::temp::tests::with_full_disk;
     use crate::{ErrorKind, SheetOptions, Value, WriteOptions};
+
+    // Spec §10.1: with a password a compressed part waits in memory, in the
+    // Memory Budget.
+    #[test]
+    fn an_encrypted_part_past_the_budget_stops_the_package() {
+        let key = Some(StartKey::of(PASSWORD));
+        let mut package = Package::new(Vec::new(), Compression::default(), &[], key).unwrap();
+        let mut budget = budget();
+        budget.reserve(budget.limit() - 1_000).unwrap();
+        let mut state = 1_u32;
+        let noise: Vec<u8> = (0..200_000)
+            .map(|_| {
+                state = state.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+                state.to_le_bytes()[2]
+            })
+            .collect();
+        let error = package
+            .add("meta.xml", &mut budget, |write| write(&noise))
+            .unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded, "{error}");
+    }
 
     // Spec §9.5, §10.3: the body of `content.xml` is the only temporary file,
     // and nothing goes to the sink before `finish`.

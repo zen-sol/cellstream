@@ -10,9 +10,6 @@ use crate::style::ods::run_properties;
 use crate::style::validate_font;
 use crate::{Font, Result, RichText, StyleFidelity};
 
-/// Bytes kept for a text style until `finish`, besides its strings.
-const TEXT_STYLE_ESTIMATE: usize = 64;
-
 /// The automatic text styles of a Workbook: `Tn`, from 1.
 pub(super) struct TextStyles {
     /// The Normal font, the one of a Cell of the default Style.
@@ -20,6 +17,8 @@ pub(super) struct TextStyles {
     fidelity: StyleFidelity,
     /// The number of each style, by its properties.
     ids: HashMap<String, usize>,
+    /// The table of `ids` and its keys.
+    ids_charge: Charge,
     /// The `style:style` elements.
     xml: String,
     xml_charge: Charge,
@@ -40,6 +39,7 @@ impl TextStyles {
             },
             fidelity,
             ids: HashMap::new(),
+            ids_charge: Charge::default(),
             xml: String::new(),
             xml_charge: Charge::default(),
             fonts: Vec::new(),
@@ -59,7 +59,9 @@ impl TextStyles {
         if let Some(name) = &font.name {
             check_font_name(name)?;
         }
-        let properties = run_properties(font, self.fidelity)?;
+        let mut properties = run_properties(font, self.fidelity)?;
+        // The key kept holds the bytes accounted for it, its length.
+        properties.shrink_to_fit();
         if let Some(&id) = self.ids.get(&properties) {
             return Ok(id);
         }
@@ -77,8 +79,9 @@ impl TextStyles {
                 return Err(error);
             }
         }
-        budget.reserve(entry_bytes(&properties))?;
-        self.ids.insert(properties, id);
+        self.ids_charge.add(budget, properties.len())?;
+        self.ids_charge
+            .insert(&mut self.ids, properties, id, budget)?;
         Ok(id)
     }
 
@@ -98,7 +101,7 @@ impl TextStyles {
             self.ids.retain(|properties, id| {
                 let keep = *id <= ids;
                 if !keep {
-                    budget.release(entry_bytes(properties));
+                    self.ids_charge.give_back(budget, properties.len());
                 }
                 keep
             });
@@ -162,9 +165,4 @@ impl TextStyles {
         xml.push_str("</text:p>");
         Ok(xml)
     }
-}
-
-/// The bytes accounted for the entry of the style with `properties`.
-fn entry_bytes(properties: &str) -> usize {
-    properties.len() + TEXT_STYLE_ESTIMATE
 }

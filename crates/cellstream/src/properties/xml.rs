@@ -197,8 +197,7 @@ impl Layout {
         let mut texts = Texts::default();
         let read = texts.parse(self, &mut xml, part, budget);
         xml.release(budget);
-        texts.charge.clear(budget);
-        texts.custom.charge.clear(budget);
+        texts.release(budget);
         read?;
         Ok(texts.properties(self))
     }
@@ -224,16 +223,40 @@ fn prefix(name: &str) -> &str {
     name.split_once(':').map_or("", |(prefix, _)| prefix)
 }
 
-/// The value of a custom property whose `meta:value-type` is `kind`, with
-/// the types Excel reads (spec §5.6); none for another or for a text that is
-/// not of its type.
-fn custom_value(kind: Option<&str>, text: &str) -> Option<PropertyValue> {
+/// The `meta:value-type` of a custom property, of the types Excel reads
+/// (spec §5.6).
+#[derive(Clone, Copy, Default)]
+enum Kind {
+    /// `string`, the default (ODF 1.4 Part 3 §19.387).
+    #[default]
+    Text,
+    Float,
+    Boolean,
+    Date,
+    Other,
+}
+
+impl Kind {
+    fn of(value_type: Option<&str>) -> Self {
+        match value_type {
+            None | Some("string") => Self::Text,
+            Some("float") => Self::Float,
+            Some("boolean") => Self::Boolean,
+            Some("date") => Self::Date,
+            Some(_) => Self::Other,
+        }
+    }
+}
+
+/// The value of a custom property of type `kind`; none for another type or
+/// for a text that is not of its type.
+fn custom_value(kind: Kind, text: String) -> Option<PropertyValue> {
     match kind {
-        None | Some("string") => Some(PropertyValue::String(text.to_owned())),
-        Some("float") => PropertyValue::number(text),
-        Some("boolean") => odf_boolean(text).map(PropertyValue::Bool),
-        Some("date") => iso8601::instant(text).map(PropertyValue::Timestamp),
-        Some(_) => None,
+        Kind::Text => Some(PropertyValue::String(text)),
+        Kind::Float => PropertyValue::number(&text),
+        Kind::Boolean => odf_boolean(&text).map(PropertyValue::Bool),
+        Kind::Date => iso8601::instant(&text).map(PropertyValue::Timestamp),
+        Kind::Other => None,
     }
 }
 
@@ -247,9 +270,14 @@ struct Texts {
     /// The keyword being read, for [`Keywords::Joined`].
     keyword: String,
     /// The name, the type and the text of the custom property being read.
-    open_custom: (String, Option<String>, String),
+    open_custom: (String, Kind, String),
     custom: CustomProperties,
-    charge: Charge,
+    /// What each growing text holds in the Memory Budget: those of
+    /// `fields`, `keywords`, `keyword` and the text of `open_custom`.
+    field_charges: [Charge; Field::ALL.len()],
+    keywords_charge: Charge,
+    keyword_charge: Charge,
+    text_charge: Charge,
 }
 
 /// The property being read.
@@ -300,19 +328,21 @@ impl Texts {
                 // its own.
                 XmlEvent::Text(piece) => {
                     let text = match open {
-                        Some(Open::Field(field)) => {
-                            self.fields.get_mut(field as usize).and_then(Option::as_mut)
+                        Some(Open::Field(field)) => self
+                            .fields
+                            .get_mut(field as usize)
+                            .and_then(Option::as_mut)
+                            .zip(self.field_charges.get_mut(field as usize)),
+                        Some(Open::Keyword) => Some((&mut self.keyword, &mut self.keyword_charge)),
+                        Some(Open::Custom) => {
+                            Some((&mut self.open_custom.2, &mut self.text_charge))
                         }
-                        Some(Open::Keyword) => Some(&mut self.keyword),
-                        Some(Open::Custom) => Some(&mut self.open_custom.2),
                         None => None,
                     };
-                    if let Some(text) = text {
-                        self.charge
-                            .add(budget, piece.len())
+                    if let Some((text, charge)) = text {
+                        charge
+                            .push_str(text, &piece, budget)
                             .map_err(|error| error.with_location(at()))?;
-                        text.reserve_exact(piece.len());
-                        text.push_str(&piece);
                     }
                 }
                 XmlEvent::End => {
@@ -321,8 +351,9 @@ impl Texts {
                             Some(Open::Keyword) => self.add_keyword(budget, part)?,
                             Some(Open::Custom) => {
                                 let (name, kind, text) = std::mem::take(&mut self.open_custom);
+                                self.custom.charge.absorb(&mut self.text_charge);
                                 self.custom
-                                    .add(name, custom_value(kind.as_deref(), &text), budget)
+                                    .add(name, custom_value(kind, text), budget)
                                     .map_err(|error| error.with_location(at()))?;
                             }
                             Some(Open::Field(_)) | None => {}
@@ -358,9 +389,9 @@ impl Texts {
         {
             let namespace = layout.namespace(custom);
             let name = element.attribute(namespace, "name")?.unwrap_or_default();
-            let kind = element.attribute(namespace, "value-type")?;
-            self.charge.add(budget, name.len())?;
-            self.open_custom = (name.into_owned(), kind.map(Cow::into_owned), String::new());
+            let kind = Kind::of(element.attribute(namespace, "value-type")?.as_deref());
+            self.custom.charge.add(budget, name.len())?;
+            self.open_custom = (name.into_owned(), kind, String::new());
             return Ok(Some(Open::Custom));
         }
         let Some(&(field, _)) = layout
@@ -393,12 +424,24 @@ impl Texts {
             return Ok(());
         }
         let separator = if keywords.is_empty() { "" } else { ", " };
-        self.charge
-            .add(budget, separator.len() + keyword.len())
+        self.keywords_charge
+            .reserve_str(keywords, separator.len() + keyword.len(), budget)
             .map_err(|error| error.at_part(part))?;
         keywords.push_str(separator);
         keywords.push_str(keyword);
         Ok(())
+    }
+
+    /// Gives back what the texts read hold in the Memory Budget.
+    fn release(&mut self, budget: &mut MemoryBudget) {
+        self.custom.release(budget);
+        for charge in self.field_charges.iter_mut().chain([
+            &mut self.keywords_charge,
+            &mut self.keyword_charge,
+            &mut self.text_charge,
+        ]) {
+            charge.clear(budget);
+        }
     }
 
     /// The properties read; a date that cannot be read is none (spec §5.6),

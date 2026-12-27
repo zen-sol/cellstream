@@ -10,15 +10,22 @@
 )]
 
 use std::fs::File;
-use std::io::Seek;
+use std::io::{Cursor, Read, Seek, Write};
 
 use cellstream::{
-    CellInput, ConvertOptions, DEFAULT_MEMORY_BUDGET, ErrorKind, Format, MIN_MEMORY_BUDGET,
-    ReadOptions, Style, Value, WriteOptions, Writer, convert_path, create_path,
+    CellInput, ConvertOptions, DEFAULT_MEMORY_BUDGET, DocumentProperties, ErrorKind, Font, Format,
+    MIN_MEMORY_BUDGET, PropertyValue, ReadOptions, Reader, RichText, Style, TextRun, Value,
+    WriteOptions, Writer, convert_path, create_path,
 };
 
 #[path = "common/blocks.rs"]
 mod blocks;
+#[path = "common/package.rs"]
+mod package;
+#[path = "common/rezip.rs"]
+mod rezip;
+#[path = "common/xls_records.rs"]
+mod xls_records;
 
 use blocks::peak;
 
@@ -167,6 +174,145 @@ fn the_writer_holds_what_the_budget_accounts() {
         assert_eq!(read.as_ref(), Some(&nested), "{format:?}");
         assert!(peak <= budget + FIXED, "{format:?}: {peak} bytes");
     }
+    many_entries_stop_within_the_budget();
+}
+
+/// Spec §10.1 (#827 11.11 R15): each structure that grows with the file,
+/// filled past the smallest budget, stops within it.
+fn many_entries_stop_within_the_budget() {
+    let budget = MIN_MEMORY_BUDGET;
+    // The custom properties of the three File Formats.
+    for format in [Format::Xlsx, Format::Xls, Format::Ods] {
+        let mut properties = DocumentProperties::default();
+        properties.custom = (0..20_000)
+            .map(|at| (format!("name {at}"), PropertyValue::Number(1.0)))
+            .collect();
+        let options = WriteOptions::default().properties(properties);
+        let mut writer = Writer::create(Vec::new(), format, options).unwrap();
+        writer.start_sheet("Data", &[]).unwrap();
+        let file = writer.finish().unwrap();
+        stops_within_the_budget(&format!("properties of {format:?}"), budget, || {
+            read_all(&file)
+        });
+    }
+    // The styles of an xls: its records and the Styles built from them.
+    let mut writer = Writer::create(Vec::new(), Format::Xls, WriteOptions::default()).unwrap();
+    writer.start_sheet("Data", &[]).unwrap();
+    for at in 0..4_000 {
+        let mut style = Style::default();
+        style.font.size = Some(f64::from(at / 200) + 1.0);
+        style.number_format = Some(format!("0.00 \"{:0>100}\"", at % 200));
+        let style = writer.add_style(style).unwrap();
+        let cell = CellInput::new(Value::Number(1.0)).with_style(style);
+        writer.add_row(at, [(0, cell)], None).unwrap();
+    }
+    let file = writer.finish().unwrap();
+    stops_within_the_budget("styles of xls", budget, || read_all(&file));
+    // The record of an Array that goes on in many Continue records.
+    let file = long_array(400);
+    stops_within_the_budget("the Ptg of an Array", budget, || read_all(&file));
+    // The text styles of the runs of an ods: all in one Cell, so that the
+    // budget runs out before the body reaches the thread that compresses,
+    // whose blocks are outside it (§10.1).
+    let runs = (1..=4_000).map(|hundredths| {
+        let mut font = Font::default();
+        font.size = Some(f64::from(hundredths) / 100.0);
+        TextRun::new("a").with_font(font)
+    });
+    let rich = RichText::new(runs);
+    stops_within_the_budget("text styles of ods", budget, || {
+        let options = WriteOptions::default().memory_budget(budget);
+        let mut writer = Writer::create(std::io::sink(), Format::Ods, options)?;
+        writer.start_sheet("Data", &[])?;
+        writer.add_row(0, [(0, CellInput::new(Value::RichText(&rich)))], None)?;
+        writer.finish().map(drop)
+    });
+    // A `meta:value-type` as long as what is left of the budget: it is not
+    // copied, and the property of a type unknown is not there.
+    let mut properties = DocumentProperties::default();
+    properties.custom = vec![("a".to_owned(), PropertyValue::Number(1.0))];
+    let options = WriteOptions::default().properties(properties);
+    let mut writer = Writer::create(Vec::new(), Format::Ods, options).unwrap();
+    writer.start_sheet("Data", &[]).unwrap();
+    let file = writer.finish().unwrap();
+    let meta = package::parts(&file)
+        .into_iter()
+        .find(|(name, _)| name == "meta.xml")
+        .unwrap()
+        .1;
+    let long = format!("meta:value-type=\"{}\"", "x".repeat(400_000));
+    let meta = meta.replace("meta:value-type=\"float\"", &long);
+    let file = rezip::with_part(&file, "meta.xml", &meta);
+    let mut read = None;
+    let peak = peak(|| {
+        let options = ReadOptions::default().memory_budget(budget);
+        let mut reader = Reader::open(Cursor::new(file.as_slice()), options).unwrap();
+        read = Some(reader.properties().unwrap().custom);
+    });
+    assert_eq!(read, Some(Vec::new()));
+    assert!(peak <= budget + FIXED, "value-type: {peak} bytes");
+}
+
+/// Runs `work`, which must run out of `budget`, and checks its peak.
+fn stops_within_the_budget(
+    what: &str,
+    budget: usize,
+    mut work: impl FnMut() -> cellstream::Result<()>,
+) {
+    let mut error = None;
+    let peak = peak(|| error = work().err().map(|error| error.kind()));
+    assert_eq!(error, Some(ErrorKind::MemoryBudgetExceeded), "{what}");
+    assert!(peak <= budget + FIXED, "{what}: {peak} bytes");
+}
+
+/// Reads the Document Properties and the rows of the first Sheet of `file`
+/// with the smallest budget.
+fn read_all(file: &[u8]) -> cellstream::Result<()> {
+    let options = ReadOptions::default().memory_budget(MIN_MEMORY_BUDGET);
+    let mut reader = Reader::open(Cursor::new(file), options)?;
+    reader.properties()?;
+    reader.select_sheet(0)?;
+    while reader.next_row()?.is_some() {}
+    Ok(())
+}
+
+/// An xls with a Formula followed by an `Array` record ([MS-XLS] 2.4.4) that
+/// goes on in `continues` full `Continue` records.
+fn long_array(continues: usize) -> Vec<u8> {
+    const MAX_DATA: u16 = 8224;
+    let mut writer = Writer::create(Vec::new(), Format::Xls, WriteOptions::default()).unwrap();
+    writer.start_sheet("Data", &[]).unwrap();
+    let cell = CellInput::new(Value::Number(2.0)).with_formula("=1+1");
+    writer.add_row(0, [(0, cell)], None).unwrap();
+    let file = writer.finish().unwrap();
+    let mut container = cfb::CompoundFile::open(Cursor::new(file)).unwrap();
+    let mut stream = Vec::new();
+    container
+        .open_stream("/Workbook")
+        .unwrap()
+        .read_to_end(&mut stream)
+        .unwrap();
+    // The end of the Formula record (0x0006), in the Sheet.
+    let formula = xls_records::split_records(&stream)
+        .into_iter()
+        .find(|&(_, kind, _)| kind == 0x0006)
+        .map(|(at, _, data)| at + 4 + data.len())
+        .unwrap();
+    let mut records = Vec::new();
+    for at in 0..=continues {
+        // `Array` (0x0221), then `Continue` (0x003C).
+        let kind: u16 = if at == 0 { 0x0221 } else { 0x003C };
+        records.extend(kind.to_le_bytes());
+        records.extend(MAX_DATA.to_le_bytes());
+        records.extend([0; MAX_DATA as usize]);
+    }
+    stream.splice(formula..formula, records);
+    container
+        .create_stream("/Workbook")
+        .unwrap()
+        .write_all(&stream)
+        .unwrap();
+    container.into_inner().into_inner()
 }
 
 /// Writes one Cell with `formula` with a budget of `budget`.

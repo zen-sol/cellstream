@@ -2,13 +2,14 @@
 //! §15.2.12.2, §22.3, spec §5.6), as Excel writes it (fixture
 //! `custom-properties.xlsx`).
 
+use std::borrow::Cow;
 use std::fmt::Write as _;
 use std::io::{BufRead, BufReader, Read, Seek};
 
 use super::corrupt;
 use super::package::DECLARATION;
 use super::xstring::{decode_xstring_counted, push_xstring};
-use crate::memory::MemoryBudget;
+use crate::memory::{Charge, MemoryBudget};
 use crate::number_text::number_text;
 use crate::properties::CustomProperties;
 use crate::xml::push_attribute;
@@ -77,7 +78,7 @@ pub(super) fn read<R: Read + Seek>(
     let mut custom = CustomProperties::default();
     let read = parse(&mut xml, part, &mut custom, budget);
     xml.release(budget);
-    custom.charge.clear(budget);
+    custom.release(budget);
     // The error of the XML says also the offset.
     read.map_err(|error| match error.location().part() {
         Some(_) => error,
@@ -126,6 +127,8 @@ fn parse<B: BufRead>(
     // first value.
     let mut name = None;
     let mut value: Option<(Option<Kind>, String)> = None;
+    // What the text of `value` holds in the Memory Budget.
+    let mut text_charge = Charge::default();
     loop {
         match xml.next(budget)? {
             XmlEvent::Start(element) => {
@@ -149,9 +152,7 @@ fn parse<B: BufRead>(
                 if depth >= 3
                     && let Some((Some(_), text)) = &mut value
                 {
-                    custom.charge.add(budget, piece.len())?;
-                    text.reserve_exact(piece.len());
-                    text.push_str(&piece);
+                    text_charge.push_str(text, &piece, budget)?;
                 }
             }
             XmlEvent::End => {
@@ -160,8 +161,12 @@ fn parse<B: BufRead>(
                 {
                     let value = match value.take() {
                         Some((Some(Kind::Text), text)) => {
-                            let text = decode_xstring_counted(&text, &mut custom.charge, budget)?;
-                            Some(PropertyValue::String(text.into_owned()))
+                            let decoded =
+                                match decode_xstring_counted(&text, &mut custom.charge, budget)? {
+                                    Cow::Owned(decoded) => Some(decoded),
+                                    Cow::Borrowed(_) => None,
+                                };
+                            Some(PropertyValue::String(decoded.unwrap_or(text)))
                         }
                         Some((Some(Kind::Number), text)) => PropertyValue::number(&text),
                         Some((Some(Kind::Bool), text)) => {
@@ -172,6 +177,7 @@ fn parse<B: BufRead>(
                         }
                         Some((None, _)) | None => None,
                     };
+                    custom.charge.absorb(&mut text_charge);
                     custom.add(name, value, budget)?;
                 }
                 depth = depth.saturating_sub(1);

@@ -179,23 +179,23 @@ impl PropertyValue {
 /// a longer one.
 const MAX_CUSTOM_NAME: usize = 255;
 
-/// What a custom property takes besides its texts: its place in the list and
-/// in the names.
-const CUSTOM_OVERHEAD: usize = 160;
-
 /// The custom properties read so far, in the Memory Budget (spec §5.6).
 #[derive(Default)]
 pub(crate) struct CustomProperties {
     pub(crate) values: Vec<(String, PropertyValue)>,
     /// The key of each name read, also of a value that cannot be read.
     names: HashSet<String>,
+    /// The texts read and the table of `names`.
     pub(crate) charge: Charge,
+    /// The list `values`.
+    values_charge: Charge,
 }
 
 impl CustomProperties {
     /// Adds the property `name`; one with an empty name or whose value cannot
     /// be read is not there, and of two with the same name the first counts,
-    /// readable or not. The text of the value is already in the charge.
+    /// readable or not. The texts of the name and of the value are already in
+    /// the charge.
     ///
     /// # Errors
     ///
@@ -206,15 +206,24 @@ impl CustomProperties {
         value: Option<PropertyValue>,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
-        let bytes = name.len().saturating_mul(2).saturating_add(CUSTOM_OVERHEAD);
-        self.charge.add(budget, bytes)?;
-        if !name.is_empty()
-            && self.names.insert(sheet_name_key(&name))
-            && let Some(value) = value
-        {
-            self.values.push((name, value));
+        let key = sheet_name_key(&name);
+        if name.is_empty() || self.names.contains(&key) {
+            return Ok(());
+        }
+        self.charge.add(budget, key.len())?;
+        self.charge.insert_in_set(&mut self.names, key, budget)?;
+        if let Some(value) = value {
+            self.values_charge
+                .push(&mut self.values, (name, value), budget)?;
         }
         Ok(())
+    }
+
+    /// Gives back what the properties read hold in the Memory Budget, once
+    /// they are all read.
+    pub(crate) fn release(&mut self, budget: &mut MemoryBudget) {
+        self.charge.clear(budget);
+        self.values_charge.clear(budget);
     }
 }
 

@@ -1133,7 +1133,7 @@ fn ptgs_data<R: Read>(records: &mut Records<R>, budget: &mut MemoryBudget) -> Re
     records.read(&mut data)?;
     let mut charge = Charge::default();
     while records.next_fragment()? {
-        charge.add(budget, records.left())?;
+        charge.reserve(&mut data, records.left(), budget)?;
         let start = data.len();
         data.resize(start + records.left(), 0);
         records.read(&mut data[start..])?;
