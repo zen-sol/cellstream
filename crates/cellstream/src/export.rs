@@ -16,6 +16,7 @@ use std::path::{Path, PathBuf};
 use crate::CsvOptions;
 use crate::convert::{
     LossLog, check_paths, find_worksheet, no_worksheet, open_source, open_unprotected,
+    unreadable_formula,
 };
 use crate::error::column_name;
 use crate::memory::{Charge, MemoryBudget};
@@ -181,8 +182,8 @@ pub fn json(
             out.text(&format!("  {{\"row\": {number}, \"values\": "))?;
             out.json_object(table, row, log)?;
             let mut formulas = false;
-            table.fields(row, |column, name, cell| {
-                let Some(formula) = table.formula(log, cell, row.index(), column)? else {
+            table.fields(row, |name, field| {
+                let Some(formula) = table.formula(log, field)? else {
                     return Ok(());
                 };
                 let before = if formulas { ", " } else { ", \"formulas\": {" };
@@ -197,9 +198,7 @@ pub fn json(
         out.text("\n]}")?;
     }
     out.text("]}\n")?;
-    source.log.count_unread(&mut source.reader)?;
-    out.finish()?;
-    Ok(source.log.report)
+    source.finish(out)
 }
 
 /// Exports the worksheet `sheet` of the Workbook at `from` to a new JSON Lines
@@ -250,9 +249,7 @@ pub fn json_lines(
         out.json_object(table, row, log)?;
         out.text("\n")
     })?;
-    source.log.count_unread(&mut source.reader)?;
-    out.finish()?;
-    Ok(source.log.report)
+    source.finish(out)
 }
 
 /// Exports the worksheet `sheet` of the Workbook at `from` to a new TSV file
@@ -328,13 +325,12 @@ pub fn tsv(
     }
     source.rows(table, |table, row, log| {
         table.lose_formulas(log, row)?;
-        table.fields(row, |column, _, cell| {
-            let mut value = table.value(log, cell, row.index(), column)?;
+        table.fields(row, |_, field| {
+            let Field { row, column, .. } = field;
+            let mut value = table.value(log, field)?;
             if first && column == 0 && value.text().is_some_and(|it| loses_bom(&text, it)) {
                 let message = format!("{BOM_LOSS}: the Value becomes null");
-                let error = Error::new(ErrorKind::InvalidValue, message)
-                    .with_location(table.location(row.index(), column));
-                log.add(LossReason::Character, error)?;
+                log.lose(LossReason::Character, message, table.location(row, column))?;
                 value = Value::Empty;
             }
             out.tsv_field(&text, column, &value, first)
@@ -342,9 +338,7 @@ pub fn tsv(
         first = false;
         out.text("\r\n")
     })?;
-    source.log.count_unread(&mut source.reader)?;
-    out.finish()?;
-    Ok(source.log.report)
+    source.finish(out)
 }
 
 /// Exports the Workbook at `from` to a new Markdown file at `to`, in UTF-8: for
@@ -423,8 +417,8 @@ pub fn markdown(
         source.rows(table, |table, row, log| {
             table.lose_formulas(log, row)?;
             out.text("|")?;
-            table.fields(row, |column, _, cell| {
-                let value = table.value(log, cell, row.index(), column)?;
+            table.fields(row, |_, field| {
+                let value = table.value(log, field)?;
                 out.text(" ")?;
                 out.markdown_value(&value)?;
                 out.text(" |")
@@ -432,9 +426,7 @@ pub fn markdown(
             out.text("\n")
         })?;
     }
-    source.log.count_unread(&mut source.reader)?;
-    out.finish()?;
-    Ok(source.log.report)
+    source.finish(out)
 }
 
 /// Exports the worksheet `sheet` of the Workbook at `from` to a new XML file at
@@ -497,14 +489,13 @@ pub fn xml(
     source.rows(table, |table, row, log| {
         let number = u64::from(row.index()) + 1;
         out.text(&format!("<row number=\"{number}\">"))?;
-        table.fields(row, |column, name, cell| {
-            let value = table.fit_value(log, cell, row.index(), column, &XML)?;
-            let mut formula = table.formula(log, cell, row.index(), column)?;
+        table.fields(row, |name, field| {
+            let value = table.fit_value(log, field, &XML)?;
+            let mut formula = table.formula(log, field)?;
             if formula.as_deref().is_some_and(|text| !XML.holds(text)) {
                 let message = "XML cannot hold a character of the Formula: the Value only is kept";
-                let error = Error::new(ErrorKind::InvalidValue, message)
-                    .with_location(table.location(row.index(), column));
-                log.add(LossReason::Formula, error)?;
+                let location = table.location(field.row, field.column);
+                log.lose(LossReason::Formula, message, location)?;
                 formula = None;
             }
             out.xml_value(name, &value, formula.as_deref())
@@ -512,13 +503,30 @@ pub fn xml(
         out.text("</row>\n")
     })?;
     out.text("</sheet>\n")?;
-    source.log.count_unread(&mut source.reader)?;
-    out.finish()?;
-    Ok(source.log.report)
+    source.finish(out)
 }
 
 /// The database that reads the file of [`sql`], as each one has its rules for
 /// the quotes.
+///
+/// # Examples
+///
+/// ```
+/// use cellstream::export::{self, Database, ExportOptions};
+///
+/// let dir = std::env::temp_dir();
+/// let from = dir.join("cellstream-doc-database.csv");
+/// let to = dir.join("cellstream-doc-database.sql");
+/// std::fs::write(&from, "City\r\nRome\r\n")?;
+///
+/// let options = ExportOptions::default();
+/// export::sql(&from, &to, 0.into(), Some(0), Database::MySql, "people", options)?;
+/// let sql = std::fs::read_to_string(&to)?;
+/// assert!(sql.contains("INSERT INTO `people` (`City`) VALUES ('Rome');"));
+/// # std::fs::remove_file(from).ok();
+/// # std::fs::remove_file(to).ok();
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Database {
@@ -688,17 +696,15 @@ pub fn sql(
             }
             out.text(")")?;
         }
-        table.fields(row, |column, _, cell| {
-            let value = table.fit_value(log, cell, row.index(), column, &database.text_chars())?;
-            out.text(if column == 0 { " VALUES (" } else { ", " })?;
+        table.fields(row, |_, field| {
+            let value = table.fit_value(log, field, &database.text_chars())?;
+            out.text(if field.column == 0 { " VALUES (" } else { ", " })?;
             out.sql_value(database, &value)
         })?;
         out.text(");\n")
     })?;
     out.text("COMMIT;\n")?;
-    source.log.count_unread(&mut source.reader)?;
-    out.finish()?;
-    Ok(source.log.report)
+    source.finish(out)
 }
 
 /// The characters that `owner`, such as a format, can hold.
@@ -727,8 +733,7 @@ impl Charset {
         *name = name.replace(|c| !(self.has)(c), "\u{FFFD}");
         let owner = self.owner;
         let message = format!("{owner} cannot hold a character of the name: it becomes U+FFFD");
-        let error = Error::new(ErrorKind::InvalidValue, message).with_location(location);
-        log.add(LossReason::Character, error)
+        log.lose(LossReason::Character, message, location)
     }
 }
 
@@ -885,6 +890,13 @@ impl Source {
         table.charge.clear(&mut self.log.budget);
         Ok(())
     }
+
+    /// Puts `out` in its place and gives the report.
+    fn finish(mut self, out: Output) -> Result<ConversionReport> {
+        self.log.count_unread(&mut self.reader)?;
+        out.finish()?;
+        Ok(self.log.report)
+    }
 }
 
 /// Why a TSV cannot start with U+FEFF.
@@ -894,6 +906,14 @@ const BOM_LOSS: &str = "a reader takes U+FEFF at the start of a file for a BOM";
 /// Between quotes it keeps it.
 fn loses_bom(tsv: &csv::Text, text: &str) -> bool {
     text.starts_with('\u{FEFF}') && !tsv.must_quote("", text)
+}
+
+/// A field of a row, with its Cell if the row has one.
+#[derive(Clone, Copy)]
+struct Field<'r> {
+    row: u32,
+    column: usize,
+    cell: Option<CellRef<'r>>,
 }
 
 /// A Sheet as the table of an export.
@@ -910,59 +930,52 @@ struct Table {
 }
 
 impl Table {
-    /// Gives to `write` each field of `row`: its column, its name and its
-    /// Cell, if the row has one.
+    /// Gives to `write` each field of `row`, with its name.
     fn fields<'r>(
         &self,
         row: &RowRef<'r>,
-        mut write: impl FnMut(usize, &str, Option<CellRef<'r>>) -> Result<()>,
+        mut write: impl FnMut(&str, Field<'r>) -> Result<()>,
     ) -> Result<()> {
         let mut cells = row.cells().peekable();
         for (column, name) in self.names.iter().enumerate() {
             let cell = cells.next_if(|&(at, _)| usize::from(at) == column);
-            write(column, name, cell.map(|(_, cell)| cell))?;
+            let field = Field {
+                row: row.index(),
+                column,
+                cell: cell.map(|(_, cell)| cell),
+            };
+            write(name, field)?;
         }
         Ok(())
     }
 
-    /// The Formula of `cell`, if the export writes it; one that cannot be read
-    /// is a loss.
-    fn formula<'r>(
-        &self,
-        log: &mut LossLog,
-        cell: Option<CellRef<'r>>,
-        row: u32,
-        column: usize,
-    ) -> Result<Option<Cow<'r, str>>> {
-        let Some(cell) = cell.filter(|cell| !self.values_only && cell.has_formula()) else {
+    /// The Formula of `field`, if the export writes it; one that cannot be
+    /// read is a loss.
+    fn formula<'r>(&self, log: &mut LossLog, field: Field<'r>) -> Result<Option<Cow<'r, str>>> {
+        let cell = field
+            .cell
+            .filter(|cell| !self.values_only && cell.has_formula());
+        let Some(cell) = cell else {
             return Ok(None);
         };
         let formula = cell.formula();
         if formula.is_none() {
-            let error = Error::new(ErrorKind::InvalidValue, "the Formula cannot be read")
-                .with_location(self.location(row, column));
+            let error = unreadable_formula(self.location(field.row, field.column));
             log.add(LossReason::Formula, error)?;
         }
         Ok(formula)
     }
 
-    /// The Value of `cell` in an export: an Error Value is Empty, and a loss.
-    fn value<'r>(
-        &self,
-        log: &mut LossLog,
-        cell: Option<CellRef<'r>>,
-        row: u32,
-        column: usize,
-    ) -> Result<Value<'r>> {
-        let value = cell.map_or(Value::Empty, |cell| cell.value());
+    /// The Value of `field` in an export: an Error Value is Empty, and a loss.
+    fn value<'r>(&self, log: &mut LossLog, field: Field<'r>) -> Result<Value<'r>> {
+        let value = field.cell.map_or(Value::Empty, |cell| cell.value());
         let Value::Error(error) = &value else {
             return Ok(value);
         };
         let code = error.code();
         let message = format!("an export has no Error Values: {code} becomes null");
-        let error =
-            Error::new(ErrorKind::InvalidValue, message).with_location(self.location(row, column));
-        log.add(LossReason::ErrorValue, error)?;
+        let location = self.location(field.row, field.column);
+        log.lose(LossReason::ErrorValue, message, location)?;
         Ok(Value::Empty)
     }
 
@@ -971,20 +984,17 @@ impl Table {
     fn fit_value<'r>(
         &self,
         log: &mut LossLog,
-        cell: Option<CellRef<'r>>,
-        row: u32,
-        column: usize,
+        field: Field<'r>,
         chars: &Charset,
     ) -> Result<Value<'r>> {
-        let value = self.value(log, cell, row, column)?;
+        let value = self.value(log, field)?;
         if value.text().is_none_or(|text| chars.holds(text)) {
             return Ok(value);
         }
         let owner = chars.owner;
         let message = format!("{owner} cannot hold a character of the Value: it becomes null");
-        let error =
-            Error::new(ErrorKind::InvalidValue, message).with_location(self.location(row, column));
-        log.add(LossReason::Character, error)?;
+        let location = self.location(field.row, field.column);
+        log.lose(LossReason::Character, message, location)?;
         Ok(Value::Empty)
     }
 
@@ -1019,9 +1029,7 @@ impl Table {
         };
         name.replace_range(..'\u{FEFF}'.len_utf8(), "\u{FFFD}");
         let message = format!("{BOM_LOSS}: in the name it becomes U+FFFD");
-        let error =
-            Error::new(ErrorKind::InvalidValue, message).with_location(self.location(header, 0));
-        log.add(LossReason::Character, error)?;
+        log.lose(LossReason::Character, message, self.location(header, 0))?;
         self.number_names(log)
     }
 
@@ -1047,9 +1055,8 @@ impl Table {
         }
         for (column, _) in filled(row).filter(|(_, cell)| cell.has_formula()) {
             let message = "the format has no Formulas: the Value only is kept";
-            let error = Error::new(ErrorKind::InvalidValue, message)
-                .with_location(self.location(row.index(), column));
-            log.add(LossReason::Formula, error)?;
+            let location = self.location(row.index(), column);
+            log.lose(LossReason::Formula, message, location)?;
         }
         Ok(())
     }
@@ -1200,6 +1207,18 @@ impl Output {
             .map_err(|e| Error::io("cannot write the output", e))
     }
 
+    /// Lends to `write` the empty scratch text, with `self` to write it to.
+    fn with_scratch(
+        &mut self,
+        write: impl FnOnce(&mut Self, &mut String) -> Result<()>,
+    ) -> Result<()> {
+        let mut text = std::mem::take(&mut self.scratch);
+        text.clear();
+        let written = write(self, &mut text);
+        self.scratch = text;
+        written
+    }
+
     /// Writes `text` as a string of JSON, RFC 8259 §7.
     fn json_string(&mut self, text: &str) -> Result<()> {
         self.text("\"")?;
@@ -1239,24 +1258,22 @@ impl Output {
         if let Some(text) = value.text() {
             return csv.string_field(text, protect, &mut |piece| self.text(piece));
         }
-        let mut text = std::mem::take(&mut self.scratch);
-        text.clear();
-        value_text(value, &mut text)?;
-        csv.field("", &text, protect, &mut |piece| self.text(piece))?;
-        self.scratch = text;
-        Ok(())
+        self.with_scratch(|out, text| {
+            value_text(value, text)?;
+            csv.field("", text, protect, &mut |piece| out.text(piece))
+        })
     }
 
     /// Writes `row` as an object of JSON with the fields of `table`.
     fn json_object(&mut self, table: &Table, row: &RowRef<'_>, log: &mut LossLog) -> Result<()> {
         self.text("{")?;
-        table.fields(row, |column, name, cell| {
-            if column > 0 {
+        table.fields(row, |name, field| {
+            if field.column > 0 {
                 self.text(", ")?;
             }
             self.json_string(name)?;
             self.text(": ")?;
-            let value = table.value(log, cell, row.index(), column)?;
+            let value = table.value(log, field)?;
             self.json_value(&value)
         })?;
         self.text("}")
@@ -1267,24 +1284,22 @@ impl Output {
         if let Some(text) = value.text() {
             return self.json_string(text);
         }
-        let mut text = std::mem::take(&mut self.scratch);
-        text.clear();
-        match value {
-            Value::Empty | Value::Error(_) => text.push_str("null"),
-            Value::Bool(bool) => {
-                let _ = write!(text, "{bool}");
+        self.with_scratch(|out, text| {
+            match value {
+                Value::Empty | Value::Error(_) => text.push_str("null"),
+                Value::Bool(bool) => {
+                    let _ = write!(text, "{bool}");
+                }
+                // The text of a csv is a number of JSON too, RFC 8259 §6.
+                Value::Number(_) => value_text(value, text)?,
+                _ => {
+                    text.push('"');
+                    value_text(value, text)?;
+                    text.push('"');
+                }
             }
-            // The text of a csv is a number of JSON too, RFC 8259 §6.
-            Value::Number(_) => value_text(value, &mut text)?,
-            _ => {
-                text.push('"');
-                value_text(value, &mut text)?;
-                text.push('"');
-            }
-        }
-        self.text(&text)?;
-        self.scratch = text;
-        Ok(())
+            out.text(text)
+        })
     }
 
     /// Writes `value` in a table of Markdown.
@@ -1293,12 +1308,10 @@ impl Output {
             return self.markdown(text, false);
         }
         // Numbers, dates and booleans have nothing to escape.
-        let mut text = std::mem::take(&mut self.scratch);
-        text.clear();
-        value_text(value, &mut text)?;
-        self.text(&text)?;
-        self.scratch = text;
-        Ok(())
+        self.with_scratch(|out, text| {
+            value_text(value, text)?;
+            out.text(text)
+        })
     }
 
     /// Writes `text` on one line of Markdown, to be seen as it is: `\` before
@@ -1344,20 +1357,18 @@ impl Output {
         if let Some(text) = value.text() {
             return self.sql_text(database, text);
         }
-        let mut text = std::mem::take(&mut self.scratch);
-        text.clear();
-        match value {
-            Value::Empty | Value::Error(_) => text.push_str("NULL"),
-            Value::Bool(_) | Value::Number(_) => value_text(value, &mut text)?,
-            _ => {
-                text.push('\'');
-                value_text(value, &mut text)?;
-                text.push('\'');
+        self.with_scratch(|out, text| {
+            match value {
+                Value::Empty | Value::Error(_) => text.push_str("NULL"),
+                Value::Bool(_) | Value::Number(_) => value_text(value, text)?,
+                _ => {
+                    text.push('\'');
+                    value_text(value, text)?;
+                    text.push('\'');
+                }
             }
-        }
-        self.text(&text)?;
-        self.scratch = text;
-        Ok(())
+            out.text(text)
+        })
     }
 
     /// Writes `text` as a literal of `database`.
@@ -1444,11 +1455,10 @@ impl Output {
         } else if let Value::Bool(bool) = value {
             self.text(if *bool { "true" } else { "false" })?;
         } else {
-            let mut text = std::mem::take(&mut self.scratch);
-            text.clear();
-            value_text(value, &mut text)?;
-            self.text(&text)?;
-            self.scratch = text;
+            self.with_scratch(|out, text| {
+                value_text(value, text)?;
+                out.text(text)
+            })?;
         }
         self.text("</value>")
     }
@@ -1461,11 +1471,10 @@ impl Output {
             let (plain, special) = rest.split_at(at);
             self.text(plain)?;
             let (special, after) = special.split_at(1);
-            let mut escaped = std::mem::take(&mut self.scratch);
-            escaped.clear();
-            escape(&mut escaped, special);
-            self.text(&escaped)?;
-            self.scratch = escaped;
+            self.with_scratch(|out, escaped| {
+                escape(escaped, special);
+                out.text(escaped)
+            })?;
             rest = after;
         }
         self.text(rest)
