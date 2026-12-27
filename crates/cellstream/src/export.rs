@@ -20,6 +20,7 @@ use crate::convert::{
 use crate::error::column_name;
 use crate::memory::Charge;
 use crate::output::{PendingRename, SiblingFile};
+use crate::sheet_name::sheet_name_key;
 use crate::xml::{is_xml_char, push_attribute, push_text};
 use crate::{
     CellRef, ConversionReport, Error, ErrorKind, Format, Location, LossReason, ReadOptions, Reader,
@@ -451,17 +452,8 @@ pub fn xml(
     let mut table = source.one_table(sheet, header_row)?;
     let mut name = table.sheet.clone();
     let location = Location::default().with_sheet(&table.sheet);
-    xml_name(&mut source.log, &mut name, location)?;
-    // Without a header the names are letters, which XML holds.
-    if let Some(header) = header_row {
-        let mut names = std::mem::take(&mut table.names);
-        for (column, name) in names.iter_mut().enumerate() {
-            xml_name(&mut source.log, name, table.location(header, column))?;
-        }
-        // Two names can now be the same.
-        let width = names.len();
-        table.names = field_names(names.into_iter().enumerate().collect(), width);
-    }
+    XML.fit_name(&mut source.log, &mut name, location)?;
+    table.fit_names(&mut source.log, &XML)?;
     let mut out = Output::create(to.as_ref())?;
     out.text("<sheet name=\"")?;
     out.xml(&name, push_attribute)?;
@@ -470,18 +462,12 @@ pub fn xml(
         let number = u64::from(row.index()) + 1;
         out.text(&format!("<row number=\"{number}\">"))?;
         table.fields(row, |column, name, cell| {
-            let at = || table.location(row.index(), column);
-            let mut value = table.value(log, cell, row.index(), column)?;
-            if value.text().is_some_and(|text| !is_xml_text(text)) {
-                let message = "XML cannot hold a character of the Value: it becomes null";
-                let error = Error::new(ErrorKind::InvalidValue, message).with_location(at());
-                log.add(LossReason::Character, error)?;
-                value = Value::Empty;
-            }
+            let value = table.fit_value(log, cell, row.index(), column, &XML)?;
             let mut formula = table.formula(log, cell, row.index(), column)?;
-            if formula.as_deref().is_some_and(|text| !is_xml_text(text)) {
+            if formula.as_deref().is_some_and(|text| !XML.holds(text)) {
                 let message = "XML cannot hold a character of the Formula: the Value only is kept";
-                let error = Error::new(ErrorKind::InvalidValue, message).with_location(at());
+                let error = Error::new(ErrorKind::InvalidValue, message)
+                    .with_location(table.location(row.index(), column));
                 log.add(LossReason::Formula, error)?;
                 formula = None;
             }
@@ -495,21 +481,213 @@ pub fn xml(
     Ok(source.log.report)
 }
 
-/// `true` if XML 1.0 can hold all of `text`.
-fn is_xml_text(text: &str) -> bool {
-    text.chars().all(is_xml_char)
+/// The database that reads the file of [`sql`], as each one has its rules for
+/// the quotes.
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Database {
+    /// MySQL, and also MariaDB.
+    MySql,
+    /// PostgreSQL.
+    PostgreSql,
+    /// SQLite, from the version 3.23 for `TRUE` and `FALSE`.
+    Sqlite,
 }
 
-/// Puts U+FFFD in `name` for each character XML cannot hold; a `name` with
-/// one is a loss.
-fn xml_name(log: &mut LossLog, name: &mut String, location: Location) -> Result<()> {
-    if is_xml_text(name) {
-        return Ok(());
+impl Database {
+    /// The characters of a name of a table or of a column.
+    fn name_chars(self) -> Charset {
+        match self {
+            Self::MySql => Charset {
+                owner: "a name of MySQL",
+                has: |c| c != '\0' && c <= '\u{FFFF}',
+            },
+            Self::PostgreSql => Charset {
+                owner: "a name of PostgreSQL",
+                has: |c| c != '\0',
+            },
+            Self::Sqlite => Charset {
+                owner: "a name of SQLite",
+                has: |c| c != '\0',
+            },
+        }
     }
-    *name = name.replace(|c| !is_xml_char(c), "\u{FFFD}");
-    let message = "XML cannot hold a character of the name: it becomes U+FFFD";
-    let error = Error::new(ErrorKind::InvalidValue, message).with_location(location);
-    log.add(LossReason::Character, error)
+
+    /// The characters of a text.
+    fn text_chars(self) -> Charset {
+        match self {
+            Self::MySql => Charset {
+                owner: "MySQL",
+                has: |_| true,
+            },
+            Self::PostgreSql => Charset {
+                owner: "PostgreSQL",
+                has: |c| c != '\0',
+            },
+            Self::Sqlite => Charset {
+                owner: "SQLite",
+                has: |_| true,
+            },
+        }
+    }
+
+    /// What makes a session read the file as it is written, whatever its
+    /// settings: in UTF-8, and with `\` that escapes in MySQL only. Otherwise
+    /// a text could end its quotes.
+    ///
+    /// The client `mysql` finds the quotes by itself, in the charset it started
+    /// with, and runs the commands outside them, as `\!`. In GBK, GB 18030 and
+    /// Shift-JIS the last byte of `あ` takes the quote after it, in Big5 that
+    /// of `み`: such a client reads the comment as text, sends a statement that
+    /// is an error, and `\q` makes it leave, also with `--force`.
+    fn session(self) -> &'static str {
+        match self {
+            Self::MySql => {
+                "SET NAMES utf8mb4;\n\
+                 SET sql_mode = REPLACE(@@sql_mode, 'NO_BACKSLASH_ESCAPES', '');\n\
+                 SET @`あ` = NULL /*` needs --default-character-set=utf8mb4; \\q */;\n\
+                 SET @`み` = NULL /*` needs --default-character-set=utf8mb4; \\q */;\n"
+            }
+            Self::PostgreSql => {
+                "SET client_encoding = 'UTF8';\nSET standard_conforming_strings = on;\n"
+            }
+            Self::Sqlite => "",
+        }
+    }
+}
+
+/// Exports the worksheet `sheet` of the Workbook at `from` to a new SQL file at
+/// `to`, in UTF-8: an `INSERT` for each row to the `table` of `database`, all
+/// in one transaction. The table must be there: no `CREATE TABLE` is written.
+///
+/// ```sql
+/// BEGIN;
+/// INSERT INTO "orders" ("Customer", "Total") VALUES ('Ada', 12.5);
+/// COMMIT;
+/// ```
+///
+/// With a `header_row` the columns are the names of the fields, told apart
+/// also when only their case differs (`Total`, `total_2`); with `None` they
+/// are not named. The `table` is one name, also with a dot in it. For MySQL
+/// and PostgreSQL the file first sets the session to read the texts as they
+/// are written, whatever they have in them. The client `mysql` must read it as
+/// UTF-8: one started in GBK, Big5 or Shift-JIS stops with an error before the
+/// first row, and wants `--default-character-set=utf8mb4`.
+///
+/// The header, the Values and the file at `to` are those of [`json`], but a
+/// boolean is `TRUE` or `FALSE`, and dates and Durations are texts. The format
+/// has no place for Formulas: each one below the header is a loss of the
+/// report, without [`values_only`](ExportOptions::values_only), and its Cell
+/// has the Value.
+///
+/// A Value with a NUL is `NULL` in PostgreSQL, which cannot hold one. In the
+/// name of a field a NUL, and in MySQL a character above U+FFFF, becomes
+/// U+FFFD. Each of them is a loss of the report.
+///
+/// The shell of SQLite goes on after an error, and then keeps the other rows:
+/// `sqlite3 -bail` stops at the first one, and keeps none.
+///
+/// # Errors
+///
+/// Those of [`json`], and [`ErrorKind::Usage`] for a `table` that is empty or
+/// has a character a name cannot have.
+///
+/// # Examples
+///
+/// ```
+/// use cellstream::export::{self, Database, ExportOptions};
+///
+/// let dir = std::env::temp_dir();
+/// let from = dir.join("cellstream-doc-sql.csv");
+/// let to = dir.join("cellstream-doc-sql.sql");
+/// std::fs::write(&from, "Customer,City\r\nAda,L'Aquila\r\n")?;
+///
+/// let options = ExportOptions::default();
+/// export::sql(&from, &to, 0.into(), Some(0), Database::Sqlite, "people", options)?;
+/// assert_eq!(
+///     std::fs::read_to_string(&to)?,
+///     "BEGIN;\n\
+///      INSERT INTO \"people\" (\"Customer\", \"City\") VALUES ('Ada', 'L''Aquila');\n\
+///      COMMIT;\n"
+/// );
+/// # std::fs::remove_file(from).ok();
+/// # std::fs::remove_file(to).ok();
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
+pub fn sql(
+    from: impl AsRef<Path>,
+    to: impl AsRef<Path>,
+    sheet: SheetSelector<'_>,
+    header_row: Option<u32>,
+    database: Database,
+    table: &str,
+    options: ExportOptions,
+) -> Result<ConversionReport> {
+    let into = table;
+    if into.is_empty() || !database.name_chars().holds(into) {
+        let message = format!("{into:?} cannot be the name of a table");
+        return Err(Error::new(ErrorKind::Usage, message));
+    }
+    let mut source = Source::open(from.as_ref(), to.as_ref(), options)?;
+    source.name_key = sheet_name_key;
+    let mut table = source.one_table(sheet, header_row)?;
+    table.fit_names(&mut source.log, &database.name_chars())?;
+    let mut out = Output::create(to.as_ref())?;
+    out.text(database.session())?;
+    out.text("BEGIN;\n")?;
+    source.rows(table, |table, row, log| {
+        table.lose_formulas(log, row)?;
+        out.text("INSERT INTO ")?;
+        out.sql_name(database, into)?;
+        if header_row.is_some() {
+            for (column, name) in table.names.iter().enumerate() {
+                out.text(if column == 0 { " (" } else { ", " })?;
+                out.sql_name(database, name)?;
+            }
+            out.text(")")?;
+        }
+        table.fields(row, |column, _, cell| {
+            let value = table.fit_value(log, cell, row.index(), column, &database.text_chars())?;
+            out.text(if column == 0 { " VALUES (" } else { ", " })?;
+            out.sql_value(database, &value)
+        })?;
+        out.text(");\n")
+    })?;
+    out.text("COMMIT;\n")?;
+    source.log.count_unread(&mut source.reader)?;
+    out.finish()?;
+    Ok(source.log.report)
+}
+
+/// The characters that `owner`, such as a format, can hold.
+struct Charset {
+    owner: &'static str,
+    has: fn(char) -> bool,
+}
+
+/// XML 1.0.
+const XML: Charset = Charset {
+    owner: "XML",
+    has: is_xml_char,
+};
+
+impl Charset {
+    fn holds(&self, text: &str) -> bool {
+        text.chars().all(self.has)
+    }
+
+    /// Puts U+FFFD in `name` for each character that is not here; a `name`
+    /// with one is a loss.
+    fn fit_name(&self, log: &mut LossLog, name: &mut String, location: Location) -> Result<()> {
+        if self.holds(name) {
+            return Ok(());
+        }
+        *name = name.replace(|c| !(self.has)(c), "\u{FFFD}");
+        let owner = self.owner;
+        let message = format!("{owner} cannot hold a character of the name: it becomes U+FFFD");
+        let error = Error::new(ErrorKind::InvalidValue, message).with_location(location);
+        log.add(LossReason::Character, error)
+    }
 }
 
 /// The Workbook an export reads, and what it loses.
@@ -517,6 +695,8 @@ struct Source {
     path: PathBuf,
     read: ReadOptions,
     values_only: bool,
+    /// Two names of fields with the same key are the same name.
+    name_key: fn(&str) -> String,
     reader: Reader<File>,
     log: LossLog,
 }
@@ -545,6 +725,7 @@ impl Source {
             path: from.to_path_buf(),
             read,
             values_only: options.values_only,
+            name_key: str::to_owned,
             reader,
             log,
         })
@@ -620,7 +801,8 @@ impl Source {
             sheet,
             header_row,
             values_only: self.values_only,
-            names: field_names(header, width),
+            name_key: self.name_key,
+            names: field_names(header, width, self.name_key),
             charge,
         })
     }
@@ -658,6 +840,7 @@ struct Table {
     sheet: String,
     header_row: Option<u32>,
     values_only: bool,
+    name_key: fn(&str) -> String,
     /// The names of the fields, one for each column from the first.
     names: Vec<String>,
     /// What the names hold of the Memory Budget.
@@ -721,6 +904,45 @@ impl Table {
         Ok(Value::Empty)
     }
 
+    /// [`Table::value`] in a format that holds `chars` only: a text with
+    /// another one is Empty, and a loss.
+    fn fit_value<'r>(
+        &self,
+        log: &mut LossLog,
+        cell: Option<CellRef<'r>>,
+        row: u32,
+        column: usize,
+        chars: &Charset,
+    ) -> Result<Value<'r>> {
+        let value = self.value(log, cell, row, column)?;
+        if value.text().is_none_or(|text| chars.holds(text)) {
+            return Ok(value);
+        }
+        let owner = chars.owner;
+        let message = format!("{owner} cannot hold a character of the Value: it becomes null");
+        let error =
+            Error::new(ErrorKind::InvalidValue, message).with_location(self.location(row, column));
+        log.add(LossReason::Character, error)?;
+        Ok(Value::Empty)
+    }
+
+    /// Makes the names of the fields fit in `chars`.
+    fn fit_names(&mut self, log: &mut LossLog, chars: &Charset) -> Result<()> {
+        // Without a header the names are letters, which every format holds.
+        let Some(header) = self.header_row else {
+            return Ok(());
+        };
+        let mut names = std::mem::take(&mut self.names);
+        for (column, name) in names.iter_mut().enumerate() {
+            chars.fit_name(log, name, self.location(header, column))?;
+        }
+        // Two names can now be the same.
+        let width = names.len();
+        let names = names.into_iter().enumerate().collect();
+        self.names = field_names(names, width, self.name_key);
+        Ok(())
+    }
+
     /// Reports each Formula of `row`, for a format that keeps the Values only;
     /// none with `values_only`.
     fn lose_formulas(&self, log: &mut LossLog, row: &RowRef<'_>) -> Result<()> {
@@ -754,8 +976,9 @@ fn filled<'r>(row: &RowRef<'r>) -> impl Iterator<Item = (usize, CellRef<'r>)> {
 
 /// The names of `width` fields from the texts of `header`, in increasing
 /// columns: a column without a text has its letter, and a name already used
-/// the first number that gives one no other column has.
-fn field_names(header: Vec<(usize, String)>, width: usize) -> Vec<String> {
+/// the first number that gives one no other column has. Two names with the same
+/// `key` are the same.
+fn field_names(header: Vec<(usize, String)>, width: usize, key: fn(&str) -> String) -> Vec<String> {
     let mut header = header.into_iter().peekable();
     let mut names: Vec<String> = (0..width)
         .map(|column| {
@@ -766,16 +989,18 @@ fn field_names(header: Vec<(usize, String)>, width: usize) -> Vec<String> {
         })
         .collect();
     // Of each name the last number given to it, 0 before its first column.
-    let mut numbers: HashMap<String, u32> = names.iter().map(|name| (name.clone(), 0)).collect();
+    let mut numbers: HashMap<String, u32> = names.iter().map(|name| (key(name), 0)).collect();
     for name in &mut names {
-        let mut number = numbers.get(name).copied().unwrap_or_default();
+        let first = key(name);
+        let mut number = numbers.get(&first).copied().unwrap_or_default();
         let mut unique = name.clone();
-        while number > 0 && numbers.contains_key(&unique) {
+        while number > 0 && numbers.contains_key(&key(&unique)) {
             number += 1;
             unique = format!("{name}_{number}");
         }
-        numbers.insert(std::mem::replace(name, unique.clone()), number.max(1));
-        numbers.entry(unique).or_insert(1);
+        numbers.insert(first, number.max(1));
+        numbers.entry(key(&unique)).or_insert(1);
+        *name = unique;
     }
     names
 }
@@ -952,6 +1177,92 @@ impl Output {
             written = at + usize::from(replaces);
         }
         self.text(&text[written..])
+    }
+
+    /// Writes `name`, of a table or of a column, between the quotes of
+    /// `database`.
+    fn sql_name(&mut self, database: Database, name: &str) -> Result<()> {
+        match database {
+            Database::MySql => self.sql_quoted(name, '`', |_| None),
+            Database::PostgreSql | Database::Sqlite => self.sql_quoted(name, '"', |_| None),
+        }
+    }
+
+    /// Writes `value` as a literal of `database`.
+    fn sql_value(&mut self, database: Database, value: &Value<'_>) -> Result<()> {
+        if let Some(text) = value.text() {
+            return self.sql_text(database, text);
+        }
+        let mut text = std::mem::take(&mut self.scratch);
+        text.clear();
+        match value {
+            Value::Empty | Value::Error(_) => text.push_str("NULL"),
+            Value::Bool(_) | Value::Number(_) => value_text(value, &mut text)?,
+            _ => {
+                text.push('\'');
+                value_text(value, &mut text)?;
+                text.push('\'');
+            }
+        }
+        self.text(&text)?;
+        self.scratch = text;
+        Ok(())
+    }
+
+    /// Writes `text` as a literal of `database`.
+    fn sql_text(&mut self, database: Database, text: &str) -> Result<()> {
+        match database {
+            // The client makes a LF of a CR LF, and refuses a NUL.
+            Database::MySql => self.sql_quoted(text, '\'', |c| match c {
+                '\\' => Some("\\\\"),
+                '\0' => Some("\\0"),
+                '\n' => Some("\\n"),
+                '\r' => Some("\\r"),
+                '\u{1A}' => Some("\\Z"),
+                _ => None,
+            }),
+            // Its shell makes a LF of a CR LF too, a NUL ends the statement,
+            // and there are no escapes: a `\` here is always followed by the
+            // character that says what it is, so no text looks like another.
+            Database::Sqlite if text.contains(['\r', '\0']) => {
+                self.text("replace(replace(replace(")?;
+                self.sql_quoted(text, '\'', |c| match c {
+                    '\\' => Some("\\-"),
+                    '\0' => Some("\\0"),
+                    '\r' => Some("\\r"),
+                    _ => None,
+                })?;
+                self.text(", '\\r', char(13)), '\\0', char(0)), '\\-', '\\')")
+            }
+            Database::PostgreSql | Database::Sqlite => self.sql_quoted(text, '\'', |_| None),
+        }
+    }
+
+    /// Writes `text` between two `quote`, doubled where `text` has one, with
+    /// what `escape` gives in place of a character.
+    fn sql_quoted(
+        &mut self,
+        text: &str,
+        quote: char,
+        escape: fn(char) -> Option<&'static str>,
+    ) -> Result<()> {
+        let mut buffer = [0; 4];
+        let quoted: &str = quote.encode_utf8(&mut buffer);
+        self.text(quoted)?;
+        let mut written = 0;
+        for (at, c) in text.char_indices() {
+            if c == quote {
+                // Up to the quote, which is then written again.
+                self.text(&text[written..=at])?;
+                written = at;
+            } else if let Some(escaped) = escape(c) {
+                self.text(&text[written..at])?;
+                self.text(escaped)?;
+                written = at + c.len_utf8();
+            }
+        }
+        self.text(&text[written..])?;
+        self.text(quoted)
     }
 
     /// Writes the `value` element of the field `name`.

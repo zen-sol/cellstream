@@ -8,7 +8,7 @@
 
 use std::path::{Path, PathBuf};
 
-use cellstream::export::{self, ExportOptions};
+use cellstream::export::{self, Database, ExportOptions};
 use cellstream::{
     ArrayKind, CellInput, ConversionReport, Date, DateTime, Duration, Error, ErrorKind, ErrorValue,
     LossReason, ReadOptions, SheetOptions, SheetSelector, SheetVisibility, Style, Value,
@@ -639,7 +639,7 @@ fn tsv_has_the_names_of_a_header_only() {
 fn a_format_of_values_loses_the_formulas() {
     let dir = tempfile::tempdir().unwrap();
     let from = formulas_file(&dir);
-    for export in [JSON_LINES, TSV, MARKDOWN] {
+    for export in [JSON_LINES, TSV, MARKDOWN, SQL] {
         let (text, report) = one_sheet(export, &from, Some(0), ExportOptions::default()).unwrap();
         assert!(text.contains("12.5") && !text.contains('='), "{text}");
         let losses = &report.losses()[0];
@@ -877,6 +877,203 @@ fn xml_leaves_out_a_formula_it_cannot_hold() {
         counts,
         [(LossReason::Character, 1), (LossReason::Formula, 1)]
     );
+}
+
+const SQL: OneSheet = |from, to, sheet, header, options| {
+    export::sql(from, to, sheet, header, Database::Sqlite, "t", options)
+};
+
+/// `export::sql` of the first Sheet of `from` to the table `t` of `database`.
+fn sql(
+    database: Database,
+    from: &Path,
+    header_row: Option<u32>,
+    options: ExportOptions,
+) -> cellstream::Result<(String, ConversionReport)> {
+    let to = from.with_extension("sql");
+    let report = export::sql(from, &to, 0.into(), header_row, database, "t", options)?;
+    Ok((std::fs::read_to_string(to).unwrap(), report))
+}
+
+// #645: an INSERT for each row, in one transaction, after what makes a session
+// read the texts as they are written; each database has its quotes for names.
+#[test]
+fn sql_is_an_insert_for_each_row() {
+    let dir = tempfile::tempdir().unwrap();
+    let date = Date::new(2026, 12, 25).unwrap();
+    let time = DateTime::new(date, 10, 30, 0, 0).unwrap();
+    let from = xlsx(
+        &dir,
+        vec![
+            (0, vec!["Name".into(), "a`b\"c".into()]),
+            (1, vec!["Ada".into(), 12.5.into(), true.into()]),
+            (3, vec![Value::DateTime(time), Value::Date(date)]),
+            (
+                4,
+                vec![
+                    Value::Error(ErrorValue::Na),
+                    Value::Duration(Duration::from_micros(131_400_000_000)),
+                    false.into(),
+                ],
+            ),
+        ],
+    );
+    let values = [
+        "('Ada', 12.5, TRUE)",
+        "('2026-12-25T10:30:00', '2026-12-25', NULL)",
+        "(NULL, '36:30:00', FALSE)",
+    ];
+    let cases = [
+        (
+            Database::MySql,
+            "SET NAMES utf8mb4;\n\
+             SET sql_mode = REPLACE(@@sql_mode, 'NO_BACKSLASH_ESCAPES', '');\n\
+             SET @`あ` = NULL /*` needs --default-character-set=utf8mb4; \\q */;\n\
+             SET @`み` = NULL /*` needs --default-character-set=utf8mb4; \\q */;\n",
+            "`t` (`Name`, `a``b\"c`, `C`)",
+        ),
+        (
+            Database::PostgreSql,
+            "SET client_encoding = 'UTF8';\nSET standard_conforming_strings = on;\n",
+            "\"t\" (\"Name\", \"a`b\"\"c\", \"C\")",
+        ),
+        (
+            Database::Sqlite,
+            "",
+            "\"t\" (\"Name\", \"a`b\"\"c\", \"C\")",
+        ),
+    ];
+    for (database, session, table) in cases {
+        let (text, report) = sql(database, &from, Some(0), ExportOptions::default()).unwrap();
+        let [ada, dates, last] = values.map(|row| format!("INSERT INTO {table} VALUES {row};\n"));
+        assert_eq!(
+            text,
+            format!("{session}BEGIN;\n{ada}{dates}{last}COMMIT;\n")
+        );
+        let losses = &report.losses()[0];
+        assert_eq!(
+            (losses.reason(), losses.count()),
+            (LossReason::ErrorValue, 1)
+        );
+    }
+}
+
+/// The only row of `export::sql` of a csv with `text` in its only Cell, and the
+/// number of the reasons of a loss.
+fn sql_text(database: Database, text: &str) -> (String, usize) {
+    let dir = tempfile::tempdir().unwrap();
+    let from = dir.path().join("from.csv");
+    std::fs::write(&from, format!("\"{}\"", text.replace('"', "\"\""))).unwrap();
+    let (text, report) = sql(database, &from, None, ExportOptions::default()).unwrap();
+    let row = text.split_once("BEGIN;\n").unwrap().1;
+    let row = row.strip_suffix(";\nCOMMIT;\n").unwrap();
+    (row.to_owned(), report.losses().len())
+}
+
+// #645: no text ends its quotes. The clients of MySQL and SQLite make a LF of
+// a CR LF inside a text, so for them a CR is not written as it is.
+#[test]
+fn sql_quotes_a_hostile_text() {
+    let mysql = |text| sql_text(Database::MySql, text).0;
+    let postgresql = |text| sql_text(Database::PostgreSql, text).0;
+    let sqlite = |text| sql_text(Database::Sqlite, text).0;
+
+    let quotes = "\\'); DROP TABLE t; -- \"`";
+    assert_eq!(
+        mysql(quotes),
+        "INSERT INTO `t` VALUES ('\\\\''); DROP TABLE t; -- \"`')"
+    );
+    let plain = "INSERT INTO \"t\" VALUES ('\\''); DROP TABLE t; -- \"`')";
+    assert_eq!(postgresql(quotes), plain);
+    assert_eq!(sqlite(quotes), plain);
+
+    let lines = "a\\r\r\nb\u{1A}";
+    assert_eq!(mysql(lines), "INSERT INTO `t` VALUES ('a\\\\r\\r\\nb\\Z')");
+    assert_eq!(
+        postgresql(lines),
+        "INSERT INTO \"t\" VALUES ('a\\r\r\nb\u{1A}')"
+    );
+    assert_eq!(
+        sqlite(lines),
+        "INSERT INTO \"t\" VALUES (replace(replace(replace('a\\-r\\r\nb\u{1A}', \
+         '\\r', char(13)), '\\0', char(0)), '\\-', '\\'))"
+    );
+}
+
+// #645: PostgreSQL cannot hold a NUL, which makes the Value null; the others
+// can. No name can have one, and in MySQL no character above U+FFFF.
+#[test]
+fn sql_has_no_characters_the_database_cannot_hold() {
+    assert_eq!(
+        sql_text(Database::MySql, "a\0b"),
+        ("INSERT INTO `t` VALUES ('a\\0b')".into(), 0)
+    );
+    let (sqlite, losses) = sql_text(Database::Sqlite, "a\0b");
+    assert!(sqlite.contains("'a\\0b'") && losses == 0, "{sqlite}");
+    assert_eq!(
+        sql_text(Database::PostgreSql, "a\0b"),
+        ("INSERT INTO \"t\" VALUES (NULL)".into(), 1)
+    );
+
+    let dir = tempfile::tempdir().unwrap();
+    let from = dir.path().join("from.csv");
+    std::fs::write(&from, "a\0,\u{1F600}\r\n1,\u{1F600}\r\n").unwrap();
+    let cases = [
+        (Database::MySql, "(`a\u{FFFD}`, `\u{FFFD}`)", 2),
+        (Database::PostgreSql, "(\"a\u{FFFD}\", \"\u{1F600}\")", 1),
+        (Database::Sqlite, "(\"a\u{FFFD}\", \"\u{1F600}\")", 1),
+    ];
+    for (database, names, count) in cases {
+        let (text, report) = sql(database, &from, Some(0), ExportOptions::default()).unwrap();
+        let row = format!("{names} VALUES ('1', '\u{1F600}');");
+        assert!(text.contains(&row), "{row} is not in {text}");
+        let losses = &report.losses()[0];
+        assert_eq!(
+            (losses.reason(), losses.count()),
+            (LossReason::Character, count)
+        );
+        let strict = ExportOptions::default().strict(true);
+        let error = sql(database, &from, Some(0), strict).unwrap_err();
+        assert_eq!(place(&error).2, Some(0));
+    }
+}
+
+// User decision (#645, 2026-12-27): double names are found regardless of case,
+// and a title of the file never changes.
+#[test]
+fn sql_names_differ_by_more_than_their_case() {
+    let dir = tempfile::tempdir().unwrap();
+    let header = ["Totale", "totale", "x", "X", "x_2"].map(Value::String);
+    let from = xlsx(&dir, vec![(0, header.to_vec()), (1, vec![1.0.into()])]);
+    let (text, _) = sql(Database::Sqlite, &from, Some(0), ExportOptions::default()).unwrap();
+    let names = r#"("Totale", "totale_2", "x", "X_3", "x_2")"#;
+    assert!(text.contains(names), "{text}");
+}
+
+// User decision (#645, 2026-12-27): a table with a dot is one name. One that no
+// database can have is an error, and nothing is written.
+#[test]
+fn sql_quotes_the_name_of_the_table() {
+    let dir = tempfile::tempdir().unwrap();
+    let from = xlsx(&dir, vec![(0, vec![1.0.into()])]);
+    let to = dir.path().join("to.sql");
+    let export = |table: &str, database| {
+        let options = ExportOptions::default();
+        export::sql(&from, &to, 0.into(), None, database, table, options)
+    };
+    for (database, table) in [
+        (Database::MySql, ""),
+        (Database::Sqlite, "a\0"),
+        (Database::MySql, "\u{1F600}"),
+    ] {
+        let error = export(table, database).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Usage);
+        assert!(!to.exists());
+    }
+    export("vendite.\"ordini", Database::PostgreSql).unwrap();
+    let text = std::fs::read_to_string(&to).unwrap();
+    let row = "\nINSERT INTO \"vendite.\"\"ordini\" VALUES (1);\n";
+    assert!(text.contains(row), "{text}");
 }
 
 // Spec §10.1: the names of the fields count in the Memory Budget.
