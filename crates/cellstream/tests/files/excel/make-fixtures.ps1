@@ -3847,6 +3847,20 @@ function Build-FrozenPanes {
     $log['frozenPanes'] = $result
 }
 
+# --- page-orientation (#827 11.11 R26) --------------------------------------
+# Three Sheets: the orientation never set, portrait and landscape.
+function Build-PageOrientation {
+    $wb = New-Book; $ws = $wb.Worksheets.Item(1); $ws.Name = 'none'
+    foreach ($case in @{ name = 'portrait'; orientation = 1 }, @{ name = 'landscape'; orientation = 2 }) {
+        $ws = $wb.Worksheets.Add($Missing, $ws); $ws.Name = $case.name
+        $ws.PageSetup.Orientation = $case.orientation
+    }
+    foreach ($s in $wb.Worksheets) { Set-Value $s.Range('A1') ($s.Name) }
+    $wb.Worksheets.Item(1).Activate()
+    Save-All $wb 'page-orientation' @('xlsx', 'ods', 'xls')
+    $wb.Close($false)
+}
+
 # --- password-limits (#827 11.8a, #32) --------------------------------------
 # What Excel does with an empty password, with the longest ones, counted in
 # characters or in UTF-16 units, and with a password for a file that has none.
@@ -3921,6 +3935,7 @@ $builders = [ordered]@{
     'script' = ${function:Build-Script}; 'rich-text' = ${function:Build-RichText}
     'password-limits' = ${function:Build-PasswordLimits}
     'frozen-panes' = ${function:Build-FrozenPanes}
+    'page-orientation' = ${function:Build-PageOrientation}
 }
 # Not part of a full run: it needs the corpus (`cargo xtask corpus fetch`).
 if ($Only -contains 'corpus-probes') { $builders['corpus-probes'] = ${function:Build-CorpusProbes} }
