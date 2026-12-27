@@ -637,6 +637,30 @@ fn what_no_csv_holds_is_not_a_loss() {
     assert_eq!(text(&target), "\"a;b\";3\r\n");
 }
 
+// #827 11.11 R2: a csv takes no field and no row for a Cell with a Style
+// only, and leaving it out is not a loss.
+#[test]
+fn a_csv_takes_nothing_for_a_cell_with_a_style_only() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("from.xlsx");
+    let target = dir.path().join("to.csv");
+    let mut writer = create_path(&source, WriteOptions::default()).unwrap();
+    let bold = writer
+        .add_style(styled(|style| style.font.bold = Some(true)))
+        .unwrap();
+    let empty = CellInput::new(Value::Empty).with_style(bold);
+    writer.start_sheet("Data", &[]).unwrap();
+    let cells = [(0, CellInput::new(1.0)), (3, empty.clone())];
+    writer.add_row(0, cells, None).unwrap();
+    writer.add_row(4, [(0, empty)], None).unwrap();
+    writer.finish().unwrap();
+
+    let options = ConvertOptions::default().strict(true);
+    let report = convert_path(&source, &target, options).unwrap();
+    assert!(report.is_empty(), "{report:?}");
+    assert_eq!(text(&target), "1\r\n");
+}
+
 // #827 11.7b: the extension names a csv whose content names no File Format;
 // the content still wins, and the csv options apply.
 #[test]

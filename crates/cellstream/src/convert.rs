@@ -542,13 +542,22 @@ fn grid_of(writer: &Writer<File>) -> Grid {
     }
 }
 
-/// Whether the copy leaves out `cell`, at `row` and `column`: it is past
-/// `grid` and holds neither a Value nor a Formula. It is not a loss (user
-/// decision, #827 11.11 R1).
-fn is_left_out(grid: Grid, row: u32, column: u16, cell: &CellRef<'_>) -> bool {
-    (row > grid.last_row || column > grid.last_column)
-        && !cell.has_formula()
+/// The grid inside which `writer` takes a Cell with neither a Value nor a
+/// Formula: a csv, which would only get an empty field, has none.
+fn blank_grid(writer: &Writer<File>) -> Option<Grid> {
+    match writer {
+        Writer::Csv(_) => None,
+        _ => Some(grid_of(writer)),
+    }
+}
+
+/// Whether the copy leaves out `cell`, at `row` and `column`: it holds neither
+/// a Value nor a Formula and is not inside `grid`. It is not a loss (user
+/// decisions, #827 11.11 R1 and R2).
+fn is_left_out(grid: Option<Grid>, row: u32, column: u16, cell: &CellRef<'_>) -> bool {
+    !cell.has_formula()
         && matches!(cell.value(), Value::Empty)
+        && grid.is_none_or(|grid| row > grid.last_row || column > grid.last_column)
 }
 
 /// The error of a Workbook with no Sheet to convert or to export.
@@ -827,7 +836,7 @@ impl Conversion {
         // Those of the row that are not registered yet.
         let mut new: Vec<(StyleId, Location)> = Vec::new();
         let mut last = None;
-        let grid = grid_of(&self.writer);
+        let grid = blank_grid(&self.writer);
         while let Some(row) = self.reader.next_row()? {
             for (column, cell) in row.cells() {
                 if is_left_out(grid, row.index(), column, &cell) {
@@ -896,7 +905,7 @@ impl<'r> RowCopy<'r, '_> {
     /// `values_only` no Formula is written. A row whose Cells are all left out
     /// is not written.
     fn write(mut self, values_only: bool) -> Result<()> {
-        let (grid, row) = (grid_of(self.writer), self.row.index());
+        let (grid, row) = (blank_grid(self.writer), self.row.index());
         let mut cells = self.row.cells();
         if cells.all(|(column, cell)| is_left_out(grid, row, column, &cell)) {
             return Ok(());
@@ -1027,7 +1036,7 @@ impl<'r> RowCopy<'r, '_> {
         let format = self.writer.format();
         let mut formulas = formulas.iter().peekable();
         let mut riches = riches.iter().peekable();
-        let (grid, row) = (grid_of(self.writer), self.row.index());
+        let (grid, row) = (blank_grid(self.writer), self.row.index());
         let cells = self.row.cells();
         let cells = cells.filter(|(column, cell)| !is_left_out(grid, row, *column, cell));
         let cells = cells.map(|(column, cell)| {
