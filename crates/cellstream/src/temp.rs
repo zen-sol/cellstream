@@ -12,7 +12,7 @@ use aes::Aes256;
 use ctr::cipher::{InnerIvInit, KeyInit, StreamCipher, StreamCipherSeek};
 use ctr::{Ctr128BE, CtrCore};
 
-use crate::{Error, Result};
+use crate::{Error, Result, encryption};
 
 /// An anonymous temporary file. In the unit tests its writes can fill a
 /// simulated disk ([`tests::with_full_disk`]), the only portable way to
@@ -81,9 +81,8 @@ impl Write for TempFile {
 struct Cipher(Aes256);
 
 impl Cipher {
-    fn new() -> io::Result<Self> {
-        let mut key = [0; 32];
-        getrandom::fill(&mut key).map_err(io::Error::other)?;
+    fn new() -> Result<Self> {
+        let key: [u8; 32] = encryption::random("temporary file")?;
         Ok(Self(Aes256::new(&key.into())))
     }
 
@@ -126,9 +125,7 @@ impl TempDir {
     pub(crate) fn file(&self) -> Result<TempFile> {
         let mut file = temp_file(&self.path)?;
         if self.encrypted {
-            let cipher = Cipher::new()
-                .map_err(|source| Error::io("cannot encrypt a temporary file", source))?;
-            file.cipher = Some(Box::new(cipher));
+            file.cipher = Some(Box::new(Cipher::new()?));
         }
         Ok(file)
     }

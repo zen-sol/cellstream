@@ -17,7 +17,7 @@ use super::broken;
 use crate::cfb::{CFB_SIGNATURE, CompoundFile, StreamReader};
 use crate::encryption::{self, BLOCK, CryptoApi, base64, try_passwords, utf16};
 use crate::le::get_u16;
-use crate::memory::MemoryBudget;
+use crate::memory::{Charge, MemoryBudget};
 use crate::reader::read_start;
 use crate::xml_reader::{Element, XmlEvent, XmlReader};
 use crate::{Error, ErrorKind, Result};
@@ -34,6 +34,8 @@ pub(super) const PASSWORD_NS: &str =
 /// The bytes of the package that decrypt on their own ([MS-OFFCRYPTO]
 /// 2.3.4.15).
 pub(super) const SEGMENT: usize = 4096;
+/// The bytes of `EncryptionInfo` read at a time.
+const BLOCK_READ: usize = 512;
 /// The bytes of `StreamSize`, before the encrypted ones.
 pub(super) const SIZE_LEN: u64 = 8;
 
@@ -106,19 +108,13 @@ impl<R: Read + Seek> Package<R> {
         let Some(info) = file.find_stream(INFO_STREAM, budget)? else {
             return Err(broken("it is a Compound File with no encrypted Workbook"));
         };
-        // The bytes, and what is decoded from them, which is shorter.
-        let info_len = usize::try_from(info.size).unwrap_or(usize::MAX);
-        let reserved = info_len.saturating_mul(2);
-        budget.reserve(reserved)?;
-        let mut bytes = Vec::with_capacity(info_len);
-        let cipher = StreamReader::new(&mut *file, info)
-            .read_to_end(&mut bytes)
-            .map_err(read_failed)
-            .and_then(|_| Encryption::parse(&bytes, budget))
+        let mut charge = Charge::default();
+        let cipher = read_info(StreamReader::new(&mut *file, info), &mut charge, budget)
+            .and_then(|bytes| Encryption::parse(&bytes, budget))
             .and_then(|encryption| {
                 try_passwords("xlsx", password, |password| encryption.open(password))
             });
-        budget.release(reserved);
+        charge.clear(budget);
         let (cipher, integrity) = cipher?;
         let Some(package) = file.find_stream(PACKAGE_STREAM, budget)? else {
             return Err(broken("it is encrypted, but has no EncryptedPackage"));
@@ -179,6 +175,28 @@ fn cut_short() -> Error {
 /// The error that `error` carries, or [`ErrorKind::Io`].
 fn read_failed(error: io::Error) -> Error {
     Error::carried_by(&error).unwrap_or_else(|| Error::io("cannot read the encrypted xlsx", error))
+}
+
+/// The bytes of the `EncryptionInfo` stream, whose buffer grows with `charge`
+/// as they are read: the size in the directory is only what the file says.
+/// `charge` holds them twice, for what is decoded from them, which is shorter.
+fn read_info(
+    mut stream: impl Read,
+    charge: &mut Charge,
+    budget: &mut MemoryBudget,
+) -> Result<Vec<u8>> {
+    let mut bytes = Vec::new();
+    let mut chunk = [0; BLOCK_READ];
+    loop {
+        let read = stream.read(&mut chunk).map_err(read_failed)?;
+        if read == 0 {
+            break;
+        }
+        charge.reserve(&mut bytes, read, budget)?;
+        bytes.extend_from_slice(&chunk[..read]);
+    }
+    charge.add(budget, bytes.len())?;
+    Ok(bytes)
 }
 
 /// Fills `buf` from `stream`; a stream that ends before is [`cut_short`].
@@ -945,6 +963,26 @@ mod tests {
         let mut file = ::cfb::CompoundFile::open(whole.file()).unwrap();
         file.remove_stream(INFO_STREAM).unwrap();
         corrupt(Reader::open(file.into_inner(), options()), "Compound File");
+    }
+
+    // CONTRIBUTING: a count read from the file is never preallocated.
+    #[test]
+    fn a_declared_size_of_the_info_is_not_preallocated() {
+        // 4096 bytes are one sector of the Compound File.
+        let streams = Streams {
+            info: vec![0; 4096],
+            package: Vec::new(),
+        };
+        let mut file = streams.file().into_inner();
+        let name: Vec<u8> = utf16(INFO_STREAM);
+        let entry = file.windows(name.len()).position(|w| w == name).unwrap();
+        // The size is at offset 120 of the directory entry ([MS-CFB] 2.6.1).
+        file[entry + 120..entry + 128].copy_from_slice(&100_000_000u64.to_le_bytes());
+        let options = ReadOptions::default().password(PASSWORD);
+        let error = Reader::open(Cursor::new(file), options)
+            .map(|_| ())
+            .unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Corrupt, "{error}");
     }
 
     // Spec §9.5: an encryption that cellstream does not know says why, with
