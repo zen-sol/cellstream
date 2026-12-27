@@ -3690,6 +3690,40 @@ function Build-StrictDates {
     $wb.Close($false)
 }
 
+# --- strict-conformance (#827 11.11 R35) ------------------------------------
+# The two files of strict-dates with `workbook@conformance` crossed over: the
+# Strict one without it, the Transitional one with it. Each as Excel saves it
+# again, Transitional, says what Excel read.
+function Build-StrictConformance {
+    $final = $Out; $folder = 'C:\cellstream-fixtures-conformance'
+    [void](New-Item -ItemType Directory -Path $folder)
+    try {
+        foreach ($case in @(
+                @('strict-dates', 'strict-without-conformance', ' conformance="strict"', ''),
+                @('strict-dates-transitional', 'transitional-with-conformance', '<fileVersion ', ' conformance="strict"><fileVersion '))) {
+            $path = Join-Path $final "$($case[1]).xlsx"
+            Copy-Item (Join-Path $final "$($case[0]).xlsx") $path -Force
+            $xml = Get-ZipText $path 'xl/workbook.xml'
+            $old = $case[2]; $new = $case[3]
+            # The attribute closes the start tag of the root, before `><fileVersion `.
+            if ($new) { $old = '><fileVersion ' }
+            if (-not $xml.Contains($old)) { throw "$($case[0]): $old is not in workbook.xml" }
+            Set-ZipText $path 'xl/workbook.xml' $xml.Replace($old, $new)
+            $wb = $xl.Workbooks.Open($path, 0, $true)
+            $wb.RemovePersonalInformation = $true
+            # What Excel shows: a serial stays the same number when saved, so
+            # only the text says which base it has.
+            $early = $wb.Worksheets.Item('early'); $early.Columns.Item(1).ColumnWidth = 30
+            $log["shown-$($case[1])"] = @(1..7 | ForEach-Object { $c = $early.Cells.Item($_, 1); "$($c.Value2) $($c.Text)" })
+            $Out = $folder
+            Save-As $wb "$($case[1])-resaved.xlsx" $xlOpenXMLWorkbook
+            $Out = $final
+            $wb.Close($false)
+        }
+        Move-Item (Join-Path $folder '*.xlsx') $final -Force
+    } finally { $Out = $final; Remove-Item $folder -Recurse -Force }
+}
+
 # --- unread-contents (#827 11.7f, #835) -------------------------------------
 # What a workbook holds and cellstream does not read, each kind a known number
 # of times, with the look-alikes that do not count: a shape, a button, the
@@ -4192,6 +4226,7 @@ $builders = [ordered]@{
     'office-properties' = ${function:Build-OfficeProperties}
     'strict' = ${function:Build-Strict}
     'strict-dates' = ${function:Build-StrictDates}
+    'strict-conformance' = ${function:Build-StrictConformance}
     'active-sheet' = ${function:Build-ActiveSheet}
     'unread-contents' = ${function:Build-UnreadContents}
     'script' = ${function:Build-Script}; 'rich-text' = ${function:Build-RichText}

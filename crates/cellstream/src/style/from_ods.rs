@@ -417,7 +417,13 @@ impl Properties {
         }
         if let Some(color) = element.attribute(Some(FO_NS), "color")? {
             // §20.187
-            font.color = color_of(&color).or(font.color);
+            if let Some(color) = color_of(&color) {
+                font.color = Some(color);
+                // Spec §9.3 (user decision, #827 11.11): it wins over an
+                // inherited `use-window-font-color`, not over that of its
+                // own style, applied below.
+                self.window_color = None;
+            }
         }
         if let Some(window) = element.attribute(Some(STYLE_NS), "use-window-font-color")? {
             self.window_color = odf_boolean(&window).or(self.window_color);

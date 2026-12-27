@@ -1,7 +1,7 @@
 //! xlsx Strict in reading (spec §9.1, #827 11.6a): the same Workbook saved
 //! by Excel as Strict and as Transitional.
 
-use cellstream::{Date, DateTime, ReadOptions, Value};
+use cellstream::{Date, DateTime, Duration, ReadOptions, Value};
 
 #[path = "common/dump.rs"]
 mod dump;
@@ -73,30 +73,65 @@ fn the_dates_of_a_strict_workbook_read_as_in_its_transitional_copy() {
 
 #[test]
 fn the_early_dates_of_a_strict_workbook_are_those_excel_shows() {
-    let mut reader =
-        cellstream::open_path(files::fixture("strict-dates.xlsx"), ReadOptions::default()).unwrap();
+    // `t="d"` dates of Strict, then serials with `conformance="strict"` in
+    // Transitional namespaces (`generation-log-strict-conformance.json`).
+    for name in ["strict-dates.xlsx", "transitional-with-conformance.xlsx"] {
+        let mut reader =
+            cellstream::open_path(files::fixture(name), ReadOptions::default()).unwrap();
+        reader.select_sheet("early").unwrap();
+        // The day, and the hour with `yyyy-mm-dd hh:mm:ss`; the column A has
+        // `yyyy-mm-dd`, a Date at midnight.
+        for (year, month, day, hour) in [
+            (1899, 12, 30, 0),
+            (1899, 12, 30, 6),
+            (1899, 12, 31, 0),
+            (1899, 12, 31, 12),
+            (1900, 2, 27, 0),
+            (1900, 2, 28, 0),
+            (1900, 2, 28, 12),
+        ] {
+            let date = Date::new(year, month, day).unwrap();
+            let date_time = Value::DateTime(DateTime::new(date, hour, 0, 0, 0).unwrap());
+            let row = reader.next_row().unwrap().unwrap();
+            let values: Vec<_> = row.cells().map(|(_, cell)| cell.value()).collect();
+            let first = if hour == 0 {
+                Value::Date(date)
+            } else {
+                date_time.clone()
+            };
+            assert_eq!(values, [first, date_time], "{name}");
+        }
+        assert!(reader.next_row().unwrap().is_none());
+    }
+}
+
+// Strict namespaces without `conformance="strict"`: the Workbook is not
+// Strict for dates. A `t="d"` keeps what is written, also where Excel shows
+// `#VALUE!`.
+#[test]
+fn without_the_conformance_a_text_date_keeps_what_is_written() {
+    let mut reader = cellstream::open_path(
+        files::fixture("strict-without-conformance.xlsx"),
+        ReadOptions::default(),
+    )
+    .unwrap();
     reader.select_sheet("early").unwrap();
-    // The day, and the hour with `yyyy-mm-dd hh:mm:ss`; the column A has
-    // `yyyy-mm-dd`, a Date at midnight.
-    for (year, month, day, hour) in [
-        (1899, 12, 30, 0),
-        (1899, 12, 30, 6),
-        (1899, 12, 31, 0),
-        (1899, 12, 31, 12),
-        (1900, 2, 27, 0),
-        (1900, 2, 28, 0),
-        (1900, 2, 28, 12),
-    ] {
+    let day = |year, month, day| Value::Date(Date::new(year, month, day).unwrap());
+    let at = |year, month, day, hour| {
         let date = Date::new(year, month, day).unwrap();
-        let date_time = Value::DateTime(DateTime::new(date, hour, 0, 0, 0).unwrap());
+        Value::DateTime(DateTime::new(date, hour, 0, 0, 0).unwrap())
+    };
+    for expected in [
+        day(1899, 12, 30),
+        Value::Duration(Duration::from_micros(6 * 3_600_000_000)),
+        day(1899, 12, 31),
+        at(1899, 12, 31, 12),
+        day(1900, 2, 27),
+        day(1900, 2, 28),
+        at(1900, 2, 28, 12),
+    ] {
         let row = reader.next_row().unwrap().unwrap();
         let values: Vec<_> = row.cells().map(|(_, cell)| cell.value()).collect();
-        let first = if hour == 0 {
-            Value::Date(date)
-        } else {
-            date_time.clone()
-        };
-        assert_eq!(values, [first, date_time]);
+        assert_eq!(values, [expected.clone(), expected]);
     }
-    assert!(reader.next_row().unwrap().is_none());
 }

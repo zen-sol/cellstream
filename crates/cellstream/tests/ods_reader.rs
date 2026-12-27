@@ -882,6 +882,38 @@ fn run_lines(row: &Row) -> Vec<String> {
         .collect()
 }
 
+// Spec §9.3 (user decision, #827 11.11): the `fo:color` of a style wins over
+// the `style:use-window-font-color` of its parent, and in one style the
+// automatic colour wins, as LibreOffice reads `source.ods` in its
+// `source.xlsx` (`scripts/window_color_probes.py`).
+#[test]
+fn a_colour_wins_over_the_inherited_colour_of_the_window() {
+    let colours = |name: &str| {
+        let path = format!(
+            "{}/tests/files/libreoffice/window-color/{name}",
+            env!("CARGO_MANIFEST_DIR")
+        );
+        let mut reader = cellstream::open_path(path, ReadOptions::default()).unwrap();
+        reader.select_sheet(0).unwrap();
+        let row = reader.next_row().unwrap().unwrap();
+        let colour = |(_, cell): (u16, cellstream::CellRef<'_>)| {
+            let rich = cell.rich_text().unwrap();
+            rich.runs()[1].font.as_ref().and_then(|font| font.color)
+        };
+        row.cells().take(2).map(colour).collect::<Vec<_>>()
+    };
+    let expected = colours("source.xlsx");
+    assert_eq!(
+        expected,
+        [
+            Some(cellstream::Color::rgb(0, 255, 0)),
+            // The automatic colour, as each format reads it in a red Cell.
+            Some(cellstream::Color::rgb(0, 0, 0))
+        ],
+    );
+    assert_eq!(colours("source.ods"), expected);
+}
+
 /// The runs of a Cell in bold red of 20 points for each of `contents`, with
 /// the text styles of the test; `attributes` are those of the Cells.
 fn span_runs(attributes: &str, contents: &[&str]) -> Vec<String> {

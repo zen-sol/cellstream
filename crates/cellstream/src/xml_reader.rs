@@ -396,13 +396,6 @@ impl Element<'_> {
             && in_namespace(&self.resolver.resolve_element(name).0, Some(namespace))
     }
 
-    /// Whether the namespace of the element is one of xlsx Strict.
-    pub(crate) fn is_strict(&self) -> bool {
-        let (resolved, _) = self.resolver.resolve_element(self.start.name());
-        matches!(resolved, ResolveResult::Bound(found)
-            if transitional_namespace(found.as_ref()).is_some())
-    }
-
     /// The value of the attribute `local` in the namespace `namespace` (none
     /// for an attribute without prefix), normalized as XML 1.0 §3.3.3 says.
     ///
