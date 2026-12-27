@@ -783,7 +783,10 @@ fn parse_workbook<B: std::io::BufRead>(
                 depth += 1;
                 match depth {
                     1 if element.is(MAIN_NS, "workbook") => {
-                        workbook.strict = element.is_strict();
+                        // [ECMA-376-1] §18.2.27: the conformance class says
+                        // the dates of Strict, as for Excel, not the namespace.
+                        workbook.strict =
+                            element.attribute(None, "conformance")?.as_deref() == Some("strict");
                         None
                     }
                     1 => {
@@ -2635,7 +2638,8 @@ mod tests {
                 workbook(&format!(
                     "{workbook_pr}<sheets><sheet name=\"S\" r:id=\"rId1\"/></sheets>"
                 ))
-                .replace(MAIN_NS, "http://purl.oclc.org/ooxml/spreadsheetml/main"),
+                .replace(MAIN_NS, "http://purl.oclc.org/ooxml/spreadsheetml/main")
+                .replacen("<workbook ", "<workbook conformance=\"strict\" ", 1),
             ),
             (
                 "xl/_rels/workbook.xml.rels",
