@@ -173,15 +173,16 @@ fn check_argument_count(name: &str, count: usize) -> Result<()> {
     ))
 }
 
-/// `InvalidValue` for a call of a function that Excel does not open in an
-/// xlsx (spec §5.2, user decision #827 11.11 R37).
-fn check_in_xlsx(name: &str) -> Result<()> {
-    if functions::NOT_IN_XLSX.binary_search(&name).is_err() {
+/// `InvalidValue` for a call of a macro function, with which Excel does not
+/// open an xlsx File or drops the Formula of an ods one (spec §5.2, user
+/// decision #827 11.11 R37).
+fn check_macro_function(name: &str, format: &str) -> Result<()> {
+    if functions::MACRO_FUNCTIONS.binary_search(&name).is_err() {
         return Ok(());
     }
     Err(Error::invalid_formula(
         FormulaErrorReason::UnavailableFunction,
-        format!("the function {name} is not available in xlsx: Excel would not open the File"),
+        format!("the function {name} is not available in {format}: Excel would lose the Formula"),
     ))
 }
 
@@ -198,7 +199,7 @@ fn check_in_xlsx(name: &str) -> Result<()> {
 pub(crate) fn xlsx_text(text: &str) -> Result<WrittenFormula> {
     let formula = parse(text)?;
     check(text, &formula, |kind| match kind {
-        OperandKind::Call(call) => check_in_xlsx(&call.name)
+        OperandKind::Call(call) => check_macro_function(&call.name, "xlsx")
             .and_then(|()| check_argument_count(&call.name, call.args.len())),
         _ => Ok(()),
     })?;
@@ -217,8 +218,8 @@ pub(crate) fn xlsx_text(text: &str) -> Result<WrittenFormula> {
 ///
 /// # Errors
 ///
-/// As [`parse`]; [`ErrorKind::InvalidValue`] also for a number of arguments
-/// with which Excel drops the Formula, for the constant
+/// As [`parse`]; [`ErrorKind::InvalidValue`] also for a function or a number
+/// of arguments with which Excel drops the Formula, for the constant
 /// `#GETTING_DATA`, which OpenFormula does not have (ODF 1.4 Part 4 §5.12;
 /// spec §9.3, user decision 6.18), and for `#`, `@` and an immediate call
 /// (spec §5.2); [`ErrorKind::LimitExceeded`] also if the canonical text is
@@ -275,7 +276,8 @@ pub(crate) fn ods_text(text: &str) -> Result<WrittenFormula> {
                 *name == call.name && (*fewest..=*most).contains(&call.args.len())
             }) =>
         {
-            check_argument_count(&call.name, call.args.len())
+            check_macro_function(&call.name, "ods")
+                .and_then(|()| check_argument_count(&call.name, call.args.len()))
         }
         _ => Ok(()),
     })?;

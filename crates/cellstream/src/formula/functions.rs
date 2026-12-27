@@ -1053,8 +1053,8 @@ pub(super) const WORKSHEET_ONLY: &[&str] = &[
     "SORT",
 ];
 
-/// The functions that Excel does not open in an xlsx (spec 5.2, #827), sorted.
-pub(super) const NOT_IN_XLSX: &[&str] = &[
+/// The functions that Excel does not take in xlsx and ods (spec 5.2, #827), sorted.
+pub(super) const MACRO_FUNCTIONS: &[&str] = &[
     "ABSREF",
     "ACTIVE.CELL",
     "ADD.BAR",
