@@ -10,8 +10,9 @@ use std::path::{Path, PathBuf};
 
 use cellstream::export::{self, ExportOptions};
 use cellstream::{
-    CellInput, ConversionReport, Date, DateTime, Duration, Error, ErrorKind, ErrorValue,
-    LossReason, ReadOptions, SheetSelector, Style, Value, WriteOptions, create_path,
+    ArrayKind, CellInput, ConversionReport, Date, DateTime, Duration, Error, ErrorKind, ErrorValue,
+    LossReason, ReadOptions, SheetOptions, SheetSelector, SheetVisibility, Style, Value,
+    WriteOptions, create_path,
 };
 use tempfile::TempDir;
 
@@ -45,7 +46,7 @@ fn json(
     options: ExportOptions,
 ) -> cellstream::Result<(String, ConversionReport)> {
     let to = from.with_extension("json");
-    let report = export::json(from, &to, 0, header_row, options)?;
+    let report = export::json(from, &to, None, header_row, options)?;
     Ok((std::fs::read_to_string(to).unwrap(), report))
 }
 
@@ -311,19 +312,205 @@ fn the_sheet_is_chosen() {
     writer.finish().unwrap();
     let to = dir.path().join("to.json");
     for sheet in [SheetSelector::Index(1), SheetSelector::Name("two")] {
-        let report = export::json(&from, &to, sheet, None, ExportOptions::default()).unwrap();
+        let report = export::json(&from, &to, Some(sheet), None, ExportOptions::default()).unwrap();
         assert!(report.is_empty());
         let text = std::fs::read_to_string(&to).unwrap();
         assert!(text.contains(r#""name": "Two""#), "{text}");
         assert!(!text.contains("One"), "{text}");
     }
-    let missing = export::json(&from, &to, "Three", None, ExportOptions::default());
+    let three = Some("Three".into());
+    let missing = export::json(&from, &to, three, None, ExportOptions::default());
     assert_eq!(missing.unwrap_err().kind(), ErrorKind::Usage);
-    let same = export::json(&from, &from, 0, None, ExportOptions::default());
+    let same = export::json(&from, &from, None, None, ExportOptions::default());
     assert_eq!(same.unwrap_err().kind(), ErrorKind::Usage);
     let kinds = files::fixture("sheet-kinds.xls");
-    let chart = export::json(kinds, &to, "chart", None, ExportOptions::default());
+    let chart = Some("chart".into());
+    let chart = export::json(kinds, &to, chart, None, ExportOptions::default());
     assert_eq!(chart.unwrap_err().kind(), ErrorKind::Usage);
+}
+
+// #645: without a choice every worksheet is exported, the hidden ones too,
+// with the same header row for all; each has its own fields.
+#[test]
+fn every_sheet_is_exported() {
+    let dir = tempfile::tempdir().unwrap();
+    let from = dir.path().join("from.xlsx");
+    let mut writer = create_path(&from, WriteOptions::default()).unwrap();
+    for (name, visibility, columns) in [
+        ("One", SheetVisibility::Visible, 1),
+        ("Two", SheetVisibility::VeryHidden, 2),
+        ("Empty", SheetVisibility::Hidden, 0),
+    ] {
+        let options = SheetOptions::default().visibility(visibility);
+        writer.start_sheet(name, options).unwrap();
+        for row in 0..2 {
+            let cells = (0..columns).map(|column| (column, CellInput::new(name)));
+            writer.add_row(row, cells, None).unwrap();
+        }
+    }
+    writer.finish().unwrap();
+    let (text, report) = json(&from, Some(0), ExportOptions::default()).unwrap();
+    assert!(report.is_empty(), "{report:?}");
+    let read: serde_json::Value = serde_json::from_str(&text).unwrap();
+    let expected = serde_json::json!({"sheets": [
+        {"name": "One", "rows": [{"row": 2, "values": {"One": "One"}}]},
+        {"name": "Two", "rows": [{"row": 2, "values": {"Two": "Two", "Two_2": "Two"}}]},
+        {"name": "Empty", "rows": []},
+    ]});
+    assert_eq!(read, expected);
+}
+
+/// A Workbook with two Formulas in the row 2, one of them without a Cached
+/// Result in the last column, and none in the row 3.
+fn formulas_file(dir: &TempDir) -> PathBuf {
+    let path = dir.path().join("from.xlsx");
+    let mut writer = create_path(&path, WriteOptions::default()).unwrap();
+    writer.start_sheet("Data", &[]).unwrap();
+    let header = ["Name", "Total"].map(CellInput::new);
+    writer.add_row(0, (0..).zip(header), None).unwrap();
+    let cells = [
+        CellInput::new("Ada"),
+        CellInput::new(12.5).with_formula("=\"1\"&B1"),
+        CellInput::new(Value::Empty).with_formula("=A1"),
+    ];
+    writer.add_row(1, (0..).zip(cells), None).unwrap();
+    let cells = ["Bo", "none"].map(CellInput::new);
+    writer.add_row(2, (0..).zip(cells), None).unwrap();
+    let alone = CellInput::new(Value::Empty).with_formula("=A2");
+    writer.add_row(3, [(0, alone)], None).unwrap();
+    writer.finish().unwrap();
+    path
+}
+
+// #645: the Formulas are beside the Values, only in the rows that have one.
+// User decision (2026-12-27): one without a Cached Result makes a column and
+// a row.
+#[test]
+fn the_formulas_are_beside_the_values() {
+    let dir = tempfile::tempdir().unwrap();
+    let (text, report) = json(&formulas_file(&dir), Some(0), ExportOptions::default()).unwrap();
+    assert!(report.is_empty(), "{report:?}");
+    assert_eq!(
+        text,
+        r#"{"sheets": [{"name": "Data", "rows": [
+  {"row": 2, "values": {"Name": "Ada", "Total": 12.5, "C": null}, "formulas": {"Total": "=\"1\"&B1", "C": "=A1"}},
+  {"row": 3, "values": {"Name": "Bo", "Total": "none", "C": null}},
+  {"row": 4, "values": {"Name": null, "Total": null, "C": null}, "formulas": {"Name": "=A2"}}
+]}]}
+"#
+    );
+}
+
+// Spec §6: a Formula that cannot be read is a loss as in a conversion, and
+// its Cell keeps the Value; with `values_only` (user decision, 2026-12-27) no
+// Formula is written, and none is a loss.
+#[test]
+fn a_formula_that_cannot_be_read_is_a_loss() {
+    let dir = tempfile::tempdir().unwrap();
+    let from = files::fixture("external-links.xlsx");
+    let to = dir.path().join("to.json");
+    let export = |options| {
+        let report = export::json(&from, &to, Some(0.into()), None, options)?;
+        Ok::<_, Error>((std::fs::read_to_string(&to).unwrap(), report))
+    };
+    let (text, report) = export(ExportOptions::default()).unwrap();
+    let losses = &report.losses()[0];
+    assert_eq!((losses.reason(), losses.count()), (LossReason::Formula, 3));
+    assert_eq!(losses.first()[0].location().row(), Some(0));
+    assert_eq!(losses.first()[2].location().column(), Some(2));
+    assert!(text.contains(r#""A": 42, "B": 42, "C": 42"#), "{text}");
+    assert!(!text.contains("formulas"), "{text}");
+    let error = export(ExportOptions::default().strict(true)).unwrap_err();
+    assert_eq!(error.location().column(), Some(0));
+
+    let values = ExportOptions::default().values_only(true);
+    let (_, report) = export(values.clone().strict(true)).unwrap();
+    assert!(report.losses().is_empty(), "{report:?}");
+    let (text, _) = json(&formulas_file(&dir), Some(0), values).unwrap();
+    assert!(
+        text.contains("12.5") && !text.contains("formulas"),
+        "{text}"
+    );
+}
+
+// #645: the Sheets that are not worksheets are left out, a loss as in a
+// conversion (spec §6).
+#[test]
+fn a_chart_is_not_exported() {
+    let dir = tempfile::tempdir().unwrap();
+    let from = files::fixture("sheet-kinds.xls");
+    let to = dir.path().join("to.json");
+    let report = export::json(&from, &to, None, None, ExportOptions::default()).unwrap();
+    let losses = &report.losses()[0];
+    assert_eq!((losses.reason(), losses.count()), (LossReason::Sheet, 3));
+    assert_eq!(place(&losses.first()[0]), (Some("chart"), None, None));
+    let text = std::fs::read_to_string(&to).unwrap();
+    let read: serde_json::Value = serde_json::from_str(&text).unwrap();
+    let sheets = read["sheets"].as_array().unwrap().iter();
+    let names: Vec<_> = sheets.map(|sheet| &sheet["name"]).collect();
+    assert_eq!(names, ["work1", "work2"]);
+    let strict = ExportOptions::default().strict(true);
+    let error = export::json(&from, &to, None, None, strict).unwrap_err();
+    assert_eq!(place(&error), (Some("chart"), None, None));
+}
+
+// User decision (#645, 2026-12-27): without a worksheet there is nothing to
+// export, an error as in a conversion.
+#[test]
+fn a_workbook_of_charts_only_is_an_error() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut bytes = std::fs::read(files::fixture("sheet-kinds.xls")).unwrap();
+    for name in [b"\x05\x00work1", b"\x05\x00work2"] {
+        // BoundSheet8, [MS-XLS] 2.4.28: the type is before the name, 2 a chart.
+        let at = bytes.windows(name.len()).position(|found| found == name);
+        bytes[at.unwrap() - 1] = 2;
+    }
+    let from = dir.path().join("from.xls");
+    std::fs::write(&from, bytes).unwrap();
+    let error = json(&from, None, ExportOptions::default()).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::Usage, "{error}");
+    assert!(!from.with_extension("json").exists());
+}
+
+// User decision (#645, 2026-12-27): an array Formula has its text as the
+// others, and its kind and range are no loss.
+#[test]
+fn an_array_formula_is_its_text() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("from.xlsx");
+    let mut writer = create_path(&path, WriteOptions::default()).unwrap();
+    writer.start_sheet("Data", &[]).unwrap();
+    let array = |kind| {
+        CellInput::new(6.0)
+            .with_formula("=SUM(D1:D3*E1:E3)")
+            .with_array_kind(kind)
+    };
+    let cells = [array(ArrayKind::Classic), array(ArrayKind::Dynamic)];
+    writer.add_row(0, (0..).zip(cells), None).unwrap();
+    writer.finish().unwrap();
+    let (text, report) = json(&path, None, ExportOptions::default().strict(true)).unwrap();
+    assert!(report.is_empty(), "{report:?}");
+    let formulas = r#""formulas": {"A": "=SUM(D1:D3*E1:E3)", "B": "=SUM(D1:D3*E1:E3)"}"#;
+    assert!(text.contains(formulas), "{text}");
+}
+
+// User decision (#645, 2026-12-27): a Formula in the header gives the name of
+// the field with its Value, and is no loss.
+#[test]
+fn a_formula_in_the_header_is_a_name() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("from.xlsx");
+    let mut writer = create_path(&path, WriteOptions::default()).unwrap();
+    writer.start_sheet("Data", &[]).unwrap();
+    let title = CellInput::new("Total 2026").with_formula("=\"Total \"&2026");
+    writer.add_row(0, [(0, title)], None).unwrap();
+    writer.add_row(1, [(0, CellInput::new(1.0))], None).unwrap();
+    writer.finish().unwrap();
+    let strict = ExportOptions::default().strict(true);
+    let (text, report) = json(&path, Some(0), strict).unwrap();
+    assert!(report.is_empty(), "{report:?}");
+    let row = r#"{"row": 2, "values": {"Total 2026": 1}}"#;
+    assert!(text.contains(row), "{text}");
 }
 
 // Spec §9.5: as in a conversion, a file with a password is exported only
@@ -368,4 +555,24 @@ fn the_names_are_in_the_memory_budget() {
     let small = ReadOptions::default().memory_budget(cellstream::MIN_MEMORY_BUDGET);
     let error = json(&from, Some(0), ExportOptions::default().read(small)).unwrap_err();
     assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
+}
+
+// Spec §10.1: those of a Sheet are given back before the next one.
+#[test]
+fn the_names_of_one_sheet_at_a_time_are_in_the_memory_budget() {
+    let dir = tempfile::tempdir().unwrap();
+    let from = dir.path().join("from.xlsx");
+    let mut writer = create_path(&from, WriteOptions::default()).unwrap();
+    // Counted twice, 600 KB of names for each Sheet.
+    let long: Vec<String> = (0..60)
+        .map(|n| format!("{n}{}", "x".repeat(5_000)))
+        .collect();
+    for sheet in ["One", "Two", "Three"] {
+        writer.start_sheet(sheet, &[]).unwrap();
+        let header = (0..).zip(long.iter().map(|name| CellInput::new(name.as_str())));
+        writer.add_row(0, header, None).unwrap();
+    }
+    writer.finish().unwrap();
+    let small = ReadOptions::default().memory_budget(cellstream::MIN_MEMORY_BUDGET);
+    json(&from, Some(0), ExportOptions::default().read(small)).unwrap();
 }

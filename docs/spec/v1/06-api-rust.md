@@ -101,11 +101,11 @@ impl Losses {  // una per motivo
 }
 // ── Export
 pub mod export {
-    /// Esporta uno Sheet in JSON; `header_row` (base 0) è la riga coi nomi dei campi, `None` se non c'è.
-    pub fn json<'a>(from: impl AsRef<Path>, to: impl AsRef<Path>, sheet: impl Into<SheetSelector<'a>>,
-                    header_row: Option<u32>, options: ExportOptions) -> Result<ConversionReport>;
+    /// Esporta in JSON lo Sheet `sheet`, o tutti con `None`; `header_row` (base 0) è la riga coi nomi dei campi, `None` se non c'è.
+    pub fn json(from: impl AsRef<Path>, to: impl AsRef<Path>, sheet: Option<SheetSelector<'_>>,
+                header_row: Option<u32>, options: ExportOptions) -> Result<ConversionReport>;
     #[non_exhaustive] #[derive(Default)]
-    pub struct ExportOptions { /* read, strict, remove_password, con metodi builder */ }
+    pub struct ExportOptions { /* read, strict, values_only, remove_password, con metodi builder */ }
 }
 #[non_exhaustive] pub enum LossReason { Formula, ErrorValue, Style, MergedRange, DocumentProperties, Sheet, Visibility }
 
@@ -156,13 +156,16 @@ Regole di comportamento:
 
 **Export** (decisioni dell'utente, [Fase 11, 11.10](https://github.com/zen-sol/cellstream/issues/827), pre-volo, 2026-12-26, [#645](https://github.com/zen-sol/cellstream/issues/645)):
 
-- **Una funzione per formato**, in `export`, coi parametri che a quel formato servono. Un'Export dà solo i Value: Style, larghezze e celle unite si ignorano, e non sono perdite.
+- **Una funzione per formato**, in `export`, coi parametri che a quel formato servono. Un'Export dà i Value e, in JSON, le Formule: Style, larghezze e celle unite si ignorano, e non sono perdite.
 - **`header_row`** non ha un default: è la riga coi nomi dei campi, o `None`. Si esportano le righe sotto; quelle sopra no. Oltre la fine dello Sheet dà zero righe.
 - **Nomi dei campi**: il testo dell'intestazione. Vuoto, o senza intestazione, la lettera della colonna; doppio, `Totale_2`. Un'intestazione che non è una String ha il testo che avrebbe in csv (`2026`, `2026-12-25`, `TRUE`), e un Error Value il suo codice (`#N/A`), che così non è una perdita. Un nome doppio prende il primo numero che non dà il nome di un'altra colonna, quindi un titolo del file non cambia mai: `x`, `x`, `x_2` danno `x`, `x_3`, `x_2`; fra due nomi uguali, anche se uno è una lettera, resta com'è quello più a sinistra: `B` e una colonna B senza titolo danno `B`, `B_2` (**Decisione dell'utente** ([#645](https://github.com/zen-sol/cellstream/issues/645), 2026-12-27)).
 - **Righe**: ogni riga ha gli stessi campi, `null` per una Cell vuota; una riga vuota si salta. Per la larghezza e per dire se una riga è vuota conta solo una Cell con un Value o con una Formula, anche senza risultato salvato; una che ha solo uno Style no (**Decisione dell'utente** ([#645](https://github.com/zen-sol/cellstream/issues/645), 2026-12-27)). La larghezza viene da una prima lettura dello Sheet, a memoria costante; un csv, che si legge una volta sola, si riapre.
 - **Value**: date in ISO 8601 (`2026-12-25T10:30:00`); Duration (`36:30:00`) e Number come in csv (§9.4); un Error Value è `null`, ed è una perdita.
 - **Resoconto, `strict`, password, file di arrivo**: come in `convert_path`, sotto. Una sorgente con password vuole `remove_password`, perché un'Export non ne ha (§9.5).
-- **JSON** (`export::json`): la forma di #645, con una riga del file per ogni riga dello Sheet; `row` è il numero che mostra Excel, da 1.
+- **Sheet**: dove `sheet` è facoltativo, senza si esportano tutti i fogli di lavoro, anche quelli nascosti, con la stessa `header_row`; gli altri, come i grafici, si saltano e sono perdite, come in `convert_path`; un Workbook senza fogli di lavoro è un errore `Usage`, come lì (**Decisione dell'utente** ([#645](https://github.com/zen-sol/cellstream/issues/645), 2026-12-27)). I nomi dei campi contano nel Memory Budget uno Sheet alla volta.
+- **Formule** (**Decisione dell'utente** ([#645](https://github.com/zen-sol/cellstream/issues/645), 2026-12-27)): dove il formato ha un posto per loro si scrivono accanto al Value, col testo di §5.2; una che non si legge è una perdita, e il suo Value resta. Di una Formula matrice si scrive il testo come delle altre, e il tipo e l'intervallo che mancano non sono una perdita. Una Formula nella riga d'intestazione dà il nome del campo col suo Value, e non è una perdita. Con `values_only` non si scrivono, e non sono perdite.
+- **JSON** (`export::json`): la forma di #645, con una riga del file per ogni riga dello Sheet; `row` è il numero che mostra Excel, da 1, e `formulas` c'è solo nelle righe che hanno una Formula.
+- **Markdown** (**Decisione dell'utente** ([#645](https://github.com/zen-sol/cellstream/issues/645), 2026-12-27)): il titolo `## Nome` di uno Sheet c'è sempre, anche se non ha righe da esportare; se ha colonne c'è anche la tabella, con la sola intestazione.
 
 **Conversion** (decisioni dell'utente, [Fase 11, 11.7b](https://github.com/zen-sol/cellstream/issues/827), [#473](https://github.com/zen-sol/cellstream/issues/473)):
 
