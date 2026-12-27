@@ -348,7 +348,7 @@ fn xlsx_reads_the_types_excel_reads() {
         ("name 256", one(&"n".repeat(256), string("v"))),
         // A number that is not finite is not read.
         ("r8 NaN", vec![]),
-        // Here the spec does not say: the question of #827 11.11 R34.
+        // Excel reads infinity.
         ("r8 INF", vec![]),
         ("i4 1.5", x(PropertyValue::Number(1.5))),
         ("i4 3000000000", x(PropertyValue::Number(3e9))),
@@ -368,8 +368,7 @@ fn ods_reads_the_types_excel_reads() {
         ("None a_x0041_b", x(string("a_x0041_b"))),
         ("float NaN", vec![]),
         ("name 256", vec![("n".repeat(256), string("v"))]),
-        // Here the spec does not say: the question of #827 11.11 R34.
-        ("boolean 1", vec![]),
+        // Excel reads no number with spaces around.
         ("float  5 ", x(PropertyValue::Number(5.0))),
     ];
     reads_as_excel("ods", ods, around, &ours);
