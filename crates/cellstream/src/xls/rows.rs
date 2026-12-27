@@ -1120,9 +1120,6 @@ impl SheetRows {
     }
 }
 
-/// The number of an [MS-XLS] 2.5.217 `RkNumber`: with `fInt` a signed
-/// 30-bit integer, otherwise the 30 high bits of an `f64`; divided by 100
-/// with `fX100`.
 /// What is left of the record of a Formula, a `ShrFmla` or an `Array`, with
 /// the `Continue` records after it, where the `RgbExtra` goes on (spec
 /// §9.2). The caller accounts the bytes it keeps.
@@ -1145,6 +1142,9 @@ fn ptgs_data<R: Read>(records: &mut Records<R>, budget: &mut MemoryBudget) -> Re
     Ok(data)
 }
 
+/// The number of an [MS-XLS] 2.5.217 `RkNumber`: with `fInt` a signed
+/// 30-bit integer, otherwise the 30 high bits of an `f64`; divided by 100
+/// with `fX100`.
 fn rk_number(bytes: &[u8]) -> f64 {
     let rk = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
     let number = if rk & RK_INT != 0 {

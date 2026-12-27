@@ -1,5 +1,5 @@
 """Draws assets/benchmark-light.svg and assets/benchmark-dark.svg, the chart
-of the two READMEs, from the table of the times in docs/performance.md.
+of the READMEs, from the table of the times in docs/performance.md.
 
     python -I scripts/readme_chart.py [--check]
 

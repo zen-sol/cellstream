@@ -1621,7 +1621,7 @@ mod tests {
 
     // Spec §5.3, §9.2: `excel-04-palette-57.xls` (phase 1 checklist,
     // resaved by Excel desktop) fills 56 Cells with 56 exact colours of its
-    // Palette, and a 57th with the nearest.
+    // Palette, and a 57th, through `XFExt`, exact too.
     #[test]
     fn the_palette_of_excel_gives_exact_colours() {
         let fills: HashSet<Color> = fixture_styles("excel-04-palette-57.xls")

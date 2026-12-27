@@ -933,7 +933,7 @@ fn finish_cell<R: Read + Seek>(
     if index > MAX_ROW || state.column > u32::from(MAX_COLUMN) {
         return Err(at(PAST_THE_GRID));
     }
-    let column = u16::try_from(state.column).map_err(|_| at("a Cell is past the grid"))?;
+    let column = u16::try_from(state.column).map_err(|_| at(PAST_THE_GRID))?;
     let formula = formula.map(|(text, shift)| FormulaSource::Xlsx(text, shift));
     let font = own.map(|style| &style.font);
     row.push(column, value, style, formula, budget)

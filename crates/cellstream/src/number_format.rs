@@ -154,7 +154,7 @@ fn is_italian_date(tokens: &[Token]) -> bool {
             three.iter().any(|&(c, len)| {
                 c == unit
                     && match unit {
-                        'a' => len == 2 || len >= 3,
+                        'a' => len >= 2,
                         _ => len <= 2,
                     }
             })

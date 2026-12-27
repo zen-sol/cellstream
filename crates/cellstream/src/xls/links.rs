@@ -9,7 +9,7 @@ use super::record::{MAX_DATA, Record, kind};
 use crate::error::fit;
 use crate::insertion_order::InsertionOrder;
 use crate::memory::MemoryBudget;
-use crate::sheet_name::sheet_name_key;
+use crate::sheet_name::caseless_key;
 use crate::{Error, ErrorKind, Result};
 
 /// Bytes counted for an `XTI` besides its two names: the map node and the
@@ -22,7 +22,7 @@ const ENTRY_OVERHEAD: usize = 96;
 /// Sheets are resolved at `finish`.
 #[derive(Debug, Default)]
 pub(super) struct Links {
-    /// Pairs of the [`sheet_name_key`] of the names; the position of a pair
+    /// Pairs of the [`caseless_key`] of the names; the position of a pair
     /// is the index of its `XTI`.
     pairs: InsertionOrder<(String, String), ()>,
 }
@@ -42,7 +42,7 @@ impl Links {
         last: &str,
         budget: &mut MemoryBudget,
     ) -> Result<u16> {
-        let key = (sheet_name_key(first), sheet_name_key(last));
+        let key = (caseless_key(first), caseless_key(last));
         // A pair already cited keeps its index; a new one takes the next.
         if let Some(index) = self.pairs.index(&key) {
             return fit(index, "XTI");
@@ -93,7 +93,7 @@ impl Links {
         let itabs: HashMap<String, i16> = sheets
             .iter()
             .enumerate()
-            .filter_map(|(index, name)| Some((sheet_name_key(name), i16::try_from(index).ok()?)))
+            .filter_map(|(index, name)| Some((caseless_key(name), i16::try_from(index).ok()?)))
             .collect();
         // [MS-XLS] 2.5.344: -1 when the Sheet cannot be found, which the
         // check of the cited Sheets at `finish` (spec §5.2) prevents.

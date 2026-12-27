@@ -8,7 +8,7 @@ use std::path::Path;
 use crate::cfb::{CFB_SIGNATURE, CompoundFile};
 use crate::columns::DigitWidth;
 use crate::memory::MemoryBudget;
-use crate::sheet_name::same_sheet_name;
+use crate::sheet_name::same_caseless;
 use crate::unread::UnreadCounts;
 use crate::zip_source::ZipSource;
 use crate::{
@@ -161,7 +161,7 @@ impl<R: Read + Seek> Reader<R> {
             Self::Csv(_) => Font::default(),
             Self::Xlsx(reader) => reader.normal_font(),
             Self::Xls(reader) => reader.normal_font.clone(),
-            Self::Ods(reader) => reader.normal_font().clone(),
+            Self::Ods(reader) => reader.normal_font(),
         }
     }
 
@@ -527,7 +527,7 @@ pub(crate) fn find_sheet(sheets: &[SheetInfo], selector: SheetSelector<'_>) -> R
                 .or_else(|| {
                     sheets
                         .iter()
-                        .position(|sheet| same_sheet_name(&sheet.name, name))
+                        .position(|sheet| same_caseless(&sheet.name, name))
                 }),
         };
     found.ok_or_else(|| {
