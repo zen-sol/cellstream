@@ -1157,6 +1157,25 @@ function Build-WrittenArrays {
     }
 }
 
+# --- wildcards (#827 11.13a, #856) ------------------------------------------
+# The `wildcards` example, COUNTIF and MATCH of "Ind*" with 99 as every Cached
+# Result, opened, recalculated and saved again as xlsx. The log has the Values.
+function Build-Wildcards {
+    $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\..\..')).Path
+    Push-Location $repo
+    try {
+        & cargo run --quiet --release --example wildcards -- $Out
+        if ($LASTEXITCODE -ne 0) { throw "cargo run --example wildcards failed ($LASTEXITCODE)" }
+    } finally { Pop-Location }
+    $wb = $xl.Workbooks.Open((Join-Path $Out 'wildcards-written.ods'), 0, $true)
+    $wb.RemovePersonalInformation = $true
+    $xl.CalculateFull()
+    $ws = $wb.Worksheets.Item(1)
+    $log['wildcards'] = @($ws.Range('C1').Value2, $ws.Range('D1').Value2)
+    Save-As $wb 'wildcards-written-resaved.xlsx' $xlOpenXMLWorkbook
+    $wb.Close($false)
+}
+
 # --- compact-records (#66, #827 11.5d) --------------------------------------
 # The RK, MulRk and MulBlank records that cellstream writes (the
 # `compact_records` example), opened by Excel and saved again in xls and xlsx,
@@ -4117,7 +4136,7 @@ $builders = [ordered]@{
     'immediate-calls' = ${function:Build-ImmediateCalls}; 'limits' = ${function:Build-Limits}
     'xf-ext' = ${function:Build-XfExt}; 'underline' = ${function:Build-Underline}
     'written-arrays' = ${function:Build-WrittenArrays}; 'external-links' = ${function:Build-ExternalLinks}
-    'compact-records' = ${function:Build-CompactRecords}
+    'compact-records' = ${function:Build-CompactRecords}; 'wildcards' = ${function:Build-Wildcards}
     'indent' = ${function:Build-Indent}; 'default-width' = ${function:Build-DefaultWidth}
     'normal-font' = ${function:Build-NormalFont}
     'custom-properties' = ${function:Build-CustomProperties}

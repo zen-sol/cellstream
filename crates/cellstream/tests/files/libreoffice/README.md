@@ -112,6 +112,10 @@ In [`frozen-panes/`](frozen-panes/), rifatti da `scripts/frozen_panes_probes.py 
 
 `optional-parameters.ods` è la conversione dell'xlsx di Excel: LibreOffice scrive `_xlfn.lambda` e `_xlfn.isomitted` in minuscolo e tiene `_xlop.`. Si leggono le Formule di `LET` e `MAP`; le chiamate immediate delle altre righe danno `None` (§9.3).
 
+## Paragrafo vuoto e Cached Result ([Fase 11, 11.11 R29](https://github.com/zen-sol/cellstream/issues/827))
+
+In [`empty-paragraph/`](empty-paragraph/), rifatti da `scripts/empty_paragraph_probes.py`: `source.ods`, scritto a mano, con `="a"` e `zz` in cache tre volte (col testo, senza paragrafo, con `<text:p/>` vuoto), e l'xlsx che LibreOffice 26.8.3.1 ne fa con `ODFRecalcMode` "mai": `zz`, `zz`, `a`. Col paragrafo vuoto scarta il Cached Result e ricalcola, ciò che §9.3 evita allo zero. La prova usa una String perché le Formule numeriche, Bool e di durata di un ods le ricalcola comunque (provati i modi 0, 1 e 2: `=1+1` con 99 in cache dà sempre 2).
+
 ## Codici d'errore localizzati ([#800](https://github.com/zen-sol/cellstream/issues/800))
 
 `written/localized-errors-de.ods` è un fods con una costante d'errore per riga (`of:=10^1000`, `#NUM!`, `#NULL!`, `#N/A`, `#REF!`, `#NAME?`, `#VALUE!`, `#DIV/0!`, `#SPILL!`, `#CALC!`, `#GETTING_DATA` e altre), convertito da LibreOffice 26.8.3.1 con `UILocale` `de`. Lo stesso giro in 29 lingue ha dato la tabella di `ods/error_codes.rs`: LibreOffice traduce quei primi nove (non `#CALC!` e i successivi, che per lui sono `#NAME?`). Serve l'MSI completo, estratto con `msiexec /a`: un'installazione senza i pacchetti delle lingue scrive quella del sistema.

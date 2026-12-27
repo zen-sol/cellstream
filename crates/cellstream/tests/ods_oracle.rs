@@ -277,8 +277,9 @@ fn ods_read_as_their_xlsx() {
             }
             let xlsx = ods.parent().unwrap().join(format!("../excel/{name}.xlsx"));
             // Written by hand to see which font Excel measures: no xlsx says
-            // the same, and `normal_font.rs` reads them.
-            if name.starts_with("normal-font-") && !xlsx.exists() {
+            // the same, and `normal_font.rs` reads them. `wildcards-written`
+            // is ours, and `ods_reader.rs` reads what Excel saved of it.
+            if (name.starts_with("normal-font-") || name == "wildcards-written") && !xlsx.exists() {
                 return;
             }
             assert!(xlsx.exists(), "{} has no xlsx", ods.display());
@@ -468,6 +469,7 @@ fn libreoffice_reads_what_the_writer_wrote() {
     write_formats(&mut writer);
     write_layout(&mut writer);
     write_arrays(&mut writer);
+    write_wildcards(&mut writer);
     writer.finish().unwrap();
     soffice.convert("xlsx:Calc Office Open XML", &ods, &dir);
     insta::assert_snapshot!(differences(&facts(&ods), &facts(&dir.join("written.xlsx"))));
@@ -535,6 +537,24 @@ fn write_arrays(writer: &mut cellstream::Writer<std::fs::File>) {
                 [(0, CellInput::new(value)), (4, cached()), (6, cached())],
                 None,
             )
+            .unwrap();
+    }
+}
+
+/// The Sheet `Wildcards` of the oracle: `COUNTIF` and `MATCH` of `Ind*`,
+/// both 2 only with `table:use-wildcards` (spec §9.3, #856).
+fn write_wildcards(writer: &mut cellstream::Writer<std::fs::File>) {
+    writer.start_sheet("Wildcards", &[]).unwrap();
+    let formulas = [r#"=COUNTIF(A2:A7,"Ind*")"#, r#"=MATCH("Ind*",A2:A7,0)"#];
+    let cells = (2..).zip(formulas.map(|formula| CellInput::new(99.0).with_formula(formula)));
+    let first = [(0, CellInput::new("country"))];
+    writer
+        .add_row(0, first.into_iter().chain(cells), None)
+        .unwrap();
+    let names = ["Germany", "India", "Italy", "Indonesia", "France", "Spain"];
+    for (row, name) in (1..).zip(names) {
+        writer
+            .add_row(row, [(0, CellInput::new(name))], None)
             .unwrap();
     }
 }
