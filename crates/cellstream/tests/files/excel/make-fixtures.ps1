@@ -2606,6 +2606,20 @@ function Build-ExternalLinks {
     $log['externalLinks'] = $result
 }
 
+# --- active-sheet (#827 11.11 R24) ------------------------------------------
+# The files of active-sheet/ are not saved by Excel and never rewritten: Excel
+# opens them, and the log says which Sheet it shows, or that it refuses one.
+function Build-ActiveSheet {
+    $result = [ordered]@{}
+    foreach ($f in Get-ChildItem (Join-Path $Out 'active-sheet') -File | Sort-Object Name) {
+        try { $wb = $xl.Workbooks.Open($f.FullName, 0, $true) }
+        catch { $result[$f.Name] = [ordered]@{ refused = $_.Exception.Message }; continue }
+        $result[$f.Name] = [ordered]@{ active = $wb.ActiveSheet.Name }
+        $wb.Close($false)
+    }
+    $log['activeSheet'] = $result
+}
+
 # --- corpus-probes (#792 10.3c, 10.3d) --------------------------------------
 # Two files of the corpus, so only in the log: Excel asks the password of one
 # and opens the other, whose ColInfo come after the data.
@@ -3988,6 +4002,7 @@ $builders = [ordered]@{
     'office-properties' = ${function:Build-OfficeProperties}
     'strict' = ${function:Build-Strict}
     'strict-dates' = ${function:Build-StrictDates}
+    'active-sheet' = ${function:Build-ActiveSheet}
     'unread-contents' = ${function:Build-UnreadContents}
     'script' = ${function:Build-Script}; 'rich-text' = ${function:Build-RichText}
     'password-limits' = ${function:Build-PasswordLimits}

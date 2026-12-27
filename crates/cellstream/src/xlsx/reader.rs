@@ -810,7 +810,9 @@ fn parse_workbook<B: std::io::BufRead>(
                         && element.is(MAIN_NS, "workbookView") =>
                     {
                         let index = element.attribute(None, "activeTab")?;
-                        active_tab = Some(index.and_then(|i| i.parse().ok()).unwrap_or(0));
+                        // `+4` is an xsd:unsignedInt, but not for Excel.
+                        let number = index.filter(|i| !i.starts_with('+'));
+                        active_tab = Some(number.and_then(|i| i.parse().ok()).unwrap_or(0));
                         None
                     }
                     3 if in_sheets && element.is(MAIN_NS, "sheet") => {
@@ -1113,6 +1115,8 @@ mod tests {
             ("<bookViews><workbookView activeTab=\"3\"/></bookViews>", 2),
             ("<bookViews><workbookView activeTab=\"9\"/></bookViews>", 0),
             ("<bookViews><workbookView activeTab=\"-1\"/></bookViews>", 0),
+            // No number for Excel, though XSD allows the sign (#827 11.11 R24).
+            ("<bookViews><workbookView activeTab=\"+3\"/></bookViews>", 0),
             (
                 "<bookViews><workbookView activeTab=\"1.5\"/></bookViews>",
                 0,
