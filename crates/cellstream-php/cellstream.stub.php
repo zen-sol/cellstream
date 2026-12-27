@@ -1354,7 +1354,8 @@ final class ErrorValue
  * float, a bool or a date, which comes back in UTC. A name such as `42` is an
  * int key, as in any array of PHP. A null is a property that is not set, and
  * is not written. `create()` throws `InvalidValue` for two names equal
- * regardless of case, an empty name and a number that is not finite,
+ * regardless of case, an empty name, a name with a null character and a number
+ * that is not finite,
  * `LimitExceeded` for a name over 255 characters, and a `\TypeError` for a
  * value of another type. An ods holds the category, the manager, the company
  * and the status there too, with the names LibreOffice gives them,

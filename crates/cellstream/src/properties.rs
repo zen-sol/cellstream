@@ -41,8 +41,8 @@ macro_rules! document_properties {
             ///
             /// Creating a Writer fails with
             /// [`ErrorKind::InvalidValue`](crate::ErrorKind::InvalidValue)
-            /// for two names equal regardless of case, an empty name or a
-            /// number that is not finite, and with
+            /// for two names equal regardless of case, an empty name, a name
+            /// with a null character or a number that is not finite, and with
             /// [`ErrorKind::LimitExceeded`](crate::ErrorKind::LimitExceeded)
             /// for a name over 255 UTF-16 code units.
             pub custom: Vec<(String, PropertyValue)>,
@@ -324,6 +324,11 @@ impl DocumentProperties {
             };
             if name.is_empty() {
                 return invalid("has no name");
+            }
+            // xls reads a name without its trailing nulls; xlsx and ods hold
+            // none anywhere (§5.6).
+            if name.contains('\0') {
+                return invalid("has a null character in its name");
             }
             if name.encode_utf16().count() > MAX_CUSTOM_NAME {
                 return Err(Error::new(
