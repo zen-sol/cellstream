@@ -13,6 +13,7 @@ use std::fs::File;
 use std::io::{BufWriter, Write as _};
 use std::path::{Path, PathBuf};
 
+use crate::CsvOptions;
 use crate::convert::{
     LossLog, check_paths, find_worksheet, no_worksheet, open_source, open_unprotected,
 };
@@ -65,7 +66,9 @@ impl ExportOptions {
     }
 
     /// Exports the Cached Results without the Formulas, which are then not a
-    /// loss. Off by default.
+    /// loss. Off by default: the Formulas are then written by the formats
+    /// that have a place for them, as [`json`], and each one is a loss of the
+    /// others, as [`tsv`].
     #[must_use]
     pub fn values_only(mut self, values_only: bool) -> Self {
         self.values_only = values_only;
@@ -160,20 +163,8 @@ pub fn json(
             out.text(if first { "\n" } else { ",\n" })?;
             first = false;
             let number = u64::from(row.index()) + 1;
-            out.text(&format!("  {{\"row\": {number}, \"values\": {{"))?;
-            table.fields(row, |column, name, cell| {
-                if column > 0 {
-                    out.text(", ")?;
-                }
-                out.json_string(name)?;
-                out.text(": ")?;
-                let value = cell.map_or(Value::Empty, |cell| cell.value());
-                if let Value::Error(code) = &value {
-                    table.lose_error(log, code.code(), row.index(), column)?;
-                }
-                out.json_value(&value)
-            })?;
-            out.text("}")?;
+            out.text(&format!("  {{\"row\": {number}, \"values\": "))?;
+            out.json_object(table, row, log)?;
             let mut formulas = false;
             table.fields(row, |column, name, cell| {
                 let Some(formula) = table.formula(log, cell, row.index(), column)? else {
@@ -191,6 +182,128 @@ pub fn json(
         out.text("\n]}")?;
     }
     out.text("]}\n")?;
+    source.log.count_unread(&mut source.reader)?;
+    out.finish()?;
+    Ok(source.log.report)
+}
+
+/// Exports the worksheet `sheet` of the Workbook at `from` to a new JSON Lines
+/// file at `to`: one object for each row, on its own line.
+///
+/// ```json
+/// {"Customer": "Ada", "Total": 12.5}
+/// ```
+///
+/// The header, the names of the fields, the Values and the file at `to` are
+/// those of [`json`]. The format has no place for Formulas: each one below the
+/// header is a loss of the report, without
+/// [`values_only`](ExportOptions::values_only), and its Cell has the Value.
+///
+/// # Errors
+///
+/// Those of [`json`].
+///
+/// # Examples
+///
+/// ```
+/// use cellstream::export::{self, ExportOptions};
+///
+/// let dir = std::env::temp_dir();
+/// let from = dir.join("cellstream-doc-lines.csv");
+/// let to = dir.join("cellstream-doc-lines.jsonl");
+/// std::fs::write(&from, "Customer,City\r\nAda,Rome\r\n")?;
+///
+/// export::json_lines(&from, &to, 0.into(), Some(0), ExportOptions::default())?;
+/// let lines = std::fs::read_to_string(&to)?;
+/// assert_eq!(lines, "{\"Customer\": \"Ada\", \"City\": \"Rome\"}\n");
+/// # std::fs::remove_file(from).ok();
+/// # std::fs::remove_file(to).ok();
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
+pub fn json_lines(
+    from: impl AsRef<Path>,
+    to: impl AsRef<Path>,
+    sheet: SheetSelector<'_>,
+    header_row: Option<u32>,
+    options: ExportOptions,
+) -> Result<ConversionReport> {
+    let mut source = Source::open(from.as_ref(), to.as_ref(), options)?;
+    let table = source.one_table(sheet, header_row)?;
+    let mut out = Output::create(to.as_ref())?;
+    source.rows(table, |table, row, log| {
+        table.lose_formulas(log, row)?;
+        out.json_object(table, row, log)?;
+        out.text("\n")
+    })?;
+    source.log.count_unread(&mut source.reader)?;
+    out.finish()?;
+    Ok(source.log.report)
+}
+
+/// Exports the worksheet `sheet` of the Workbook at `from` to a new TSV file
+/// at `to`, in UTF-8: a line for each row, with its fields separated by tabs.
+///
+/// With a `header_row` the first line has the names of the fields; with `None`
+/// there are the rows only. A field is between quotes as in a csv: with a tab,
+/// a line end or a quote in it, or a space at one end. A line ends with CR LF.
+///
+/// The header, the Values and the file at `to` are those of [`json`], but a
+/// boolean is `TRUE` or `FALSE`, and an empty Cell or an Error Value an empty
+/// field. A text is written as it is, also one that starts with `=`, which a
+/// spreadsheet reads as a Formula. The format has no place for Formulas: each
+/// one below the header is a loss of the report, without
+/// [`values_only`](ExportOptions::values_only), and its Cell has the Value.
+///
+/// # Errors
+///
+/// Those of [`json`].
+///
+/// # Examples
+///
+/// ```
+/// use cellstream::export::{self, ExportOptions};
+///
+/// let dir = std::env::temp_dir();
+/// let from = dir.join("cellstream-doc-tsv.csv");
+/// let to = dir.join("cellstream-doc-tsv.tsv");
+/// std::fs::write(&from, "Customer,City\r\nAda,Rome\r\n")?;
+///
+/// export::tsv(&from, &to, 0.into(), Some(0), ExportOptions::default())?;
+/// assert_eq!(std::fs::read_to_string(&to)?, "Customer\tCity\r\nAda\tRome\r\n");
+/// # std::fs::remove_file(from).ok();
+/// # std::fs::remove_file(to).ok();
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
+pub fn tsv(
+    from: impl AsRef<Path>,
+    to: impl AsRef<Path>,
+    sheet: SheetSelector<'_>,
+    header_row: Option<u32>,
+    options: ExportOptions,
+) -> Result<ConversionReport> {
+    let mut source = Source::open(from.as_ref(), to.as_ref(), options)?;
+    let table = source.one_table(sheet, header_row)?;
+    let mut out = Output::create(to.as_ref())?;
+    // The quoting of a csv, whose first field is protected from `ID` and
+    // `sep=`.
+    let text = csv::Text::new(&CsvOptions::default().delimiter('\t'));
+    let mut first = true;
+    if header_row.is_some() && !table.names.is_empty() {
+        for (column, name) in table.names.iter().enumerate() {
+            out.tsv_field(&text, column, &Value::String(name), first)?;
+        }
+        out.text("\r\n")?;
+        first = false;
+    }
+    source.rows(table, |table, row, log| {
+        table.lose_formulas(log, row)?;
+        table.fields(row, |column, _, cell| {
+            let value = table.value(log, cell, row.index(), column)?;
+            out.tsv_field(&text, column, &value, first)
+        })?;
+        first = false;
+        out.text("\r\n")
+    })?;
     source.log.count_unread(&mut source.reader)?;
     out.finish()?;
     Ok(source.log.report)
@@ -259,6 +372,17 @@ impl Source {
             return Err(no_worksheet());
         }
         Ok(worksheets)
+    }
+
+    /// The table of the worksheet `chosen`, for an export of one Sheet.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Source::worksheets`] and [`Source::table`].
+    fn one_table(&mut self, chosen: SheetSelector<'_>, header_row: Option<u32>) -> Result<Table> {
+        let sheets = self.reader.sheets()?;
+        let index = find_worksheet(sheets, chosen)?;
+        self.table(index, header_row)
     }
 
     /// Reads the Sheet at `index` to its end for its widest row and the names
@@ -374,12 +498,39 @@ impl Table {
         Ok(formula)
     }
 
-    /// Reports the Error Value `code` of a Cell, which becomes `null`.
-    fn lose_error(&self, log: &mut LossLog, code: &str, row: u32, column: usize) -> Result<()> {
+    /// The Value of `cell` in an export: an Error Value is Empty, and a loss.
+    fn value<'r>(
+        &self,
+        log: &mut LossLog,
+        cell: Option<CellRef<'r>>,
+        row: u32,
+        column: usize,
+    ) -> Result<Value<'r>> {
+        let value = cell.map_or(Value::Empty, |cell| cell.value());
+        let Value::Error(error) = &value else {
+            return Ok(value);
+        };
+        let code = error.code();
         let message = format!("an export has no Error Values: {code} becomes null");
         let error =
             Error::new(ErrorKind::InvalidValue, message).with_location(self.location(row, column));
-        log.add(LossReason::ErrorValue, error)
+        log.add(LossReason::ErrorValue, error)?;
+        Ok(Value::Empty)
+    }
+
+    /// Reports each Formula of `row`, for a format that keeps the Values only;
+    /// none with `values_only`.
+    fn lose_formulas(&self, log: &mut LossLog, row: &RowRef<'_>) -> Result<()> {
+        if self.values_only {
+            return Ok(());
+        }
+        for (column, _) in filled(row).filter(|(_, cell)| cell.has_formula()) {
+            let message = "the format has no Formulas: the Value only is kept";
+            let error = Error::new(ErrorKind::InvalidValue, message)
+                .with_location(self.location(row.index(), column));
+            log.add(LossReason::Formula, error)?;
+        }
+        Ok(())
     }
 
     fn location(&self, row: u32, column: usize) -> Location {
@@ -491,6 +642,45 @@ impl Output {
         }
         self.text(rest)?;
         self.text("\"")
+    }
+
+    /// Writes the field `column` of a line of TSV, with its tab before; `first`
+    /// in the first line of the file.
+    fn tsv_field(
+        &mut self,
+        csv: &csv::Text,
+        column: usize,
+        value: &Value<'_>,
+        first: bool,
+    ) -> Result<()> {
+        if column > 0 {
+            self.text("\t")?;
+        }
+        let protect = first && column == 0;
+        if let Some(text) = value.text() {
+            return csv.field("", text, protect, &mut |piece| self.text(piece));
+        }
+        let mut text = std::mem::take(&mut self.scratch);
+        text.clear();
+        value_text(value, &mut text)?;
+        csv.field("", &text, protect, &mut |piece| self.text(piece))?;
+        self.scratch = text;
+        Ok(())
+    }
+
+    /// Writes `row` as an object of JSON with the fields of `table`.
+    fn json_object(&mut self, table: &Table, row: &RowRef<'_>, log: &mut LossLog) -> Result<()> {
+        self.text("{")?;
+        table.fields(row, |column, name, cell| {
+            if column > 0 {
+                self.text(", ")?;
+            }
+            self.json_string(name)?;
+            self.text(": ")?;
+            let value = table.value(log, cell, row.index(), column)?;
+            self.json_value(&value)
+        })?;
+        self.text("}")
     }
 
     /// Writes `value` in JSON: an Error Value is `null`.

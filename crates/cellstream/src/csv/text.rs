@@ -124,7 +124,11 @@ impl Text {
     /// Appends with `push` the field of `prefix` followed by `text`, between
     /// enclosures only when it must be (spec §9.4, Q11); `protect` for the
     /// first field of the file.
-    fn field(
+    ///
+    /// # Errors
+    ///
+    /// The first error of `push`.
+    pub(crate) fn field(
         &self,
         prefix: &str,
         text: &str,
