@@ -787,7 +787,7 @@ impl Source {
             if header_row == Some(row.index()) {
                 for (column, cell) in filled(&row) {
                     let mut text = String::new();
-                    value_text(&cell.value(), &mut text)?;
+                    csv_text(&cell.value(), &mut text)?;
                     // The text here and in the names, and the entry of a map.
                     let bytes = text.len().saturating_mul(2).saturating_add(NAME_ESTIMATE);
                     charge.add(&mut self.log.budget, bytes)?;
@@ -1005,19 +1005,29 @@ fn field_names(header: Vec<(usize, String)>, width: usize, key: fn(&str) -> Stri
     names
 }
 
-/// Appends to `out` the text of `value` in an export: that of a csv, with the
-/// `T` of ISO 8601 in a date with a time, and the code of an Error Value.
+/// Appends to `out` the text of `value` in a csv, and the code of any Error
+/// Value: the text of a field name.
 ///
 /// # Errors
 ///
 /// [`ErrorKind::InvalidValue`] for a Number that is not finite.
-fn value_text(value: &Value<'_>, out: &mut String) -> Result<()> {
+fn csv_text(value: &Value<'_>, out: &mut String) -> Result<()> {
     if let Value::Error(error) = value {
         out.push_str(error.code());
         return Ok(());
     }
+    csv::value_text(value, '.', out)
+}
+
+/// Appends to `out` the text of `value` in an export: that of [`csv_text`],
+/// with the `T` of ISO 8601 in a date with a time.
+///
+/// # Errors
+///
+/// Those of [`csv_text`].
+fn value_text(value: &Value<'_>, out: &mut String) -> Result<()> {
     let start = out.len();
-    csv::value_text(value, '.', out)?;
+    csv_text(value, out)?;
     if matches!(value, Value::DateTime(_)) {
         // After the 10 characters of the date.
         out.replace_range(start + 10..=start + 10, "T");
