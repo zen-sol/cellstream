@@ -958,7 +958,7 @@ impl<W: Write> Writer<W> {
         let sink = BufWriter::new(self.sink);
         let mut package = Package::new(sink, self.level, parts, self.start_key)?;
         let xml = styles(&self.normal, self.digit, &self.table_styles);
-        package.add(STYLES, |write| write(xml.as_bytes()))?;
+        package.add(STYLES, &mut self.budget, |write| write(xml.as_bytes()))?;
         let head = format!(
             "{DECLARATION}<office:document-content{} office:version=\"1.4\">{}\
              <office:body><office:spreadsheet>{CALCULATION_SETTINGS}",
@@ -984,9 +984,9 @@ impl<W: Write> Writer<W> {
         // Spec §9.3 (#850): without properties too, or PhpSpreadsheet refuses
         // the file.
         let xml = LAYOUT.xml(&self.properties, DECLARATION);
-        package.add(META, |write| write(xml.as_bytes()))?;
+        package.add(META, &mut self.budget, |write| write(xml.as_bytes()))?;
         if settings {
-            package.add(SETTINGS, |write| {
+            package.add(SETTINGS, &mut self.budget, |write| {
                 write(DECLARATION.as_bytes())?;
                 let active = self.sheets.get(active).map_or("", String::as_str);
                 let names = self.sheets.iter().map(String::as_str);

@@ -355,9 +355,7 @@ impl StyleRecords {
     pub(super) fn build(mut self, budget: &mut MemoryBudget) -> Result<Stylesheet> {
         // Each Style is counted before its strings are copied: it keeps at
         // most these bytes. The default lives while the Styles are built.
-        let style_len = |records: &Self, xf| {
-            (ENTRY_ESTIMATE + std::mem::size_of::<Style>()).saturating_add(records.strings_len(xf))
-        };
+        let style_len = |records: &Self, xf| ENTRY_ESTIMATE.saturating_add(records.strings_len(xf));
         let theme = std::mem::take(&mut self.theme).colors(budget)?;
         let mut default_charge = Charge::default();
         let default = match self.xfs.get(usize::from(DEFAULT_XF)) {
@@ -383,9 +381,12 @@ impl StyleRecords {
             },
             run_fonts: RunFonts::default(),
         };
+        // The charges of the lists stay too, one for each as `reserve` wants.
+        Charge::default().reserve(&mut stylesheet.run_fonts.records, self.fonts.len(), budget)?;
+        Charge::default().reserve(&mut stylesheet.styles, self.xfs.len(), budget)?;
+        Charge::default().reserve(&mut stylesheet.date_kinds, self.xfs.len(), budget)?;
         for font in &self.fonts {
-            let name = font.name.as_ref().map_or(0, String::len);
-            charge.add(budget, size_of::<Font>() + name)?;
+            charge.add(budget, font.name.as_ref().map_or(0, String::len))?;
             let font = font.whole(self.color(font.icv));
             stylesheet.run_fonts.records.push(font);
         }
