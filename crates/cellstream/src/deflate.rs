@@ -65,6 +65,8 @@ impl Block {
             FlushCompress::None
         };
         let start = compress.total_in();
+        #[cfg(test)]
+        assert!(!self.input.starts_with(tests::PANIC), "the test panic");
         loop {
             if self.output.len() == self.output.capacity() {
                 self.output.reserve(OUTPUT_ROOM);
@@ -156,10 +158,18 @@ impl<W: Write> DeflateWriter<W> {
     }
 }
 
+/// The two channels of the thread and the thread, which ends with the error
+/// of the compressor.
+type Running = (
+    Sender<Block>,
+    Receiver<Block>,
+    JoinHandle<Result<(), CompressError>>,
+);
+
 /// The thread that compresses the blocks, in the order they are sent.
 struct Worker {
-    /// `None` only while dropping.
-    thread: Option<(Sender<Block>, Receiver<Block>, JoinHandle<()>)>,
+    /// `None` once it ended with an error, and while dropping.
+    thread: Option<Running>,
     /// The blocks sent and not yet received.
     in_flight: usize,
     /// The process of the thread: after a `fork` the child has no thread.
@@ -176,10 +186,12 @@ impl Worker {
             .spawn(move || {
                 while let Ok(mut block) = blocks.recv() {
                     // Ending is how the caller knows of an error.
-                    if block.compress(&compress).is_err() || done.send(block).is_err() {
-                        return;
+                    block.compress(&compress)?;
+                    if done.send(block).is_err() {
+                        break;
                     }
                 }
+                Ok(())
             })?;
         Ok(Self {
             thread: Some((to_thread, from_thread, thread)),
@@ -190,7 +202,9 @@ impl Worker {
 
     fn send(&mut self, block: Block) -> io::Result<()> {
         let (to_thread, ..) = self.running()?;
-        to_thread.send(block).map_err(|_| stopped())?;
+        if to_thread.send(block).is_err() {
+            return Err(self.ended());
+        }
         self.in_flight += 1;
         Ok(())
     }
@@ -198,16 +212,28 @@ impl Worker {
     /// The oldest block in flight, compressed: waits for it.
     fn receive(&mut self) -> io::Result<Block> {
         let (_, from_thread, _) = self.running()?;
-        let block = from_thread.recv().map_err(|_| stopped())?;
+        let Ok(block) = from_thread.recv() else {
+            return Err(self.ended());
+        };
         self.in_flight -= 1;
         Ok(block)
     }
 
     /// The thread, unless this is the child of a `fork`, which would wait
     /// for it forever.
-    fn running(&self) -> io::Result<&(Sender<Block>, Receiver<Block>, JoinHandle<()>)> {
+    fn running(&self) -> io::Result<&Running> {
         self.process.check()?;
         self.thread.as_ref().ok_or_else(stopped)
+    }
+
+    /// Why the thread ended: its panic goes on in the caller, as without the
+    /// thread, and its error is returned.
+    fn ended(&mut self) -> io::Error {
+        match self.thread.take().map(|(.., thread)| thread.join()) {
+            Some(Err(panic)) => std::panic::resume_unwind(panic),
+            Some(Ok(Err(error))) => error.into(),
+            Some(Ok(Ok(()))) | None => stopped(),
+        }
     }
 }
 
@@ -224,7 +250,7 @@ impl Drop for Worker {
         }
         let (to_thread, from_thread, thread) = thread;
         drop((to_thread, from_thread));
-        // A panic of the thread already came out as an error.
+        // Nothing waits for the blocks left, nor for a panic on them.
         let _ = thread.join();
     }
 }
@@ -334,6 +360,54 @@ mod tests {
         let compress = Arc::clone(&stream.compress);
         drop(stream);
         assert_eq!(Arc::strong_count(&compress), 1);
+    }
+
+    /// A block that starts with these bytes makes the compression panic.
+    pub(super) const PANIC: &[u8] = b"the compressor panics here";
+
+    /// Writes `bytes` to the stream, with the thread or without, and ends it.
+    fn written(mut stream: DeflateWriter<Vec<u8>>, thread: bool, bytes: &[u8]) -> io::Result<()> {
+        if !thread {
+            stream.thread = Thread::Refused;
+        }
+        stream.write_all(bytes)?;
+        stream.finish().map(drop)
+    }
+
+    // Spec §4.6: a panic of the thread comes out as the panic of the caller
+    // that it is without the thread.
+    #[test]
+    fn a_panic_of_the_compressor_comes_out() {
+        for blocks in [2, 20] {
+            let mut bytes = bytes(blocks * BLOCK);
+            bytes[..PANIC.len()].copy_from_slice(PANIC);
+            let [with, without] = [true, false].map(|thread| {
+                let panic = std::panic::catch_unwind(|| written(stream(), thread, &bytes));
+                *panic.unwrap_err().downcast::<&str>().unwrap()
+            });
+            assert_eq!(with, without, "{blocks}");
+        }
+    }
+
+    // Spec §4.6: an error of the compressor comes out with its own text, the
+    // same with the thread and without.
+    #[test]
+    fn an_error_of_the_compressor_comes_out() {
+        for blocks in [2, 20] {
+            let bytes = bytes(blocks * BLOCK);
+            let [with, without] = [true, false].map(|thread| {
+                let stream = stream();
+                // A compressor that already ended takes no more bytes.
+                stream
+                    .compress
+                    .lock()
+                    .unwrap()
+                    .compress_vec(&[], &mut Vec::with_capacity(64), FlushCompress::Finish)
+                    .unwrap();
+                written(stream, thread, &bytes).unwrap_err().to_string()
+            });
+            assert_eq!(with, without, "{blocks}");
+        }
     }
 
     // A `fork` copies the Writer and not its thread: the child gets an error
