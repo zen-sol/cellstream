@@ -198,6 +198,25 @@ def others(directory):
     )
 
 
+def extensions(directory):
+    """Extensions against the content (spec §9.6): Excel refuses each but
+    `plain-as.dat`."""
+    fixtures = directory.parent
+    plain = directory / "recalc.xlsx"
+    for source, name in (
+        (fixtures / "macro.xlsm", "macro-as.xlsx"),
+        (plain, "plain-as.xlsm"),
+        (plain, "plain-as.dat"),
+        (plain, "plain-as-template.xltx"),
+    ):
+        (directory / name).write_bytes(source.read_bytes())
+    rezip(
+        plain,
+        directory / "template-as.xlsx",
+        {"[Content_Types].xml": replace("sheet.main+xml", "template.main+xml")},
+    )
+
+
 def soffice_convert(soffice, profile, source, kind, out):
     subprocess.run(
         [
@@ -232,6 +251,7 @@ def main():
         recalc(directory)
         tables(directory)
         others(directory)
+        extensions(directory)
         shown = {}
         for source in sorted(directory.iterdir()):
             if source.suffix not in (".xlsx", ".xls", ".ods"):

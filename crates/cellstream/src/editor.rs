@@ -102,6 +102,11 @@ impl<R: Read + Seek> Editor<R> {
     /// there, also the one that is open: `path` stays as it was if anything
     /// fails (spec §10.4). The Editor is closed even if saving fails.
     ///
+    /// The path [`edit_path`] opened is fixed then: saving on it follows a
+    /// symbolic link and replaces the file that was read. On another path the
+    /// extension must not say something else than the file, or saving is
+    /// [`ErrorKind::Usage`] before the destination is touched.
+    ///
     /// # Errors
     ///
     /// See the Editor of each File Format, for example
@@ -141,5 +146,10 @@ impl<R> Editor<R> {
 /// # let _ = copy;
 /// ```
 pub fn edit_path(path: impl AsRef<Path>, options: EditOptions) -> Result<Editor<File>> {
-    Editor::open(open_file(path.as_ref())?, options)
+    let path = path.as_ref();
+    let mut editor = Editor::open(open_file(path)?, options)?;
+    match &mut editor {
+        Editor::Xlsx(xlsx) => xlsx.opened_from(path)?,
+    }
+    Ok(editor)
 }

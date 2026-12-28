@@ -117,6 +117,189 @@ fn a_path_is_replaced_by_the_saved_workbook() {
     assert_eq!(names(dir.path()).len(), 2);
 }
 
+/// An xlsx whose `[Content_Types].xml` is what `change` makes of it.
+fn with_types(change: impl Fn(&str) -> String) -> Vec<u8> {
+    let file = xlsx(&["Data"], None);
+    let mut source = zip::ZipArchive::new(Cursor::new(file)).unwrap();
+    let mut target = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    for i in 0..source.len() {
+        let mut entry = source.by_index(i).unwrap();
+        let name = entry.name().unwrap().into_owned();
+        let mut data = String::new();
+        entry.read_to_string(&mut data).unwrap();
+        if name == "[Content_Types].xml" {
+            data = change(&data);
+        }
+        target
+            .start_file(name, zip::write::SimpleFileOptions::DEFAULT)
+            .unwrap();
+        target.write_all(data.as_bytes()).unwrap();
+    }
+    target.finish().unwrap().into_inner()
+}
+
+/// The error of saving `file` as `name`, in a directory where a file of that
+/// name is already there: a refusal leaves it as it was.
+fn save_as(file: &[u8], name: &str) -> Option<ErrorKind> {
+    let dir = tempfile::tempdir().unwrap();
+    let target = dir.path().join(name);
+    fs::write(&target, b"old").unwrap();
+    let editor = open(file.to_vec(), EditOptions::default()).unwrap();
+    match editor.save_path(&target, SaveOptions::default()) {
+        Ok(()) => {
+            assert!(same(&fs::read(&target).unwrap(), file), "{name}");
+            None
+        }
+        Err(error) => {
+            assert_eq!(fs::read(&target).unwrap(), b"old", "{name}");
+            assert_eq!(names(dir.path()), [name]);
+            Some(error.kind())
+        }
+    }
+}
+
+// Spec §9.6: the type written in the file decides, not the macros.
+#[test]
+fn an_extension_that_says_something_else_is_usage() {
+    let sheet = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml";
+    let types = [
+        ("xlsx", sheet),
+        (
+            "xlsm",
+            "application/vnd.ms-excel.sheet.macroEnabled.main+xml",
+        ),
+        (
+            "xltx",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.template.main+xml",
+        ),
+        (
+            "xltm",
+            "application/vnd.ms-excel.template.macroEnabled.main+xml",
+        ),
+    ];
+    for (own, media_type) in types {
+        let file = with_types(|xml| {
+            assert!(xml.contains(sheet));
+            xml.replace(sheet, media_type)
+        });
+        for name in ["a.dat", "a.tmp", "a", &format!("a.{own}")] {
+            assert_eq!(save_as(&file, name), None, "{own} as {name}");
+        }
+        let upper = format!("a.{}", own.to_uppercase());
+        assert_eq!(save_as(&file, &upper), None, "{upper}");
+        let others = [
+            "xlsx", "xlsm", "xltx", "xltm", "ods", "ots", "xls", "xlt", "csv",
+        ];
+        for other in others.into_iter().filter(|&other| other != own) {
+            let name = format!("a.{other}");
+            assert_eq!(
+                save_as(&file, &name),
+                Some(ErrorKind::Usage),
+                "{own} as {name}"
+            );
+        }
+    }
+}
+
+// [ECMA-376-2] §7.3: without an `Override`, the `Default` of the extension;
+// part names in any case. With neither, the file says no type.
+#[test]
+fn the_type_of_the_workbook_part_is_found_as_opc_gives_it() {
+    let upper = with_types(|xml| xml.replace("/xl/workbook.xml", "/XL/Workbook.XML"));
+    assert_eq!(save_as(&upper, "a.xlsx"), None);
+    let by_default = with_types(|xml| {
+        let start = xml.find("<Override PartName=\"/xl/workbook.xml\"").unwrap();
+        let end = start + xml[start..].find("/>").unwrap() + 2;
+        let mut changed = xml.to_owned();
+        changed.replace_range(start..end, "");
+        changed.replace(
+            "ContentType=\"application/xml\"",
+            "ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"",
+        )
+    });
+    assert_eq!(save_as(&by_default, "a.xlsx"), None);
+    assert_eq!(save_as(&by_default, "a.xlsm"), Some(ErrorKind::Usage));
+    let none = with_types(|xml| xml.replace("sheet.main+xml", "other+xml"));
+    assert_eq!(save_as(&none, "a.xlsx"), Some(ErrorKind::Usage));
+    assert_eq!(save_as(&none, "a.dat"), None);
+}
+
+/// A copy of the fixture `editing/<name>` in `dir`.
+fn copy_of(name: &str, dir: &Path) -> std::path::PathBuf {
+    let target = dir.join(name);
+    fs::copy(fixture("editing").join(name), &target).unwrap();
+    target
+}
+
+// Spec §9.6: on the path it was opened from the extension is not checked, the
+// file had that name already.
+#[test]
+fn the_opened_path_keeps_its_wrong_extension() {
+    let dir = tempfile::tempdir().unwrap();
+    for name in ["macro-as.xlsx", "template-as.xlsx", "plain-as.xlsm"] {
+        let path = copy_of(name, dir.path());
+        for target in [path.clone(), dir.path().join(".").join(name)] {
+            let editor = edit_path(&path, EditOptions::default()).unwrap();
+            editor.save_path(target, SaveOptions::default()).unwrap();
+        }
+    }
+    // Another path is checked, also with the same extension.
+    for (name, own) in [("macro-as.xlsx", "xlsm"), ("template-as.xlsx", "xltx")] {
+        let path = dir.path().join(name);
+        let editor = edit_path(&path, EditOptions::default()).unwrap();
+        let error = editor
+            .save_path(dir.path().join("other.xlsx"), SaveOptions::default())
+            .unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Usage, "{name}");
+        let editor = edit_path(&path, EditOptions::default()).unwrap();
+        let target = dir.path().join(format!("other.{own}"));
+        editor.save_path(target, SaveOptions::default()).unwrap();
+    }
+    // An Editor from a source has no opened path.
+    let path = dir.path().join("macro-as.xlsx");
+    let editor = Editor::open(File::open(&path).unwrap(), EditOptions::default()).unwrap();
+    let error = editor.save_path(&path, SaveOptions::default()).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::Usage);
+}
+
+// Spec §9.6: on the opened path a link is followed to the file that was read.
+#[cfg(unix)]
+#[test]
+fn a_link_is_followed_on_the_opened_path() {
+    use std::os::unix::fs::{MetadataExt, symlink};
+
+    let dir = tempfile::tempdir().unwrap();
+    let real = copy_of("recalc.xlsx", dir.path());
+    let other = dir.path().join("other.xlsx");
+    fs::write(&other, b"old").unwrap();
+    let link = dir.path().join("link.xlsx");
+    symlink(&real, &link).unwrap();
+    let inode = |path: &Path| fs::metadata(path).unwrap().ino();
+
+    let before = inode(&real);
+    let editor = edit_path(&link, EditOptions::default()).unwrap();
+    editor.save_path(&link, SaveOptions::default()).unwrap();
+    assert!(fs::symlink_metadata(&link).unwrap().is_symlink());
+    assert_ne!(inode(&real), before);
+
+    // Retargeted after the opening: what was not read is not written.
+    let before = inode(&real);
+    let editor = edit_path(&link, EditOptions::default()).unwrap();
+    fs::remove_file(&link).unwrap();
+    symlink(&other, &link).unwrap();
+    editor.save_path(&link, SaveOptions::default()).unwrap();
+    assert_ne!(inode(&real), before);
+    assert_eq!(fs::read(&other).unwrap(), b"old");
+
+    // Another path that is a link: the link is replaced (spec §10.4).
+    let second = dir.path().join("second.xlsx");
+    symlink(&other, &second).unwrap();
+    let editor = edit_path(&real, EditOptions::default()).unwrap();
+    editor.save_path(&second, SaveOptions::default()).unwrap();
+    assert!(!fs::symlink_metadata(&second).unwrap().is_symlink());
+    assert_eq!(fs::read(&other).unwrap(), b"old");
+}
+
 /// `file` with the data of its last entry past the end of the file: it opens,
 /// and copying it fails (APPNOTE 4.4.8).
 fn cut_entry(mut file: Vec<u8>) -> Vec<u8> {

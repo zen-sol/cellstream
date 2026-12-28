@@ -24,6 +24,10 @@ pub(crate) const RELATIONSHIPS_NS: &str =
 pub(super) const PACKAGE_RELATIONSHIPS_NS: &str =
     "http://schemas.openxmlformats.org/package/2006/relationships";
 
+/// The namespace of the Media Types stream ([ECMA-376-2] §7.3.7).
+pub(super) const CONTENT_TYPES_NS: &str =
+    "http://schemas.openxmlformats.org/package/2006/content-types";
+
 /// The package Relationships part ([ECMA-376-2] §6.5.2.2).
 pub(super) const PACKAGE_RELATIONSHIPS: &str = "_rels/.rels";
 /// The Media Types stream ([ECMA-376-2] §7.3.7).

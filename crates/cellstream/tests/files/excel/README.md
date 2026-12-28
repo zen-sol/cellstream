@@ -714,6 +714,8 @@ Provato il 2026-12-28 ([#889](https://github.com/zen-sol/cellstream/issues/889) 
 
 **Parti da copiare** (`parts.xlsx`): un commento, una convalida, un formato condizionale, un grafico e una pivot. Per le macro c'è già `macro.xlsm`.
 
+**Estensioni diverse dal contenuto**: Excel rifiuta `macro-as.xlsx` (`../macro.xlsm` rinominato), `plain-as.xlsm` e `plain-as-template.xltx` (`recalc.xlsx` rinominato) e `template-as.xlsx` (`recalc.xlsx` col content type di un modello), dicendo che l'estensione non corrisponde al formato; apre `plain-as.dat` (provato nel pre-volo [12.0c](https://github.com/zen-sol/cellstream/issues/889), 2026-12-28, gli stessi programmi). È la regola di §9.6 sull'estensione.
+
 ## Checklist di apertura dell'output di cellstream
 
 **Con uno script** ([#50](https://github.com/zen-sol/cellstream/issues/50)): `powershell -ExecutionPolicy Bypass -File scripts/excel.ps1`, con Excel chiuso, riscrive i file delle tre checklist (xls, xlsx, ods), li apre in Excel, dice quali rifiuta o ripara e confronta Value e Formule, dopo un ricalcolo completo, con ciò che legge cellstream. Con dei percorsi apre quei file o quelle cartelle. Si lancia prima di ogni rilascio (spec §13), dura circa 20 secondi ed esce con 1 se un file non si apre pulito o una Cell è diversa; le differenze già spiegate in questo README stanno in `scripts/excel-known.txt`, i file che Excel deve rifiutare in `$broken`. Style, larghezze, celle unite, Document Properties e Verifica compatibilità non li controlla: restano le voci a mano qui sotto, quando un Writer cambia lì.
