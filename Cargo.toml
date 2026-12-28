@@ -37,6 +37,13 @@ allow_attributes = "deny"
 allow_attributes_without_reason = "deny"
 undocumented_unsafe_blocks = "deny"
 
+# The extension as it is shipped and measured: smaller, with the code that
+# runs less scattered. The kernel maps 16 pages around each one that runs,
+# so the scattered code was most of the growth of the RSS after 0.2.0 (§13).
+[profile.release]
+lto = "fat"
+codegen-units = 1
+
 # The corpus test reads hundreds of real files: unoptimised, zip, deflate
 # and the XML parser make it take two minutes; with these levels about
 # twenty seconds, at the cost of a slower rebuild (user decision,
