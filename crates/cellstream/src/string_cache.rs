@@ -1,6 +1,6 @@
 //! The deduplication cache of the Shared Strings Table of the writers, xlsx
 //! and xls (spec §10.2): whole strings as keys, counted in the Memory Budget
-//! and never past half of it nor past 4 MiB; then it freezes.
+//! and never past half of it nor past 2 MiB; then it freezes.
 //!
 //! The count follows what the allocator holds: each string is a block of
 //! glibc malloc, and the table of the map grows by doubling, with the old
@@ -77,7 +77,7 @@ impl StringCache {
     }
 
     /// Caches `text` with `index`, if the budget in use stays within half
-    /// of the budget and the cache within [`MemoryBudget::STRINGS_CAP`]
+    /// of the budget and the cache within [`MemoryBudget::STRING_CACHE_CAP`]
     /// while it grows; otherwise the cache freezes:
     /// the strings already in it stay, no new one goes in.
     pub(crate) fn insert(
@@ -100,7 +100,7 @@ impl StringCache {
         // The old table is accounted already; the new one joins it.
         let peak = block(text.len()).saturating_add(new_table);
         if budget.used().saturating_add(peak) > budget.limit() / 2
-            || self.bytes.saturating_add(peak) > MemoryBudget::STRINGS_CAP
+            || self.bytes.saturating_add(peak) > MemoryBudget::STRING_CACHE_CAP
             || !budget.try_reserve(peak)
         {
             self.frozen = true;
@@ -139,19 +139,15 @@ mod tests {
     use super::*;
     use crate::string_store::long;
 
-    // Spec §10.2: with a large budget the cache still stops at 4 MiB, so
+    // Spec §10.2: with a large budget the cache still stops at 2 MiB, so
     // writing L costs as much as writing S; then it freezes.
     #[test]
-    fn the_cache_freezes_at_four_mib() {
+    fn the_cache_freezes_at_two_mib() {
         let mut budget = MemoryBudget::new(crate::DEFAULT_MEMORY_BUDGET).unwrap();
         let mut cache = StringCache::default();
         for i in 0..10_000 {
             cache.insert(&long(i), Entry::Text, i, &mut budget);
-            assert!(
-                budget.used() <= MemoryBudget::STRINGS_CAP,
-                "used {}",
-                budget.used()
-            );
+            assert!(budget.used() <= 2 * 1024 * 1024, "used {}", budget.used());
         }
         assert!(cache.is_frozen());
         assert_eq!(cache.get(&long(0), Entry::Text), Some(0));

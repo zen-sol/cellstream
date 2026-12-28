@@ -2,7 +2,7 @@
 //! of xlsx and xls, read by index (spec §10.2).
 //!
 //! The first strings stay in RAM while the budget in use is within half of
-//! the Memory Budget and the store within 4 MiB; the next ones spill to two
+//! the Memory Budget and the store within 1 MiB; the next ones spill to two
 //! anonymous temporary files, the bytes of the strings and their end offsets
 //! as fixed-width `u64`, each read through a small buffer, so a read out of
 //! order costs a seek per file and one in order almost none.
@@ -33,7 +33,7 @@ const READ_BUFFER: usize = 8 * 1024;
 /// buffers is accounted in the Memory Budget, and they grow only while the
 /// budget in use stays within half of it, so the Styles, the shared Formula
 /// masters and the row buffer always find room, and they stay within
-/// [`MemoryBudget::STRINGS_CAP`], so L costs as much as S (spec §10.2). Past
+/// [`MemoryBudget::STRING_STORE_CAP`], so L costs as much as S (spec §10.2). Past
 /// that, the strings spill to temporary files created in `temp_dir` on the
 /// first spill (spec §10.3).
 #[derive(Debug)]
@@ -206,7 +206,7 @@ impl StringStore {
 
     /// Makes room in RAM for one more string of `len` bytes, accounting the
     /// new capacity: doubled, or exact when doubling would pass half of the
-    /// budget or [`MemoryBudget::STRINGS_CAP`]. `false` if even the exact
+    /// budget or [`MemoryBudget::STRING_STORE_CAP`]. `false` if even the exact
     /// capacity does not fit.
     fn reserve(&mut self, len: usize, budget: &mut MemoryBudget) -> bool {
         // Not `Charge::reserve`, the exception of docs/codice.md: past the
@@ -223,7 +223,7 @@ impl StringStore {
         let own = text_capacity.saturating_add(ends_capacity.saturating_mul(ENTRY_OVERHEAD));
         let fits = |bytes: usize| {
             budget.used().saturating_add(bytes) <= budget.limit() / 2
-                && own.saturating_add(bytes) <= MemoryBudget::STRINGS_CAP
+                && own.saturating_add(bytes) <= MemoryBudget::STRING_STORE_CAP
         };
 
         let mut text = grown(text_capacity, text_need);
@@ -493,18 +493,14 @@ mod tests {
     }
 
     // Spec §10.2: with a large budget the strings in RAM still stop at
-    // 4 MiB, so reading L costs as much as reading S; the next ones spill.
+    // 1 MiB, so reading L costs as much as reading S; the next ones spill.
     #[test]
-    fn the_strings_in_ram_stop_at_four_mib() {
+    fn the_strings_in_ram_stop_at_one_mib() {
         let mut budget = MemoryBudget::new(crate::DEFAULT_MEMORY_BUDGET).unwrap();
         let mut store = store_in(&std::env::temp_dir());
         for i in 0..5_000 {
             store.push(&long(i), &mut budget).unwrap();
-            assert!(
-                budget.used() <= MemoryBudget::STRINGS_CAP,
-                "used {}",
-                budget.used()
-            );
+            assert!(budget.used() <= 1024 * 1024, "used {}", budget.used());
         }
         assert_eq!(store.get(4_999, &mut budget).unwrap(), long(4_999));
     }

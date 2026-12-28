@@ -36,8 +36,7 @@ const MIB: usize = 1024 * 1024;
 const FIXED: usize = MIB;
 
 /// Writes `rows` rows of 20 distinct Strings with a budget of `budget`.
-fn distinct_strings(format: Format, budget: usize, rows: u32) {
-    let file = tempfile::tempfile().unwrap();
+fn distinct_strings(file: &File, format: Format, budget: usize, rows: u32) {
     let options = WriteOptions::default().memory_budget(budget);
     let mut writer = Writer::create(file, format, options).unwrap();
     writer.start_sheet("Data", &[]).unwrap();
@@ -49,6 +48,18 @@ fn distinct_strings(format: Format, budget: usize, rows: u32) {
         writer.add_row(row, cells, None).unwrap();
     }
     writer.finish().unwrap();
+}
+
+/// Reads the `rows` rows of [`distinct_strings`] with a budget of `budget`.
+fn read_strings(file: &File, budget: usize, rows: u32) {
+    let options = ReadOptions::default().memory_budget(budget);
+    let mut reader = Reader::open(file, options).unwrap();
+    reader.select_sheet(0).unwrap();
+    for row in 0..rows {
+        let read = reader.next_row().unwrap().unwrap();
+        let text = format!("{row}:19");
+        assert_eq!(read.get(19).unwrap().value(), Value::String(&text));
+    }
 }
 
 /// Writes 4 rows of `columns` Numbers with a budget of `budget`; gives the
@@ -108,13 +119,21 @@ fn the_writer_holds_what_the_budget_accounts() {
         assert!(peak <= budget + FIXED, "{format:?}: {peak} bytes");
     }
     // Spec §10.2: the deduplication cache, here the only structure that
-    // grows, never goes past half of the budget nor past 4 MiB.
-    for (budget, cache) in [(4 * MIB, 2 * MIB), (DEFAULT_MEMORY_BUDGET, 4 * MIB)] {
+    // grows, never goes past half of the budget nor past 2 MiB; the string
+    // store of the Reader never past 1 MiB.
+    for (budget, cache) in [(2 * MIB, MIB), (DEFAULT_MEMORY_BUDGET, 2 * MIB)] {
         for format in [Format::Xlsx, Format::Xls] {
-            let peak = peak(|| distinct_strings(format, budget, 20_000));
+            let mut file = tempfile::tempfile().unwrap();
+            let written = peak(|| distinct_strings(&file, format, budget, 20_000));
             assert!(
-                peak <= cache + FIXED,
-                "{format:?}: {peak} bytes with a cache of at most {cache}"
+                written <= cache + FIXED,
+                "{format:?}: {written} bytes with a cache of at most {cache}"
+            );
+            file.rewind().unwrap();
+            let read = peak(|| read_strings(&file, budget, 20_000));
+            assert!(
+                read <= MIB + FIXED,
+                "{format:?}: {read} bytes with a store of at most 1 MiB"
             );
         }
     }
