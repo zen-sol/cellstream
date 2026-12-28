@@ -118,6 +118,38 @@ fn a_table_that_nothing_changes_is_copied() {
     assert_eq!(first_row(&saved, 1), ["shared"]);
 }
 
+// Spec §9.6 (user decision, D10): an emptied Cell leaves nothing of its text in
+// the table, neither the runs of a Rich Text nor its phonetic ones; a text that
+// another Cell of the same Sheet uses stays.
+#[test]
+fn an_emptied_cell_leaves_no_text_in_the_table() {
+    let file = changed(&strings(), TABLE, |table| {
+        table.replace(
+            "<si><t>alpha</t></si>",
+            "<si><r><t>al</t></r><r><rPr><b/></rPr><t>pha</t></r>\
+             <rPh sb=\"0\" eb=\"2\"><t>ruby</t></rPh><phoneticPr fontId=\"0\"/></si>",
+        )
+    });
+    // C1 takes the "shared" of B1 instead of "solo".
+    let file = changed(&file, "xl/worksheets/sheet1.xml", |sheet| {
+        sheet.replace("<v>2</v>", "<v>1</v>")
+    });
+    let file = changed(&file, "xl/worksheets/sheet2.xml", |sheet| {
+        sheet.replace("<v>1</v>", "<v>2</v>")
+    });
+    let mut editor = open(file);
+    editor.set_cell(0, 0, CellInput::new(Value::Empty)).unwrap();
+    editor.set_cell(0, 1, CellInput::new(Value::Empty)).unwrap();
+    let saved = save(editor);
+    assert_eq!(first_row(&saved, 0), ["shared"]);
+    assert_eq!(first_row(&saved, 1), ["solo"]);
+    let table = part(&saved, TABLE);
+    assert!(
+        table.ends_with("<si><t></t></si><si><t>shared</t></si><si><t>solo</t></si></sst>"),
+        "{table}"
+    );
+}
+
 // Spec §9.6: a file without the table takes it, with its relationship and its
 // content type.
 #[test]
