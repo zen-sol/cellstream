@@ -13,7 +13,7 @@ use crate::memory::{Charge, MemoryBudget};
 use crate::number_format::DURATION_FORMAT;
 use crate::number_text::number_text;
 use crate::serial::DateKind;
-use crate::xml_reader::{XmlEvent, XmlReader};
+use crate::xml_reader::{XmlEvent, XmlReader, xsd_boolean};
 use crate::zip_archive::ZipArchive;
 use crate::{Error, ErrorKind, Location, Result};
 
@@ -29,13 +29,154 @@ pub(super) struct Change {
 /// The Value of a changed Cell, as its `<v>` holds it.
 #[derive(Debug, Clone, Copy)]
 pub(super) enum Written {
+    /// No Value and no `<v>`: the Cell keeps only its Style.
+    Empty,
     Number(f64),
     Bool(bool),
     Error(&'static str),
 }
 
+impl Written {
+    /// The `t` of the Cell and the content of its `<v>`, if it has them.
+    fn parts(self) -> (Option<&'static str>, Option<String>) {
+        match self {
+            Self::Empty => (None, None),
+            Self::Number(number) => (None, Some(number_text(number))),
+            Self::Bool(value) => (Some("b"), Some(u8::from(value).to_string())),
+            Self::Error(code) => (Some("e"), Some(code.to_owned())),
+        }
+    }
+}
+
 /// The changed Cells by Sheet, row and column.
 pub(super) type Changes = BTreeMap<(usize, u32, u32), Change>;
+
+/// The changes of one Sheet while its part is written: each is taken out at
+/// its Cell, or makes a new one if the part has passed its place.
+struct SheetChanges<'a> {
+    index: usize,
+    changes: &'a mut Changes,
+    dates: &'a mut DateFormats,
+    /// The prefix of `sheetData`, which the new elements take.
+    prefix: String,
+    /// The column Styles of `<cols>`: the last column and the cell format by
+    /// the first, 0-based.
+    columns: BTreeMap<u32, (u32, usize)>,
+    /// The cell format of the current row, if it has one.
+    row_style: Option<usize>,
+}
+
+impl SheetChanges<'_> {
+    /// The changes of row `row` that make a Cell if the part has none.
+    fn filled(&self, row: u32) -> impl Iterator<Item = u32> {
+        self.changes
+            .range((self.index, row, 0)..=(self.index, row, u32::MAX))
+            .filter(|(_, change)| !matches!(change.value, Written::Empty))
+            .map(|(key, _)| key.2)
+    }
+
+    /// The first and last row and column of the changes that put a Value.
+    fn bounds(&self) -> Option<[u32; 4]> {
+        self.changes
+            .range((self.index, 0, 0)..(self.index + 1, 0, 0))
+            .filter(|(_, change)| !matches!(change.value, Written::Empty))
+            .map(|(&(_, row, column), _)| [row, column, row, column])
+            .reduce(union)
+    }
+
+    /// Writes the new Cells of row `row` before `column`; an Empty one is not
+    /// made.
+    fn cells<W: Write>(
+        &mut self,
+        out: &mut Part<'_, W>,
+        sheet: &str,
+        row: u32,
+        column: u32,
+    ) -> Result<()> {
+        let range = (self.index, row, 0)..(self.index, row, column);
+        while let Some((&key, &change)) = self.changes.range(range.clone()).next() {
+            self.changes.remove(&key);
+            let (kind, value) = change.value.parts();
+            let Some(value) = value else { continue };
+            let column = key.2;
+            // Spec §9.6 (user decision, D9).
+            let mut style = self.row_style.unwrap_or_else(|| {
+                self.columns
+                    .range(..=column)
+                    .next_back()
+                    .filter(|(_, (last, _))| column <= *last)
+                    .map_or(0, |(_, &(_, style))| style)
+            });
+            if let Some(format) = change.date_format {
+                let index = self.dates.index(style, format);
+                let index = index.map_err(|e| e.with_location(location(sheet, row, column)))?;
+                style = index.unwrap_or(style);
+            }
+            let p = &self.prefix;
+            let mut cell = format!("<{p}c r=\"{}\"", reference(row, column));
+            if style != 0 {
+                cell.extend([" s=\"", &style.to_string(), "\""]);
+            }
+            if let Some(kind) = kind {
+                cell.extend([" t=\"", kind, "\""]);
+            }
+            cell.extend(["><", p, "v>", &value, "</", p, "v></", p, "c>"]);
+            out.write(cell.as_bytes())?;
+        }
+        Ok(())
+    }
+
+    /// Writes the new rows before `row`.
+    fn rows<W: Write>(&mut self, out: &mut Part<'_, W>, sheet: &str, row: u32) -> Result<()> {
+        let range = (self.index, 0, 0)..(self.index, row, 0);
+        self.row_style = None;
+        while let Some(next) = self.changes.range(range.clone()).next().map(|(k, _)| k.1) {
+            let filled = self.filled(next).next().is_some();
+            if filled {
+                let row = format!("<{}row r=\"{}\">", self.prefix, u64::from(next) + 1);
+                out.write(row.as_bytes())?;
+            }
+            self.cells(out, sheet, next, u32::MAX)?;
+            if filled {
+                out.write(format!("</{}row>", self.prefix).as_bytes())?;
+            }
+        }
+        Ok(())
+    }
+}
+
+/// The smallest range that holds both, as first row and column, last row and
+/// column.
+fn union(a: [u32; 4], b: [u32; 4]) -> [u32; 4] {
+    [
+        a[0].min(b[0]),
+        a[1].min(b[1]),
+        a[2].max(b[2]),
+        a[3].max(b[3]),
+    ]
+}
+
+/// The `ref` of `<dimension>` that also holds `new`, if `old` does not; one
+/// that cannot be read is left as it is.
+fn wider(old: &str, new: [u32; 4]) -> Option<String> {
+    let (first, last) = old.split_once(':').unwrap_or((old, old));
+    let (first, last) = (parse_reference(first)?, parse_reference(last)?);
+    let old = [first.0, first.1, last.0, last.1];
+    let both = union(old, new);
+    let [top, left, bottom, right] = both;
+    (both != old).then(|| format!("{}:{}", reference(top, left), reference(bottom, right)))
+}
+
+/// Whether the `spans` of a row ([ECMA-376-1] §18.3.1.73) hold `column`.
+fn spanned(spans: &str, column: u32) -> bool {
+    spans.split_whitespace().any(|span| {
+        span.split_once(':').is_some_and(|(first, last)| {
+            let column = column + 1;
+            first.parse().is_ok_and(|first: u32| first <= column)
+                && last.parse().is_ok_and(|last: u32| column <= last)
+        })
+    })
+}
 
 /// The cell formats that the dates add after those of `styles.xml`.
 #[derive(Default)]
@@ -119,13 +260,14 @@ impl<'z, W: Write> Part<'z, W> {
 
 /// Writes to the entry `name` of `zip` the Worksheet part read by `xml`, of
 /// the Sheet `sheet` at `index`, with its Cells among `changes`, which it
-/// takes out.
+/// takes out, making the rows and Cells that the part does not have.
 ///
 /// # Errors
 ///
-/// [`ErrorKind::Corrupt`] for a part that cannot be read,
-/// [`ErrorKind::UnsupportedFormat`] for a change that cannot be made yet,
-/// [`ErrorKind::LimitExceeded`] and [`ErrorKind::Io`] as writing.
+/// [`ErrorKind::Corrupt`] for a part that cannot be read or has no
+/// `sheetData` for a new Cell, [`ErrorKind::UnsupportedFormat`] for a change
+/// that cannot be made yet, [`ErrorKind::LimitExceeded`],
+/// [`ErrorKind::MemoryBudgetExceeded`] and [`ErrorKind::Io`] as writing.
 #[expect(
     clippy::too_many_lines,
     reason = "one loop over the elements of the part reads best whole"
@@ -140,9 +282,20 @@ pub(super) fn sheet<B: BufRead, W: Write>(
     budget: &mut MemoryBudget,
 ) -> Result<()> {
     let mut out = Part::start(zip, name)?;
+    let mut new = SheetChanges {
+        index,
+        changes,
+        dates,
+        prefix: String::new(),
+        columns: BTreeMap::new(),
+        row_style: None,
+    };
+    let mut charge = Charge::default();
     let mut depth = 0_usize;
-    let (mut in_data, mut in_row) = (false, false);
+    let (mut in_cols, mut in_data, mut in_row) = (false, false, false);
     let (mut last_row, mut last_column) = (None::<u32>, None::<u32>);
+    // The end tags of an empty `sheetData` and `row` that take new elements.
+    let (mut data_end, mut row_end) = (None::<String>, None::<String>);
     // The end tag of the changed Cell being read, and whether its element
     // being read is the old Value.
     let mut cell: Option<String> = None;
@@ -152,8 +305,41 @@ pub(super) fn sheet<B: BufRead, W: Write>(
             XmlEvent::Start(element) => {
                 depth += 1;
                 let mut new_tag = None;
+                let empty = element.is_self_closing();
                 if depth == 2 {
+                    in_cols = element.is(MAIN_NS, "cols");
                     in_data = element.is(MAIN_NS, "sheetData");
+                    if element.is(MAIN_NS, "dimension") {
+                        let old = element.attribute(None, "ref")?;
+                        let wider = new.bounds().zip(old).and_then(|(b, old)| wider(&old, b));
+                        if let Some(wider) = wider {
+                            let mut tag = element.start_tag(&[], &[("ref", &wider)])?;
+                            if empty {
+                                tag.insert(tag.len() - 1, '/');
+                            }
+                            new_tag = Some(tag);
+                        }
+                    } else if in_data {
+                        let prefix = element.name().strip_suffix("sheetData");
+                        prefix.unwrap_or_default().clone_into(&mut new.prefix);
+                        if empty && new.bounds().is_some() {
+                            data_end = Some(format!("</{}>", element.name()));
+                            new_tag = Some(element.start_tag(&[], &[])?);
+                        }
+                    }
+                } else if depth == 3 && in_cols && element.is(MAIN_NS, "col") {
+                    // As the Reader, which does not read `style`: one that
+                    // cannot be read counts as not given.
+                    let number = |name| {
+                        let text = element.attribute(None, name).ok().flatten()?;
+                        text.trim().parse::<u32>().ok()
+                    };
+                    let (min, max) = (number("min"), number("max"));
+                    let style = number("style").and_then(|style| usize::try_from(style).ok());
+                    if let (Some(min @ 1..), Some(max), Some(style)) = (min, max, style) {
+                        charge.add(budget, size_of::<(u32, u32, usize)>() * 2)?;
+                        new.columns.entry(min - 1).or_insert((max - 1, style));
+                    }
                 } else if depth == 3 && in_data && element.is(MAIN_NS, "row") {
                     // As the Reader counts rows and Cells (spec §9.0, §9.1).
                     let row = match element.attribute(None, "r")? {
@@ -171,6 +357,24 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                         return Err(corrupt(name, "a row does not come after the previous one"));
                     }
                     (last_row, last_column, in_row) = (Some(row), None, true);
+                    new.rows(&mut out, sheet, row)?;
+                    let attribute = |name| element.attribute(None, name).ok().flatten();
+                    let custom = attribute("customFormat").and_then(|c| xsd_boolean(&c));
+                    new.row_style = (custom == Some(true))
+                        .then(|| attribute("s").map_or(Some(0), |s| s.trim().parse().ok()))
+                        .flatten();
+                    let outside = attribute("spans")
+                        .is_some_and(|spans| new.filled(row).any(|c| !spanned(&spans, c)));
+                    let expands = empty && new.filled(row).next().is_some();
+                    if expands {
+                        row_end = Some(format!("</{}>", element.name()));
+                    }
+                    // A column outside `spans` is a new Cell, so an empty row
+                    // with one is written open.
+                    if outside || expands {
+                        let drop: &[&str] = if outside { &["spans"] } else { &[] };
+                        new_tag = Some(element.start_tag(drop, &[])?);
+                    }
                 } else if depth == 4 && in_row && element.is(MAIN_NS, "c") {
                     let row = last_row.unwrap_or(0);
                     let column = match element.attribute(None, "r")? {
@@ -189,7 +393,8 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                         return Err(corrupt(name, why));
                     }
                     last_column = Some(column);
-                    if let Some(change) = changes.remove(&(index, row, column)) {
+                    new.cells(&mut out, sheet, row, column)?;
+                    if let Some(change) = new.changes.remove(&(index, row, column)) {
                         let at = || location(sheet, row, column);
                         let style = match change.date_format {
                             Some(format) => {
@@ -202,18 +407,14 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                                     }
                                     _ => 0,
                                 };
-                                dates
+                                new.dates
                                     .index(own, format)
                                     .map_err(|error| error.with_location(at()))?
                                     .map(|xf| xf.to_string())
                             }
                             None => None,
                         };
-                        let kind = match change.value {
-                            Written::Number(_) => None,
-                            Written::Bool(_) => Some("b"),
-                            Written::Error(_) => Some("e"),
-                        };
+                        let (kind, value) = change.value.parts();
                         let set: Vec<(&str, &str)> = [("s", style.as_deref()), ("t", kind)]
                             .into_iter()
                             .filter_map(|(key, value)| Some((key, value?)))
@@ -222,15 +423,15 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                         let mut tag = element.start_tag(&["t", "cm", "vm"], &set)?;
                         // The prefix of the Cell is that of its `<v>`.
                         let prefix = element.name().strip_suffix('c').unwrap_or_default();
-                        let value = match change.value {
-                            Written::Number(number) => number_text(number),
-                            Written::Bool(value) => u8::from(value).to_string(),
-                            Written::Error(code) => code.to_owned(),
-                        };
-                        tag.extend(["<", prefix, "v>", &value, "</", prefix, "v>"]);
+                        if let Some(value) = value {
+                            tag.extend(["<", prefix, "v>", &value, "</", prefix, "v>"]);
+                        }
                         cell = Some(format!("</{}>", element.name()));
                         new_tag = Some(tag);
                     }
+                } else if depth == 4 && in_row {
+                    // What follows the Cells of a row, such as `extLst`.
+                    new.cells(&mut out, sheet, last_row.unwrap_or(0), u32::MAX)?;
                 } else if depth == 5 && cell.is_some() {
                     if element.is(MAIN_NS, "f") {
                         let row = last_row.unwrap_or(0);
@@ -256,8 +457,23 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                 let closed = depth;
                 depth = depth.saturating_sub(1);
                 match closed {
-                    2 => in_data = false,
-                    3 => in_row = false,
+                    2 => {
+                        in_cols = false;
+                        if std::mem::take(&mut in_data) {
+                            new.rows(&mut out, sheet, u32::MAX)?;
+                            if let Some(end) = data_end.take() {
+                                out.write(end.as_bytes())?;
+                            }
+                        }
+                    }
+                    3 => {
+                        if std::mem::take(&mut in_row) {
+                            new.cells(&mut out, sheet, last_row.unwrap_or(0), u32::MAX)?;
+                            if let Some(end) = row_end.take() {
+                                out.write(end.as_bytes())?;
+                            }
+                        }
+                    }
                     4 => {
                         if let Some(end) = cell.take() {
                             // The `End` of an empty element has no text.
@@ -285,6 +501,10 @@ pub(super) fn sheet<B: BufRead, W: Write>(
             }
         }
     }
+    if new.bounds().is_some() {
+        return Err(corrupt(name, "the part has no sheetData"));
+    }
+    charge.clear(budget);
     xml.release(budget);
     out.finish()
 }
