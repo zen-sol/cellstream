@@ -21,6 +21,7 @@ use flate2::write::DeflateEncoder;
 use flate2::{Compression, CrcReader};
 
 use crate::deflate::DeflateWriter;
+use crate::zip_source::{RawEntry, name_bytes};
 use crate::{Error, ErrorKind, Location, Result};
 
 /// The most uncompressed bytes in one entry written a piece at a time: 4 GiB
@@ -120,6 +121,23 @@ struct Record {
     zip64: bool,
 }
 
+impl Record {
+    /// The entry `name` added whole, with a data descriptor: its CRC and
+    /// offset are filled by [`ZipArchive::add_whole`].
+    fn whole(name: &str, method: u16, [compressed, len]: [u64; 2]) -> Self {
+        Self {
+            name: name.to_owned(),
+            method,
+            flags: DATA_DESCRIPTOR,
+            crc: 0,
+            compressed,
+            len,
+            offset: 0,
+            zip64: false,
+        }
+    }
+}
+
 impl<W: Write> ZipArchive<W> {
     /// As [`with_level`](Self::with_level), for the tests that do not look at
     /// the level.
@@ -151,7 +169,7 @@ impl<W: Write> ZipArchive<W> {
     /// [`ErrorKind::Io`] if writing fails or `name` is already in the archive.
     pub(crate) fn start_entry(&mut self, name: &str) -> Result<()> {
         let offset = self.start(name)?;
-        let header = local_header(name, DEFLATED, DATA_DESCRIPTOR, 0, 0, false);
+        let header = local_header(name.as_bytes(), DEFLATED, DATA_DESCRIPTOR, 0, [0; 2], false);
         self.write_plain(name, &[&header])?;
         self.data_start = offset + header.len() as u64;
         let Sink::Plain(out) = std::mem::replace(&mut self.sink, Sink::Broken) else {
@@ -185,7 +203,7 @@ impl<W: Write> ZipArchive<W> {
         let offset = self.start(name)?;
         let len = u32::try_from(bytes.len()).map_err(|_| too_big(name))?;
         let crc = crc32fast::hash(bytes);
-        let header = local_header(name, STORED, 0, crc, len, false);
+        let header = local_header(name.as_bytes(), STORED, 0, crc, [len; 2], false);
         self.write_plain(name, &[&header, bytes])?;
         self.entries.push(Record {
             name: name.to_owned(),
@@ -237,7 +255,8 @@ impl<W: Write> ZipArchive<W> {
         let deflated_head = deflated_head(name, head, self.level)?;
         let compressed = deflated_head.len() as u64 + rest_deflated_len;
         let bytes = deflated_head.chain(rest);
-        self.add_whole(name, DEFLATED, bytes, [compressed, len], |_| crc.finalize())
+        let entry = Record::whole(name, DEFLATED, [compressed, len]);
+        self.add_whole(entry, bytes, |_| crc.finalize())
     }
 
     /// Closes the open entry, if any, and adds the entry `name` holding the
@@ -255,23 +274,60 @@ impl<W: Write> ZipArchive<W> {
         len: u64,
     ) -> Result<()> {
         let bytes = CrcReader::new(bytes);
-        self.add_whole(name, STORED, bytes, [len, len], |read| read.crc().sum())
+        let entry = Record::whole(name, STORED, [len, len]);
+        self.add_whole(entry, bytes, |read| read.crc().sum())
     }
 
-    /// Closes the open entry, if any, and adds the entry `name` as it is in
-    /// `bytes`, with its compressed length and its length; `crc` gives the
-    /// CRC-32 once they are read.
+    /// Closes the open entry, if any, and adds `raw`, an entry of another
+    /// archive, with the same name, method, CRC, sizes and compressed bytes
+    /// (spec §9.6). Without a data descriptor, unless it needs Zip64: the
+    /// stored `mimetype` of an ods must have none.
+    ///
+    /// # Errors
+    ///
+    /// As [`add_deflated_entry`](Self::add_deflated_entry), or the error of
+    /// the source.
+    #[cfg_attr(not(test), expect(dead_code, reason = "for the Editor, #889 12.1c"))]
+    pub(crate) fn add_raw_entry(&mut self, raw: RawEntry<impl Read>) -> Result<()> {
+        let entry = Record {
+            flags: raw.flags,
+            crc: raw.crc,
+            ..Record::whole(&raw.name, raw.method, [raw.compressed, raw.len])
+        };
+        self.add_whole(entry, raw.data, |_| raw.crc)
+    }
+
+    /// Closes the open entry, if any, and adds `entry`, whose compressed
+    /// bytes are `bytes`; `crc` gives the CRC-32 once they are read. With
+    /// [`DATA_DESCRIPTOR`] in its flags, or in Zip64, the CRC and the sizes
+    /// follow the data; else `entry` has them and the local header too.
     fn add_whole<R: Read>(
         &mut self,
-        name: &str,
-        method: u16,
+        mut entry: Record,
         mut bytes: R,
-        [compressed, len]: [u64; 2],
         crc: impl FnOnce(R) -> u32,
     ) -> Result<()> {
-        let zip64 = fit_32(len).is_none() || fit_32(compressed).is_none();
-        let offset = self.start(name)?;
-        let header = local_header(name, method, DATA_DESCRIPTOR, 0, 0, zip64);
+        entry.zip64 = fit_32(entry.len).is_none() || fit_32(entry.compressed).is_none();
+        if entry.zip64 {
+            entry.flags |= DATA_DESCRIPTOR;
+        }
+        let described = entry.flags & DATA_DESCRIPTOR != 0;
+        entry.offset = self.start(&entry.name)?;
+        let (header_crc, sizes) = if described {
+            (0, [0; 2])
+        } else {
+            let sizes = [field_32(entry.compressed), field_32(entry.len)];
+            (entry.crc, sizes)
+        };
+        let name = entry.name.as_str();
+        let header = local_header(
+            &name_bytes(name, entry.flags),
+            entry.method,
+            entry.flags,
+            header_crc,
+            sizes,
+            entry.zip64,
+        );
         let out = self.plain(name)?;
         let data_start = out.len + header.len() as u64;
         let copied = out
@@ -279,23 +335,17 @@ impl<W: Write> ZipArchive<W> {
             .and_then(|()| io::copy(&mut bytes, out));
         if let Err(source) = copied {
             self.sink = Sink::Broken;
-            return Err(write_error(name, source));
+            // The error of the source of a copied entry, if it is one.
+            return Err(Error::carried_by(&source).unwrap_or_else(|| write_error(name, source)));
         }
-        if out.len - data_start != compressed {
+        if out.len - data_start != entry.compressed {
             self.sink = Sink::Broken;
             return Err(unusable(name, "the part is not as long as said"));
         }
-        let entry = Record {
-            name: name.to_owned(),
-            method,
-            flags: DATA_DESCRIPTOR,
-            crc: crc(bytes),
-            compressed,
-            len,
-            offset,
-            zip64,
-        };
-        self.write_plain(name, &[&data_descriptor(&entry)])?;
+        entry.crc = crc(bytes);
+        if described {
+            self.write_plain(&entry.name, &[&data_descriptor(&entry)])?;
+        }
         self.entries.push(entry);
         Ok(())
     }
@@ -407,6 +457,8 @@ impl<W: Write> ZipArchive<W> {
     /// its local header goes.
     fn start(&mut self, name: &str) -> Result<u64> {
         self.close_entry()?;
+        // shortcut: linear, fine for the parts we write; the Editor copies all
+        // the entries of a file it received, so a set of names then (12.1c).
         if self.entries.iter().any(|entry| entry.name == name) {
             return Err(unusable(name, "the part is already in the archive"));
         }
@@ -525,7 +577,14 @@ fn data_descriptor(entry: &Record) -> Vec<u8> {
 
 /// APPNOTE 4.3.7 Local file header: without extra field, or for a Zip64
 /// entry with the Zip64 extra field (4.5.3) holding zeros, as the sizes.
-fn local_header(name: &str, method: u16, flags: u16, crc: u32, len: u32, zip64: bool) -> Vec<u8> {
+fn local_header(
+    name: &[u8],
+    method: u16,
+    flags: u16,
+    crc: u32,
+    [compressed, len]: [u32; 2],
+    zip64: bool,
+) -> Vec<u8> {
     let version = match method {
         _ if zip64 => VERSION_ZIP64,
         STORED => VERSION_STORED,
@@ -540,11 +599,11 @@ fn local_header(name: &str, method: u16, flags: u16, crc: u32, len: u32, zip64: 
     header.extend(0_u16.to_le_bytes());
     header.extend(DOS_DATE.to_le_bytes());
     header.extend(crc.to_le_bytes());
-    header.extend(len.to_le_bytes());
+    header.extend(compressed.to_le_bytes());
     header.extend(len.to_le_bytes());
     header.extend(name_len(name).to_le_bytes());
     header.extend(extra_len(&extra).to_le_bytes());
-    header.extend(name.as_bytes());
+    header.extend(name);
     header.extend(extra);
     header
 }
@@ -591,7 +650,8 @@ fn central_header(entry: &Record) -> Vec<u8> {
         STORED => VERSION_STORED,
         _ => VERSION_DEFLATED,
     };
-    let mut header = Vec::with_capacity(46 + entry.name.len() + extra.len());
+    let name = name_bytes(&entry.name, entry.flags);
+    let mut header = Vec::with_capacity(46 + name.len() + extra.len());
     header.extend(signature::CENTRAL_HEADER);
     header.extend(version.to_le_bytes());
     header.extend(version.to_le_bytes());
@@ -602,18 +662,18 @@ fn central_header(entry: &Record) -> Vec<u8> {
     header.extend(entry.crc.to_le_bytes());
     header.extend(compressed.to_le_bytes());
     header.extend(len.to_le_bytes());
-    header.extend(name_len(&entry.name).to_le_bytes());
+    header.extend(name_len(&name).to_le_bytes());
     header.extend(extra_len(&extra).to_le_bytes());
     // Comment length, disk number start, internal and external attributes.
     header.extend([0; 2 + 2 + 2 + 4]);
     header.extend(offset.unwrap_or(FULL_32).to_le_bytes());
-    header.extend(entry.name.as_bytes());
+    header.extend(&*name);
     header.extend(extra);
     header
 }
 
 /// The length of a part name, checked in [`ZipArchive::start`].
-fn name_len(name: &str) -> u16 {
+fn name_len(name: &[u8]) -> u16 {
     u16::try_from(name.len()).unwrap_or(u16::MAX)
 }
 
@@ -666,6 +726,7 @@ mod tests {
     use zip::CompressionMethod;
 
     use super::*;
+    use crate::zip_source::ZipSource;
 
     fn archive(entries: &[(&str, &[u8])]) -> Vec<u8> {
         let mut archive = ZipArchive::new(Vec::new());
@@ -987,6 +1048,124 @@ mod tests {
             zip.write(b"abcd").unwrap_err().kind(),
             ErrorKind::LimitExceeded
         );
+    }
+
+    /// `bytes` with every entry copied as it is.
+    fn copy(bytes: Vec<u8>) -> Result<Vec<u8>> {
+        let mut source = ZipSource::new(Cursor::new(bytes), &mut crate::memory::budget())?;
+        let mut copy = ZipArchive::new(Vec::new());
+        for index in 0..source.names().count() {
+            copy.add_raw_entry(source.raw_entry(index)?)?;
+        }
+        copy.finish()
+    }
+
+    /// The offset of the first central directory header.
+    fn central(bytes: &[u8]) -> usize {
+        bytes
+            .windows(4)
+            .position(|w| w == signature::CENTRAL_HEADER)
+            .unwrap()
+    }
+
+    // Spec §9.6: what is not changed stays identical. APPNOTE 4.4: the same
+    // name, method, CRC, sizes and compressed bytes, in the same order.
+    #[test]
+    fn a_copied_entry_keeps_its_compressed_bytes() {
+        let text = b"<row/>".repeat(5_000);
+        let mut source = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        for (name, method) in [
+            ("xl/a.xml", CompressionMethod::Deflated),
+            ("xl/media/é.png", CompressionMethod::Stored),
+        ] {
+            let options = zip::write::SimpleFileOptions::DEFAULT.compression_method(method);
+            source.start_file(name, options).unwrap();
+            source.write_all(&text).unwrap();
+        }
+        let source = source.finish().unwrap().into_inner();
+        let raw = |bytes: &[u8]| -> Vec<_> {
+            let mut zip = zip::ZipArchive::new(Cursor::new(bytes)).unwrap();
+            (0..zip.len())
+                .map(|i| {
+                    let mut entry = zip.by_index_raw(i).unwrap();
+                    let mut data = Vec::new();
+                    entry.read_to_end(&mut data).unwrap();
+                    let name = entry.name_raw().to_vec();
+                    (name, entry.compression(), entry.crc32(), entry.size(), data)
+                })
+                .collect()
+        };
+        let copied = copy(source.clone()).unwrap();
+        assert_eq!(raw(&copied), raw(&source));
+        assert_eq!(read_back(copied.clone())[1].1, text);
+        // APPNOTE 4.3.7: CRC and sizes in the local header, no data
+        // descriptor, as the stored `mimetype` of an ods must be.
+        assert_eq!(&copied[6..8], [0, 0]);
+        assert_eq!(&copied[14..18], crc32fast::hash(&text).to_le_bytes());
+    }
+
+    // Spec §9.6: a part that is not changed is not decompressed, so a broken
+    // one and one of a method the Reader does not read stay as they were.
+    #[test]
+    fn a_copied_entry_is_not_decompressed() {
+        let mut source = archive(&[("a.bin", b"abc")]);
+        let at = central(&source);
+        // APPNOTE 4.3.12: method 12 (BZIP2), a wrong CRC.
+        source[at + 10..at + 12].copy_from_slice(&12_u16.to_le_bytes());
+        source[at + 16..at + 20].copy_from_slice(&0xDEAD_BEEF_u32.to_le_bytes());
+        let copied = copy(source.clone()).unwrap();
+        let to = central(&copied);
+        // Method, time, date, CRC and sizes.
+        assert_eq!(&copied[to + 10..to + 28], &source[at + 10..at + 28]);
+    }
+
+    // APPNOTE 4.4.4, appendix D: a name without bit 11 is in IBM code page
+    // 437, where 0x82 is `é`; the bytes and the flags stay.
+    #[test]
+    fn a_copied_entry_keeps_the_bytes_of_its_name() {
+        let mut source = archive(&[("a.xml", b"<a/>")]);
+        let at = central(&source);
+        source[at + 46] = 0x82;
+        let copied = copy(source).unwrap();
+        let to = central(&copied);
+        assert_eq!(&copied[to + 46..to + 51], b"\x82.xml");
+        assert_eq!(&copied[30..35], b"\x82.xml");
+        assert_eq!(&copied[to + 8..to + 10], [0, 0]);
+    }
+
+    // APPNOTE 4.4.8: an entry that would end past the file is broken.
+    #[test]
+    fn a_copied_entry_past_the_end_is_corrupt() {
+        let mut source = archive(&[("a.xml", b"<a/>")]);
+        let at = central(&source);
+        source[at + 20..at + 24].copy_from_slice(&1_000_u32.to_le_bytes());
+        let error = copy(source).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Corrupt);
+        assert_eq!(error.location().part(), Some("a.xml"));
+    }
+
+    // APPNOTE 4.4.1.4; #523 8.11 R9: a copied entry of 4 GiB takes the form
+    // of `deflated_entry_of_4_gib_is_zip64`.
+    #[test]
+    fn a_copied_entry_of_4_gib_is_zip64() {
+        let mut zip = ZipArchive::new(Vec::new());
+        zip.add_raw_entry(RawEntry {
+            name: "a.xml".to_owned(),
+            method: DEFLATED,
+            flags: 0,
+            crc: 7,
+            compressed: 2,
+            len: MAX_ENTRY_LEN + 1,
+            data: &[3, 0][..],
+        })
+        .unwrap();
+        let bytes = zip.finish().unwrap();
+        // Version 45, data descriptor, CRC and sizes 0.
+        assert_eq!(&bytes[4..8], [45, 0, 8, 0]);
+        assert_eq!(&bytes[14..26], [0; 12]);
+        // 4.3.9.2: after the 30 bytes, the name, the extra field and the data.
+        let descriptor = 30 + 5 + 20 + 2;
+        assert_eq!(&bytes[descriptor + 4..descriptor + 8], 7_u32.to_le_bytes());
     }
 
     // Spec §9.1: the 4 GiB limit is per part, not per archive.
