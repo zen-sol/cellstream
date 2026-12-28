@@ -516,7 +516,7 @@ pub(super) struct Opened<R> {
     /// missing.
     property_parts: [String; 3],
     /// The Workbook part.
-    workbook: String,
+    pub(super) workbook: String,
     /// The relationships of the Workbook part.
     relationships: Relationships,
     pub(super) book: WorkbookPart,
