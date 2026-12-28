@@ -1,0 +1,244 @@
+﻿{
+    "generatedAt":  "2026-12-28T16:06:36Z",
+    "excelVersion":  "16.0",
+    "excelBuild":  20625,
+    "uiLanguage":  1040,
+    "decimalSep":  ",",
+    "listSep":  ";",
+    "standardFont":  "Aptos Narrow 11",
+    "dpi":  96,
+    "columnWidths":  [
+
+                     ],
+    "notes":  [
+
+              ],
+    "editing":  {
+                    "arrays.xlsx":  {
+                                        "C1":  "value \u00272\u0027, text \u00272\u0027, formula \u0027=A1:A3*2\u0027",
+                                        "C2":  "value \u00274\u0027, text \u00274\u0027, formula \u0027=A1:A3*2\u0027",
+                                        "C3":  "value \u00276\u0027, text \u00276\u0027, formula \u0027=A1:A3*2\u0027",
+                                        "E1":  "value \u00273\u0027, text \u00273\u0027, formula \u0027=A1:A3*3\u0027",
+                                        "E2":  "value \u00276\u0027, text \u00276\u0027, formula \u0027\u0027",
+                                        "E3":  "value \u00279\u0027, text \u00279\u0027, formula \u0027\u0027",
+                                        "H2":  "value \u0027100\u0027, text \u0027100\u0027, formula \u0027=TABELLA(,J1)\u0027",
+                                        "H3":  "value \u0027150\u0027, text \u0027150\u0027, formula \u0027=TABELLA(,J1)\u0027",
+                                        "H4":  "value \u0027200\u0027, text \u0027200\u0027, formula \u0027=TABELLA(,J1)\u0027"
+                                    },
+                    "arrays-classic.xlsx":  {
+                                                "C1":  "value \u002799\u0027, text \u002799\u0027, formula \u002799\u0027",
+                                                "C2":  "value \u0027\u0027, text \u0027\u0027, formula \u0027\u0027",
+                                                "C3":  "value \u0027\u0027, text \u0027\u0027, formula \u0027\u0027",
+                                                "E1":  "value \u00273\u0027, text \u00273\u0027, formula \u0027=A1:A3*3\u0027",
+                                                "E2":  "value \u00276\u0027, text \u00276\u0027, formula \u0027\u0027",
+                                                "E3":  "value \u00279\u0027, text \u00279\u0027, formula \u0027\u0027",
+                                                "H2":  "value \u0027100\u0027, text \u0027100\u0027, formula \u0027=TABELLA(,J1)\u0027",
+                                                "H3":  "value \u0027150\u0027, text \u0027150\u0027, formula \u0027=TABELLA(,J1)\u0027",
+                                                "H4":  "value \u0027200\u0027, text \u0027200\u0027, formula \u0027=TABELLA(,J1)\u0027"
+                                            },
+                    "arrays-data-table.xlsx":  {
+                                                   "C1":  "value \u00272\u0027, text \u00272\u0027, formula \u0027=A1:A3*2\u0027",
+                                                   "C2":  "value \u00274\u0027, text \u00274\u0027, formula \u0027=A1:A3*2\u0027",
+                                                   "C3":  "value \u00276\u0027, text \u00276\u0027, formula \u0027=A1:A3*2\u0027",
+                                                   "E1":  "value \u00273\u0027, text \u00273\u0027, formula \u0027=A1:A3*3\u0027",
+                                                   "E2":  "value \u00276\u0027, text \u00276\u0027, formula \u0027\u0027",
+                                                   "E3":  "value \u00279\u0027, text \u00279\u0027, formula \u0027\u0027",
+                                                   "H2":  "value \u002799\u0027, text \u002799\u0027, formula \u002799\u0027",
+                                                   "H3":  "value \u0027\u0027, text \u0027\u0027, formula \u0027\u0027",
+                                                   "H4":  "value \u0027\u0027, text \u0027\u0027, formula \u0027\u0027"
+                                               },
+                    "arrays-dynamic.xlsx":  {
+                                                "C1":  "value \u00272\u0027, text \u00272\u0027, formula \u0027=A1:A3*2\u0027",
+                                                "C2":  "value \u00274\u0027, text \u00274\u0027, formula \u0027=A1:A3*2\u0027",
+                                                "C3":  "value \u00276\u0027, text \u00276\u0027, formula \u0027=A1:A3*2\u0027",
+                                                "E1":  "value \u002799\u0027, text \u002799\u0027, formula \u002799\u0027",
+                                                "E2":  "value \u0027\u0027, text \u0027\u0027, formula \u0027\u0027",
+                                                "E3":  "value \u0027\u0027, text \u0027\u0027, formula \u0027\u0027",
+                                                "H2":  "value \u0027100\u0027, text \u0027100\u0027, formula \u0027=TABELLA(,J1)\u0027",
+                                                "H3":  "value \u0027150\u0027, text \u0027150\u0027, formula \u0027=TABELLA(,J1)\u0027",
+                                                "H4":  "value \u0027200\u0027, text \u0027200\u0027, formula \u0027=TABELLA(,J1)\u0027"
+                                            },
+                    "external.xlsx":  {
+                                          "A1":  "value \u00278\u0027, text \u00278\u0027, formula \u0027=\u0027editing\\[other.xlsx]Foglio1\u0027!$A$1+1\u0027"
+                                      },
+                    "external-full.xlsx":  {
+                                               "A1":  "value \u00278\u0027, text \u00278\u0027, formula \u0027=\u0027editing\\[other.xlsx]Foglio1\u0027!$A$1+1\u0027"
+                                           },
+                    "external-novalue.xlsx":  {
+                                                  "A1":  "value \u00278\u0027, text \u00278\u0027, formula \u0027=\u0027editing\\[other.xlsx]Foglio1\u0027!$A$1+1\u0027"
+                                              },
+                    "parts.xlsx":  {
+                                       "A1":  "value \u0027k\u0027, text \u0027k\u0027, formula \u0027k\u0027",
+                                       "B2":  "value \u00271\u0027, text \u00271\u0027, formula \u00271\u0027"
+                                   },
+                    "recalc.ods":  {
+                                       "A1":  "value \u00271234567.0078125\u0027, text \u00271234567\u0027, formula \u00271234567.0078125\u0027",
+                                       "B1":  "value \u00272469134.015625\u0027, text \u00272469134\u0027, formula \u0027=A1*2\u0027"
+                                   },
+                    "recalc.xls":  {
+                                       "A1":  "value \u00271234567.0078125\u0027, text \u00271234567\u0027, formula \u00271234567.0078125\u0027",
+                                       "B1":  "value \u00272469134.015625\u0027, text \u00272469134\u0027, formula \u0027=A1*2\u0027"
+                                   },
+                    "recalc.xlsx":  {
+                                        "A1":  "value \u00271234567.0078125\u0027, text \u00271234567\u0027, formula \u00271234567.0078125\u0027",
+                                        "B1":  "value \u00272469134.015625\u0027, text \u00272469134\u0027, formula \u0027=A1*2\u0027"
+                                    },
+                    "recalc-excel-edited.xlsx":  {
+                                                     "A1":  "value \u00275234567.0078125\u0027, text \u00275234567\u0027, formula \u00275234567.0078125\u0027",
+                                                     "B1":  "value \u002710469134.015625\u0027, text \u002710469134\u0027, formula \u0027=A1*2\u0027"
+                                                 },
+                    "recalc-excel-full.xlsx":  {
+                                                   "A1":  "value \u00275234567.0078125\u0027, text \u00275234567\u0027, formula \u00275234567.0078125\u0027",
+                                                   "B1":  "value \u002710469134.015625\u0027, text \u002710469134\u0027, formula \u0027=A1*2\u0027"
+                                               },
+                    "recalc-excel-nocalcpr.xlsx":  {
+                                                       "A1":  "value \u00275234567.0078125\u0027, text \u00275234567\u0027, formula \u00275234567.0078125\u0027",
+                                                       "B1":  "value \u002710469134.015625\u0027, text \u002710469134\u0027, formula \u0027=A1*2\u0027"
+                                                   },
+                    "recalc-excel-novalue.ods":  {
+                                                     "A1":  "value \u00275234567.0078125\u0027, text \u00275234567\u0027, formula \u00275234567.0078125\u0027",
+                                                     "B1":  "value \u002710469134.015625\u0027, text \u002710469134\u0027, formula \u0027=A1*2\u0027"
+                                                 },
+                    "recalc-excel-novalue.xlsx":  {
+                                                      "A1":  "value \u00275234567.0078125\u0027, text \u00275234567\u0027, formula \u00275234567.0078125\u0027",
+                                                      "B1":  "value \u002710469134.015625\u0027, text \u002710469134\u0027, formula \u0027=A1*2\u0027"
+                                                  },
+                    "recalc-excel-recalc0.xls":  {
+                                                     "A1":  "value \u00275234567.0078125\u0027, text \u00275234567\u0027, formula \u00275234567.0078125\u0027",
+                                                     "B1":  "value \u002710469134.015625\u0027, text \u002710469134\u0027, formula \u0027=A1*2\u0027"
+                                                 },
+                    "recalc-excel-stale.ods":  {
+                                                   "A1":  "value \u00275234567.0078125\u0027, text \u00275234567\u0027, formula \u00275234567.0078125\u0027",
+                                                   "B1":  "value \u002710469134.015625\u0027, text \u002710469134\u0027, formula \u0027=A1*2\u0027"
+                                               },
+                    "recalc-excel-stale.xls":  {
+                                                   "A1":  "value \u00275234567.0078125\u0027, text \u00275234567\u0027, formula \u00275234567.0078125\u0027",
+                                                   "B1":  "value \u00272469134.015625\u0027, text \u00272469134\u0027, formula \u0027=A1*2\u0027"
+                                               },
+                    "recalc-excel-stale.xlsx":  {
+                                                    "A1":  "value \u00275234567.0078125\u0027, text \u00275234567\u0027, formula \u00275234567.0078125\u0027",
+                                                    "B1":  "value \u00272469134.015625\u0027, text \u00272469134\u0027, formula \u0027=A1*2\u0027"
+                                                },
+                    "recalc-libreoffice.ods":  {
+                                                   "A1":  "value \u00271234567.0078125\u0027, text \u00271234567\u0027, formula \u00271234567.0078125\u0027",
+                                                   "B1":  "value \u00272469134.015625\u0027, text \u00272469134\u0027, formula \u0027=A1*2\u0027"
+                                               },
+                    "recalc-libreoffice.xls":  {
+                                                   "A1":  "value \u00271234567.0078125\u0027, text \u00271234567\u0027, formula \u00271234567.0078125\u0027",
+                                                   "B1":  "value \u00272469134.015625\u0027, text \u00272469134\u0027, formula \u0027=A1*2\u0027"
+                                               },
+                    "recalc-libreoffice.xlsx":  {
+                                                    "A1":  "value \u00271234567.0078125\u0027, text \u00271234567\u0027, formula \u00271234567.0078125\u0027",
+                                                    "B1":  "value \u00272469134.015625\u0027, text \u00272469134\u0027, formula \u0027=A1*2\u0027"
+                                                },
+                    "recalc-lo-edited.xlsx":  {
+                                                  "A1":  "value \u00275234567.0078125\u0027, text \u00275234567\u0027, formula \u00275234567.0078125\u0027",
+                                                  "B1":  "value \u002710469134.015625\u0027, text \u002710469134\u0027, formula \u0027=A1*2\u0027"
+                                              },
+                    "recalc-lo-full.xlsx":  {
+                                                "A1":  "value \u00275234567.0078125\u0027, text \u00275234567\u0027, formula \u00275234567.0078125\u0027",
+                                                "B1":  "value \u002710469134.015625\u0027, text \u002710469134\u0027, formula \u0027=A1*2\u0027"
+                                            },
+                    "recalc-lo-novalue.ods":  {
+                                                  "A1":  "value \u00275234567.0078125\u0027, text \u00275234567\u0027, formula \u00275234567.0078125\u0027",
+                                                  "B1":  "value \u002710469134.015625\u0027, text \u00271E+07\u0027, formula \u0027=A1*2\u0027"
+                                              },
+                    "recalc-lo-novalue.xlsx":  {
+                                                   "A1":  "value \u00275234567.0078125\u0027, text \u00275234567\u0027, formula \u00275234567.0078125\u0027",
+                                                   "B1":  "value \u002710469134.015625\u0027, text \u002710469134\u0027, formula \u0027=A1*2\u0027"
+                                               },
+                    "recalc-lo-recalc0.xls":  {
+                                                  "A1":  "value \u00275234567.0078125\u0027, text \u00275234567\u0027, formula \u00275234567.0078125\u0027",
+                                                  "B1":  "value \u002710469134.015625\u0027, text \u002710469134\u0027, formula \u0027=A1*2\u0027"
+                                              },
+                    "recalc-lo-stale.ods":  {
+                                                "A1":  "value \u00275234567.0078125\u0027, text \u00275234567\u0027, formula \u00275234567.0078125\u0027",
+                                                "B1":  "value \u002710469134.015625\u0027, text \u00271E+07\u0027, formula \u0027=A1*2\u0027"
+                                            },
+                    "recalc-lo-stale.xls":  {
+                                                "A1":  "value \u00275234567.0078125\u0027, text \u00275234567\u0027, formula \u00275234567.0078125\u0027",
+                                                "B1":  "value \u002710469134.015625\u0027, text \u002710469134\u0027, formula \u0027=A1*2\u0027"
+                                            },
+                    "recalc-lo-stale.xlsx":  {
+                                                 "A1":  "value \u00275234567.0078125\u0027, text \u00275234567\u0027, formula \u00275234567.0078125\u0027",
+                                                 "B1":  "value \u002710469134.015625\u0027, text \u002710469134\u0027, formula \u0027=A1*2\u0027"
+                                             },
+                    "strict.xlsx":  {
+                                        "A1":  "value \u00271234567.0078125\u0027, text \u00271234567\u0027, formula \u00271234567.0078125\u0027",
+                                        "B1":  "value \u00272469134.015625\u0027, text \u00272469134\u0027, formula \u0027=A1*2\u0027"
+                                    },
+                    "strict-changed.xlsx":  {
+                                                "A1":  "value \u00275234567.0078125\u0027, text \u00275234567\u0027, formula \u00275234567.0078125\u0027",
+                                                "B1":  "value \u002710469134.015625\u0027, text \u002710469134\u0027, formula \u0027=A1*2\u0027"
+                                            },
+                    "table.xlsx":  {
+                                       "A1":  "value \u0027Nome\u0027, text \u0027Nome\u0027, formula \u0027Nome\u0027",
+                                       "B1":  "value \u0027Totale\u0027, text \u0027Totale\u0027, formula \u0027Totale\u0027",
+                                       "A3":  "value \u0027y\u0027, text \u0027y\u0027, formula \u0027y\u0027",
+                                       "B3":  "value \u00274\u0027, text \u00274\u0027, formula \u00274\u0027",
+                                       "B4":  "value \u0027\u0027, text \u0027\u0027, formula \u0027\u0027",
+                                       "table":  "A1:B2, totals False"
+                                   },
+                    "table-grow.xlsx":  {
+                                            "A1":  "value \u0027Nome\u0027, text \u0027Nome\u0027, formula \u0027Nome\u0027",
+                                            "B1":  "value \u0027Totale\u0027, text \u0027Totale\u0027, formula \u0027Totale\u0027",
+                                            "A3":  "value \u0027y\u0027, text \u0027y\u0027, formula \u0027y\u0027",
+                                            "B3":  "value \u00274\u0027, text \u00274\u0027, formula \u00274\u0027",
+                                            "B4":  "value \u0027\u0027, text \u0027\u0027, formula \u0027\u0027",
+                                            "table":  "A1:B3, totals False"
+                                        },
+                    "table-grow-no-filter.xlsx":  {
+                                                      "A1":  "value \u0027Nome\u0027, text \u0027Nome\u0027, formula \u0027Nome\u0027",
+                                                      "B1":  "value \u0027Totale\u0027, text \u0027Totale\u0027, formula \u0027Totale\u0027",
+                                                      "A3":  "value \u0027y\u0027, text \u0027y\u0027, formula \u0027y\u0027",
+                                                      "B3":  "value \u00274\u0027, text \u00274\u0027, formula \u00274\u0027",
+                                                      "B4":  "value \u0027\u0027, text \u0027\u0027, formula \u0027\u0027",
+                                                      "table":  "A1:B3, totals False"
+                                                  },
+                    "table-grow-old-filter.xlsx":  {
+                                                       "A1":  "value \u0027Nome\u0027, text \u0027Nome\u0027, formula \u0027Nome\u0027",
+                                                       "B1":  "value \u0027Totale\u0027, text \u0027Totale\u0027, formula \u0027Totale\u0027",
+                                                       "A3":  "value \u0027y\u0027, text \u0027y\u0027, formula \u0027y\u0027",
+                                                       "B3":  "value \u00274\u0027, text \u00274\u0027, formula \u00274\u0027",
+                                                       "B4":  "value \u0027\u0027, text \u0027\u0027, formula \u0027\u0027",
+                                                       "table":  "A1:B3, totals False"
+                                                   },
+                    "table-header.xlsx":  "refused",
+                    "table-totals.xlsx":  {
+                                              "A1":  "value \u0027Nome\u0027, text \u0027Nome\u0027, formula \u0027Nome\u0027",
+                                              "B1":  "value \u0027Totale\u0027, text \u0027Totale\u0027, formula \u0027Totale\u0027",
+                                              "A3":  "value \u0027Totale\u0027, text \u0027Totale\u0027, formula \u0027Totale\u0027",
+                                              "B3":  "value \u00273\u0027, text \u00273\u0027, formula \u0027=SUBTOTAL(109,[Totale])\u0027",
+                                              "B4":  "value \u0027\u0027, text \u0027\u0027, formula \u0027\u0027",
+                                              "table":  "A1:B3, totals True"
+                                          },
+                    "table-totals-grow.xlsx":  {
+                                                   "A1":  "value \u0027Nome\u0027, text \u0027Nome\u0027, formula \u0027Nome\u0027",
+                                                   "B1":  "value \u0027Totale\u0027, text \u0027Totale\u0027, formula \u0027Totale\u0027",
+                                                   "A3":  "value \u0027Totale\u0027, text \u0027Totale\u0027, formula \u0027Totale\u0027",
+                                                   "B3":  "value \u00273\u0027, text \u00273\u0027, formula \u0027=SUBTOTAL(109,[Totale])\u0027",
+                                                   "B4":  "value \u0027\u0027, text \u0027\u0027, formula \u0027\u0027",
+                                                   "table":  "A1:B4, totals True"
+                                               },
+                    "repairLogs":  [
+
+                                   ]
+                },
+    "editingProtectedView":  {
+                                 "recalc.xlsx":  {
+                                                     "A1":  "value \u00271234567.0078125\u0027, text \u00271234567\u0027, formula \u00271234567.0078125\u0027",
+                                                     "B1":  "value \u00272469134.015625\u0027, text \u00272469134\u0027, formula \u0027=A1*2\u0027"
+                                                 },
+                                 "recalc-excel-novalue.xlsx":  {
+                                                                   "A1":  "value \u00275234567.0078125\u0027, text \u00275234567\u0027, formula \u00275234567.0078125\u0027",
+                                                                   "B1":  "value \u0027\u0027, text \u0027\u0027, formula \u0027=A1*2\u0027"
+                                                               },
+                                 "recalc-excel-edited.xlsx":  {
+                                                                  "A1":  "value \u00275234567.0078125\u0027, text \u00275234567\u0027, formula \u00275234567.0078125\u0027",
+                                                                  "B1":  "value \u0027\u0027, text \u0027\u0027, formula \u0027=A1*2\u0027"
+                                                              }
+                             },
+    "failed":  [
+
+               ]
+}

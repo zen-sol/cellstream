@@ -112,6 +112,7 @@ Ogni cartella di lavoro si costruisce in xlsx e poi si salva negli altri formati
 | `libreoffice-reopen` (solo con `-Only`) | solo log | Ciò che Excel mostra delle Formule di [`../libreoffice/spill-probes-typed.ods`](../libreoffice/README.md): `#NOME?` in tutte e otto, per i nomi `_xlfn.` in minuscolo; log in `generation-log-libreoffice-reopen.json` | L'eccezione del lettore ods ([#799](https://github.com/zen-sol/cellstream/issues/799)) |
 | `limits/` | xlsx, xls, ods | File scritti dallo script (`concat.xls` e `conditions.xls` salvati da Excel, il secondo coi Number Format cambiati nei byte) ai limiti dei Writer: `<f>` di 8.192 e 8.193 caratteri coi prefissi (`prefixed-`) e prima dell'escape (`escaped-`), ods con la Formula di 8.191–8.193, i numeri di condizione (`condition-`), `<mergeCells>` prima e dopo `<sheetData>` (`merge-`), `CONCAT` con 30 e 31 argomenti; ciò che Excel apre, in `limits` di `generation-log-limits.json` | Il Writer accetta e rifiuta ciò che dice il log ([#792](https://github.com/zen-sol/cellstream/issues/792) 10.9 R16; vedi sotto) |
 | `xf-ext/` | xls, xlsx | Un xls salvato da Excel coi record cambiati da `scripts/xf_ext_probes.py`, e l'xlsx che Excel ne risalva: `XFCRC` col crc (`crc`) o il conteggio (`count`) sbagliato, assente (`no-crc`), dopo l'`XFExt` di B1 (`ext-first`), due (`two-crc-bad-first`, `-last`); `Theme` vuoto con le versioni 124226 e 123820; in `cells` le righe 2–3 con un secondo `XFExt` dello stesso XF, in B2 anche un colore del font per il font di Normal, 4–5 l'automatico, 6 una sfumatura | Gli stessi colori dall'xls e dall'xlsx (§9.2, [#792](https://github.com/zen-sol/cellstream/issues/792) 10.9 R17; vedi sotto) |
+| `editing/` (solo cartella) | xlsx, xls, ods | I file dell'Editing (spec §9.6): salvati da Excel, risalvati da LibreOffice (`recalc-libreoffice`) e copie cambiate a mano da `scripts/editing_probes.py`; log in `generation-log-editing.json`, ciò che mostra LibreOffice in `editing/libreoffice.json`, i test in `tests/editing_fixtures.rs` | Le caselle della [Fase 12](https://github.com/zen-sol/cellstream/issues/889) |
 | `underline` | xlsx, ods, xls | Foglio `underline`: in A il nome e in B 12,5, con le quattro sottolineature una per riga (singola, doppia, singola contabile, doppia contabile) | L'xls dà gli stessi Style dell'xlsx; l'ods di Excel, e quello di LibreOffice dall'xlsx, salvano le contabili come `single` e `double` (§5.3, [#792](https://github.com/zen-sol/cellstream/issues/792) 10.9 R18) |
 | `script`, `script-ods` | xlsx, ods, xls; xlsx, ods | Foglio `script`: in A il nome e in B 12,5, in apice, in pedice, in apice sottolineato e barrato, e normale; `script-ods.ods` è scritto a mano da `scripts/indent_probes.py`, una forma di `style:text-position` per riga, il suo xlsx ciò che Excel ne legge | Apice e pedice ([#827](https://github.com/zen-sol/cellstream/issues/827) 11.9a, [#35](https://github.com/zen-sol/cellstream/issues/35)) |
 | `rich-text`; `rich-text-written`, `rich-text-written-resaved`, `rich-text-empty-run-middle`, `-end` | xlsx, ods, xls; xlsx | Foglio `runs`, in A i tratti digitati in Excel: grassetto, colore, apice e pedice, un tratto che toglie il grassetto, il sottolineato o il colore della Cell, un a capo, un colore del tema, un testo tutto in grassetto. `-written` è scritto da `scripts/rich_text_probes.py`, una forma di `<r>` che Excel non scrive per riga (nome in D), in A, B e C con tre font della Cell; `-resaved` ciò che Excel ne legge. `-empty-run-*` hanno un tratto `<t></t>` in mezzo (Excel non lo apre) o in fondo | Rich Text ([#827](https://github.com/zen-sol/cellstream/issues/827) 11.9c, [#35](https://github.com/zen-sol/cellstream/issues/35)) |
@@ -678,6 +679,40 @@ Provato il 2026-12-25 ([#827](https://github.com/zen-sol/cellstream/issues/827) 
 - **Durate** (`[h]:mm:ss`): `PT36H0M0.000S`; Excel legge anche `P1DT2H`, e non apre il file con una durata negativa. Nel Date System 1904 ci aggiunge 1.462 giorni e le rilegge così: un difetto di Excel.
 - **In un xlsx Transitional** Excel legge `t="d"` con la base solita (`1900-01-01` è 1, `1900-02-29` è 60), `PT…` compreso; una data prima del 1900 è `#VALUE!`.
 - **LibreOffice** (26.8.3.1) legge le date allo stesso modo, e come testo una durata `PT…` e un'ora sola (`06:00:00.000`).
+
+### Editing (`editing/`, Excel 16.0.20625 e LibreOffice 26.8.3.1)
+
+Provato il 2026-12-28 ([#889](https://github.com/zen-sol/cellstream/issues/889) 12.0b) con `make-fixtures.ps1 -Only editing`. LibreOffice è headless con un profilo nuovo, cioè con le impostazioni di default. "Modificato come l'Editor" vuol dire come in §9.6: nessun Cached Result, `fullCalcOnLoad="1"`, senza `calcChain`.
+
+**Ricalcolo** (`recalc*`): `A1` = 1234567,0078125 e `B1` = `=A1*2`, salvati da Excel (`excel`) e da LibreOffice (`lo`) e poi con `A1` cambiata in 5234567,0078125. Il valore di `B1` che si vede:
+
+| Caso | File | Excel | LibreOffice |
+|---|---|---|---|
+| risultato vecchio lasciato (`stale`) | xlsx di Excel | vecchio | vecchio |
+| | xlsx di LibreOffice | nuovo | vecchio |
+| | ods di Excel | nuovo | vecchio |
+| | ods di LibreOffice | nuovo | nuovo |
+| | xls di Excel | vecchio | nuovo |
+| | xls di LibreOffice | nuovo | nuovo |
+| `fullCalcOnLoad` e risultato vecchio (`full`) | xlsx | nuovo | vecchio |
+| `calcPr` tolto, risultato vecchio (`nocalcpr`) | xlsx di Excel | nuovo | vecchio |
+| senza risultato (`novalue`) | xlsx, ods | nuovo | nuovo |
+| modificato come l'Editor (`edited`) | xlsx | nuovo | nuovo |
+| `RecalcId` a 0 (`recalc0`) | xls | nuovo | nuovo |
+
+- Solo senza risultato (xlsx, ods) e con `RecalcId` a 0 (xls) ricalcolano entrambi, qualunque programma abbia salvato il file: è la regola di §9.6.
+- In ods, togliendo il risultato va tolto anche `office:value-type`: il Reader di cellstream rifiuta una Cell con `office:value-type="float"` senza `office:value`.
+- **Visualizzazione protetta** di Excel (`ProtectedViewWindows.Open` da COM): una Formula senza risultato è vuota, anche con `fullCalcOnLoad` (`editingProtectedView` nel log); col risultato, lo mostra.
+
+**Tabelle** (`table*`): l'intestazione cambiata solo nella Cell (`table-header`) fa rifiutare il file a Excel; LibreOffice lo apre. `ref` allargato di una riga, con `autoFilter` allargato (`grow`), lasciato com'era (`grow-old-filter`) o tolto (`grow-no-filter`), si apre ed Excel vede la tabella allargata. Con la riga dei totali, `ref` allargato sotto di lei (`totals-grow`) si apre senza errori: la tabella è `A1:B4` e la riga dei totali resta `B3`.
+
+**Matrici e tabella dati** (`arrays*`): `C1:C3` classica, `E1:E3` dinamica e `H2:H4` tabella dati su `J1`. Con la prima Cell di una sostituita da un Value e le altre svuotate (file modificato come l'Editor) Excel e LibreOffice aprono, mostrano il Value e lasciano le altre vuote, senza log di riparazione.
+
+**Workbook esterno che non c'è** (`external*`): `=[other.xlsx]Foglio1!$A$1+1`, con la sorgente cancellata. Excel e LibreOffice mostrano 8 con il Cached Result, senza (`novalue`) e modificato come l'Editor (`full`): il valore di `other.xlsx` sta nella parte `externalLink`.
+
+**Strict** (`strict-changed`): modificato come l'Editor, ricalcolano entrambi.
+
+**Parti da copiare** (`parts.xlsx`): un commento, una convalida, un formato condizionale, un grafico e una pivot. Per le macro c'è già `macro.xlsm`.
 
 ## Checklist di apertura dell'output di cellstream
 
