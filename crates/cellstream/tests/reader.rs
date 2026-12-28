@@ -1822,8 +1822,13 @@ fn every_xlsx_fixture_reads_to_the_end() {
             "array-formulas.xlsx arrays 13 6",
             "array-formulas.xlsx arrays 2 6",
             "array-formulas.xlsx arrays 9 6",
+            // The data table in H2 of the Editing fixtures (#889).
+            "arrays-classic.xlsx arrays 1 7",
+            "arrays-dynamic.xlsx arrays 1 7",
+            "arrays.xlsx arrays 1 7",
             "excel-13-formula-65-levels.xlsx Formula 0 1",
-            // Another Workbook (#174).
+            // Another Workbook (#174, #889).
+            "external-full.xlsx external 0 0",
             "external-links-cache.xlsx Probes 0 0",
             "external-links-cache.xlsx Probes 0 1",
             "external-links-cache.xlsx Probes 0 2",
@@ -1833,6 +1838,8 @@ fn every_xlsx_fixture_reads_to_the_end() {
             "external-links.xlsx Probes 0 0",
             "external-links.xlsx Probes 0 1",
             "external-links.xlsx Probes 0 2",
+            "external-novalue.xlsx external 0 0",
+            "external.xlsx external 0 0",
         ]
     );
 }

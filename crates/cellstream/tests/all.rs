@@ -21,6 +21,7 @@ mod csv_options;
 mod csv_round_trip;
 mod custom_properties;
 mod default_width;
+mod editing_fixtures;
 mod export;
 mod formula_errors;
 mod frozen_panes;

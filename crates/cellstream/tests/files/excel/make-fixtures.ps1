@@ -4073,6 +4073,143 @@ function Build-NumberFormatVerdicts {
     Remove-Item $temp -Recurse -Force
 }
 
+# --- editing (#889 12.0b) ----------------------------------------------------
+# The facts of Editing (spec §9.6): Excel saves the files of editing/,
+# scripts/editing_probes.py changes copies of them by hand as an Editor would
+# or must not, and the log says what Excel and LibreOffice show of each one.
+function Get-EditingReport([object] $ws, [string[]] $refs) {
+    $report = [ordered]@{}
+    foreach ($ref in $refs) {
+        $c = $ws.Range($ref)
+        $report[$ref] = "value '$($c.Value2)', text '$($c.Text)', formula '$($c.Formula.Replace("$Out\", ''))'"
+    }
+    $report
+}
+
+function Build-Editing {
+    $cases = Join-Path $Out 'editing'
+    if (Test-Path $cases) { Remove-Item $cases -Recurse -Force }
+    [void](New-Item -ItemType Directory -Path $cases)
+
+    function New-Recalc {
+        $wb = New-Book; $ws = $wb.Worksheets.Item(1); $ws.Name = 'recalc'
+        Set-Value $ws.Range('A1') (1234567.0078125)
+        $ws.Range('B1').Formula = '=A1*2'
+        $wb
+    }
+    $wb = New-Recalc
+    Save-All $wb 'editing\recalc' @('xlsx', 'ods', 'xls')
+    $wb.Close($false)
+    $wb = New-Recalc
+    Save-As $wb 'editing\strict.xlsx' $xlOpenXMLStrictWorkbook
+    $wb.Close($false)
+
+    # A table over A1:B2 and a row right under it; the second one has a totals row.
+    foreach ($totals in $false, $true) {
+        $wb = New-Book; $ws = $wb.Worksheets.Item(1); $ws.Name = 'table'
+        Set-Value $ws.Range('A1') ('Nome'); Set-Value $ws.Range('B1') ('Totale')
+        Set-Value $ws.Range('A2') ('x'); Set-Value $ws.Range('B2') (3)
+        # Row 3 is typed first: typed after, Excel would widen the table to it.
+        if (-not $totals) { Set-Value $ws.Range('A3') ('y'); Set-Value $ws.Range('B3') (4) }
+        $list = $ws.ListObjects.Add(1, $ws.Range('A1:B2'), $null, 1)
+        if ($totals) { $list.ShowTotals = $true }
+        $name = if ($totals) { 'table-totals' } else { 'table' }
+        Save-As $wb "editing\$name.xlsx" $xlOpenXMLWorkbook
+        $wb.Close($false)
+    }
+
+    # A classic array C1:C3, a dynamic one spilled over E1:E3 and a data table
+    # H2:H4 over the input J1.
+    $wb = New-Book; $ws = $wb.Worksheets.Item(1); $ws.Name = 'arrays'
+    foreach ($i in 1..3) { Set-Value $ws.Cells.Item($i, 1) ($i) }
+    Set-FormulaArray $ws.Range('C1:C3') '=A1:A3*2'
+    $ws.Range('E1').Formula2 = '=A1:A3*3'
+    Set-Value $ws.Range('J1') (1)
+    foreach ($i in 2..4) { Set-Value $ws.Cells.Item($i, 7) ($i * 10) }
+    $ws.Range('H1').Formula = '=J1*5'
+    [void]$ws.Range('G1:H4').Table($Missing, $ws.Range('J1'))
+    Save-As $wb 'editing\arrays.xlsx' $xlOpenXMLWorkbook
+    $wb.Close($false)
+
+    # A Formula that reads another Workbook, deleted before anyone opens ours.
+    # Excel also stores the absolute path of the other Workbook: a public
+    # folder, so that it carries no user name.
+    $shared = Join-Path $env:PUBLIC 'cellstream-editing'
+    [void](New-Item -ItemType Directory -Path $shared -Force)
+    $other = $xl.Workbooks.Add()
+    Set-Value $other.Worksheets.Item(1).Range('A1') (7)
+    $otherPath = Join-Path $shared 'other.xlsx'
+    $other.SaveAs($otherPath, $xlOpenXMLWorkbook)
+    $wb = New-Book; $ws = $wb.Worksheets.Item(1); $ws.Name = 'external'
+    $ws.Range('A1').Formula = "=[other.xlsx]$($other.Worksheets.Item(1).Name)!`$A`$1+1"
+    $externalPath = Join-Path $shared 'external.xlsx'
+    $wb.SaveAs($externalPath, $xlOpenXMLWorkbook)
+    $wb.Close($false); $other.Close($false)
+    Copy-Item $externalPath $cases
+    Remove-Item $shared -Recurse -Force
+
+    # What the copy must keep: a comment, a validation, a conditional format,
+    # a chart and a pivot table.
+    $wb = New-Book; $ws = $wb.Worksheets.Item(1); $ws.Name = 'data'
+    $rows = @(@('k', 'v'), @('a', 1), @('b', 2), @('a', 3))
+    foreach ($r in 0..3) { foreach ($c in 0..1) { Set-Value $ws.Cells.Item($r + 1, $c + 1) ($rows[$r][$c]) } }
+    [void]$ws.Range('A2').AddComment('a comment')
+    # AddComment signs with the account's name: RemovePersonalInformation takes it out.
+    $ws.Range('D2').Validation.Add(1, 1, 1, '1', '10')
+    $condition = $ws.Range('B2:B4').FormatConditions.Add(1, 5, '=1')
+    $condition.Interior.Color = 0x00FFFF
+    $chart = $ws.ChartObjects().Add(200, 20, 300, 200)
+    $chart.Chart.SetSourceData($ws.Range('A1:B4'))
+    $pivotSheet = $wb.Worksheets.Add($Missing, $ws); $pivotSheet.Name = 'pivot'
+    $pivot = $wb.PivotCaches().Create(1, $ws.Range('A1:B4')).CreatePivotTable($pivotSheet.Range('A1'), 'p')
+    $pivot.PivotFields('k').Orientation = 1
+    [void]$pivot.AddDataField($pivot.PivotFields('v'))
+    $ws.Activate()
+    Save-As $wb 'editing\parts.xlsx' $xlOpenXMLWorkbook
+    $wb.Close($false)
+
+    $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\..\..')).Path
+    $soffice = if ($env:CELLSTREAM_SOFFICE) { $env:CELLSTREAM_SOFFICE } else { 'C:\Program Files\LibreOffice\program\soffice.exe' }
+    & python -I (Join-Path $repo 'scripts\editing_probes.py') $cases $soffice
+    if ($LASTEXITCODE -ne 0) { throw "scripts/editing_probes.py failed ($LASTEXITCODE)" }
+
+    $refs = @{
+        recalc = 'A1', 'B1'; strict = 'A1', 'B1'; table = 'A1', 'B1', 'A3', 'B3', 'B4'
+        arrays = 'C1', 'C2', 'C3', 'E1', 'E2', 'E3', 'H2', 'H3', 'H4'; external = @('A1'); parts = 'A1', 'B2'
+    }
+    $result = [ordered]@{}
+    $ask = $xl.AskToUpdateLinks
+    $xl.AskToUpdateLinks = $false
+    # Excel writes a log here when it repairs a file it opens.
+    $before = @(Get-ChildItem $env:TEMP -Filter 'error*.xml' | ForEach-Object Name)
+    foreach ($f in Get-ChildItem $cases -File | Where-Object Extension -ne '.json' | Sort-Object Name) {
+        try { $wb = $xl.Workbooks.Open($f.FullName, 0, $true) }
+        catch { $result[$f.Name] = 'refused'; continue }
+        $kind = $f.BaseName.Split('-')[0]
+        $ws = $wb.Worksheets.Item(1)
+        $result[$f.Name] = Get-EditingReport $ws $refs[$kind]
+        if ($kind -eq 'table') {
+            $list = $ws.ListObjects.Item(1)
+            $result[$f.Name]['table'] = "$($list.Range.Address($false, $false)), totals $($list.ShowTotals)"
+        }
+        $wb.Close($false)
+    }
+    $xl.AskToUpdateLinks = $ask
+    $result['repairLogs'] = @(Get-ChildItem $env:TEMP -Filter 'error*.xml' | ForEach-Object Name | Where-Object { $before -notcontains $_ })
+    $log['editing'] = $result
+
+    # The Protected View, on a Formula without a Cached Result.
+    $view = [ordered]@{}
+    foreach ($name in 'recalc.xlsx', 'recalc-excel-novalue.xlsx', 'recalc-excel-edited.xlsx') {
+        try {
+            $window = $xl.ProtectedViewWindows.Open((Join-Path $cases $name))
+            $view[$name] = Get-EditingReport $window.Workbook.Worksheets.Item(1) @('A1', 'B1')
+            [void]$window.Close()
+        } catch { $view[$name] = "not proved: $($_.Exception.Message)" }
+    }
+    $log['editingProtectedView'] = $view
+}
+
 # --- password-limits (#827 11.8a, #32) --------------------------------------
 # What Excel does with an empty password, with the longest ones, counted in
 # characters or in UTF-16 units, and with a password for a file that has none.
@@ -4249,6 +4386,8 @@ if ($Only -contains 'optional-parameters') { $builders['optional-parameters'] = 
 if ($Only -contains 'array-continue') { $builders['array-continue'] = ${function:Build-ArrayContinue} }
 if ($Only -contains 'libreoffice-reopen') { $builders['libreoffice-reopen'] = ${function:Build-LibreOfficeReopen} }
 # Not part of a full run: it opens some thousand files.
+# Not part of a full run: it needs LibreOffice.
+if ($Only -contains 'editing') { $builders['editing'] = ${function:Build-Editing} }
 if ($Only -contains 'argument-counts') { $builders['argument-counts'] = ${function:Build-ArgumentCounts} }
 if ($Only -contains 'argument-counts-ods') { $builders['argument-counts-ods'] = ${function:Build-ArgumentCountsOds} }
 # A fixture that fails does not stop the others: its error and line go to
