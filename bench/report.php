@@ -6,7 +6,8 @@
 //   report.php [--only=REGEX] [FILE...]
 //
 // Without files it reads every results/*.jsonl in the order of their names,
-// that is of their dates; the last line of a measure wins. Exits 1 unless
+// that is of their dates; the last line of a measure wins, also one without a
+// value ("failed", "over"), which leaves it missing. Exits 1 unless
 // every threshold passes; with --only, unless every threshold whose name
 // matches REGEX does: the others are printed as informative, when they are
 // measured.
@@ -37,12 +38,20 @@ foreach ($files as $file) {
             ['library', 'format', 'dataset', 'operation'],
         ));
         assert(is_array($line));
-        if (is_int($line['rss_net'] ?? null)) {
+        // A time line has "median", a memory line has not; null in either, as
+        // in a failed line, takes away the older value.
+        if (array_key_exists('median', $line)) {
+            // json_encode writes a whole float as an integer.
+            $median = $line['median'];
+            if (is_float($median) || is_int($median)) {
+                $time[$key] = (float) $median;
+            } else {
+                unset($time[$key]);
+            }
+        } elseif (is_int($line['rss_net'] ?? null)) {
             $memory[$key] = $line['rss_net'];
-        }
-        // json_encode writes a whole float as an integer.
-        if (is_float($line['median'] ?? null) || is_int($line['median'] ?? null)) {
-            $time[$key] = (float) $line['median'];
+        } else {
+            unset($memory[$key]);
         }
     }
 }

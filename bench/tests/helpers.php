@@ -57,7 +57,7 @@ function run_runner(string $runner, string $extension, string $only, array $desc
     unlink($out);
     $command = [PHP_BINARY, __DIR__ . "/../$runner", "--extension=$extension", "--only=$only", "--out=$out"];
     $status = proc_close(proc_open($command, $descriptors, $pipes) ?: throw new RuntimeException('cannot start the runner'));
-    $lines = array_map(fn($line) => json_decode($line, true, flags: JSON_THROW_ON_ERROR), file($out, FILE_IGNORE_NEW_LINES) ?: []);
+    $lines = array_map(fn($line) => json_decode($line, true, flags: JSON_THROW_ON_ERROR), is_file($out) ? file($out, FILE_IGNORE_NEW_LINES) ?: [] : []);
     @unlink($out);
     return [$status, $lines];
 }

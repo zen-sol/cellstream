@@ -82,6 +82,26 @@ $passed[] = check('time at the limit', true, in_array('PASS xlsx read time M cel
 $passed[] = check('xls time not faster', true, in_array('FAIL xls write time L cellstream < phpspreadsheet: 2.000 s, 2.000 s', $output, true));
 $passed[] = check('time missing', true, in_array('MISSING csv write time M cellstream ≤ fgetcsv', $output, true));
 
+// A later line without a measure, failed or over, takes away the older value
+// of the same measure: a time line the time only, a memory line the memory only.
+$older = [
+    memory('cellstream', 'xlsx', 'S', 'read', 1),
+    time_line('cellstream', 'xlsx', 'M', 'read', 1),
+    time_line('openspout', 'xlsx', 'M', 'read', 2),
+    memory('cellstream', 'xlsx', 'S', 'write', 1),
+    time_line('cellstream', 'xlsx', 'S', 'write', 1),
+];
+$failedTime = ['rss_net' => null, 'median' => null, 'failed' => true] + time_line('openspout', 'xlsx', 'M', 'read', 2);
+[$output] = report($older, [$failedTime]);
+$passed[] = check('failed time', true, in_array('MISSING xlsx read time M cellstream ≤ openspout', $output, true));
+$overMemory = ['rss_net' => null, 'over' => 8 << 30] + memory('cellstream', 'xlsx', 'S', 'read', 1);
+[$output] = report($older, [$overMemory]);
+$passed[] = check('over memory', true, in_array('MISSING xlsx read (b) S ≤ 96 MiB', $output, true));
+$passed[] = check('over memory keeps the time', true, in_array('PASS xlsx read time M cellstream ≤ openspout: 1.000 s, 2.000 s', $output, true));
+// The time line of S write, rss_net null, leaves the memory of S write.
+[$output] = report($older, [time_line('cellstream', 'xlsx', 'S', 'write', 3)]);
+$passed[] = check('a time keeps the memory', true, in_array('PASS xlsx write (b) S ≤ 96 MiB: 1.00 MiB', $output, true));
+
 // Every measure of the catalog, each 1 MiB and cellstream twice as fast, in
 // a later file than a failing line of the same measure: every threshold
 // passes and the report exits 0.

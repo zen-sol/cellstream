@@ -158,4 +158,24 @@ foreach ($lines as $line) {
     $passed[] = check('runner line', ['library' => 'cellstream', 'version' => phpversion('cellstream'), 'format' => 'csv', 'dataset' => 'S', 'temp' => null], $line);
 }
 
+// A competitor that fails leaves a line without measure and the run goes on;
+// cellstream stops it. Both runners read the short data/S.csv.
+$short = __DIR__ . '/../data/S.csv';
+foreach (['memory.php', 'time.php'] as $runner) {
+    Libraries::all()['cellstream']->write(new Dataset('small', 40, 20), 'csv', $short);
+    [$status, $lines] = run_runner($runner, $argv[1], '^(openspout|fgetcsv) csv S read$', [2 => ['file', '/dev/null', 'w']]);
+    $passed[] = check("$runner failed exit", 0, $status);
+    $passed[] = check("$runner failed lines", ['openspout', 'fgetcsv'], array_column($lines, 'library'));
+    foreach ($lines as $line) {
+        assert(is_array($line));
+        unset($line['library']);
+        $none = ['rss_net' => null, ...($runner === 'time.php' ? ['median' => null] : []), 'failed' => true, 'temp' => null];
+        $passed[] = check("$runner failed line", ['version' => null, 'format' => 'csv', 'dataset' => 'S', 'operation' => 'read', ...$none], $line);
+    }
+    [$status, $lines] = run_runner($runner, $argv[1], '^cellstream csv S read$', [2 => ['file', '/dev/null', 'w']]);
+    $passed[] = check("$runner cellstream failure", [255, []], [$status, $lines]);
+}
+// The runners write it again when it is missing.
+unlink($short);
+
 exit(in_array(false, $passed, true) ? 1 : 0);

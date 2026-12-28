@@ -20,9 +20,10 @@ require __DIR__ . '/runner.php';
  * Runs measure.php in a new process.
  *
  * @param list<string> $arguments
- * @return ?array{rss: int, version: ?string} null when PHP stopped it at its memory_limit
+ * @return array{rss: int, version: ?string}|false|null null when PHP stopped
+ *     it at its memory_limit, false when a competitor failed
  */
-function measure(string $extension, array $arguments): ?array
+function measure(string $extension, array $arguments): array|false|null
 {
     $command = measure_command($extension, $arguments);
     $limited = $arguments[0] === 'phpspreadsheet';
@@ -41,6 +42,9 @@ function measure(string $extension, array $arguments): ?array
         if (str_contains($output, 'Allowed memory size of') || ($limited && $status !== 255 && $output === '')) {
             return null;
         }
+        if (!in_array($arguments[0], ['baseline', 'cellstream'], true)) {
+            return false;
+        }
         throw new RuntimeException('failed: ' . implode(' ', $arguments));
     }
     $result = json_decode($output, true, flags: JSON_THROW_ON_ERROR);
@@ -53,6 +57,10 @@ foreach (measures($extension, $only) as $measure) {
     $result = measure($extension, $measure);
     if ($result === null) {
         append($out, $measure, null, ['rss_net' => null, 'over' => PHPSPREADSHEET_LIMIT << 30, 'temp' => null]);
+        continue;
+    }
+    if ($result === false) {
+        append($out, $measure, null, ['rss_net' => null, 'failed' => true, 'temp' => null]);
         continue;
     }
     // The temporary space is measured by the time runner.
