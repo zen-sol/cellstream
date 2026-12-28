@@ -43,6 +43,6 @@ OpenSpout and the csv functions of PHP stream too, and use less memory. In xlsx 
 
 xlsx and ods are compressed at level 5 of zlib; `WriteOptions::compression`, or `compression:` of `Writer::create` in PHP, takes any level from 1, the fastest, to 9, the smallest file.
 
-Figures of 28 December 2026, on one machine (Ubuntu 24.04 in WSL2, PHP 8.3.37), with cellstream 0.3.0, OpenSpout 4.33.0 and PhpSpreadsheet 5.12.0. The [method](https://github.com/zen-sol/cellstream/blob/main/docs/spec/v1/11-obiettivi-misurabili.md) (in Italian), the [code](https://github.com/zen-sol/cellstream/tree/main/bench/) and the [raw results](https://github.com/zen-sol/cellstream/tree/main/bench/results/) are in the repository.
+Figures of 28 December 2026, on one machine (Ubuntu 24.04 in WSL2, PHP 8.3.37), with cellstream 0.3.0, OpenSpout 4.33.0 and PhpSpreadsheet 5.12.0; the memory of OpenSpout, PhpSpreadsheet and the csv functions was measured on 28 December 2026. The [method](https://github.com/zen-sol/cellstream/blob/main/docs/spec/v1/11-obiettivi-misurabili.md) (in Italian), the [code](https://github.com/zen-sol/cellstream/tree/main/bench/) and the [raw results](https://github.com/zen-sol/cellstream/tree/main/bench/results/) are in the repository.
 
 The chart of the README is drawn from the table of the times: `python -I scripts/readme_chart.py`.
