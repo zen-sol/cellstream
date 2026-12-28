@@ -129,6 +129,38 @@ pub(crate) fn date_serial_and_format(value: &Value<'_>) -> Result<Option<(f64, u
     }))
 }
 
+/// As [`date_serial_and_format`], with the serial of a date in `system`.
+///
+/// # Errors
+///
+/// [`ErrorKind::InvalidValue`] before 1900-01-01, and in the 1904 Date System
+/// before 1904-01-01.
+pub(crate) fn date_serial_and_format_in(
+    value: &Value<'_>,
+    system: DateSystem,
+) -> Result<Option<(f64, u16)>> {
+    let Some((serial, format)) = date_serial_and_format(value)? else {
+        return Ok(None);
+    };
+    if matches!(value, Value::Duration(_)) {
+        return Ok(Some((serial, format)));
+    }
+    let serial = match system {
+        // Without the 29 February 1900, one less up to serial 59.
+        DateSystem::Strict1900 if serial < 60.0 => serial + 1.0,
+        DateSystem::Base1900 | DateSystem::Strict1900 => serial,
+        // 1904-01-01 is serial 1462 of the 1900 Date System.
+        DateSystem::Base1904 if serial >= 1462.0 => serial - 1462.0,
+        DateSystem::Base1904 => {
+            return Err(Error::new(
+                ErrorKind::InvalidValue,
+                "a date before 1904-01-01, the first date of the 1904 Date System",
+            ));
+        }
+    };
+    Ok(Some((serial, format)))
+}
+
 /// The Date System of a Workbook: where its serials start.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum DateSystem {

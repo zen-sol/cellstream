@@ -6,14 +6,17 @@ use std::path::Path;
 
 use crate::memory::MemoryBudget;
 use crate::reader::{detect_format, open_file};
-use crate::{EditOptions, Error, ErrorKind, Format, Result, SaveOptions, SheetInfo, xlsx};
+use crate::{
+    CellInput, EditOptions, Error, ErrorKind, Format, Result, SaveOptions, SheetInfo,
+    SheetSelector, xlsx,
+};
 
 /// An existing Workbook open for Editing: it is saved as a new file, or over
 /// the same one, with what no change touches as it was, also what cellstream
 /// does not read, such as charts and macros.
 ///
-/// Only xlsx for now, and no change yet: the other File Formats give
-/// [`ErrorKind::UnsupportedFormat`].
+/// Only xlsx for now, and only new Values in Cells that the file has: the
+/// other File Formats and changes give [`ErrorKind::UnsupportedFormat`].
 ///
 /// Saving closes the Editor; dropping it discards the changes. Nothing
 /// checks whether another program changed the file in the meantime: the last
@@ -84,6 +87,38 @@ impl<R: Read + Seek> Editor<R> {
     pub fn sheets(&self) -> &[SheetInfo] {
         match self {
             Self::Xlsx(editor) => editor.sheets(),
+        }
+    }
+
+    /// Chooses the Sheet that the following changes go to, by index or name,
+    /// any number of times and in any order, and returns its index among
+    /// [`sheets`](Self::sheets). Until then it is the first visible
+    /// worksheet, or the first worksheet if all are hidden.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] for no such Sheet, or one that is not a
+    /// worksheet.
+    pub fn select_sheet<'a>(&mut self, sheet: impl Into<SheetSelector<'a>>) -> Result<usize> {
+        match self {
+            Self::Xlsx(editor) => editor.select_sheet(sheet),
+        }
+    }
+
+    /// Changes the Cell at `row` and `column`, 0-based, of the current Sheet,
+    /// which keeps its Style. Changes come in any order, and on a Cell the
+    /// last one counts.
+    ///
+    /// Only a Number, a Boolean, an Error Value or a date, without Formula,
+    /// in a Cell that the file has and that holds no Formula, for now.
+    ///
+    /// # Errors
+    ///
+    /// See the Editor of each File Format, for example
+    /// [`xlsx::Editor::set_cell`].
+    pub fn set_cell(&mut self, row: u32, column: u16, cell: CellInput<'_>) -> Result<()> {
+        match self {
+            Self::Xlsx(editor) => editor.set_cell(row, column, cell),
         }
     }
 

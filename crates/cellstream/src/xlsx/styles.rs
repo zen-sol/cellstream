@@ -28,7 +28,7 @@ use crate::{
 
 /// [MS-OI29500] 2.1.700 (Part 1 §18.8.10): at most 65,430 cell formats,
 /// the default and the date formats included (spec §9.1).
-const MAX_CELL_XFS: usize = 65_430;
+pub(super) const MAX_CELL_XFS: usize = 65_430;
 /// [MS-OI29500] 2.1.713 (Part 1 §18.8.31): at most 206 custom Number
 /// Formats besides the built-in ones.
 const MAX_CUSTOM_FORMATS: usize = 206;

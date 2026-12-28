@@ -101,6 +101,11 @@ impl<R: Read + Seek> ZipSource<R> {
         self.entries.iter().map(|entry| entry.name.as_str())
     }
 
+    /// The name at `index` of [`Self::names`].
+    pub(crate) fn name(&self, index: usize) -> Option<&str> {
+        self.entries.get(index).map(|entry| entry.name.as_str())
+    }
+
     /// Whether the archive has an entry for the part `name`, matched as in
     /// [`part_key`].
     pub(crate) fn has(&self, name: &str) -> bool {

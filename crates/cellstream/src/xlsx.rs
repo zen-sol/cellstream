@@ -13,6 +13,7 @@ mod editor;
 mod encrypt;
 pub(crate) mod package;
 mod reader;
+mod rewrite;
 mod rich_string;
 mod shared_strings;
 mod sheet;

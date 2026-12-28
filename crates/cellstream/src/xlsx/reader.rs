@@ -246,11 +246,7 @@ impl<R: Read + Seek> Reader<R> {
         let context = Context {
             styles: &self.styles,
             date_kinds: &self.date_kinds,
-            system: match (self.date1904, self.strict) {
-                (true, _) => DateSystem::Base1904,
-                (false, true) => DateSystem::Strict1900,
-                (false, false) => DateSystem::Base1900,
-            },
+            system: date_system(self.date1904, self.strict),
             strict: self.strict,
             raw_dates: self.raw_dates,
             run_fonts: &self.run_fonts,
@@ -527,6 +523,13 @@ pub(super) struct Opened<R> {
     pub(super) book: WorkbookPart,
 }
 
+impl<R> Opened<R> {
+    /// The part of the Styles, maybe missing.
+    pub(super) fn styles_part(&self) -> Option<String> {
+        self.relationships.target_of(STYLES_REL)
+    }
+}
+
 impl<R: Read + Seek> Opened<R> {
     /// Reads the package relationships, the Workbook part and its
     /// relationships of the xlsx in `source`.
@@ -767,9 +770,23 @@ pub(super) struct WorkbookPart {
     pub(super) sheets: Vec<SheetInfo>,
     /// The index of the active one among `sheets`, 0 if it is not there.
     active: usize,
-    parts: Vec<Option<String>>,
+    pub(super) parts: Vec<Option<String>>,
     date1904: bool,
     strict: bool,
+}
+
+impl WorkbookPart {
+    pub(super) fn date_system(&self) -> DateSystem {
+        date_system(self.date1904, self.strict)
+    }
+}
+
+fn date_system(date1904: bool, strict: bool) -> DateSystem {
+    match (date1904, strict) {
+        (true, _) => DateSystem::Base1904,
+        (false, true) => DateSystem::Strict1900,
+        (false, false) => DateSystem::Base1900,
+    }
 }
 
 /// Reads the Workbook part `part` ([ECMA-376-1] §18.2): its worksheets with
