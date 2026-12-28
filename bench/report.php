@@ -7,7 +7,7 @@
 //
 // Without files it reads every results/*.jsonl in the order of their names,
 // that is of their dates; the last line of a measure wins, also one without a
-// value ("failed", "over"), which leaves it missing. Exits 1 unless
+// value ("failed", "timeout", "over"), which leaves it missing. Exits 1 unless
 // every threshold passes; with --only, unless every threshold whose name
 // matches REGEX does: the others are printed as informative, when they are
 // measured.

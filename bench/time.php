@@ -45,6 +45,7 @@ foreach (measures($extension, $only) as $measure) {
     if ([$measure[0], $measure[2]] === ['phpspreadsheet', 'L'] && $measure[1] !== 'xls') {
         continue;
     }
+    $start = hrtime(true);
     $process = proc_open(measure_command($extension, [...$measure, 'time']), [1 => ['pipe', 'w']], $pipes);
     if ($process === false) {
         throw new RuntimeException('cannot start measure.php ' . implode(' ', $measure));
@@ -65,7 +66,7 @@ foreach (measures($extension, $only) as $measure) {
         if ($measure[0] === 'cellstream') {
             throw new RuntimeException('failed: ' . implode(' ', $measure));
         }
-        append($out, $measure, null, ['rss_net' => null, 'median' => null, 'failed' => true, 'temp' => null]);
+        append($out, $measure, null, ['rss_net' => null, 'median' => null, ...no_measure(timed_out($start) ? 'timeout' : 'failed'), 'temp' => null]);
         continue;
     }
     $result = json_decode(substr($output, (int) strpos($output, "warm\n") + 5), true, flags: JSON_THROW_ON_ERROR);

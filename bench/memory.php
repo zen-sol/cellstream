@@ -20,10 +20,11 @@ require __DIR__ . '/runner.php';
  * Runs measure.php in a new process.
  *
  * @param list<string> $arguments
- * @return array{rss: int, version: ?string}|false|null null when PHP stopped
- *     it at its memory_limit, false when a competitor failed
+ * @return array{rss: int, version: ?string}|'failed'|'timeout'|null null when
+ *     PHP stopped it at its memory_limit; 'failed' and 'timeout' only for a
+ *     competitor
  */
-function measure(string $extension, array $arguments): array|false|null
+function measure(string $extension, array $arguments): array|string|null
 {
     $command = measure_command($extension, $arguments);
     $limited = $arguments[0] === 'phpspreadsheet';
@@ -31,6 +32,7 @@ function measure(string $extension, array $arguments): array|false|null
         // Its DOM of an ods is outside memory_limit: past the same size Linux kills the process.
         $command = ['systemd-run', '--user', '--scope', '--quiet', '-p', 'MemoryMax=' . PHPSPREADSHEET_LIMIT . 'G', '-p', 'MemorySwapMax=0', ...$command];
     }
+    $start = hrtime(true);
     $process = proc_open($command, [1 => ['pipe', 'w']], $pipes);
     if ($process === false) {
         throw new RuntimeException('cannot start measure.php ' . implode(' ', $arguments));
@@ -38,12 +40,17 @@ function measure(string $extension, array $arguments): array|false|null
     $output = (string) stream_get_contents($pipes[1]);
     $status = proc_close($process);
     if ($status !== 0) {
+        $competitor = !in_array($arguments[0], ['baseline', 'cellstream'], true);
+        // Before the memory limit: under systemd-run its kill looks like this one.
+        if ($competitor && timed_out($start)) {
+            return 'timeout';
+        }
         // A fatal error of PHP is 255, any other status without output the kill.
         if (str_contains($output, 'Allowed memory size of') || ($limited && $status !== 255 && $output === '')) {
             return null;
         }
-        if (!in_array($arguments[0], ['baseline', 'cellstream'], true)) {
-            return false;
+        if ($competitor) {
+            return 'failed';
         }
         throw new RuntimeException('failed: ' . implode(' ', $arguments));
     }
@@ -59,8 +66,8 @@ foreach (measures($extension, $only) as $measure) {
         append($out, $measure, null, ['rss_net' => null, 'over' => PHPSPREADSHEET_LIMIT << 30, 'temp' => null]);
         continue;
     }
-    if ($result === false) {
-        append($out, $measure, null, ['rss_net' => null, 'failed' => true, 'temp' => null]);
+    if (is_string($result)) {
+        append($out, $measure, null, ['rss_net' => null, ...no_measure($result), 'temp' => null]);
         continue;
     }
     // The temporary space is measured by the time runner.
