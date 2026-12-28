@@ -15,7 +15,7 @@ use crate::{
 /// the same one, with what no change touches as it was, also what cellstream
 /// does not read, such as charts and macros.
 ///
-/// Only xlsx for now, and only new Values in Cells that the file has: the
+/// Only xlsx for now, and only new Values in Cells without a Formula: the
 /// other File Formats and changes give [`ErrorKind::UnsupportedFormat`].
 ///
 /// Saving closes the Editor; dropping it discards the changes. Nothing
@@ -109,8 +109,7 @@ impl<R: Read + Seek> Editor<R> {
     /// which keeps its Style. Changes come in any order, and on a Cell the
     /// last one counts.
     ///
-    /// Only a Number, a Boolean, an Error Value or a date, without Formula,
-    /// in a Cell that the file has and that holds no Formula, for now.
+    /// Only without Formula, in a Cell that holds no Formula, for now.
     ///
     /// # Errors
     ///

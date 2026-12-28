@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 use std::io::{BufRead, Write};
 
+use super::edit_strings::{RichFonts, SharedCell, Strings, Text};
 use super::package::{CHUNK, MAIN_NS};
 use super::sheet::parse_reference;
 use super::styles::MAX_CELL_XFS;
@@ -18,7 +19,7 @@ use crate::zip_archive::ZipArchive;
 use crate::{Error, ErrorKind, Location, Result};
 
 /// The new content of a Cell.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub(super) struct Change {
     pub(super) value: Written,
     /// For a date, the built-in Number Format it takes in a Cell whose own
@@ -27,25 +28,53 @@ pub(super) struct Change {
 }
 
 /// The Value of a changed Cell, as its `<v>` holds it.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub(super) enum Written {
     /// No Value and no `<v>`: the Cell keeps only its Style.
     Empty,
     Number(f64),
     Bool(bool),
     Error(&'static str),
+    /// A String or a Rich Text of the Shared Strings Table.
+    Text(Text),
 }
 
-impl Written {
-    /// The `t` of the Cell and the content of its `<v>`, if it has them.
-    fn parts(self) -> (Option<&'static str>, Option<String>) {
-        match self {
-            Self::Empty => (None, None),
-            Self::Number(number) => (None, Some(number_text(number))),
-            Self::Bool(value) => (Some("b"), Some(u8::from(value).to_string())),
-            Self::Error(code) => (Some("e"), Some(code.to_owned())),
-        }
+impl Change {
+    /// The `t` of the Cell and the content of its `<v>`, if it has them, for a
+    /// Cell of cell format `style`.
+    fn parts(
+        &self,
+        style: usize,
+        writing: &mut Writing,
+        budget: &mut MemoryBudget,
+    ) -> Result<(Option<&'static str>, Option<String>)> {
+        Ok(match &self.value {
+            Written::Empty => (None, None),
+            Written::Number(number) => (None, Some(number_text(*number))),
+            Written::Bool(value) => (Some("b"), Some(u8::from(*value).to_string())),
+            Written::Error(code) => (Some("e"), Some((*code).to_owned())),
+            Written::Text(text) => {
+                let index = writing
+                    .strings
+                    .index(text, writing.fonts.as_ref(), style, budget)?;
+                (Some("s"), Some(index.to_string()))
+            }
+        })
     }
+
+    /// Whether what the Cell takes depends on its cell format.
+    fn needs_style(&self) -> bool {
+        self.date_format.is_some() || matches!(self.value, Written::Text(Text::Rich(_)))
+    }
+}
+
+/// What the rewriting of the Sheets gathers for the parts written after them,
+/// and what it takes from the file.
+#[derive(Default)]
+pub(super) struct Writing {
+    pub(super) dates: DateFormats,
+    pub(super) strings: Strings,
+    pub(super) fonts: Option<RichFonts>,
 }
 
 /// The changed Cells by Sheet, row and column.
@@ -56,7 +85,7 @@ pub(super) type Changes = BTreeMap<(usize, u32, u32), Change>;
 struct SheetChanges<'a> {
     index: usize,
     changes: &'a mut Changes,
-    dates: &'a mut DateFormats,
+    writing: &'a mut Writing,
     /// The prefix of `sheetData`, which the new elements take.
     prefix: String,
     /// The column Styles of `<cols>`: the last column and the cell format by
@@ -92,12 +121,16 @@ impl SheetChanges<'_> {
         sheet: &str,
         row: u32,
         column: u32,
+        budget: &mut MemoryBudget,
     ) -> Result<()> {
         let range = (self.index, row, 0)..(self.index, row, column);
-        while let Some((&key, &change)) = self.changes.range(range.clone()).next() {
-            self.changes.remove(&key);
-            let (kind, value) = change.value.parts();
-            let Some(value) = value else { continue };
+        while let Some(&key) = self.changes.range(range.clone()).next().map(|(key, _)| key) {
+            let Some(change) = self.changes.remove(&key) else {
+                continue;
+            };
+            if matches!(change.value, Written::Empty) {
+                continue;
+            }
             let column = key.2;
             // Spec §9.6 (user decision, D9).
             let mut style = self.row_style.unwrap_or_else(|| {
@@ -108,10 +141,14 @@ impl SheetChanges<'_> {
                     .map_or(0, |(_, &(_, style))| style)
             });
             if let Some(format) = change.date_format {
-                let index = self.dates.index(style, format);
+                let index = self.writing.dates.index(style, format);
                 let index = index.map_err(|e| e.with_location(location(sheet, row, column)))?;
                 style = index.unwrap_or(style);
             }
+            let (kind, value) = change
+                .parts(style, self.writing, budget)
+                .map_err(|e| e.with_location(location(sheet, row, column)))?;
+            let Some(value) = value else { continue };
             let p = &self.prefix;
             let mut cell = format!("<{p}c r=\"{}\"", reference(row, column));
             if style != 0 {
@@ -127,7 +164,13 @@ impl SheetChanges<'_> {
     }
 
     /// Writes the new rows before `row`.
-    fn rows<W: Write>(&mut self, out: &mut Part<'_, W>, sheet: &str, row: u32) -> Result<()> {
+    fn rows<W: Write>(
+        &mut self,
+        out: &mut Part<'_, W>,
+        sheet: &str,
+        row: u32,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
         let range = (self.index, 0, 0)..(self.index, row, 0);
         self.row_style = None;
         while let Some(next) = self.changes.range(range.clone()).next().map(|(k, _)| k.1) {
@@ -136,7 +179,7 @@ impl SheetChanges<'_> {
                 let row = format!("<{}row r=\"{}\">", self.prefix, u64::from(next) + 1);
                 out.write(row.as_bytes())?;
             }
-            self.cells(out, sheet, next, u32::MAX)?;
+            self.cells(out, sheet, next, u32::MAX, budget)?;
             if filled {
                 out.write(format!("</{}row>", self.prefix).as_bytes())?;
             }
@@ -278,14 +321,14 @@ pub(super) fn sheet<B: BufRead, W: Write>(
     name: &str,
     (index, sheet): (usize, &str),
     changes: &mut Changes,
-    dates: &mut DateFormats,
+    writing: &mut Writing,
     budget: &mut MemoryBudget,
 ) -> Result<()> {
     let mut out = Part::start(zip, name)?;
     let mut new = SheetChanges {
         index,
         changes,
-        dates,
+        writing,
         prefix: String::new(),
         columns: BTreeMap::new(),
         row_style: None,
@@ -300,6 +343,8 @@ pub(super) fn sheet<B: BufRead, W: Write>(
     // being read is the old Value.
     let mut cell: Option<String> = None;
     let mut dropped = false;
+    // The Cell being read, if its Value is in the Shared Strings Table.
+    let mut shared: Option<SharedCell> = None;
     loop {
         match xml.next(budget)? {
             XmlEvent::Start(element) => {
@@ -357,7 +402,7 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                         return Err(corrupt(name, "a row does not come after the previous one"));
                     }
                     (last_row, last_column, in_row) = (Some(row), None, true);
-                    new.rows(&mut out, sheet, row)?;
+                    new.rows(&mut out, sheet, row, budget)?;
                     let attribute = |name| element.attribute(None, name).ok().flatten();
                     let custom = attribute("customFormat").and_then(|c| xsd_boolean(&c));
                     new.row_style = (custom == Some(true))
@@ -393,28 +438,32 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                         return Err(corrupt(name, why));
                     }
                     last_column = Some(column);
-                    new.cells(&mut out, sheet, row, column)?;
-                    if let Some(change) = new.changes.remove(&(index, row, column)) {
+                    new.cells(&mut out, sheet, row, column, budget)?;
+                    let edit = new.changes.remove(&(index, row, column));
+                    shared = SharedCell::of(&element, edit.is_some())?;
+                    if let Some(edit) = edit {
                         let at = || location(sheet, row, column);
-                        let style = match change.date_format {
-                            Some(format) => {
-                                let own = match element.attribute(None, "s")? {
-                                    Some(s) if !s.trim().is_empty() => {
-                                        s.trim().parse().map_err(|_| {
-                                            let why = format!("the Style {s:?} cannot be read");
-                                            broken(&why).with_location(at())
-                                        })?
-                                    }
-                                    _ => 0,
-                                };
-                                new.dates
-                                    .index(own, format)
-                                    .map_err(|error| error.with_location(at()))?
-                                    .map(|xf| xf.to_string())
+                        let own: usize = match element.attribute(None, "s")? {
+                            Some(s) if edit.needs_style() && !s.trim().is_empty() => {
+                                s.trim().parse().map_err(|_| {
+                                    let why = format!("the Style {s:?} cannot be read");
+                                    broken(&why).with_location(at())
+                                })?
                             }
+                            _ => 0,
+                        };
+                        let style = match edit.date_format {
+                            Some(format) => new
+                                .writing
+                                .dates
+                                .index(own, format)
+                                .map_err(|error| error.with_location(at()))?,
                             None => None,
                         };
-                        let (kind, value) = change.value.parts();
+                        let (kind, value) = edit
+                            .parts(style.unwrap_or(own), new.writing, budget)
+                            .map_err(|error| error.with_location(at()))?;
+                        let style = style.map(|xf| xf.to_string());
                         let set: Vec<(&str, &str)> = [("s", style.as_deref()), ("t", kind)]
                             .into_iter()
                             .filter_map(|(key, value)| Some((key, value?)))
@@ -431,9 +480,12 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                     }
                 } else if depth == 4 && in_row {
                     // What follows the Cells of a row, such as `extLst`.
-                    new.cells(&mut out, sheet, last_row.unwrap_or(0), u32::MAX)?;
-                } else if depth == 5 && cell.is_some() {
-                    if element.is(MAIN_NS, "f") {
+                    new.cells(&mut out, sheet, last_row.unwrap_or(0), u32::MAX, budget)?;
+                } else if depth == 5 {
+                    if let Some(shared) = &mut shared {
+                        shared.in_v = element.is(MAIN_NS, "v");
+                    }
+                    if cell.is_some() && element.is(MAIN_NS, "f") {
                         let row = last_row.unwrap_or(0);
                         return Err(Error::new(
                             ErrorKind::UnsupportedFormat,
@@ -445,7 +497,8 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                             last_column.unwrap_or(0),
                         )));
                     }
-                    dropped = element.is(MAIN_NS, "v") || element.is(MAIN_NS, "is");
+                    dropped =
+                        cell.is_some() && (element.is(MAIN_NS, "v") || element.is(MAIN_NS, "is"));
                 }
                 match new_tag {
                     Some(tag) => out.write(tag.as_bytes())?,
@@ -456,11 +509,22 @@ pub(super) fn sheet<B: BufRead, W: Write>(
             XmlEvent::End => {
                 let closed = depth;
                 depth = depth.saturating_sub(1);
+                if closed == 5
+                    && let Some(shared) = &mut shared
+                {
+                    shared.in_v = false;
+                }
+                if closed == 4
+                    && let Some(shared) = shared.take()
+                {
+                    let at = || location(sheet, last_row.unwrap_or(0), last_column.unwrap_or(0));
+                    shared.end(&mut new.writing.strings, at, budget)?;
+                }
                 match closed {
                     2 => {
                         in_cols = false;
                         if std::mem::take(&mut in_data) {
-                            new.rows(&mut out, sheet, u32::MAX)?;
+                            new.rows(&mut out, sheet, u32::MAX, budget)?;
                             if let Some(end) = data_end.take() {
                                 out.write(end.as_bytes())?;
                             }
@@ -468,7 +532,7 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                     }
                     3 => {
                         if std::mem::take(&mut in_row) {
-                            new.cells(&mut out, sheet, last_row.unwrap_or(0), u32::MAX)?;
+                            new.cells(&mut out, sheet, last_row.unwrap_or(0), u32::MAX, budget)?;
                             if let Some(end) = row_end.take() {
                                 out.write(end.as_bytes())?;
                             }
@@ -494,7 +558,16 @@ pub(super) fn sheet<B: BufRead, W: Write>(
             }
             // The text between the children of a changed Cell goes: it is
             // only space.
-            XmlEvent::Text(_) | XmlEvent::Other => {
+            XmlEvent::Text(piece) => {
+                if let Some(shared) = &mut shared {
+                    shared.text(&piece, budget)?;
+                }
+                drop(piece);
+                if !(dropped || depth == 4 && cell.is_some()) {
+                    out.write(xml.raw())?;
+                }
+            }
+            XmlEvent::Other => {
                 if !(dropped || depth == 4 && cell.is_some()) {
                     out.write(xml.raw())?;
                 }

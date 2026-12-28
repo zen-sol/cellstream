@@ -101,6 +101,7 @@ fn the_table_files_differ_only_in_the_table() {
         "table-grow.xlsx",
         "table-grow-old-filter.xlsx",
         "table-grow-no-filter.xlsx",
+        "sst-empty.xlsx",
     ] {
         check(name, &[("B1", "Totale"), ("A3", "y"), ("B3", "4")]);
     }

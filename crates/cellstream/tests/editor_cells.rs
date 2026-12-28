@@ -262,7 +262,6 @@ fn what_cannot_be_written_is_refused_at_once() {
             CellInput::new(1.0).with_style(foreign),
             ErrorKind::Usage,
         ),
-        (0, 0, CellInput::new("text"), ErrorKind::UnsupportedFormat),
         (
             0,
             0,

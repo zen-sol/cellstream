@@ -9,6 +9,7 @@ mod cell_metadata;
 mod core;
 mod custom;
 mod decrypt;
+mod edit_strings;
 mod editor;
 mod encrypt;
 pub(crate) mod package;
