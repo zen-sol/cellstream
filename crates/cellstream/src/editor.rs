@@ -7,16 +7,17 @@ use std::path::Path;
 use crate::memory::MemoryBudget;
 use crate::reader::{detect_format, open_file};
 use crate::{
-    CellInput, EditOptions, Error, ErrorKind, Format, Result, SaveOptions, SheetInfo,
-    SheetSelector, xlsx,
+    CellInput, CellRange, EditOptions, Error, ErrorKind, Format, Result, SaveOptions, SheetInfo,
+    SheetSelector, Style, StyleId, xlsx,
 };
 
 /// An existing Workbook open for Editing: it is saved as a new file, or over
 /// the same one, with what no change touches as it was, also what cellstream
 /// does not read, such as charts and macros.
 ///
-/// Only xlsx for now, and only new Values in Cells without a Formula: the
-/// other File Formats and changes give [`ErrorKind::UnsupportedFormat`].
+/// Only xlsx for now, and only Styles, and new Values in Cells without a
+/// Formula: the other File Formats and changes give
+/// [`ErrorKind::UnsupportedFormat`].
 ///
 /// Saving closes the Editor; dropping it discards the changes. Nothing
 /// checks whether another program changed the file in the meantime: the last
@@ -118,6 +119,47 @@ impl<R: Read + Seek> Editor<R> {
     pub fn set_cell(&mut self, row: u32, column: u16, cell: CellInput<'_>) -> Result<()> {
         match self {
             Self::Xlsx(editor) => editor.set_cell(row, column, cell),
+        }
+    }
+
+    /// Registers a Style for [`CellInput::with_style`]; equal ones have one
+    /// [`StyleId`], which holds only for this Editor.
+    ///
+    /// # Errors
+    ///
+    /// See the Editor of each File Format, for example
+    /// [`xlsx::Editor::add_style`].
+    pub fn add_style(&mut self, style: &Style) -> Result<StyleId> {
+        match self {
+            Self::Xlsx(editor) => editor.add_style(style),
+        }
+    }
+
+    /// Changes the Style of the Cells of `range` in the current Sheet, only in
+    /// what `style` says; the changes add up in the order they are given. The
+    /// Cells that the file does not have are made, empty: `A1:A1048576` writes
+    /// a million Cells.
+    ///
+    /// # Errors
+    ///
+    /// See the Editor of each File Format, for example
+    /// [`xlsx::Editor::set_style`].
+    pub fn set_style(&mut self, range: CellRange, style: &Style) -> Result<()> {
+        match self {
+            Self::Xlsx(editor) => editor.set_style(range, style),
+        }
+    }
+
+    /// Takes the whole Style away from the Cells of `range` in the current
+    /// Sheet, which take the default one of the Workbook. No Cell is made.
+    ///
+    /// # Errors
+    ///
+    /// See the Editor of each File Format, for example
+    /// [`xlsx::Editor::clear_style`].
+    pub fn clear_style(&mut self, range: CellRange) -> Result<()> {
+        match self {
+            Self::Xlsx(editor) => editor.clear_style(range),
         }
     }
 

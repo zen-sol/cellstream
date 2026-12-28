@@ -2,6 +2,7 @@
 //! change touches are copied as the archive stores them.
 
 use std::cell::Cell;
+use std::collections::BTreeSet;
 use std::fmt;
 use std::io::{BufReader, BufWriter, Read, Seek, Write};
 use std::marker::PhantomData;
@@ -9,15 +10,16 @@ use std::path::{Path, PathBuf};
 
 use super::decrypt::Package;
 use super::edit_strings::{self, RichFonts, Root, Strings, Text, edit_root};
+use super::edit_styles::{CellFormats, EDIT_ESTIMATE, StyleEdit, empty_part};
 use super::encrypt::Sink;
 use super::package::{
     CONTENT_TYPES, CONTENT_TYPES_NS, DECLARATION, MAIN_NS, PACKAGE_RELATIONSHIPS_NS,
-    SHARED_STRINGS_REL,
+    SHARED_STRINGS_REL, STYLES_REL,
 };
 use super::reader::{Opened, relationships_part};
 use super::rewrite::{self, Change, Changes, Writing, Written};
 use super::sst::rich_si;
-use super::strict::{STRICT_MAIN_NS, STRICT_SHARED_STRINGS_REL};
+use super::strict::{STRICT_MAIN_NS, STRICT_SHARED_STRINGS_REL, STRICT_STYLES_REL};
 use super::styles::Styles;
 use super::stylesheet::{ThemeColors, read_stylesheet, read_theme};
 use super::{corrupt, error_code};
@@ -27,6 +29,7 @@ use crate::options::Password;
 use crate::output::SiblingFile;
 use crate::reader::find_sheet;
 use crate::serial::{DateSystem, date_serial_and_format_in};
+use crate::style::StyleRegistry;
 use crate::temp::TempDir;
 use crate::value::{check_finite, check_normal, check_string_units};
 use crate::xml::push_attribute;
@@ -34,8 +37,9 @@ use crate::xml_reader::{XmlEvent, XmlReader};
 use crate::zip_archive::ZipArchive;
 use crate::zip_source::{ZipSource, part_key};
 use crate::{
-    CellInput, EditOptions, Error, ErrorKind, Font, Format, Location, Result, SaveOptions,
-    SheetInfo, SheetKind, SheetSelector, SheetVisibility, Value, WriteOptions,
+    CellInput, CellRange, EditOptions, Error, ErrorKind, Font, Format, Location, Result,
+    SaveOptions, SheetInfo, SheetKind, SheetSelector, SheetVisibility, Style, StyleId, Value,
+    WriteOptions,
 };
 
 /// Estimated bytes of one changed Cell in the map of the changes and in that
@@ -76,8 +80,9 @@ pub struct Editor<R> {
     theme: Option<String>,
     /// The part of the Shared Strings Table, maybe missing.
     strings: Option<String>,
-    /// The id of the relationship that a new Shared Strings Table takes.
-    free_id: String,
+    /// The ids of the relationships that a new Shared Strings Table and new
+    /// Styles take.
+    free_ids: [String; 2],
     /// The Workbook is Strict.
     strict: bool,
     system: DateSystem,
@@ -87,6 +92,10 @@ pub struct Editor<R> {
     changes: Changes,
     /// The bytes of `changes` in the budget.
     changes_charge: Charge,
+    /// The Styles given, none until the first.
+    registry: Option<StyleRegistry>,
+    /// The ranges that take one of them or lose theirs, in order.
+    style_edits: Vec<StyleEdit>,
     /// The path the Workbook was opened from, `None` for a source.
     opened: Option<OpenedPath>,
     /// The password that opened the Workbook, `None` for one in clear.
@@ -100,14 +109,26 @@ pub struct Editor<R> {
 /// What a save takes from the file before writing its entries.
 struct Plan {
     writing: Writing,
-    /// The key of the Styles part, when a date may add to it.
+    /// The key of the Styles part, when a change may add to it.
     styles: Option<Vec<u8>>,
     /// The key of the Shared Strings Table, when a change may reach it.
     table_key: Option<Vec<u8>>,
     /// The name of the table that the file does not have and takes.
     new_table: Option<String>,
+    /// The name of the Styles part that the file does not have and takes.
+    new_styles: Option<String>,
     /// The changed Sheets by the part each is in.
     changed: Vec<(Vec<u8>, usize)>,
+}
+
+/// A part that the file does not have and takes.
+struct NewPart<'a> {
+    name: &'a str,
+    /// The end of its content type.
+    media: &'static str,
+    /// The id and the type of its relationship, none if the Workbook part has
+    /// it already.
+    relationship: Option<(&'a str, &'static str)>,
 }
 
 /// The path of an opened Workbook, fixed at the opening (spec §9.6).
@@ -151,7 +172,7 @@ impl<R: Read + Seek> Editor<R> {
         }
         let styles = opened.styles_part();
         let (theme, strings) = (opened.theme_part(), opened.strings_part());
-        let free_id = opened.free_relationship_id();
+        let free_ids = opened.free_relationship_ids();
         let strict = opened.book.strict;
         let system = opened.book.date_system();
         let sheets = opened.book.sheets;
@@ -170,12 +191,14 @@ impl<R: Read + Seek> Editor<R> {
             styles,
             theme,
             strings,
-            free_id,
+            free_ids,
             strict,
             system,
             current,
             changes: Changes::new(),
             changes_charge: Charge::default(),
+            registry: None,
+            style_edits: Vec::new(),
             opened: None,
             password: opened.password,
             temp: options.common.temp_dir(true),
@@ -222,12 +245,15 @@ impl<R: Read + Seek> Editor<R> {
     /// there, so that it is not left in the file. The runs of a Rich Text take
     /// what they do not say from the Font of the Cell.
     ///
+    /// A Style of the `cell`, one of [`add_style`](Self::add_style), changes
+    /// only what it says, as [`set_style`](Self::set_style) of that Cell.
+    ///
     /// Only without Formula, in a Cell that holds no Formula, for now.
     ///
     /// # Errors
     ///
     /// - [`ErrorKind::Usage`] for a Workbook without a worksheet, or a
-    ///   [`StyleId`](crate::StyleId) of another object;
+    ///   [`StyleId`] of another object;
     /// - [`ErrorKind::LimitExceeded`] for a Cell past the grid, a String over
     ///   32,767 characters and a Font of a run past the limits of xlsx;
     /// - [`ErrorKind::InvalidValue`] for a Value that xlsx cannot hold;
@@ -239,20 +265,17 @@ impl<R: Read + Seek> Editor<R> {
         reason = "the signature of spec §6, like Writer::add_row"
     )]
     pub fn set_cell(&mut self, row: u32, column: u16, cell: CellInput<'_>) -> Result<()> {
-        let Some(sheet) = self.current else {
-            return Err(Error::new(
-                ErrorKind::Usage,
-                "the Workbook has no worksheet to change",
-            ));
-        };
-        let name = self.sheets.get(sheet).map_or("", SheetInfo::name);
-        let at = Location::default()
-            .with_sheet(name)
-            .with_row(row)
-            .with_column(column);
+        let (sheet, at) = self.current_sheet()?;
+        let at = at.with_row(row).with_column(column);
         let change = self
             .change(row, column, &cell)
             .map_err(|error| error.with_location(at.clone()))?;
+        let style = match (&self.registry, cell.style) {
+            (Some(registry), id) => registry.own(id, &at)?,
+            (None, None) => None,
+            (None, Some(_)) => return Err(Error::unknown_style().with_location(at)),
+        };
+        let range = CellRange::new(row, column, row, column).filter(|_| style.is_some());
         let key = (sheet, row, u32::from(column));
         let bytes = |change: &Change| match &change.value {
             Written::Text(text) => text.bytes(),
@@ -262,11 +285,140 @@ impl<R: Read + Seek> Editor<R> {
             Some(change) => (bytes(change), 0),
             None => (0, CHANGE_ESTIMATE),
         };
+        let estimate = estimate + range.map_or(0, |_| EDIT_ESTIMATE);
         self.changes_charge
             .add(&mut self.budget, estimate + bytes(&change))
             .map_err(|error| error.with_location(at))?;
         self.changes_charge.give_back(&mut self.budget, old);
         self.changes.insert(key, change);
+        self.style_edits.extend(range.map(|range| StyleEdit {
+            sheet,
+            range,
+            style,
+        }));
+        Ok(())
+    }
+
+    /// The index of the current Sheet, and its place in an error.
+    fn current_sheet(&self) -> Result<(usize, Location)> {
+        let Some(sheet) = self.current else {
+            return Err(Error::new(
+                ErrorKind::Usage,
+                "the Workbook has no worksheet to change",
+            ));
+        };
+        let name = self.sheets.get(sheet).map_or("", SheetInfo::name);
+        Ok((sheet, Location::default().with_sheet(name)))
+    }
+
+    /// Registers a Style for [`CellInput::with_style`]; equal ones have one
+    /// [`StyleId`], which holds only for this Editor.
+    ///
+    /// # Errors
+    ///
+    /// - [`ErrorKind::InvalidValue`] for an attribute that no Workbook can
+    ///   hold, such as a rotation past 90 degrees;
+    /// - [`ErrorKind::LimitExceeded`] for a font name, a font size or a Number
+    ///   Format past the limits of xlsx;
+    /// - [`ErrorKind::MemoryBudgetExceeded`] if the Style does not fit.
+    pub fn add_style(&mut self, style: &Style) -> Result<StyleId> {
+        let registry = match &mut self.registry {
+            Some(registry) => registry,
+            none => none.insert(StyleRegistry::new(&mut self.budget)?),
+        };
+        if let Some(id) = registry.find(style)? {
+            return Ok(id);
+        }
+        // Its own limits, without the entries of the file, which `save` knows.
+        Styles::new().plan(style)?;
+        registry.add(style.clone(), &mut self.budget)
+    }
+
+    /// Changes the Style of the Cells of `range` in the current Sheet, only in
+    /// what `style` says: the rest stays, also what cellstream does not read.
+    ///
+    /// The Cells that the file does not have are made, empty, with the Style
+    /// of their row or column under this one, as in Excel: `A1:A1048576` writes
+    /// a million Cells. The range takes no more memory than one Cell.
+    ///
+    /// The changes to a Style add up in the order they are given, one property
+    /// at a time; the order against [`set_cell`](Self::set_cell) does not
+    /// count. `Some(false)`, [`Underline::None`](crate::Underline::None),
+    /// [`Script::Baseline`](crate::Script::Baseline) and
+    /// [`HAlign::General`](crate::HAlign::General) take away what the Cell
+    /// has; a fill and a border go only with
+    /// [`clear_style`](Self::clear_style), and a side of the borders is
+    /// replaced whole, line and colour. A rotation takes the place of a
+    /// vertical text, and the other way round.
+    ///
+    /// The runs of a Rich Text that the Cell already has keep their own Fonts.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`add_style`](Self::add_style), [`ErrorKind::Usage`] for a
+    /// Workbook without a worksheet and [`ErrorKind::LimitExceeded`] for a
+    /// range past the grid. [`save`](Self::save) gives the limits that count
+    /// the entries of the file.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use std::io::Cursor;
+    ///
+    /// use cellstream::{Color, EditOptions, SaveOptions, Style, WriteOptions};
+    ///
+    /// let mut writer = cellstream::xlsx::Writer::create(Vec::new(), WriteOptions::default())?;
+    /// writer.start_sheet("Data", &[])?;
+    /// let file = Cursor::new(writer.finish()?);
+    ///
+    /// let mut editor = cellstream::xlsx::Editor::open(file, EditOptions::default())?;
+    /// let mut yellow = Style::default();
+    /// yellow.fill = Some(Color::rgb(0xFF, 0xFF, 0));
+    /// editor.set_style("A1:C1".parse()?, &yellow)?;
+    /// editor.clear_style("B1".parse()?)?;
+    /// editor.save(Vec::new(), SaveOptions::default())?;
+    /// # Ok::<(), cellstream::Error>(())
+    /// ```
+    pub fn set_style(&mut self, range: CellRange, style: &Style) -> Result<()> {
+        self.check_range(range)?;
+        let style = self.add_style(style)?;
+        self.edit_style(range, Some(style))
+    }
+
+    /// Takes the whole Style away from the Cells of `range` in the current
+    /// Sheet, which take the default one of the Workbook, not that of their
+    /// row or column. No Cell is made.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] for a Workbook without a worksheet,
+    /// [`ErrorKind::LimitExceeded`] for a range past the grid and
+    /// [`ErrorKind::MemoryBudgetExceeded`] if the change does not fit.
+    pub fn clear_style(&mut self, range: CellRange) -> Result<()> {
+        self.check_range(range)?;
+        self.edit_style(range, None)
+    }
+
+    fn edit_style(&mut self, range: CellRange, style: Option<StyleId>) -> Result<()> {
+        let (sheet, at) = self.current_sheet()?;
+        self.changes_charge
+            .add(&mut self.budget, EDIT_ESTIMATE)
+            .map_err(|error| error.with_location(at))?;
+        self.style_edits.push(StyleEdit {
+            sheet,
+            range,
+            style,
+        });
+        Ok(())
+    }
+
+    /// Checks that `range` is in the grid of the current Sheet.
+    fn check_range(&self, range: CellRange) -> Result<()> {
+        let (_, at) = self.current_sheet()?;
+        if range.last_row() > MAX_ROW || range.last_column() > MAX_COLUMN {
+            let why = "range beyond the 1,048,576 rows or the 16,384 columns of xlsx";
+            return Err(Error::new(ErrorKind::LimitExceeded, why).with_location(at));
+        }
         Ok(())
     }
 
@@ -287,10 +439,6 @@ impl<R: Read + Seek> Editor<R> {
         };
         if cell.formula.is_some() || cell.array_kind.is_some() || cell.array_range.is_some() {
             return unsupported("a Formula");
-        }
-        // No StyleId is one of an Editor yet.
-        if cell.style.is_some() {
-            return Err(Error::unknown_style());
         }
         let mut date_format = None;
         let value =
@@ -336,9 +484,31 @@ impl<R: Read + Seek> Editor<R> {
             styles,
             table_key,
             new_table,
+            new_styles,
             changed,
         } = self.plan()?;
         let rels_key = part_key(&relationships_part(&self.workbook));
+        let [strings_id, styles_id] = self.free_ids.clone();
+        let strict = self.strict;
+        let kind = |strict_kind, kind| if strict { strict_kind } else { kind };
+        let mut new_parts = Vec::new();
+        if let Some(name) = &new_table {
+            let kind = kind(STRICT_SHARED_STRINGS_REL, SHARED_STRINGS_REL);
+            new_parts.push(NewPart {
+                name,
+                media: "sharedStrings+xml",
+                relationship: self.strings.is_none().then_some((&*strings_id, kind)),
+            });
+        }
+        if let Some(name) = &new_styles {
+            let kind = kind(STRICT_STYLES_REL, STYLES_REL);
+            new_parts.push(NewPart {
+                name,
+                media: "styles+xml",
+                relationship: self.styles.is_none().then_some((&*styles_id, kind)),
+            });
+        }
+        let linked = new_parts.iter().any(|part| part.relationship.is_some());
         // Both are written after the Sheets, which say what they take.
         let (mut styles_entry, mut table_entry) = (None, None);
         for index in 0..self.zip.names().count() {
@@ -350,22 +520,18 @@ impl<R: Read + Seek> Editor<R> {
                 table_entry = Some((index, name));
             } else if let Some(&(_, sheet)) = changed.iter().find(|(part, _)| *part == key) {
                 self.rewrite_sheet(copy, &name, sheet, &mut writing)?;
-            } else if let Some(table) = &new_table
-                && key == part_key(CONTENT_TYPES)
-            {
-                self.add_content_type(copy, &name, table)?;
-            } else if let Some(table) = &new_table
-                && self.strings.is_none()
-                && key == rels_key
-            {
-                self.add_relationship(copy, &name, table)?;
+            } else if !new_parts.is_empty() && key == part_key(CONTENT_TYPES) {
+                self.add_content_types(copy, &name, &new_parts)?;
+            } else if linked && key == rels_key {
+                self.add_relationships(copy, &name, &new_parts)?;
             } else {
                 copy.add_raw_entry(self.zip.raw_entry(index)?, &mut self.budget)?;
             }
         }
-        if writing.strings.needs_scan() {
-            self.scan_sheets(&changed, &mut writing.strings)?;
+        if writing.strings.needs_scan() || writing.formats.any() {
+            self.scan_sheets(&changed, &mut writing)?;
         }
+        writing.formats.check()?;
         if let Some((index, name)) = table_entry {
             if writing.strings.changes_table() {
                 let entry = self.zip.entry(&name)?;
@@ -376,18 +542,23 @@ impl<R: Read + Seek> Editor<R> {
                 copy.add_raw_entry(self.zip.raw_entry(index)?, &mut self.budget)?;
             }
         }
-        if let Some(name) = new_table {
+        if let Some(name) = &new_table {
             let namespace = if self.strict { STRICT_MAIN_NS } else { MAIN_NS };
             let empty = format!("{DECLARATION}<sst xmlns=\"{namespace}\"/>");
-            let xml = XmlReader::keeping_raw(empty.as_bytes(), &name)?;
-            writing.strings.write(xml, copy, &name, &mut self.budget)?;
+            let xml = XmlReader::keeping_raw(empty.as_bytes(), name)?;
+            writing.strings.write(xml, copy, name, &mut self.budget)?;
+        }
+        if let Some(name) = &new_styles {
+            let empty = empty_part(self.strict);
+            let xml = XmlReader::keeping_raw(empty.as_bytes(), name)?;
+            writing.formats.write(xml, copy, name, &mut self.budget)?;
         }
         match styles_entry {
-            Some((_, name)) if writing.dates.any() => {
+            Some((_, name)) if writing.formats.any() => {
                 let entry = self.zip.entry(&name)?;
                 let entry = entry.ok_or_else(|| corrupt(&name, "the part is missing"))?;
                 let xml = XmlReader::keeping_raw(BufReader::new(entry), &name)?;
-                rewrite::styles(xml, copy, &name, &writing.dates, &mut self.budget)
+                writing.formats.write(xml, copy, &name, &mut self.budget)
             }
             Some((index, _)) => copy.add_raw_entry(self.zip.raw_entry(index)?, &mut self.budget),
             None => Ok(()),
@@ -397,14 +568,19 @@ impl<R: Read + Seek> Editor<R> {
     /// Reads what the changes take from the file before its entries are
     /// written.
     fn plan(&mut self) -> Result<Plan> {
-        let mut writing = Writing::default();
-        let has_dates = self.changes.values().any(|c| c.date_format.is_some());
+        let mut writing = Writing {
+            registry: self.registry.take(),
+            styles: std::mem::take(&mut self.style_edits),
+            ..Writing::default()
+        };
+        let adds_formats = self.changes.values().any(|c| c.date_format.is_some())
+            || writing.styles.iter().any(|edit| edit.style.is_some());
         let has_rich = self
             .changes
             .values()
             .any(|c| matches!(c.value, Written::Text(Text::Rich(_))));
-        let mut styles = None;
-        if has_dates || has_rich {
+        let (mut styles, mut new_styles) = (None, None);
+        if adds_formats || has_rich {
             let theme = if has_rich {
                 read_theme(&mut self.zip, self.theme.as_deref(), &mut self.budget)?
             } else {
@@ -412,15 +588,25 @@ impl<R: Read + Seek> Editor<R> {
             };
             let part = self.styles.as_deref();
             let mut sheet = read_stylesheet(&mut self.zip, part, &theme, &mut self.budget)?;
-            if has_dates {
-                if sheet.entries == 0 {
-                    return Err(Error::new(
-                        ErrorKind::UnsupportedFormat,
-                        "writing a date into a Workbook without cell formats is not supported yet",
-                    ));
-                }
-                writing.dates.kinds = std::mem::take(&mut sheet.date_kinds);
-                styles = self.styles.as_deref().map(part_key);
+            if adds_formats {
+                let kinds = std::mem::take(&mut sheet.date_kinds);
+                let part = part.filter(|part| self.zip.has(part)).map(str::to_owned);
+                writing.formats = if let Some(name) = part {
+                    styles = Some(part_key(&name));
+                    let entry = self.zip.entry(&name)?;
+                    let entry = entry.ok_or_else(|| corrupt(&name, "the part is missing"))?;
+                    let xml = XmlReader::keeping_raw(BufReader::new(entry), &name)?;
+                    CellFormats::adding(xml, &name, self.strict, kinds, &mut self.budget)?
+                } else {
+                    let name = self.styles.clone();
+                    let name = name.unwrap_or_else(|| self.new_part("styles"));
+                    let empty = empty_part(self.strict);
+                    let xml = XmlReader::keeping_raw(empty.as_bytes(), &name)?;
+                    let formats =
+                        CellFormats::adding(xml, &name, self.strict, kinds, &mut self.budget)?;
+                    new_styles = Some(name);
+                    formats
+                };
             }
             if has_rich {
                 writing.fonts = Some(RichFonts::new(sheet)?);
@@ -440,7 +626,8 @@ impl<R: Read + Seek> Editor<R> {
                 let xml = XmlReader::new(BufReader::new(entry), part);
                 edit_strings::count_entries(xml, part, &mut self.budget)?
             } else {
-                new_table = Some(self.strings.clone().unwrap_or_else(|| self.new_table()));
+                let name = self.strings.clone();
+                new_table = Some(name.unwrap_or_else(|| self.new_part("sharedStrings")));
                 0
             };
             writing.strings = Strings::adding(existing);
@@ -450,8 +637,9 @@ impl<R: Read + Seek> Editor<R> {
         let table_key = table_key.map(part_key);
         // The changed Sheets by the part each is in.
         let mut changed = Vec::new();
-        let mut next = self.changes.keys().next().map(|key| key.0);
-        while let Some(sheet) = next {
+        let mut sheets: BTreeSet<usize> = writing.styles.iter().map(|edit| edit.sheet).collect();
+        sheets.extend(self.changes.keys().map(|key| key.0));
+        for sheet in sheets {
             let part = self.parts.get(sheet).and_then(Option::as_deref);
             let part = part.filter(|part| self.zip.has(part)).ok_or_else(|| {
                 let name = self.sheets.get(sheet).map_or("", SheetInfo::name);
@@ -459,23 +647,20 @@ impl<R: Read + Seek> Editor<R> {
                     .with_location(Location::default().with_sheet(name))
             })?;
             changed.push((part_key(part), sheet));
-            next = self
-                .changes
-                .range((sheet + 1, 0, 0)..)
-                .next()
-                .map(|(key, _)| key.0);
         }
         Ok(Plan {
             writing,
             styles,
             table_key,
             new_table,
+            new_styles,
             changed,
         })
     }
 
-    /// Marks the entries of the table that the Sheets without changes use.
-    fn scan_sheets(&mut self, changed: &[(Vec<u8>, usize)], strings: &mut Strings) -> Result<()> {
+    /// Marks the entries of the table, and the cell formats past the end of
+    /// theirs, that the Sheets without changes use.
+    fn scan_sheets(&mut self, changed: &[(Vec<u8>, usize)], writing: &mut Writing) -> Result<()> {
         let mut read: Vec<Vec<u8>> = changed.iter().map(|(key, _)| key.clone()).collect();
         for (sheet, part) in self.parts.iter().enumerate() {
             let Some(part) = part.as_deref() else {
@@ -491,46 +676,52 @@ impl<R: Read + Seek> Editor<R> {
             };
             let xml = XmlReader::new(BufReader::new(entry), part);
             let title = self.sheets.get(sheet).map_or("", SheetInfo::name);
-            edit_strings::mark_used(xml, title, strings, &mut self.budget)?;
+            let (strings, formats) = (&mut writing.strings, &mut writing.formats);
+            edit_strings::mark_used(xml, title, strings, formats, &mut self.budget)?;
         }
         Ok(())
     }
 
-    /// The name of a Shared Strings Table next to the Workbook part that no
-    /// entry has.
-    fn new_table(&self) -> String {
+    /// The name of a part next to the Workbook part that no entry has, `base`
+    /// with a number if it is taken.
+    fn new_part(&self, base: &str) -> String {
         let folder = self
             .workbook
             .rsplit_once('/')
             .map_or(String::new(), |(folder, _)| format!("{folder}/"));
-        let mut name = format!("{folder}sharedStrings.xml");
+        let mut name = format!("{folder}{base}.xml");
         let mut n = 0_usize;
         while self.zip.has(&name) {
             n += 1;
-            name = format!("{folder}sharedStrings{n}.xml");
+            name = format!("{folder}{base}{n}.xml");
         }
         name
     }
 
-    /// Writes to `copy` the content types part `name` with that of the new
-    /// Shared Strings Table `table`.
-    fn add_content_type<W: Write>(
+    /// Writes to `copy` the content types part `name` with those of `new`.
+    fn add_content_types<W: Write>(
         &mut self,
         copy: &mut ZipArchive<W>,
         name: &str,
-        table: &str,
+        new: &[NewPart<'_>],
     ) -> Result<()> {
-        let mut part = String::from("/");
-        push_attribute(&mut part, table);
-        let element = format!(
-            "<Override PartName=\"{part}\" ContentType=\"application/\
-             vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml\"/>"
-        );
+        let elements: Vec<String> = new
+            .iter()
+            .map(|NewPart { name, media, .. }| {
+                let mut part = String::from("/");
+                push_attribute(&mut part, name);
+                format!(
+                    "<Override PartName=\"{part}\" ContentType=\"application/\
+                     vnd.openxmlformats-officedocument.spreadsheetml.{media}\"/>"
+                )
+            })
+            .collect();
+        let elements: Vec<&str> = elements.iter().map(String::as_str).collect();
         let root = Root {
             is: (CONTENT_TYPES_NS, "Types"),
             drop: &[],
             set: &[],
-            add: &[&element],
+            add: &elements,
         };
         let entry = self.zip.entry(name)?;
         let entry = entry.ok_or_else(|| corrupt(name, "the part is missing"))?;
@@ -539,38 +730,39 @@ impl<R: Read + Seek> Editor<R> {
         edit_root(xml, copy, name, &root, &mut self.budget, |child| {
             let left = child.is(CONTENT_TYPES_NS, "Override")
                 && child.attribute(None, "PartName")?.is_some_and(|found| {
-                    found
-                        .strip_prefix('/')
-                        .is_some_and(|found| found.eq_ignore_ascii_case(table))
+                    found.strip_prefix('/').is_some_and(|found| {
+                        new.iter().any(|part| found.eq_ignore_ascii_case(part.name))
+                    })
                 });
             Ok(left.then(String::new))
         })
     }
 
     /// Writes to `copy` the relationships part `name` of the Workbook with
-    /// that to the new Shared Strings Table `table`.
-    fn add_relationship<W: Write>(
+    /// those of `new`.
+    fn add_relationships<W: Write>(
         &mut self,
         copy: &mut ZipArchive<W>,
         name: &str,
-        table: &str,
+        new: &[NewPart<'_>],
     ) -> Result<()> {
-        let kind = if self.strict {
-            STRICT_SHARED_STRINGS_REL
-        } else {
-            SHARED_STRINGS_REL
-        };
-        let mut target = String::from("/");
-        push_attribute(&mut target, table);
-        let element = format!(
-            "<Relationship Id=\"{}\" Type=\"{kind}\" Target=\"{target}\"/>",
-            self.free_id
-        );
+        let elements: Vec<String> = new
+            .iter()
+            .filter_map(|part| {
+                let (id, kind) = part.relationship?;
+                let mut target = String::from("/");
+                push_attribute(&mut target, part.name);
+                Some(format!(
+                    "<Relationship Id=\"{id}\" Type=\"{kind}\" Target=\"{target}\"/>"
+                ))
+            })
+            .collect();
+        let elements: Vec<&str> = elements.iter().map(String::as_str).collect();
         let root = Root {
             is: (PACKAGE_RELATIONSHIPS_NS, "Relationships"),
             drop: &[],
             set: &[],
-            add: &[&element],
+            add: &elements,
         };
         let entry = self.zip.entry(name)?;
         let entry = entry.ok_or_else(|| corrupt(name, "the part is missing"))?;
@@ -612,11 +804,14 @@ impl<R: Read + Seek> Editor<R> {
     ///   [`remove_password`](SaveOptions::remove_password), or an empty
     ///   password;
     /// - [`ErrorKind::LimitExceeded`] for a password that is too long, before
-    ///   anything is written, and for an encrypted Workbook over 2 GiB;
-    /// - [`ErrorKind::Corrupt`] for a part that ends past the file, or one
-    ///   to change that cannot be read;
+    ///   anything is written, for an encrypted Workbook over 2 GiB, and for a
+    ///   Style that takes the file past the 65,430 cell formats or the 206
+    ///   custom Number Formats of xlsx;
+    /// - [`ErrorKind::Corrupt`] for a part that ends past the file, one to
+    ///   change that cannot be read, or a Cell that would take a String or a
+    ///   Style added for another one, as it points past those of the file;
     /// - [`ErrorKind::UnsupportedFormat`] for a changed Cell that holds a
-    ///   Formula, and for a date in a Workbook without cell formats;
+    ///   Formula;
     /// - [`ErrorKind::MemoryBudgetExceeded`] if the index of the new package
     ///   does not fit;
     /// - [`ErrorKind::Io`] if reading the source or writing `sink` fails, or

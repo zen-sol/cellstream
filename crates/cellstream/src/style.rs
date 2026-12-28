@@ -85,6 +85,46 @@ pub struct Style {
     pub indent: Option<u8>,
 }
 
+impl Style {
+    /// This Style with what it does not say taken from `under`, the one set
+    /// before it (spec §9.6). A rotation and a vertical text take each other
+    /// away: xls and xlsx have one field for both.
+    pub(crate) fn over(&self, under: &Self) -> Self {
+        let (mut rotation, mut vertical_text) = (self.rotation, self.vertical_text);
+        if rotation.is_some_and(|degrees| degrees != 0) {
+            vertical_text = Some(false);
+        } else if vertical_text == Some(true) {
+            rotation = Some(0);
+        }
+        let (borders, below) = (&self.borders, &under.borders);
+        Self {
+            font: self.font.over(&under.font),
+            fill: self.fill.or(under.fill),
+            borders: Borders {
+                top: borders.top.or(below.top),
+                right: borders.right.or(below.right),
+                bottom: borders.bottom.or(below.bottom),
+                left: borders.left.or(below.left),
+                diagonal: borders.diagonal.or(below.diagonal),
+            },
+            h_align: self.h_align.or(under.h_align),
+            v_align: self.v_align.or(under.v_align),
+            wrap_text: self.wrap_text.or(under.wrap_text),
+            shrink_to_fit: self.shrink_to_fit.or(under.shrink_to_fit),
+            rotation: rotation.or(under.rotation),
+            vertical_text: vertical_text.or(under.vertical_text),
+            locked: self.locked.or(under.locked),
+            hidden: self.hidden.or(under.hidden),
+            number_format: self
+                .number_format
+                .as_ref()
+                .or(under.number_format.as_ref())
+                .cloned(),
+            indent: self.indent.or(under.indent),
+        }
+    }
+}
+
 /// The font of a [`Style`].
 ///
 /// # Examples

@@ -227,7 +227,10 @@ impl Error {
     ///
     /// [`StyleId`]: crate::StyleId
     pub(crate) fn unknown_style() -> Self {
-        Self::new(ErrorKind::Usage, "the StyleId is not one of this Writer")
+        Self::new(
+            ErrorKind::Usage,
+            "the StyleId is not one of this Writer or Editor",
+        )
     }
 
     /// The [`ErrorKind::Usage`] error of a Reader given a [`StyleId`] of

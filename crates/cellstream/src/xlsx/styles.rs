@@ -31,7 +31,7 @@ use crate::{
 pub(super) const MAX_CELL_XFS: usize = 65_430;
 /// [MS-OI29500] 2.1.713 (Part 1 §18.8.31): at most 206 custom Number
 /// Formats besides the built-in ones.
-const MAX_CUSTOM_FORMATS: usize = 206;
+pub(super) const MAX_CUSTOM_FORMATS: usize = 206;
 /// The font sizes Excel accepts, in points (spec §9.1).
 const FONT_SIZES: std::ops::RangeInclusive<f64> = 1.0..=409.0;
 /// The Normal font of a Workbook whose options say nothing (spec §5.4).

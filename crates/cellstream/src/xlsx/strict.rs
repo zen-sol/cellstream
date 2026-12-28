@@ -19,6 +19,9 @@ pub(super) const STRICT_MAIN_NS: &str = "http://purl.oclc.org/ooxml/spreadsheetm
 /// The relationship to the Shared Strings Table part in Strict.
 pub(super) const STRICT_SHARED_STRINGS_REL: &str =
     "http://purl.oclc.org/ooxml/officeDocument/relationships/sharedStrings";
+/// The relationship to the Styles part in Strict.
+pub(super) const STRICT_STYLES_REL: &str =
+    "http://purl.oclc.org/ooxml/officeDocument/relationships/styles";
 
 /// The Transitional namespace of the Strict `uri`; none for a URI that is
 /// not Strict, or of a namespace that the Reader does not look for.
