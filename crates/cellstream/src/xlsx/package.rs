@@ -39,6 +39,10 @@ pub(super) const WORKBOOK_RELATIONSHIPS: &str = "xl/_rels/workbook.xml.rels";
 /// The relationship to the Workbook part ([ECMA-376-1] §12.3.23), Transitional.
 pub(super) const OFFICE_DOCUMENT_REL: &str =
     "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument";
+/// The package relationship to the Digital Signature Origin part
+/// ([ECMA-376-2] §10.4.2, Annex E), which a signed Workbook has.
+pub(super) const SIGNATURE_ORIGIN_REL: &str =
+    "http://schemas.openxmlformats.org/package/2006/relationships/digital-signature/origin";
 /// The relationship to a Worksheet part ([ECMA-376-1] §12.3.24), Transitional.
 pub(super) const WORKSHEET_REL: &str =
     "http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet";

@@ -14,7 +14,8 @@ use super::package::{
     CHARTSHEET_REL, CORE_PROPERTIES, CUSTOM_PROPERTIES, DIALOGSHEET_REL, EXTENDED_PROPERTIES,
     INTL_MACROSHEET_REL, MACROSHEET_REL, MAIN_NS, METADATA_REL, OFFICE_DOCUMENT_REL,
     PACKAGE_RELATIONSHIPS, PACKAGE_RELATIONSHIPS_NS, RELATIONSHIPS_NS, RICH_STRUCTURES_REL,
-    RICH_VALUES_REL, SHARED_STRINGS_REL, STYLES_REL, THEME_REL, WORKSHEET_REL,
+    RICH_VALUES_REL, SHARED_STRINGS_REL, SIGNATURE_ORIGIN_REL, STYLES_REL, THEME_REL,
+    WORKSHEET_REL,
 };
 use super::shared_strings::SharedStrings;
 use super::sheet::{Context, SheetReader, Strings};
@@ -25,7 +26,7 @@ use super::{corrupt, flag, unread};
 use crate::columns::DigitWidth;
 use crate::error::Poison;
 use crate::memory::{Charge, MemoryBudget};
-use crate::options::CommonOptions;
+use crate::options::{CommonOptions, Password};
 use crate::properties::none_if_broken;
 use crate::reader::{self, SheetInfo, SheetKind, SheetSelector, SheetVisibility, find_sheet};
 use crate::row::{RowBuffer, RowRef};
@@ -171,7 +172,8 @@ impl<R: Read + Seek> Reader<R> {
         let mut budget = MemoryBudget::new(options.common.memory_budget)?;
         let Opened {
             mut zip,
-            encrypted,
+            password,
+            signed: _,
             property_parts: [core_part, app_part, custom_part],
             workbook,
             relationships,
@@ -214,7 +216,7 @@ impl<R: Read + Seek> Reader<R> {
             app_part,
             custom_part,
             properties: None,
-            strings: SharedStrings::new(strings_part, options.common.temp_dir(encrypted)),
+            strings: SharedStrings::new(strings_part, options.common.temp_dir(password.is_some())),
             cell_metadata: CellMetadata::new(rich_parts),
             selected: None,
             sheet: None,
@@ -511,7 +513,10 @@ impl<R: Read + Seek> Reader<R> {
 /// An xlsx just opened, as the Reader and the Editor both start.
 pub(super) struct Opened<R> {
     pub(super) zip: ZipSource<Package<R>>,
-    pub(super) encrypted: bool,
+    /// The password that opened the Workbook, `None` for one in clear.
+    pub(super) password: Option<Password>,
+    /// The package has a digital signature.
+    pub(super) signed: bool,
     /// The Core, the Extended and the Custom File Properties parts, maybe
     /// missing.
     property_parts: [String; 3],
@@ -537,9 +542,10 @@ impl<R: Read + Seek> Opened<R> {
         // Spec §7.2: `Encrypted` comes before a declared format that differs.
         let source = Package::open(source, options.password(), budget)?;
         Format::Xlsx.check_declared(options.format)?;
-        let encrypted = source.is_encrypted();
+        let password = source.password().cloned();
         let mut zip = ZipSource::new(source, budget)?;
         let package = Relationships::read(&mut zip, PACKAGE_RELATIONSHIPS, "", budget)?;
+        let signed = package.list.iter().any(|r| r.kind == SIGNATURE_ORIGIN_REL);
         let workbook = package.office_document()?;
         // Spec §5.6: without the relationship, where Excel writes the part.
         let property_parts =
@@ -559,7 +565,8 @@ impl<R: Read + Seek> Opened<R> {
         let book = read_workbook(&mut zip, &workbook, &relationships, budget)?;
         Ok(Self {
             zip,
-            encrypted,
+            password,
+            signed,
             property_parts,
             workbook,
             relationships,

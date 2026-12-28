@@ -45,7 +45,7 @@ const MAX_PASSWORD_UNITS: usize = 255;
 
 /// A password, which `Debug` never shows (#32, user decision).
 #[derive(Clone)]
-pub(crate) struct Password(String);
+pub(crate) struct Password(pub(crate) String);
 
 impl std::fmt::Debug for Password {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -221,9 +221,15 @@ pub struct SaveOptions {
 }
 
 impl SaveOptions {
-    /// Encrypts the saved Workbook with `password`, which never appears in
-    /// an error or in the `Debug` of the options. Not supported yet: saving
-    /// gives [`ErrorKind::UnsupportedFormat`].
+    /// Encrypts the saved Workbook with `password`, as
+    /// [`WriteOptions::password`] does: an empty one gives
+    /// [`ErrorKind::Usage`] when saving, one over 255 UTF-16 code units
+    /// [`ErrorKind::LimitExceeded`]. It never appears in an error or in the
+    /// `Debug` of the options.
+    ///
+    /// Without it an encrypted Workbook is saved with the password that
+    /// opened it. An xlsx is always encrypted as Excel does today, with
+    /// AES-256, also one that had a weaker encryption.
     #[must_use]
     pub fn password(mut self, password: impl Into<String>) -> Self {
         self.password = Some(Password(password.into()));
@@ -231,11 +237,39 @@ impl SaveOptions {
     }
 
     /// Whether an encrypted Workbook is saved in clear, for anyone to open;
-    /// off by default, and ignored for one that is not encrypted.
+    /// off by default, and ignored for one that is not encrypted. With a
+    /// [`password`](Self::password) too, saving gives [`ErrorKind::Usage`].
     #[must_use]
     pub fn remove_password(mut self, remove: bool) -> Self {
         self.remove_password = remove;
         self
+    }
+
+    /// The password to save a Workbook of `format` with, `None` to save it in
+    /// clear; `opened` is the one that opened it (spec §9.6).
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] with both a password and `remove_password`, and
+    /// those of [`WriteOptions::check_password`].
+    pub(crate) fn password_after(
+        self,
+        opened: Option<Password>,
+        format: Format,
+    ) -> Result<Option<Password>> {
+        if self.password.is_some() && self.remove_password {
+            return Err(Error::new(
+                ErrorKind::Usage,
+                "a password to save with and remove_password contradict each other",
+            ));
+        }
+        let mut options = WriteOptions::default();
+        options.common.password = match self.password {
+            None if !self.remove_password => opened,
+            given => given,
+        };
+        options.check_password(format)?;
+        Ok(options.common.password)
     }
 }
 

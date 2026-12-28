@@ -8,14 +8,17 @@ use std::marker::PhantomData;
 use std::path::{Path, PathBuf};
 
 use super::decrypt::Package;
+use super::encrypt::Sink;
 use super::package::{CONTENT_TYPES, CONTENT_TYPES_NS};
 use super::reader::Opened;
 use crate::memory::MemoryBudget;
+use crate::options::Password;
 use crate::output::SiblingFile;
+use crate::temp::TempDir;
 use crate::xml_reader::{XmlEvent, XmlReader};
 use crate::zip_archive::ZipArchive;
 use crate::zip_source::ZipSource;
-use crate::{EditOptions, Error, ErrorKind, Result, SaveOptions, SheetInfo, WriteOptions};
+use crate::{EditOptions, Error, ErrorKind, Format, Result, SaveOptions, SheetInfo, WriteOptions};
 
 /// Editing of an existing xlsx Workbook: what no change touches is saved as
 /// it was.
@@ -45,8 +48,10 @@ pub struct Editor<R> {
     workbook: String,
     /// The path the Workbook was opened from, `None` for a source.
     opened: Option<OpenedPath>,
-    /// The Workbook was encrypted.
-    encrypted: bool,
+    /// The password that opened the Workbook, `None` for one in clear.
+    password: Option<Password>,
+    /// For the archive to encrypt.
+    temp: TempDir,
     /// Send but not Sync (spec §4.3).
     _not_sync: PhantomData<Cell<()>>,
 }
@@ -72,7 +77,10 @@ impl<R: Read + Seek> Editor<R> {
     ///
     /// # Errors
     ///
-    /// Those of [`xlsx::Reader::open`](crate::xlsx::Reader::open).
+    /// Those of [`xlsx::Reader::open`](crate::xlsx::Reader::open), and
+    /// [`ErrorKind::EditRefused`] for a Workbook with a digital signature,
+    /// which any change makes invalid; the signature of its macros alone is
+    /// copied with them.
     #[expect(
         clippy::needless_pass_by_value,
         reason = "the signature of spec §6, like xlsx::Reader::open"
@@ -80,13 +88,21 @@ impl<R: Read + Seek> Editor<R> {
     pub fn open(source: R, options: EditOptions) -> Result<Self> {
         let mut budget = MemoryBudget::new(options.common.memory_budget)?;
         let opened = Opened::open(source, &options.common, &mut budget)?;
+        if opened.signed {
+            return Err(Error::new(
+                ErrorKind::EditRefused,
+                "the xlsx has a digital signature, which any change makes invalid: \
+                 save it without one before editing it",
+            ));
+        }
         Ok(Self {
             zip: opened.zip,
             budget,
             sheets: opened.book.sheets,
             workbook: opened.workbook,
             opened: None,
-            encrypted: opened.encrypted,
+            password: opened.password,
+            temp: options.common.temp_dir(true),
             _not_sync: PhantomData,
         })
     }
@@ -102,25 +118,22 @@ impl<R: Read + Seek> Editor<R> {
     ///
     /// # Errors
     ///
-    /// - [`ErrorKind::UnsupportedFormat`] with a password in `options`, or
-    ///   for an encrypted Workbook without
-    ///   [`remove_password`](SaveOptions::remove_password): cellstream does
-    ///   not save an edited Workbook encrypted yet;
+    /// - [`ErrorKind::Usage`], before anything is written, with both a
+    ///   [`password`](SaveOptions::password) and
+    ///   [`remove_password`](SaveOptions::remove_password), or an empty
+    ///   password;
+    /// - [`ErrorKind::LimitExceeded`] for a password that is too long, before
+    ///   anything is written, and for an encrypted Workbook over 2 GiB;
     /// - [`ErrorKind::Corrupt`] for a part that ends past the file;
     /// - [`ErrorKind::MemoryBudgetExceeded`] if the index of the new package
     ///   does not fit;
-    /// - [`ErrorKind::Io`] if reading the source or writing `sink` fails.
-    #[expect(
-        clippy::needless_pass_by_value,
-        reason = "the signature of spec §6, as the options of every other call"
-    )]
+    /// - [`ErrorKind::Io`] if reading the source or writing `sink` fails, or
+    ///   the temporary file of the archive to encrypt.
     pub fn save<W: Write>(mut self, sink: W, options: SaveOptions) -> Result<W> {
-        if options.password.is_some() || (self.encrypted && !options.remove_password) {
-            return Err(Error::new(
-                ErrorKind::UnsupportedFormat,
-                "an edited xlsx cannot be saved with a password yet",
-            ));
-        }
+        let sink = match options.password_after(self.password.take(), Format::Xlsx)? {
+            Some(Password(password)) => Sink::encrypted(sink, self.temp.file()?, password),
+            None => Sink::Clear(sink),
+        };
         // Spec §6: the parts written anew have the default level.
         let level = WriteOptions::default().deflate_level()?;
         let mut copy = ZipArchive::with_level(BufWriter::new(sink), level);
@@ -129,7 +142,8 @@ impl<R: Read + Seek> Editor<R> {
         }
         copy.finish()?
             .into_inner()
-            .map_err(|error| Error::io("cannot write the output", error.into_error()))
+            .map_err(|error| Error::io("cannot write the output", error.into_error()))?
+            .finish()
     }
 
     /// Remembers that the Workbook was opened from `path`.

@@ -18,6 +18,7 @@ use crate::cfb::{CFB_SIGNATURE, CompoundFile, StreamReader};
 use crate::encryption::{self, BLOCK, CryptoApi, base64, try_passwords, utf16};
 use crate::le::get_u16;
 use crate::memory::{Charge, MemoryBudget};
+use crate::options::Password;
 use crate::reader::read_start;
 use crate::xml_reader::{Element, XmlEvent, XmlReader};
 use crate::{Error, ErrorKind, Result};
@@ -109,13 +110,16 @@ impl<R: Read + Seek> Package<R> {
             return Err(broken("it is a Compound File with no encrypted Workbook"));
         };
         let mut charge = Charge::default();
-        let cipher = read_info(StreamReader::new(&mut *file, info), &mut charge, budget)
+        let opened = read_info(StreamReader::new(&mut *file, info), &mut charge, budget)
             .and_then(|bytes| Encryption::parse(&bytes, budget))
             .and_then(|encryption| {
-                try_passwords("xlsx", password, |password| encryption.open(password))
+                try_passwords("xlsx", password, |password| {
+                    let opened = encryption.open(password)?;
+                    Ok(opened.map(|opened| (opened, Password(password.to_owned()))))
+                })
             });
         charge.clear(budget);
-        let (cipher, integrity) = cipher?;
+        let ((cipher, integrity), password) = opened?;
         let Some(package) = file.find_stream(PACKAGE_STREAM, budget)? else {
             return Err(broken("it is encrypted, but has no EncryptedPackage"));
         };
@@ -137,6 +141,7 @@ impl<R: Read + Seek> Package<R> {
             len,
             position: 0,
             cipher,
+            password,
             segment: [0; SEGMENT],
             loaded: None,
         })))
@@ -144,8 +149,13 @@ impl<R: Read + Seek> Package<R> {
 }
 
 impl<R> Package<R> {
-    pub(super) fn is_encrypted(&self) -> bool {
-        matches!(self, Self::Encrypted(_))
+    /// The password that opened the archive, not always the one given (spec
+    /// §9.5); `None` for one in clear.
+    pub(super) fn password(&self) -> Option<&Password> {
+        match self {
+            Self::Clear(_) => None,
+            Self::Encrypted(package) => Some(&package.password),
+        }
     }
 }
 
@@ -218,6 +228,7 @@ pub(super) struct Decrypted<R> {
     len: u64,
     position: u64,
     cipher: Cipher,
+    password: Password,
     segment: [u8; SEGMENT],
     /// The number of the segment in `segment`.
     loaded: Option<u32>,

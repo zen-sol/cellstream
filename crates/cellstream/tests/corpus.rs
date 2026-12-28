@@ -10,7 +10,10 @@ use std::sync::LazyLock;
 use std::thread;
 
 use cellstream::export::{self, Database, ExportOptions};
-use cellstream::{ConversionReport, ConvertOptions, SheetSelector, convert_path, open_path};
+use cellstream::{
+    ConversionReport, ConvertOptions, EditOptions, ErrorKind, SheetSelector, convert_path,
+    edit_path, open_path,
+};
 use quick_xml::events::Event;
 use sha2::{Digest, Sha256};
 
@@ -170,6 +173,29 @@ fn the_corpus_counts_its_unread_contents() {
         ))
     });
     insta::assert_snapshot!(lines.into_iter().flatten().collect::<String>());
+}
+
+// Spec §9.6: the files that Excel signed, and the same one without signature.
+#[test]
+fn the_signed_workbooks_of_the_corpus_are_refused() {
+    let dir = corpus_dir().join("poi/test-data/xmldsign");
+    if !dir.exists() {
+        return;
+    }
+    for (name, refused) in [
+        ("hello-world-signed.xlsx", true),
+        ("ms-office-2010-signed.xlsx", true),
+        ("hello-world-unsigned.xlsx", false),
+    ] {
+        let opened = edit_path(dir.join(name), EditOptions::default());
+        let kind = opened.map(drop).map_err(|error| error.kind());
+        let expected = if refused {
+            Err(ErrorKind::EditRefused)
+        } else {
+            Ok(())
+        };
+        assert_eq!(kind, expected, "{name}");
+    }
 }
 
 // Spec §6, #473: each file converted to each File Format, without a panic,

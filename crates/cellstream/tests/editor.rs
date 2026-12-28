@@ -119,6 +119,11 @@ fn a_path_is_replaced_by_the_saved_workbook() {
 
 /// An xlsx whose `[Content_Types].xml` is what `change` makes of it.
 fn with_types(change: impl Fn(&str) -> String) -> Vec<u8> {
+    with_part("[Content_Types].xml", change)
+}
+
+/// An xlsx whose part `part` is what `change` makes of it.
+fn with_part(part: &str, change: impl Fn(&str) -> String) -> Vec<u8> {
     let file = xlsx(&["Data"], None);
     let mut source = zip::ZipArchive::new(Cursor::new(file)).unwrap();
     let mut target = zip::ZipWriter::new(Cursor::new(Vec::new()));
@@ -127,7 +132,7 @@ fn with_types(change: impl Fn(&str) -> String) -> Vec<u8> {
         let name = entry.name().unwrap().into_owned();
         let mut data = String::new();
         entry.read_to_string(&mut data).unwrap();
-        if name == "[Content_Types].xml" {
+        if name == part {
             data = change(&data);
         }
         target
@@ -388,36 +393,166 @@ fn a_missing_file_is_io() {
     assert_eq!(error.kind(), ErrorKind::Io);
 }
 
-// Spec §9.6: an encrypted Workbook is never written in clear unless asked;
-// writing it encrypted is still to come (#889 12.1e).
+/// An xlsx with one more package relationship, of type `kind`.
+fn related(kind: &str) -> Vec<u8> {
+    with_part("_rels/.rels", |xml| {
+        let more = format!(r#"<Relationship Id="s" Type="{kind}" Target="more.bin"/>"#);
+        let changed = xml.replace("</Relationships>", &(more + "</Relationships>"));
+        assert_ne!(changed, xml);
+        changed
+    })
+}
+
+// Spec §9.6: any change breaks the signature of the Workbook
+// ([ECMA-376-2] §6.5.4.3), which the Reader ignores.
 #[test]
-fn an_encrypted_workbook_is_not_saved_in_clear_by_itself() {
-    let file = xlsx(&["Data"], Some("secret"));
-    let error = open(file.clone(), EditOptions::default()).unwrap_err();
+fn a_signed_workbook_is_refused() {
+    let signed = related(
+        "http://schemas.openxmlformats.org/package/2006/relationships/digital-signature/origin",
+    );
+    let error = open(signed.clone(), EditOptions::default()).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::EditRefused);
+    assert!(error.to_string().contains("digital signature"), "{error}");
+    let options = cellstream::ReadOptions::default();
+    assert!(cellstream::Reader::open(Cursor::new(signed), options).is_ok());
+}
+
+// Spec §9.6: the signature of the VBA project is copied with it.
+#[test]
+fn a_signed_vba_project_is_copied() {
+    let macros = fs::read(fixture("editing/macro-as.xlsx")).unwrap();
+    let mut zip = zip::ZipWriter::new_append(Cursor::new(macros)).unwrap();
+    let relationships = r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.microsoft.com/office/2006/relationships/vbaProjectSignature" Target="vbaProjectSignature.bin"/></Relationships>"#;
+    for (name, data) in [
+        ("xl/_rels/vbaProject.bin.rels", relationships),
+        ("xl/vbaProjectSignature.bin", "signature"),
+    ] {
+        zip.start_file(name, zip::write::SimpleFileOptions::DEFAULT)
+            .unwrap();
+        zip.write_all(data.as_bytes()).unwrap();
+    }
+    let file = zip.finish().unwrap().into_inner();
+    let editor = open(file.clone(), EditOptions::default()).unwrap();
+    let copy = editor.save(Vec::new(), SaveOptions::default()).unwrap();
+    assert!(same(&copy, &file));
+}
+
+/// What saving `file`, opened with `password`, as `options` say gives.
+fn resave(file: &[u8], password: &str, options: SaveOptions) -> cellstream::Result<Vec<u8>> {
+    let edit = EditOptions::default().password(password);
+    open(file.to_vec(), edit).unwrap().save(Vec::new(), options)
+}
+
+/// The package in `file`, which opens only with `password`.
+fn decrypted(file: &[u8], password: &str) -> Vec<u8> {
+    assert!(!file.starts_with(b"PK"));
+    let error = open(file.to_vec(), EditOptions::default()).unwrap_err();
     assert_eq!(error.kind(), ErrorKind::Encrypted);
+    let clear = SaveOptions::default().remove_password(true);
+    resave(file, password, clear).unwrap()
+}
 
-    let options = EditOptions::default().password("secret");
-    let dir = tempfile::tempdir().unwrap();
-    let target = dir.path().join("out.xlsx");
-    let editor = open(file.clone(), options.clone()).unwrap();
-    let error = editor
-        .save_path(&target, SaveOptions::default())
-        .unwrap_err();
-    assert_eq!(error.kind(), ErrorKind::UnsupportedFormat);
-    assert_eq!(names(dir.path()), [""; 0]);
-
-    let editor = open(file, options).unwrap();
-    let save = SaveOptions::default().remove_password(true);
-    let clear = editor.save(Vec::new(), save).unwrap();
-    assert!(same(&clear, &xlsx(&["Data"], None)));
+// Spec §9.6: with the password it was opened with, in Agile with AES-256
+// also a file that LibreOffice encrypted with AES-128.
+#[test]
+fn an_encrypted_workbook_keeps_its_password() {
+    let excel = fs::read(fixture("protection-encrypted.xlsx")).unwrap();
+    let standard = fs::read(fixture("../libreoffice/encrypted/standard.xlsx")).unwrap();
+    for (file, password) in [(excel, "cellstream"), (standard, "pàss€1")] {
+        let saved = resave(&file, password, SaveOptions::default()).unwrap();
+        assert!(same(
+            &decrypted(&saved, password),
+            &decrypted(&file, password)
+        ));
+        let agile = b"keyBits=\"256\"";
+        assert!(saved.windows(agile.len()).any(|bytes| bytes == agile));
+    }
 }
 
 #[test]
-fn a_password_to_save_with_is_never_ignored() {
-    let editor = open(xlsx(&["Data"], None), EditOptions::default()).unwrap();
-    let save = SaveOptions::default().password("secret");
-    let error = editor.save(Vec::new(), save).unwrap_err();
-    assert_eq!(error.kind(), ErrorKind::UnsupportedFormat);
+fn an_encrypted_workbook_is_saved_on_its_path() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("a.xlsx");
+    fs::write(&path, xlsx(&["Data"], Some("secret"))).unwrap();
+    let editor = edit_path(&path, EditOptions::default().password("secret")).unwrap();
+    editor.save_path(&path, SaveOptions::default()).unwrap();
+    let saved = fs::read(&path).unwrap();
+    assert!(same(&decrypted(&saved, "secret"), &xlsx(&["Data"], None)));
+    assert_eq!(names(dir.path()), ["a.xlsx"]);
+}
+
+// Spec §9.6: another password, also for a Workbook in clear, whose password
+// at the opening is ignored.
+#[test]
+fn a_workbook_is_saved_with_another_password() {
+    let clear = xlsx(&["Data"], None);
+    let save = SaveOptions::default().password("other");
+    for file in [clear.clone(), xlsx(&["Data"], Some("secret"))] {
+        let saved = resave(&file, "secret", save.clone()).unwrap();
+        assert!(same(&decrypted(&saved, "other"), &clear));
+        let wrong = open(saved, EditOptions::default().password("secret")).unwrap_err();
+        assert!(wrong.is_wrong_password());
+    }
+    for save in [
+        SaveOptions::default(),
+        SaveOptions::default().remove_password(true),
+    ] {
+        assert!(same(&resave(&clear, "secret", save).unwrap(), &clear));
+    }
+}
+
+// Spec §9.6 (user decision, #889 12.0c, D7): the password that opened the
+// Workbook is the one that stays, not a wrong one given for it.
+#[test]
+fn the_fixed_password_of_excel_stays() {
+    let file = fs::read(fixture("velvet-sweatshop.xlsx")).unwrap();
+    let clear = |file: &[u8]| {
+        assert!(!file.starts_with(b"PK"));
+        resave(file, "", SaveOptions::default().remove_password(true)).unwrap()
+    };
+    for given in ["", "wrong"] {
+        let saved = resave(&file, given, SaveOptions::default()).unwrap();
+        assert!(same(&clear(&saved), &clear(&file)), "{given}");
+    }
+}
+
+// Spec §9.5, §9.6: refused before anything is written.
+#[test]
+fn a_wrong_choice_of_the_password_leaves_the_destination() {
+    let dir = tempfile::tempdir().unwrap();
+    let target = dir.path().join("a.xlsx");
+    fs::write(&target, b"old").unwrap();
+    let password = |text: &str| SaveOptions::default().password(text);
+    let long = "a".repeat(256);
+    for file in [xlsx(&["Data"], None), xlsx(&["Data"], Some("secret"))] {
+        for (save, kind) in [
+            (password("other").remove_password(true), ErrorKind::Usage),
+            (password("").remove_password(true), ErrorKind::Usage),
+            (password(""), ErrorKind::Usage),
+            (password(&long), ErrorKind::LimitExceeded),
+        ] {
+            let edit = EditOptions::default().password("secret");
+            let editor = open(file.clone(), edit).unwrap();
+            let error = editor.save_path(&target, save).unwrap_err();
+            assert_eq!(error.kind(), kind);
+            assert_eq!(fs::read(&target).unwrap(), b"old");
+            assert_eq!(names(dir.path()), ["a.xlsx"]);
+        }
+    }
+}
+
+// Spec §9.5, §10.3: the archive to encrypt is a temporary file of the
+// directory of the options; a Workbook in clear needs none.
+#[test]
+fn encrypting_uses_the_temporary_directory() {
+    let options = EditOptions::default()
+        .password("secret")
+        .temp_dir("missing-directory");
+    let editor = open(xlsx(&["Data"], None), options.clone()).unwrap();
+    editor.save(Vec::new(), SaveOptions::default()).unwrap();
+    let editor = open(xlsx(&["Data"], Some("secret")), options).unwrap();
+    let error = editor.save(Vec::new(), SaveOptions::default()).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::Io);
 }
 
 #[test]
