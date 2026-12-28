@@ -6,6 +6,8 @@ Il motivo è l'Editing futuro a memoria bassa, che assumiamo sia una riscrittura
 
 Il livello grezzo resta interno: nessuna API pubblica nella v1.
 
+**Nota (2026-12-28)**: l'Editing della Fase 12 mostra che il livello grezzo riconosce le unità sconosciute ma non ne dà i byte originali. Li aggiunge l'Editing, con un percorso suo accanto a Reader e Writer ([ADR 0006](0006-editing-beside-reader-and-writer.md)).
+
 ## Considered Options
 
 - *Parser diretto verso il modello*: più semplice e un po' più veloce, ma scarta subito ciò che il modello non rappresenta. L'Editing richiederebbe di rifare ogni lettore e ogni scrittore.

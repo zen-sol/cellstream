@@ -65,6 +65,24 @@ final class SheetWriter {
     public function mergeCells(string $range): void;
 }
 
+// ── Editing (§9.6, Fase 12)
+final class Editor {
+    public static function open(string $path, ?Format $format = null, ?int $memoryBudget = null,
+        ?string $tempDir = null, ?CsvOptions $csv = null, #[\SensitiveParameter] ?string $password = null): self;
+    /** @return list<string> */
+    public function sheetNames(): array;
+    public function selectSheet(string|int $nameOrIndex): void;   // prima: il primo foglio di lavoro visibile
+    public function setCell(string $cell, mixed $value): void;                     // 'B5'; un valore o una Cell; null svuota, lo Style resta
+    public function setCellAt(int $row, int $column, mixed $value): void;          // da 1
+    public function setCellAtIndex(int $rowIndex, int $columnIndex, mixed $value): void;   // da 0
+    public function setStyle(string $range, Style $style): void;   // solo le proprietà date
+    public function clearStyle(string $range): void;
+    /** @param array<int, mixed> $values come addRow */
+    public function appendRow(array $values): void;
+    /** null = lo stesso file; chiude l'Editor anche se fallisce */
+    public function save(?string $path = null, #[\SensitiveParameter] ?string $password = null, bool $removePassword = false): void;
+}
+
 // ── Conversion
 /** @param string|int|null $csvSheet */
 function convert(string $from, string $to, ?Format $fromFormat = null, ?Format $toFormat = null,
