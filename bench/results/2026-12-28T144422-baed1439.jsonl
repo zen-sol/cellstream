@@ -1,0 +1,16 @@
+{"library":"cellstream","version":"0.3.0","format":"csv","dataset":"M","operation":"write","private_net":315597,"processes":20}
+{"library":"cellstream","version":"0.3.0","format":"csv","dataset":"M","operation":"read","private_net":233472,"processes":20}
+{"library":"cellstream","version":"0.3.0","format":"xls","dataset":"L","operation":"write","private_net":1864704,"processes":20}
+{"library":"cellstream","version":"0.3.0","format":"xls","dataset":"L","operation":"read","private_net":1514086,"processes":20}
+{"library":"cellstream","version":"0.3.0","format":"xlsx","dataset":"M","operation":"write","private_net":2427494,"processes":20}
+{"library":"cellstream","version":"0.3.0","format":"xlsx","dataset":"M","operation":"read","private_net":1722777,"processes":20}
+{"library":"cellstream","version":"0.3.0","format":"ods","dataset":"M","operation":"write","private_net":1081139,"processes":20}
+{"library":"cellstream","version":"0.3.0","format":"ods","dataset":"M","operation":"read","private_net":456499,"processes":20}
+{"library":"openspout","version":"v4.33.0","format":"csv","dataset":"M","operation":"write","private_net":181248,"processes":20}
+{"library":"openspout","version":"v4.33.0","format":"csv","dataset":"M","operation":"read","private_net":250675,"processes":20}
+{"library":"openspout","version":"v4.33.0","format":"xlsx","dataset":"M","operation":"write","private_net":887193,"processes":20}
+{"library":"openspout","version":"v4.33.0","format":"xlsx","dataset":"M","operation":"read","private_net":2886861,"processes":20}
+{"library":"openspout","version":"v4.33.0","format":"ods","dataset":"M","operation":"write","private_net":873267,"processes":20}
+{"library":"openspout","version":"v4.33.0","format":"ods","dataset":"M","operation":"read","private_net":570777,"processes":20}
+{"library":"fgetcsv","version":"8.3.37","format":"csv","dataset":"M","operation":"write","private_net":183296,"processes":20}
+{"library":"fgetcsv","version":"8.3.37","format":"csv","dataset":"M","operation":"read","private_net":106086,"processes":20}

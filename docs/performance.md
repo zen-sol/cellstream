@@ -28,6 +28,21 @@ Measured from PHP 8.3, through the Binding, on mixed data (integers, decimals, s
 | csv read | **2.0** | 1.1 | 1,066 | 0.5 |
 | csv write | **2.5** | 0.6 | 1,078 | 0.5 |
 
+**Private memory per process, 20 processes**, in MiB, on the same rows: 20 PHP processes forked from one, with opcache enabled and already warm, each adding the peak of its private pages (`Private_Clean` and `Private_Dirty`), net of 20 processes that only load the harness. It leaves out what the processes share, such as the code of the extension, and is what one more worker costs the machine. PhpSpreadsheet was not measured: 20 of its processes do not fit in RAM.
+
+| | cellstream | OpenSpout | `fgetcsv`, `fputcsv` |
+|---|---:|---:|---:|
+| xlsx read | **1.6** | 2.8 |  |
+| xlsx write | **2.3** | 0.8 |  |
+| ods read | **0.4** | 0.5 |  |
+| ods write | **1.0** | 0.8 |  |
+| xls read | **1.4** | not supported |  |
+| xls write | **1.8** | not supported |  |
+| csv read | **0.2** | 0.2 | 0.1 |
+| csv write | **0.3** | 0.2 | 0.2 |
+
+The cellstream of this table is newer than 0.3.0: it keeps at most 1 MiB of strings in memory when reading and 2 MiB when writing, against the 4 MiB of 0.3.0.
+
 **Memory on 1,048,576 rows**, in MiB. PhpSpreadsheet keeps every cell, and was stopped at 8 GiB.
 
 | | cellstream | OpenSpout | PhpSpreadsheet | `fgetcsv`, `fputcsv` |
@@ -39,7 +54,7 @@ Measured from PHP 8.3, through the Binding, on mixed data (integers, decimals, s
 | csv read | **2.2** | 0.9 | over 8,192 | 0.5 |
 | csv write | **2.7** | 0.6 | over 8,192 | 0.6 |
 
-OpenSpout and the csv functions of PHP stream too, and use less memory. In xlsx and xls, a file whose strings are all different takes about 4 MiB more than one that repeats them, to keep or deduplicate them, and the rest goes to a temporary file.
+OpenSpout and the csv functions of PHP stream too, and their peak RSS is lower. In xlsx and xls, with 0.3.0, a file whose strings are all different takes about 4 MiB more than one that repeats them, to keep or deduplicate them, and the rest goes to a temporary file.
 
 xlsx and ods are compressed at level 5 of zlib; `WriteOptions::compression`, or `compression:` of `Writer::create` in PHP, takes any level from 1, the fastest, to 9, the smallest file.
 
