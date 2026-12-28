@@ -25,6 +25,7 @@ use super::{corrupt, flag, unread};
 use crate::columns::DigitWidth;
 use crate::error::Poison;
 use crate::memory::{Charge, MemoryBudget};
+use crate::options::CommonOptions;
 use crate::properties::none_if_broken;
 use crate::reader::{self, SheetInfo, SheetKind, SheetSelector, SheetVisibility, find_sheet};
 use crate::row::{RowBuffer, RowRef};
@@ -168,34 +169,14 @@ impl<R: Read + Seek> Reader<R> {
     )]
     pub fn open(source: R, options: ReadOptions) -> Result<Self> {
         let mut budget = MemoryBudget::new(options.common.memory_budget)?;
-        // Spec §7.2: `Encrypted` comes before a declared format that differs.
-        let source = Package::open(source, options.common.password(), &mut budget)?;
-        Format::Xlsx.check_declared(options.common.format)?;
-        let encrypted = source.is_encrypted();
-        let mut zip = ZipSource::new(source, &mut budget)?;
-        let package = Relationships::read(&mut zip, PACKAGE_RELATIONSHIPS, "", &mut budget)?;
-        let workbook = package.office_document();
-        // Spec §5.6: without the relationship, where Excel writes the part.
-        let [core_part, app_part, custom_part] =
-            [&CORE_PROPERTIES, &EXTENDED_PROPERTIES, &CUSTOM_PROPERTIES].map(|part| {
-                package
-                    .target_of(part.relationship)
-                    .unwrap_or_else(|| part.name.to_owned())
-            });
-        package.release(&mut budget);
-        let workbook = workbook?;
-        // The Workbook part first, so that the error names it when both it
-        // and its relationships are missing.
-        if zip.entry(&workbook)?.is_none() {
-            return Err(missing(&workbook));
-        }
-        let relationships = Relationships::read(
-            &mut zip,
-            &relationships_part(&workbook),
-            &workbook,
-            &mut budget,
-        )?;
-        let read = read_workbook(&mut zip, &workbook, &relationships, &mut budget);
+        let Opened {
+            mut zip,
+            encrypted,
+            property_parts: [core_part, app_part, custom_part],
+            workbook,
+            relationships,
+            book,
+        } = Opened::open(source, &options.common, &mut budget)?;
         let styles_part = relationships.target_of(STYLES_REL);
         let theme_part = relationships.target_of(THEME_REL);
         let strings_part = relationships.target_of(SHARED_STRINGS_REL);
@@ -211,7 +192,7 @@ impl<R: Read + Seek> Reader<R> {
             parts,
             date1904,
             strict,
-        } = read?;
+        } = book;
         // Spec §9.1: missing Theme and styles.xml are tolerated.
         let theme = read_theme(&mut zip, theme_part.as_deref(), &mut budget)?;
         let stylesheet = read_stylesheet(&mut zip, styles_part.as_deref(), &theme, &mut budget)?;
@@ -527,6 +508,66 @@ impl<R: Read + Seek> Reader<R> {
     }
 }
 
+/// An xlsx just opened, as the Reader and the Editor both start.
+pub(super) struct Opened<R> {
+    pub(super) zip: ZipSource<Package<R>>,
+    pub(super) encrypted: bool,
+    /// The Core, the Extended and the Custom File Properties parts, maybe
+    /// missing.
+    property_parts: [String; 3],
+    /// The Workbook part.
+    workbook: String,
+    /// The relationships of the Workbook part.
+    relationships: Relationships,
+    pub(super) book: WorkbookPart,
+}
+
+impl<R: Read + Seek> Opened<R> {
+    /// Reads the package relationships, the Workbook part and its
+    /// relationships of the xlsx in `source`.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Reader::open`], which `budget` does not survive.
+    pub(super) fn open(
+        source: R,
+        options: &CommonOptions,
+        budget: &mut MemoryBudget,
+    ) -> Result<Self> {
+        // Spec §7.2: `Encrypted` comes before a declared format that differs.
+        let source = Package::open(source, options.password(), budget)?;
+        Format::Xlsx.check_declared(options.format)?;
+        let encrypted = source.is_encrypted();
+        let mut zip = ZipSource::new(source, budget)?;
+        let package = Relationships::read(&mut zip, PACKAGE_RELATIONSHIPS, "", budget)?;
+        let workbook = package.office_document()?;
+        // Spec §5.6: without the relationship, where Excel writes the part.
+        let property_parts =
+            [&CORE_PROPERTIES, &EXTENDED_PROPERTIES, &CUSTOM_PROPERTIES].map(|part| {
+                package
+                    .target_of(part.relationship)
+                    .unwrap_or_else(|| part.name.to_owned())
+            });
+        package.release(budget);
+        // The Workbook part first, so that the error names it when both it
+        // and its relationships are missing.
+        if zip.entry(&workbook)?.is_none() {
+            return Err(missing(&workbook));
+        }
+        let part = relationships_part(&workbook);
+        let relationships = Relationships::read(&mut zip, &part, &workbook, budget)?;
+        let book = read_workbook(&mut zip, &workbook, &relationships, budget)?;
+        Ok(Self {
+            zip,
+            encrypted,
+            property_parts,
+            workbook,
+            relationships,
+            book,
+        })
+    }
+}
+
 /// A relationship of a part ([ECMA-376-2] §6.5.3).
 struct Relationship {
     id: String,
@@ -715,8 +756,8 @@ impl Relationships {
 }
 
 /// What `workbook.xml` gives.
-struct WorkbookPart {
-    sheets: Vec<SheetInfo>,
+pub(super) struct WorkbookPart {
+    pub(super) sheets: Vec<SheetInfo>,
     /// The index of the active one among `sheets`, 0 if it is not there.
     active: usize,
     parts: Vec<Option<String>>,

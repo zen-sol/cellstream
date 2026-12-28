@@ -1,0 +1,145 @@
+//! The facade of Editing over every File Format (spec §6, §9.6).
+
+use std::fs::File;
+use std::io::{Read, Seek, Write};
+use std::path::Path;
+
+use crate::memory::MemoryBudget;
+use crate::reader::{detect_format, open_file};
+use crate::{EditOptions, Error, ErrorKind, Format, Result, SaveOptions, SheetInfo, xlsx};
+
+/// An existing Workbook open for Editing: it is saved as a new file, or over
+/// the same one, with what no change touches as it was, also what cellstream
+/// does not read, such as charts and macros.
+///
+/// Only xlsx for now, and no change yet: the other File Formats give
+/// [`ErrorKind::UnsupportedFormat`].
+///
+/// Saving closes the Editor; dropping it discards the changes. Nothing
+/// checks whether another program changed the file in the meantime: the last
+/// one that saves wins.
+///
+/// # Examples
+///
+/// ```
+/// use std::io::Cursor;
+///
+/// use cellstream::{EditOptions, Editor, Format, SaveOptions, WriteOptions, Writer};
+///
+/// let mut writer = Writer::create(Vec::new(), Format::Xlsx, WriteOptions::default())?;
+/// writer.start_sheet("Data", &[])?;
+/// let file = Cursor::new(writer.finish()?);
+///
+/// let editor = Editor::open(file, EditOptions::default())?;
+/// assert_eq!(editor.sheets()[0].name(), "Data");
+/// let saved = editor.save(Vec::new(), SaveOptions::default())?;
+/// assert!(!saved.is_empty());
+/// # Ok::<(), cellstream::Error>(())
+/// ```
+#[non_exhaustive]
+#[derive(Debug)]
+pub enum Editor<R> {
+    /// An xlsx Workbook.
+    Xlsx(xlsx::Editor<R>),
+}
+
+impl<R: Read + Seek> Editor<R> {
+    /// Opens the Workbook in `source` to change it, recognising its File
+    /// Format from the content; csv must be declared in `options`.
+    ///
+    /// # Errors
+    ///
+    /// - [`ErrorKind::Usage`] for a Memory Budget below 1 MiB, or a declared
+    ///   format other than the content;
+    /// - [`ErrorKind::UnsupportedFormat`] for csv, xls and ods, which cannot
+    ///   be edited yet, and for content that is not a Workbook;
+    /// - [`ErrorKind::Encrypted`] for an encrypted Workbook that the password
+    ///   of `options` does not open;
+    /// - [`ErrorKind::Corrupt`] for a Workbook that cannot be read;
+    /// - [`ErrorKind::MemoryBudgetExceeded`] if the index of the file or its
+    ///   Sheets do not fit in the Memory Budget;
+    /// - [`ErrorKind::Io`] if reading the source fails.
+    pub fn open(mut source: R, options: EditOptions) -> Result<Self> {
+        let declared = options.common.format;
+        let format = if declared == Some(Format::Csv) {
+            Format::Csv
+        } else {
+            let mut budget = MemoryBudget::new(options.common.memory_budget)?;
+            detect_format(&mut source, &mut budget)?
+        };
+        if format == Format::Xlsx {
+            return xlsx::Editor::open(source, options).map(Self::Xlsx);
+        }
+        format.check_declared(declared)?;
+        Err(Error::new(
+            ErrorKind::UnsupportedFormat,
+            format!("editing {} is not supported yet", format.extension()),
+        ))
+    }
+
+    /// The Sheets of the Workbook in their order, with their visibility and
+    /// their kind (spec §9.0).
+    pub fn sheets(&self) -> &[SheetInfo] {
+        match self {
+            Self::Xlsx(editor) => editor.sheets(),
+        }
+    }
+
+    /// Writes the Workbook to `sink`, which it returns. The Editor is closed
+    /// even if saving fails, and `sink` can then hold a part of the file.
+    ///
+    /// # Errors
+    ///
+    /// See the Editor of each File Format, for example
+    /// [`xlsx::Editor::save`].
+    pub fn save<W: Write>(self, sink: W, options: SaveOptions) -> Result<W> {
+        match self {
+            Self::Xlsx(editor) => editor.save(sink, options),
+        }
+    }
+
+    /// Writes the Workbook to the file at `path`, replacing the one that is
+    /// there, also the one that is open: `path` stays as it was if anything
+    /// fails (spec §10.4). The Editor is closed even if saving fails.
+    ///
+    /// # Errors
+    ///
+    /// See the Editor of each File Format, for example
+    /// [`xlsx::Editor::save_path`].
+    pub fn save_path(self, path: impl AsRef<Path>, options: SaveOptions) -> Result<()> {
+        match self {
+            Self::Xlsx(editor) => editor.save_path(path, options),
+        }
+    }
+}
+
+impl<R> Editor<R> {
+    /// The File Format of the Workbook, which saving keeps.
+    pub fn format(&self) -> Format {
+        match self {
+            Self::Xlsx(_) => Format::Xlsx,
+        }
+    }
+}
+
+/// Opens the Workbook at `path` to change it, as [`Editor::open`];
+/// [`Editor::save_path`] writes it, also to the same path.
+///
+/// # Errors
+///
+/// As [`Editor::open`], and [`ErrorKind::Io`] if the file cannot be opened.
+///
+/// # Examples
+///
+/// ```
+/// use cellstream::{EditOptions, SaveOptions, edit_path};
+///
+/// fn copy(from: &str, to: &str) -> cellstream::Result<()> {
+///     let editor = edit_path(from, EditOptions::default())?;
+///     editor.save_path(to, SaveOptions::default())
+/// }
+/// # let _ = copy;
+/// ```
+pub fn edit_path(path: impl AsRef<Path>, options: EditOptions) -> Result<Editor<File>> {
+    Editor::open(open_file(path.as_ref())?, options)
+}

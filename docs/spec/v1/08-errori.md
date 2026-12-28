@@ -15,6 +15,7 @@
 | `LimitExceeded` | limite del File Format di destinazione; il messaggio nomina il limite | recuperabile |
 | `InvalidValue` | valore che il formato non sa rappresentare | recuperabile |
 | `MemoryBudgetExceeded` | struttura che non può riversarsi su disco oltre il budget | avvelena |
+| `EditRefused` | modifica che il file ricevuto non permette (§9.6): un file firmato, una Cell coperta da un'unione, una Cell che non è la prima di una matrice, un'intestazione di tabella; il messaggio dice il motivo, la posizione lo Sheet e la Cell (decisione dell'utente, [Fase 12, 12.1c](https://github.com/zen-sol/cellstream/issues/889), 2026-12-28) | (in apertura o in `save`, che chiude l'`Editor`) |
 | `Usage` | uso scorretto dell'API, oggetto avvelenato, opzioni non valide o in conflitto in Rust | recuperabile |
 
 ### 8.2 Recuperabili e avvelenanti
@@ -47,6 +48,7 @@ Interfaccia marcatore `CellStream\Exception extends \Throwable` con `getSheet():
 | LimitExceeded | `CellStream\LimitExceeded` | `\DomainException` |
 | InvalidValue | `CellStream\InvalidValue` | `\DomainException` |
 | MemoryBudgetExceeded | `CellStream\MemoryBudgetExceeded` | `\RuntimeException` |
+| EditRefused | `CellStream\EditRefused` | `\RuntimeException` |
 | Usage | `CellStream\InvalidUsage` | `\LogicException` |
 
 - Da PHP si costruiscono con gli argomenti di `\Exception`: `__construct(string $message = '', int $code = 0, ?\Throwable $previous = null)`; un'eccezione costruita da PHP non ha posizione, e ogni getter di posizione dà `null` (decisione dell'utente, [7.5](https://github.com/zen-sol/cellstream/issues/471)).

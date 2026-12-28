@@ -29,7 +29,7 @@ pub struct ReadOptions {
     pub(crate) raw_dates: bool,
 }
 
-/// The options [`ReadOptions`] and [`WriteOptions`] share.
+/// The options [`ReadOptions`], [`WriteOptions`] and [`EditOptions`] share.
 #[derive(Debug, Clone)]
 pub(crate) struct CommonOptions {
     pub(crate) memory_budget: usize,
@@ -70,6 +70,12 @@ impl CommonOptions {
     /// message.
     pub(crate) fn password(&self) -> Option<&str> {
         self.password.as_ref().map(|Password(text)| text.as_str())
+    }
+
+    /// Takes the password to open a Workbook with: an empty one counts as
+    /// not given.
+    fn set_opening_password(&mut self, password: String) {
+        self.password = (!password.is_empty()).then_some(Password(password));
     }
 
     /// Where the temporary files go, `encrypted` for a Workbook with a
@@ -132,8 +138,103 @@ impl ReadOptions {
     /// an encrypted temporary file as large as the ods.
     #[must_use]
     pub fn password(mut self, password: impl Into<String>) -> Self {
-        let password = password.into();
-        self.common.password = (!password.is_empty()).then_some(Password(password));
+        self.common.set_opening_password(password.into());
+        self
+    }
+}
+
+/// Options to open an existing Workbook for Editing.
+///
+/// # Examples
+///
+/// ```
+/// use cellstream::EditOptions;
+///
+/// let options = EditOptions::default()
+///     .memory_budget(16 * 1024 * 1024)
+///     .temp_dir("/var/tmp");
+/// # let _ = options;
+/// ```
+#[non_exhaustive]
+#[derive(Debug, Clone, Default)]
+pub struct EditOptions {
+    pub(crate) common: CommonOptions,
+}
+
+impl EditOptions {
+    /// The Memory Budget in bytes, one for opening, the changes and saving;
+    /// 64 MiB by default, at least 1 MiB (a smaller value gives
+    /// [`ErrorKind::Usage`](crate::ErrorKind::Usage) when opening).
+    #[must_use]
+    pub fn memory_budget(mut self, bytes: usize) -> Self {
+        self.common.memory_budget = bytes;
+        self
+    }
+
+    /// The directory of the temporary files; [`std::env::temp_dir`] by
+    /// default. cellstream never creates it.
+    #[must_use]
+    pub fn temp_dir(mut self, dir: impl Into<PathBuf>) -> Self {
+        self.common.temp_dir = Some(dir.into());
+        self
+    }
+
+    /// The File Format of the Workbook. By default it is recognised from the
+    /// content; csv must always be declared.
+    #[must_use]
+    pub fn format(mut self, format: Format) -> Self {
+        self.common.format = Some(format);
+        self
+    }
+
+    /// The options of a csv, ignored for the other File Formats.
+    #[must_use]
+    pub fn csv(mut self, csv: CsvOptions) -> Self {
+        self.common.csv = csv;
+        self
+    }
+
+    /// The password of an encrypted Workbook, as
+    /// [`ReadOptions::password`]: ignored for one that is not encrypted.
+    #[must_use]
+    pub fn password(mut self, password: impl Into<String>) -> Self {
+        self.common.set_opening_password(password.into());
+        self
+    }
+}
+
+/// Options to save a Workbook open for Editing.
+///
+/// # Examples
+///
+/// ```
+/// use cellstream::SaveOptions;
+///
+/// let options = SaveOptions::default().remove_password(true);
+/// # let _ = options;
+/// ```
+#[non_exhaustive]
+#[derive(Debug, Clone, Default)]
+pub struct SaveOptions {
+    pub(crate) password: Option<Password>,
+    pub(crate) remove_password: bool,
+}
+
+impl SaveOptions {
+    /// Encrypts the saved Workbook with `password`, which never appears in
+    /// an error or in the `Debug` of the options. Not supported yet: saving
+    /// gives [`ErrorKind::UnsupportedFormat`].
+    #[must_use]
+    pub fn password(mut self, password: impl Into<String>) -> Self {
+        self.password = Some(Password(password.into()));
+        self
+    }
+
+    /// Whether an encrypted Workbook is saved in clear, for anyone to open;
+    /// off by default, and ignored for one that is not encrypted.
+    #[must_use]
+    pub fn remove_password(mut self, remove: bool) -> Self {
+        self.remove_password = remove;
         self
     }
 }

@@ -127,7 +127,6 @@ impl<R: Read + Seek> ZipSource<R> {
     /// # Panics
     ///
     /// If `index` is not below the number of entries.
-    #[cfg_attr(not(test), expect(dead_code, reason = "for the Editor, #889 12.1c"))]
     pub(crate) fn raw_entry(&mut self, index: usize) -> Result<RawEntry<impl Read + use<R>>> {
         #[expect(clippy::indexing_slicing, reason = "documented under Panics")]
         let entry = &self.entries[index];

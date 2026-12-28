@@ -9,6 +9,7 @@ mod cell_metadata;
 mod core;
 mod custom;
 mod decrypt;
+mod editor;
 mod encrypt;
 pub(crate) mod package;
 mod reader;
@@ -31,6 +32,7 @@ use std::mem::take;
 pub(crate) use self::decrypt::INFO_STREAM;
 #[cfg(fuzzing)]
 pub(crate) use self::decrypt::{PACKAGE_STREAM, fuzz_info};
+pub use self::editor::Editor;
 use self::encrypt::Sink;
 use self::package::CHUNK;
 pub use self::reader::Reader;
