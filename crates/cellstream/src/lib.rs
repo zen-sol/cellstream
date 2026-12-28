@@ -12,6 +12,7 @@ mod convert;
 pub mod csv;
 mod date;
 mod deflate;
+mod editor;
 mod encryption;
 mod error;
 pub mod export;
@@ -56,11 +57,12 @@ mod zip_source;
 
 pub use convert::{ConversionReport, ConvertOptions, LossReason, Losses, convert_path};
 pub use date::{Date, DateTime, Duration};
+pub use editor::{Editor, edit_path};
 pub use error::{Error, ErrorKind, FormulaError, FormulaErrorReason, Location, Result};
 pub use memory::{DEFAULT_MEMORY_BUDGET, MIN_MEMORY_BUDGET};
 pub use options::{
-    CsvOptions, DateOrder, LineEnding, PageOrientation, ReadOptions, SheetOptions, StyleFidelity,
-    WriteOptions,
+    CsvOptions, DateOrder, EditOptions, LineEnding, PageOrientation, ReadOptions, SaveOptions,
+    SheetOptions, StyleFidelity, WriteOptions,
 };
 pub use properties::{DocumentProperties, PropertyValue, Timestamp};
 pub use range::CellRange;

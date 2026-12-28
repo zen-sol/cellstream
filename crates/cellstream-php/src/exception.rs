@@ -335,6 +335,7 @@ fn new(kind: ErrorKind, place: Place, message: &str, previous: Option<&Zval>) ->
         }
         ErrorKind::InvalidValue => InvalidValue { place }.into_zval(false),
         ErrorKind::MemoryBudgetExceeded => MemoryBudgetExceeded { place }.into_zval(false),
+        ErrorKind::EditRefused => EditRefused { place }.into_zval(false),
         ErrorKind::Usage => InvalidUsage { place }.into_zval(false),
         // A panic is a PHP `\Error` (§7.3), until the Binding learns it.
         _ => unreachable!("the Core has an ErrorKind without an exception class"),
@@ -568,6 +569,12 @@ exception!(
     "\\RuntimeException"
 );
 exception!(
+    EditRefused,
+    "CellStream\\EditRefused",
+    runtime_exception,
+    "\\RuntimeException"
+);
+exception!(
     InvalidUsage,
     "CellStream\\InvalidUsage",
     logic_exception,
@@ -587,5 +594,6 @@ pub fn register(module: ModuleBuilder) -> ModuleBuilder {
         .class::<InvalidValue>()
         .class::<InvalidFormula>()
         .class::<MemoryBudgetExceeded>()
+        .class::<EditRefused>()
         .class::<InvalidUsage>()
 }

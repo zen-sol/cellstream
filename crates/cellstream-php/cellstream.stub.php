@@ -502,6 +502,12 @@ final class MemoryBudgetExceeded extends \RuntimeException implements Exception
     public function __construct(string $message = "", int $code = 0, ?\Throwable $previous = null) {}
 }
 
+/** The Workbook does not allow the change, such as one with a digital signature; the message says why. */
+final class EditRefused extends \RuntimeException implements Exception
+{
+    public function __construct(string $message = "", int $code = 0, ?\Throwable $previous = null) {}
+}
+
 /**
  * The API was misused, the options conflict, or the object is unusable after
  * an earlier error, which `getPrevious()` then holds.

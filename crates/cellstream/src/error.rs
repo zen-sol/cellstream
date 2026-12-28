@@ -458,6 +458,7 @@ impl std::error::Error for Error {
 /// |---|---|
 /// | [`Io`](Self::Io), [`Corrupt`](Self::Corrupt), [`MemoryBudgetExceeded`](Self::MemoryBudgetExceeded) | poisons it: every later call fails with [`Usage`](Self::Usage) |
 /// | [`UnsupportedFormat`](Self::UnsupportedFormat), [`Encrypted`](Self::Encrypted) | raised when opening |
+/// | [`EditRefused`](Self::EditRefused) | raised when opening or saving with an [`Editor`](crate::Editor) |
 /// | [`LimitExceeded`](Self::LimitExceeded), [`InvalidValue`](Self::InvalidValue), [`Usage`](Self::Usage) | recoverable: the call has no effect |
 ///
 /// # Examples
@@ -492,6 +493,9 @@ pub enum ErrorKind {
     InvalidValue,
     /// A structure that cannot spill to disk outgrew the Memory Budget.
     MemoryBudgetExceeded,
+    /// The Workbook does not allow the change, such as one with a digital
+    /// signature: the message says why, the location the Sheet and the Cell.
+    EditRefused,
     /// The API was misused, the object is poisoned, or options conflict.
     Usage,
 }

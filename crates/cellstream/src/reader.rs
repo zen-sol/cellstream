@@ -561,14 +561,22 @@ pub(crate) fn find_sheet(sheets: &[SheetInfo], selector: SheetSelector<'_>) -> R
 /// assert_eq!(error.kind(), ErrorKind::Io);
 /// ```
 pub fn open_path(path: impl AsRef<Path>, options: ReadOptions) -> Result<Reader<File>> {
-    let path = path.as_ref();
-    let file = File::open(path)
-        .map_err(|source| Error::io(format!("cannot open '{}'", path.display()), source))?;
+    let file = open_file(path.as_ref())?;
     if options.common.format == Some(Format::Csv) {
         Reader::open_csv(file, options)
     } else {
         Reader::open(file, options)
     }
+}
+
+/// The file at `path`, open for reading.
+///
+/// # Errors
+///
+/// [`ErrorKind::Io`], with the path, if it cannot be opened.
+pub(crate) fn open_file(path: &Path) -> Result<File> {
+    File::open(path)
+        .map_err(|source| Error::io(format!("cannot open '{}'", path.display()), source))
 }
 
 /// The File Format of `source` from its content (spec §7.2), leaving the
@@ -580,7 +588,10 @@ pub fn open_path(path: impl AsRef<Path>, options: ReadOptions) -> Result<Reader<
 /// [`ErrorKind::UnsupportedFormat`] for anything else,
 /// [`ErrorKind::Corrupt`] for a ZIP or a Compound File that cannot be read,
 /// [`ErrorKind::Io`] if reading fails.
-fn detect_format<R: Read + Seek>(source: &mut R, budget: &mut MemoryBudget) -> Result<Format> {
+pub(crate) fn detect_format<R: Read + Seek>(
+    source: &mut R,
+    budget: &mut MemoryBudget,
+) -> Result<Format> {
     let failed = |source| Error::io("cannot read the input", source);
     let start = read_start(source)?;
     let format = if start == CFB_SIGNATURE {

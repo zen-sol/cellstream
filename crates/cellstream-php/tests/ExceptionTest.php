@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace CellStream\Tests;
 
 use CellStream\CorruptWorkbook;
+use CellStream\EditRefused;
 use CellStream\EncryptedWorkbook;
 use CellStream\Exception;
 use CellStream\InvalidUsage;
@@ -31,6 +32,7 @@ final class ExceptionTest extends TestCase
         yield 'LimitExceeded' => [LimitExceeded::class, \DomainException::class];
         yield 'InvalidValue' => [InvalidValue::class, \DomainException::class];
         yield 'MemoryBudgetExceeded' => [MemoryBudgetExceeded::class, \RuntimeException::class];
+        yield 'EditRefused' => [EditRefused::class, \RuntimeException::class];
         yield 'Usage' => [InvalidUsage::class, \LogicException::class];
     }
 

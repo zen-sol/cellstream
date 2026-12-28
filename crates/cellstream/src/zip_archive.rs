@@ -21,6 +21,7 @@ use flate2::write::DeflateEncoder;
 use flate2::{Compression, CrcReader};
 
 use crate::deflate::DeflateWriter;
+use crate::memory::{Charge, MemoryBudget};
 use crate::zip_source::{RawEntry, name_bytes};
 use crate::{Error, ErrorKind, Location, Result};
 
@@ -69,6 +70,9 @@ pub(crate) struct ZipArchive<W: Write> {
     level: Compression,
     /// The entries closed, for the central directory: one per part.
     entries: Vec<Record>,
+    /// The capacity of `entries` in the Memory Budget, once an entry is
+    /// copied; the names count on their own, all kept until the end.
+    charge: Charge,
     /// The open entry, its CRC and sizes still unknown.
     entry: Option<Record>,
     /// The uncompressed bytes written to the open entry.
@@ -155,6 +159,7 @@ impl<W: Write> ZipArchive<W> {
             }),
             level,
             entries: Vec::new(),
+            charge: Charge::default(),
             entry: None,
             entry_len: 0,
             crc: Hasher::new(),
@@ -248,6 +253,7 @@ impl<W: Write> ZipArchive<W> {
         rest_len: u64,
         rest_deflated_len: u64,
     ) -> Result<()> {
+        self.start(name)?;
         let len = head.len() as u64 + rest_len;
         let mut crc = Hasher::new();
         crc.update(head);
@@ -273,6 +279,7 @@ impl<W: Write> ZipArchive<W> {
         bytes: impl Read,
         len: u64,
     ) -> Result<()> {
+        self.start(name)?;
         let bytes = CrcReader::new(bytes);
         let entry = Record::whole(name, STORED, [len, len]);
         self.add_whole(entry, bytes, |read| read.crc().sum())
@@ -283,12 +290,23 @@ impl<W: Write> ZipArchive<W> {
     /// (spec §9.6). Without a data descriptor, unless it needs Zip64: the
     /// stored `mimetype` of an ods must have none.
     ///
+    /// Its name may already be there: two entries of the source with one
+    /// name are both copied. A received file can have any number of entries,
+    /// so what the central directory keeps of them counts in `budget`.
+    ///
     /// # Errors
     ///
-    /// As [`add_deflated_entry`](Self::add_deflated_entry), or the error of
-    /// the source.
-    #[cfg_attr(not(test), expect(dead_code, reason = "for the Editor, #889 12.1c"))]
-    pub(crate) fn add_raw_entry(&mut self, raw: RawEntry<impl Read>) -> Result<()> {
+    /// [`ErrorKind::MemoryBudgetExceeded`] if the entry does not fit in the
+    /// central directory, [`ErrorKind::Io`] if writing fails, or the error
+    /// of the source.
+    pub(crate) fn add_raw_entry(
+        &mut self,
+        raw: RawEntry<impl Read>,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        self.close_entry()?;
+        budget.reserve(raw.name.len())?;
+        self.charge.reserve(&mut self.entries, 1, budget)?;
         let entry = Record {
             flags: raw.flags,
             crc: raw.crc,
@@ -312,7 +330,7 @@ impl<W: Write> ZipArchive<W> {
             entry.flags |= DATA_DESCRIPTOR;
         }
         let described = entry.flags & DATA_DESCRIPTOR != 0;
-        entry.offset = self.start(&entry.name)?;
+        entry.offset = self.next_offset(&entry.name)?;
         let (header_crc, sizes) = if described {
             (0, [0; 2])
         } else {
@@ -457,11 +475,16 @@ impl<W: Write> ZipArchive<W> {
     /// its local header goes.
     fn start(&mut self, name: &str) -> Result<u64> {
         self.close_entry()?;
-        // shortcut: linear, fine for the parts we write; the Editor copies all
-        // the entries of a file it received, so a set of names then (12.1c).
+        // Linear, but only for the parts we write: a copied entry does not
+        // pass here.
         if self.entries.iter().any(|entry| entry.name == name) {
             return Err(unusable(name, "the part is already in the archive"));
         }
+        self.next_offset(name)
+    }
+
+    /// Where the local header of the next entry, `name`, goes.
+    fn next_offset(&mut self, name: &str) -> Result<u64> {
         if u16::try_from(name.len()).is_err() {
             return Err(unusable(name, "the part name is too long"));
         }
@@ -1052,10 +1075,11 @@ mod tests {
 
     /// `bytes` with every entry copied as it is.
     fn copy(bytes: Vec<u8>) -> Result<Vec<u8>> {
-        let mut source = ZipSource::new(Cursor::new(bytes), &mut crate::memory::budget())?;
+        let mut budget = crate::memory::budget();
+        let mut source = ZipSource::new(Cursor::new(bytes), &mut budget)?;
         let mut copy = ZipArchive::new(Vec::new());
         for index in 0..source.names().count() {
-            copy.add_raw_entry(source.raw_entry(index)?)?;
+            copy.add_raw_entry(source.raw_entry(index)?, &mut budget)?;
         }
         copy.finish()
     }
@@ -1133,6 +1157,28 @@ mod tests {
         assert_eq!(&copied[to + 8..to + 10], [0, 0]);
     }
 
+    // Spec §9.6: two entries with one name stay two, while a part we write
+    // cannot take the name of one that is there.
+    #[test]
+    fn copied_entries_can_share_a_name() {
+        let mut source = archive(&[("a.xml", b"<a/>"), ("b.xml", b"<b/>")]);
+        let at = central(&source);
+        let second = at + 46 + 5;
+        assert_eq!(&source[second + 46..second + 51], b"b.xml");
+        source[second + 46] = b'a';
+        let copied = copy(source).unwrap();
+        let to = central(&copied);
+        assert_eq!(&copied[to + 46..to + 51], b"a.xml");
+        assert_eq!(&copied[to + 51 + 46..to + 51 + 51], b"a.xml");
+
+        let mut budget = crate::memory::budget();
+        let mut source = ZipSource::new(Cursor::new(copied), &mut budget).unwrap();
+        let mut copy = ZipArchive::new(Vec::new());
+        copy.add_raw_entry(source.raw_entry(0).unwrap(), &mut budget)
+            .unwrap();
+        assert_eq!(copy.start_entry("a.xml").unwrap_err().kind(), ErrorKind::Io);
+    }
+
     // APPNOTE 4.4.8: an entry that would end past the file is broken.
     #[test]
     fn a_copied_entry_past_the_end_is_corrupt() {
@@ -1149,7 +1195,7 @@ mod tests {
     #[test]
     fn a_copied_entry_of_4_gib_is_zip64() {
         let mut zip = ZipArchive::new(Vec::new());
-        zip.add_raw_entry(RawEntry {
+        let raw = RawEntry {
             name: "a.xml".to_owned(),
             method: DEFLATED,
             flags: 0,
@@ -1157,8 +1203,9 @@ mod tests {
             compressed: 2,
             len: MAX_ENTRY_LEN + 1,
             data: &[3, 0][..],
-        })
-        .unwrap();
+        };
+        zip.add_raw_entry(raw, &mut crate::memory::budget())
+            .unwrap();
         let bytes = zip.finish().unwrap();
         // Version 45, data descriptor, CRC and sizes 0.
         assert_eq!(&bytes[4..8], [45, 0, 8, 0]);
