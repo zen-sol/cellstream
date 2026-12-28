@@ -70,8 +70,8 @@ function measure_command(string $extension, array $arguments): array
 }
 
 /**
- * Every measure whose "library format dataset operation" matches $only, as
- * the arguments of measure.php. A read starts from the file cellstream
+ * Every measure whose "library format dataset operation" matches $only and
+ * $among, as the arguments of measure.php. A read starts from the file cellstream
  * writes once in data/; a write goes to data/ too, out of the temporary
  * directory whose space the time runner measures, and is deleted after.
  * PhpSpreadsheet holds every Cell: of the datasets past the 2 million Cells
@@ -79,7 +79,7 @@ function measure_command(string $extension, array $arguments): array
  *
  * @return Generator<int, list<string>>
  */
-function measures(string $extension, string $only): Generator
+function measures(string $extension, string $only, string $among = ''): Generator
 {
     foreach (Libraries::all() as $name => $library) {
         foreach ($library->formats() as $format) {
@@ -88,7 +88,8 @@ function measures(string $extension, string $only): Generator
                     continue;
                 }
                 foreach (['write', 'read'] as $operation) {
-                    if (preg_match('{' . $only . '}', "$name $format $dataset->name $operation") !== 1) {
+                    $key = "$name $format $dataset->name $operation";
+                    if (preg_match('{' . $only . '}', $key) !== 1 || preg_match('{' . $among . '}', $key) !== 1) {
                         continue;
                     }
                     @mkdir(__DIR__ . '/data');

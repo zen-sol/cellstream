@@ -7,7 +7,8 @@
 //
 // Without files it reads every results/*.jsonl in the order of their names,
 // that is of their dates; the last line of a measure wins, also one without a
-// value ("failed", "timeout", "over"), which leaves it missing. Exits 1 unless
+// value ("failed", "timeout", "over"), which leaves it missing. The lines of
+// the private memory have no threshold and change none. Exits 1 unless
 // every threshold passes; with --only, unless every threshold whose name
 // matches REGEX does: the others are printed as informative, when they are
 // measured.
@@ -38,6 +39,9 @@ foreach ($files as $file) {
             ['library', 'format', 'dataset', 'operation'],
         ));
         assert(is_array($line));
+        if (array_key_exists('private_net', $line)) {
+            continue;
+        }
         // A time line has "median", a memory line has not; null in either, as
         // in a failed line, takes away the older value.
         if (array_key_exists('median', $line)) {

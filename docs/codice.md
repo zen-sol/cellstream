@@ -187,7 +187,8 @@ Ogni modulo registra le sue funzioni e classi con un proprio `register(module)`:
 | Una libreria misurata (scrittura, lettura, i suoi 8 Style) e il registro per nome | `src/Library.php`, un adattatore per libreria (`src/CellStreamLibrary.php`), `src/Libraries.php` |
 | Runner della memoria: un processo per misura, baseline, JSONL | `memory.php` (il padre), `measure.php` (il figlio); si lancia con `scripts/bench memory` |
 | Runner del tempo: riscaldamento + 5 ripetizioni, verifica, spazio temporaneo da `/proc/PID/fd` | `time.php` (il padre), `measure.php ... time` (il figlio); si lancia con `scripts/bench time` |
-| Le misure di un rilascio: la memoria di cellstream e il tempo di tutte le librerie in un solo JSONL | `scripts/bench release`, che lancia `memory.php` e `time.php` sullo stesso file |
+| Memoria privata di 20 processi: fork dal padre, `smaps_rollup`, JSONL | `private.php` (padre e figli); si lancia con `scripts/bench private` |
+| Le misure di un rilascio: la memoria di cellstream e il tempo di tutte le librerie in un solo JSONL | `scripts/bench release`, che lancia `memory.php`, `private.php` e `time.php` sullo stesso file |
 | Ciò che i due runner condividono: opzioni, misure del catalogo filtrate da `--only`, file delle letture in `data/`, righe JSONL | `runner.php` |
 | Rapporto: i JSONL contro le soglie di §11, PASS/FAIL/MISSING, exit 1 se una non passa | `report.php`; si lancia con `scripts/bench report [--only=REGEX] [FILE...]`, dove `--only` sceglie le soglie che decidono; nei workflow l'action `.github/actions/bench` misura e giudica |
 | `check`, `digest` e un runner lanciato con le sue righe JSONL (`run_runner`) dei test | `tests/helpers.php` |

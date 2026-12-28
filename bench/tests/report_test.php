@@ -102,6 +102,14 @@ $passed[] = check('over memory keeps the time', true, in_array('PASS xlsx read t
 [$output] = report($older, [time_line('cellstream', 'xlsx', 'S', 'write', 3)]);
 $passed[] = check('a time keeps the memory', true, in_array('PASS xlsx write (b) S ≤ 96 MiB: 1.00 MiB', $output, true));
 
+// A line of the private memory, also without value, takes away neither the
+// memory nor the time of the same measure.
+$private = fn(string $operation) => ['library' => 'cellstream', 'version' => null, 'format' => 'xlsx', 'dataset' => 'S', 'operation' => $operation, 'private_net' => null, 'failed' => true, 'processes' => 20];
+[$output] = report($older, [$private('write'), $private('read')]);
+$passed[] = check('private keeps the memory', true, in_array('PASS xlsx read (b) S ≤ 96 MiB: 1.00 MiB', $output, true));
+[$output] = report($older, [['dataset' => 'M'] + $private('read')]);
+$passed[] = check('private keeps the time', true, in_array('PASS xlsx read time M cellstream ≤ openspout: 1.000 s, 2.000 s', $output, true));
+
 // Every measure of the catalog, each 1 MiB and cellstream twice as fast, in
 // a later file than a failing line of the same measure: every threshold
 // passes and the report exits 0.

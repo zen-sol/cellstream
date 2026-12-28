@@ -5,6 +5,7 @@ parameters:
         - tests
         - memory.php
         - measure.php
+        - private.php
         - report.php
         - runner.php
         - time.php
