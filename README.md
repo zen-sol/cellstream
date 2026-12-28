@@ -13,10 +13,10 @@ cellstream reads and writes **xlsx, xls, ods and csv** one row at a time. It is 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/zen-sol/cellstream/main/assets/benchmark-dark.svg">
-  <img src="https://raw.githubusercontent.com/zen-sol/cellstream/main/assets/benchmark-light.svg" alt="Bar charts of time and memory on 100,000 rows: cellstream is 1.7 to 43 times faster than OpenSpout and PhpSpreadsheet, and takes less than 8 MB" width="800">
+  <img src="https://raw.githubusercontent.com/zen-sol/cellstream/main/assets/benchmark-light.svg" alt="Bar charts of time and memory on 100,000 rows: cellstream is 1.8 to 43 times faster than OpenSpout and PhpSpreadsheet, and takes less than 8 MB" width="800">
 </picture>
 
-- **Fast**: 6 to 7 times faster than OpenSpout on xlsx, 20 to 27 times faster than PhpSpreadsheet on xls.
+- **Fast**: 6 to 7 times faster than OpenSpout on xlsx, 21 to 27 times faster than PhpSpreadsheet on xls.
 - **Small**: a million rows of xlsx in less than 8 MB.
 - **Four formats, one API**: xls too, in both directions, for the systems that still ask for it.
 - **More than values**: formulas with their results, styles, rich text, number formats, dates, merged cells, column widths and document properties, custom ones too.
