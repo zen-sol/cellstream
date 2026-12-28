@@ -55,6 +55,8 @@ impl<R: Read + Seek> Editor<R> {
     ///   be edited yet, and for content that is not a Workbook;
     /// - [`ErrorKind::Encrypted`] for an encrypted Workbook that the password
     ///   of `options` does not open;
+    /// - [`ErrorKind::EditRefused`] for a Workbook with a digital signature,
+    ///   which any change makes invalid;
     /// - [`ErrorKind::Corrupt`] for a Workbook that cannot be read;
     /// - [`ErrorKind::MemoryBudgetExceeded`] if the index of the file or its
     ///   Sheets do not fit in the Memory Budget;
@@ -87,6 +89,9 @@ impl<R: Read + Seek> Editor<R> {
 
     /// Writes the Workbook to `sink`, which it returns. The Editor is closed
     /// even if saving fails, and `sink` can then hold a part of the file.
+    ///
+    /// An encrypted Workbook keeps the password that opened it, unless
+    /// `options` give another one or remove it.
     ///
     /// # Errors
     ///
