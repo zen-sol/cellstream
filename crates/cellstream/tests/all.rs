@@ -25,6 +25,7 @@ mod editing_fixtures;
 mod editor;
 mod editor_cells;
 mod editor_strings;
+mod editor_styles;
 mod export;
 mod formula_errors;
 mod frozen_panes;

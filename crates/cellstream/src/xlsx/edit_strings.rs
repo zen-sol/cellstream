@@ -5,6 +5,7 @@
 use std::collections::BTreeMap;
 use std::io::{BufRead, Write};
 
+use super::edit_styles::CellFormats;
 use super::package::{CHUNK, MAIN_NS};
 use super::sheet::parse_reference;
 use super::sst::{push_si, rich_si};
@@ -54,6 +55,17 @@ impl RichFonts {
             cell: sheet.run_fonts.cell,
             styles: sheet.styles,
         })
+    }
+
+    /// The whole Font of a Cell that had the cell format `own` and takes what
+    /// `set` says.
+    pub(super) fn of(&self, own: usize, set: Option<&Font>) -> Font {
+        let own = self.styles.get(own).map(|style| &style.font);
+        let own = Font::of_cell(own, &self.cell);
+        match set {
+            Some(set) => set.over(&own),
+            None => own,
+        }
     }
 }
 
@@ -105,20 +117,17 @@ impl Strings {
         }
     }
 
-    /// The index of `text` in a Cell of cell format `style`, added if no other
-    /// changed Cell has the same entry.
+    /// The index of `text` in a Cell that had the cell format `own` and takes
+    /// the Font `set`, added if no other changed Cell has the same entry.
     pub(super) fn index(
         &mut self,
         text: &Text,
         fonts: Option<&RichFonts>,
-        style: usize,
+        (own, set): (usize, Option<&Font>),
         budget: &mut MemoryBudget,
     ) -> Result<u32> {
         let si = match (text, fonts) {
-            (Text::Rich(rich), Some(fonts)) => {
-                let own = fonts.styles.get(style).map(|style| &style.font);
-                rich_si(rich, &Font::of_cell(own, &fonts.cell), &fonts.normal)?
-            }
+            (Text::Rich(rich), Some(fonts)) => rich_si(rich, &fonts.of(own, set), &fonts.normal)?,
             (Text::Rich(rich), None) => plain_si(rich.text()),
             (Text::Plain(text), _) => plain_si(text),
         };
@@ -288,13 +297,28 @@ impl SharedCell {
 }
 
 /// Marks in `strings` the entries that the Sheet part read by `xml` uses, of a
-/// Sheet `sheet` without changes.
+/// Sheet `sheet` without changes, and in `formats` a cell format that it does
+/// not have.
 pub(super) fn mark_used<B: BufRead>(
     mut xml: XmlReader<B>,
     sheet: &str,
     strings: &mut Strings,
+    formats: &mut CellFormats,
     budget: &mut MemoryBudget,
 ) -> Result<()> {
+    let location = |at: Option<(u32, u32)>| {
+        let location = Location::default().with_sheet(sheet);
+        match at {
+            Some((row, column)) => {
+                let location = location.with_row(row);
+                match u16::try_from(column) {
+                    Ok(column) => location.with_column(column),
+                    Err(_) => location,
+                }
+            }
+            None => location,
+        }
+    };
     let mut depth = 0_usize;
     let (mut in_data, mut in_row) = (false, false);
     let mut cell: Option<SharedCell> = None;
@@ -305,12 +329,20 @@ pub(super) fn mark_used<B: BufRead>(
                 depth += 1;
                 match depth {
                     2 => in_data = element.is(MAIN_NS, "sheetData"),
-                    3 => in_row = in_data && element.is(MAIN_NS, "row"),
+                    3 => {
+                        in_row = in_data && element.is(MAIN_NS, "row");
+                        if in_row {
+                            formats.note(&element, "s", || location(None))?;
+                        } else if element.is(MAIN_NS, "col") {
+                            formats.note(&element, "style", || location(None))?;
+                        }
+                    }
                     4 if in_row && element.is(MAIN_NS, "c") => {
                         cell = SharedCell::of(&element, false)?;
                         at = element
                             .attribute(None, "r")?
                             .and_then(|r| parse_reference(r.trim()));
+                        formats.note(&element, "s", || location(at))?;
                     }
                     5 => {
                         if let Some(cell) = &mut cell {
@@ -334,20 +366,7 @@ pub(super) fn mark_used<B: BufRead>(
                 if depth == 4
                     && let Some(cell) = cell.take()
                 {
-                    let location = || {
-                        let location = Location::default().with_sheet(sheet);
-                        match at {
-                            Some((row, column)) => {
-                                let location = location.with_row(row);
-                                match u16::try_from(column) {
-                                    Ok(column) => location.with_column(column),
-                                    Err(_) => location,
-                                }
-                            }
-                            None => location,
-                        }
-                    };
-                    cell.end(strings, location, budget)?;
+                    cell.end(strings, || location(at), budget)?;
                 }
                 depth = depth.saturating_sub(1);
             }
@@ -455,7 +474,7 @@ pub(super) fn edit_root<B: BufRead, W: Write>(
 
 /// Appends `elements` with `prefix` before the name of each tag: their text
 /// and values hold no `<`.
-fn push_prefixed(out: &mut Vec<u8>, elements: &[&str], prefix: &str) {
+pub(super) fn push_prefixed(out: &mut Vec<u8>, elements: &[&str], prefix: &str) {
     for element in elements {
         for (at, piece) in element.split('<').enumerate() {
             if at > 0 {

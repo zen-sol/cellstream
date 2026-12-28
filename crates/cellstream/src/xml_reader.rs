@@ -596,6 +596,23 @@ impl Element<'_> {
         self.self_closing
     }
 
+    /// The names, prefix included, and the values of the attributes as the
+    /// part has them, references included, for values between `"`.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Corrupt`] for attributes that are not well formed.
+    pub(crate) fn raw_attributes(&self) -> Result<Vec<(String, String)>> {
+        self.start
+            .attributes()
+            .map(|attribute| {
+                let attribute = attribute.map_err(|error| self.corrupt(&error))?;
+                let value = attribute.value.replace('"', "&quot;");
+                Ok((attribute.key.into_inner().to_owned(), value))
+            })
+            .collect()
+    }
+
     /// The start tag of the element with its attributes as the part has
     /// them, without those of `drop` and of `set`, then with those of `set`;
     /// the names are without prefix. The values of `set` need no escape.

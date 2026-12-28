@@ -10,6 +10,7 @@ mod core;
 mod custom;
 mod decrypt;
 mod edit_strings;
+mod edit_styles;
 mod editor;
 mod encrypt;
 pub(crate) mod package;
