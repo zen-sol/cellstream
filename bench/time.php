@@ -62,7 +62,11 @@ foreach (measures($extension, $only) as $measure) {
     stream_set_blocking($pipes[1], true);
     $output .= (string) stream_get_contents($pipes[1]);
     if (proc_close($process) !== 0) {
-        throw new RuntimeException('failed: ' . implode(' ', $measure));
+        if ($measure[0] === 'cellstream') {
+            throw new RuntimeException('failed: ' . implode(' ', $measure));
+        }
+        append($out, $measure, null, ['rss_net' => null, 'median' => null, 'failed' => true, 'temp' => null]);
+        continue;
     }
     $result = json_decode(substr($output, (int) strpos($output, "warm\n") + 5), true, flags: JSON_THROW_ON_ERROR);
     assert(is_array($result) && is_array($result['repetitions']) && (is_string($result['version']) || $result['version'] === null));
