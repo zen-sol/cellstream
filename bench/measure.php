@@ -37,8 +37,7 @@ if (($argv[1] ?? '') !== 'baseline') {
         pcntl_alarm(time_limit());
     }
     $library = Libraries::all()[$name];
-    $datasets = array_filter(Dataset::catalog($format), fn(Dataset $d) => $d->name === $datasetName);
-    $dataset = reset($datasets) ?: throw new InvalidArgumentException("no dataset $datasetName for $format");
+    $dataset = Dataset::named($format, $datasetName);
     $runs = $mode === 'time' ? 6 : 1;
     for ($run = 0; $run < $runs; $run++) {
         $start = hrtime(true);
@@ -59,13 +58,13 @@ if (($argv[1] ?? '') !== 'baseline') {
         }
         // A read has its own count at every run; a write is read back once, below.
         if ($values !== null) {
-            check_values($dataset, $path, $values);
+            $dataset->check($path, $values);
         }
     }
     if ($mode !== 'time') {
         $rss = rss();
     }
-    check_values($dataset, $path, $values ?? $library->read($format, $path));
+    $dataset->check($path, $values ?? $library->read($format, $path));
     $version = $library->version();
 }
 echo json_encode(['rss' => $rss ?? rss(), 'version' => $version, 'repetitions' => $times], JSON_THROW_ON_ERROR), "\n";
@@ -76,12 +75,4 @@ function rss(): int
     $usage = getrusage();
     assert(is_array($usage) && is_int($usage['ru_maxrss']));
     return $usage['ru_maxrss'] * 1024;
-}
-
-/** Throws unless the file has a Value per Cell of the dataset. */
-function check_values(Dataset $dataset, string $path, int $values): void
-{
-    if ($values !== $dataset->rows * $dataset->columns * $dataset->sheets) {
-        throw new UnexpectedValueException("$path has $values Values");
-    }
 }

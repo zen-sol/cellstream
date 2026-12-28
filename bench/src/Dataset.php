@@ -59,6 +59,25 @@ final class Dataset
         return $catalog;
     }
 
+    /** The dataset $name of the catalog of a File Format. */
+    public static function named(string $format, string $name): self
+    {
+        foreach (self::catalog($format) as $dataset) {
+            if ($dataset->name === $name) {
+                return $dataset;
+            }
+        }
+        throw new \InvalidArgumentException("no dataset $name for $format");
+    }
+
+    /** Throws unless $values, read from $path, are a Value per Cell of the dataset. */
+    public function check(string $path, int $values): void
+    {
+        if ($values !== $this->rows * $this->columns * $this->sheets) {
+            throw new \UnexpectedValueException("$path has $values Values");
+        }
+    }
+
     /**
      * The rows of one Sheet.
      *

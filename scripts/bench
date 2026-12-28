@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The checks of bench/ (§11), with PHP 8.3: the test of the dataset
-# generator, the tests of the memory and time runners against a release
-# build of the extension, PHPStan and PER-CS, with the tools and the competitors of
+# generator, the tests of the memory, time and private memory runners
+# against a release build of the extension, PHPStan and PER-CS, with the tools and the competitors of
 # bench/composer.lock.
 #
 #   scripts/bench                 the checks
@@ -12,12 +12,18 @@
 #   scripts/bench time [--only=REGEX]
 #                                 the time runner, bench/time.php, into a
 #                                 file named the same way
+#   scripts/bench private [--only=REGEX]
+#                                 the private memory of 20 processes at once,
+#                                 bench/private.php, into a file named the
+#                                 same way
 #   scripts/bench release         the measures of a release, into one file:
 #                                 the memory of cellstream on the whole
-#                                 catalog, then the time of every library
-#                                 on M, and on L in xls. The memory of the
-#                                 competitors is kept, and measured again
-#                                 (memory --only='^(openspout|fgetcsv|phpspreadsheet) \S+ (M|L) ')
+#                                 catalog and its private memory, then the
+#                                 time of every library on M, and on L in
+#                                 xls. The memory of the competitors is kept,
+#                                 and measured again
+#                                 (memory --only='^(openspout|fgetcsv|phpspreadsheet) \S+ (M|L) ',
+#                                 private --only='^(openspout|fgetcsv) ')
 #                                 only when bench/composer.lock, the PHP
 #                                 version, the datasets or the adapters of
 #                                 bench/src/ change
@@ -73,7 +79,7 @@ extension=$PWD/$CARGO_TARGET_DIR/release/libcellstream_php.so
 
 cd bench
 php8.3 "$(command -v composer)" install -q --no-interaction --no-progress
-if [ "${1:-}" = memory ] || [ "${1:-}" = time ] || [ "${1:-}" = release ]; then
+if [ "${1:-}" = memory ] || [ "${1:-}" = time ] || [ "${1:-}" = private ] || [ "${1:-}" = release ]; then
   mode=$1
   shift
   # The commit from Windows, where the copy has no .git.
@@ -81,6 +87,7 @@ if [ "${1:-}" = memory ] || [ "${1:-}" = time ] || [ "${1:-}" = release ]; then
   mkdir -p results
   if [ "$mode" = release ]; then
     php8.3 memory.php --extension="$extension" --out="$out" --only='^cellstream '
+    php8.3 private.php --extension="$extension" --out="$out" --only='^cellstream '
     exec php8.3 time.php --extension="$extension" --out="$out" --only='^\S+ (\S+ M|xls L) '
   fi
   exec php8.3 "$mode.php" --extension="$extension" --out="$out" "$@"
@@ -91,6 +98,8 @@ php8.3 -d extension="$extension" tests/memory_test.php "$extension"
 echo "ok   bench memory"
 php8.3 -d extension="$extension" tests/time_test.php "$extension"
 echo "ok   bench time"
+php8.3 -d extension="$extension" tests/private_test.php "$extension"
+echo "ok   bench private"
 php8.3 tests/report_test.php
 echo "ok   bench report"
 php8.3 vendor/bin/phpstan analyse --no-progress -q
