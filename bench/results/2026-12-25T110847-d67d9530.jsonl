@@ -1,0 +1,5 @@
+{"library":"phpspreadsheet","version":null,"format":"csv","dataset":"L","operation":"write","rss_net":null,"over":8589934592,"temp":null}
+{"library":"phpspreadsheet","version":null,"format":"csv","dataset":"L","operation":"read","rss_net":null,"over":8589934592,"temp":null}
+{"library":"phpspreadsheet","version":null,"format":"xlsx","dataset":"L","operation":"write","rss_net":null,"over":8589934592,"temp":null}
+{"library":"phpspreadsheet","version":null,"format":"xlsx","dataset":"L","operation":"read","rss_net":null,"over":8589934592,"temp":null}
+{"library":"phpspreadsheet","version":null,"format":"ods","dataset":"L","operation":"write","rss_net":null,"over":8589934592,"temp":null}

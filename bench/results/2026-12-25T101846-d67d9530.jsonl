@@ -1,0 +1,5 @@
+{"library":"phpspreadsheet","version":"5.12.0","format":"csv","dataset":"M","operation":"write","rss_net":null,"median":40.530846152,"repetitions":[41.997387011,41.110841387,40.530846152,40.350509343,40.141132754],"temp":0}
+{"library":"phpspreadsheet","version":"5.12.0","format":"csv","dataset":"M","operation":"read","rss_net":null,"median":14.631342398,"repetitions":[15.427018497,14.762107931,14.614126195,14.631342398,14.397349034],"temp":0}
+{"library":"phpspreadsheet","version":"5.12.0","format":"xlsx","dataset":"M","operation":"write","rss_net":null,"median":45.943286892,"repetitions":[47.962116216,46.282669601,45.729873246,45.624886714,45.943286892],"temp":0}
+{"library":"phpspreadsheet","version":"5.12.0","format":"xlsx","dataset":"M","operation":"read","rss_net":null,"median":19.130562907,"repetitions":[18.75522453,19.130562907,18.854023517,19.849923638,19.725853625],"temp":0}
+{"library":"phpspreadsheet","version":"5.12.0","format":"ods","dataset":"M","operation":"write","rss_net":null,"median":64.900539944,"repetitions":[67.601821489,65.054240736,64.900539944,64.782406738,64.328499288],"temp":0}
