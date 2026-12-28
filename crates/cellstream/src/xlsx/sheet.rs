@@ -1153,7 +1153,7 @@ fn parse_range(reference: &str) -> Option<Merge> {
 
 /// The 0-based row and column of an A1 reference such as `B5`; a row or a
 /// column too large for the grid saturates, so the grid check refuses it.
-fn parse_reference(reference: &str) -> Option<(u32, u32)> {
+pub(super) fn parse_reference(reference: &str) -> Option<(u32, u32)> {
     let (row, column) = crate::range::parse_cell(reference)?;
     Some((u32::try_from(row).unwrap_or(u32::MAX), column))
 }

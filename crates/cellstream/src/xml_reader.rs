@@ -89,7 +89,6 @@ impl<R: BufRead> XmlReader<R> {
     /// # Errors
     ///
     /// As [`XmlReader::next`], if reading fails.
-    #[cfg_attr(not(test), expect(dead_code, reason = "for the Editor, #889 12.1c"))]
     pub(crate) fn keeping_raw(
         mut source: R,
         part: &str,
@@ -117,7 +116,6 @@ impl<R: BufRead> XmlReader<R, true> {
     /// all the events are the whole part. A UTF-8 byte order mark comes with
     /// the first event, and the `End` of an empty element has none, as its
     /// `Start` has all of it.
-    #[cfg_attr(not(test), expect(dead_code, reason = "for the Editor, #889 12.1c"))]
     pub(crate) fn raw(&self) -> &[u8] {
         &self.xml.get_ref().raw
     }
@@ -584,6 +582,38 @@ impl Element<'_> {
                 &self.resolver.resolve_prefix(prefix, false),
                 Some(namespace),
             )
+    }
+
+    /// The name of the element as the part has it, prefix included.
+    pub(crate) fn name(&self) -> &str {
+        self.start.name().into_inner()
+    }
+
+    /// The start tag of the element with its attributes as the part has
+    /// them, without those of `drop` and of `set`, then with those of `set`;
+    /// the names are without prefix. The values of `set` need no escape.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Corrupt`] for attributes that are not well formed.
+    pub(crate) fn start_tag(&self, drop: &[&str], set: &[(&str, &str)]) -> Result<String> {
+        let mut tag = format!("<{}", self.name());
+        for attribute in self.start.attributes() {
+            let attribute = attribute.map_err(|error| self.corrupt(&error))?;
+            let key: &str = attribute.key.into_inner();
+            if drop.contains(&key) || set.iter().any(|(name, _)| *name == key) {
+                continue;
+            }
+            // Raw, references included; a `"` can only come from a value
+            // that was quoted with `'`.
+            let value = attribute.value.replace('"', "&quot;");
+            tag.extend([" ", key, "=\"", &value, "\""]);
+        }
+        for (name, value) in set {
+            tag.extend([" ", name, "=\"", value, "\""]);
+        }
+        tag.push('>');
+        Ok(tag)
     }
 
     fn corrupt(&self, error: &dyn std::fmt::Display) -> Error {

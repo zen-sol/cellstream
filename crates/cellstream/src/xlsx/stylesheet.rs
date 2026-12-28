@@ -53,6 +53,8 @@ pub(super) struct Stylesheet {
     /// What the Number Format of each Style makes of a serial (spec §5.1).
     pub(super) date_kinds: Vec<Option<DateKind>>,
     pub(super) run_fonts: RunFonts,
+    /// The `cellXfs` entries of the part, 0 without them.
+    pub(super) entries: usize,
 }
 
 impl Stylesheet {
@@ -68,6 +70,7 @@ impl Stylesheet {
             styles: vec![Style::default()],
             date_kinds: vec![None],
             run_fonts,
+            entries: 0,
         }
     }
 }
@@ -698,6 +701,7 @@ fn build(
             theme: *theme,
             ..RunFonts::default()
         },
+        entries: lists.xfs.len(),
     };
     for xf in &lists.xfs {
         let [strings, styles, kinds] = &mut charges;

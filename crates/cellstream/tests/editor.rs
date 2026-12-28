@@ -14,15 +14,15 @@ use cellstream::{
 };
 
 #[path = "common/files.rs"]
-mod files;
+pub(crate) mod files;
 
 use files::{files, fixture};
 
 /// An entry of an archive: its name, method, CRC, size and stored bytes.
-type RawEntry = (Vec<u8>, String, u32, u64, Vec<u8>);
+pub(crate) type RawEntry = (Vec<u8>, String, u32, u64, Vec<u8>);
 
 /// The entries of the package `file` in order, as the archive stores them.
-fn raw(file: &[u8]) -> Vec<RawEntry> {
+pub(crate) fn raw(file: &[u8]) -> Vec<RawEntry> {
     let mut zip = zip::ZipArchive::new(Cursor::new(file)).unwrap();
     (0..zip.len())
         .map(|i| {
@@ -37,7 +37,7 @@ fn raw(file: &[u8]) -> Vec<RawEntry> {
 }
 
 /// Whether two packages hold the same entries, without printing them.
-fn same(one: &[u8], other: &[u8]) -> bool {
+pub(crate) fn same(one: &[u8], other: &[u8]) -> bool {
     raw(one) == raw(other)
 }
 
@@ -123,7 +123,7 @@ fn with_types(change: impl Fn(&str) -> String) -> Vec<u8> {
 }
 
 /// An xlsx whose part `part` is what `change` makes of it.
-fn with_part(part: &str, change: impl Fn(&str) -> String) -> Vec<u8> {
+pub(crate) fn with_part(part: &str, change: impl Fn(&str) -> String) -> Vec<u8> {
     let file = xlsx(&["Data"], None);
     let mut source = zip::ZipArchive::new(Cursor::new(file)).unwrap();
     let mut target = zip::ZipWriter::new(Cursor::new(Vec::new()));
