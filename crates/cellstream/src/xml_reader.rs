@@ -15,6 +15,8 @@ pub(crate) use quick_xml::events::attributes::Attribute;
 use quick_xml::events::{BytesDecl, BytesRef, BytesStart, Event};
 use quick_xml::name::{NamespaceResolver, PrefixDeclaration, QName, ResolveResult};
 
+const UTF8_BOM: &[u8] = b"\xEF\xBB\xBF";
+
 use crate::memory::{Charge, MemoryBudget};
 use crate::xlsx::transitional_namespace;
 use crate::{Error, ErrorKind, Location, Result};
@@ -23,10 +25,11 @@ use crate::{Error, ErrorKind, Location, Result};
 /// would otherwise grow with the part.
 pub(crate) const MAX_DEPTH: usize = 256;
 
-/// A pull reader of one XML part.
-pub(crate) struct XmlReader<R> {
+/// A pull reader of one XML part. With `RAW` it keeps the original text of
+/// each event: a constant, so that the Readers do not pay for it.
+pub(crate) struct XmlReader<R, const RAW: bool = false> {
     /// UTF-16 reaches the parser as UTF-8.
-    xml: Reader<Budgeted<DecodingReader<R>>>,
+    xml: Reader<Budgeted<DecodingReader<R>, RAW>>,
     /// The namespaces of the open elements. Not an `NsReader`, which walks
     /// the attributes of every element in search of declarations.
     resolver: NamespaceResolver,
@@ -77,9 +80,55 @@ pub(crate) struct Element<'a> {
 impl<R: BufRead> XmlReader<R> {
     /// A reader of the part `part`, read from `source`.
     pub(crate) fn new(source: R, part: &str) -> Self {
+        Self::from_source(source, part, Vec::new())
+    }
+
+    /// A reader like [`XmlReader::new`] that also keeps the original text of
+    /// each event, for [`XmlReader::raw`], in UTF-8 (spec §9.6).
+    ///
+    /// # Errors
+    ///
+    /// As [`XmlReader::next`], if reading fails.
+    #[cfg_attr(not(test), expect(dead_code, reason = "for the Editor, #889 12.1c"))]
+    pub(crate) fn keeping_raw(
+        mut source: R,
+        part: &str,
+    ) -> Result<XmlReader<io::Chain<io::Cursor<Vec<u8>>, R>, true>> {
+        // `DecodingReader` drops the byte order mark: a UTF-8 one is part of
+        // the original text, a UTF-16 one goes with the encoding.
+        let mut head = Vec::new();
+        source
+            .by_ref()
+            .take(UTF8_BOM.len() as u64)
+            .read_to_end(&mut head)
+            .map_err(|error| xml_error(part, 0, error.into()))?;
+        let raw = if head == UTF8_BOM {
+            head.clone()
+        } else {
+            Vec::new()
+        };
+        let source = io::Cursor::new(head).chain(source);
+        Ok(XmlReader::from_source(source, part, raw))
+    }
+}
+
+impl<R: BufRead> XmlReader<R, true> {
+    /// The original text of the last event, delimiters included: the texts of
+    /// all the events are the whole part. A UTF-8 byte order mark comes with
+    /// the first event, and the `End` of an empty element has none, as its
+    /// `Start` has all of it.
+    #[cfg_attr(not(test), expect(dead_code, reason = "for the Editor, #889 12.1c"))]
+    pub(crate) fn raw(&self) -> &[u8] {
+        &self.xml.get_ref().raw
+    }
+}
+
+impl<R: BufRead, const RAW: bool> XmlReader<R, RAW> {
+    fn from_source(source: R, part: &str, raw: Vec<u8>) -> Self {
         let mut xml = Reader::from_reader(Budgeted {
             inner: DecodingReader::new(source),
             left: 0,
+            raw,
         });
         let config = xml.config_mut();
         config.expand_empty_elements = true;
@@ -98,6 +147,34 @@ impl<R: BufRead> XmlReader<R> {
         }
     }
 
+    /// Gives the parser the room of the event that starts at `began`, and
+    /// returns how many buffers keep it.
+    fn make_room(&mut self, budget: &mut MemoryBudget, began: u64) -> Result<usize> {
+        // The original text is a second buffer. At the first event it has the
+        // byte order mark.
+        let (mut copies, mut held) = (1, 0);
+        if RAW {
+            let raw = &mut self.xml.get_mut().raw;
+            if began > 0 {
+                raw.clear();
+            }
+            (copies, held) = (2, raw.capacity());
+        }
+        // The buffers stay accounted until `release`; the bound counted for
+        // the previous event becomes their exact capacity.
+        let held = self.buf.capacity() + held;
+        settle(&mut self.charge, budget, held, &self.part)?;
+        // A buffer can grow to twice the bytes it holds, so an event may take
+        // half of the room for each: the buffers it already has plus what is
+        // free.
+        let room = budget
+            .limit()
+            .saturating_sub(budget.used())
+            .saturating_add(self.charge.bytes());
+        self.xml.get_mut().left = room / (2 * copies);
+        Ok(copies)
+    }
+
     /// The next event.
     ///
     /// # Errors
@@ -108,17 +185,8 @@ impl<R: BufRead> XmlReader<R> {
     pub(crate) fn next(&mut self, budget: &mut MemoryBudget) -> Result<XmlEvent<'_>> {
         self.buf.clear();
         self.at_content = false;
-        // The buffer stays accounted until `release`; the bound counted for
-        // the previous event becomes its exact capacity.
-        settle(&mut self.charge, budget, self.buf.capacity(), &self.part)?;
         let began = self.xml.buffer_position();
-        // The buffer can grow to twice the bytes it holds, so an event may
-        // take half of the room: the buffer it already has plus what is free.
-        let room = budget
-            .limit()
-            .saturating_sub(budget.used())
-            .saturating_add(self.charge.bytes());
-        self.xml.get_mut().left = room / 2;
+        let copies = self.make_room(budget, began)?;
         let event = match self.xml.read_event_into(&mut self.buf) {
             Ok(Event::Start(start)) => {
                 open_scope(&mut self.resolver, &start)
@@ -136,7 +204,7 @@ impl<R: BufRead> XmlReader<R> {
         // fit by `room`.
         let bound = usize::try_from(position - began)
             .unwrap_or(usize::MAX)
-            .saturating_mul(2)
+            .saturating_mul(2 * copies)
             .max(self.charge.bytes());
         settle(&mut self.charge, budget, bound, &self.part)?;
         let corrupt = |why: &str| {
@@ -210,10 +278,15 @@ impl<R: BufRead> XmlReader<R> {
                 return Err(corrupt("the part ends before its root element closes"));
             }
             Event::Eof => XmlEvent::Eof,
-            Event::Decl(declaration) => match refused_encoding(&declaration) {
-                Some(why) => return Err(corrupt(&why)),
-                None => XmlEvent::Other,
-            },
+            Event::Decl(declaration) => {
+                if let Some(why) = refused_encoding(&declaration) {
+                    return Err(corrupt(&why));
+                }
+                if RAW {
+                    declare_utf_8(&mut self.xml.get_mut().raw, &declaration);
+                }
+                XmlEvent::Other
+            }
             _ => XmlEvent::Other,
         })
     }
@@ -230,7 +303,12 @@ impl<R: BufRead> XmlReader<R> {
     pub(crate) fn skip_plain_children(&mut self) -> Result<()> {
         // Without room left in the event `Budgeted` fails: `next` gives it
         // room again.
-        while self.at_content && self.depth < MAX_DEPTH && self.xml.get_ref().left > 0 {
+        while self.at_content
+            && self.depth < MAX_DEPTH
+            && self.xml.get_ref().left > 0
+            // The original text would lose them.
+            && !RAW
+        {
             let mut stream = self.xml.stream();
             let child = match stream.fill_buf() {
                 Ok(available) => plain_child(available),
@@ -277,6 +355,26 @@ fn refused_encoding(declaration: &BytesDecl<'_>) -> Option<String> {
     }
 }
 
+/// Makes `raw`, the text of `declaration`, say UTF-8 for a part in UTF-16,
+/// which comes out in UTF-8 (spec §9.6).
+fn declare_utf_8(raw: &mut Vec<u8>, declaration: &BytesDecl<'_>) {
+    let Some(Ok(name)) = declaration.encoding() else {
+        return;
+    };
+    if name.eq_ignore_ascii_case("UTF-8") {
+        return;
+    }
+    let after = |from: usize, wanted: &[u8]| {
+        raw.get(from..)?
+            .windows(wanted.len())
+            .position(|found| found == wanted)
+            .map(|at| from + at)
+    };
+    if let Some(start) = after(0, b"encoding").and_then(|at| after(at, name.as_bytes())) {
+        raw.splice(start..start + name.len(), *b"UTF-8");
+    }
+}
+
 /// The name of the element that `bytes` start with and the bytes it takes,
 /// if it is whole there, without attributes and with only text without
 /// references in it.
@@ -298,7 +396,7 @@ fn plain_child(bytes: &[u8]) -> Option<(&str, usize)> {
     Some((name, bytes.len() - rest.len()))
 }
 
-impl<R> XmlReader<R> {
+impl<R, const RAW: bool> XmlReader<R, RAW> {
     /// Gives back to `budget` the buffer of the events and frees it, and the
     /// names and declarations of the elements still open: the part is not
     /// read further.
@@ -306,6 +404,9 @@ impl<R> XmlReader<R> {
         self.charge.clear(budget);
         self.names.clear(budget);
         self.buf = Vec::new();
+        if RAW {
+            self.xml.get_mut().raw = Vec::new();
+        }
     }
 }
 
@@ -345,13 +446,15 @@ fn declarations(start: &BytesStart<'_>) -> usize {
 }
 
 /// The input of the parser, which stops an event at the bytes left.
-struct Budgeted<R> {
+struct Budgeted<R, const RAW: bool> {
     inner: R,
     /// The bytes the current event can still take.
     left: usize,
+    /// With `RAW`, the bytes consumed for the current event.
+    raw: Vec<u8>,
 }
 
-impl<R: BufRead> BufRead for Budgeted<R> {
+impl<R: BufRead, const RAW: bool> BufRead for Budgeted<R, RAW> {
     fn fill_buf(&mut self) -> io::Result<&[u8]> {
         let left = self.left;
         let available = self.inner.fill_buf()?;
@@ -369,12 +472,17 @@ impl<R: BufRead> BufRead for Budgeted<R> {
     }
 
     fn consume(&mut self, amount: usize) {
+        // What `consume` drops is still buffered: the call reads nothing.
+        if RAW && let Ok(available) = self.inner.fill_buf() {
+            self.raw
+                .extend_from_slice(available.get(..amount).unwrap_or(available));
+        }
         self.left = self.left.saturating_sub(amount);
         self.inner.consume(amount);
     }
 }
 
-impl<R: BufRead> Read for Budgeted<R> {
+impl<R: BufRead, const RAW: bool> Read for Budgeted<R, RAW> {
     fn read(&mut self, out: &mut [u8]) -> io::Result<usize> {
         let available = self.fill_buf()?;
         let amount = available.len().min(out.len());
@@ -1174,6 +1282,105 @@ mod tests {
         }
         reader.skip_plain_children().unwrap();
         assert!(reader.next(&mut budget).is_err());
+    }
+
+    /// The original text of each event of `bytes`, the empty ones left out,
+    /// from a source that gives `chunk` bytes at a time.
+    fn raw_events(bytes: &[u8], chunk: usize) -> Vec<String> {
+        let mut budget = crate::memory::budget();
+        let source = io::BufReader::with_capacity(chunk, bytes);
+        let mut reader = XmlReader::keeping_raw(source, "content.xml").unwrap();
+        let mut out = Vec::new();
+        loop {
+            let end = matches!(reader.next(&mut budget).unwrap(), XmlEvent::Eof);
+            if !reader.raw().is_empty() {
+                out.push(String::from_utf8(reader.raw().to_vec()).unwrap());
+            }
+            // It skips nothing that the original text would lose.
+            reader.skip_plain_children().unwrap();
+            if end {
+                reader.release(&mut budget);
+                assert_eq!(budget.used(), 0);
+                return out;
+            }
+        }
+    }
+
+    // Spec §9.6: what is not touched stays as it is (#889 12.1b): comments,
+    // processing instructions, unknown prefixes and attributes, the form of
+    // the empty elements and of the tags, the line ends and the references.
+    #[test]
+    fn each_event_has_its_original_text() {
+        let events = [
+            "\u{FEFF}<?xml version='1.0' encoding=\"utf-8\"?>",
+            "\r\n",
+            "<!DOCTYPE r  >",
+            "<?mso-application progid=\"x\" ?>",
+            "<r xmlns:q='urn:q'  q:unknown=\"a&#10;b\" >",
+            "<!-- <c/> -->",
+            "a\r\nb",
+            "&lt;",
+            "&#x41;",
+            "é",
+            "<![CDATA[<d>]]>",
+            "<q:e />",
+            "<f\n>",
+            "</f >",
+            "</r>",
+            "\n",
+        ];
+        let xml = events.concat();
+        for chunk in [1, 2, 7, 8192] {
+            let read = raw_events(xml.as_bytes(), chunk);
+            assert_eq!(read.concat(), xml, "{chunk}");
+            // A source that gives little may split the text.
+            if chunk == 8192 {
+                assert_eq!(read, events);
+            }
+        }
+    }
+
+    // Spec §9.6: a UTF-16 part comes out in UTF-8, and says so (#889 12.1b).
+    #[test]
+    fn the_original_text_of_a_utf_16_part_is_utf_8() {
+        for (label, unit) in [
+            ("UTF-16", u16::to_le_bytes as fn(u16) -> [u8; 2]),
+            ("utf-16be", u16::to_be_bytes),
+            ("UTF-16LE", u16::to_le_bytes),
+        ] {
+            let xml =
+                format!("<?xml version=\"1.0\" encoding='{label}' standalone=\"yes\"?><t>é€😀</t>");
+            let bytes = utf16(&xml, unit(0xFEFF), unit);
+            // With and without the byte order mark.
+            for bytes in [&bytes[..], &bytes[2..]] {
+                assert_eq!(
+                    raw_events(bytes, 8192).concat(),
+                    "<?xml version=\"1.0\" encoding='UTF-8' standalone=\"yes\"?><t>é€😀</t>",
+                    "{label}"
+                );
+            }
+        }
+        let bytes = utf16("<t>é</t>", [0xFF, 0xFE], u16::to_le_bytes);
+        assert_eq!(raw_events(&bytes, 8192).concat(), "<t>é</t>");
+    }
+
+    // Spec §10.1: the copy of the original text counts too (#889 12.1b).
+    #[test]
+    fn the_original_text_counts_in_the_memory_budget() {
+        let xml = format!("<t>{}</t>", "x".repeat(200_000));
+        let mut budget = crate::memory::budget();
+        let mut reader = XmlReader::keeping_raw(xml.as_bytes(), "content.xml").unwrap();
+        reader.next(&mut budget).unwrap();
+        reader.next(&mut budget).unwrap();
+        assert!(budget.used() >= 400_000, "{} accounted", budget.used());
+
+        // Room for the event, not for its two copies.
+        let mut budget = crate::memory::budget();
+        budget.reserve(crate::MIN_MEMORY_BUDGET - 600_000).unwrap();
+        let mut reader = XmlReader::keeping_raw(xml.as_bytes(), "content.xml").unwrap();
+        reader.next(&mut budget).unwrap();
+        let error = reader.next(&mut budget).err().unwrap();
+        assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
     }
 
     /// A source that gives `<t>` and then fails with `error`.
