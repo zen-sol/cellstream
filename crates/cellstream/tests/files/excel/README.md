@@ -708,6 +708,8 @@ Provato il 2026-12-28 ([#889](https://github.com/zen-sol/cellstream/issues/889) 
 
 **Tabelle** (`table*`): l'intestazione cambiata solo nella Cell (`table-header`) fa rifiutare il file a Excel; LibreOffice lo apre. `ref` allargato di una riga, con `autoFilter` allargato (`grow`), lasciato com'era (`grow-old-filter`) o tolto (`grow-no-filter`), si apre ed Excel vede la tabella allargata. Con la riga dei totali, `ref` allargato sotto di lei (`totals-grow`) si apre senza errori: la tabella è `A1:B4` e la riga dei totali resta `B3`.
 
+**Voci vuote** (`sst-empty`): con due voci della Shared Strings Table senza testo e senza Cell (`<si><t></t></si>` e `<si/>`), come le lascia l'Editor, Excel apre il file senza log di riparazione (provato nel pre-volo 12.0c, con LibreOffice).
+
 **Matrici e tabella dati** (`arrays*`): `C1:C3` classica, `E1:E3` dinamica e `H2:H4` tabella dati su `J1`. Con la prima Cell di una sostituita da un Value e le altre svuotate (file modificato come l'Editor) Excel e LibreOffice aprono, mostrano il Value e lasciano le altre vuote, senza log di riparazione.
 
 **Workbook esterno che non c'è** (`external*`): `=[other.xlsx]Foglio1!$A$1+1`, con la sorgente cancellata. Excel e LibreOffice mostrano 8 con il Cached Result, senza (`novalue`) e modificato come l'Editor (`full`): il valore di `other.xlsx` sta nella parte `externalLink`.

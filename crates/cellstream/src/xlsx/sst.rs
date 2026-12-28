@@ -186,7 +186,7 @@ pub(super) fn rich_si(rich: &RichText, cell: &Font, styles: &Styles) -> Result<S
 }
 
 /// Appends the `<si>` element of `text` to `out`.
-fn push_si(out: &mut impl std::fmt::Write, text: &str) {
+pub(super) fn push_si(out: &mut impl std::fmt::Write, text: &str) {
     let _ = out.write_str("<si>");
     push_t(out, text);
     let _ = out.write_str("</si>");

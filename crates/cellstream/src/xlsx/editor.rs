@@ -8,11 +8,18 @@ use std::marker::PhantomData;
 use std::path::{Path, PathBuf};
 
 use super::decrypt::Package;
+use super::edit_strings::{self, RichFonts, Root, Strings, Text, edit_root};
 use super::encrypt::Sink;
-use super::package::{CONTENT_TYPES, CONTENT_TYPES_NS};
-use super::reader::Opened;
-use super::rewrite::{self, Change, Changes, DateFormats, Written};
-use super::stylesheet::{ThemeColors, read_stylesheet};
+use super::package::{
+    CONTENT_TYPES, CONTENT_TYPES_NS, DECLARATION, MAIN_NS, PACKAGE_RELATIONSHIPS_NS,
+    SHARED_STRINGS_REL,
+};
+use super::reader::{Opened, relationships_part};
+use super::rewrite::{self, Change, Changes, Writing, Written};
+use super::sst::rich_si;
+use super::strict::{STRICT_MAIN_NS, STRICT_SHARED_STRINGS_REL};
+use super::styles::Styles;
+use super::stylesheet::{ThemeColors, read_stylesheet, read_theme};
 use super::{corrupt, error_code};
 use crate::grid::{MAX_COLUMN, MAX_ROW};
 use crate::memory::{Charge, MemoryBudget};
@@ -21,13 +28,14 @@ use crate::output::SiblingFile;
 use crate::reader::find_sheet;
 use crate::serial::{DateSystem, date_serial_and_format_in};
 use crate::temp::TempDir;
-use crate::value::{check_finite, check_normal};
+use crate::value::{check_finite, check_normal, check_string_units};
+use crate::xml::push_attribute;
 use crate::xml_reader::{XmlEvent, XmlReader};
 use crate::zip_archive::ZipArchive;
 use crate::zip_source::{ZipSource, part_key};
 use crate::{
-    CellInput, EditOptions, Error, ErrorKind, Format, Location, Result, SaveOptions, SheetInfo,
-    SheetKind, SheetSelector, SheetVisibility, Value, WriteOptions,
+    CellInput, EditOptions, Error, ErrorKind, Font, Format, Location, Result, SaveOptions,
+    SheetInfo, SheetKind, SheetSelector, SheetVisibility, Value, WriteOptions,
 };
 
 /// Estimated bytes of one changed Cell in the map of the changes and in that
@@ -64,6 +72,14 @@ pub struct Editor<R> {
     parts: Vec<Option<String>>,
     /// The part of the Styles, maybe missing.
     styles: Option<String>,
+    /// The part of the Theme, maybe missing.
+    theme: Option<String>,
+    /// The part of the Shared Strings Table, maybe missing.
+    strings: Option<String>,
+    /// The id of the relationship that a new Shared Strings Table takes.
+    free_id: String,
+    /// The Workbook is Strict.
+    strict: bool,
     system: DateSystem,
     /// The Sheet that the changes go to, `None` without a worksheet.
     current: Option<usize>,
@@ -79,6 +95,19 @@ pub struct Editor<R> {
     temp: TempDir,
     /// Send but not Sync (spec §4.3).
     _not_sync: PhantomData<Cell<()>>,
+}
+
+/// What a save takes from the file before writing its entries.
+struct Plan {
+    writing: Writing,
+    /// The key of the Styles part, when a date may add to it.
+    styles: Option<Vec<u8>>,
+    /// The key of the Shared Strings Table, when a change may reach it.
+    table_key: Option<Vec<u8>>,
+    /// The name of the table that the file does not have and takes.
+    new_table: Option<String>,
+    /// The changed Sheets by the part each is in.
+    changed: Vec<(Vec<u8>, usize)>,
 }
 
 /// The path of an opened Workbook, fixed at the opening (spec §9.6).
@@ -121,6 +150,9 @@ impl<R: Read + Seek> Editor<R> {
             ));
         }
         let styles = opened.styles_part();
+        let (theme, strings) = (opened.theme_part(), opened.strings_part());
+        let free_id = opened.free_relationship_id();
+        let strict = opened.book.strict;
         let system = opened.book.date_system();
         let sheets = opened.book.sheets;
         // Spec §9.6: the first visible worksheet, or the first of all.
@@ -136,6 +168,10 @@ impl<R: Read + Seek> Editor<R> {
             workbook: opened.workbook,
             parts: opened.book.parts,
             styles,
+            theme,
+            strings,
+            free_id,
+            strict,
             system,
             current,
             changes: Changes::new(),
@@ -181,14 +217,19 @@ impl<R: Read + Seek> Editor<R> {
     /// a Cell whose Number Format does not show it takes the default one of
     /// its type. [`Value::Empty`] takes the Value away and leaves the Style.
     ///
-    /// Only Empty, a Number, a Boolean, an Error Value or a date, without
-    /// Formula, in a Cell that holds no Formula, for now.
+    /// A String or a Rich Text goes to the Shared Strings Table, after those
+    /// that the file has; the text that no other Cell uses any more is emptied
+    /// there, so that it is not left in the file. The runs of a Rich Text take
+    /// what they do not say from the Font of the Cell.
+    ///
+    /// Only without Formula, in a Cell that holds no Formula, for now.
     ///
     /// # Errors
     ///
     /// - [`ErrorKind::Usage`] for a Workbook without a worksheet, or a
     ///   [`StyleId`](crate::StyleId) of another object;
-    /// - [`ErrorKind::LimitExceeded`] for a Cell past the grid;
+    /// - [`ErrorKind::LimitExceeded`] for a Cell past the grid, a String over
+    ///   32,767 characters and a Font of a run past the limits of xlsx;
     /// - [`ErrorKind::InvalidValue`] for a Value that xlsx cannot hold;
     /// - [`ErrorKind::UnsupportedFormat`] for what cannot be written yet;
     ///   for a Cell that holds a Formula, [`save`](Self::save) gives it;
@@ -213,11 +254,18 @@ impl<R: Read + Seek> Editor<R> {
             .change(row, column, &cell)
             .map_err(|error| error.with_location(at.clone()))?;
         let key = (sheet, row, u32::from(column));
-        if !self.changes.contains_key(&key) {
-            self.changes_charge
-                .add(&mut self.budget, CHANGE_ESTIMATE)
-                .map_err(|error| error.with_location(at))?;
-        }
+        let bytes = |change: &Change| match &change.value {
+            Written::Text(text) => text.bytes(),
+            _ => 0,
+        };
+        let (old, estimate) = match self.changes.get(&key) {
+            Some(change) => (bytes(change), 0),
+            None => (0, CHANGE_ESTIMATE),
+        };
+        self.changes_charge
+            .add(&mut self.budget, estimate + bytes(&change))
+            .map_err(|error| error.with_location(at))?;
+        self.changes_charge.give_back(&mut self.budget, old);
         self.changes.insert(key, change);
         Ok(())
     }
@@ -259,7 +307,21 @@ impl<R: Read + Seek> Editor<R> {
                     Value::Bool(value) => Written::Bool(*value),
                     Value::Error(value) => Written::Error(error_code(value)?),
                     Value::String("") | Value::Empty => Written::Empty,
-                    _ => return unsupported("a String"),
+                    Value::String(text) => {
+                        check_string_units(text, "xlsx")?;
+                        Written::Text(Text::Plain((*text).to_owned()))
+                    }
+                    // A Rich Text without text is an empty Cell (spec §5.1).
+                    Value::RichText(rich) if rich.text().is_empty() => Written::Empty,
+                    Value::RichText(rich) => {
+                        check_string_units(rich.text(), "xlsx")?;
+                        // The Fonts of the runs are checked at once.
+                        rich_si(rich, &Font::default(), &Styles::new())?;
+                        Written::Text(Text::Rich((*rich).clone()))
+                    }
+                    Value::Date(_) | Value::DateTime(_) | Value::Duration(_) => {
+                        unreachable!("a date is prepared above")
+                    }
                 }
             };
         Ok(Change { value, date_format })
@@ -269,26 +331,123 @@ impl<R: Read + Seek> Editor<R> {
     /// changes touch written anew; the Styles come last, as the Sheets say
     /// which cell formats they add.
     fn write_entries<W: Write>(&mut self, copy: &mut ZipArchive<W>) -> Result<()> {
-        let mut dates = DateFormats::default();
-        let has_dates = self.changes.values().any(|c| c.date_format.is_some());
-        let mut styles = None;
-        if has_dates {
-            let part = self.styles.as_deref();
-            let sheet = read_stylesheet(
-                &mut self.zip,
-                part,
-                &ThemeColors::default(),
-                &mut self.budget,
-            )?;
-            if sheet.entries == 0 {
-                return Err(Error::new(
-                    ErrorKind::UnsupportedFormat,
-                    "writing a date into a Workbook without cell formats is not supported yet",
-                ));
+        let Plan {
+            mut writing,
+            styles,
+            table_key,
+            new_table,
+            changed,
+        } = self.plan()?;
+        let rels_key = part_key(&relationships_part(&self.workbook));
+        // Both are written after the Sheets, which say what they take.
+        let (mut styles_entry, mut table_entry) = (None, None);
+        for index in 0..self.zip.names().count() {
+            let name = self.zip.name(index).unwrap_or_default().to_owned();
+            let key = part_key(&name);
+            if styles.as_ref() == Some(&key) {
+                styles_entry = Some((index, name));
+            } else if table_key.as_ref() == Some(&key) {
+                table_entry = Some((index, name));
+            } else if let Some(&(_, sheet)) = changed.iter().find(|(part, _)| *part == key) {
+                self.rewrite_sheet(copy, &name, sheet, &mut writing)?;
+            } else if let Some(table) = &new_table
+                && key == part_key(CONTENT_TYPES)
+            {
+                self.add_content_type(copy, &name, table)?;
+            } else if let Some(table) = &new_table
+                && self.strings.is_none()
+                && key == rels_key
+            {
+                self.add_relationship(copy, &name, table)?;
+            } else {
+                copy.add_raw_entry(self.zip.raw_entry(index)?, &mut self.budget)?;
             }
-            dates.kinds = sheet.date_kinds;
-            styles = self.styles.as_deref().map(part_key);
         }
+        if writing.strings.needs_scan() {
+            self.scan_sheets(&changed, &mut writing.strings)?;
+        }
+        if let Some((index, name)) = table_entry {
+            if writing.strings.changes_table() {
+                let entry = self.zip.entry(&name)?;
+                let entry = entry.ok_or_else(|| corrupt(&name, "the part is missing"))?;
+                let xml = XmlReader::keeping_raw(BufReader::new(entry), &name)?;
+                writing.strings.write(xml, copy, &name, &mut self.budget)?;
+            } else {
+                copy.add_raw_entry(self.zip.raw_entry(index)?, &mut self.budget)?;
+            }
+        }
+        if let Some(name) = new_table {
+            let namespace = if self.strict { STRICT_MAIN_NS } else { MAIN_NS };
+            let empty = format!("{DECLARATION}<sst xmlns=\"{namespace}\"/>");
+            let xml = XmlReader::keeping_raw(empty.as_bytes(), &name)?;
+            writing.strings.write(xml, copy, &name, &mut self.budget)?;
+        }
+        match styles_entry {
+            Some((_, name)) if writing.dates.any() => {
+                let entry = self.zip.entry(&name)?;
+                let entry = entry.ok_or_else(|| corrupt(&name, "the part is missing"))?;
+                let xml = XmlReader::keeping_raw(BufReader::new(entry), &name)?;
+                rewrite::styles(xml, copy, &name, &writing.dates, &mut self.budget)
+            }
+            Some((index, _)) => copy.add_raw_entry(self.zip.raw_entry(index)?, &mut self.budget),
+            None => Ok(()),
+        }
+    }
+
+    /// Reads what the changes take from the file before its entries are
+    /// written.
+    fn plan(&mut self) -> Result<Plan> {
+        let mut writing = Writing::default();
+        let has_dates = self.changes.values().any(|c| c.date_format.is_some());
+        let has_rich = self
+            .changes
+            .values()
+            .any(|c| matches!(c.value, Written::Text(Text::Rich(_))));
+        let mut styles = None;
+        if has_dates || has_rich {
+            let theme = if has_rich {
+                read_theme(&mut self.zip, self.theme.as_deref(), &mut self.budget)?
+            } else {
+                ThemeColors::default()
+            };
+            let part = self.styles.as_deref();
+            let mut sheet = read_stylesheet(&mut self.zip, part, &theme, &mut self.budget)?;
+            if has_dates {
+                if sheet.entries == 0 {
+                    return Err(Error::new(
+                        ErrorKind::UnsupportedFormat,
+                        "writing a date into a Workbook without cell formats is not supported yet",
+                    ));
+                }
+                writing.dates.kinds = std::mem::take(&mut sheet.date_kinds);
+                styles = self.styles.as_deref().map(part_key);
+            }
+            if has_rich {
+                writing.fonts = Some(RichFonts::new(sheet)?);
+            }
+        }
+        // The table that the file has, and the name of the one it takes.
+        let table = self.strings.clone().filter(|part| self.zip.has(part));
+        let mut new_table = None;
+        if self
+            .changes
+            .values()
+            .any(|c| matches!(c.value, Written::Text(_)))
+        {
+            let existing = if let Some(part) = &table {
+                let entry = self.zip.entry(part)?;
+                let entry = entry.ok_or_else(|| corrupt(part, "the part is missing"))?;
+                let xml = XmlReader::new(BufReader::new(entry), part);
+                edit_strings::count_entries(xml, part, &mut self.budget)?
+            } else {
+                new_table = Some(self.strings.clone().unwrap_or_else(|| self.new_table()));
+                0
+            };
+            writing.strings = Strings::adding(existing);
+        }
+        // Without changes nothing can happen to it, and it keeps its place.
+        let table_key = table.as_deref().filter(|_| !self.changes.is_empty());
+        let table_key = table_key.map(part_key);
         // The changed Sheets by the part each is in.
         let mut changed = Vec::new();
         let mut next = self.changes.keys().next().map(|key| key.0);
@@ -306,28 +465,117 @@ impl<R: Read + Seek> Editor<R> {
                 .next()
                 .map(|(key, _)| key.0);
         }
-        let mut styles_entry = None;
-        for index in 0..self.zip.names().count() {
-            let name = self.zip.name(index).unwrap_or_default().to_owned();
-            let key = part_key(&name);
-            if styles.as_ref() == Some(&key) {
-                styles_entry = Some((index, name));
-            } else if let Some(&(_, sheet)) = changed.iter().find(|(part, _)| *part == key) {
-                self.rewrite_sheet(copy, &name, sheet, &mut dates)?;
-            } else {
-                copy.add_raw_entry(self.zip.raw_entry(index)?, &mut self.budget)?;
+        Ok(Plan {
+            writing,
+            styles,
+            table_key,
+            new_table,
+            changed,
+        })
+    }
+
+    /// Marks the entries of the table that the Sheets without changes use.
+    fn scan_sheets(&mut self, changed: &[(Vec<u8>, usize)], strings: &mut Strings) -> Result<()> {
+        let mut read: Vec<Vec<u8>> = changed.iter().map(|(key, _)| key.clone()).collect();
+        for (sheet, part) in self.parts.iter().enumerate() {
+            let Some(part) = part.as_deref() else {
+                continue;
+            };
+            let key = part_key(part);
+            if read.contains(&key) {
+                continue;
             }
+            read.push(key);
+            let Some(entry) = self.zip.entry(part)? else {
+                continue;
+            };
+            let xml = XmlReader::new(BufReader::new(entry), part);
+            let title = self.sheets.get(sheet).map_or("", SheetInfo::name);
+            edit_strings::mark_used(xml, title, strings, &mut self.budget)?;
         }
-        match styles_entry {
-            Some((_, name)) if dates.any() => {
-                let entry = self.zip.entry(&name)?;
-                let entry = entry.ok_or_else(|| corrupt(&name, "the part is missing"))?;
-                let xml = XmlReader::keeping_raw(BufReader::new(entry), &name)?;
-                rewrite::styles(xml, copy, &name, &dates, &mut self.budget)
-            }
-            Some((index, _)) => copy.add_raw_entry(self.zip.raw_entry(index)?, &mut self.budget),
-            None => Ok(()),
+        Ok(())
+    }
+
+    /// The name of a Shared Strings Table next to the Workbook part that no
+    /// entry has.
+    fn new_table(&self) -> String {
+        let folder = self
+            .workbook
+            .rsplit_once('/')
+            .map_or(String::new(), |(folder, _)| format!("{folder}/"));
+        let mut name = format!("{folder}sharedStrings.xml");
+        let mut n = 0_usize;
+        while self.zip.has(&name) {
+            n += 1;
+            name = format!("{folder}sharedStrings{n}.xml");
         }
+        name
+    }
+
+    /// Writes to `copy` the content types part `name` with that of the new
+    /// Shared Strings Table `table`.
+    fn add_content_type<W: Write>(
+        &mut self,
+        copy: &mut ZipArchive<W>,
+        name: &str,
+        table: &str,
+    ) -> Result<()> {
+        let mut part = String::from("/");
+        push_attribute(&mut part, table);
+        let element = format!(
+            "<Override PartName=\"{part}\" ContentType=\"application/\
+             vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml\"/>"
+        );
+        let root = Root {
+            is: (CONTENT_TYPES_NS, "Types"),
+            drop: &[],
+            set: &[],
+            add: &[&element],
+        };
+        let entry = self.zip.entry(name)?;
+        let entry = entry.ok_or_else(|| corrupt(name, "the part is missing"))?;
+        let xml = XmlReader::keeping_raw(BufReader::new(entry), name)?;
+        // One left for a part that is not there goes.
+        edit_root(xml, copy, name, &root, &mut self.budget, |child| {
+            let left = child.is(CONTENT_TYPES_NS, "Override")
+                && child.attribute(None, "PartName")?.is_some_and(|found| {
+                    found
+                        .strip_prefix('/')
+                        .is_some_and(|found| found.eq_ignore_ascii_case(table))
+                });
+            Ok(left.then(String::new))
+        })
+    }
+
+    /// Writes to `copy` the relationships part `name` of the Workbook with
+    /// that to the new Shared Strings Table `table`.
+    fn add_relationship<W: Write>(
+        &mut self,
+        copy: &mut ZipArchive<W>,
+        name: &str,
+        table: &str,
+    ) -> Result<()> {
+        let kind = if self.strict {
+            STRICT_SHARED_STRINGS_REL
+        } else {
+            SHARED_STRINGS_REL
+        };
+        let mut target = String::from("/");
+        push_attribute(&mut target, table);
+        let element = format!(
+            "<Relationship Id=\"{}\" Type=\"{kind}\" Target=\"{target}\"/>",
+            self.free_id
+        );
+        let root = Root {
+            is: (PACKAGE_RELATIONSHIPS_NS, "Relationships"),
+            drop: &[],
+            set: &[],
+            add: &[&element],
+        };
+        let entry = self.zip.entry(name)?;
+        let entry = entry.ok_or_else(|| corrupt(name, "the part is missing"))?;
+        let xml = XmlReader::keeping_raw(BufReader::new(entry), name)?;
+        edit_root(xml, copy, name, &root, &mut self.budget, |_| Ok(None))
     }
 
     /// Writes to `copy` the Worksheet part `name` of the Sheet `sheet` with
@@ -337,7 +585,7 @@ impl<R: Read + Seek> Editor<R> {
         copy: &mut ZipArchive<W>,
         name: &str,
         sheet: usize,
-        dates: &mut DateFormats,
+        writing: &mut Writing,
     ) -> Result<()> {
         let entry = self.zip.entry(name)?;
         let entry = entry.ok_or_else(|| corrupt(name, "the part is missing"))?;
@@ -349,7 +597,7 @@ impl<R: Read + Seek> Editor<R> {
             name,
             (sheet, title),
             &mut self.changes,
-            dates,
+            writing,
             &mut self.budget,
         )
     }

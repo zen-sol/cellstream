@@ -159,6 +159,12 @@ def tables(directory):
         directory / "table-header.xlsx",
         {"xl/sharedStrings.xml": replace(">Totale<", ">Somma<")},
     )
+    # Entries without text that no Cell uses, as the Editor leaves them.
+    rezip(
+        base,
+        directory / "sst-empty.xlsx",
+        {"xl/sharedStrings.xml": replace("</sst>", "<si><t></t></si><si/></sst>")},
+    )
     wide = sub(r' ref="A1:B2"', ' ref="A1:B3"')
     # Row 3 is already there, under the table.
     for name, change in (

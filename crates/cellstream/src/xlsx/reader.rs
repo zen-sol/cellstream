@@ -528,6 +528,28 @@ impl<R> Opened<R> {
     pub(super) fn styles_part(&self) -> Option<String> {
         self.relationships.target_of(STYLES_REL)
     }
+
+    /// The part of the Theme, maybe missing.
+    pub(super) fn theme_part(&self) -> Option<String> {
+        self.relationships.target_of(THEME_REL)
+    }
+
+    /// The part of the Shared Strings Table, maybe missing.
+    pub(super) fn strings_part(&self) -> Option<String> {
+        self.relationships.target_of(SHARED_STRINGS_REL)
+    }
+
+    /// An id that no relationship of the Workbook part has.
+    pub(super) fn free_relationship_id(&self) -> String {
+        let mut n = self.relationships.list.len();
+        loop {
+            n += 1;
+            let id = format!("rId{n}");
+            if self.relationships.get(&id).is_none() {
+                return id;
+            }
+        }
+    }
 }
 
 impl<R: Read + Seek> Opened<R> {
@@ -772,7 +794,7 @@ pub(super) struct WorkbookPart {
     active: usize,
     pub(super) parts: Vec<Option<String>>,
     date1904: bool,
-    strict: bool,
+    pub(super) strict: bool,
 }
 
 impl WorkbookPart {

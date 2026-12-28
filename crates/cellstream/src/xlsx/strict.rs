@@ -14,6 +14,12 @@ const STRICT: &str = "http://purl.oclc.org/ooxml/";
 /// The start of the relationship types of Strict, after [`STRICT`].
 const RELATIONSHIPS: &str = "officeDocument/relationships/";
 
+/// The main namespace of Strict, for a part that the Editor adds.
+pub(super) const STRICT_MAIN_NS: &str = "http://purl.oclc.org/ooxml/spreadsheetml/main";
+/// The relationship to the Shared Strings Table part in Strict.
+pub(super) const STRICT_SHARED_STRINGS_REL: &str =
+    "http://purl.oclc.org/ooxml/officeDocument/relationships/sharedStrings";
+
 /// The Transitional namespace of the Strict `uri`; none for a URI that is
 /// not Strict, or of a namespace that the Reader does not look for.
 pub(crate) fn transitional_namespace(uri: &str) -> Option<&'static str> {

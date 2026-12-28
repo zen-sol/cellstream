@@ -24,6 +24,7 @@ mod default_width;
 mod editing_fixtures;
 mod editor;
 mod editor_cells;
+mod editor_strings;
 mod export;
 mod formula_errors;
 mod frozen_panes;
