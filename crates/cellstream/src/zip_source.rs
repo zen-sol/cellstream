@@ -6,6 +6,7 @@
 //! §10.1): each entry is our own reader over the shared source, so a Sheet
 //! and the Shared Strings Table can be read at the same time.
 
+use std::borrow::Cow;
 use std::io::{self, BufReader, Read, Seek, SeekFrom};
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -115,6 +116,38 @@ impl<R: Read + Seek> ZipSource<R> {
         self.encrypted.push((part_key(name), cipher, size));
     }
 
+    /// The entry at `index` of [`Self::names`] as the archive stores it, to
+    /// copy it without decompressing it: an encrypted or broken one included.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Corrupt`] if the entry cannot be found or ends past the
+    /// file, [`ErrorKind::Io`] if reading fails.
+    ///
+    /// # Panics
+    ///
+    /// If `index` is not below the number of entries.
+    #[cfg_attr(not(test), expect(dead_code, reason = "for the Editor, #889 12.1c"))]
+    pub(crate) fn raw_entry(&mut self, index: usize) -> Result<RawEntry<impl Read + use<R>>> {
+        #[expect(clippy::indexing_slicing, reason = "documented under Panics")]
+        let entry = &self.entries[index];
+        let data = data(&mut self.source, entry, &entry.name)?;
+        let len = self.source.seek(SeekFrom::End(0)).map_err(read_error)?;
+        let end = data.get_ref().position.checked_add(entry.compressed_size);
+        if end.is_none_or(|end| end > len) {
+            return Err(corrupt(&entry.name, "it ends past the end of the file"));
+        }
+        Ok(RawEntry {
+            name: entry.name.clone(),
+            method: entry.method,
+            flags: entry.flags & (METHOD_FLAGS | UTF8_NAME),
+            crc: entry.crc,
+            compressed: entry.compressed_size,
+            len: entry.size,
+            data,
+        })
+    }
+
     /// The entry of the part `name`, or none if the archive has no such
     /// entry. Names match as in [`part_key`].
     ///
@@ -141,24 +174,7 @@ impl<R: Read + Seek> ZipSource<R> {
                     .with_location(part(name)),
             );
         }
-        // APPNOTE 4.3.7: the data follow the local header, 30 bytes, its
-        // name and its extra field.
-        let header: [u8; 30] = read_array(&mut self.source.clone(), entry.local_header).map_err(
-            |error| match error.kind() {
-                ErrorKind::Corrupt => corrupt(name, "its local header is past the end"),
-                _ => error,
-            },
-        )?;
-        if !header.starts_with(&signature::LOCAL_HEADER) {
-            return Err(corrupt(name, "its local header is missing"));
-        }
-        let header_len = 30 + u64::from(u16_at(&header, 26)) + u64::from(u16_at(&header, 28));
-        let mut window = self.source.clone();
-        window.position = entry
-            .local_header
-            .checked_add(header_len)
-            .ok_or_else(|| corrupt(name, "its data cannot be found"))?;
-        let window = window.take(entry.compressed_size);
+        let window = data(&mut self.source, entry, name)?;
         let body = match entry.method {
             STORED => Body::Stored(window),
             DEFLATED => Body::Deflated(DeflateDecoder::new(window)),
@@ -195,6 +211,65 @@ impl<R: Read + Seek> ZipSource<R> {
             expected_len: *size,
         }))
     }
+}
+
+/// The compressed bytes of `entry`, of the part `name`: APPNOTE 4.3.7, they
+/// follow the local header, 30 bytes, its name and its extra field.
+fn data<R: Read + Seek>(
+    source: &mut SharedSource<R>,
+    entry: &CentralEntry,
+    name: &str,
+) -> Result<io::Take<SharedSource<R>>> {
+    let header: [u8; 30] =
+        read_array(source, entry.local_header).map_err(|error| match error.kind() {
+            ErrorKind::Corrupt => corrupt(name, "its local header is past the end"),
+            _ => error,
+        })?;
+    if !header.starts_with(&signature::LOCAL_HEADER) {
+        return Err(corrupt(name, "its local header is missing"));
+    }
+    let header_len = 30 + u64::from(u16_at(&header, 26)) + u64::from(u16_at(&header, 28));
+    let mut window = source.clone();
+    window.position = entry
+        .local_header
+        .checked_add(header_len)
+        .ok_or_else(|| corrupt(name, "its data cannot be found"))?;
+    Ok(window.take(entry.compressed_size))
+}
+
+/// An entry as the archive stores it, for
+/// [`ZipArchive::add_raw_entry`](crate::zip_archive::ZipArchive::add_raw_entry).
+pub(crate) struct RawEntry<D> {
+    pub(crate) name: String,
+    /// The compression method (APPNOTE 4.4.5), whatever it is.
+    pub(crate) method: u16,
+    /// The general purpose bits to keep (4.4.4): [`METHOD_FLAGS`] and
+    /// [`UTF8_NAME`].
+    pub(crate) flags: u16,
+    pub(crate) crc: u32,
+    pub(crate) compressed: u64,
+    pub(crate) len: u64,
+    /// The `compressed` bytes.
+    pub(crate) data: D,
+}
+
+/// Bits 0 to 2 of the general purpose flags (APPNOTE 4.4.4): the encryption
+/// and the options of the method, which the compressed bytes depend on.
+const METHOD_FLAGS: u16 = 0b111;
+/// Bit 11 of the general purpose flags: the name is in UTF-8.
+const UTF8_NAME: u16 = 1 << 11;
+
+/// The bytes of `name` in an entry with `flags`: the reverse of how the
+/// central directory is read, UTF-8 with [`UTF8_NAME`], else IBM code page
+/// 437 (APPNOTE 4.4.4, appendix D).
+pub(crate) fn name_bytes(name: &str, flags: u16) -> Cow<'_, [u8]> {
+    if flags & UTF8_NAME != 0 || name.is_ascii() {
+        return Cow::Borrowed(name.as_bytes());
+    }
+    // A name read without the flag has only characters of the code page.
+    name.chars()
+        .filter_map(|c| (0..=u8::MAX).find(|&byte| cp437(byte) == c))
+        .collect()
 }
 
 /// Where the central directory of `end` starts in the source: where the
@@ -301,7 +376,7 @@ fn read_entries<R: Read + Seek>(
         read(&mut raw_name)?;
         let flags = u16_at(&header, 8);
         // APPNOTE 4.4.4, appendix D: bit 11 for UTF-8, else IBM 437.
-        let name: String = if flags & 0x0800 == 0 {
+        let name: String = if flags & UTF8_NAME == 0 {
             raw_name.iter().map(|&byte| cp437(byte)).collect()
         } else {
             String::from_utf8_lossy(&raw_name).into_owned()
