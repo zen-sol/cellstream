@@ -25,9 +25,14 @@ pub(crate) struct MemoryBudget {
 }
 
 impl MemoryBudget {
-    /// The most the string store of a Reader or the deduplication cache of
-    /// a Writer holds on its own, whatever the budget (spec §10.2).
-    pub(crate) const STRINGS_CAP: usize = 4 * 1024 * 1024;
+    /// The most the string store of a Reader holds on its own, whatever the
+    /// budget (spec §10.2).
+    pub(crate) const STRING_STORE_CAP: usize = 1024 * 1024;
+
+    /// The most the deduplication cache of a Writer holds on its own,
+    /// whatever the budget (spec §10.2): more than the store of a Reader,
+    /// because a string that is not cached makes the file larger.
+    pub(crate) const STRING_CACHE_CAP: usize = 2 * 1024 * 1024;
 
     /// A budget of `limit` bytes, nothing in use.
     ///
