@@ -310,7 +310,7 @@ dependencies = [
 
 [[package]]
 name = "cellstream"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -344,7 +344,7 @@ dependencies = [
 
 [[package]]
 name = "cellstream-php"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "cellstream",
  "ext-php-rs",
