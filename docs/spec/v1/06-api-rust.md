@@ -125,6 +125,23 @@ pub mod export {
 pub struct CellInput<'a> { pub value: Value<'a>, pub formula: Option<&'a str>, pub style: Option<StyleId>,
                            pub array_kind: Option<ArrayKind>, pub array_range: Option<CellRange> }  // e i builder with_*
 
+// ── Editing (§9.6, Fase 12)
+#[non_exhaustive] #[derive(Default)]
+pub struct EditOptions { /* memory_budget, temp_dir, format, csv, password, con metodi builder */ }
+#[non_exhaustive] #[derive(Default)]
+pub struct SaveOptions { /* password, remove_password, con metodi builder */ }
+impl<R: Read + Seek> Editor<R> {   // enum per File Format, come Reader
+    pub fn open(source: R, options: EditOptions) -> Result<Self>;
+    pub fn sheets(&self) -> &[SheetInfo];
+    pub fn select_sheet(&mut self, sheet: SheetSelector) -> Result<usize>;
+    pub fn set_cell(&mut self, row: u32, column: u16, cell: CellInput<'_>) -> Result<()>;  // Empty svuota, lo Style resta
+    pub fn set_style(&mut self, range: CellRange, style: &Style) -> Result<()>;            // solo le proprietà date
+    pub fn clear_style(&mut self, range: CellRange) -> Result<()>;
+    pub fn append_row<'a>(&mut self, cells: impl IntoIterator<Item = (u16, CellInput<'a>)>) -> Result<()>;
+    pub fn save<W: Write>(self, sink: W, options: SaveOptions) -> Result<W>;
+}
+// e su un percorso, anche quello del file aperto: edit_path(path, options), Editor::save_path(path, options)
+
 // Rich Text (§5.1)
 pub struct RichText { /* il testo e i tratti */ }
 impl RichText {
@@ -165,6 +182,8 @@ Regole di comportamento:
 - **Password** (decisione dell'utente, [Fase 11, 11.8](https://github.com/zen-sol/cellstream/issues/827), [#32](https://github.com/zen-sol/cellstream/issues/32)): `password` di `ReadOptions` e di `WriteOptions`. Non compare mai in un messaggio, nel `Debug` delle opzioni o in un log. In scrittura un csv con una password è un'opzione in conflitto, `Usage` prima di toccare la destinazione: mai un file in chiaro. Ogni Writer passa da `WriteOptions::check_password`, che rifiuta anche una password vuota (`Usage`) o troppo lunga (`LimitExceeded`), e un xls, col motivo. Le regole sono in §9.5.
 - **`SheetOptions`** (**Decisione dell'utente** ([Fase 11, 11.3d](https://github.com/zen-sol/cellstream/issues/827), [#175](https://github.com/zen-sol/cellstream/issues/175))): il secondo argomento di `start_sheet`, con le larghezze delle colonne (`column_widths`) quella di default (`default_column_width`) e, dalla 11.7a, la visibilità (`visibility`, default `Visible`, §9.0) e, dalla 11.12a, lo Sheet attivo (`active`, default `false`, §9.0) e, dalla 11.12b, le righe e le colonne bloccate (`frozen_panes(righe, colonne)`, default nessuna, §9.1-§9.3; il csv le ignora) e, dalla 11.12d, l'orientamento di stampa (`page_orientation`, default non detto, §9.0); ci si aggiungeranno le altre opzioni dello Sheet senza rompere chi chiama. Le sole larghezze (`&[(u16, f64)]`, un array o un `Vec` per riferimento) si convertono in `SheetOptions`.
 - **Contenuti non letti** (**Decisione dell'utente** ([Fase 11, 11.7f](https://github.com/zen-sol/cellstream/issues/827), [#835](https://github.com/zen-sol/cellstream/issues/835), 2026-12-25)): `Reader::unread_contents()` dice che cosa il Workbook contiene e cellstream non legge, a coppie tipo e numero, solo i tipi presenti e nell'ordine di `UnreadContent`; un csv non ne ha. Conta tutto il file ogni volta che lo si chiede, scorrendolo: chi non lo chiede non paga niente. Si può chiamare in qualsiasi momento, senza perdere il punto della lettura. Si conta ciò che l'utente vede: ogni immagine e ogni grafico tante volte quante appare, anche in un gruppo o, per le immagini, in una Cell o come sfondo dello Sheet; un grafico che è un foglio; ogni Cell con un commento, una volta anche se ha risposte; ogni regola di convalida e di formattazione condizionale; le macro 1 per file, in VBA o in fogli macro. Restano fuori, e la documentazione lo dice, forme, pulsanti e altri controlli, documenti incorporati, filtri e impostazioni di stampa, quindi anche le immagini di un'intestazione, i nomi definiti di filtri e stampa e quelli nascosti. Una parte da contare che è rotta o manca, per esempio un disegno citato da uno Sheet, dà `Corrupt`, che non avvelena: il Reader continua a leggere, come dopo `properties()` (**Decisione dell'utente** ([Fase 11, 11.7f](https://github.com/zen-sol/cellstream/issues/827), 2026-12-25)). Un ods senza `META-INF/manifest.xml`, che dice quali oggetti sono grafici, è fra questi: le righe si leggono, `unread_contents()` dà `Corrupt` (**Decisione dell'utente** ([Fase 11, 11.7f](https://github.com/zen-sol/cellstream/issues/827), 2026-12-26)). Come si trovano in ogni formato: §9.1, §9.2, §9.3.
+
+**Editing** (decisioni dell'utente, [Fase 12](https://github.com/zen-sol/cellstream/issues/889), grilling del 2026-12-28): `Editor` è un tipo nuovo, quindi Reader e Writer non cambiano. Gli indici sono a base 0, come nel resto del Core. Il comportamento è in §9.6. I nomi delle opzioni e lo Style di una `CellInput` li fissa la casella 12.1c, dopo il pre-volo.
 
 **Export** (decisioni dell'utente, [Fase 11, 11.10](https://github.com/zen-sol/cellstream/issues/827), pre-volo, 2026-12-26, [#645](https://github.com/zen-sol/cellstream/issues/645)):
 

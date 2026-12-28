@@ -137,7 +137,7 @@ Ciò che un Workbook contiene e nessuna Streaming Read dà: immagini, grafici, c
 _Avoid_: unsupported content, contenuto ignorato
 
 **Editing**:
-Apertura di un Workbook esistente, modifica di Cell arbitrarie e salvataggio. Si distingue sia dalla Streaming Read sia dalla Streaming Write.
+Apertura di un Workbook esistente, modifica di Cell arbitrarie e salvataggio, sullo stesso file o su uno nuovo. Ciò che non si modifica resta com'è, anche se cellstream non lo capisce. Si distingue sia dalla Streaming Read sia dalla Streaming Write, e da una Conversion, che non conserva gli Unread Content.
 _Avoid_: update, modify
 
 **Conversion**:
