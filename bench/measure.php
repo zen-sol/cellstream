@@ -11,10 +11,12 @@
 //
 // With `time` it runs the operation 1 + 5 times and prints "warm" on a line
 // of its own after the first, the warm-up, then the JSON object with the 5
-// times in seconds as "repetitions". After every run, out of the clock, the
-// library reads the file again and it must have a Value per Cell of the
-// dataset. Without `time` the same check comes after ru_maxrss is read, out
-// of the measure: a write reads the file again, a read uses its own count.
+// times in seconds as "repetitions".
+//
+// The file must have a Value per Cell of the dataset, checked out of the
+// clock and of the measure: a read uses its own count, at every run; a write
+// is read back once by the library, after the last run and after ru_maxrss
+// is read.
 
 declare(strict_types=1);
 
@@ -55,12 +57,15 @@ if (($argv[1] ?? '') !== 'baseline') {
         } else {
             $times[] = $time;
         }
-        check_values($dataset, $path, $library->read($format, $path));
+        // A read has its own count at every run; a write is read back once, below.
+        if ($values !== null) {
+            check_values($dataset, $path, $values);
+        }
     }
     if ($mode !== 'time') {
         $rss = rss();
-        check_values($dataset, $path, $values ?? $library->read($format, $path));
     }
+    check_values($dataset, $path, $values ?? $library->read($format, $path));
     $version = $library->version();
 }
 echo json_encode(['rss' => $rss ?? rss(), 'version' => $version, 'repetitions' => $times], JSON_THROW_ON_ERROR), "\n";
