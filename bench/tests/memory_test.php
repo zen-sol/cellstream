@@ -178,4 +178,23 @@ foreach (['memory.php', 'time.php'] as $runner) {
 // The runners write it again when it is missing.
 unlink($short);
 
+// A competitor past the limit of time leaves a line with the limit and no
+// measure, also under systemd-run, where memory.php reads a kill as the
+// memory limit. cellstream has no limit: its 6 runs on M pass the second.
+putenv('BENCH_TIMEOUT=1');
+foreach (['memory.php', 'time.php'] as $runner) {
+    [$status, $lines] = run_runner($runner, $argv[1], '^(openspout|phpspreadsheet) xlsx M write$', [2 => ['file', '/dev/null', 'w']]);
+    $passed[] = check("$runner timeout exit", 0, $status);
+    $passed[] = check("$runner timeout lines", ['openspout', 'phpspreadsheet'], array_column($lines, 'library'));
+    foreach ($lines as $line) {
+        assert(is_array($line));
+        unset($line['library']);
+        $none = ['rss_net' => null, ...($runner === 'time.php' ? ['median' => null] : []), 'timeout' => 1, 'temp' => null];
+        $passed[] = check("$runner timeout line", ['version' => null, 'format' => 'xlsx', 'dataset' => 'M', 'operation' => 'write', ...$none], $line);
+    }
+}
+[$status, $lines] = run_runner('time.php', $argv[1], '^cellstream xlsx M write$', [2 => ['file', '/dev/null', 'w']]);
+$passed[] = check('no timeout for cellstream', [0, true], [$status, is_array($lines[0] ?? null) && is_float($lines[0]['median'] ?? null)]);
+putenv('BENCH_TIMEOUT');
+
 exit(in_array(false, $passed, true) ? 1 : 0);

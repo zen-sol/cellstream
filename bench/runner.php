@@ -14,6 +14,32 @@ use CellStream\Bench\Libraries;
 const PHPSPREADSHEET_LIMIT = 8;
 
 /**
+ * The seconds a measure of a competitor may take, its runs and checks
+ * together: 15 minutes, or BENCH_TIMEOUT for the tests. cellstream has no
+ * limit, a slowdown of its own must show.
+ */
+function time_limit(): int
+{
+    return (int) (getenv('BENCH_TIMEOUT') ?: 900);
+}
+
+/** Whether a process that died, started at hrtime $start, met time_limit(). */
+function timed_out(int|float $start): bool
+{
+    return (hrtime(true) - $start) / 1e9 >= time_limit();
+}
+
+/**
+ * The field of a line without measure, for $why 'failed' or 'timeout'.
+ *
+ * @return array<string, bool|int>
+ */
+function no_measure(string $why): array
+{
+    return $why === 'timeout' ? ['timeout' => time_limit()] : ['failed' => true];
+}
+
+/**
  * --extension, --out and --only of a runner, or the usage and exit 2.
  *
  * @return array{string, string, string}

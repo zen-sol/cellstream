@@ -28,6 +28,12 @@ $rss = null;
 if (($argv[1] ?? '') !== 'baseline') {
     require __DIR__ . '/vendor/autoload.php';
     [, $name, $format, $datasetName, $operation, $path, $mode] = $argv + array_fill(0, 7, '');
+    if ($name !== 'cellstream') {
+        // SIGALRM keeps its default and kills the process: no `timeout` in
+        // front of PHP, whose /proc/PID/fd time.php reads.
+        require_once __DIR__ . '/runner.php';
+        pcntl_alarm(time_limit());
+    }
     $library = Libraries::all()[$name];
     $datasets = array_filter(Dataset::catalog($format), fn(Dataset $d) => $d->name === $datasetName);
     $dataset = reset($datasets) ?: throw new InvalidArgumentException("no dataset $datasetName for $format");
