@@ -1,0 +1,16 @@
+{"library":"cellstream","version":"0.2.0","format":"csv","dataset":"S","operation":"write","rss_net":2592768,"temp":null}
+{"library":"cellstream","version":"0.2.0","format":"csv","dataset":"S","operation":"read","rss_net":1847296,"temp":null}
+{"library":"cellstream","version":"0.2.0","format":"csv","dataset":"L","operation":"write","rss_net":2572288,"temp":null}
+{"library":"cellstream","version":"0.2.0","format":"csv","dataset":"L","operation":"read","rss_net":1822720,"temp":null}
+{"library":"cellstream","version":"0.2.0","format":"xls","dataset":"S","operation":"write","rss_net":4177920,"temp":null}
+{"library":"cellstream","version":"0.2.0","format":"xls","dataset":"S","operation":"read","rss_net":3276800,"temp":null}
+{"library":"cellstream","version":"0.2.0","format":"xls","dataset":"L","operation":"write","rss_net":6811648,"temp":null}
+{"library":"cellstream","version":"0.2.0","format":"xls","dataset":"L","operation":"read","rss_net":7725056,"temp":null}
+{"library":"cellstream","version":"0.2.0","format":"xlsx","dataset":"S","operation":"write","rss_net":4755456,"temp":null}
+{"library":"cellstream","version":"0.2.0","format":"xlsx","dataset":"S","operation":"read","rss_net":4050944,"temp":null}
+{"library":"cellstream","version":"0.2.0","format":"xlsx","dataset":"L","operation":"write","rss_net":7745536,"temp":null}
+{"library":"cellstream","version":"0.2.0","format":"xlsx","dataset":"L","operation":"read","rss_net":8511488,"temp":null}
+{"library":"cellstream","version":"0.2.0","format":"ods","dataset":"S","operation":"write","rss_net":4726784,"temp":null}
+{"library":"cellstream","version":"0.2.0","format":"ods","dataset":"S","operation":"read","rss_net":3883008,"temp":null}
+{"library":"cellstream","version":"0.2.0","format":"ods","dataset":"L","operation":"write","rss_net":4702208,"temp":null}
+{"library":"cellstream","version":"0.2.0","format":"ods","dataset":"L","operation":"read","rss_net":3899392,"temp":null}
