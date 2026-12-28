@@ -4168,6 +4168,14 @@ function Build-Editing {
     Save-As $wb 'editing\parts.xlsx' $xlOpenXMLWorkbook
     $wb.Close($false)
 
+    # Column B and row 3 formatted as a whole, for the Style of a new Cell.
+    $wb = New-Book; $ws = $wb.Worksheets.Item(1); $ws.Name = 'columns'
+    $ws.Columns.Item(2).Interior.Color = 255; Set-NumberFormat $ws.Columns.Item(2) '0.00'
+    $ws.Rows.Item(3).Interior.Color = 65280
+    Set-Value $ws.Range('A1') (1)
+    Save-All $wb 'editing\columns' @('xlsx', 'ods', 'xls')
+    $wb.Close($false)
+
     $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\..\..')).Path
     $soffice = if ($env:CELLSTREAM_SOFFICE) { $env:CELLSTREAM_SOFFICE } else { 'C:\Program Files\LibreOffice\program\soffice.exe' }
     & python -I (Join-Path $repo 'scripts\editing_probes.py') $cases $soffice
@@ -4175,7 +4183,7 @@ function Build-Editing {
 
     $refs = @{
         recalc = 'A1', 'B1'; strict = 'A1', 'B1'; table = 'A1', 'B1', 'A3', 'B3', 'B4'
-        arrays = 'C1', 'C2', 'C3', 'E1', 'E2', 'E3', 'H2', 'H3', 'H4'; external = @('A1'); parts = 'A1', 'B2'
+        arrays = 'C1', 'C2', 'C3', 'E1', 'E2', 'E3', 'H2', 'H3', 'H4'; external = @('A1'); parts = 'A1', 'B2'; columns = 'A1', 'B2', 'C3'
     }
     $result = [ordered]@{}
     $ask = $xl.AskToUpdateLinks

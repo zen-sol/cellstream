@@ -266,12 +266,6 @@ fn what_cannot_be_written_is_refused_at_once() {
         (
             0,
             0,
-            CellInput::new(Value::Empty),
-            ErrorKind::UnsupportedFormat,
-        ),
-        (
-            0,
-            0,
             CellInput::new(1.0).with_formula("=1"),
             ErrorKind::UnsupportedFormat,
         ),
@@ -341,25 +335,112 @@ fn text(file: &[u8], part: &str) -> String {
 }
 
 // Spec §9.6: what depends on the content of the file comes from `save`; the
-// Cells that the file does not have and the Formulas are boxes to come.
+// Formulas are a box to come.
 #[test]
 fn a_cell_that_cannot_be_changed_yet_fails_the_saving() {
     let formula = sheet_xml("<x:row><x:c><x:f>1+1</x:f><x:v>2</x:v></x:c></x:row>");
-    for (file, row, column) in [
-        (numbers(), 1, 0),
-        (numbers(), 0, 4),
-        (
-            with_part("xl/worksheets/sheet1.xml", |_| formula.clone()),
-            0,
-            0,
-        ),
+    let mut editor = open(with_part("xl/worksheets/sheet1.xml", |_| formula.clone()));
+    editor.set_cell(0, 0, CellInput::new(1.0)).unwrap();
+    let error = editor.save(Vec::new(), SaveOptions::default()).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::UnsupportedFormat, "{error}");
+    assert_eq!(error.location().sheet(), Some("Data"));
+}
+
+// Spec §9.6: missing rows and Cells are made in their place; an emptied Cell
+// keeps its Style and one that is not there is not made; `dimension` and
+// `spans` stay true.
+#[test]
+fn missing_rows_and_cells_are_made_in_their_place() {
+    let part = "xl/worksheets/sheet1.xml";
+    let sheet = |dimension: &str, data: &str| {
+        format!(
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
+             <x:worksheet xmlns:x=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">\
+             <x:dimension ref=\"{dimension}\"/>\
+             <x:cols><x:col min=\"4\" max=\"4\" style=\"1\"/></x:cols>\
+             <x:sheetData>{data}</x:sheetData></x:worksheet>"
+        )
+    };
+    let before = sheet(
+        "B2:C4",
+        "<x:row r=\"2\" spans=\"2:3\"><x:c r=\"B2\"><x:v>1</x:v></x:c>\
+         <x:c r=\"C2\" s=\"1\"><x:v>2</x:v></x:c><x:extLst/></x:row>\
+         <x:row r=\"4\" spans=\"1:4\" s=\"1\" customFormat=\"1\"/>",
+    );
+    let mut editor = open(with_part(part, |_| before.clone()));
+    for (row, column, number) in [
+        (5, 1, 15.0),
+        (0, 0, 10.0),
+        (1, 3, 13.0),
+        (1, 0, 11.0),
+        (2, 3, 12.0),
+        (3, 0, 14.0),
     ] {
-        let mut editor = open(file);
-        editor.set_cell(row, column, CellInput::new(1.0)).unwrap();
-        let error = editor.save(Vec::new(), SaveOptions::default()).unwrap_err();
-        assert_eq!(error.kind(), ErrorKind::UnsupportedFormat, "{error}");
-        assert_eq!(error.location().sheet(), Some("Data"));
+        editor
+            .set_cell(row, column, CellInput::new(number))
+            .unwrap();
     }
+    for (row, column) in [(1, 1), (1, 2), (8, 4), (3, 1)] {
+        editor
+            .set_cell(row, column, CellInput::new(Value::Empty))
+            .unwrap();
+    }
+    let after = sheet(
+        "A1:D6",
+        "<x:row r=\"1\"><x:c r=\"A1\"><x:v>10</x:v></x:c></x:row>\
+         <x:row r=\"2\"><x:c r=\"A2\"><x:v>11</x:v></x:c><x:c r=\"B2\"></x:c>\
+         <x:c r=\"C2\" s=\"1\"></x:c><x:c r=\"D2\" s=\"1\"><x:v>13</x:v></x:c><x:extLst/></x:row>\
+         <x:row r=\"3\"><x:c r=\"D3\" s=\"1\"><x:v>12</x:v></x:c></x:row>\
+         <x:row r=\"4\" spans=\"1:4\" s=\"1\" customFormat=\"1\">\
+         <x:c r=\"A4\" s=\"1\"><x:v>14</x:v></x:c></x:row>\
+         <x:row r=\"6\"><x:c r=\"B6\"><x:v>15</x:v></x:c></x:row>",
+    );
+    assert_eq!(text(&save(editor), part), after);
+}
+
+// Spec §9.6: an empty `sheetData` takes the rows.
+#[test]
+fn a_sheet_without_rows_takes_new_cells() {
+    let mut writer = Writer::create(Vec::new(), Format::Xlsx, WriteOptions::default()).unwrap();
+    writer.start_sheet("Data", &[]).unwrap();
+    let mut editor = open(writer.finish().unwrap());
+    editor.set_cell(2, 1, CellInput::new(7.0)).unwrap();
+    let (_, row) = first_row(save(editor), 0);
+    assert_eq!(row.index(), 2);
+    assert_eq!(row.get(1).unwrap().value(), Value::Number(7.0));
+}
+
+// Spec §9.6 (user decision, D9): a new Cell takes the Style of its row if the
+// row has one, else that of its column.
+#[test]
+fn a_new_cell_takes_the_style_of_its_row_or_column() {
+    let file = std::fs::read(fixture("editing/columns.xlsx")).unwrap();
+    let date = Date::new(2026, 12, 28).unwrap();
+    let mut editor = open(file);
+    editor.set_cell(1, 1, CellInput::new(5.0)).unwrap();
+    editor.set_cell(2, 2, CellInput::new(7.0)).unwrap();
+    editor.set_cell(4, 1, CellInput::new(date)).unwrap();
+    let mut reader = Reader::open(Cursor::new(save(editor)), ReadOptions::default()).unwrap();
+    reader.select_sheet(0).unwrap();
+    let mut cells = Vec::new();
+    while let Some(row) = reader.next_row().unwrap() {
+        let row = row.to_row();
+        for (column, cell) in row.cells() {
+            cells.push((row.index(), column, cell.style()));
+        }
+    }
+    let style = |row, column| {
+        let at = |c: &&(u32, u16, _)| c.0 == row && c.1 == column;
+        reader.style(cells.iter().find(at).unwrap().2).unwrap()
+    };
+    let (column, row, both) = (style(1, 1), style(2, 2), style(2, 1));
+    assert_eq!(column.number_format.as_deref(), Some("0.00"));
+    assert_ne!(column.fill, both.fill);
+    assert_eq!(row.fill, both.fill);
+    assert_ne!(row.number_format.as_deref(), Some("0.00"));
+    let dated = style(4, 1);
+    assert_eq!(dated.number_format.as_deref(), Some("m/d/yyyy"));
+    assert_eq!(dated.fill, column.fill);
 }
 
 // Spec §10: the changes are in the Memory Budget; a Cell changed again does

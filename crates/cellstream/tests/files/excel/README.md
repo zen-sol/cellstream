@@ -684,6 +684,8 @@ Provato il 2026-12-25 ([#827](https://github.com/zen-sol/cellstream/issues/827) 
 
 Provato il 2026-12-28 ([#889](https://github.com/zen-sol/cellstream/issues/889) 12.0b) con `make-fixtures.ps1 -Only editing`. LibreOffice è headless con un profilo nuovo, cioè con le impostazioni di default. "Modificato come l'Editor" vuol dire come in §9.6: nessun Cached Result, `fullCalcOnLoad="1"`, senza `calcChain`.
 
+**Colonna e riga formattate** (`columns`, xlsx, ods, xls): colonna B rossa in formato `0.00`, riga 3 verde, `A1` = 1. In xlsx `<col style>` e `<row s customFormat="1">`: una Cell nuova prende lo Style della riga, se la riga ne ha uno, altrimenti quello della colonna (spec §9.6).
+
 **Ricalcolo** (`recalc*`): `A1` = 1234567,0078125 e `B1` = `=A1*2`, salvati da Excel (`excel`) e da LibreOffice (`lo`) e poi con `A1` cambiata in 5234567,0078125. Il valore di `B1` che si vede:
 
 | Caso | File | Excel | LibreOffice |

@@ -175,12 +175,14 @@ impl<R: Read + Seek> Editor<R> {
     }
 
     /// Changes the Cell at `row` and `column`, 0-based, of the current Sheet,
-    /// which keeps its Style. Changes come in any order, and on a Cell the
-    /// last one counts. A date in a Cell whose Number Format does not show it
-    /// takes the default one of its type.
+    /// which keeps its Style. A Cell that the file does not have is made, with
+    /// the Style of its row if the row has one, else that of its column.
+    /// Changes come in any order, and on a Cell the last one counts. A date in
+    /// a Cell whose Number Format does not show it takes the default one of
+    /// its type. [`Value::Empty`] takes the Value away and leaves the Style.
     ///
-    /// Only a Number, a Boolean, an Error Value or a date, without Formula,
-    /// in a Cell that the file has and that holds no Formula, for now.
+    /// Only Empty, a Number, a Boolean, an Error Value or a date, without
+    /// Formula, in a Cell that holds no Formula, for now.
     ///
     /// # Errors
     ///
@@ -189,8 +191,7 @@ impl<R: Read + Seek> Editor<R> {
     /// - [`ErrorKind::LimitExceeded`] for a Cell past the grid;
     /// - [`ErrorKind::InvalidValue`] for a Value that xlsx cannot hold;
     /// - [`ErrorKind::UnsupportedFormat`] for what cannot be written yet;
-    ///   for a Cell that the file does not have or holds a Formula,
-    ///   [`save`](Self::save) gives it;
+    ///   for a Cell that holds a Formula, [`save`](Self::save) gives it;
     /// - [`ErrorKind::MemoryBudgetExceeded`] if the changes do not fit.
     #[expect(
         clippy::needless_pass_by_value,
@@ -257,7 +258,7 @@ impl<R: Read + Seek> Editor<R> {
                     }
                     Value::Bool(value) => Written::Bool(*value),
                     Value::Error(value) => Written::Error(error_code(value)?),
-                    Value::String("") | Value::Empty => return unsupported("an Empty Cell"),
+                    Value::String("") | Value::Empty => Written::Empty,
                     _ => return unsupported("a String"),
                 }
             };
@@ -350,19 +351,7 @@ impl<R: Read + Seek> Editor<R> {
             &mut self.changes,
             dates,
             &mut self.budget,
-        )?;
-        let left = self.changes.range((sheet, 0, 0)..(sheet + 1, 0, 0)).next();
-        if let Some((&(_, row, column), _)) = left {
-            return Err(Error::new(
-                ErrorKind::UnsupportedFormat,
-                format!(
-                    "writing the Cell {}, which the file does not have, is not supported yet",
-                    rewrite::reference(row, column)
-                ),
-            )
-            .with_location(Location::default().with_sheet(title).with_row(row)));
-        }
-        Ok(())
+        )
     }
 
     /// Writes the Workbook to `sink`, which it returns. The Editor is closed
@@ -378,9 +367,8 @@ impl<R: Read + Seek> Editor<R> {
     ///   anything is written, and for an encrypted Workbook over 2 GiB;
     /// - [`ErrorKind::Corrupt`] for a part that ends past the file, or one
     ///   to change that cannot be read;
-    /// - [`ErrorKind::UnsupportedFormat`] for a changed Cell that the file
-    ///   does not have or that holds a Formula, and for a date in a Workbook
-    ///   without cell formats;
+    /// - [`ErrorKind::UnsupportedFormat`] for a changed Cell that holds a
+    ///   Formula, and for a date in a Workbook without cell formats;
     /// - [`ErrorKind::MemoryBudgetExceeded`] if the index of the new package
     ///   does not fit;
     /// - [`ErrorKind::Io`] if reading the source or writing `sink` fails, or

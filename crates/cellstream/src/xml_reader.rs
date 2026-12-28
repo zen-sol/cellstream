@@ -75,6 +75,7 @@ pub(crate) struct Element<'a> {
     start: BytesStart<'a>,
     resolver: &'a NamespaceResolver,
     part: &'a str,
+    self_closing: bool,
 }
 
 impl<R: BufRead> XmlReader<R> {
@@ -247,6 +248,7 @@ impl<R: BufRead, const RAW: bool> XmlReader<R, RAW> {
                     start,
                     resolver,
                     part: &self.part,
+                    self_closing: !self.at_content,
                 })
             }
             Event::End(_) => {
@@ -587,6 +589,11 @@ impl Element<'_> {
     /// The name of the element as the part has it, prefix included.
     pub(crate) fn name(&self) -> &str {
         self.start.name().into_inner()
+    }
+
+    /// Whether the element is written `<…/>`: its `End` then has no text.
+    pub(crate) fn is_self_closing(&self) -> bool {
+        self.self_closing
     }
 
     /// The start tag of the element with its attributes as the part has
