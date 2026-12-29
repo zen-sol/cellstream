@@ -79,9 +79,12 @@ fn the_first_cell_replaces_the_whole_array() {
     for at in [(1, 2), (2, 2), (0, 4), (1, 4), (2, 4), (2, 7), (3, 7)] {
         assert_eq!(cell(&saved, 0, at), value(Value::Empty), "{at:?}");
     }
-    for at in [(1, 0), (2, 0), (0, 7), (1, 6), (3, 6)] {
+    for at in [(1, 0), (2, 0), (1, 6), (3, 6)] {
         assert_eq!(cell(&saved, 0, at), cell(&file, 0, at), "{at:?}");
     }
+    // The Formula stays, without its Cached Result.
+    let kept = (Some("=J1*5".to_owned()), format!("{:?}", Value::Empty));
+    assert_eq!(cell(&saved, 0, (0, 7)), kept);
 }
 
 // Spec §9.6: another Cell of an array or of a data table is an error, also to

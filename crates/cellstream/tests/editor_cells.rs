@@ -316,9 +316,15 @@ fn only_the_changed_cells_of_a_sheet_change() {
     );
     assert_eq!(text(&saved, part), after);
     let old = with_part(part, |_| before.clone());
-    let changed: Vec<_> = raw(&saved)
+    // By name: the Workbook part is written after the Sheets.
+    let by_name = |file: &[u8]| {
+        let mut entries = raw(file);
+        entries.sort();
+        entries
+    };
+    let changed: Vec<_> = by_name(&saved)
         .into_iter()
-        .zip(raw(&old))
+        .zip(by_name(&old))
         .filter(|(one, other)| one != other)
         .map(|(one, _)| String::from_utf8(one.0).unwrap())
         .collect();

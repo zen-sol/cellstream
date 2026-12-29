@@ -4,14 +4,15 @@
     reason = "the helpers of a test crate: a failure is a failing test"
 )]
 
-use std::io::Cursor;
+use std::io::{Cursor, Read};
 
 use cellstream::{
     CellInput, Date, EditOptions, Editor, ErrorKind, ErrorValue, Format, FormulaErrorReason,
-    ReadOptions, Reader, Row, SaveOptions, Value, WriteOptions, Writer,
+    ReadOptions, Reader, Row, SaveOptions, Style, Value, WriteOptions, Writer,
 };
 
-use crate::editor::with_part;
+use crate::editor::files::fixture;
+use crate::editor::{changed_part, with_part};
 
 /// An xlsx with the Sheets `Data`, whose A1 to D1 are 1 to 4, and `Other`.
 fn numbers() -> Vec<u8> {
@@ -118,6 +119,219 @@ fn a_formula_that_cannot_be_written_fails_at_once() {
     assert_eq!(rows(save(editor)).len(), 1);
 }
 
+/// The text of the part `name` of `file`, none if it has no such part.
+fn part(file: &[u8], name: &str) -> Option<String> {
+    let mut zip = zip::ZipArchive::new(Cursor::new(file)).unwrap();
+    let mut text = String::new();
+    zip.by_name(name).ok()?.read_to_string(&mut text).unwrap();
+    Some(text)
+}
+
+fn editing(name: &str) -> Vec<u8> {
+    std::fs::read(fixture("editing").join(name)).unwrap()
+}
+
+/// The Formulas with a Cached Result in any Sheet of `file`.
+fn cached(file: &[u8]) -> Vec<String> {
+    let mut reader = Reader::open(Cursor::new(file), ReadOptions::default()).unwrap();
+    let mut found = Vec::new();
+    for sheet in 0..reader.sheets().unwrap().len() {
+        reader.select_sheet(sheet).unwrap();
+        while let Some(row) = reader.next_row().unwrap() {
+            let row = row.to_row();
+            found.extend(row.cells().filter_map(|(_, cell)| {
+                let formula = cell.formula()?;
+                (cell.value() != Value::Empty).then(|| formula.to_owned())
+            }));
+        }
+    }
+    found
+}
+
+/// Spec §9.6: the Workbook computes again when it opens, in automatic mode,
+/// and has no calculation chain.
+fn recalculates(file: &[u8]) {
+    let workbook = part(file, "xl/workbook.xml").unwrap();
+    assert!(workbook.contains("fullCalcOnLoad=\"1\""), "{workbook}");
+    assert!(!workbook.contains("calcMode"), "{workbook}");
+    assert_eq!(part(file, "xl/calcChain.xml"), None);
+    for name in ["[Content_Types].xml", "xl/_rels/workbook.xml.rels"] {
+        let text = part(file, name).unwrap();
+        assert!(!text.contains("calcChain"), "{text}");
+    }
+}
+
+/// An xlsx with a Formula with a Cached Result in each of the Sheets `Data`
+/// and `Other`, and a third Sheet without one.
+fn cached_results() -> Vec<u8> {
+    let mut writer = Writer::create(Vec::new(), Format::Xlsx, WriteOptions::default()).unwrap();
+    for (name, formula) in [("Data", "=1+1"), ("Other", "=Data!A1")] {
+        writer.start_sheet(name, &[]).unwrap();
+        let cells = [
+            (0, CellInput::new(1.0)),
+            (1, CellInput::new("two").with_formula(formula)),
+        ];
+        writer.add_row(0, cells, None).unwrap();
+    }
+    writer.start_sheet("Plain", &[]).unwrap();
+    writer.add_row(0, [(0, CellInput::new(1.0))], None).unwrap();
+    writer.finish().unwrap()
+}
+
+// Spec §9.6: a changed Value takes the Cached Results of every Sheet away.
+#[test]
+fn a_changed_value_takes_every_cached_result_away() {
+    let file = cached_results();
+    assert_eq!(cached(&file).len(), 2);
+    let mut editor = open(file.clone());
+    editor.set_cell(0, 0, CellInput::new(5.0)).unwrap();
+    let saved = save(editor);
+    assert_eq!(cached(&saved), Vec::<String>::new());
+    assert_eq!(formulas(saved.clone())[0][1].as_deref(), Some("=1+1"));
+    recalculates(&saved);
+    // A Sheet without Formulas is not touched.
+    let plain = "xl/worksheets/sheet3.xml";
+    assert_eq!(part(&saved, plain), part(&file, plain));
+}
+
+// Spec §9.6: a new Formula keeps the Cached Result given with it.
+#[test]
+fn a_new_formula_keeps_its_cached_result_and_the_old_ones_go() {
+    let mut editor = open(cached_results());
+    let cell = CellInput::new(3.0).with_formula("=1+2");
+    editor.set_cell(5, 0, cell).unwrap();
+    let saved = save(editor);
+    assert_eq!(cached(&saved), ["=1+2"]);
+    recalculates(&saved);
+}
+
+// Spec §9.6 (user decision, D17): the other Cells of an array or of a data
+// table lose their results too, and `calcChain` goes.
+#[test]
+fn the_other_cells_of_an_array_lose_their_results() {
+    let file = editing("arrays.xlsx");
+    let mut editor = open(file);
+    editor.set_cell(0, 0, CellInput::new(100.0)).unwrap();
+    let saved = save(editor);
+    recalculates(&saved);
+    let sheet = part(&saved, "xl/worksheets/sheet1.xml").unwrap();
+    for at in ["C2", "C3", "E2", "E3", "H3", "H4"] {
+        let empty = format!("<c r=\"{at}\"></c>");
+        assert!(sheet.contains(&empty), "{at}: {sheet}");
+    }
+    // Dynamic arrays keep the metadata of their Formula.
+    assert!(
+        sheet.contains("<c r=\"E1\" cm=\"1\"><f t=\"array\""),
+        "{sheet}"
+    );
+    // What has no Formula stays.
+    assert!(sheet.contains("<c r=\"G2\"><v>20</v></c>"), "{sheet}");
+}
+
+// Spec §9.6: a change of Styles alone keeps the results and the Workbook part.
+#[test]
+fn a_style_keeps_the_cached_results() {
+    let file = editing("arrays.xlsx");
+    let mut editor = open(file.clone());
+    let mut bold = Style::default();
+    bold.font.bold = Some(true);
+    editor.set_style("A1:H4".parse().unwrap(), &bold).unwrap();
+    let saved = save(editor);
+    assert_eq!(cached(&saved), cached(&file));
+    for name in ["xl/workbook.xml", "xl/calcChain.xml"] {
+        assert_eq!(part(&saved, name), part(&file, name));
+    }
+}
+
+// Spec §9.6 (user decision, D17): without a Formula the Workbook part stays as
+// it is, also in manual mode; the chain of one that goes goes too.
+#[test]
+fn a_workbook_without_formulas_keeps_its_workbook_part() {
+    let manual = changed_part(numbers(), "xl/workbook.xml", |text| {
+        text.replace("</workbook>", "<calcPr calcMode=\"manual\"/></workbook>")
+    });
+    let only_one = editing("table-totals.xlsx");
+    for (file, row, column) in [(numbers(), 0, 0), (manual, 0, 0), (only_one, 2, 1)] {
+        let mut editor = open(file.clone());
+        editor.set_cell(row, column, CellInput::new(9.0)).unwrap();
+        let saved = save(editor);
+        let name = "xl/workbook.xml";
+        assert_eq!(part(&saved, name), part(&file, name));
+        assert_eq!(part(&saved, "xl/calcChain.xml"), None);
+    }
+}
+
+// Spec §9.6 (user decision, D16): a Workbook in manual mode becomes automatic,
+// which is the only mode that shows the right values.
+#[test]
+fn a_manual_calculation_becomes_automatic() {
+    for name in ["manual.xlsx", "m3-auto.xlsx", "arrays.xlsx"] {
+        let mut editor = open(editing(name));
+        editor.set_cell(0, 0, CellInput::new(100.0)).unwrap();
+        recalculates(&save(editor));
+    }
+}
+
+// Spec §9.6: `calcPr` goes where [ECMA-376-1] has it, also with a prefix.
+#[test]
+fn a_missing_calc_pr_is_added_in_its_place() {
+    let file = changed_part(cached_results(), "xl/workbook.xml", |text| {
+        let text = text.replace("</workbook>", "<oleSize ref=\"A1\"/></workbook>");
+        text.replace("</", "</x:")
+            .replace('<', "<x:")
+            .replace("<x:/x:", "</x:")
+            .replace("<x:?", "<?")
+            .replace("xmlns=", "xmlns:x=")
+    });
+    let mut editor = open(file);
+    editor.set_cell(0, 0, CellInput::new(5.0)).unwrap();
+    let saved = save(editor);
+    let workbook = part(&saved, "xl/workbook.xml").unwrap();
+    let added = "<x:calcPr fullCalcOnLoad=\"1\"/><x:oleSize ref=\"A1\"/>";
+    assert!(workbook.contains(added), "{workbook}");
+}
+
+// Spec §9.1, §9.6: a new LET or LAMBDA takes the `calcFeatures` that the file
+// does not have (12.3a, open question).
+#[test]
+fn a_new_let_adds_its_calculation_features() {
+    let uri = "{B58B0392-4F1F-4190-BB64-5DF3571DCE5F}";
+    let count =
+        |file: &[u8], what: &str| part(file, "xl/workbook.xml").unwrap().matches(what).count();
+    let one = "<x:feature name=\"microsoft.com:LET_WF\"/>";
+    let some = format!(
+        "<extLst><ext uri=\"{uri}\" xmlns:x=\"http://schemas.microsoft.com/office/spreadsheetml/\
+         2018/calcfeatures\"><x:calcFeatures>{one}</x:calcFeatures></ext></extLst>"
+    );
+    let with = |extra: &str| {
+        changed_part(numbers(), "xl/workbook.xml", |text| {
+            text.replace("</workbook>", &format!("{extra}</workbook>"))
+        })
+    };
+    let other = "<extLst><ext uri=\"{0}\"/></extLst>";
+    for file in [
+        numbers(),
+        with(other),
+        with("<extLst/>"),
+        with(&some),
+        editing("arrays.xlsx"),
+    ] {
+        let mut editor = open(file);
+        let cell = CellInput::new(Value::Empty).with_formula("=LAMBDA(x,x)(1)");
+        editor.set_cell(5, 0, cell).unwrap();
+        let saved = save(editor);
+        assert_eq!(count(&saved, uri), 1);
+        assert_eq!(count(&saved, "\"microsoft.com:LET_WF\""), 1);
+        assert_eq!(count(&saved, "\"microsoft.com:LAMBDA_WF\""), 1);
+        assert_eq!(rows(saved).last().unwrap().index(), 5);
+    }
+    // A Formula without them adds nothing.
+    let mut editor = open(numbers());
+    let cell = CellInput::new(Value::Empty).with_formula("=1");
+    editor.set_cell(5, 0, cell).unwrap();
+    assert_eq!(count(&save(editor), "calcFeatures"), 0);
+}
+
 /// An xlsx whose only Sheet has `rows` as its `<sheetData>`.
 fn sheet(rows: &str) -> Vec<u8> {
     with_part("xl/worksheets/sheet1.xml", |_| {
@@ -182,7 +396,7 @@ fn the_others_of_a_shared_formula_keep_theirs() {
     let mut editor = open(shared());
     editor.set_cell(0, 0, CellInput::new(Value::Empty)).unwrap();
     let after = rows(save(editor));
-    assert_eq!(cells(&after[0])[0].1, Value::Number(2.0));
+    assert_eq!(cells(&after[0])[0], (before[0][1].as_deref(), Value::Empty));
 }
 
 // Spec §9.6: what cannot be set right is refused, with the Cell and why.

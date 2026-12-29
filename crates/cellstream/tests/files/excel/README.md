@@ -684,6 +684,10 @@ Provato il 2026-12-25 ([#827](https://github.com/zen-sol/cellstream/issues/827) 
 
 Provato il 2026-12-28 ([#889](https://github.com/zen-sol/cellstream/issues/889) 12.0b) con `make-fixtures.ps1 -Only editing`. LibreOffice è headless con un profilo nuovo, cioè con le impostazioni di default. "Modificato come l'Editor" vuol dire come in §9.6: nessun Cached Result, `fullCalcOnLoad="1"`, senza `calcChain`.
 
+**Calcolo manuale** (`manual.xlsx`, `.xls`, `.ods`; pre-volo [12.0c](https://github.com/zen-sol/cellstream/issues/889), scritti da `editing_probes.py`): `recalc` modificato come l'Editor (in xls con `RecalcId` a 0) e con il calcolo manuale. Excel non ricalcola all'apertura con nessun attributo (xlsx vuota, xls vecchio); LibreOffice mostra 0 in xlsx e ods e ricalcola in xls. `m3-auto.xlsx`, con `calcMode="auto"` esplicito e `fullCalcOnLoad`, ricalcola.
+
+**Ciò che l'Editor non deve lasciare** (`arr-left`, `arr-removed`, `tot-value`, stesso pre-volo): le altre Cell delle matrici coi risultati vecchi o tolte, e un Value cambiato in una tabella con la riga dei totali lasciando `calcChain`.
+
 **Colonna e riga formattate** (`columns`, xlsx, ods, xls): colonna B rossa in formato `0.00`, riga 3 verde, `A1` = 1. In xlsx `<col style>` e `<row s customFormat="1">`: una Cell nuova prende lo Style della riga, se la riga ne ha uno, altrimenti quello della colonna (spec §9.6).
 
 **Ricalcolo** (`recalc*`): `A1` = 1234567,0078125 e `B1` = `=A1*2`, salvati da Excel (`excel`) e da LibreOffice (`lo`) e poi con `A1` cambiata in 5234567,0078125. Il valore di `B1` che si vede:
