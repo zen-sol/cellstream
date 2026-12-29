@@ -41,8 +41,9 @@ impl OpenedPath {
 /// the same one, with what no change touches as it was, also what cellstream
 /// does not read, such as charts and macros.
 ///
-/// xlsx and ods for now, and an ods takes neither Formulas nor new rows yet:
-/// they and the other File Formats give [`ErrorKind::UnsupportedFormat`].
+/// xlsx and ods for now, and an ods takes neither new array Formulas nor new
+/// rows yet: they and the other File Formats give
+/// [`ErrorKind::UnsupportedFormat`].
 ///
 /// Saving closes the Editor; dropping it discards the changes. Nothing
 /// checks whether another program changed the file in the meantime: the last

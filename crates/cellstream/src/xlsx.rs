@@ -19,7 +19,7 @@ mod encrypt;
 pub(crate) mod package;
 mod pivot;
 mod reader;
-mod rewrite;
+pub(crate) mod rewrite;
 mod rich_string;
 mod shared_strings;
 mod sheet;

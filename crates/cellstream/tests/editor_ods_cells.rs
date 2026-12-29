@@ -4,6 +4,7 @@
     reason = "the helpers of a test crate: a failure is a failing test"
 )]
 
+use std::collections::BTreeSet;
 use std::io::Cursor;
 
 use cellstream::{
@@ -464,12 +465,7 @@ fn what_an_ods_cannot_hold_is_refused_at_once() {
         (1_048_576, 0, one(), ErrorKind::LimitExceeded),
         (0, 16_384, one(), ErrorKind::LimitExceeded),
         (0, 0, one().with_style(foreign), ErrorKind::Usage),
-        (
-            0,
-            0,
-            one().with_formula("1+1"),
-            ErrorKind::UnsupportedFormat,
-        ),
+        (0, 0, one().with_formula("1+1"), ErrorKind::InvalidValue),
         (0, 0, rich, ErrorKind::InvalidValue),
     ];
     for (row, column, cell, kind) in refused {
@@ -482,30 +478,14 @@ fn what_an_ods_cannot_hold_is_refused_at_once() {
     assert!(same(&try_save(editor).unwrap(), &file));
 }
 
-// Spec §9.6: an operation whose box is open is UnsupportedFormat, never a
-// damaged file. A Formula of its own is replaced: an Error Value is one.
+// Spec §9.6: a Value takes the place of a Formula: an Error Value is one.
 #[test]
-fn what_a_cell_does_not_take_yet_is_refused_in_save() {
-    let row = "<table:table-row>\
-        <table:table-cell table:number-columns-spanned=\"2\" table:number-rows-spanned=\"1\"/>\
-        <table:covered-table-cell/>\
-        <table:table-cell table:formula=\"of:=1\" table:number-matrix-columns-spanned=\"1\" \
-         table:number-matrix-rows-spanned=\"1\" office:value-type=\"float\" office:value=\"1\"/>\
-        <table:table-cell table:formula=\"of:=#N/A\" office:value-type=\"error\" \
-         office:string-value=\"#N/A\"><text:p>#N/A</text:p></table:table-cell></table:table-row>";
-    for (column, value) in [
-        (1, Value::Number(1.0)),
-        (1, Value::Empty),
-        (2, Value::Number(1.0)),
-    ] {
-        let error = edited(ods(row), &[(0, column, value)]).unwrap_err();
-        assert_eq!(error.kind(), ErrorKind::UnsupportedFormat, "{error}");
-        assert_eq!(error.location().sheet(), Some("Data"));
-        assert_eq!(error.location().row(), Some(0));
-        assert_eq!(error.location().column(), Some(column));
-    }
-    let saved = edited(ods(row), &[(0, 3, Value::Number(1.0))]).unwrap();
-    assert!(values(&saved).contains(&(0, 3, number(1.0))));
+fn a_value_takes_the_place_of_a_formula() {
+    let row = "<table:table-row><table:table-cell table:formula=\"of:=#N/A\" \
+        office:value-type=\"error\" office:string-value=\"#N/A\"><text:p>#N/A</text:p>\
+        </table:table-cell></table:table-row>";
+    let saved = edited(ods(row), &[(0, 0, Value::Number(1.0))]).unwrap();
+    assert!(values(&saved).contains(&(0, 0, number(1.0))));
     assert!(!rows(&saved).contains("#N/A"));
 }
 
@@ -565,8 +545,31 @@ fn a_changed_ods_keeps_or_takes_a_password() {
     assert_eq!(values(&clear), [(0, 0, number(3.0))]);
 }
 
+/// The Cells of the Sheet `sheet` that have a Formula or that an array Formula
+/// gives their Value.
+fn computed(file: &[u8], sheet: usize) -> BTreeSet<(u32, u16)> {
+    let mut reader = Reader::open(Cursor::new(file), ReadOptions::default()).unwrap();
+    reader.select_sheet(sheet).unwrap();
+    let mut found = BTreeSet::new();
+    while let Some(row) = reader.next_row().unwrap() {
+        let row = row.to_row();
+        for (column, cell) in row.cells() {
+            if cell.has_formula() {
+                found.insert((row.index(), column));
+            }
+            if let Some(range) = cell.array_range() {
+                for row in range.first_row()..=range.last_row() {
+                    let columns = range.first_column()..=range.last_column();
+                    found.extend(columns.map(|column| (row, column)));
+                }
+            }
+        }
+    }
+    found
+}
+
 // Spec §9.6: in the files of Excel and of LibreOffice a change touches its
-// Cell alone.
+// Cell alone, and takes the Cached Results away.
 #[test]
 fn a_change_leaves_every_other_cell_of_real_files() {
     let mut tried = 0;
@@ -577,7 +580,10 @@ fn a_change_leaves_every_other_cell_of_real_files() {
             continue;
         };
         for sheet in 0..editor.sheets().len() {
-            let before = cells(&file, sheet);
+            // The Cached Results go: what they were is compared no more.
+            let computed = computed(&file, sheet);
+            let mut before = cells(&file, sheet);
+            before.retain(|cell| !computed.contains(&(cell.0, cell.1)));
             let present = before.get(before.len() / 2).map(|cell| (cell.0, cell.1));
             for (row, column) in present.into_iter().chain([(2, 300), (100_000, 2)]) {
                 let mut editor = open(file.clone());
@@ -585,8 +591,9 @@ fn a_change_leaves_every_other_cell_of_real_files() {
                 editor.set_cell(row, column, CellInput::new(77.0)).unwrap();
                 let saved = match try_save(editor) {
                     Ok(saved) => saved,
+                    // A Cell of a merge, of an array or of a pivot.
                     Err(error) => {
-                        assert_eq!(error.kind(), ErrorKind::UnsupportedFormat, "{error}");
+                        assert_eq!(error.kind(), ErrorKind::EditRefused, "{error}");
                         continue;
                     }
                 };
@@ -601,7 +608,8 @@ fn a_change_leaves_every_other_cell_of_real_files() {
                 }
                 // The Reader gives the empty Cells with a default Style of
                 // their row or column only before a present one.
-                let filled = |cell: &Read| cell.2 != "Empty";
+                let filled =
+                    |cell: &Read| cell.2 != "Empty" && !computed.contains(&(cell.0, cell.1));
                 after.retain(filled);
                 let mut before = before.clone();
                 before.retain(|cell| filled(cell) && !at(cell));

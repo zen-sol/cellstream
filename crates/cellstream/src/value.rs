@@ -198,7 +198,7 @@ pub enum ErrorValue {
     Other(String),
 }
 
-const KNOWN_CODES: [(ErrorValue, &str); 15] = [
+pub(crate) const KNOWN_CODES: [(ErrorValue, &str); 15] = [
     (ErrorValue::Null, "#NULL!"),
     (ErrorValue::Div0, "#DIV/0!"),
     (ErrorValue::Value, "#VALUE!"),
