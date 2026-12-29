@@ -84,7 +84,7 @@ pub struct Reader<R> {
     /// The index of the active one.
     active: usize,
     /// The stream position of the BOF of each Sheet.
-    positions: Vec<u64>,
+    pub(super) positions: Vec<u64>,
     /// The Workbook uses the 1904 date system ([MS-XLS] 2.4.77).
     date1904: bool,
     /// The Sheet chosen with `select_sheet`.

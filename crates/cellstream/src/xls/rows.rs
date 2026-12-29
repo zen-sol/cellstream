@@ -1145,6 +1145,15 @@ fn ptgs_data<R: Read>(records: &mut Records<R>, budget: &mut MemoryBudget) -> Re
 /// The number of an [MS-XLS] 2.5.217 `RkNumber`: with `fInt` a signed
 /// 30-bit integer, otherwise the 30 high bits of an `f64`; divided by 100
 /// with `fX100`.
+/// Whether `record` is of a cell table ([MS-XLS] 2.1.7.20.6 `CELLTABLE`).
+pub(super) fn is_table_record(record: u16) -> bool {
+    is_cell(record)
+        || matches!(
+            record,
+            kind::ROW | kind::DB_CELL | kind::STRING | kind::ARRAY | kind::SHR_FMLA | kind::TABLE
+        )
+}
+
 fn rk_number(bytes: &[u8]) -> f64 {
     let rk = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
     let number = if rk & RK_INT != 0 {

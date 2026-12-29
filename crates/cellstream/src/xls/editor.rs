@@ -8,23 +8,32 @@ use std::marker::PhantomData;
 use std::path::Path;
 
 use super::Reader;
+use super::cell::{error_code, number};
 use super::container::STREAM_NAMES;
 use super::decrypt::{ENCRYPTION_STREAM, Rc4Key, encrypted_entries};
-use super::rewrite::Moves;
+use super::edit_cells::{Cells, Written, survey};
+use super::rewrite::{Edits, Moves};
+use super::sheet::{MAX_COLUMN, MAX_ROW};
 use crate::cfb::{
     CompoundFile, Storage, Stream, StreamEntry, StreamReader, check_names, compare_names,
     write_container_with,
 };
 use crate::editor::OpenedPath;
+use std::collections::BTreeMap;
+
 use crate::memory::{Charge, MemoryBudget};
 use crate::output::SiblingFile;
 use crate::reader::find_sheet;
 use crate::temp::{TempDir, TempFile};
 use crate::zip_archive::CHUNK;
 use crate::{
-    CellInput, CellRange, EditOptions, Error, ErrorKind, Format, ReadOptions, Result, SaveOptions,
-    SheetInfo, SheetKind, SheetSelector, SheetVisibility, Style, StyleId,
+    CellInput, CellRange, EditOptions, Error, ErrorKind, Format, Location, ReadOptions, Result,
+    SaveOptions, SheetInfo, SheetKind, SheetSelector, SheetVisibility, Style, StyleId, Value,
 };
+
+/// The bytes of one changed Cell in the Memory Budget: its place and Value,
+/// and what `save` keeps of it.
+const CHANGE_ESTIMATE: usize = 128;
 
 /// The digital signature of a Workbook: the stream of [MS-OFFCRYPTO] 2.5.1.4
 /// or the storage of 2.5.3.
@@ -34,7 +43,8 @@ const SIGNATURE_STORAGE: &str = "_xmlsignatures";
 /// Editing of an existing xls Workbook: what no change touches is saved as
 /// it was, also what cellstream does not read, such as macros.
 ///
-/// For now it is only copied: every change gives
+/// For now only the Numbers, Bools and Error Values of the Cells change, and
+/// Cells are emptied: every other change gives
 /// [`ErrorKind::UnsupportedFormat`].
 ///
 /// # Examples
@@ -60,6 +70,8 @@ pub struct Editor<R> {
     reader: Box<Reader<R>>,
     /// The Sheet that the changes go to, `None` without a worksheet.
     current: Option<usize>,
+    /// The new content of the changed Cells of each Sheet, by its index.
+    changes: BTreeMap<usize, Cells>,
     /// For a Workbook to copy to a URL of the Binding.
     temp: TempDir,
     /// The path the Workbook was opened from, `None` for a source.
@@ -218,6 +230,7 @@ impl<R: Read + Seek> Editor<R> {
         Ok(Self {
             reader,
             current,
+            changes: BTreeMap::new(),
             temp,
             opened: None,
             _not_sync: PhantomData,
@@ -252,13 +265,49 @@ impl<R: Read + Seek> Editor<R> {
         Ok(index)
     }
 
-    /// Not supported yet.
+    /// Changes the Cell at `row` and `column`, 0-based, of the current Sheet,
+    /// which keeps its Style; one that is not there is made with the Style of
+    /// its row, or else of its column. [`Value::Empty`] takes the Value and
+    /// the Formula away, and makes no Cell. Changes come in any order, and on
+    /// a Cell the last one counts.
+    ///
+    /// For now the Value is a Number, a Bool, an Error Value or nothing.
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::UnsupportedFormat`].
-    pub fn set_cell(&mut self, _row: u32, _column: u16, _cell: CellInput<'_>) -> Result<()> {
-        Err(not_yet("changing the Cells of an xls"))
+    /// - [`ErrorKind::Usage`] for a Workbook without a worksheet or an array
+    ///   kind or range that does not go together with the Formula;
+    /// - [`ErrorKind::UnsupportedFormat`] for a text, a date, a Formula or a
+    ///   Style;
+    /// - [`ErrorKind::LimitExceeded`] for a Cell past the 65,536 rows or the
+    ///   256 columns;
+    /// - [`ErrorKind::InvalidValue`] for a Value that xls cannot hold;
+    /// - [`ErrorKind::MemoryBudgetExceeded`] if the changes do not fit.
+    ///
+    /// [`save`](Self::save) gives [`ErrorKind::UnsupportedFormat`] for a Cell
+    /// of a shared or array Formula or of a data table.
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "the signature of spec §6, like Writer::add_row"
+    )]
+    pub fn set_cell(&mut self, row: u32, column: u16, cell: CellInput<'_>) -> Result<()> {
+        let name = self.current_name()?;
+        let at = Location::default().with_sheet(name);
+        let at = at.with_row(row).with_column(column);
+        let (row, value) =
+            change(row, column, &cell).map_err(|error| error.with_location(at.clone()))?;
+        let cells = self
+            .changes
+            .entry(self.current.unwrap_or_default())
+            .or_default();
+        if !cells.contains_key(&(row, column)) {
+            let budget = &mut self.reader.budget;
+            budget
+                .reserve(CHANGE_ESTIMATE)
+                .map_err(|error| error.with_location(at))?;
+        }
+        cells.insert((row, column), value);
+        Ok(())
     }
 
     /// Not supported yet.
@@ -354,9 +403,32 @@ impl<R: Read + Seek> Editor<R> {
             let tree = (&mut storages, &mut streams);
             unpack(stream.compound_file_mut(), &key, tree, &mut charge, budget)?;
         }
-        // In clear, the Workbook loses its FilePass, and what follows moves.
-        let moves = if stream.is_encrypted() {
-            Some(Moves::plan(&mut stream.records, budget)?)
+        let mut edits = Edits::new();
+        for (sheet, cells) in std::mem::take(&mut self.changes) {
+            let position = self.reader.positions.get(sheet).copied();
+            let name = self.reader.sheets.get(sheet).map_or("", SheetInfo::name);
+            let edit = survey(
+                &mut stream.records,
+                position.unwrap_or(u64::MAX),
+                name,
+                cells,
+                &mut charge,
+                budget,
+            )
+            .map_err(|error| {
+                let at = Location::default().with_sheet(name);
+                if error.location().row().is_none() {
+                    error.with_location(at)
+                } else {
+                    error
+                }
+            })?;
+            edits.insert(position.unwrap_or_default(), edit);
+        }
+        // In clear, the Workbook loses its FilePass; it moves too with changes.
+        let encrypted = stream.is_encrypted();
+        let moves = if encrypted || !edits.is_empty() {
+            Some(Moves::plan(&mut stream.records, edits, budget)?)
         } else {
             None
         };
@@ -386,7 +458,7 @@ impl<R: Read + Seek> Editor<R> {
                 Stream::new(path, entry.size, move |out| {
                     let mut file = file.borrow_mut();
                     let source = StreamReader::new(file.compound_file_mut(), entry);
-                    if records && moves.is_some() {
+                    if records && encrypted {
                         copy(cipher.same_cipher(source), out)
                     } else {
                         copy(source, out)
@@ -459,6 +531,38 @@ impl<R: Read + Seek> Editor<R> {
         };
         Ok(self.reader.sheets.get(sheet).map_or("", SheetInfo::name))
     }
+}
+
+/// What `cell` puts at `row` and `column`, checked at once (spec §9.6), and
+/// the row as BIFF8 holds it.
+fn change(row: u32, column: u16, cell: &CellInput<'_>) -> Result<(u16, Written)> {
+    let limit = |why| Error::new(ErrorKind::LimitExceeded, why);
+    let row = u16::try_from(row)
+        .ok()
+        .filter(|&row| u32::from(row) <= MAX_ROW)
+        .ok_or_else(|| limit("row beyond the 65,536 rows of xls"))?;
+    if column > MAX_COLUMN {
+        return Err(limit("column beyond the 256 columns of xls"));
+    }
+    if cell.formula.is_some() || cell.array_kind.is_some() || cell.array_range.is_some() {
+        return Err(not_yet("writing a Formula to an xls"));
+    }
+    if cell.style.is_some() {
+        return Err(not_yet("changing the Styles of an xls"));
+    }
+    let value = match &cell.value {
+        Value::Number(value) => Written::Number(number(*value)?),
+        Value::Bool(value) => Written::Bool(*value),
+        Value::Error(value) => Written::Error(error_code(value)?),
+        // Spec §5.1: a text without characters is an empty Cell.
+        Value::Empty | Value::String("") => Written::Empty,
+        Value::RichText(rich) if rich.text().is_empty() => Written::Empty,
+        Value::String(_) | Value::RichText(_) => return Err(not_yet("writing a text to an xls")),
+        Value::Date(_) | Value::DateTime(_) | Value::Duration(_) => {
+            return Err(not_yet("writing a date to an xls"));
+        }
+    };
+    Ok((row, value))
 }
 
 /// Checks that the extension of `path` is not that of another File Format

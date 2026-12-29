@@ -1,13 +1,16 @@
 //! The Workbook stream written again by Editing (spec §9.6): every record is
-//! copied as it is, also the ones that cellstream does not know, and the
-//! stream positions that some of them hold follow the records that move.
+//! copied as it is, also the ones that cellstream does not know, but for those
+//! of the changed Cells ([`edit_cells`](super::edit_cells)), and the stream
+//! positions that some records hold follow the records that move.
 //!
 //! The stream is read twice: [`Moves::plan`] finds where each record goes and
 //! the new length, which the Compound File wants first, then
 //! [`Moves::write`] writes.
 
+use std::collections::BTreeMap;
 use std::io::{self, Read, Seek, Write};
 
+use super::edit_cells::{SheetEdit, SheetPass};
 use super::record::kind;
 use super::records::{Records, broken};
 use crate::error::fit;
@@ -15,13 +18,17 @@ use crate::le::get_u32;
 use crate::memory::{Charge, MemoryBudget};
 use crate::{Error, ErrorKind, Result};
 
+/// The changed Sheets by the stream position of their BOF.
+pub(super) type Edits = BTreeMap<u64, SheetEdit>;
+
 /// Where the records of a Workbook stream go when it is written again.
 #[derive(Default)]
 pub(super) struct Moves {
+    edits: Edits,
+    /// The new positions of the `DBCell` records of each changed Sheet.
+    db_cells: BTreeMap<u64, Vec<u32>>,
     /// From each position of the old stream on, how far the records go.
     shifts: Vec<(u64, i64)>,
-    /// The bytes of `shifts` in the Memory Budget.
-    charge: Charge,
     /// The length of the new stream.
     len: u64,
 }
@@ -32,25 +39,33 @@ impl Moves {
     /// # Errors
     ///
     /// [`ErrorKind::Corrupt`] for a stream that ends inside a substream;
-    /// [`ErrorKind::LimitExceeded`] for a position past the 4 bytes of its
-    /// field; [`ErrorKind::MemoryBudgetExceeded`] if the moves do not fit;
+    /// [`ErrorKind::LimitExceeded`] for a `DBCell` past the 4 bytes of its
+    /// position; [`ErrorKind::MemoryBudgetExceeded`] if the moves do not fit;
     /// [`ErrorKind::Io`] if reading fails.
     pub(super) fn plan<R: Read + Seek>(
         records: &mut Records<R>,
+        edits: Edits,
         budget: &mut MemoryBudget,
     ) -> Result<Self> {
-        let mut moves = Self::default();
-        let (shifts, charge) = (&mut moves.shifts, &mut moves.charge);
-        let nowhere = Self::default();
-        let len = nowhere.pass(records, &mut io::sink(), |old, new| {
+        // Where nothing has moved yet: the lengths are those of the end.
+        let nowhere = Self {
+            edits,
+            ..Self::default()
+        };
+        let (mut shifts, mut charge) = (Vec::new(), Charge::default());
+        let (len, db_cells) = nowhere.pass(records, &mut io::sink(), |old, new| {
             let shift = new.cast_signed() - old.cast_signed();
             if shifts.last().map_or(0, |&(_, last)| last) == shift {
                 return Ok(());
             }
-            charge.push(shifts, (old, shift), budget)
+            charge.push(&mut shifts, (old, shift), budget)
         })?;
-        moves.len = len;
-        Ok(moves)
+        Ok(Self {
+            db_cells,
+            shifts,
+            len,
+            ..nowhere
+        })
     }
 
     /// The length of the new stream.
@@ -73,23 +88,25 @@ impl Moves {
 
     /// Where what is at `position` of the old stream goes. A position that
     /// leads to no record, which other programs write, moves with the record
-    /// before it.
-    fn of(&self, position: u32) -> Result<u32> {
-        let position = u64::from(position);
-        let next = self.shifts.partition_point(|&(start, _)| start <= position);
+    /// before it; one that its field cannot then hold, far past the stream,
+    /// stays.
+    fn of(&self, position: u32) -> u32 {
+        let old = u64::from(position);
+        let next = self.shifts.partition_point(|&(start, _)| start <= old);
         let shift = next.checked_sub(1).map_or(0, |last| self.shifts[last].1);
-        fit(position.saturating_add_signed(shift), "a stream position")
+        u32::try_from(old.saturating_add_signed(shift)).unwrap_or(position)
     }
 
-    /// Copies the records to `out` with the moves in their positions, gives
-    /// the old and the new position of each to `each`, and returns the length
-    /// of the new stream.
+    /// Copies the records to `out` with the changes and the moves in their
+    /// positions, gives the old and the new position of each that stays to
+    /// `each`, and returns the length of the new stream and the positions of
+    /// the `DBCell` records of each changed Sheet.
     fn pass<R: Read + Seek>(
         &self,
         records: &mut Records<R>,
         out: &mut dyn Write,
         mut each: impl FnMut(u64, u64) -> Result<()>,
-    ) -> Result<u64> {
+    ) -> Result<(u64, BTreeMap<u64, Vec<u32>>)> {
         let failed = |source| Error::io("cannot write the output", source);
         records.seek(0)?;
         // At most the 64 KiB of a record.
@@ -97,6 +114,9 @@ impl Moves {
         let (mut old, mut new) = (0_u64, 0_u64);
         // The substreams open now.
         let mut depth = 0_usize;
+        // The changed Sheet being read, and the position of its BOF.
+        let mut sheet: Option<(u64, SheetPass<'_>)> = None;
+        let mut db_cells = BTreeMap::new();
         loop {
             let record = match records.next() {
                 Ok(Some(record))
@@ -110,31 +130,48 @@ impl Moves {
                 // records.
                 _ => break,
             };
+            let outer = depth;
             match record {
                 kind::BOF => depth += 1,
                 kind::EOF => depth -= 1,
                 _ => {}
             }
-            // [MS-XLS] 2.4.117: a stream in clear has no FilePass.
-            let kept = record != kind::FILE_PASS;
-            if kept {
-                each(old, new)?;
+            if outer == 0
+                && let Some(edit) = self.edits.get(&old)
+            {
+                let index = self.db_cells.get(&old).map_or(&[][..], Vec::as_slice);
+                sheet = Some((old, SheetPass::new(edit, index)));
             }
+            // [MS-XLS] 2.4.117: a stream in clear has no FilePass.
+            let mut kept = record != kind::FILE_PASS;
             let mut fragment = record;
             loop {
                 data.resize(records.left(), 0);
                 records.read(&mut data)?;
                 let len = 4 + data.len() as u64;
+                if fragment == record {
+                    if kept {
+                        self.relocate(record, &mut data);
+                    }
+                    if outer == 1
+                        && let Some((_, sheet)) = &mut sheet
+                    {
+                        let (before, stays) = sheet.record(record, &mut data, old, new)?;
+                        out.write_all(before).map_err(failed)?;
+                        new += before.len() as u64;
+                        kept = stays;
+                    }
+                    if kept {
+                        each(old, new)?;
+                    }
+                }
                 old += len;
                 if kept {
-                    if fragment == record {
-                        self.relocate(record, &mut data)?;
-                    }
                     let size: u16 = fit(data.len(), "the size of a record")?;
                     let head = [fragment.to_le_bytes(), size.to_le_bytes()];
                     out.write_all(head.as_flattened()).map_err(failed)?;
                     out.write_all(&data).map_err(failed)?;
-                    new += len;
+                    new += 4 + data.len() as u64;
                 }
                 // What follows the last EOF may not be a record.
                 if depth == 0 || !records.next_fragment()? {
@@ -142,6 +179,15 @@ impl Moves {
                 }
                 fragment = kind::CONTINUE;
             }
+            if depth == 0
+                && let Some((at, sheet)) = sheet.take()
+            {
+                db_cells.insert(at, sheet.db_cells);
+            }
+        }
+        // A position that is not of a Sheet would lose its changes.
+        if db_cells.len() != self.edits.len() {
+            return Err(broken("a Sheet is inside another substream"));
         }
         each(old, new)?;
         records.seek(old)?;
@@ -149,7 +195,7 @@ impl Moves {
         loop {
             let read = records.read_ahead(&mut data)?;
             if read == 0 {
-                return Ok(new);
+                return Ok((new, db_cells));
             }
             out.write_all(&data[..read]).map_err(failed)?;
             new += read as u64;
@@ -158,7 +204,7 @@ impl Moves {
 
     /// Moves the stream positions in the `data` of a `record`, the only ones
     /// of [MS-XLS]: a `DBCell` counts from itself, back over its own rows.
-    fn relocate(&self, record: u16, data: &mut [u8]) -> Result<()> {
+    fn relocate(&self, record: u16, data: &mut [u8]) {
         let (first, step) = match record {
             // 2.4.28: `lbPlyPos`, alone.
             kind::BOUND_SHEET8 => (0, usize::MAX),
@@ -166,14 +212,13 @@ impl Moves {
             kind::INDEX => (12, 4),
             // 2.4.107: the `ib` of each ISSTInf, 2.5.167.
             kind::EXT_SST => (2, 8),
-            _ => return Ok(()),
+            _ => return,
         };
         for at in (first..data.len()).step_by(step) {
             if let Some(position) = get_u32(data, at) {
-                data[at..at + 4].copy_from_slice(&self.of(position)?.to_le_bytes());
+                data[at..at + 4].copy_from_slice(&self.of(position).to_le_bytes());
             }
         }
-        Ok(())
     }
 }
 
@@ -191,7 +236,7 @@ mod tests {
     use crate::{ReadOptions, xls};
 
     fn rewritten<R: Read + Seek>(records: &mut Records<R>) -> Result<Vec<u8>> {
-        let moves = Moves::plan(records, &mut budget())?;
+        let moves = Moves::plan(records, Edits::new(), &mut budget())?;
         let mut out = Vec::new();
         moves.write(records, &mut out)?;
         assert_eq!(moves.len(), out.len() as u64);

@@ -10,6 +10,7 @@ mod cell;
 mod cell_order;
 pub(crate) mod container;
 mod decrypt;
+mod edit_cells;
 #[cfg(fuzzing)]
 pub(crate) use decrypt::fuzz_file_pass;
 mod editor;
