@@ -73,6 +73,10 @@ pub(super) const SHARED_STRINGS_REL: &str =
 /// The relationship to the Theme part ([ECMA-376-1] §14.2.7), Transitional.
 pub(super) const THEME_REL: &str =
     "http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme";
+/// The relationship to the Calculation Chain part ([ECMA-376-1] §12.3.1),
+/// Transitional.
+pub(super) const CALC_CHAIN_REL: &str =
+    "http://schemas.openxmlformats.org/officeDocument/2006/relationships/calcChain";
 /// The relationship to the Metadata part ([ECMA-376-1] §12.3.10), which
 /// Excel writes from the Workbook part (`rich-errors.xlsx`, spec §9.1).
 pub(super) const METADATA_REL: &str =
@@ -225,16 +229,48 @@ pub(super) fn page_setup(orientation: Option<PageOrientation>) -> &'static str {
     }
 }
 
-/// The `<extLst>` of a Workbook with a `LET` or a `LAMBDA`, as Excel writes
-/// it ([MS-XLSX] 2.4.82 calcFeatures, 2.6.199 `CT_CalcFeature`; spec §9.1).
-const CALC_FEATURES: &str = "<extLst><ext uri=\"{B58B0392-4F1F-4190-BB64-5DF3571DCE5F}\" \
-     xmlns:xcalcf=\"http://schemas.microsoft.com/office/spreadsheetml/2018/calcfeatures\">\
-     <xcalcf:calcFeatures><xcalcf:feature name=\"microsoft.com:LET_WF\"/>\
-     <xcalcf:feature name=\"microsoft.com:LAMBDA_WF\"/></xcalcf:calcFeatures></ext></extLst>";
+/// The `ext` of the calculation features ([MS-XLSX] 2.4.82 calcFeatures,
+/// 2.6.199 `CT_CalcFeature`; spec §9.1).
+pub(super) const CALC_FEATURES_URI: &str = "{B58B0392-4F1F-4190-BB64-5DF3571DCE5F}";
+pub(super) const CALC_FEATURES_NS: &str =
+    "http://schemas.microsoft.com/office/spreadsheetml/2018/calcfeatures";
+/// Those that Excel writes for a `LET` or a `LAMBDA`.
+pub(super) const CALC_FEATURE_NAMES: [&str; 2] =
+    ["microsoft.com:LET_WF", "microsoft.com:LAMBDA_WF"];
+
+/// Appends a `feature`, whose prefix is `prefix`.
+pub(super) fn push_feature(xml: &mut String, prefix: &str, name: &str) {
+    xml.extend(["<", prefix, "feature name=\"", name, "\"/>"]);
+}
+
+/// Appends the `calcFeatures` of [`CALC_FEATURE_NAMES`] with the prefix
+/// `xcalcf`, which it `declares` unless the `ext` around it does.
+pub(super) fn push_calc_features(xml: &mut String, declares: bool) {
+    xml.push_str("<xcalcf:calcFeatures");
+    if declares {
+        let _ = write!(xml, " xmlns:xcalcf=\"{CALC_FEATURES_NS}\"");
+    }
+    xml.push('>');
+    for name in CALC_FEATURE_NAMES {
+        push_feature(xml, "xcalcf:", name);
+    }
+    xml.push_str("</xcalcf:calcFeatures>");
+}
+
+/// Appends the `ext` of the `extLst` of a Workbook with a `LET` or a `LAMBDA`,
+/// as Excel writes it, the main elements with `prefix`.
+pub(super) fn push_calc_features_ext(xml: &mut String, prefix: &str) {
+    let _ = write!(
+        xml,
+        "<{prefix}ext uri=\"{CALC_FEATURES_URI}\" xmlns:xcalcf=\"{CALC_FEATURES_NS}\">"
+    );
+    push_calc_features(xml, false);
+    let _ = write!(xml, "</{prefix}ext>");
+}
 
 /// `xl/workbook.xml`: only `<sheets>` (spec §9.1, minimal package), after
 /// `<bookViews>` if the Sheet at `active` is not the first, and
-/// [`CALC_FEATURES`] with `calc_features`. The Sheet at index `i` has
+/// the `extLst` of the calculation features with `calc_features`. The Sheet at index `i` has
 /// `sheetId` and relationship `rId` `i + 1`.
 pub(super) fn workbook(
     sheets: &[(&str, SheetVisibility)],
@@ -265,7 +301,9 @@ pub(super) fn workbook(
     }
     xml.push_str("</sheets>");
     if calc_features {
-        xml.push_str(CALC_FEATURES);
+        xml.push_str("<extLst>");
+        push_calc_features_ext(&mut xml, "");
+        xml.push_str("</extLst>");
     }
     xml.push_str("</workbook>");
     xml

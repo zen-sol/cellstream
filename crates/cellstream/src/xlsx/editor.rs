@@ -8,6 +8,7 @@ use std::io::{BufReader, BufWriter, Read, Seek, Write};
 use std::marker::PhantomData;
 use std::path::{Path, PathBuf};
 
+use super::calc;
 use super::decrypt::Package;
 use super::edit_strings::{self, RichFonts, Root, Strings, Text, edit_root};
 use super::edit_styles::{CellFormats, EDIT_ESTIMATE, StyleEdit, empty_part};
@@ -82,6 +83,8 @@ pub struct Editor<R> {
     theme: Option<String>,
     /// The part of the Shared Strings Table, maybe missing.
     strings: Option<String>,
+    /// The part of the calculation chain, maybe missing.
+    chain: Option<String>,
     /// The ids of the relationships that a new Shared Strings Table and new
     /// Styles take.
     free_ids: [String; 2],
@@ -121,6 +124,8 @@ struct Plan {
     new_styles: Option<String>,
     /// The changed Sheets by the part each is in.
     changed: Vec<(Vec<u8>, usize)>,
+    /// The other worksheets whose Cached Results may go.
+    unchanged: Vec<(Vec<u8>, usize)>,
 }
 
 /// A part that the file does not have and takes.
@@ -175,6 +180,7 @@ impl<R: Read + Seek> Editor<R> {
         let styles = opened.styles_part();
         let (theme, strings) = (opened.theme_part(), opened.strings_part());
         let free_ids = opened.free_relationship_ids();
+        let chain = opened.chain_part();
         let strict = opened.book.strict;
         let system = opened.book.date_system();
         let sheets = opened.book.sheets;
@@ -193,6 +199,7 @@ impl<R: Read + Seek> Editor<R> {
             styles,
             theme,
             strings,
+            chain,
             free_ids,
             strict,
             system,
@@ -256,6 +263,13 @@ impl<R: Read + Seek> Editor<R> {
     /// change of the first Cell of an array Formula or of a data table
     /// replaces it whole and empties its other Cells. A new array Formula
     /// cannot be written yet.
+    ///
+    /// A call takes the Cached Results of every Formula of the Workbook away,
+    /// which may be old, except those given with a new Formula: the saved
+    /// Workbook computes again when it opens, and its calculation becomes
+    /// automatic even if it was manual. Until a program saves it again, who
+    /// does not compute, the Reader of cellstream too, finds a Formula
+    /// without its Cached Result. A change of Styles alone keeps them.
     ///
     /// [`save`](Self::save) refuses a change of another Cell of such a range,
     /// of a Cell that a merge covers and of a Cell of a pivot table, also to
@@ -449,6 +463,10 @@ impl<R: Read + Seek> Editor<R> {
             return unsupported("an array Formula");
         }
         let formula = cell.formula.map(|text| self.formula(text)).transpose()?;
+        let (formula, parameters) = match formula {
+            Some((text, parameters)) => (Some(text), parameters),
+            None => (None, false),
+        };
         let mut date_format = None;
         let value =
             if let Some((serial, format)) = date_serial_and_format_in(&cell.value, self.system)? {
@@ -492,13 +510,15 @@ impl<R: Read + Seek> Editor<R> {
         };
         Ok(Change {
             formula,
+            parameters,
             value,
             date_format,
         })
     }
 
-    /// The text of `<f>` of `text`, whose Sheets the Workbook must have.
-    fn formula(&self, text: &str) -> Result<String> {
+    /// The text of `<f>` of `text`, whose Sheets the Workbook must have, and
+    /// whether it has a `LET` or a `LAMBDA`.
+    fn formula(&self, text: &str) -> Result<(String, bool)> {
         let formula = crate::formula::xlsx_text(text)?;
         let has = |name: &str| {
             self.sheets
@@ -507,7 +527,7 @@ impl<R: Read + Seek> Editor<R> {
         };
         match formula.sheets.iter().find(|cited| !has(&cited.name)) {
             Some(missing) => Err(missing.missing()),
-            None => Ok(formula.text),
+            None => Ok((formula.text, formula.has_parameters)),
         }
     }
 
@@ -521,8 +541,16 @@ impl<R: Read + Seek> Editor<R> {
             table_key,
             new_table,
             new_styles,
-            changed,
+            mut changed,
+            unchanged,
         } = self.plan()?;
+        // Spec §9.6: a chain with a Cell that has no Formula any more makes
+        // Excel refuse the file.
+        let gone = self.chain.clone().filter(|_| writing.recalculate);
+        let gone_key = gone.as_deref().map(part_key);
+        let workbook_key = part_key(&self.workbook);
+        // Written after the Sheets, which say whether there is a Formula.
+        let mut workbook_entry = None;
         let rels_key = part_key(&relationships_part(&self.workbook));
         let [strings_id, styles_id] = self.free_ids.clone();
         let strict = self.strict;
@@ -550,19 +578,32 @@ impl<R: Read + Seek> Editor<R> {
         for index in 0..self.zip.names().count() {
             let name = self.zip.name(index).unwrap_or_default().to_owned();
             let key = part_key(&name);
-            if styles.as_ref() == Some(&key) {
+            let other = unchanged.iter().find(|(part, _)| *part == key);
+            if gone_key.as_ref() == Some(&key) {
+            } else if styles.as_ref() == Some(&key) {
                 styles_entry = Some((index, name));
             } else if table_key.as_ref() == Some(&key) {
                 table_entry = Some((index, name));
+            } else if writing.recalculate && key == workbook_key {
+                workbook_entry = Some((index, name));
             } else if let Some(&(_, sheet)) = changed.iter().find(|(part, _)| *part == key) {
                 self.rewrite_sheet(copy, &name, sheet, &mut writing)?;
-            } else if !new_parts.is_empty() && key == part_key(CONTENT_TYPES) {
-                self.add_content_types(copy, &name, &new_parts)?;
-            } else if linked && key == rels_key {
-                self.add_relationships(copy, &name, &new_parts)?;
+            } else if let Some(&(_, sheet)) = other
+                && self.has_formula(&name)?
+            {
+                self.rewrite_sheet(copy, &name, sheet, &mut writing)?;
+                // Read whole already.
+                changed.push((key, sheet));
+            } else if (!new_parts.is_empty() || gone.is_some()) && key == part_key(CONTENT_TYPES) {
+                self.edit_content_types(copy, &name, &new_parts, gone.as_deref())?;
+            } else if (linked || gone.is_some()) && key == rels_key {
+                self.edit_relationships(copy, &name, &new_parts, gone.is_some())?;
             } else {
                 copy.add_raw_entry(self.zip.raw_entry(index)?, &mut self.budget)?;
             }
+        }
+        if let Some(entry) = workbook_entry {
+            self.write_workbook(copy, entry, &writing)?;
         }
         if writing.strings.needs_scan() || writing.formats.any() {
             self.scan_sheets(&changed, &mut writing)?;
@@ -601,12 +642,43 @@ impl<R: Read + Seek> Editor<R> {
         }
     }
 
+    /// Writes to `copy` the Workbook part, the entry `name` at `index`, of a
+    /// Workbook whose Cached Results go: it computes again when it opens,
+    /// unless it has no Formula, and then it stays as it is.
+    fn write_workbook<W: Write>(
+        &mut self,
+        copy: &mut ZipArchive<W>,
+        (index, name): (usize, String),
+        writing: &Writing,
+    ) -> Result<()> {
+        if !writing.formulas {
+            return copy.add_raw_entry(self.zip.raw_entry(index)?, &mut self.budget);
+        }
+        let entry = self.zip.entry(&name)?;
+        let entry = entry.ok_or_else(|| corrupt(&name, "the part is missing"))?;
+        let xml = XmlReader::keeping_raw(BufReader::new(entry), &name)?;
+        calc::workbook(xml, copy, &name, writing.calc_features, &mut self.budget)
+    }
+
+    /// The worksheets besides the `changed` ones, by the part each is in.
+    fn other_worksheets(&self, changed: &[(Vec<u8>, usize)]) -> Vec<(Vec<u8>, usize)> {
+        let sheets = self.sheets.iter().zip(&self.parts).enumerate();
+        sheets
+            .filter(|(_, (info, _))| info.kind() == SheetKind::Worksheet)
+            .filter_map(|(sheet, (_, part))| Some((part_key(part.as_deref()?), sheet)))
+            .filter(|(key, _)| !changed.iter().any(|(other, _)| other == key))
+            .collect()
+    }
+
     /// Reads what the changes take from the file before its entries are
     /// written.
     fn plan(&mut self) -> Result<Plan> {
         let mut writing = Writing {
             registry: self.registry.take(),
             styles: std::mem::take(&mut self.style_edits),
+            recalculate: !self.changes.is_empty(),
+            formulas: self.changes.values().any(|c| c.formula.is_some()),
+            calc_features: self.changes.values().any(|c| c.parameters),
             ..Writing::default()
         };
         let adds_formats = self.changes.values().any(|c| c.date_format.is_some())
@@ -684,6 +756,11 @@ impl<R: Read + Seek> Editor<R> {
             })?;
             changed.push((part_key(part), sheet));
         }
+        let unchanged = if writing.recalculate {
+            self.other_worksheets(&changed)
+        } else {
+            Vec::new()
+        };
         Ok(Plan {
             writing,
             styles,
@@ -691,7 +768,16 @@ impl<R: Read + Seek> Editor<R> {
             new_table,
             new_styles,
             changed,
+            unchanged,
         })
+    }
+
+    /// Whether the Worksheet part `name` has a Formula.
+    fn has_formula(&mut self, name: &str) -> Result<bool> {
+        let entry = self.zip.entry(name)?;
+        let entry = entry.ok_or_else(|| corrupt(name, "the part is missing"))?;
+        let xml = XmlReader::new(BufReader::new(entry), name);
+        rewrite::has_formula(xml, &mut self.budget)
     }
 
     /// Marks the entries of the table, and the cell formats past the end of
@@ -734,12 +820,14 @@ impl<R: Read + Seek> Editor<R> {
         name
     }
 
-    /// Writes to `copy` the content types part `name` with those of `new`.
-    fn add_content_types<W: Write>(
+    /// Writes to `copy` the content types part `name` with those of `new`
+    /// and without that of the part `gone`.
+    fn edit_content_types<W: Write>(
         &mut self,
         copy: &mut ZipArchive<W>,
         name: &str,
         new: &[NewPart<'_>],
+        gone: Option<&str>,
     ) -> Result<()> {
         let elements: Vec<String> = new
             .iter()
@@ -767,7 +855,10 @@ impl<R: Read + Seek> Editor<R> {
             let left = child.is(CONTENT_TYPES_NS, "Override")
                 && child.attribute(None, "PartName")?.is_some_and(|found| {
                     found.strip_prefix('/').is_some_and(|found| {
-                        new.iter().any(|part| found.eq_ignore_ascii_case(part.name))
+                        new.iter()
+                            .map(|part| part.name)
+                            .chain(gone)
+                            .any(|part| found.eq_ignore_ascii_case(part))
                     })
                 });
             Ok(left.then(String::new))
@@ -775,12 +866,13 @@ impl<R: Read + Seek> Editor<R> {
     }
 
     /// Writes to `copy` the relationships part `name` of the Workbook with
-    /// those of `new`.
-    fn add_relationships<W: Write>(
+    /// those of `new`, and without that of the calculation chain if it goes.
+    fn edit_relationships<W: Write>(
         &mut self,
         copy: &mut ZipArchive<W>,
         name: &str,
         new: &[NewPart<'_>],
+        unchain: bool,
     ) -> Result<()> {
         let elements: Vec<String> = new
             .iter()
@@ -803,7 +895,14 @@ impl<R: Read + Seek> Editor<R> {
         let entry = self.zip.entry(name)?;
         let entry = entry.ok_or_else(|| corrupt(name, "the part is missing"))?;
         let xml = XmlReader::keeping_raw(BufReader::new(entry), name)?;
-        edit_root(xml, copy, name, &root, &mut self.budget, |_| Ok(None))
+        edit_root(xml, copy, name, &root, &mut self.budget, |child| {
+            // Transitional or Strict.
+            let chain = unchain
+                && child
+                    .attribute(None, "Type")?
+                    .is_some_and(|kind| kind.ends_with("/relationships/calcChain"));
+            Ok(chain.then(String::new))
+        })
     }
 
     /// Writes to `copy` the Worksheet part `name` of the Sheet `sheet` with

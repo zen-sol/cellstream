@@ -11,11 +11,11 @@ use super::core::{APP, CORE};
 use super::custom;
 use super::decrypt::Package;
 use super::package::{
-    CHARTSHEET_REL, CORE_PROPERTIES, CUSTOM_PROPERTIES, DIALOGSHEET_REL, EXTENDED_PROPERTIES,
-    INTL_MACROSHEET_REL, MACROSHEET_REL, MAIN_NS, METADATA_REL, OFFICE_DOCUMENT_REL,
-    PACKAGE_RELATIONSHIPS, PACKAGE_RELATIONSHIPS_NS, RELATIONSHIPS_NS, RICH_STRUCTURES_REL,
-    RICH_VALUES_REL, SHARED_STRINGS_REL, SIGNATURE_ORIGIN_REL, STYLES_REL, THEME_REL,
-    WORKSHEET_REL,
+    CALC_CHAIN_REL, CHARTSHEET_REL, CORE_PROPERTIES, CUSTOM_PROPERTIES, DIALOGSHEET_REL,
+    EXTENDED_PROPERTIES, INTL_MACROSHEET_REL, MACROSHEET_REL, MAIN_NS, METADATA_REL,
+    OFFICE_DOCUMENT_REL, PACKAGE_RELATIONSHIPS, PACKAGE_RELATIONSHIPS_NS, RELATIONSHIPS_NS,
+    RICH_STRUCTURES_REL, RICH_VALUES_REL, SHARED_STRINGS_REL, SIGNATURE_ORIGIN_REL, STYLES_REL,
+    THEME_REL, WORKSHEET_REL,
 };
 use super::shared_strings::SharedStrings;
 use super::sheet::{Context, SheetReader, Strings};
@@ -537,6 +537,12 @@ impl<R> Opened<R> {
     /// The part of the Shared Strings Table, maybe missing.
     pub(super) fn strings_part(&self) -> Option<String> {
         self.relationships.target_of(SHARED_STRINGS_REL)
+    }
+
+    /// The part of the calculation chain ([ECMA-376-1] §12.3.1), maybe
+    /// missing.
+    pub(super) fn chain_part(&self) -> Option<String> {
+        self.relationships.target_of(CALC_CHAIN_REL)
     }
 
     /// Two ids that no relationship of the Workbook part has.

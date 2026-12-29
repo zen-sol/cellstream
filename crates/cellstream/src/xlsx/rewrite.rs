@@ -25,6 +25,8 @@ use crate::{CellRange, Error, ErrorKind, Location, Result};
 pub(super) struct Change {
     /// The text of `<f>`, whose Cached Result is `value`.
     pub(super) formula: Option<String>,
+    /// The Formula has a `LET` or a `LAMBDA`.
+    pub(super) parameters: bool,
     pub(super) value: Written,
     /// For a date, the built-in Number Format it takes in a Cell whose own
     /// does not show it (spec §9.6).
@@ -50,6 +52,7 @@ impl Change {
     fn empty() -> Self {
         Self {
             formula: None,
+            parameters: false,
             value: Written::Empty,
             date_format: None,
         }
@@ -319,6 +322,35 @@ pub(super) struct Writing {
     pub(super) registry: Option<StyleRegistry>,
     /// The ranges that take a Style or lose it, in the order given.
     pub(super) styles: Vec<StyleEdit>,
+    /// A Value or a Formula changes: every Cached Result goes (spec §9.6).
+    pub(super) recalculate: bool,
+    /// The saved Workbook has a Formula, new or met in a part.
+    pub(super) formulas: bool,
+    /// A new Formula has a `LET` or a `LAMBDA`.
+    pub(super) calc_features: bool,
+}
+
+/// The start tag of a Cell with a type or value metadata, as it stays and
+/// without them, held until its first child says whether it has a Formula.
+struct Held {
+    kept: Vec<u8>,
+    stale: Vec<u8>,
+}
+
+/// Whether the Worksheet part read by `xml` has a Formula.
+pub(super) fn has_formula<B: BufRead>(
+    mut xml: XmlReader<B>,
+    budget: &mut MemoryBudget,
+) -> Result<bool> {
+    let found = loop {
+        match xml.next(budget)? {
+            XmlEvent::Start(element) if element.is(MAIN_NS, "f") => break true,
+            XmlEvent::Eof => break false,
+            _ => {}
+        }
+    };
+    xml.release(budget);
+    Ok(found)
 }
 
 impl Writing {
@@ -615,6 +647,9 @@ pub(super) fn sheet<B: BufRead, W: Write>(
     // The Cell being read, if its Value is in the Shared Strings Table.
     let mut shared: Option<SharedCell> = None;
     let mut groups = Shared::default();
+    let mut held: Option<Held> = None;
+    // The Cached Result of the Cell being read goes.
+    let mut outdated = false;
     loop {
         match xml.next(budget)? {
             XmlEvent::Start(element) => {
@@ -740,7 +775,10 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                     let mut edit = new.changes.remove(&(index, row, column));
                     // Spec §9.6: the other Cells of a replaced array are
                     // emptied, and those of one that stays do not change.
-                    if let Some(array) = new.arrays.at(row, column) {
+                    let array = new.arrays.at(row, column);
+                    // Its first Cell has the `<f>`; the others only the results.
+                    outdated = new.writing.recalculate && array.is_some();
+                    if let Some(array) = array {
                         if array.replaced {
                             edit.get_or_insert_with(Change::empty);
                         } else if edit.is_some() {
@@ -776,6 +814,10 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                         (_, 0) => (&["s"], None),
                         _ => (&[], Some(("s", given.as_str()))),
                     };
+                    let typed = new.writing.recalculate
+                        && edit.is_none()
+                        && (element.attribute(None, "t")?.is_some()
+                            || element.attribute(None, "vm")?.is_some());
                     if let Some(edit) = edit {
                         // The prefix of the Cell is that of its `<f>` and `<v>`.
                         let prefix = element.name().strip_suffix('c').unwrap_or_default();
@@ -796,6 +838,23 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                         }
                         new_tag = Some(tag);
                     }
+                    if typed {
+                        let dropped = [&["t", "vm"], dropped].concat();
+                        let mut tag = element.start_tag(&dropped, given.as_slice())?;
+                        if empty {
+                            tag.insert(tag.len() - 1, '/');
+                            new_tag = Some(tag);
+                        } else if outdated {
+                            new_tag = Some(tag);
+                        } else {
+                            let kept = new_tag.take().map(String::into_bytes);
+                            held = Some(Held {
+                                kept: kept.unwrap_or_else(|| xml.raw().to_vec()),
+                                stale: tag.into_bytes(),
+                            });
+                            continue;
+                        }
+                    }
                 } else if depth == 4 && in_row {
                     // What follows the Cells of a row, such as `extLst`.
                     new.cells(&mut out, sheet, last_row.unwrap_or(0), u32::MAX, budget)?;
@@ -804,6 +863,13 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                         shared.in_v = element.is(MAIN_NS, "v");
                     }
                     let formula = in_row && element.is(MAIN_NS, "f");
+                    if formula && cell.is_none() {
+                        new.writing.formulas = true;
+                        outdated = new.writing.recalculate;
+                    }
+                    if let Some(held) = held.take() {
+                        out.write(if outdated { &held.stale } else { &held.kept })?;
+                    }
                     if formula {
                         let at = (last_row.unwrap_or(0), last_column.unwrap_or(0));
                         new.arrays
@@ -811,9 +877,8 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                         new_tag = groups.start(&element, at, cell.is_some(), sheet)?;
                     }
                     let own = formula && new_tag.is_some();
-                    dropped = own
-                        || cell.is_some()
-                            && (formula || element.is(MAIN_NS, "v") || element.is(MAIN_NS, "is"));
+                    let result = element.is(MAIN_NS, "v") || element.is(MAIN_NS, "is");
+                    dropped = own || cell.is_some() && (formula || result) || outdated && result;
                 }
                 match new_tag {
                     Some(tag) => out.write(tag.as_bytes())?,
@@ -832,6 +897,12 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                     groups
                         .end(at, budget)
                         .map_err(|error| error.with_location(location(sheet, at.0, at.1)))?;
+                }
+                // A Cell without children.
+                if closed == 4
+                    && let Some(held) = held.take()
+                {
+                    out.write(&held.kept)?;
                 }
                 if closed == 4
                     && let Some(shared) = shared.take()
@@ -883,12 +954,18 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                 }
                 groups.text(&piece, budget)?;
                 drop(piece);
-                if !(dropped || depth == 4 && cell.is_some()) {
+                if let Some(held) = &mut held {
+                    held.kept.extend_from_slice(xml.raw());
+                    held.stale.extend_from_slice(xml.raw());
+                } else if !(dropped || depth == 4 && cell.is_some()) {
                     out.write(xml.raw())?;
                 }
             }
             XmlEvent::Other => {
-                if !(dropped || depth == 4 && cell.is_some()) {
+                if let Some(held) = &mut held {
+                    held.kept.extend_from_slice(xml.raw());
+                    held.stale.extend_from_slice(xml.raw());
+                } else if !(dropped || depth == 4 && cell.is_some()) {
                     out.write(xml.raw())?;
                 }
             }

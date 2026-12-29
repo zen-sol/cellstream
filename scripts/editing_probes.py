@@ -223,6 +223,48 @@ def extensions(directory):
     )
 
 
+def manual(directory):
+    """Manual calculation, and what an Editor may leave behind (#889 12.0c)."""
+    sheet, workbook = "xl/worksheets/sheet1.xml", "xl/workbook.xml"
+    edit = directory / "recalc-excel-edited.xlsx"
+    rezip(
+        edit,
+        directory / "manual.xlsx",
+        {workbook: replace("<calcPr ", '<calcPr calcMode="manual" ')},
+    )
+    auto = '<calcPr calcId="191029" fullCalcOnLoad="1" calcMode="auto"/>'
+    rezip(edit, directory / "m3-auto.xlsx", {workbook: sub(r"<calcPr[^>]*>", auto)})
+    # CalcMode, type 0x000D: 1 automatic, 0 manual ([MS-XLS] 2.4.34).
+    data = (directory / "recalc-excel-recalc0.xls").read_bytes()
+    record = struct.pack("<HHH", 0x000D, 2, 1)
+    assert data.count(record) == 1
+    changed = data.replace(record, struct.pack("<HHH", 0x000D, 2, 0))
+    (directory / "manual.xls").write_bytes(changed)
+    rezip(
+        directory / "recalc-lo-novalue.ods",
+        directory / "manual.ods",
+        {"settings.xml": sub(r'(config:name="AutoCalculate"[^>]*>)true', r"\1false")},
+    )
+    # The other Cells of the arrays keep their old results, or not.
+    new = chain(cell("A1", 100), cell("A2", 200), cell("J1", 7), no_results)
+    for name, gone in (
+        ("arr-left", ()),
+        ("arr-removed", ("C2", "C3", "E2", "E3", "H3", "H4")),
+    ):
+        changes = chain(new, *(cell(ref) for ref in gone))
+        rezip(
+            directory / "arrays.xlsx",
+            directory / f"{name}.xlsx",
+            {sheet: changes, workbook: FULL},
+        )
+    # A Value changed in a Table with a totals row, `calcChain` left.
+    rezip(
+        directory / "table-totals.xlsx",
+        directory / "tot-value.xlsx",
+        {sheet: cell("B3", 42)},
+    )
+
+
 def soffice_convert(soffice, profile, source, kind, out):
     subprocess.run(
         [
@@ -258,6 +300,7 @@ def main():
         tables(directory)
         others(directory)
         extensions(directory)
+        manual(directory)
         shown = {}
         for source in sorted(directory.iterdir()):
             if source.suffix not in (".xlsx", ".xls", ".ods"):

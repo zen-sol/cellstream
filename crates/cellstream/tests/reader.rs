@@ -1818,6 +1818,9 @@ fn every_xlsx_fixture_reads_to_the_end() {
     assert_eq!(
         shown,
         [
+            // The data table in H2 of the Editing fixtures (#889).
+            "arr-left.xlsx arrays 1 7",
+            "arr-removed.xlsx arrays 1 7",
             // The data tables in G3, G10 and G14.
             "array-formulas.xlsx arrays 13 6",
             "array-formulas.xlsx arrays 2 6",
