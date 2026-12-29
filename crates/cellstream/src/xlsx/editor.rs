@@ -2,29 +2,32 @@
 //! change touches are copied as the archive stores them.
 
 use std::cell::Cell;
-use std::collections::BTreeSet;
+use std::collections::btree_map::Entry;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::io::{BufReader, BufWriter, Read, Seek, Write};
 use std::marker::PhantomData;
 use std::path::{Path, PathBuf};
 
+use super::append::{self, End, NewRows, PlacedRows};
 use super::calc;
 use super::decrypt::Package;
-use super::edit_strings::{self, RichFonts, Root, Strings, Text, edit_root};
+use super::edit_strings::{self, Added, RichFonts, Root, Strings, Text, edit_root};
 use super::edit_styles::{CellFormats, EDIT_ESTIMATE, StyleEdit, empty_part};
 use super::encrypt::Sink;
 use super::package::{
     CONTENT_TYPES, CONTENT_TYPES_NS, DECLARATION, MAIN_NS, PACKAGE_RELATIONSHIPS_NS,
     SHARED_STRINGS_REL, STYLES_REL,
 };
-use super::pivot;
+use super::pivot::{self, Pivot};
 use super::reader::{Opened, relationships_part};
-use super::rewrite::{self, Change, Changes, Writing, Written};
+use super::rewrite::{self, CHANGE_ESTIMATE, Change, Changes, Needs, Writing, Written};
 use super::sst::rich_si;
 use super::strict::{STRICT_MAIN_NS, STRICT_SHARED_STRINGS_REL, STRICT_STYLES_REL};
 use super::styles::Styles;
 use super::stylesheet::{ThemeColors, read_stylesheet, read_theme};
 use super::{corrupt, error_code};
+use crate::error::Poison;
 use crate::grid::{MAX_COLUMN, MAX_ROW};
 use crate::memory::{Charge, MemoryBudget};
 use crate::options::Password;
@@ -44,10 +47,6 @@ use crate::{
     SaveOptions, SheetInfo, SheetKind, SheetSelector, SheetVisibility, Style, StyleId, Value,
     WriteOptions,
 };
-
-/// Estimated bytes of one changed Cell in the map of the changes and in that
-/// of the cell formats it may add.
-const CHANGE_ESTIMATE: usize = 2 * size_of::<((usize, u32, u32), Change)>();
 
 /// Editing of an existing xlsx Workbook: what no change touches is saved as
 /// it was.
@@ -95,6 +94,10 @@ pub struct Editor<R> {
     current: Option<usize>,
     /// The new content of the changed Cells.
     changes: Changes,
+    /// The rows added at the end of each Sheet, by its index.
+    added: BTreeMap<usize, NewRows>,
+    /// An error of their temporary file, which loses them.
+    poisoned: Poison,
     /// The bytes of `changes` in the budget.
     changes_charge: Charge,
     /// The Styles given, none until the first.
@@ -205,6 +208,8 @@ impl<R: Read + Seek> Editor<R> {
             system,
             current,
             changes: Changes::new(),
+            added: BTreeMap::new(),
+            poisoned: Poison::default(),
             changes_charge: Charge::default(),
             registry: None,
             style_edits: Vec::new(),
@@ -296,11 +301,7 @@ impl<R: Read + Seek> Editor<R> {
         let change = self
             .change(row, column, &cell)
             .map_err(|error| error.with_location(at.clone()))?;
-        let style = match (&self.registry, cell.style) {
-            (Some(registry), id) => registry.own(id, &at)?,
-            (None, None) => None,
-            (None, Some(_)) => return Err(Error::unknown_style().with_location(at)),
-        };
+        let style = self.own_style(cell.style, &at)?;
         let range = CellRange::new(row, column, row, column).filter(|_| style.is_some());
         let key = (sheet, row, u32::from(column));
         let (old, estimate) = match self.changes.get(&key) {
@@ -321,8 +322,114 @@ impl<R: Read + Seek> Editor<R> {
         Ok(())
     }
 
+    /// Adds a row at the end of the current Sheet, with `cells` by strictly
+    /// increasing 0-based column; without Cells it leaves a blank row. The
+    /// rows of each Sheet go one after the other, also if other Sheets are
+    /// chosen between them, and wait in a temporary file: there can be more
+    /// of them than the memory holds.
+    ///
+    /// They start after the last row with a Value or a Formula, once every
+    /// other change is made, in whatever order the calls come: only
+    /// [`save`](Self::save) knows the row. A merged range, an array Formula, a
+    /// data table or a pivot table that starts no lower than that row takes
+    /// its rows to the end. A row that has only Styles is filled, and its
+    /// Cells keep them; the rows past those take nothing from the row above.
+    ///
+    /// The Cells are as those of [`set_cell`](Self::set_cell), and the Style
+    /// of one goes over what [`set_style`](Self::set_style) gives it.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`set_cell`](Self::set_cell), and then no Cell of the row is
+    /// added; the location has the column and no row. Besides,
+    /// [`ErrorKind::Usage`] for columns that do not increase,
+    /// [`ErrorKind::LimitExceeded`] for more rows than the grid has, and
+    /// [`ErrorKind::Io`] if the temporary file fails: the Editor cannot be
+    /// used any more.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use std::io::Cursor;
+    ///
+    /// use cellstream::{CellInput, EditOptions, ReadOptions, SaveOptions, WriteOptions};
+    ///
+    /// let mut writer = cellstream::xlsx::Writer::create(Vec::new(), WriteOptions::default())?;
+    /// writer.start_sheet("Log", &[])?;
+    /// writer.add_row(0, [(0, CellInput::new("Date")), (1, CellInput::new("Total"))], None)?;
+    /// let file = Cursor::new(writer.finish()?);
+    ///
+    /// let mut editor = cellstream::xlsx::Editor::open(file, EditOptions::default())?;
+    /// editor.append_row([(0, CellInput::new("Monday")), (1, CellInput::new(12.5))])?;
+    /// let saved = Cursor::new(editor.save(Vec::new(), SaveOptions::default())?);
+    ///
+    /// let mut reader = cellstream::xlsx::Reader::open(saved, ReadOptions::default())?;
+    /// reader.select_sheet(0)?;
+    /// reader.next_row()?;
+    /// assert_eq!(reader.next_row()?.map(|row| row.index()), Some(1));
+    /// # Ok::<(), cellstream::Error>(())
+    /// ```
+    pub fn append_row<'a>(
+        &mut self,
+        cells: impl IntoIterator<Item = (u16, CellInput<'a>)>,
+    ) -> Result<()> {
+        let (sheet, at) = self.current_sheet()?;
+        let mut charge = Charge::default();
+        let row = self.new_row(cells, &at, &mut charge);
+        charge.clear(&mut self.budget);
+        let row = row?;
+        let rows = match self.added.entry(sheet) {
+            Entry::Occupied(rows) => rows.into_mut(),
+            // shortcut: one open file for each Sheet that gets rows, share one
+            // if a Workbook with a thousand of them runs out of files.
+            Entry::Vacant(place) => {
+                self.changes_charge
+                    .add(&mut self.budget, NewRows::ESTIMATE)?;
+                place.insert(NewRows::new(self.poisoned.record(self.temp.file())?))
+            }
+        };
+        self.poisoned
+            .record(rows.add(&row))
+            .map_err(|error| error.with_location(at))
+    }
+
+    /// The `cells` of a row to add to the Sheet of `at`, counted in `charge`.
+    fn new_row<'a>(
+        &mut self,
+        cells: impl IntoIterator<Item = (u16, CellInput<'a>)>,
+        at: &Location,
+        charge: &mut Charge,
+    ) -> Result<Vec<(u16, Change)>> {
+        let mut row: Vec<(u16, Change)> = Vec::new();
+        for (column, cell) in cells {
+            let at = at.clone().with_column(column);
+            if row.last().is_some_and(|(last, _)| column <= *last) {
+                return Err(Error::columns_out_of_order().with_location(at));
+            }
+            let style = self.own_style(cell.style, &at)?;
+            // The row is known, and checked, only in `save`.
+            let new = self.change(0, column, &cell);
+            let new = new.map_err(|error| error.with_location(at.clone()))?;
+            charge
+                .add(&mut self.budget, CHANGE_ESTIMATE + new.bytes())
+                .map_err(|error| error.with_location(at))?;
+            row.push((column, Change { style, ..new }));
+        }
+        Ok(row)
+    }
+
+    /// `id` as the registry knows it.
+    fn own_style(&self, id: Option<StyleId>, at: &Location) -> Result<Option<StyleId>> {
+        match (&self.registry, id) {
+            (Some(registry), id) => registry.own(id, at),
+            (None, None) => Ok(None),
+            (None, Some(_)) => Err(Error::unknown_style().with_location(at.clone())),
+        }
+    }
+
     /// The index of the current Sheet, and its place in an error.
     fn current_sheet(&self) -> Result<(usize, Location)> {
+        self.poisoned.check()?;
         let Some(sheet) = self.current else {
             return Err(Error::new(
                 ErrorKind::Usage,
@@ -509,6 +616,7 @@ impl<R: Read + Seek> Editor<R> {
             value => value,
         };
         Ok(Change {
+            style: None,
             formula,
             parameters,
             value,
@@ -673,20 +781,19 @@ impl<R: Read + Seek> Editor<R> {
     /// Reads what the changes take from the file before its entries are
     /// written.
     fn plan(&mut self) -> Result<Plan> {
+        let mut needs = Needs::default();
+        self.changes.values().for_each(|change| needs.add(change));
+        self.added.values().for_each(|rows| needs.join(rows.needs));
         let mut writing = Writing {
             registry: self.registry.take(),
             styles: std::mem::take(&mut self.style_edits),
-            recalculate: !self.changes.is_empty(),
-            formulas: self.changes.values().any(|c| c.formula.is_some()),
-            calc_features: self.changes.values().any(|c| c.parameters),
+            recalculate: !self.changes.is_empty() || !self.added.is_empty(),
+            formulas: needs.formulas,
+            calc_features: needs.parameters,
             ..Writing::default()
         };
-        let adds_formats = self.changes.values().any(|c| c.date_format.is_some())
-            || writing.styles.iter().any(|edit| edit.style.is_some());
-        let has_rich = self
-            .changes
-            .values()
-            .any(|c| matches!(c.value, Written::Text(Text::Rich(_))));
+        let adds_formats = needs.formats || writing.styles.iter().any(|edit| edit.style.is_some());
+        let has_rich = needs.rich;
         let (mut styles, mut new_styles) = (None, None);
         if adds_formats || has_rich {
             let theme = if has_rich {
@@ -723,11 +830,7 @@ impl<R: Read + Seek> Editor<R> {
         // The table that the file has, and the name of the one it takes.
         let table = self.strings.clone().filter(|part| self.zip.has(part));
         let mut new_table = None;
-        if self
-            .changes
-            .values()
-            .any(|c| matches!(c.value, Written::Text(_)))
-        {
+        if needs.texts {
             let existing = if let Some(part) = &table {
                 let entry = self.zip.entry(part)?;
                 let entry = entry.ok_or_else(|| corrupt(part, "the part is missing"))?;
@@ -738,15 +841,16 @@ impl<R: Read + Seek> Editor<R> {
                 new_table = Some(name.unwrap_or_else(|| self.new_part("sharedStrings")));
                 0
             };
-            writing.strings = Strings::adding(existing);
+            writing.strings = Strings::adding(existing, self.temp.file()?);
         }
         // Without changes nothing can happen to it, and it keeps its place.
-        let table_key = table.as_deref().filter(|_| !self.changes.is_empty());
+        let table_key = table.as_deref().filter(|_| writing.recalculate);
         let table_key = table_key.map(part_key);
         // The changed Sheets by the part each is in.
         let mut changed = Vec::new();
         let mut sheets: BTreeSet<usize> = writing.styles.iter().map(|edit| edit.sheet).collect();
         sheets.extend(self.changes.keys().map(|key| key.0));
+        sheets.extend(self.added.keys());
         for sheet in sheets {
             let part = self.parts.get(sheet).and_then(Option::as_deref);
             let part = part.filter(|part| self.zip.has(part)).ok_or_else(|| {
@@ -755,6 +859,10 @@ impl<R: Read + Seek> Editor<R> {
                     .with_location(Location::default().with_sheet(name))
             })?;
             changed.push((part_key(part), sheet));
+            if let Some(rows) = self.added.remove(&sheet) {
+                let part = part.to_owned();
+                writing.added.insert(sheet, self.place(rows, &part, sheet)?);
+            }
         }
         let unchanged = if writing.recalculate {
             self.other_worksheets(&changed)
@@ -770,6 +878,30 @@ impl<R: Read + Seek> Editor<R> {
             changed,
             unchanged,
         })
+    }
+
+    /// Puts `rows` after the last row of the Sheet `sheet`, whose part is
+    /// `name` (spec §9.6).
+    fn place(&mut self, rows: NewRows, name: &str, sheet: usize) -> Result<PlacedRows> {
+        // Held, with the merges, until the Editor closes.
+        let mut charge = Charge::default();
+        let pivots = pivot::pivots(&mut self.zip, name, &mut charge, &mut self.budget)?;
+        self.changes_charge.absorb(&mut charge);
+        let entry = self.zip.entry(name)?;
+        let entry = entry.ok_or_else(|| corrupt(name, "the part is missing"))?;
+        let xml = XmlReader::new(BufReader::new(entry), name);
+        let title = self.sheets.get(sheet).map_or("", SheetInfo::name);
+        let End { first, merges } = append::end(
+            xml,
+            name,
+            (sheet, title),
+            &self.changes,
+            &pivots,
+            &mut self.changes_charge,
+            &mut self.budget,
+        )?;
+        rows.placed(first, merges, pivots)
+            .map_err(|error| error.with_location(Location::default().with_sheet(title)))
     }
 
     /// Whether the Worksheet part `name` has a Formula.
@@ -845,7 +977,7 @@ impl<R: Read + Seek> Editor<R> {
             is: (CONTENT_TYPES_NS, "Types"),
             drop: &[],
             set: &[],
-            add: &elements,
+            add: Added::Elements(&elements),
         };
         let entry = self.zip.entry(name)?;
         let entry = entry.ok_or_else(|| corrupt(name, "the part is missing"))?;
@@ -890,7 +1022,7 @@ impl<R: Read + Seek> Editor<R> {
             is: (PACKAGE_RELATIONSHIPS_NS, "Relationships"),
             drop: &[],
             set: &[],
-            add: &elements,
+            add: Added::Elements(&elements),
         };
         let entry = self.zip.entry(name)?;
         let entry = entry.ok_or_else(|| corrupt(name, "the part is missing"))?;
@@ -939,17 +1071,9 @@ impl<R: Read + Seek> Editor<R> {
         }
         let mut charge = Charge::default();
         let pivots = pivot::pivots(&mut self.zip, name, &mut charge, &mut self.budget)?;
+        let title = self.sheets.get(sheet).map_or("", SheetInfo::name);
         for &(_, row, column) in self.changes.range(cells).map(|(key, _)| key) {
-            if let Some(pivot) = pivots.iter().find(|pivot| pivot.holds(row, column)) {
-                let title = self.sheets.get(sheet).map_or("", SheetInfo::name);
-                let why = format!(
-                    "the Cell is of the pivot table in {}, whose next refresh would write \
-                     over it",
-                    pivot.body
-                );
-                return Err(Error::new(ErrorKind::EditRefused, why)
-                    .with_location(rewrite::location(title, row, column)));
-            }
+            Pivot::check(&pivots, title, row, column)?;
         }
         charge.clear(&mut self.budget);
         Ok(())
@@ -981,6 +1105,7 @@ impl<R: Read + Seek> Editor<R> {
     /// - [`ErrorKind::Io`] if reading the source or writing `sink` fails, or
     ///   the temporary file of the archive to encrypt.
     pub fn save<W: Write>(mut self, sink: W, options: SaveOptions) -> Result<W> {
+        self.poisoned.check()?;
         let sink = match options.password_after(self.password.take(), Format::Xlsx)? {
             Some(Password(password)) => Sink::encrypted(sink, self.temp.file()?, password),
             None => Sink::Clear(sink),

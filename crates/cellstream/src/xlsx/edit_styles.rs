@@ -119,6 +119,26 @@ pub(super) struct Patch {
 }
 
 impl Patch {
+    /// `under`, if there is one, with `style` set over it.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::MemoryBudgetExceeded`] if the Style they make does not
+    /// fit in `registry`.
+    pub(super) fn with(
+        under: Option<Self>,
+        style: StyleId,
+        registry: &mut Option<StyleRegistry>,
+        budget: &mut MemoryBudget,
+    ) -> Result<Self> {
+        let set: Vec<_> = under.and_then(|patch| patch.style).into_iter().collect();
+        Ok(Self {
+            cleared: under.is_some_and(|patch| patch.cleared),
+            creates: true,
+            style: whole(&[&set[..], &[style]].concat(), registry, budget)?,
+        })
+    }
+
     /// The cell format that a Cell of cell format `own` starts from, and the
     /// Style of `registry` set over it.
     pub(super) fn over(
@@ -295,19 +315,27 @@ fn patch<'a>(
             set.clear();
         }
     }
-    let style = match (set.as_slice(), registry) {
-        ([_, _, ..], Some(registry)) => {
-            let styles = set.iter().filter_map(|&id| registry.get(id));
-            let whole = styles.fold(Style::default(), |under, style| style.over(&under));
-            Some(registry.add(whole, budget)?)
-        }
-        (one, _) => one.first().copied(),
-    };
     Ok(Patch {
         cleared,
         creates,
-        style,
+        style: whole(&set, registry, budget)?,
     })
+}
+
+/// The one Style that the Styles `set`, each over the previous one, make.
+fn whole(
+    set: &[StyleId],
+    registry: &mut Option<StyleRegistry>,
+    budget: &mut MemoryBudget,
+) -> Result<Option<StyleId>> {
+    match (set, registry) {
+        ([_, _, ..], Some(registry)) => {
+            let styles = set.iter().filter_map(|&id| registry.get(id));
+            let whole = styles.fold(Style::default(), |under, style| style.over(&under));
+            registry.add(whole, budget).map(Some)
+        }
+        (one, _) => Ok(one.first().copied()),
+    }
 }
 
 /// The cell formats of the changed Cells.

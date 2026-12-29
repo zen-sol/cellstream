@@ -8,17 +8,15 @@ use std::io::{BufRead, Write};
 use super::edit_styles::CellFormats;
 use super::package::{CHUNK, MAIN_NS};
 use super::sheet::parse_reference;
-use super::sst::{push_si, rich_si};
+use super::sst::{SharedStrings, rich_si};
 use super::styles::Styles;
 use super::stylesheet::Stylesheet;
 use super::{broken, corrupt};
 use crate::memory::{Charge, MemoryBudget};
+use crate::temp::TempFile;
 use crate::xml_reader::{Element, XmlEvent, XmlReader};
 use crate::zip_archive::ZipArchive;
 use crate::{Font, Location, Result, RichText, Style};
-
-/// Estimated bytes of one entry of a map of the strings.
-const ENTRY_ESTIMATE: usize = 4 * size_of::<(String, u32)>();
 
 /// The text that a changed Cell takes.
 #[derive(Debug, Clone)]
@@ -97,10 +95,9 @@ impl Bits {
 pub(super) struct Strings {
     /// The entries the table has, 0 when no new one is added.
     existing: u32,
-    /// Whether any new entry may be added.
-    adding: bool,
-    /// The new entries: the index of each `<si>`, without prefix.
-    added: BTreeMap<String, u32>,
+    /// The new entries, without prefix, if any may be added: in a temporary
+    /// file, as the added rows may have any number of them.
+    added: Option<SharedStrings>,
     /// The entries that a Cell kept as it was uses.
     used: Bits,
     /// The entries that a changed Cell used.
@@ -108,17 +105,19 @@ pub(super) struct Strings {
 }
 
 impl Strings {
-    /// For a save that adds new entries after the `existing` ones.
-    pub(super) fn adding(existing: u32) -> Self {
+    /// For a save that adds new entries, kept in `file`, after the `existing`
+    /// ones.
+    pub(super) fn adding(existing: u32, file: TempFile) -> Self {
         Self {
             existing,
-            adding: true,
+            added: Some(SharedStrings::new(file)),
             ..Self::default()
         }
     }
 
     /// The index of `text` in a Cell that had the cell format `own` and takes
-    /// the Font `set`, added if no other changed Cell has the same entry.
+    /// the Font `set`, added if the cache of the new entries (spec §10.2) does
+    /// not have it.
     pub(super) fn index(
         &mut self,
         text: &Text,
@@ -126,24 +125,23 @@ impl Strings {
         (own, set): (usize, Option<&Font>),
         budget: &mut MemoryBudget,
     ) -> Result<u32> {
-        let si = match (text, fonts) {
-            (Text::Rich(rich), Some(fonts)) => rich_si(rich, &fonts.of(own, set), &fonts.normal)?,
-            (Text::Rich(rich), None) => plain_si(rich.text()),
-            (Text::Plain(text), _) => plain_si(text),
+        let Some(added) = &mut self.added else {
+            unreachable!("a save with a text adds entries");
         };
-        if let Some(&index) = self.added.get(&si) {
-            return Ok(index);
-        }
-        budget.reserve(si.len() + ENTRY_ESTIMATE)?;
-        let index = self.total();
-        self.added.insert(si, index);
-        Ok(index)
+        let index = match (text, fonts) {
+            (Text::Rich(rich), Some(fonts)) => {
+                let si = rich_si(rich, &fonts.of(own, set), &fonts.normal)?;
+                added.add_rich(&si, budget)?
+            }
+            (Text::Rich(rich), None) => added.add(rich.text(), budget)?,
+            (Text::Plain(text), _) => added.add(text, budget)?,
+        };
+        Ok(self.existing.saturating_add(index))
     }
 
-    /// The entries of the table after the save, if new ones are added.
-    fn total(&self) -> u32 {
-        let added = u32::try_from(self.added.len()).unwrap_or(u32::MAX);
-        self.existing.saturating_add(added)
+    /// The new entries, if there are any.
+    fn new_entries(&self) -> Option<&SharedStrings> {
+        self.added.as_ref().filter(|added| !added.is_empty())
     }
 
     /// Whether the text of the entry `index` goes.
@@ -162,36 +160,38 @@ impl Strings {
     /// Whether the Sheets without changes have to be read too: for a text that
     /// may go, or for a Cell that points past a table which takes new entries.
     pub(super) fn needs_scan(&self) -> bool {
-        self.adding || self.any_emptied()
+        self.added.is_some() || self.any_emptied()
     }
 
     /// Whether the table has to be written anew.
     pub(super) fn changes_table(&self) -> bool {
-        !self.added.is_empty() || self.any_emptied()
+        self.new_entries().is_some() || self.any_emptied()
     }
 
     /// Writes to the entry `name` of `zip` the table read by `xml`, with what
     /// the changed Cells did to it.
     pub(super) fn write<B: BufRead, W: Write>(
-        &self,
+        &mut self,
         xml: XmlReader<B, true>,
         zip: &mut ZipArchive<W>,
         name: &str,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
-        let mut added: Vec<_> = self.added.iter().map(|(si, &i)| (i, si.as_str())).collect();
-        added.sort_unstable();
-        let added: Vec<&str> = added.into_iter().map(|(_, si)| si).collect();
-        let total = self.total().to_string();
+        if let Some(added) = &mut self.added {
+            added.flush()?;
+        }
+        let added = self.new_entries();
+        let total = added.map_or(0, SharedStrings::unique);
+        let total = self.existing.saturating_add(total).to_string();
         let unique = [("uniqueCount", total.as_str())];
-        let set: &[_] = if added.is_empty() { &[] } else { &unique };
+        let set: &[_] = if added.is_none() { &[] } else { &unique };
         let mut next = 0_u32;
         let root = Root {
             is: (MAIN_NS, "sst"),
             // Not known without reading every Sheet, and optional.
             drop: &["count"],
             set,
-            add: &added,
+            add: added.map_or(Added::Elements(&[]), Added::Strings),
         };
         edit_root(xml, zip, name, &root, budget, |element| {
             if !element.is(MAIN_NS, "si") {
@@ -203,13 +203,6 @@ impl Strings {
             Ok(goes.then(|| "<si><t></t></si>".to_owned()))
         })
     }
-}
-
-/// The `<si>` element of `text`.
-fn plain_si(text: &str) -> String {
-    let mut si = String::new();
-    push_si(&mut si, text);
-    si
 }
 
 /// The entries of the table read by `xml`, as the Reader counts them.
@@ -287,7 +280,7 @@ impl SharedCell {
         self.charge.clear(budget);
         match index {
             Some(index) if self.dropped => strings.dropped.insert(index, budget),
-            Some(index) if strings.adding && index >= strings.existing => {
+            Some(index) if strings.added.is_some() && index >= strings.existing => {
                 Err(broken("the Cell points past the Shared Strings Table").with_location(at()))
             }
             Some(index) => strings.used.insert(index, budget),
@@ -388,7 +381,37 @@ pub(super) struct Root<'a> {
     pub(super) set: &'a [(&'a str, &'a str)],
     /// The new children, without prefix: they take that of the root and go at
     /// its end, before an `extLst`.
-    pub(super) add: &'a [&'a str],
+    pub(super) add: Added<'a>,
+}
+
+/// The new children of a root.
+#[derive(Clone, Copy)]
+pub(super) enum Added<'a> {
+    Elements(&'a [&'a str]),
+    /// The entries of a Shared Strings Table, flushed.
+    Strings(&'a SharedStrings),
+}
+
+impl Added<'_> {
+    /// Writes them with `prefix`, after what `out` holds.
+    fn write<W: Write>(
+        self,
+        out: &mut Vec<u8>,
+        zip: &mut ZipArchive<W>,
+        prefix: &str,
+    ) -> Result<()> {
+        match self {
+            Self::Elements(elements) => {
+                push_prefixed(out, elements, prefix);
+                Ok(())
+            }
+            Self::Strings(strings) => {
+                zip.write(out)?;
+                out.clear();
+                strings.copy_to(zip, prefix)
+            }
+        }
+    }
 }
 
 /// Writes to the entry `name` of `zip` the part read by `xml` with the changes
@@ -432,7 +455,7 @@ pub(super) fn edit_root<B: BufRead, W: Write>(
                 }
                 if depth == 2 {
                     if !added && element.is(MAIN_NS, "extLst") {
-                        push_prefixed(&mut out, root.add, &prefix);
+                        root.add.write(&mut out, zip, &prefix)?;
                         added = true;
                     }
                     if let Some(new) = replace(&element)? {
@@ -446,7 +469,7 @@ pub(super) fn edit_root<B: BufRead, W: Write>(
                 depth = depth.saturating_sub(1);
                 if closed == 1 {
                     if !added {
-                        push_prefixed(&mut out, root.add, &prefix);
+                        root.add.write(&mut out, zip, &prefix)?;
                         added = true;
                     }
                     if let Some(end) = end.take() {

@@ -7,7 +7,7 @@
 //! up to half of it and at most 2 MiB; then the cache freezes and new strings
 //! are appended even if repeated.
 
-use std::io::{BufReader, BufWriter, Read, Seek, SeekFrom, Write};
+use std::io::{BufWriter, Write};
 
 use super::package::{CHUNK, DECLARATION, MAIN_NS};
 use super::styles::Styles;
@@ -122,34 +122,67 @@ impl SharedStrings {
     ///
     /// [`ErrorKind::Io`](crate::ErrorKind::Io) if reading the temporary file
     /// or writing the archive fails.
-    pub(super) fn write_to<W: Write>(self, zip: &mut ZipArchive<W>) -> Result<()> {
-        let mut file = self
-            .file
-            .into_inner()
-            .map_err(|e| write_failed(e.into_error()))?
-            .into_inner();
-        let failed = |source| Error::io("cannot copy the shared strings to the output", source);
-        file.seek(SeekFrom::Start(0)).map_err(failed)?;
+    pub(super) fn write_to<W: Write>(mut self, zip: &mut ZipArchive<W>) -> Result<()> {
+        self.flush()?;
         let head = format!(
             "{DECLARATION}<sst xmlns=\"{MAIN_NS}\" count=\"{}\" uniqueCount=\"{}\">",
             self.total, self.unique
         );
         zip.write(head.as_bytes())?;
-        let mut input = BufReader::new(file).take(self.len);
-        let mut chunk = vec![0; CHUNK];
-        let mut copied = 0;
-        loop {
-            let n = input.read(&mut chunk).map_err(failed)?;
-            if n == 0 {
-                break;
-            }
-            zip.write(&chunk[..n])?;
-            copied += n as u64;
-        }
-        if copied != self.len {
-            return Err(failed(std::io::ErrorKind::UnexpectedEof.into()));
-        }
+        self.copy_to(zip, "")?;
         zip.write(TAIL.as_bytes())
+    }
+
+    /// Number of strings in the table.
+    pub(super) fn unique(&self) -> u32 {
+        self.unique
+    }
+
+    /// Writes to the temporary file what is still in memory.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Io`](crate::ErrorKind::Io) if the file fails.
+    pub(super) fn flush(&mut self) -> Result<()> {
+        self.file.flush().map_err(write_failed)
+    }
+
+    /// Writes the `<si>` elements, [flushed](Self::flush), to the open entry
+    /// of `zip`, with `prefix` before the name of each tag.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Io`](crate::ErrorKind::Io) if reading the temporary file
+    /// or writing the archive fails.
+    pub(super) fn copy_to<W: Write>(&self, zip: &mut ZipArchive<W>, prefix: &str) -> Result<()> {
+        let failed = |source| Error::io("cannot copy the shared strings to the output", source);
+        let file = self.file.get_ref().get_ref();
+        let mut chunk = vec![0; CHUNK];
+        let mut prefixed = Vec::new();
+        // The last byte was the `<` of a tag: the texts hold none.
+        let mut opened = false;
+        let mut copied = 0;
+        while copied < self.len {
+            let n = file.read_at(&mut chunk, copied).map_err(failed)?;
+            if n == 0 {
+                return Err(failed(std::io::ErrorKind::UnexpectedEof.into()));
+            }
+            copied += n as u64;
+            if prefix.is_empty() {
+                zip.write(&chunk[..n])?;
+                continue;
+            }
+            prefixed.clear();
+            for &byte in &chunk[..n] {
+                if opened && byte != b'/' {
+                    prefixed.extend_from_slice(prefix.as_bytes());
+                }
+                prefixed.push(byte);
+                opened = byte == b'<' || opened && byte == b'/';
+            }
+            zip.write(&prefixed)?;
+        }
+        Ok(())
     }
 }
 

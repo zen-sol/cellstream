@@ -4,12 +4,13 @@
 use std::io::{Read, Seek};
 
 use super::package::{MAIN_NS, PIVOT_TABLE_REL};
+use super::rewrite::location;
 use super::unread::each_relationship;
 use super::{broken, corrupt};
 use crate::memory::{Charge, MemoryBudget};
 use crate::unread::each_element;
 use crate::zip_source::ZipSource;
-use crate::{CellRange, Result};
+use crate::{CellRange, Error, ErrorKind, Result};
 
 /// A pivot table: its body and the filters above it, the page area.
 #[derive(Debug, Clone, Copy)]
@@ -40,6 +41,33 @@ impl Pivot {
             && row >= first_row.saturating_sub(rows.saturating_add(1))
             && across / 3 < columns
             && across % 3 != 2
+    }
+
+    /// Its first and last row, filters included.
+    pub(super) fn rows(&self) -> (u32, u32) {
+        let first = self.body.first_row();
+        let above = match self.filters {
+            (0, _) | (_, 0) => 0,
+            (rows, _) => rows.saturating_add(1),
+        };
+        (first.saturating_sub(above), self.body.last_row())
+    }
+
+    /// Refuses a changed Cell, at `row` and `column` of `sheet`, that is of
+    /// one of `pivots`.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::EditRefused`].
+    pub(super) fn check(pivots: &[Self], sheet: &str, row: u32, column: u32) -> Result<()> {
+        let Some(pivot) = pivots.iter().find(|pivot| pivot.holds(row, column)) else {
+            return Ok(());
+        };
+        let why = format!(
+            "the Cell is of the pivot table in {}, whose next refresh would write over it",
+            pivot.body
+        );
+        Err(Error::new(ErrorKind::EditRefused, why).with_location(location(sheet, row, column)))
     }
 }
 

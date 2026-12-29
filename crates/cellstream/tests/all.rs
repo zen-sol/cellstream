@@ -26,6 +26,7 @@ mod editor;
 mod editor_cells;
 mod editor_formulas;
 mod editor_ranges;
+mod editor_rows;
 mod editor_strings;
 mod editor_styles;
 mod export;
