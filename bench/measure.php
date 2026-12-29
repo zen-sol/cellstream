@@ -50,7 +50,7 @@ if (($argv[1] ?? '') !== 'baseline') {
             'write' => $library->write($dataset, $format, $path),
             'read' => $values = $library->read($format, $path),
             'edit' => editing($library)->edit(dirname($path) . "/$datasetName.$format", $path),
-            'append' => editing($library)->append($dataset->appended(), dirname($path) . "/S.$format", $path),
+            'append' => editing($library)->append($dataset->appended($format), dirname($path) . "/S.$format", $path),
             default => throw new InvalidArgumentException("unknown operation $operation"),
         };
         $time = (hrtime(true) - $start) / 1e9;
@@ -71,7 +71,7 @@ if (($argv[1] ?? '') !== 'baseline') {
     if ($mode !== 'time') {
         $rss = rss();
     }
-    $expected = $operation === 'append' ? $dataset->afterAppend() : $dataset;
+    $expected = $operation === 'append' ? $dataset->afterAppend($format) : $dataset;
     $expected->check($path, $values ?? $library->read($format, $path));
     $version = $library->version();
 }

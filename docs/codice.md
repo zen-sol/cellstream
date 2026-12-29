@@ -127,7 +127,7 @@ Ogni modulo registra le sue funzioni e classi con un proprio `register(module)`:
 | Il target delle intestazioni di cifratura (`fuzz_file_pass`, `fuzz_info` e `fuzz_manifest` dei tre `decrypt.rs`, al più `FUZZ_ROUNDS` giri) | `fuzz_targets/encryption.rs`, `crates/cellstream/src/fuzz.rs` |
 | I semi di `formula`, `rgce` ed `encryption`, estratti dalle fixture e da `corpus/files/` | `scripts/formula_seeds.py` |
 | La memoria viva massima entro budget più tolleranza, per ogni target | `fuzz/src/lib.rs`: `within_budget`, e `check` per un Reader |
-| Le modifiche dei target `xlsx_editor` e `ods_editor`, sulla facciata `Editor` | `fuzz/src/editor.rs` |
+| Le modifiche dei target `xlsx_editor`, `ods_editor` e `xls_editor`, sulla facciata `Editor` | `fuzz/src/editor.rs` |
 | Build e corse in WSL (`~/cellstream-fuzz`), semi dalle fixture e da `corpus/files/` per estensione (xlsx anche `xlsm`) | `scripts/fuzz build`, `scripts/fuzz run TARGET [ARG...]` |
 
 ## Test (`crates/cellstream/tests/common`)

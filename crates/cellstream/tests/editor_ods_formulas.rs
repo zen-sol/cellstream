@@ -556,6 +556,24 @@ fn a_covered_cell_is_refused() {
     try_save(editor).unwrap();
 }
 
+// Spec §9.3, §9.6: a Formula that is only the code of its Error Value is a
+// Value, so the other Cells of its matrix span keep theirs.
+#[test]
+fn a_constant_error_spanning_cells_is_no_array() {
+    let mut writer = Writer::create(Vec::new(), Format::Ods, WriteOptions::default()).unwrap();
+    writer.start_sheet("Data", &[]).unwrap();
+    let error = CellInput::new(Value::Error(ErrorValue::Div0))
+        .with_formula("=#DIV/0!")
+        .with_array_kind(ArrayKind::Classic)
+        .with_array_range("A1:A2".parse().unwrap());
+    writer.add_row(0, [(0, error)], None).unwrap();
+    writer.add_row(1, [(0, CellInput::new(5.0))], None).unwrap();
+    let mut editor = open(writer.finish().unwrap());
+    editor.set_cell(0, 2, CellInput::new(1.0)).unwrap();
+    let saved = try_save(editor).unwrap();
+    assert_eq!(cell(&saved, 0, (1, 0)), value(5.0));
+}
+
 // Spec §9.6: a Cell of a pivot table is refused.
 #[test]
 fn a_cell_of_a_pivot_table_is_refused() {

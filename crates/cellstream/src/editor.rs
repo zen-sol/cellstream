@@ -41,8 +41,7 @@ impl OpenedPath {
 /// the same one, with what no change touches as it was, also what cellstream
 /// does not read, such as charts and macros.
 ///
-/// xlsx and ods for now: csv gives [`ErrorKind::UnsupportedFormat`], and so
-/// does every change of an xls but the Values and the Styles of its Cells.
+/// xlsx, ods and xls for now: csv gives [`ErrorKind::UnsupportedFormat`].
 ///
 /// Saving closes the Editor; dropping it discards the changes. Nothing
 /// checks whether another program changed the file in the meantime: the last

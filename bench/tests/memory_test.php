@@ -165,7 +165,8 @@ foreach (Libraries::all() as $name => $library) {
 }
 unlink($path);
 unlink($saved);
-$passed[] = check('rows appended to L', [1_047_576, 1_048_576], [Dataset::named('xlsx', 'L')->appended()->rows, Dataset::named('xlsx', 'L')->afterAppend()->rows]);
+$passed[] = check('rows appended to L', [1_047_576, 1_048_576], [Dataset::named('xlsx', 'L')->appended('xlsx')->rows, Dataset::named('xlsx', 'L')->afterAppend('xlsx')->rows]);
+$passed[] = check('rows appended to L in xls', [64_536, 65_536], [Dataset::named('xls', 'L')->appended('xls')->rows, Dataset::named('xls', 'L')->afterAppend('xls')->rows]);
 [$status, $lines] = run_runner('memory.php', $argv[1], '^cellstream xlsx S ', [2 => ['file', '/dev/null', 'w']]);
 $passed[] = check('editing runner exit', 0, $status);
 $passed[] = check('editing runner lines', ['write', 'read', 'edit', 'append'], array_column($lines, 'operation'));

@@ -478,9 +478,15 @@ impl Row {
         }
         let values = element.attributes(VALUE_ATTRIBUTES.map(|(ns, name)| (Some(ns), name)))?;
         let formula = values.get(FORMULA).is_some_and(Option::is_some);
+        let constant = constant_error(|at| {
+            let found = values.get(at).and_then(Option::as_ref);
+            found.map(|found| &*found.value)
+        });
         let origin = (u32::try_from(table.next_row).ok(), next_column(first));
         if let (Some(row), Some(column)) = origin {
-            table.take_ranges(element, (row, column), formula, wanted.changes, budget)?;
+            // A constant Error Value is no array, whatever its matrix spans.
+            let array = formula && !constant;
+            table.take_ranges(element, (row, column), array, wanted.changes, budget)?;
         }
         // Whether an array holds some of its Cells, or a new one empties them.
         let held = origin.0.is_some_and(|row| {
@@ -517,10 +523,6 @@ impl Row {
             .map(|found| written(found.key.into_inner(), &found.value))
             .collect();
         let result = values.iter().skip(FORMULA_ATTRIBUTES).any(Option::is_some);
-        let constant = constant_error(|at| {
-            let found = values.get(at).and_then(Option::as_ref);
-            found.map(|found| &*found.value)
-        });
         let touched = Touched {
             name: element.name().to_owned(),
             named: named.unwrap_or_default(),

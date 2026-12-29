@@ -982,8 +982,7 @@ final class SheetWriter
  *     $editor->appendRow(['Total', 12.5]);
  *     $editor->save('invoice.xlsx');
  *
- * Only xlsx and ods for now: csv is an `UnsupportedFormat`, and so is every
- * change of an xls, which is only copied.
+ * xlsx, ods and xls for now: csv is an `UnsupportedFormat`.
  *
  * The changes go to the first visible worksheet until `selectSheet()`. They
  * come in any order, and on a Cell the last one counts. One that is refused at
@@ -995,7 +994,8 @@ final class SheetWriter
  * After a change of a value or a Formula the saved Workbook has no Cached
  * Results but those given with the new Formulas: Excel and LibreOffice compute
  * when they open it, a program that does not compute, `Reader` too, finds the
- * Formulas without a value.
+ * Formulas without a value. An xls keeps them, old until a program computes
+ * and saves it again.
  *
  * Nothing checks whether another program changed the file in the meantime: the
  * last one that saves wins.

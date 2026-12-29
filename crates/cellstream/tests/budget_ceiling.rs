@@ -204,21 +204,30 @@ const SHORT: u32 = 10_000;
 /// the appended rows.
 const SLACK: usize = 16 * 1024;
 
-/// Spec §10.1 (#889 12.4d, 12.5f): an edit of an xlsx or of an ods holds no
-/// more for a file four times as long, nor for four times as many appended
-/// rows. Every String is its own, so the Shared Strings Table of the xlsx
-/// grows with the rows.
+/// Spec §10.1 (#889 12.4d, 12.5f, 12.6h): an edit of an xlsx, of an ods or of
+/// an xls holds no more for a file four times as long, nor for four times as
+/// many appended rows. Every String is its own, so the Shared Strings Table of
+/// the xlsx and of the xls grows with the rows.
 fn an_edit_does_not_grow_with_the_file() {
-    for format in [Format::Xlsx, Format::Ods] {
+    for format in [Format::Xlsx, Format::Ods, Format::Xls] {
         let (short, long) = (editable(format, SHORT), editable(format, 4 * SHORT));
         let base = edit_peak(&short, SHORT);
+        // An xls also keeps where each block of 32 rows is, and its `DBCell`:
+        // 2,048 of them at most in the whole grid; and of each added row where
+        // it waits, 65,536 at most (spec §9.6).
+        let (blocks, per_row) = if format == Format::Xls {
+            (48 * 1024, 96)
+        } else {
+            (0, 0)
+        };
         for (file, appended, what) in [
             (&long, SHORT, "the file"),
             (&short, 4 * SHORT, "the appended rows"),
         ] {
             let peak = edit_peak(file, appended);
+            let index = blocks + per_row * (appended - SHORT) as usize;
             assert!(
-                peak <= base + SLACK,
+                peak <= base + SLACK + index,
                 "{format:?}, {what} four times as long: {peak} bytes, {base} before"
             );
         }

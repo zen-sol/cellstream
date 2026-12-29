@@ -1,0 +1,53 @@
+---
+source: crates/cellstream/tests/corpus.rs
+expression: refused.concat()
+---
+calamine/tests/OOM_alloc2.xls: open UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+calamine/tests/OOM_alloc3.xls: open Corrupt: the Compound File is broken: the directory chain leaves the file or loops
+calamine/tests/biff5_defined_name_array_constant.xls: open UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+calamine/tests/biff5_formula_ptg_ref.xls: open UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+calamine/tests/biff5_truncated_defined_name.xls: open UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+calamine/tests/biff5_write.xls: open UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+calamine/tests/boundsheet_offset_past_end.xls: open Corrupt: the xls is broken: the first substream is not the Globals Substream
+calamine/tests/cfb_difat_oom.xls: open Corrupt: the Compound File is broken: the mini stream cutoff is not 4096
+calamine/tests/cfb_dir_short_chunk_panic.xls: open Corrupt: the Compound File is broken: a structure is cut short by the end of the file
+calamine/tests/cfb_huge_sector_counts.xls: open Corrupt: the Compound File is broken: the mini stream cutoff is not 4096
+calamine/tests/dimensions_16_bytes.xls: open Corrupt: the xls is broken: a string ends before its characters
+calamine/tests/malformed_format.xls: open UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+calamine/tests/misc_biff5_parsing.xls: open UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+calamine/tests/ptgexp-truncated-operand.xls: open UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+calamine/tests/short_bof.xls: open Corrupt: the xls is broken: a substream does not start with a BOF record
+calamine/tests/short_codepage.xls: open Corrupt: the xls is broken: the first substream is not the Globals Substream
+calamine/tests/short_externsheet.xls: open Corrupt: the xls is broken: the first substream is not the Globals Substream
+calamine/tests/too_small.xls: open UnsupportedFormat: the content is not xls, xlsx or ods; csv must be declared
+phpspreadsheet/samples/templates/30templatebiff5.xls: open UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+phpspreadsheet/tests/data/Reader/XLS/maccentraleurope.biff5.xls: open UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+phpspreadsheet/tests/data/Reader/XLS/oleloop.xls: open Corrupt: the Compound File is broken: version 0 is not 3 or 4
+phpspreadsheet/tests/data/Reader/XLS/pwtest2.xls: open Encrypted: the xls is encrypted: reading it needs the password
+poi/test-data/spreadsheet/49761.xls: read Corrupt: the xls is broken: a number is not finite (sheet 'Sheet0', cell A1)
+poi/test-data/spreadsheet/51832.xls: open Encrypted: the xls is encrypted: reading it needs the password
+poi/test-data/spreadsheet/59074.xls: open UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+poi/test-data/spreadsheet/60284.xls: open UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+poi/test-data/spreadsheet/61045_govdocs1_626534.xls: open Corrupt: the xls is broken: a string ends before its characters
+poi/test-data/spreadsheet/61300.xls: open Corrupt: the xls is broken: the stream ends inside a record
+poi/test-data/spreadsheet/64130.xls: open UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-4651309315719168.xls: open Corrupt: the Compound File is broken: directory entry 2 has object type 0
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-4657005060816896.xls: open Corrupt: the Compound File is broken: directory entry 4 has object type 18
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-4734163573080064.xls: open Corrupt: the Compound File is broken: a stream chain has sector 13, outside the file
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-4819588401201152.xls: open Corrupt: the Compound File is broken: a stream chain has sector 6, outside the file
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-5175219985448960.xls: open Corrupt: the Compound File is broken: directory entry 17 has object type 44
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-5436547081830400.xls: open Corrupt: the xls is broken: a string ends before its characters
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-5786329142919168.xls: open UnsupportedFormat: the Compound File has no Workbook stream: it is not an xls
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-5816431116615680.xls: open Corrupt: the Compound File is broken: a structure is cut short by the end of the file
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-5889658057523200.xls: open Corrupt: the xls is broken: a substream does not start with a BOF record
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-6137883240824832.xls: open Corrupt: the Compound File is broken: the mini sector shift is not 6
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-6322470200934400.xls: open Corrupt: the Compound File is broken: a stream chain has sector 6, outside the file
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-6483562584932352.xls: open Corrupt: the xls is broken: a substream does not start with a BOF record
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-6537773940867072.xls: open Corrupt: the Compound File is broken: a stream chain has sector 3, outside the file
+poi/test-data/spreadsheet/rde.imf.ru_sites_default_files_rde_documents_vodootvedenie_2020.xlsb.xls: open Corrupt: the end of the ZIP central directory is broken: it is missing
+poi/test-data/spreadsheet/testArraysAndTables.xls: save EditRefused: the Cell is of the array Formula or data table in C41:F46: change C41, which replaces it whole (sheet 'Sheet1', cell F46)
+poi/test-data/spreadsheet/testEXCEL_3.xls: open UnsupportedFormat: the content is not xls, xlsx or ods; csv must be declared
+poi/test-data/spreadsheet/testEXCEL_4.xls: open UnsupportedFormat: the content is not xls, xlsx or ods; csv must be declared
+poi/test-data/spreadsheet/testEXCEL_5.xls: open UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+poi/test-data/spreadsheet/testEXCEL_95.xls: open UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+readxl/tests/testthat/sheets/biff5-label-records.xls: open UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read

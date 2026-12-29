@@ -26,18 +26,19 @@ final class Dataset
     public const EDITED = ['S', 'M', 'L'];
 
     /** The File Formats of `edit` and `append`. */
-    public const EDITABLE = ['xlsx', 'ods'];
+    public const EDITABLE = ['xlsx', 'ods', 'xls'];
 
     /** The rows `append` adds to S: as many as this dataset, or as fit below it in the grid. */
-    public function appended(): self
+    public function appended(string $format): self
     {
-        return new self($this->name, min($this->rows, 1_048_576 - 1000));
+        $grid = $format === 'xls' ? 65_536 : 1_048_576;
+        return new self($this->name, min($this->rows, $grid - 1000));
     }
 
     /** What `append` leaves: S and the rows added. */
-    public function afterAppend(): self
+    public function afterAppend(string $format): self
     {
-        return new self($this->name, 1000 + $this->appended()->rows);
+        return new self($this->name, 1000 + $this->appended($format)->rows);
     }
 
     /**
