@@ -93,24 +93,8 @@ impl<W: Write> Package<W> {
             self.zip.start_entry(path)?;
             return write(&mut |xml| self.zip.write(xml));
         }
-        let failed = |source: io::Error| {
-            Error::carried_by(&source)
-                .unwrap_or_else(|| Error::io("cannot compress a part of the ods", source))
-                .with_location(Location::in_part(path))
-        };
         let mut charge = Charge::default();
-        let waiting = Waiting {
-            bytes: Vec::new(),
-            charge: &mut charge,
-            budget: &mut *budget,
-        };
-        let mut deflated = Deflated::new(waiting, self.level);
-        let mut len = 0;
-        write(&mut |xml| {
-            len += xml.len() as u64;
-            deflated.write(xml).map_err(failed)
-        })?;
-        let (Waiting { bytes, .. }, _) = deflated.finish().map_err(failed)?;
+        let (bytes, len) = deflate_waiting(path, self.level, &mut charge, budget, write)?;
         let added = self.add_encrypted(path, &bytes[..], bytes.len() as u64, len);
         charge.clear(budget);
         added
@@ -148,48 +132,27 @@ impl<W: Write> Package<W> {
     fn add_encrypted(
         &mut self,
         path: &str,
-        mut deflated: impl Read,
+        deflated: impl Read,
         deflated_len: u64,
         len: u64,
     ) -> Result<()> {
-        let Some(StartKey(start_key)) = &self.start_key else {
+        let Some(key) = &self.start_key else {
             return Ok(());
         };
-        let (salt, vector): ([u8; 16], [u8; 16]) = (random("ods")?, random("ods")?);
-        let mut key = [0; 32];
-        pbkdf2::pbkdf2_hmac::<Sha1>(start_key, &salt, ROUNDS, &mut key);
-        let cipher = Aes256::new(&key.into());
-        let mut start = Vec::new();
-        deflated
-            .by_ref()
-            .take(CHECKED)
-            .read_to_end(&mut start)
-            .map_err(|source| Error::io("cannot encrypt the ods", source))?;
-        // §4.3-§4.7, §4.16.
+        let data = add_encrypted(
+            &mut self.zip,
+            key,
+            path,
+            deflated,
+            deflated_len,
+            "manifest:",
+        )?;
         let _ = write!(
             self.manifest,
-            "{entry} manifest:size=\"{len}\">\
-             <manifest:encryption-data manifest:checksum-type=\"{SHA256_1K}\" \
-             manifest:checksum=\"{checksum}\">\
-             <manifest:algorithm \
-             manifest:algorithm-name=\"{AES_CBC}\" \
-             manifest:initialisation-vector=\"{vector}\"/>\
-             <manifest:start-key-generation \
-             manifest:start-key-generation-name=\"{SHA256}\" \
-             manifest:key-size=\"32\"/>\
-             <manifest:key-derivation manifest:key-derivation-name=\"PBKDF2\" \
-             manifest:iteration-count=\"{ROUNDS}\" manifest:salt=\"{salt}\" \
-             manifest:key-size=\"32\"/>\
-             </manifest:encryption-data></manifest:file-entry>",
+            "{entry} manifest:size=\"{len}\">{data}</manifest:file-entry>",
             entry = file_entry(path),
-            checksum = encode(&Sha256::digest(&start)),
-            vector = encode(&vector),
-            salt = encode(&salt),
         );
-        let deflated = start.chain(deflated);
-        let bytes = Enciphered::new(deflated, deflated_len, &cipher, vector);
-        let bytes_len = Enciphered::<&[u8]>::len_of(deflated_len);
-        self.zip.add_encrypted_entry(path, bytes, bytes_len)
+        Ok(())
     }
 
     fn write_manifest(&mut self) -> Result<()> {
@@ -205,6 +168,80 @@ impl<W: Write> Package<W> {
         }
         self.zip.finish()
     }
+}
+
+/// Adds to `zip` the entry `path`, the `deflated_len` bytes of `deflated`
+/// encrypted with a key and a vector of their own (ODF 1.4 Part 2 §3.4.2),
+/// and returns its `encryption-data` for the manifest, the names of whose
+/// elements start with `prefix`.
+pub(super) fn add_encrypted<W: Write>(
+    zip: &mut ZipArchive<W>,
+    StartKey(start_key): &StartKey,
+    path: &str,
+    mut deflated: impl Read,
+    deflated_len: u64,
+    prefix: &str,
+) -> Result<String> {
+    let (salt, vector): ([u8; 16], [u8; 16]) = (random("ods")?, random("ods")?);
+    let mut key = [0; 32];
+    pbkdf2::pbkdf2_hmac::<Sha1>(start_key, &salt, ROUNDS, &mut key);
+    let cipher = Aes256::new(&key.into());
+    let mut start = Vec::new();
+    deflated
+        .by_ref()
+        .take(CHECKED)
+        .read_to_end(&mut start)
+        .map_err(|source| Error::io("cannot encrypt the ods", source))?;
+    // §4.3-§4.7, §4.16.
+    let data = format!(
+        "<{prefix}encryption-data manifest:checksum-type=\"{SHA256_1K}\" \
+         manifest:checksum=\"{checksum}\">\
+         <{prefix}algorithm manifest:algorithm-name=\"{AES_CBC}\" \
+         manifest:initialisation-vector=\"{vector}\"/>\
+         <{prefix}start-key-generation \
+         manifest:start-key-generation-name=\"{SHA256}\" manifest:key-size=\"32\"/>\
+         <{prefix}key-derivation manifest:key-derivation-name=\"PBKDF2\" \
+         manifest:iteration-count=\"{ROUNDS}\" manifest:salt=\"{salt}\" \
+         manifest:key-size=\"32\"/>\
+         </{prefix}encryption-data>",
+        checksum = encode(&Sha256::digest(&start)),
+        vector = encode(&vector),
+        salt = encode(&salt),
+    );
+    let deflated = start.chain(deflated);
+    let bytes = Enciphered::new(deflated, deflated_len, &cipher, vector);
+    let bytes_len = Enciphered::<&[u8]>::len_of(deflated_len);
+    zip.add_encrypted_entry(path, bytes, bytes_len)?;
+    Ok(data)
+}
+
+/// The XML that `write` gives for the part `path`, compressed and counted in
+/// `charge`, with its length in clear.
+pub(super) fn deflate_waiting(
+    path: &str,
+    level: Compression,
+    charge: &mut Charge,
+    budget: &mut MemoryBudget,
+    write: impl FnOnce(&mut dyn FnMut(&[u8]) -> Result<()>) -> Result<()>,
+) -> Result<(Vec<u8>, u64)> {
+    let failed = |source: io::Error| {
+        Error::carried_by(&source)
+            .unwrap_or_else(|| Error::io("cannot compress a part of the ods", source))
+            .with_location(Location::in_part(path))
+    };
+    let waiting = Waiting {
+        bytes: Vec::new(),
+        charge,
+        budget,
+    };
+    let mut deflated = Deflated::new(waiting, level);
+    let mut len = 0;
+    write(&mut |xml| {
+        len += xml.len() as u64;
+        deflated.write(xml).map_err(failed)
+    })?;
+    let (Waiting { bytes, .. }, _) = deflated.finish().map_err(failed)?;
+    Ok((bytes, len))
 }
 
 /// The compressed bytes of a part that waits to be encrypted.

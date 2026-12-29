@@ -25,6 +25,7 @@ mod editing_fixtures;
 mod editor;
 mod editor_cells;
 mod editor_formulas;
+mod editor_ods;
 mod editor_ranges;
 mod editor_rows;
 mod editor_strings;

@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::io::{BufReader, BufWriter, Read, Seek, Write};
 use std::marker::PhantomData;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use super::append::{self, End, NewRows, PlacedRows};
 use super::calc;
@@ -32,6 +32,7 @@ use super::styles::Styles;
 use super::stylesheet::{ThemeColors, read_stylesheet, read_theme};
 use super::tables::{self, Table};
 use super::{corrupt, error_code};
+use crate::editor::OpenedPath;
 use crate::error::Poison;
 use crate::grid::{GRID, MAX_COLUMN, MAX_ROW};
 use crate::memory::{Charge, MemoryBudget};
@@ -157,14 +158,6 @@ struct NewPart<'a> {
     /// The id and the type of its relationship, none if the Workbook part has
     /// it already.
     relationship: Option<(&'a str, &'static str)>,
-}
-
-/// The path of an opened Workbook, fixed at the opening (spec §9.6).
-struct OpenedPath {
-    /// The path, made absolute.
-    path: PathBuf,
-    /// The file it led to: another one only for a symbolic link.
-    file: PathBuf,
 }
 
 impl<R> fmt::Debug for Editor<R> {
@@ -1309,14 +1302,7 @@ impl<R: Read + Seek> Editor<R> {
 
     /// Remembers that the Workbook was opened from `path`.
     pub(crate) fn opened_from(&mut self, path: &Path) -> Result<()> {
-        let failed = |source| Error::io(format!("cannot resolve '{}'", path.display()), source);
-        let path = std::path::absolute(path).map_err(failed)?;
-        let file = if path.symlink_metadata().map_err(failed)?.is_symlink() {
-            path.canonicalize().map_err(failed)?
-        } else {
-            path.clone()
-        };
-        self.opened = Some(OpenedPath { path, file });
+        self.opened = Some(OpenedPath::of(path)?);
         Ok(())
     }
 
@@ -1341,13 +1327,12 @@ impl<R: Read + Seek> Editor<R> {
     /// [`ErrorKind::Io`] if the file cannot be created or replaced.
     pub fn save_path(mut self, path: impl AsRef<Path>, options: SaveOptions) -> Result<()> {
         let path = path.as_ref();
-        let absolute = std::path::absolute(path).ok();
-        let destination = match self.opened.take() {
-            Some(opened) if absolute.as_ref() == Some(&opened.path) => opened.file,
-            _ => {
-                self.check_extension(path)?;
-                path.to_path_buf()
-            }
+        let opened = self.opened.take().and_then(|opened| opened.file_for(path));
+        let destination = if let Some(file) = opened {
+            file
+        } else {
+            self.check_extension(path)?;
+            path.to_path_buf()
         };
         let (file, pending) = SiblingFile::create(&destination)?.split();
         // `save` closes the source, which Windows may refuse to replace.

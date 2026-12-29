@@ -2,21 +2,55 @@
 
 use std::fs::File;
 use std::io::{Read, Seek, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::memory::MemoryBudget;
 use crate::reader::{detect_format, open_file};
 use crate::{
     CellInput, CellRange, EditOptions, Error, ErrorKind, Format, Result, SaveOptions, SheetInfo,
-    SheetSelector, Style, StyleId, xlsx,
+    SheetSelector, Style, StyleId, ods, xlsx,
 };
+
+/// The path of an opened Workbook, fixed at the opening (spec §9.6).
+pub(crate) struct OpenedPath {
+    /// The path, made absolute.
+    path: PathBuf,
+    /// The file it led to: another one only for a symbolic link.
+    file: PathBuf,
+}
+
+impl OpenedPath {
+    pub(crate) fn of(path: &Path) -> Result<Self> {
+        let failed = |source| Error::io(format!("cannot resolve '{}'", path.display()), source);
+        let path = std::path::absolute(path).map_err(failed)?;
+        let file = if path.symlink_metadata().map_err(failed)?.is_symlink() {
+            path.canonicalize().map_err(failed)?
+        } else {
+            path.clone()
+        };
+        Ok(Self { path, file })
+    }
+
+    /// The file to replace if `to` is the path that was opened.
+    pub(crate) fn file_for(self, to: &Path) -> Option<PathBuf> {
+        (std::path::absolute(to).ok() == Some(self.path)).then_some(self.file)
+    }
+}
+
+/// What a change of an ods gives, until ods takes changes.
+fn not_yet() -> Error {
+    Error::new(
+        ErrorKind::UnsupportedFormat,
+        "changing the Cells of an ods is not supported yet",
+    )
+}
 
 /// An existing Workbook open for Editing: it is saved as a new file, or over
 /// the same one, with what no change touches as it was, also what cellstream
 /// does not read, such as charts and macros.
 ///
-/// Only xlsx for now: the other File Formats give
-/// [`ErrorKind::UnsupportedFormat`].
+/// xlsx and ods for now, ods without a change to its Cells: the other File
+/// Formats give [`ErrorKind::UnsupportedFormat`].
 ///
 /// Saving closes the Editor; dropping it discards the changes. Nothing
 /// checks whether another program changed the file in the meantime: the last
@@ -41,9 +75,15 @@ use crate::{
 /// ```
 #[non_exhaustive]
 #[derive(Debug)]
+#[expect(
+    clippy::large_enum_variant,
+    reason = "one Editor per Workbook: its size does not matter, a Box would change the variants"
+)]
 pub enum Editor<R> {
     /// An xlsx Workbook.
     Xlsx(xlsx::Editor<R>),
+    /// An ods Workbook.
+    Ods(ods::Editor<R>),
 }
 
 impl<R: Read + Seek> Editor<R> {
@@ -54,8 +94,8 @@ impl<R: Read + Seek> Editor<R> {
     ///
     /// - [`ErrorKind::Usage`] for a Memory Budget below 1 MiB, or a declared
     ///   format other than the content;
-    /// - [`ErrorKind::UnsupportedFormat`] for csv, xls and ods, which cannot
-    ///   be edited yet, and for content that is not a Workbook;
+    /// - [`ErrorKind::UnsupportedFormat`] for csv and xls, which cannot be
+    ///   edited yet, and for content that is not a Workbook;
     /// - [`ErrorKind::Encrypted`] for an encrypted Workbook that the password
     ///   of `options` does not open;
     /// - [`ErrorKind::EditRefused`] for a Workbook with a digital signature,
@@ -75,6 +115,9 @@ impl<R: Read + Seek> Editor<R> {
         if format == Format::Xlsx {
             return xlsx::Editor::open(source, options).map(Self::Xlsx);
         }
+        if format == Format::Ods {
+            return ods::Editor::open(source, options).map(Self::Ods);
+        }
         format.check_declared(declared)?;
         Err(Error::new(
             ErrorKind::UnsupportedFormat,
@@ -87,6 +130,7 @@ impl<R: Read + Seek> Editor<R> {
     pub fn sheets(&self) -> &[SheetInfo] {
         match self {
             Self::Xlsx(editor) => editor.sheets(),
+            Self::Ods(editor) => editor.sheets(),
         }
     }
 
@@ -102,6 +146,7 @@ impl<R: Read + Seek> Editor<R> {
     pub fn select_sheet<'a>(&mut self, sheet: impl Into<SheetSelector<'a>>) -> Result<usize> {
         match self {
             Self::Xlsx(editor) => editor.select_sheet(sheet),
+            Self::Ods(editor) => editor.select_sheet(sheet),
         }
     }
 
@@ -116,6 +161,7 @@ impl<R: Read + Seek> Editor<R> {
     pub fn set_cell(&mut self, row: u32, column: u16, cell: CellInput<'_>) -> Result<()> {
         match self {
             Self::Xlsx(editor) => editor.set_cell(row, column, cell),
+            Self::Ods(_) => Err(not_yet()),
         }
     }
 
@@ -147,6 +193,7 @@ impl<R: Read + Seek> Editor<R> {
     ) -> Result<()> {
         match self {
             Self::Xlsx(editor) => editor.append_row(cells),
+            Self::Ods(_) => Err(not_yet()),
         }
     }
 
@@ -160,6 +207,7 @@ impl<R: Read + Seek> Editor<R> {
     pub fn add_style(&mut self, style: &Style) -> Result<StyleId> {
         match self {
             Self::Xlsx(editor) => editor.add_style(style),
+            Self::Ods(_) => Err(not_yet()),
         }
     }
 
@@ -175,6 +223,7 @@ impl<R: Read + Seek> Editor<R> {
     pub fn set_style(&mut self, range: CellRange, style: &Style) -> Result<()> {
         match self {
             Self::Xlsx(editor) => editor.set_style(range, style),
+            Self::Ods(_) => Err(not_yet()),
         }
     }
 
@@ -188,6 +237,7 @@ impl<R: Read + Seek> Editor<R> {
     pub fn clear_style(&mut self, range: CellRange) -> Result<()> {
         match self {
             Self::Xlsx(editor) => editor.clear_style(range),
+            Self::Ods(_) => Err(not_yet()),
         }
     }
 
@@ -204,6 +254,7 @@ impl<R: Read + Seek> Editor<R> {
     pub fn save<W: Write>(self, sink: W, options: SaveOptions) -> Result<W> {
         match self {
             Self::Xlsx(editor) => editor.save(sink, options),
+            Self::Ods(editor) => editor.save(sink, options),
         }
     }
 
@@ -223,6 +274,7 @@ impl<R: Read + Seek> Editor<R> {
     pub fn save_path(self, path: impl AsRef<Path>, options: SaveOptions) -> Result<()> {
         match self {
             Self::Xlsx(editor) => editor.save_path(path, options),
+            Self::Ods(editor) => editor.save_path(path, options),
         }
     }
 
@@ -252,6 +304,7 @@ impl<R> Editor<R> {
     pub fn format(&self) -> Format {
         match self {
             Self::Xlsx(_) => Format::Xlsx,
+            Self::Ods(_) => Format::Ods,
         }
     }
 }
@@ -279,6 +332,7 @@ pub fn edit_path(path: impl AsRef<Path>, options: EditOptions) -> Result<Editor<
     let mut editor = Editor::open(open_file(path)?, options)?;
     match &mut editor {
         Editor::Xlsx(xlsx) => xlsx.opened_from(path)?,
+        Editor::Ods(ods) => ods.opened_from(path)?,
     }
     Ok(editor)
 }
