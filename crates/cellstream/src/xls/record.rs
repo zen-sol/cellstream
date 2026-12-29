@@ -32,6 +32,10 @@ pub(crate) mod kind {
     pub const PRINT_ROW_COL: u16 = 0x002A;
     pub const PRINT_GRID: u16 = 0x002B;
     pub const FILE_PASS: u16 = 0x002F;
+    pub const RRD_HEAD: u16 = 0x0138;
+    pub const USR_EXCL: u16 = 0x0194;
+    pub const FILE_LOCK: u16 = 0x0195;
+    pub const RRD_INFO: u16 = 0x0196;
     pub const FONT: u16 = 0x0031;
     pub const CONTINUE: u16 = 0x003C;
     pub const WINDOW1: u16 = 0x003D;

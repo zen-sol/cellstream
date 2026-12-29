@@ -14,7 +14,7 @@ use sha1::{Digest, Sha1};
 use subtle::ConstantTimeEq;
 
 use super::record::kind;
-use crate::encryption::{CryptoApi, try_passwords, unknown, utf16};
+use crate::encryption::{CryptoApi, FIXED_PASSWORD, try_passwords, unknown, utf16};
 use crate::le::{get_u16, get_u32};
 use crate::{Error, ErrorKind, Result};
 
@@ -166,15 +166,19 @@ impl Cipher {
 }
 
 /// The cipher of the `FilePass` record that has `data`, with `password` or
-/// with the one that Excel tries without asking.
+/// with the one that Excel tries without asking; `true` for that one, which
+/// protects nothing.
 ///
 /// # Errors
 ///
 /// [`ErrorKind::Encrypted`] if neither opens the Workbook, or if cellstream
 /// does not know the encryption.
-pub(super) fn cipher(data: &[u8], password: Option<&str>) -> Result<Cipher> {
+pub(super) fn cipher(data: &[u8], password: Option<&str>) -> Result<(Cipher, bool)> {
     let encryption = Encryption::parse(data).map_err(|reason| unknown("xls", &reason))?;
-    try_passwords("xls", password, |password| encryption.open(password))
+    try_passwords("xls", password, |password| {
+        let cipher = encryption.open(password)?;
+        Ok(cipher.map(|cipher| (cipher, password == FIXED_PASSWORD)))
+    })
 }
 
 /// Reads `data` as a `FilePass` record and tries a password on it (spec §12).
@@ -277,36 +281,95 @@ pub(super) const ENCRYPTION_STREAM: &str = "encryption";
 ///
 /// [`ErrorKind::Corrupt`] if `bytes` cannot be read.
 pub(super) fn property_stream(bytes: &[u8], key: &Rc4Key, name: &str) -> Result<Option<Vec<u8>>> {
+    let entries = encrypted_entries(bytes, key)?;
+    let entry = entries.iter().find(|entry| entry.name == name);
+    entry.map(|entry| entry.clear(bytes, key)).transpose()
+}
+
+/// A stream or a storage inside the [`ENCRYPTION_STREAM`] ([MS-OFFCRYPTO]
+/// 2.3.5.3).
+pub(super) struct Encrypted {
+    pub(super) name: String,
+    /// A storage is a Compound File of its own (2.3.5.4).
+    pub(super) is_stream: bool,
+    offset: u32,
+    size: u32,
+    block: u16,
+}
+
+impl Encrypted {
+    /// The bytes that it takes.
+    pub(super) fn len(&self) -> usize {
+        usize::try_from(self.size).unwrap_or(usize::MAX)
+    }
+
+    /// Its bytes in clear, from those of the whole [`ENCRYPTION_STREAM`].
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Corrupt`] if `bytes` cannot be read.
+    pub(super) fn clear(&self, bytes: &[u8], key: &Rc4Key) -> Result<Vec<u8>> {
+        decrypted_part(bytes, key, self.offset, self.size, self.block.into())
+            .ok_or_else(broken_encryption_stream)
+    }
+}
+
+/// What the [`ENCRYPTION_STREAM`] that has `bytes` lists.
+///
+/// # Errors
+///
+/// [`ErrorKind::Corrupt`] if `bytes` cannot be read.
+pub(super) fn encrypted_entries(bytes: &[u8], key: &Rc4Key) -> Result<Vec<Encrypted>> {
     /// The bytes of a descriptor before the name.
     const DESCRIPTOR: usize = 16;
-    let part = |offset: u32, size: u32, block: u32| -> Option<Vec<u8>> {
-        let offset = usize::try_from(offset).ok()?;
-        let size = usize::try_from(size).ok()?;
-        let mut part = bytes.get(offset..)?.get(..size)?.to_vec();
-        key.cipher(block).ok()?.apply_keystream(&mut part);
-        Some(part)
-    };
-    let find = || -> Option<Option<Vec<u8>>> {
-        let list = part(get_u32(bytes, 0)?, get_u32(bytes, 4)?, 0)?;
-        let name = utf16(name);
+    let read = || -> Option<Vec<Encrypted>> {
+        let list = decrypted_part(bytes, key, get_u32(bytes, 0)?, get_u32(bytes, 4)?, 0)?;
         let mut rest = list.get(4..)?;
+        let mut entries = Vec::new();
         for _ in 0..get_u32(&list, 0)? {
             let name_len = usize::from(*rest.get(10)?) * 2;
-            if *rest.get(DESCRIPTOR..)?.get(..name_len)? == *name {
-                let block = u32::from(get_u16(rest, 8)?);
-                return Some(Some(part(get_u32(rest, 0)?, get_u32(rest, 4)?, block)?));
-            }
+            let name = rest.get(DESCRIPTOR..)?.get(..name_len)?;
+            let units = name
+                .as_chunks()
+                .0
+                .iter()
+                .map(|&unit| u16::from_le_bytes(unit));
+            entries.push(Encrypted {
+                name: char::decode_utf16(units)
+                    .collect::<std::result::Result<_, _>>()
+                    .ok()?,
+                is_stream: rest.get(11)? & 1 != 0,
+                offset: get_u32(rest, 0)?,
+                size: get_u32(rest, 4)?,
+                block: get_u16(rest, 8)?,
+            });
             // A null character ends the name.
             rest = rest.get(DESCRIPTOR + name_len + 2..)?;
         }
-        Some(None)
+        Some(entries)
     };
-    find().ok_or_else(|| {
-        Error::new(
-            ErrorKind::Corrupt,
-            format!("the '{ENCRYPTION_STREAM}' stream of the xls is broken"),
-        )
-    })
+    read().ok_or_else(broken_encryption_stream)
+}
+
+fn decrypted_part(
+    bytes: &[u8],
+    key: &Rc4Key,
+    offset: u32,
+    size: u32,
+    block: u32,
+) -> Option<Vec<u8>> {
+    let offset = usize::try_from(offset).ok()?;
+    let size = usize::try_from(size).ok()?;
+    let mut part = bytes.get(offset..)?.get(..size)?.to_vec();
+    key.cipher(block).ok()?.apply_keystream(&mut part);
+    Some(part)
+}
+
+fn broken_encryption_stream() -> Error {
+    Error::new(
+        ErrorKind::Corrupt,
+        format!("the '{ENCRYPTION_STREAM}' stream of the xls is broken"),
+    )
 }
 
 /// The XOR obfuscation array of `password` if its key and verifier are
@@ -413,6 +476,8 @@ fn obfuscation_array(password: &[u8], key: [u8; 2]) -> [u8; 16] {
 pub(super) struct Decrypted<S> {
     source: S,
     cipher: Option<Cipher>,
+    /// The password of the cipher is one that Excel tries without asking.
+    fixed: bool,
     /// The position in the stream.
     position: u64,
     /// The header of the current record, and how much of it is read.
@@ -427,6 +492,7 @@ impl<S> Decrypted<S> {
         Self {
             source,
             cipher: None,
+            fixed: false,
             position: 0,
             header: [0; 4],
             header_len: 0,
@@ -439,8 +505,39 @@ impl<S> Decrypted<S> {
     }
 
     /// Decrypts with `cipher` from the next seek on.
-    pub(super) fn set_cipher(&mut self, cipher: Cipher) {
+    pub(super) fn set_cipher(&mut self, (cipher, fixed): (Cipher, bool)) {
         self.cipher = Some(cipher);
+        self.fixed = fixed;
+    }
+
+    /// Whether the Workbook has a password that someone chose.
+    pub(super) fn is_protected(&self) -> bool {
+        self.cipher.is_some() && !self.fixed
+    }
+
+    /// Another stream of the same file, decrypted as this one (spec §9.6):
+    /// those of the pivot caches and of the revisions.
+    pub(super) fn same_cipher<T>(&self, source: T) -> Decrypted<T> {
+        let mut other = Decrypted::new(source);
+        other.cipher = self.cipher.as_ref().map(|cipher| match cipher {
+            Cipher::Rc4 {
+                key, properties, ..
+            } => Cipher::Rc4 {
+                key: key.clone(),
+                block: None,
+                properties: *properties,
+            },
+            Cipher::Xor(array) => Cipher::Xor(*array),
+        });
+        other
+    }
+
+    /// The key of the [`ENCRYPTION_STREAM`], which only RC4 `CryptoAPI` has.
+    pub(super) fn crypto_api_key(&self) -> Option<Rc4Key> {
+        match &self.cipher {
+            Some(Cipher::Rc4 { key, .. }) if matches!(key, Rc4Key::Sha1(..)) => Some(key.clone()),
+            _ => None,
+        }
     }
 
     pub(super) fn is_encrypted(&self) -> bool {
@@ -464,7 +561,13 @@ impl<S> Decrypted<S> {
 /// header ([MS-XLS] 2.2.10; its other records are not in this stream).
 fn clear_len(record: u16) -> usize {
     match record {
-        kind::BOF | kind::FILE_PASS | kind::INTERFACE_HDR => usize::MAX,
+        kind::BOF
+        | kind::FILE_PASS
+        | kind::INTERFACE_HDR
+        | kind::USR_EXCL
+        | kind::FILE_LOCK
+        | kind::RRD_INFO
+        | kind::RRD_HEAD => usize::MAX,
         // `lbPlyPos`.
         kind::BOUND_SHEET8 => 4,
         _ => 0,
@@ -604,6 +707,29 @@ mod tests {
         writer.finish().unwrap().into_inner()
     }
 
+    /// A stream of `records`, encrypted with `cipher`.
+    fn seal(records: Vec<(usize, u16, Vec<u8>)>, cipher: &mut Cipher) -> Vec<u8> {
+        let mut stream = Vec::new();
+        for (_, record, mut data) in records {
+            let size = data.len();
+            stream.extend(record.to_le_bytes());
+            stream.extend(u16::try_from(size).unwrap().to_le_bytes());
+            let clear = clear_len(record).min(size);
+            let position = (stream.len() + clear) as u64;
+            if let Cipher::Xor(array) = &*cipher {
+                for (at, byte) in (position..).zip(&mut data[clear..]) {
+                    let at = usize::try_from(at).unwrap();
+                    *byte = byte.rotate_left(5) ^ array[(at + size) % 16];
+                }
+            } else {
+                // RC4 is its own inverse.
+                cipher.apply(position, size, &mut data[clear..]).unwrap();
+            }
+            stream.extend(data);
+        }
+        stream
+    }
+
     /// The xls in `plain` with `protection`.
     fn encrypt(plain: &[u8], (file_pass, mut cipher): Protection) -> Cursor<Vec<u8>> {
         let mut source = ::cfb::CompoundFile::open(Cursor::new(plain)).unwrap();
@@ -616,28 +742,13 @@ mod tests {
         let mut records = split_records(&stream("Workbook"));
         let inserted = u32::try_from(4 + file_pass.len()).unwrap();
         records.insert(1, (0, kind::FILE_PASS, file_pass));
-        let mut workbook = Vec::new();
-        for (_, record, mut data) in records {
-            let size = data.len();
-            if record == kind::BOUND_SHEET8 {
-                let position = get_u32(&data, 0).unwrap() + inserted;
+        for (_, record, data) in &mut records {
+            if *record == kind::BOUND_SHEET8 {
+                let position = get_u32(data, 0).unwrap() + inserted;
                 data[..4].copy_from_slice(&position.to_le_bytes());
             }
-            workbook.extend(record.to_le_bytes());
-            workbook.extend(u16::try_from(size).unwrap().to_le_bytes());
-            let clear = clear_len(record).min(size);
-            let position = (workbook.len() + clear) as u64;
-            if let Cipher::Xor(array) = &cipher {
-                for (at, byte) in (position..).zip(&mut data[clear..]) {
-                    let at = usize::try_from(at).unwrap();
-                    *byte = byte.rotate_left(5) ^ array[(at + size) % 16];
-                }
-            } else {
-                // RC4 is its own inverse.
-                cipher.apply(position, size, &mut data[clear..]).unwrap();
-            }
-            workbook.extend(data);
         }
+        let workbook = seal(records, &mut cipher);
         let properties = [STREAM_NAME, DOCUMENT_STREAM_NAME].map(|name| (name, stream(name)));
         let mut streams = vec![("Workbook", workbook)];
         match &cipher {
@@ -674,7 +785,9 @@ mod tests {
             list.extend(u32::try_from(bytes.len()).unwrap().to_le_bytes());
             list.extend(u32::try_from(stream.len()).unwrap().to_le_bytes());
             list.extend(block.to_le_bytes());
-            list.extend([u8::try_from(name.len()).unwrap(), 1, 0, 0, 0, 0]);
+            // `fStream`: the embedded objects are storages.
+            let stream_flag = u8::from(!name.starts_with("MBD"));
+            list.extend([u8::try_from(name.len()).unwrap(), stream_flag, 0, 0, 0, 0]);
             list.extend(utf16(name));
             list.extend([0; 2]);
             let start = bytes.len();
@@ -811,6 +924,120 @@ mod tests {
                 assert!(error.to_string().ends_with("cut short"), "{cut}: {error}");
             }
             assert!(cipher(&data, Some("a")).is_ok());
+        }
+    }
+
+    /// The stream at `path` of the Compound File in `file`.
+    fn stream_of(file: &[u8], path: &str) -> Vec<u8> {
+        let mut file = ::cfb::CompoundFile::open(Cursor::new(file)).unwrap();
+        let mut bytes = Vec::new();
+        let mut stream = file.open_stream(path).unwrap();
+        stream.read_to_end(&mut bytes).unwrap();
+        bytes
+    }
+
+    fn saved_in_clear(file: Vec<u8>) -> Result<Vec<u8>> {
+        let options = crate::EditOptions::default().password("a");
+        let editor = crate::xls::Editor::open(Cursor::new(file), options)?;
+        let options = crate::SaveOptions::default().remove_password(true);
+        editor.save(Vec::new(), options)
+    }
+
+    // Spec §9.6, [MS-XLS] 2.2.10: saved in clear, the pivot caches and the
+    // revisions are decrypted where they are, and what RC4 CryptoAPI moved
+    // into the `encryption` stream goes back to its place, also a storage.
+    #[test]
+    fn nothing_stays_encrypted_when_saved_in_clear() {
+        let plain = plain();
+        // A record of the pivot caches, two that are never encrypted and the
+        // end, past a block of RC4.
+        let records = || {
+            vec![
+                (0, 0x00C6, vec![7; 2000]),
+                (0, kind::USR_EXCL, vec![8; 10]),
+                (0, kind::RRD_HEAD, vec![9; 10]),
+                (0, kind::EOF, vec![]),
+            ]
+        };
+        let clear: Vec<u8> = records()
+            .into_iter()
+            .flat_map(|(_, record, data)| {
+                let head = [record, u16::try_from(data.len()).unwrap()].map(u16::to_le_bytes);
+                head.as_flattened()
+                    .iter()
+                    .copied()
+                    .chain(data)
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+        // The storage of an embedded object, a Compound File of its own.
+        let mut object = ::cfb::CompoundFile::create(Cursor::new(Vec::new())).unwrap();
+        object.create_storage("/inner").unwrap();
+        let mut inner = object.create_stream("/inner/data").unwrap();
+        inner.write_all(b"an object").unwrap();
+        drop(inner);
+        object.flush().unwrap();
+        let object = object.into_inner().into_inner();
+
+        for protection in [rc4("a"), xor(b"a"), crypto_api("a", 128, true)] {
+            let (data, _) = &protection;
+            let capi = data.starts_with(&[1, 0, 4]);
+            let mut cipher = cipher(data, Some("a")).unwrap().0;
+            let file = encrypt(&plain, protection).into_inner();
+            let mut file = ::cfb::CompoundFile::open(Cursor::new(file)).unwrap();
+            file.create_storage("/_SX_DB_CUR").unwrap();
+            let mut add = |path: &str, bytes: &[u8]| {
+                file.create_stream(path).unwrap().write_all(bytes).unwrap();
+            };
+            for path in ["/_SX_DB_CUR/0001", "/Revision Log"] {
+                add(path, &seal(records(), &mut cipher));
+            }
+            if let Cipher::Rc4 { key, .. } = &cipher
+                && capi
+            {
+                let summary = stream_of(&plain, STREAM_NAME);
+                let streams = [
+                    (STREAM_NAME, summary),
+                    ("Ctls", b"controls".to_vec()),
+                    ("MBD0001", object.clone()),
+                ];
+                add("/encryption", &encryption_stream(&streams, key));
+            }
+            file.flush().unwrap();
+            let saved = saved_in_clear(file.into_inner().into_inner()).unwrap();
+            for path in ["/_SX_DB_CUR/0001", "/Revision Log"] {
+                assert!(stream_of(&saved, path) == clear, "{path}");
+            }
+            if capi {
+                assert_eq!(stream_of(&saved, "/Ctls"), b"controls");
+                assert_eq!(stream_of(&saved, "/MBD0001/inner/data"), b"an object");
+                let summary = stream_of(&plain, STREAM_NAME);
+                assert_eq!(stream_of(&saved, STREAM_NAME), summary);
+                let file = ::cfb::CompoundFile::open(Cursor::new(saved)).unwrap();
+                assert!(!file.exists("/encryption"));
+            }
+        }
+    }
+
+    // A name that no Compound File can hold, or one that comes twice, inside
+    // the `encryption` stream.
+    #[test]
+    fn a_wrong_name_in_the_encryption_stream_is_corrupt() {
+        for names in [["a/b", "c"], ["a!", "c"], ["c", "C"]] {
+            let (data, _) = crypto_api("a", 128, true);
+            let file = encrypt(&plain(), crypto_api("a", 128, true)).into_inner();
+            let mut file = ::cfb::CompoundFile::open(Cursor::new(file)).unwrap();
+            let Cipher::Rc4 { key, .. } = cipher(&data, Some("a")).unwrap().0 else {
+                unreachable!("CryptoAPI is RC4");
+            };
+            let streams = names.map(|name| (name, vec![1]));
+            let bytes = encryption_stream(&streams, &key);
+            let mut stream = file.create_stream("/encryption").unwrap();
+            stream.write_all(&bytes).unwrap();
+            drop(stream);
+            file.flush().unwrap();
+            let error = saved_in_clear(file.into_inner().into_inner()).unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::Corrupt, "{names:?}: {error}");
         }
     }
 

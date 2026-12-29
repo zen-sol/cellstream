@@ -58,6 +58,35 @@ pub(crate) struct Storage {
     attributes: Attributes,
 }
 
+impl Storage {
+    /// This storage of a Compound File that is itself the storage `name` of
+    /// another one (spec §9.6): its root becomes `name`.
+    pub(crate) fn under(mut self, name: &str) -> Self {
+        self.path = if self.path.is_empty() {
+            name.to_owned()
+        } else {
+            format!("{name}/{}", self.path)
+        };
+        self
+    }
+
+    /// Its path, empty for the root.
+    pub(crate) fn path(&self) -> &str {
+        &self.path
+    }
+}
+
+/// Checks the names of `streams` and `storages` that did not come from a
+/// [`CompoundFile::tree`] alone.
+///
+/// # Errors
+///
+/// [`ErrorKind::Corrupt`] for a name that is not valid or not unique.
+pub(crate) fn check_names(streams: &[&str], storages: &[Storage]) -> Result<()> {
+    let streams: Vec<(&str, u64)> = streams.iter().map(|&path| (path, 0)).collect();
+    validate_names(&nodes(&streams, storages)).map_err(|error| corrupt(&error.to_string()))
+}
+
 /// The fields of a directory entry from the CLSID to the modified time.
 type Attributes = [u8; entry_field::STARTING_SECTOR - entry_field::CLSID];
 
