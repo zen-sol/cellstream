@@ -562,7 +562,7 @@ final class EditorTest extends TestCase
 
     public function testTheOptionsOfOpenAreChecked(): void
     {
-        // Spec §7.2: as those of Reader::open; csv and xls come later (§9.6).
+        // Spec §7.2: as those of Reader::open; csv comes later (§9.6).
         $path = self::workbook();
         foreach ([
             [static fn() => Editor::open($path, memoryBudget: 1), \ValueError::class],

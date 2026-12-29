@@ -12,6 +12,7 @@ pub(crate) mod container;
 mod decrypt;
 #[cfg(fuzzing)]
 pub(crate) use decrypt::fuzz_file_pass;
+mod editor;
 mod formula;
 #[cfg(fuzzing)]
 pub(crate) use formula::{fuzz_compile, fuzz_decompile};
@@ -20,6 +21,11 @@ mod links;
 mod reader;
 mod record;
 mod records;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the first change of an xls uses it (#889 12.6b)")
+)]
+mod rewrite;
 mod rows;
 mod sheet;
 mod sst;
@@ -44,6 +50,7 @@ use std::mem::take;
 pub(crate) use self::cell::error_code;
 use self::cell::{CachedResult, FormulaCell, array_record, formula_records, ptg_exp};
 use self::container::GLOBALS;
+pub use self::editor::Editor;
 use self::formula::{Holder, compile};
 use self::links::Links;
 pub use self::reader::Reader;

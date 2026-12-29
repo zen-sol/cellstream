@@ -982,7 +982,8 @@ final class SheetWriter
  *     $editor->appendRow(['Total', 12.5]);
  *     $editor->save('invoice.xlsx');
  *
- * Only xlsx and ods for now: the other File Formats are an `UnsupportedFormat`.
+ * Only xlsx and ods for now: csv is an `UnsupportedFormat`, and so is every
+ * change of an xls, which is only copied.
  *
  * The changes go to the first visible worksheet until `selectSheet()`. They
  * come in any order, and on a Cell the last one counts. One that is refused at
