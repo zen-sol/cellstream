@@ -19,7 +19,7 @@ use super::writer::{Ready, push_paragraphs, push_repeated, push_value};
 use super::{CALCEXT_NS, CONTENT, OF_NS, OFFICE_NS, TABLE_NS, TEXT_NS, corrupt};
 use crate::grid::{MAX_COLUMN, MAX_ROW};
 use crate::memory::{Charge, MemoryBudget};
-use crate::merges::intersects;
+use crate::merges::{holds, intersects};
 use crate::serial::DateKind;
 use crate::style::StyleRegistry;
 use crate::value::KNOWN_CODES;
@@ -87,11 +87,6 @@ pub(super) type Changes = BTreeMap<(usize, u32, u16), Change>;
 fn new_arrays(changes: &Changes, sheet: usize) -> impl Iterator<Item = CellRange> {
     let of_sheet = changes.range((sheet, 0, 0)..=(sheet, u32::MAX, u16::MAX));
     of_sheet.filter_map(|(&(_, row, column), change)| change.cell.array(row, column))
-}
-
-fn holds(range: CellRange, row: u32, column: u16) -> bool {
-    (range.first_row()..=range.last_row()).contains(&row)
-        && (range.first_column()..=range.last_column()).contains(&column)
 }
 
 /// Estimated bytes of one changed Cell, in the map and in the lists of its

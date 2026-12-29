@@ -8,7 +8,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Read, Seek, Write};
 use std::ops::Range;
 
-use super::edit_formulas::{Gone, NewFormula, Rules, expand, master_of};
+use super::edit_formulas::{
+    Gone, NewFormula, Rules, expand, fill_arrays, in_array_records, master_of,
+};
 use super::edit_styles::NewStyles;
 use super::record::{Record, kind};
 use super::records::{Records, broken};
@@ -46,6 +48,8 @@ pub(super) enum Written {
     /// A `BErr`.
     Error(u8),
     Formula(Box<NewFormula>),
+    /// Another Cell of the new array Formula whose first Cell is this.
+    InArray(u16, u16),
 }
 
 impl Written {
@@ -220,17 +224,18 @@ fn cells_of(record: u16, data: &[u8]) -> Option<(u16, impl Iterator<Item = (u16,
 pub(super) fn survey<R: Read + Seek>(
     records: &mut Records<R>,
     (sheet, position, name): (usize, u64, &str),
-    cells: Cells,
+    mut cells: Cells,
     styles: &mut NewStyles,
     charge: &mut Charge,
     budget: &mut MemoryBudget,
 ) -> Result<SheetEdit> {
+    let arrays = fill_arrays(&mut cells, name, charge, budget)?;
     records.seek(position)?;
     if records.next()? != Some(kind::BOF) {
         return Err(broken("a Sheet does not start with a BOF record"));
     }
     let rows: BTreeSet<u16> = cells.keys().map(|&(row, _)| row).collect();
-    let mut rules = Rules::new(name, cells.keys().copied());
+    let mut rules = Rules::new(name, cells.keys().copied(), arrays);
     let edit = SheetEdit {
         sheet,
         position,
@@ -994,12 +999,16 @@ fn push_changed(
     let patch = out.styles.patch(at.1);
     let format = value.date_format();
     let xf = out.styles.index(own, patch, format, out.budget)?;
-    if let Written::Formula(formula) = value {
-        let records = formula.records(at, xf, out.styles.fills(xf))?;
-        cells.push(CellRecord::new(at.1, records));
-    } else {
-        push_value(cells, at, xf, value);
-    }
+    let fill = out.styles.fills(xf);
+    let records = match value {
+        Written::Formula(formula) => formula.records(at, xf, fill)?,
+        &Written::InArray(row, column) => in_array_records(at, xf, fill, (row, column))?,
+        _ => {
+            push_value(cells, at, xf, value);
+            return Ok(());
+        }
+    };
+    cells.push(CellRecord::new(at.1, records));
     Ok(())
 }
 
@@ -1022,7 +1031,9 @@ fn push_value(cells: &mut Vec<CellRecord>, at: (u16, u16), xf: u16, value: &Writ
             cells.push(CellRecord::new(column, vec![record.u32(index)]));
         }
         Written::Text(_) => unreachable!("`label` gives each text its index"),
-        Written::Formula(_) => unreachable!("`push_changed` writes the Formulas"),
+        Written::Formula(_) | Written::InArray(..) => {
+            unreachable!("`push_changed` writes the Formulas")
+        }
     }
 }
 

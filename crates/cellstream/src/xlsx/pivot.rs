@@ -70,7 +70,7 @@ impl Pivot {
     /// # Errors
     ///
     /// [`ErrorKind::EditRefused`].
-    pub(super) fn check_array(pivots: &[Self], sheet: &str, range: CellRange) -> Result<()> {
+    pub(crate) fn check_array(pivots: &[Self], sheet: &str, range: CellRange) -> Result<()> {
         let rows = range.first_row()..=range.last_row();
         // The first row that it shares with the filters or with the body is
         // its own first or theirs.

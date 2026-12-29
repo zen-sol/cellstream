@@ -17,7 +17,7 @@ use super::edit_strings::{NewStrings, StringsEdit, read_globals, scan};
 use super::edit_styles::NewStyles;
 use super::links::Links;
 use super::rewrite::{Changes, Edits, Moves};
-use super::sheet::{MAX_COLUMN, MAX_ROW};
+use super::sheet::{GRID, MAX_COLUMN, MAX_ROW};
 use super::styles::Styles;
 use crate::cfb::{
     CompoundFile, Storage, Stream, StreamEntry, StreamReader, check_names, compare_names,
@@ -45,7 +45,7 @@ use crate::{
 
 /// The bytes of one changed Cell in the Memory Budget: its place and Value,
 /// and what `save` keeps of it.
-const CHANGE_ESTIMATE: usize = 128;
+pub(super) const CHANGE_ESTIMATE: usize = 128;
 
 /// The digital signature of a Workbook: the stream of [MS-OFFCRYPTO] 2.5.1.4
 /// or the storage of 2.5.3.
@@ -55,8 +55,7 @@ const SIGNATURE_STORAGE: &str = "_xmlsignatures";
 /// Editing of an existing xls Workbook: what no change touches is saved as
 /// it was, also what cellstream does not read, such as macros.
 ///
-/// For now a new array Formula and a row at the end give
-/// [`ErrorKind::UnsupportedFormat`].
+/// For now a row at the end gives [`ErrorKind::UnsupportedFormat`].
 ///
 /// A change of a Value or a Formula makes the calculation of the Workbook
 /// automatic, also if it was manual, and the program that opens it
@@ -314,6 +313,11 @@ impl<R: Read + Seek> Editor<R> {
     /// its other Cells; when the first Cell of a shared Formula changes, each
     /// other one gets its own.
     ///
+    /// A new array Formula takes [`CellInput::with_array_range`], or its Cell
+    /// alone; xls has no dynamic one, which becomes classic. The other Cells of
+    /// the range lose their Value and show their part of the result once the
+    /// file is recalculated; those that are not there are made.
+    ///
     /// A Style of [`CellInput::with_style`] counts as one of
     /// [`set_style`](Self::set_style) for this Cell. A date takes the default
     /// Number Format of its type if that of the Cell does not show it. The runs
@@ -321,20 +325,24 @@ impl<R: Read + Seek> Editor<R> {
     ///
     /// # Errors
     ///
-    /// - [`ErrorKind::Usage`] for a Workbook without a worksheet or a
-    ///   [`StyleId`] of another object;
-    /// - [`ErrorKind::UnsupportedFormat`] for an array Formula;
+    /// - [`ErrorKind::Usage`] for a Workbook without a worksheet, a
+    ///   [`StyleId`] of another object, an array kind without a Formula or an
+    ///   array range without a kind;
     /// - [`ErrorKind::InvalidFormula`] for a Formula that does not parse;
-    /// - [`ErrorKind::LimitExceeded`] for a Cell past the 65,536 rows or the
-    ///   256 columns, a text over 32,767 characters, or a Formula or a Font of
-    ///   a run that xls cannot hold;
+    /// - [`ErrorKind::LimitExceeded`] for a Cell or an array range past the
+    ///   65,536 rows or the 256 columns, a text over 32,767 characters, or a
+    ///   Formula or a Font of a run that xls cannot hold;
     /// - [`ErrorKind::InvalidValue`] for a Value or a Formula that xls cannot
-    ///   hold, or a Formula that cites a Sheet that the Workbook does not have;
+    ///   hold, a Formula that cites a Sheet that the Workbook does not have, or
+    ///   an array range that does not start at the Cell;
     /// - [`ErrorKind::MemoryBudgetExceeded`] if the changes do not fit.
     ///
     /// [`save`](Self::save) gives [`ErrorKind::EditRefused`] for a Cell that a
     /// merge covers, one of a pivot table, or one of an array Formula or a data
-    /// table other than the first unless the first changes too,
+    /// table other than the first unless the first changes too, and for a new
+    /// array Formula that shares a Cell with a merge, a table, a pivot table, a
+    /// part of another array or another changed Cell,
+    /// [`ErrorKind::MemoryBudgetExceeded`] for array ranges that do not fit,
     /// [`ErrorKind::LimitExceeded`] for more Strings, Fonts, Number Formats or
     /// cell formats than xls holds, and [`ErrorKind::Corrupt`] for a Cell that
     /// points past the Shared Strings Table or the cell formats, which would
@@ -364,7 +372,9 @@ impl<R: Read + Seek> Editor<R> {
             let reader = &mut *self.reader;
             let (sheets, budget) = (&reader.sheets, &mut reader.budget);
             let links = self.links.get_or_insert_with(|| links_of(&reader.formulas));
-            let new = NewFormula::new(text, value, sheets, links, budget);
+            // Spec §5.2: xls has no dynamic array, which becomes a classic one.
+            let array = cell.array_at(row.into(), column).map(|(_, range)| range);
+            let new = NewFormula::new(text, (value, array), sheets, links, budget);
             value = Written::Formula(Box::new(
                 new.map_err(|error| error.with_location(at.clone()))?,
             ));
@@ -775,9 +785,7 @@ fn change(
     if column > MAX_COLUMN {
         return Err(limit("column beyond the 256 columns of xls"));
     }
-    if cell.array_kind.is_some() || cell.array_range.is_some() {
-        return Err(not_yet("writing an array Formula to an xls"));
-    }
+    cell.check_array(row.into(), column, GRID)?;
     if let Some((serial, format)) = date_serial_and_format_in(&cell.value, system)? {
         return Ok((row, Written::Date(serial, format)));
     }
