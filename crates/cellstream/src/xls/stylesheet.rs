@@ -163,7 +163,7 @@ pub(super) fn read_palette<R: Read>(records: &mut Records<R>, palette: &mut [Col
 
 /// The place of the Font record of a [MS-XLS] 2.5.129 `FontIndex`: 0 to 3
 /// count from 0, from 5 on from 1, and 4 names none.
-fn font_position(ifnt: u16) -> Option<usize> {
+pub(super) fn font_position(ifnt: u16) -> Option<usize> {
     match ifnt {
         NO_FONT => None,
         0..NO_FONT => Some(usize::from(ifnt)),

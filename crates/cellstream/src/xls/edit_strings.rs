@@ -2,72 +2,54 @@
 //! Shared Strings Table ([MS-XLS] 2.4.265 `SST`, 2.4.58 `Continue`), and the
 //! text of a changed Cell that no other Cell uses is emptied where it is, so
 //! that the other indices do not move. The rest of the table stays as it is,
-//! and `ExtSST` (2.4.107) is written again. The new Fonts of the runs go after
-//! those of the file (2.4.122), and what a chart counts past them follows.
+//! and `ExtSST` (2.4.107) is written again.
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::io::{Read, Seek, Write};
+use std::rc::Rc;
 
-use super::record::{MAX_DATA, Record, kind};
+use super::edit_styles::NewStyles;
+use super::record::{MAX_DATA, kind};
 use super::records::{Records, broken};
 use super::sst::{MAX_UNIQUE, Packer, SharedStrings, bucket_of, ext_sst, format_runs};
 use super::strings::xl_unicode_rich_extended_string;
-use super::styles::{MAX_FONTS, Styles};
-use super::stylesheet::{RunFonts, read_palette};
-use crate::color::DEFAULT_PALETTE;
+use super::stylesheet::RunFonts;
 use crate::error::fit;
 use crate::le::{get_u32, u16_at};
 use crate::memory::{Charge, MemoryBudget};
 use crate::rich_text::PackedRuns;
 use crate::temp::TempFile;
 use crate::xlsx::edit_strings::Text;
-use crate::{Color, Error, ErrorKind, Font, Location, Result};
-
-/// [MS-XLS] 2.3: the records of a chart whose `FontIndex` counts, past the
-/// Fonts of the Globals, those of the chart.
-const FRT_FONT_LIST: u16 = 0x085A;
-const FONT_X: u16 = 0x1026;
-const FBI: u16 = 0x1060;
-const FBI2: u16 = 0x1068;
+use crate::{Error, ErrorKind, Font, Location, Result};
 
 /// What Editing needs of the Globals Substream to add Strings.
 pub(super) struct Globals {
-    /// The position of the `SST` record.
-    sst: Option<u64>,
-    /// The position of the `ExtSST` record, of the last Font record and of the
+    /// The position of the `SST` record, of the `ExtSST` record and of the
     /// EOF.
+    sst: Option<u64>,
     ext_sst: Option<u64>,
-    after_fonts: Option<u64>,
     eof: u64,
-    /// The data of each Font record.
-    fonts: Vec<Vec<u8>>,
-    /// The `ifnt` of each XF record.
-    xf_fonts: Vec<u16>,
-    palette: [Color; DEFAULT_PALETTE.len()],
 }
 
-/// Reads the Globals Substream, at the start of the stream.
+/// Reads the Globals Substream, at the start of the stream, with its Styles
+/// into `styles`; `normal` is the Normal font.
 ///
 /// # Errors
 ///
 /// [`ErrorKind::Corrupt`] without its EOF;
-/// [`ErrorKind::MemoryBudgetExceeded`] if the Fonts do not fit;
+/// [`ErrorKind::MemoryBudgetExceeded`] if the Styles do not fit;
 /// [`ErrorKind::Io`] if reading fails.
 pub(super) fn read_globals<R: Read + Seek>(
     records: &mut Records<R>,
-    charge: &mut Charge,
+    (styles, normal): (&mut NewStyles, &Font),
     budget: &mut MemoryBudget,
 ) -> Result<Globals> {
     records.seek(0)?;
     let mut globals = Globals {
         sst: None,
         ext_sst: None,
-        after_fonts: None,
         eof: 0,
-        fonts: Vec::new(),
-        xf_fonts: Vec::new(),
-        palette: DEFAULT_PALETTE.map(|(r, g, b)| Color::rgb(r, g, b)),
     };
     loop {
         let record = records
@@ -77,24 +59,12 @@ pub(super) fn read_globals<R: Read + Seek>(
         match record {
             kind::EOF => {
                 globals.eof = at;
+                styles.complete(at, normal)?;
                 return Ok(globals);
             }
             kind::SST => globals.sst = Some(at),
             kind::EXT_SST => globals.ext_sst = Some(at),
-            kind::PALETTE => read_palette(records, &mut globals.palette)?,
-            kind::FONT => {
-                globals.after_fonts = Some(at + 4 + records.left() as u64);
-                let mut data = vec![0; records.left()];
-                records.read(&mut data)?;
-                charge.add(budget, data.len())?;
-                charge.push(&mut globals.fonts, data, budget)?;
-            }
-            kind::XF if records.left() >= 2 => {
-                let mut ifnt = [0; 2];
-                records.read(&mut ifnt)?;
-                charge.push(&mut globals.xf_fonts, u16::from_le_bytes(ifnt), budget)?;
-            }
-            _ => {}
+            _ => styles.read(record, records, budget)?,
         }
     }
 }
@@ -208,36 +178,25 @@ pub(super) fn scan<R: Read + Seek>(
     Ok(table)
 }
 
-/// The new Strings of a save, and the Fonts of their runs.
+/// The new Strings of a save.
 pub(super) struct NewStrings {
     strings: SharedStrings,
     /// The entries of the table of the file.
     existing: u32,
-    styles: Styles,
-    /// The Font records to add.
-    fonts: Vec<Record>,
 }
 
 impl NewStrings {
     /// For a save that adds Strings, kept in `file`, to a table of `existing`
-    /// entries, in a Workbook with the Normal font `normal`.
-    pub(super) fn new(file: TempFile, existing: u32, globals: &Globals, normal: &Font) -> Self {
-        // A Normal font that xls cannot write gives only the defaults, which
-        // the Font of every Cell covers.
-        let mut styles = Styles::new()
-            .with_normal(normal)
-            .unwrap_or_else(|_| Styles::new());
-        styles.set_palette(&globals.palette);
+    /// entries.
+    pub(super) fn new(file: TempFile, existing: u32) -> Self {
         Self {
             strings: SharedStrings::new(file),
             existing,
-            styles,
-            fonts: Vec::new(),
         }
     }
 
     /// The index of `text` in a Cell with the XF `xf`, whose whole Font is
-    /// `cell`.
+    /// `cell`; the Fonts of its runs go to `styles`.
     ///
     /// # Errors
     ///
@@ -248,41 +207,17 @@ impl NewStrings {
         &mut self,
         text: &Text,
         (xf, cell): (u16, &Font),
-        globals: &Globals,
+        styles: &mut NewStyles,
         budget: &mut MemoryBudget,
     ) -> Result<u32> {
         let index = match text {
             Text::Plain(text) => self.strings.add(text, &[], budget)?,
             Text::Rich(rich) => {
-                let (styles, fonts) = (&self.styles, &mut self.fonts);
-                let runs = format_runs(rich, |font| {
+                let runs = format_runs(rich, |font| match (font, styles.font_of(xf)) {
                     // The Cell's own Font is that of its XF.
-                    if font.is_none()
-                        && let Some(&ifnt) = globals.xf_fonts.get(usize::from(xf))
-                    {
-                        return Ok(ifnt);
-                    }
-                    let font = font.map_or_else(|| cell.clone(), |font| font.over(cell));
-                    let record = styles.run_record(&font)?;
-                    let found = globals.fonts.iter().position(|data| *data == record.data);
-                    let at = found.or_else(|| {
-                        let new = fonts.iter().position(|new| *new == record);
-                        new.map(|at| globals.fonts.len() + at)
-                    });
-                    let at = if let Some(at) = at {
-                        at
-                    } else {
-                        let at = globals.fonts.len() + fonts.len();
-                        if at >= MAX_FONTS {
-                            let why = format!("more than {MAX_FONTS} fonts in xls");
-                            return Err(Error::new(ErrorKind::LimitExceeded, why));
-                        }
-                        budget.reserve(2 * size_of::<Record>() + record.data.len())?;
-                        fonts.push(record);
-                        at
-                    };
-                    // [MS-XLS] 2.5.129: 4 names no Font record.
-                    fit(if at < 4 { at } else { at + 1 }, "ifnt")
+                    (None, Some(ifnt)) => Ok(ifnt),
+                    (None, None) => styles.run_font(cell, budget),
+                    (Some(font), _) => styles.run_font(&font.over(cell), budget),
                 })?;
                 self.strings.add(rich.text(), &runs, budget)?
             }
@@ -312,7 +247,7 @@ pub(super) struct StringsEdit {
     /// The entries that the Cells have, if any text may go.
     uses: Option<RefCell<Uses>>,
     /// The name of each Sheet by the position of its BOF.
-    sheets: BTreeMap<u64, String>,
+    sheets: Rc<BTreeMap<u64, String>>,
 }
 
 impl StringsEdit {
@@ -321,7 +256,7 @@ impl StringsEdit {
         globals: Globals,
         table: Table,
         replaced: u32,
-        sheets: BTreeMap<u64, String>,
+        sheets: Rc<BTreeMap<u64, String>>,
         budget: &mut MemoryBudget,
     ) -> Result<Self> {
         let uses = if replaced > 0 {
@@ -385,14 +320,7 @@ impl StringsEdit {
         infos: &mut Vec<(u32, u16)>,
         out: &mut dyn Write,
     ) -> Result<u64> {
-        let failed = |source| Error::io("cannot write the output", source);
         let mut written = 0;
-        if old == self.globals.after_fonts.unwrap_or(self.globals.eof) {
-            for font in &self.new.borrow().fonts {
-                font.write_to(out).map_err(failed)?;
-                written += font.len();
-            }
-        }
         // A file without a table gets one where its `ExtSST` is, or at the
         // end.
         let anchor = self.globals.ext_sst.unwrap_or(self.globals.eof);
@@ -546,26 +474,6 @@ impl StringsEdit {
         }
         let data = std::mem::take(data);
         self.append(data, old == sst, new, infos, out).map(Some)
-    }
-
-    /// Moves what a chart counts past the Fonts of the Globals by those added.
-    pub(super) fn move_chart_fonts(&self, record: u16, data: &mut [u8]) {
-        let (first, step) = match record {
-            FONT_X => (0, usize::MAX),
-            FBI | FBI2 => (8, usize::MAX),
-            FRT_FONT_LIST => (10, 4),
-            _ => return,
-        };
-        let added = self.new.borrow().fonts.len();
-        let count = self.globals.fonts.len();
-        for at in (first..data.len().saturating_sub(1)).step_by(step) {
-            let ifnt = usize::from(u16_at(data, at));
-            if ifnt > count
-                && let Ok(moved) = u16::try_from(ifnt + added)
-            {
-                data[at..at + 2].copy_from_slice(&moved.to_le_bytes());
-            }
-        }
     }
 
     /// Takes a `LabelSst` of the Sheet at `sheet`, `kept` or replaced by the

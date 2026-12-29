@@ -95,7 +95,7 @@ impl Change {
             Written::Error(code) => (Some("e"), Some((*code).to_owned())),
             Written::Text(text) => {
                 let (own, set) = match patch {
-                    Some(patch) => patch.over(own, writing.registry.as_ref()),
+                    Some(patch) => patch.over(own, 0, writing.registry.as_ref()),
                     None => (own, None),
                 };
                 let font = (own, set.map(|style| &style.font));

@@ -8,6 +8,7 @@ use std::io::Read;
 use super::record::{Record, kind};
 use super::records::Records;
 use super::stylesheet::{ENTRY_ESTIMATE, XF_SIZE};
+use crate::error::fit;
 use crate::le::{u16_at, u32_at};
 use crate::memory::{Charge, MemoryBudget};
 use crate::style::MAX_INDENT;
@@ -15,11 +16,11 @@ use crate::xlsx::ThemeColors;
 use crate::{Color, Result};
 
 /// The data of `XFCRC`: `FrtHeader`, `reserved`, `cxfs`, `crc`.
-const XF_CRC_SIZE: usize = 20;
-const CXFS_AT: usize = 14;
-const CRC_AT: usize = 16;
+pub(super) const XF_CRC_SIZE: usize = 20;
+pub(super) const CXFS_AT: usize = 14;
+pub(super) const CRC_AT: usize = 16;
 /// `ixfe` and `cexts` in `XFExt`, then `rgExt`.
-const IXFE_AT: usize = 14;
+pub(super) const IXFE_AT: usize = 14;
 const CEXTS_AT: usize = 18;
 const RG_EXT_AT: usize = 20;
 /// `extType` and `cb` of an `ExtProp`, both counted in `cb`.
@@ -28,14 +29,17 @@ const EXT_PROP_HEADER: usize = 4;
 const FULL_COLOR_SIZE: usize = 16;
 
 /// The `extType` of each property ([MS-XLS] 2.5.108).
-const FILL: u16 = 0x04;
-const TOP: u16 = 0x07;
-const BOTTOM: u16 = 0x08;
-const LEFT: u16 = 0x09;
-const RIGHT: u16 = 0x0A;
-const DIAGONAL: u16 = 0x0B;
-const FONT: u16 = 0x0D;
-const INDENT: u16 = 0x0F;
+pub(super) const FILL: u16 = 0x04;
+pub(super) const FILL_BACKGROUND: u16 = 0x05;
+pub(super) const GRADIENT: u16 = 0x06;
+pub(super) const TOP: u16 = 0x07;
+pub(super) const BOTTOM: u16 = 0x08;
+pub(super) const LEFT: u16 = 0x09;
+pub(super) const RIGHT: u16 = 0x0A;
+pub(super) const DIAGONAL: u16 = 0x0B;
+pub(super) const FONT: u16 = 0x0D;
+pub(super) const FONT_SCHEME: u16 = 0x0E;
+pub(super) const INDENT: u16 = 0x0F;
 /// `xclrType` of an RGB colour ([MS-XLS] 2.5.155).
 const XCLR_RGB: u16 = 2;
 
@@ -189,49 +193,59 @@ pub(super) struct Exact {
     pub(super) indent: Option<u8>,
 }
 
-/// The `XFCRC` of the XF records `xfs`.
-pub(super) fn xf_crc_record<'a>(xfs: impl Iterator<Item = &'a Record>) -> Record {
-    let (count, crc) = xfs.fold((0, 0), |(count, value), xf| {
-        (count + 1, crc(value, &xf.data))
-    });
+/// The data of the properties of an `XFExt` by `extType`.
+pub(super) type Properties = BTreeMap<u16, Vec<u8>>;
+
+impl Exact {
+    pub(super) fn properties(&self) -> Properties {
+        let colors = [
+            (FILL, self.fill),
+            (TOP, self.top),
+            (BOTTOM, self.bottom),
+            (LEFT, self.left),
+            (RIGHT, self.right),
+            (DIAGONAL, self.diagonal),
+            (FONT, self.font),
+        ];
+        let full_color = |(ext_type, color): (u16, Option<Color>)| {
+            let [r, g, b] = color.map(|color| [color.r(), color.g(), color.b()])?;
+            // A FullColorExt: `xclrType`, `nTintShade`, the colour, `unused`.
+            let mut data = u32::from(XCLR_RGB).to_le_bytes().to_vec();
+            data.extend([r, g, b, 0xFF]);
+            data.extend([0; 8]);
+            Some((ext_type, data))
+        };
+        let mut properties: Properties = colors.into_iter().filter_map(full_color).collect();
+        if let Some(indent) = self.indent {
+            properties.insert(INDENT, u16::from(indent).to_le_bytes().to_vec());
+        }
+        properties
+    }
+}
+
+/// The `XFCRC` of the XF records whose data are `xfs`.
+pub(super) fn xf_crc_record<'a>(xfs: impl Iterator<Item = &'a [u8]>) -> Record {
+    let (count, crc) = xfs.fold((0, 0), |(count, value), xf| (count + 1, crc(value, xf)));
     future_record(kind::XF_CRC).u16(count).u32(crc)
 }
 
 /// The `XFExt` of the XF record `ixfe`; without properties if the XF is
 /// already exact.
-pub(super) fn xf_ext_record(ixfe: u16, exact: &Exact) -> Record {
-    let mut count = 0;
-    let mut properties = Record::new(kind::XF_EXT);
-    let colors = [
-        (FILL, exact.fill),
-        (TOP, exact.top),
-        (BOTTOM, exact.bottom),
-        (LEFT, exact.left),
-        (RIGHT, exact.right),
-        (DIAGONAL, exact.diagonal),
-        (FONT, exact.font),
-    ];
-    for (ext_type, color) in colors {
-        if let Some(color) = color {
-            count += 1;
-            properties = properties
-                .u16(ext_type)
-                .u16(20) // cb: the ExtProp header and the FullColorExt
-                .u16(XCLR_RGB)
-                .u16(0) // nTintShade
-                .bytes(&[color.r(), color.g(), color.b(), 0xFF])
-                .bytes(&[0; 8]);
-        }
-    }
-    if let Some(indent) = exact.indent {
-        count += 1;
-        properties = properties.u16(INDENT).u16(6).u16(u16::from(indent));
-    }
-    future_record(kind::XF_EXT)
+///
+/// # Errors
+///
+/// [`ErrorKind::LimitExceeded`](crate::ErrorKind::LimitExceeded) for a
+/// property past the 2 bytes of its size.
+pub(super) fn xf_ext_record(ixfe: u16, properties: &Properties) -> Result<Record> {
+    let mut record = future_record(kind::XF_EXT)
         .u16(ixfe)
         .u16(0)
-        .u16(count)
-        .bytes(&properties.data)
+        .u16(fit(properties.len(), "cexts")?);
+    for (ext_type, data) in properties {
+        let cb = fit(EXT_PROP_HEADER + data.len(), "cb")?;
+        record = record.u16(*ext_type).u16(cb).bytes(data);
+    }
+    Ok(record)
 }
 
 /// A record of `kind` with its `FrtHeader` ([MS-XLS] 2.5.135) and the
@@ -242,7 +256,7 @@ fn future_record(kind: u16) -> Record {
 
 /// The `extType` and data of each `ExtProp` of an `XFExt`; none unless
 /// `cexts` of them fill it, as Excel wants.
-fn properties(data: &[u8]) -> Option<Vec<(u16, &[u8])>> {
+pub(super) fn properties(data: &[u8]) -> Option<Vec<(u16, &[u8])>> {
     let mut rest = data.get(RG_EXT_AT..)?;
     let count = u16_at(data, CEXTS_AT);
     let mut properties = Vec::new();

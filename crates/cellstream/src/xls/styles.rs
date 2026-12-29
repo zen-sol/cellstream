@@ -18,7 +18,7 @@ use super::stylesheet::{
     NORMAL_WEIGHT, SHRINK_TO_FIT, SSS_SUBSCRIPT, SSS_SUPERSCRIPT, STRIKE_OUT, ULS_DOUBLE,
     ULS_DOUBLE_ACCOUNTING, ULS_SINGLE, ULS_SINGLE_ACCOUNTING, V_ALIGNS, WRAP, XF_SIZE, encode,
 };
-use super::xf_ext::{Exact, xf_crc_record, xf_ext_record};
+use super::xf_ext::{Exact, Properties, xf_crc_record, xf_ext_record};
 use crate::color::DEFAULT_PALETTE;
 use crate::columns::DigitWidth;
 use crate::error::fit;
@@ -33,9 +33,9 @@ use crate::{
 /// [MS-XLS] 2.5.129: Font records, the four default ones included.
 pub(super) const MAX_FONTS: usize = 510;
 /// [MS-XLS] 2.1.7.20.3 `8*218Format`: the 8 fixed records leave 210.
-const MAX_CUSTOM_FORMATS: usize = 210;
+pub(super) const MAX_CUSTOM_FORMATS: usize = 210;
 /// [MS-XLS] 2.4.353 XFCRC: 4,050 XF records, 16 of them fixed.
-const MAX_CELL_XFS: usize = 4_034;
+pub(super) const MAX_CELL_XFS: usize = 4_034;
 /// [MS-XLS] 2.4.122 Font.dyHeight: 20 to 8191 twips.
 const FONT_HEIGHT: std::ops::RangeInclusive<u16> = 20..=8191;
 
@@ -65,7 +65,7 @@ const FIXED_FORMATS: [(u16, &str); 8] = [
 ];
 
 /// The data of a cell XF record.
-type XfData = [u8; XF_SIZE];
+pub(super) type XfData = [u8; XF_SIZE];
 
 /// A cell XF: its record and what only its `XFExt` holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -282,6 +282,18 @@ impl Styles {
         self.font_key(font, icv)?.record()
     }
 
+    /// The data of the XF of `style` and the properties of its `XFExt`, for a
+    /// Workbook that Editing changes, with the colours from its palette; the
+    /// font and the Number Format in it are not those of the Workbook.
+    ///
+    /// # Errors
+    ///
+    /// Those of a new Style.
+    pub(super) fn xf_parts(&self, style: &Style) -> Result<(XfData, Properties)> {
+        let CellXf { data, exact } = self.plan(style)?.xf;
+        Ok((data, exact.properties()))
+    }
+
     /// Checks that a run can have the Font `font`.
     ///
     /// # Errors
@@ -484,18 +496,17 @@ impl Styles {
         );
         if cell_xfs.iter().any(|xf| xf.exact != Exact::default()) {
             let xfs = records.iter().filter(|record| record.kind == kind::XF);
-            records.push(xf_crc_record(xfs));
+            records.push(xf_crc_record(xfs.map(|record| record.data.as_slice())));
             // The XFS rule wants at least 16 XFExt: the 16 fixed XFs have
             // one without properties.
             for ixfe in 0..DEFAULT_XF {
-                records.push(xf_ext_record(ixfe, &Exact::default()));
+                records.push(xf_ext_record(ixfe, &Properties::new())?);
             }
-            records.extend(
-                (DEFAULT_XF..)
-                    .zip(cell_xfs)
-                    .filter(|(ixfe, xf)| *ixfe == DEFAULT_XF || xf.exact != Exact::default())
-                    .map(|(ixfe, xf)| xf_ext_record(ixfe, &xf.exact)),
-            );
+            for (ixfe, xf) in (DEFAULT_XF..).zip(cell_xfs) {
+                if ixfe == DEFAULT_XF || xf.exact != Exact::default() {
+                    records.push(xf_ext_record(ixfe, &xf.exact.properties())?);
+                }
+            }
         }
         // [MS-XLS] 2.4.269: the built-in Normal style on XF 0.
         records.push(Record::new(kind::STYLE).u16(BUILT_IN_STYLE).u8(0).u8(0xFF));
@@ -653,7 +664,7 @@ fn nearest<'a>(palette: impl Iterator<Item = &'a Color>, color: Color) -> usize 
 
 /// [MS-XLS] 2.5.289 `XFPropTextRotation`: 0 to 90 counterclockwise, 91 to
 /// 180 clockwise, 255 vertical.
-fn trot(style: &Style) -> u8 {
+pub(super) fn trot(style: &Style) -> u8 {
     if style.vertical_text == Some(true) {
         return 255;
     }
@@ -668,7 +679,7 @@ fn trot(style: &Style) -> u8 {
 
 /// XF 15, the default cell format: font 0, General, locked, bottom aligned,
 /// no border, no fill.
-fn default_cell_xf() -> XfData {
+pub(super) fn default_cell_xf() -> XfData {
     let mut xf = [0_u8; 20];
     xf[4] = 1; // fLocked
     xf[6] = 2 << 4; // alcV bottom
@@ -678,7 +689,7 @@ fn default_cell_xf() -> XfData {
 }
 
 /// The 15 cell style XFs of [MS-XLS] 2.5.282, all like Normal.
-fn style_xf() -> XfData {
+pub(super) fn style_xf() -> XfData {
     let mut xf = default_cell_xf();
     // fLocked, fStyle and ixfParent 0xFFF.
     xf[4..6].copy_from_slice(&0xFFF5_u16.to_le_bytes());
