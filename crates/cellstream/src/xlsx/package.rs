@@ -353,16 +353,36 @@ pub(super) const DYNAMIC_ARRAY_TYPE: &str = "XLDAPR";
 /// of every dynamic array points to, says `fDynamic` ([MS-XLSX] 2.6.208
 /// `CT_DynamicArrayProperties`; spec §9.1).
 pub(super) fn dynamic_array_metadata() -> String {
+    let (kind, block) = (dynamic_array_type(""), dynamic_array_block("", false));
     format!(
         "<metadata xmlns=\"{MAIN_NS}\" xmlns:xda=\"{DYNAMIC_ARRAY_NS}\">\
-         <metadataTypes count=\"1\"><metadataType name=\"{DYNAMIC_ARRAY_TYPE}\" \
+         <metadataTypes count=\"1\">{kind}</metadataTypes>\
+         <futureMetadata name=\"{DYNAMIC_ARRAY_TYPE}\" count=\"1\">{block}</futureMetadata>\
+         <cellMetadata count=\"1\"><bk><rc t=\"1\" v=\"0\"/></bk></cellMetadata></metadata>"
+    )
+}
+
+/// The `<metadataType>` of the dynamic arrays, with the prefix `p`.
+pub(super) fn dynamic_array_type(p: &str) -> String {
+    format!(
+        "<{p}metadataType name=\"{DYNAMIC_ARRAY_TYPE}\" \
          minSupportedVersion=\"120000\" copy=\"1\" pasteAll=\"1\" pasteValues=\"1\" merge=\"1\" \
          splitFirst=\"1\" rowColShift=\"1\" clearFormats=\"1\" clearComments=\"1\" assign=\"1\" \
-         coerce=\"1\" cellMeta=\"1\"/></metadataTypes>\
-         <futureMetadata name=\"{DYNAMIC_ARRAY_TYPE}\" count=\"1\"><bk><extLst>\
-         <ext uri=\"{{bdbb8cdc-fa1e-496e-a857-3c3f30c029c3}}\">\
-         <xda:dynamicArrayProperties fDynamic=\"1\" fCollapsed=\"0\"/></ext></extLst></bk></futureMetadata>\
-         <cellMetadata count=\"1\"><bk><rc t=\"1\" v=\"0\"/></bk></cellMetadata></metadata>"
+         coerce=\"1\" cellMeta=\"1\"/>"
+    )
+}
+
+/// The block of `<futureMetadata>` that says `fDynamic`, with the prefix `p`;
+/// `declares` its namespace, where the root does not.
+pub(super) fn dynamic_array_block(p: &str, declares: bool) -> String {
+    let namespace = if declares {
+        format!(" xmlns:xda=\"{DYNAMIC_ARRAY_NS}\"")
+    } else {
+        String::new()
+    };
+    format!(
+        "<{p}bk><{p}extLst><{p}ext uri=\"{{bdbb8cdc-fa1e-496e-a857-3c3f30c029c3}}\"{namespace}>\
+         <xda:dynamicArrayProperties fDynamic=\"1\" fCollapsed=\"0\"/></{p}ext></{p}extLst></{p}bk>"
     )
 }
 

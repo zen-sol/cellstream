@@ -8,6 +8,7 @@
 
 use std::io::{BufRead, BufReader, Read, Seek};
 
+use super::corrupt;
 use super::package::{DYNAMIC_ARRAY_NS, DYNAMIC_ARRAY_TYPE, MAIN_NS};
 use crate::memory::{Charge, MemoryBudget};
 use crate::unread::each_element;
@@ -380,6 +381,34 @@ fn load_dynamic<R: Read + Seek>(
         charge.clear(budget);
     }
     read
+}
+
+/// The first `cm` that leads to a dynamic array in the Metadata part `part`,
+/// or else the one that a new block takes, and whether the part has it.
+///
+/// # Errors
+///
+/// [`ErrorKind::Corrupt`] for a part that cannot be read, which cannot take a
+/// block, [`ErrorKind::MemoryBudgetExceeded`] and [`ErrorKind::Io`].
+// shortcut: a Cell whose `cm` points past the blocks of a broken file takes
+// the new one; read every Sheet for them, as for the Styles, if one shows up.
+pub(super) fn dynamic_cm<R: Read + Seek>(
+    part: &str,
+    zip: &mut ZipSource<R>,
+    budget: &mut MemoryBudget,
+) -> Result<(u32, bool)> {
+    let mut scratch: [Charge; 3] = Default::default();
+    let blocks = read_part(zip, part, budget, |xml, budget| {
+        metadata_blocks(xml, &DYNAMIC_ARRAYS, &mut scratch, budget)
+    });
+    for charge in &mut scratch {
+        charge.clear(budget);
+    }
+    let blocks = blocks?;
+    let found = blocks.iter().position(|&block| block == Some(1));
+    let cm = u32::try_from(found.unwrap_or(blocks.len()) + 1)
+        .map_err(|_| corrupt(part, "the part has too many blocks"))?;
+    Ok((cm, found.is_some()))
 }
 
 /// One kind of metadata of the Metadata part.

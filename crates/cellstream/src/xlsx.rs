@@ -11,6 +11,7 @@ mod cell_metadata;
 mod core;
 mod custom;
 mod decrypt;
+mod edit_metadata;
 mod edit_strings;
 mod edit_styles;
 mod editor;

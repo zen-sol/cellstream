@@ -11,25 +11,29 @@ use std::path::{Path, PathBuf};
 
 use super::append::{self, End, NewRows, PlacedRows};
 use super::calc;
+use super::cell_metadata::dynamic_cm;
 use super::decrypt::Package;
+use super::edit_metadata;
 use super::edit_strings::{self, Added, RichFonts, Root, Strings, Text, edit_root};
 use super::edit_styles::{CellFormats, EDIT_ESTIMATE, StyleEdit, empty_part};
 use super::encrypt::Sink;
 use super::package::{
-    CONTENT_TYPES, CONTENT_TYPES_NS, DECLARATION, MAIN_NS, PACKAGE_RELATIONSHIPS_NS,
+    CONTENT_TYPES, CONTENT_TYPES_NS, DECLARATION, MAIN_NS, METADATA_REL, PACKAGE_RELATIONSHIPS_NS,
     SHARED_STRINGS_REL, STYLES_REL,
 };
 use super::pivot::{self, Pivot};
 use super::reader::{Opened, relationships_part};
 use super::rewrite::{self, CHANGE_ESTIMATE, Change, Changes, Needs, Writing, Written};
 use super::sst::rich_si;
-use super::strict::{STRICT_MAIN_NS, STRICT_SHARED_STRINGS_REL, STRICT_STYLES_REL};
+use super::strict::{
+    STRICT_MAIN_NS, STRICT_METADATA_REL, STRICT_SHARED_STRINGS_REL, STRICT_STYLES_REL,
+};
 use super::styles::Styles;
 use super::stylesheet::{ThemeColors, read_stylesheet, read_theme};
 use super::tables::{self, Table};
 use super::{corrupt, error_code};
 use crate::error::Poison;
-use crate::grid::{MAX_COLUMN, MAX_ROW};
+use crate::grid::{GRID, MAX_COLUMN, MAX_ROW};
 use crate::memory::{Charge, MemoryBudget};
 use crate::options::Password;
 use crate::output::SiblingFile;
@@ -85,9 +89,11 @@ pub struct Editor<R> {
     strings: Option<String>,
     /// The part of the calculation chain, maybe missing.
     chain: Option<String>,
-    /// The ids of the relationships that a new Shared Strings Table and new
-    /// Styles take.
-    free_ids: [String; 2],
+    /// The Metadata part, maybe missing.
+    metadata: Option<String>,
+    /// The ids of the relationships that a new Shared Strings Table, new
+    /// Styles and new Metadata take.
+    free_ids: [String; 3],
     /// The Workbook is Strict.
     strict: bool,
     system: DateSystem,
@@ -126,10 +132,21 @@ struct Plan {
     new_table: Option<String>,
     /// The name of the Styles part that the file does not have and takes.
     new_styles: Option<String>,
+    /// The Metadata part that takes a block of a dynamic array.
+    metadata: Option<BlockPart>,
     /// The changed Sheets by the part each is in.
     changed: Vec<(Vec<u8>, usize)>,
     /// The other worksheets whose Cached Results may go.
     unchanged: Vec<(Vec<u8>, usize)>,
+}
+
+/// The Metadata part that takes a block of a dynamic array.
+struct BlockPart {
+    name: String,
+    /// The file does not have it.
+    new: bool,
+    /// It has the metadata type of the dynamic arrays.
+    has_type: bool,
 }
 
 /// A part that the file does not have and takes.
@@ -184,7 +201,7 @@ impl<R: Read + Seek> Editor<R> {
         let styles = opened.styles_part();
         let (theme, strings) = (opened.theme_part(), opened.strings_part());
         let free_ids = opened.free_relationship_ids();
-        let chain = opened.chain_part();
+        let (chain, metadata) = (opened.chain_part(), opened.metadata_part());
         let strict = opened.book.strict;
         let system = opened.book.date_system();
         let sheets = opened.book.sheets;
@@ -204,6 +221,7 @@ impl<R: Read + Seek> Editor<R> {
             theme,
             strings,
             chain,
+            metadata,
             free_ids,
             strict,
             system,
@@ -267,8 +285,12 @@ impl<R: Read + Seek> Editor<R> {
     /// its Cached Result, and loses the one it had; a Value without a Formula
     /// takes that away. The other Cells of a shared Formula keep theirs. A
     /// change of the first Cell of an array Formula or of a data table
-    /// replaces it whole and empties its other Cells. A new array Formula
-    /// cannot be written yet.
+    /// replaces it whole and empties its other Cells.
+    ///
+    /// A Formula with an [`ArrayKind`](crate::ArrayKind) is a new array
+    /// Formula over its range, or over its Cell alone without one: the other
+    /// Cells of the range are emptied and keep their Style, and a whole array
+    /// among them goes.
     ///
     /// A call takes the Cached Results of every Formula of the Workbook away,
     /// which may be old, except those given with a new Formula: the saved
@@ -279,18 +301,20 @@ impl<R: Read + Seek> Editor<R> {
     ///
     /// [`save`](Self::save) refuses a change of another Cell of such a range,
     /// of a Cell that a merge covers and of a Cell of a pivot table, also to
-    /// empty it.
+    /// empty it, and a new array Formula that shares a Cell with a merge, a
+    /// table, a pivot table or a part of another array.
     ///
     /// # Errors
     ///
-    /// - [`ErrorKind::Usage`] for a Workbook without a worksheet, or a
-    ///   [`StyleId`] of another object;
-    /// - [`ErrorKind::LimitExceeded`] for a Cell past the grid, a String over
-    ///   32,767 characters and a Font of a run past the limits of xlsx;
-    /// - [`ErrorKind::InvalidValue`] for a Value that xlsx cannot hold, and
-    ///   for a Formula outside the grammar or that cites a Sheet the Workbook
-    ///   does not have;
-    /// - [`ErrorKind::UnsupportedFormat`] for what cannot be written yet;
+    /// - [`ErrorKind::Usage`] for a Workbook without a worksheet, a
+    ///   [`StyleId`] of another object, an array kind without a Formula or an
+    ///   array range without a kind;
+    /// - [`ErrorKind::LimitExceeded`] for a Cell or an array range past the
+    ///   grid, a String over 32,767 characters and a Font of a run past the
+    ///   limits of xlsx;
+    /// - [`ErrorKind::InvalidValue`] for a Value that xlsx cannot hold, for a
+    ///   Formula outside the grammar or that cites a Sheet the Workbook does
+    ///   not have, and for an array range that starts at another Cell;
     /// - [`ErrorKind::MemoryBudgetExceeded`] if the changes do not fit.
     #[expect(
         clippy::needless_pass_by_value,
@@ -337,13 +361,15 @@ impl<R: Read + Seek> Editor<R> {
     /// Cells keep them; the rows past those take nothing from the row above.
     ///
     /// The Cells are as those of [`set_cell`](Self::set_cell), and the Style
-    /// of one goes over what [`set_style`](Self::set_style) gives it.
+    /// of one goes over what [`set_style`](Self::set_style) gives it. An array
+    /// Formula is alone in its Cell, from which Excel spills a
+    /// [`Dynamic`](crate::ArrayKind::Dynamic) one: a range needs the row.
     ///
     /// # Errors
     ///
     /// Those of [`set_cell`](Self::set_cell), and then no Cell of the row is
     /// added; the location has the column and no row. Besides,
-    /// [`ErrorKind::Usage`] for columns that do not increase,
+    /// [`ErrorKind::Usage`] for columns that do not increase or an array range,
     /// [`ErrorKind::LimitExceeded`] for more rows than the grid has, and
     /// [`ErrorKind::Io`] if the temporary file fails: the Editor cannot be
     /// used any more.
@@ -406,6 +432,11 @@ impl<R: Read + Seek> Editor<R> {
             let at = at.clone().with_column(column);
             if row.last().is_some_and(|(last, _)| column <= *last) {
                 return Err(Error::columns_out_of_order().with_location(at));
+            }
+            if cell.array_range.is_some() {
+                let why = "an added row takes an array Formula without a range, as only save \
+                           knows the row: give it to set_cell";
+                return Err(Error::new(ErrorKind::Usage, why).with_location(at));
             }
             let style = self.own_style(cell.style, &at)?;
             // The row is known, and checked, only in `save`.
@@ -561,15 +592,7 @@ impl<R: Read + Seek> Editor<R> {
         if column > MAX_COLUMN {
             return limit("column beyond the 16,384 columns of xlsx");
         }
-        let unsupported = |what: &str| {
-            Err(Error::new(
-                ErrorKind::UnsupportedFormat,
-                format!("writing {what} is not supported yet"),
-            ))
-        };
-        if cell.array_kind.is_some() || cell.array_range.is_some() {
-            return unsupported("an array Formula");
-        }
+        cell.check_array(row, column, GRID)?;
         let formula = cell.formula.map(|text| self.formula(text)).transpose()?;
         let (formula, parameters) = match formula {
             Some((text, parameters)) => (Some(text), parameters),
@@ -620,6 +643,7 @@ impl<R: Read + Seek> Editor<R> {
             style: None,
             formula,
             parameters,
+            array: cell.array_at(row, column),
             value,
             date_format,
         })
@@ -650,6 +674,7 @@ impl<R: Read + Seek> Editor<R> {
             table_key,
             new_table,
             new_styles,
+            metadata,
             mut changed,
             unchanged,
         } = self.plan()?;
@@ -658,23 +683,29 @@ impl<R: Read + Seek> Editor<R> {
         let gone = self.chain.clone().filter(|_| writing.recalculate);
         let gone_key = gone.as_deref().map(part_key);
         let workbook_key = part_key(&self.workbook);
-        // Written after the Sheets, which say whether there is a Formula.
-        let mut workbook_entry = None;
         let rels_key = part_key(&relationships_part(&self.workbook));
-        let [strings_id, styles_id] = self.free_ids.clone();
+        let [strings_id, styles_id, metadata_id] = self.free_ids.clone();
         let strict = self.strict;
-        let kind = |strict_kind, kind| if strict { strict_kind } else { kind };
-        let strings = self.strings.is_none().then(|| {
-            let kind = kind(STRICT_SHARED_STRINGS_REL, SHARED_STRINGS_REL);
-            (&*strings_id, kind)
-        });
-        let formats = self.styles.is_none().then(|| {
-            let kind = kind(STRICT_STYLES_REL, STYLES_REL);
-            (&*styles_id, kind)
-        });
+        // The relationship that a part without one takes.
+        let link = |has: &Option<String>, strict_kind, kind| {
+            has.is_none()
+                .then_some(if strict { strict_kind } else { kind })
+        };
+        let strings = link(&self.strings, STRICT_SHARED_STRINGS_REL, SHARED_STRINGS_REL);
+        let strings = strings.map(|kind| (&*strings_id, kind));
+        let formats = link(&self.styles, STRICT_STYLES_REL, STYLES_REL);
+        let formats = formats.map(|kind| (&*styles_id, kind));
+        let blocks = link(&self.metadata, STRICT_METADATA_REL, METADATA_REL);
+        let blocks = blocks.map(|kind| (&*metadata_id, kind));
+        let (new_metadata, metadata): (Option<_>, Option<_>) = match metadata {
+            Some(part) if part.new => (Some(part), None),
+            part => (None, part.map(|part| (part_key(&part.name), part))),
+        };
+        let new_block = new_metadata.as_ref().map(|part| part.name.clone());
         let new_parts: Vec<_> = [
             (&new_table, "sharedStrings+xml", strings),
             (&new_styles, "styles+xml", formats),
+            (&new_block, "sheetMetadata+xml", blocks),
         ]
         .into_iter()
         .filter_map(|(name, media, relationship)| {
@@ -687,8 +718,9 @@ impl<R: Read + Seek> Editor<R> {
         })
         .collect();
         let linked = new_parts.iter().any(|part| part.relationship.is_some());
-        // Both are written after the Sheets, which say what they take.
-        let (mut styles_entry, mut table_entry) = (None, None);
+        // Written after the Sheets, which say what they take and whether there
+        // is a Formula.
+        let (mut styles_entry, mut table_entry, mut workbook_entry) = (None, None, None);
         // The tables that may grow, also written after them.
         let growing: Vec<_> = writing
             .tables
@@ -711,6 +743,8 @@ impl<R: Read + Seek> Editor<R> {
                 table_entry = Some((index, name));
             } else if writing.recalculate && key == workbook_key {
                 workbook_entry = Some((index, name));
+            } else if let Some((_, part)) = metadata.as_ref().filter(|(part, _)| *part == key) {
+                self.write_metadata(copy, &name, part)?;
             } else if let Some(&(_, sheet)) = changed.iter().find(|(part, _)| *part == key) {
                 self.rewrite_sheet(copy, &name, sheet, &mut writing)?;
             } else if let Some(&(_, sheet)) = other
@@ -731,6 +765,9 @@ impl<R: Read + Seek> Editor<R> {
             self.write_workbook(copy, entry, &writing)?;
         }
         self.write_tables(copy, grown_entries, &writing.tables)?;
+        if let Some(part) = &new_metadata {
+            self.write_metadata(copy, &part.name, part)?;
+        }
         if writing.strings.needs_scan() || writing.formats.any() {
             self.scan_sheets(&changed, &mut writing)?;
         }
@@ -738,6 +775,54 @@ impl<R: Read + Seek> Editor<R> {
         let table = (table_entry, new_table.as_deref());
         let styles = (styles_entry, new_styles.as_deref());
         self.write_shared(copy, &mut writing, table, styles)
+    }
+
+    /// Writes to `copy` the Metadata part `part`, the entry `name`, with the
+    /// block of the new dynamic arrays.
+    fn write_metadata<W: Write>(
+        &mut self,
+        copy: &mut ZipArchive<W>,
+        name: &str,
+        part: &BlockPart,
+    ) -> Result<()> {
+        if part.new {
+            let namespace = if self.strict { STRICT_MAIN_NS } else { MAIN_NS };
+            let empty = format!("{DECLARATION}<metadata xmlns=\"{namespace}\"/>");
+            let xml = XmlReader::keeping_raw(empty.as_bytes(), name)?;
+            return edit_metadata::add_dynamic(xml, copy, name, false, &mut self.budget);
+        }
+        let entry = self.zip.entry(name)?;
+        let entry = entry.ok_or_else(|| corrupt(name, "the part is missing"))?;
+        let xml = XmlReader::keeping_raw(BufReader::new(entry), name)?;
+        edit_metadata::add_dynamic(xml, copy, name, part.has_type, &mut self.budget)
+    }
+
+    /// The `cm` of the new dynamic arrays, if there are `any`, and the
+    /// Metadata part if it has to take their block.
+    fn dynamic_block(&mut self, any: bool) -> Result<(u32, Option<BlockPart>)> {
+        if !any {
+            return Ok((0, None));
+        }
+        if let Some(name) = self.metadata.clone().filter(|part| self.zip.has(part)) {
+            let (cm, found) = dynamic_cm(&name, &mut self.zip, &mut self.budget)?;
+            if found {
+                return Ok((cm, None));
+            }
+            let has_type = edit_metadata::has_type(&name, &mut self.zip, &mut self.budget)?;
+            let part = BlockPart {
+                name,
+                new: false,
+                has_type,
+            };
+            return Ok((cm, Some(part)));
+        }
+        let name = self.metadata.clone();
+        let part = BlockPart {
+            name: name.unwrap_or_else(|| self.new_part("metadata")),
+            new: true,
+            has_type: false,
+        };
+        Ok((1, Some(part)))
     }
 
     /// Writes to `copy` the Shared Strings Table and the Styles, each the
@@ -897,6 +982,8 @@ impl<R: Read + Seek> Editor<R> {
             };
             writing.strings = Strings::adding(existing, self.temp.file()?);
         }
+        let (dynamic, metadata) = self.dynamic_block(needs.dynamic)?;
+        writing.dynamic = dynamic;
         // Without changes nothing can happen to it, and it keeps its place.
         let table_key = table.as_deref().filter(|_| writing.recalculate);
         let table_key = table_key.map(part_key);
@@ -931,6 +1018,7 @@ impl<R: Read + Seek> Editor<R> {
             table_key,
             new_table,
             new_styles,
+            metadata,
             changed,
             unchanged,
         })
@@ -1159,8 +1247,11 @@ impl<R: Read + Seek> Editor<R> {
         let mut charge = Charge::default();
         let pivots = pivot::pivots(&mut self.zip, name, &mut charge, &mut self.budget)?;
         let title = self.sheets.get(sheet).map_or("", SheetInfo::name);
-        for &(_, row, column) in self.changes.range(cells).map(|(key, _)| key) {
+        for (&(_, row, column), change) in self.changes.range(cells) {
             Pivot::check(&pivots, title, row, column)?;
+            if let Some((_, range)) = change.array {
+                Pivot::check_array(&pivots, title, range)?;
+            }
         }
         charge.clear(&mut self.budget);
         Ok(())
@@ -1184,7 +1275,10 @@ impl<R: Read + Seek> Editor<R> {
     ///   Style added for another one, as it points past those of the file;
     /// - [`ErrorKind::EditRefused`], with the Sheet and the Cell, for a changed
     ///   Cell that a merge covers, of a pivot table, or of an array Formula or
-    ///   data table whose first Cell is not changed; and for a shared Formula
+    ///   data table whose first Cell is not changed; for a new array Formula
+    ///   that shares a Cell with a merge, a table, a pivot table or a part of
+    ///   another array, and a change of another Cell of its range; and for a
+    ///   shared Formula
     ///   whose master is changed and that cannot be given to another of its
     ///   Cells;
     /// - [`ErrorKind::MemoryBudgetExceeded`] if the index of the new package

@@ -7,8 +7,8 @@
 use std::io::{Cursor, Read};
 
 use cellstream::{
-    CellInput, Date, EditOptions, Editor, ErrorKind, ErrorValue, Format, FormulaErrorReason,
-    ReadOptions, Reader, Row, SaveOptions, Style, Value, WriteOptions, Writer,
+    ArrayKind, CellInput, Date, EditOptions, Editor, ErrorKind, ErrorValue, Format,
+    FormulaErrorReason, ReadOptions, Reader, Row, SaveOptions, Style, Value, WriteOptions, Writer,
 };
 
 use crate::editor::files::fixture;
@@ -348,6 +348,185 @@ fn a_new_let_adds_its_calculation_features() {
     let cell = CellInput::new(Value::Empty).with_formula("=1");
     editor.set_cell(5, 0, cell).unwrap();
     assert_eq!(count(&save(editor), "calcFeatures"), 0);
+}
+
+/// Sets in F6 of the Sheet `sheet` a dynamic array Formula alone in its
+/// Cell, and returns the saved file, in which the Reader finds it.
+fn with_dynamic(file: Vec<u8>, sheet: usize) -> Vec<u8> {
+    let mut editor = open(file);
+    editor.select_sheet(sheet).unwrap();
+    let cell = CellInput::new(1.0).with_formula("=SORT(A1:A3)");
+    let cell = cell.with_array_kind(ArrayKind::Dynamic);
+    editor.set_cell(5, 5, cell).unwrap();
+    let saved = save(editor);
+    let mut reader = Reader::open(Cursor::new(&saved), ReadOptions::default()).unwrap();
+    reader.select_sheet(sheet).unwrap();
+    let mut found = None;
+    while let Some(row) = reader.next_row().unwrap() {
+        if row.index() == 5 {
+            let cell = row.to_row().get(5).unwrap().to_owned();
+            found = cell.array_kind().zip(cell.array_range());
+            assert_eq!(cell.value(), Value::Number(1.0));
+        }
+    }
+    assert_eq!(found, Some((ArrayKind::Dynamic, "F6".parse().unwrap())));
+    saved
+}
+
+const METADATA: &str = "xl/metadata.xml";
+
+// Spec §9.1, §9.6: a dynamic array takes a block of the Metadata part, that
+// of the file if it has one.
+#[test]
+fn a_dynamic_array_reuses_the_metadata_of_the_file() {
+    for name in ["editing/arrays.xlsx", "strict.xlsx"] {
+        let file = std::fs::read(fixture(name)).unwrap();
+        let before = part(&file, METADATA);
+        assert!(before.is_some(), "{name}");
+        assert_eq!(part(&with_dynamic(file, 0), METADATA), before, "{name}");
+    }
+}
+
+// Spec §9.6: a file without the part receives it, with its relationship and
+// content type, also in Strict; a classic array needs none.
+#[test]
+fn a_dynamic_array_adds_the_metadata_part() {
+    for (file, strict) in [(numbers(), false), (editing("strict.xlsx"), true)] {
+        assert_eq!(part(&file, METADATA), None);
+        let saved = with_dynamic(file, 0);
+        let count = |name: &str, what: &str| part(&saved, name).unwrap().matches(what).count();
+        let types = "PartName=\"/xl/metadata.xml\" ContentType=\"application/vnd.\
+                     openxmlformats-officedocument.spreadsheetml.sheetMetadata+xml\"";
+        assert_eq!(count("[Content_Types].xml", types), 1);
+        let kind = "/relationships/sheetMetadata\"";
+        assert_eq!(count("xl/_rels/workbook.xml.rels", kind), 1);
+        assert_eq!(count(METADATA, "purl") > 0, strict);
+        // The next one finds it.
+        let again = with_dynamic(saved.clone(), 0);
+        assert_eq!(part(&again, METADATA), part(&saved, METADATA));
+    }
+    let mut editor = open(numbers());
+    let cell = CellInput::new(1.0).with_formula("=1");
+    let cell = cell.with_array_kind(ArrayKind::Classic);
+    editor.set_cell(5, 5, cell).unwrap();
+    assert_eq!(part(&save(editor), METADATA), None);
+}
+
+// Spec §9.6: a Metadata part for something else keeps it and takes a block,
+// with any prefix and in the order of [ECMA-376-1] `CT_Metadata`.
+#[test]
+fn a_dynamic_array_is_added_to_the_metadata_of_other_kinds() {
+    let rich = std::fs::read(fixture("rich-errors.xlsx")).unwrap();
+    // Without its own dynamic arrays, as Excel writes a file with none.
+    let bare = |keep_type: bool| {
+        changed_part(rich.clone(), METADATA, |text| {
+            let cut = |text: &str, from: &str, to: &str| {
+                let start = text.find(from).unwrap();
+                let end = start + text[start..].find(to).unwrap() + to.len();
+                format!("{}{}", &text[..start], &text[end..])
+            };
+            let text = cut(text, "<futureMetadata name=\"XLDAPR\"", "</futureMetadata>");
+            let text = cut(&text, "<cellMetadata", "</cellMetadata>");
+            if keep_type {
+                return text;
+            }
+            let text = cut(&text, "<metadataType name=\"XLDAPR\"", "/>");
+            text.replace("metadataTypes count=\"2\"", "metadataTypes count=\"1\"")
+                .replace("<rc t=\"2\"", "<rc t=\"1\"")
+        })
+    };
+    let prefixed = changed_part(bare(false), METADATA, |text| {
+        [
+            "metadata",
+            "futureMetadata",
+            "valueMetadata",
+            "bk",
+            "rc",
+            "extLst",
+            "ext",
+        ]
+        .iter()
+        .fold(text.to_owned(), |text, name| {
+            text.replace(&format!("<{name} "), &format!("<x:{name} "))
+                .replace(&format!("<{name}>"), &format!("<x:{name}>"))
+                .replace(&format!("</{name}>"), &format!("</x:{name}>"))
+        })
+        .replace("<metadataType", "<x:metadataType")
+        .replace("</metadataType", "</x:metadataType")
+        .replace("xmlns=", "xmlns:x=")
+    });
+    for file in [bare(false), bare(true), prefixed] {
+        let errors = cached_errors(&file);
+        assert_eq!(errors.len(), 2);
+        let saved = with_dynamic(file, 0);
+        let text = part(&saved, METADATA).unwrap();
+        assert_eq!(text.matches("\"XLDAPR\"").count(), 2, "{text}");
+        // Excel refuses a file without the right number of types (12.3f).
+        for list in [
+            "metadataTypes count=\"2\"",
+            "\"XLDAPR\" count=\"1\"",
+            "cellMetadata count=\"1\"",
+        ] {
+            assert!(text.contains(list), "{list}: {text}");
+        }
+        let order = [
+            "metadataTypes>",
+            "futureMetadata>",
+            "cellMetadata>",
+            "valueMetadata>",
+        ];
+        let places = order.map(|name| text.rfind(name).unwrap());
+        assert!(places.is_sorted(), "{text}");
+        // The Rich Values that the Cells without Formula name stay theirs.
+        assert_eq!(cached_errors(&saved), errors);
+        assert_eq!(part(&with_dynamic(saved, 0), METADATA), Some(text));
+    }
+}
+
+/// The Error Values of the Cells without a Formula in the first Sheet.
+fn cached_errors(file: &[u8]) -> Vec<String> {
+    let rows = rows(file.to_vec());
+    let cells = rows.iter().flat_map(Row::cells);
+    cells
+        .filter(|(_, cell)| !cell.has_formula() && matches!(cell.value(), Value::Error(_)))
+        .map(|(_, cell)| format!("{:?}", cell.value()))
+        .collect()
+}
+
+// Spec §5.2, §9.6: what an array Formula cannot have fails at once.
+#[test]
+fn an_array_that_cannot_be_written_fails_at_once() {
+    let range = |range: &str| range.parse().unwrap();
+    let formula = || CellInput::new(1.0).with_formula("=1");
+    let array = || formula().with_array_kind(ArrayKind::Dynamic);
+    let mut editor = open(numbers());
+    for (cell, kind) in [
+        (
+            CellInput::new(1.0).with_array_kind(ArrayKind::Classic),
+            ErrorKind::Usage,
+        ),
+        (formula().with_array_range(range("B4")), ErrorKind::Usage),
+        (
+            array().with_array_range(range("A4:B4")),
+            ErrorKind::InvalidValue,
+        ),
+        (
+            array().with_array_range(range("B4:B1048577")),
+            ErrorKind::LimitExceeded,
+        ),
+        (
+            formula()
+                .with_formula("=Missing!A1")
+                .with_array_kind(ArrayKind::Classic),
+            ErrorKind::InvalidValue,
+        ),
+    ] {
+        let error = editor.set_cell(3, 1, cell).unwrap_err();
+        assert_eq!(error.kind(), kind, "{error}");
+        assert_eq!(error.location().row(), Some(3));
+        assert_eq!(error.location().column(), Some(1));
+    }
+    assert_eq!(rows(save(editor)).len(), 1);
 }
 
 /// An xlsx whose only Sheet has `rows` as its `<sheetData>`.
