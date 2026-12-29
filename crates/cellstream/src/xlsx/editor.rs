@@ -26,6 +26,7 @@ use super::sst::rich_si;
 use super::strict::{STRICT_MAIN_NS, STRICT_SHARED_STRINGS_REL, STRICT_STYLES_REL};
 use super::styles::Styles;
 use super::stylesheet::{ThemeColors, read_stylesheet, read_theme};
+use super::tables::{self, Table};
 use super::{corrupt, error_code};
 use crate::error::Poison;
 use crate::grid::{MAX_COLUMN, MAX_ROW};
@@ -663,31 +664,47 @@ impl<R: Read + Seek> Editor<R> {
         let [strings_id, styles_id] = self.free_ids.clone();
         let strict = self.strict;
         let kind = |strict_kind, kind| if strict { strict_kind } else { kind };
-        let mut new_parts = Vec::new();
-        if let Some(name) = &new_table {
+        let strings = self.strings.is_none().then(|| {
             let kind = kind(STRICT_SHARED_STRINGS_REL, SHARED_STRINGS_REL);
-            new_parts.push(NewPart {
-                name,
-                media: "sharedStrings+xml",
-                relationship: self.strings.is_none().then_some((&*strings_id, kind)),
-            });
-        }
-        if let Some(name) = &new_styles {
+            (&*strings_id, kind)
+        });
+        let formats = self.styles.is_none().then(|| {
             let kind = kind(STRICT_STYLES_REL, STYLES_REL);
-            new_parts.push(NewPart {
+            (&*styles_id, kind)
+        });
+        let new_parts: Vec<_> = [
+            (&new_table, "sharedStrings+xml", strings),
+            (&new_styles, "styles+xml", formats),
+        ]
+        .into_iter()
+        .filter_map(|(name, media, relationship)| {
+            let name = name.as_deref()?;
+            Some(NewPart {
                 name,
-                media: "styles+xml",
-                relationship: self.styles.is_none().then_some((&*styles_id, kind)),
-            });
-        }
+                media,
+                relationship,
+            })
+        })
+        .collect();
         let linked = new_parts.iter().any(|part| part.relationship.is_some());
         // Both are written after the Sheets, which say what they take.
         let (mut styles_entry, mut table_entry) = (None, None);
+        // The tables that may grow, also written after them.
+        let growing: Vec<_> = writing
+            .tables
+            .iter()
+            .enumerate()
+            .filter(|(_, table)| table.growth.is_some())
+            .map(|(at, table)| (part_key(&table.part), at))
+            .collect();
+        let mut grown_entries = Vec::new();
         for index in 0..self.zip.names().count() {
             let name = self.zip.name(index).unwrap_or_default().to_owned();
             let key = part_key(&name);
             let other = unchanged.iter().find(|(part, _)| *part == key);
             if gone_key.as_ref() == Some(&key) {
+            } else if let Some(&(_, at)) = growing.iter().find(|(part, _)| *part == key) {
+                grown_entries.push((index, name, at));
             } else if styles.as_ref() == Some(&key) {
                 styles_entry = Some((index, name));
             } else if table_key.as_ref() == Some(&key) {
@@ -713,10 +730,26 @@ impl<R: Read + Seek> Editor<R> {
         if let Some(entry) = workbook_entry {
             self.write_workbook(copy, entry, &writing)?;
         }
+        self.write_tables(copy, grown_entries, &writing.tables)?;
         if writing.strings.needs_scan() || writing.formats.any() {
             self.scan_sheets(&changed, &mut writing)?;
         }
         writing.formats.check()?;
+        let table = (table_entry, new_table.as_deref());
+        let styles = (styles_entry, new_styles.as_deref());
+        self.write_shared(copy, &mut writing, table, styles)
+    }
+
+    /// Writes to `copy` the Shared Strings Table and the Styles, each the
+    /// entry of the file or the new part of that name, with what the Sheets
+    /// have added.
+    fn write_shared<W: Write>(
+        &mut self,
+        copy: &mut ZipArchive<W>,
+        writing: &mut Writing,
+        (table_entry, new_table): (Option<(usize, String)>, Option<&str>),
+        (styles_entry, new_styles): (Option<(usize, String)>, Option<&str>),
+    ) -> Result<()> {
         if let Some((index, name)) = table_entry {
             if writing.strings.changes_table() {
                 let entry = self.zip.entry(&name)?;
@@ -727,13 +760,13 @@ impl<R: Read + Seek> Editor<R> {
                 copy.add_raw_entry(self.zip.raw_entry(index)?, &mut self.budget)?;
             }
         }
-        if let Some(name) = &new_table {
+        if let Some(name) = new_table {
             let namespace = if self.strict { STRICT_MAIN_NS } else { MAIN_NS };
             let empty = format!("{DECLARATION}<sst xmlns=\"{namespace}\"/>");
             let xml = XmlReader::keeping_raw(empty.as_bytes(), name)?;
             writing.strings.write(xml, copy, name, &mut self.budget)?;
         }
-        if let Some(name) = &new_styles {
+        if let Some(name) = new_styles {
             let empty = empty_part(self.strict);
             let xml = XmlReader::keeping_raw(empty.as_bytes(), name)?;
             writing.formats.write(xml, copy, name, &mut self.budget)?;
@@ -748,6 +781,27 @@ impl<R: Read + Seek> Editor<R> {
             Some((index, _)) => copy.add_raw_entry(self.zip.raw_entry(index)?, &mut self.budget),
             None => Ok(()),
         }
+    }
+
+    /// Writes to `copy` the parts of the `tables` that may grow, each the
+    /// entry of `entries` with its index and its place among them.
+    fn write_tables<W: Write>(
+        &mut self,
+        copy: &mut ZipArchive<W>,
+        entries: Vec<(usize, String, usize)>,
+        tables: &[Table],
+    ) -> Result<()> {
+        for (index, name, at) in entries {
+            if let Some(table) = tables.get(at).filter(|table| table.grown()) {
+                let entry = self.zip.entry(&name)?;
+                let entry = entry.ok_or_else(|| corrupt(&name, "the part is missing"))?;
+                let xml = XmlReader::keeping_raw(BufReader::new(entry), &name)?;
+                table.write(xml, copy, &name, &mut self.budget)?;
+            } else {
+                copy.add_raw_entry(self.zip.raw_entry(index)?, &mut self.budget)?;
+            }
+        }
+        Ok(())
     }
 
     /// Writes to `copy` the Workbook part, the entry `name` at `index`, of a
@@ -859,9 +913,11 @@ impl<R: Read + Seek> Editor<R> {
                     .with_location(Location::default().with_sheet(name))
             })?;
             changed.push((part_key(part), sheet));
+            let part = part.to_owned();
+            self.check_tables(&part, sheet, &mut writing.tables)?;
             if let Some(rows) = self.added.remove(&sheet) {
-                let part = part.to_owned();
-                writing.added.insert(sheet, self.place(rows, &part, sheet)?);
+                let placed = self.place(rows, &part, sheet, &mut writing.tables)?;
+                writing.added.insert(sheet, placed);
             }
         }
         let unchanged = if writing.recalculate {
@@ -880,9 +936,34 @@ impl<R: Read + Seek> Editor<R> {
         })
     }
 
+    /// Adds to `tables` those of the Sheet `sheet`, whose part is `name`, if
+    /// Values or Formulas of it change, and refuses the changes that they
+    /// cannot take.
+    fn check_tables(&mut self, name: &str, sheet: usize, tables: &mut Vec<Table>) -> Result<()> {
+        let cells = (sheet, 0, 0)..(sheet + 1, 0, 0);
+        let changed = self.changes.range(cells.clone()).next().is_some();
+        if !changed && !self.added.contains_key(&sheet) {
+            return Ok(());
+        }
+        // Held until the Editor closes.
+        let (zip, budget) = (&mut self.zip, &mut self.budget);
+        tables::read(zip, name, sheet, tables, &mut self.changes_charge, budget)?;
+        let title = self.sheets.get(sheet).map_or("", SheetInfo::name);
+        for (&(_, row, column), change) in self.changes.range(cells) {
+            Table::check(tables, (sheet, title), (row, column), change)?;
+        }
+        Ok(())
+    }
+
     /// Puts `rows` after the last row of the Sheet `sheet`, whose part is
-    /// `name` (spec §9.6).
-    fn place(&mut self, rows: NewRows, name: &str, sheet: usize) -> Result<PlacedRows> {
+    /// `name` (spec §9.6), and says which of its `tables` they may grow.
+    fn place(
+        &mut self,
+        rows: NewRows,
+        name: &str,
+        sheet: usize,
+        tables: &mut [Table],
+    ) -> Result<PlacedRows> {
         // Held, with the merges, until the Editor closes.
         let mut charge = Charge::default();
         let pivots = pivot::pivots(&mut self.zip, name, &mut charge, &mut self.budget)?;
@@ -900,6 +981,12 @@ impl<R: Read + Seek> Editor<R> {
             &mut self.changes_charge,
             &mut self.budget,
         )?;
+        let others: Vec<_> = merges
+            .iter()
+            .copied()
+            .chain(pivots.iter().map(|pivot| pivot.body))
+            .collect();
+        Table::start_growth(tables, sheet, first, &others);
         rows.placed(first, merges, pivots)
             .map_err(|error| error.with_location(Location::default().with_sheet(title)))
     }

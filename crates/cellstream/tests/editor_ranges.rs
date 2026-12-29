@@ -125,6 +125,90 @@ fn an_array_ends_with_its_last_row() {
     refused(&file, 0, (2, 2), "A2:C3");
 }
 
+/// Whether `file` takes `input` at `at`, with `shown` in the error if not.
+fn takes(file: &[u8], at: (u32, u16), input: CellInput<'_>, shown: Option<&str>) {
+    let mut editor = open(file.to_vec());
+    editor.set_cell(at.0, at.1, input).unwrap();
+    let saved = editor.save(Vec::new(), SaveOptions::default());
+    match shown {
+        None => drop(saved.unwrap()),
+        Some(shown) => {
+            let error = saved.unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::EditRefused, "{error}");
+            assert_eq!(error.location().row(), Some(at.0));
+            assert_eq!(error.location().column(), Some(at.1));
+            assert!(error.to_string().contains(shown), "{error}");
+        }
+    }
+}
+
+// Spec §9.6: the header of a table says the names of its columns, which its
+// Cells keep; its Style can change.
+#[test]
+fn the_header_of_a_table_is_kept() {
+    let file = editing("table.xlsx");
+    let header = Some("\"Totale\"");
+    takes(&file, (0, 1), CellInput::new("Somma"), header);
+    takes(&file, (0, 1), CellInput::new("totale"), header);
+    takes(&file, (0, 1), CellInput::new(1.0), header);
+    takes(&file, (0, 1), CellInput::new(Value::Empty), header);
+    takes(
+        &file,
+        (0, 1),
+        CellInput::new("Totale").with_formula("=A2"),
+        header,
+    );
+    takes(&file, (0, 1), CellInput::new("Totale"), None);
+    takes(&file, (0, 2), CellInput::new("Somma"), None);
+    takes(&file, (1, 1), CellInput::new("Somma"), None);
+    let mut editor = open(file);
+    let mut bold = Style::default();
+    bold.font.bold = Some(true);
+    editor.set_style("A1:B1".parse().unwrap(), &bold).unwrap();
+    save(editor);
+}
+
+// Spec §9.6 (user decision, D20): the totals row takes what Excel opens.
+#[test]
+fn the_totals_row_of_a_table_takes_what_excel_opens() {
+    // `Totale` in A3, and in B3 a sum.
+    let file = editing("table-totals.xlsx");
+    let label = Some("\"Totale\"");
+    takes(&file, (2, 0), CellInput::new("Somma"), label);
+    takes(&file, (2, 0), CellInput::new(1.0), label);
+    takes(
+        &file,
+        (2, 0),
+        CellInput::new("x").with_formula("=A2"),
+        label,
+    );
+    takes(&file, (2, 0), CellInput::new("Totale"), None);
+    takes(&file, (2, 0), CellInput::new(Value::Empty), None);
+    takes(&file, (2, 1), CellInput::new(42.0), None);
+    takes(&file, (2, 1), CellInput::new(true), None);
+    takes(&file, (2, 1), CellInput::new("x"), None);
+    takes(&file, (2, 1), CellInput::new(Value::Empty), None);
+    let formula = CellInput::new(Value::Empty).with_formula("=B2");
+    takes(&file, (2, 1), formula, Some("total"));
+    let bare = changed_part(file.clone(), "xl/tables/table1.xml", |part| {
+        part.replace(" totalsRowLabel=\"Totale\"", "")
+    });
+    takes(&bare, (2, 0), CellInput::new("Somma"), None);
+    takes(&bare, (2, 0), CellInput::new(1.0), Some("text only"));
+    takes(&bare, (2, 0), CellInput::new(true), Some("text only"));
+    let custom = changed_part(file, "xl/tables/table1.xml", |part| {
+        part.replace(
+            "totalsRowFunction=\"sum\"/>",
+            "totalsRowFunction=\"custom\"><totalsRowFormula>SUM(B2)*2</totalsRowFormula>\
+             </tableColumn>",
+        )
+    });
+    let same = CellInput::new(Value::Empty).with_formula("=SUM(B2)*2");
+    takes(&custom, (2, 1), same, None);
+    let other = CellInput::new(Value::Empty).with_formula("=SUM(B2)");
+    takes(&custom, (2, 1), other, Some("total"));
+}
+
 /// An xlsx whose only Sheet has `rows` as its `<sheetData>`, then `after`.
 fn sheet(rows: &str, after: &str) -> Vec<u8> {
     with_part("xl/worksheets/sheet1.xml", |_| {
