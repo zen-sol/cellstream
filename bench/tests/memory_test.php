@@ -148,15 +148,20 @@ foreach (Libraries::all() as $name => $library) {
     if (!$library instanceof EditingLibrary) {
         continue;
     }
-    Libraries::all()['cellstream']->write($before, 'xlsx', $path);
-    $rows = iterator_to_array(expected($before, 'xlsx'), false);
-    $library->edit($path, $saved);
-    [$values, $styles] = $rows[0];
-    $changed = [[array_values(array_replace($values, [2 => 'changed'])), $styles], ...array_slice($rows, 1)];
-    $passed[] = check("$name edit", digest($changed), digest(reread($saved, 'xlsx', false)));
-    $library->append(new Dataset('plain', 5, 7), $path, $saved);
-    $added = array_slice($rows, 0, 5);
-    $passed[] = check("$name append", digest([...$rows, ...$added]), digest(reread($saved, 'xlsx', false)));
+    foreach (Dataset::EDITABLE as $format) {
+        // PhpSpreadsheet takes the format of what it saves from the extension.
+        $target = "$saved.$format";
+        Libraries::all()['cellstream']->write($before, $format, $path);
+        $rows = iterator_to_array(expected($before, $format), false);
+        $library->edit($path, $target);
+        [$values, $styles] = $rows[0];
+        $changed = [[array_values(array_replace($values, [2 => 'changed'])), $styles], ...array_slice($rows, 1)];
+        $passed[] = check("$name edit $format", digest($changed), digest(reread($target, $format, false)));
+        $library->append(new Dataset('plain', 5, 7), $path, $target);
+        $added = array_slice($rows, 0, 5);
+        $passed[] = check("$name append $format", digest([...$rows, ...$added]), digest(reread($target, $format, false)));
+        unlink($target);
+    }
 }
 unlink($path);
 unlink($saved);

@@ -160,11 +160,14 @@ pub(crate) fn check(format: Format, workbook: &Workbook) -> Result<(), TestCaseE
     )
 }
 
-/// Writes `workbook` as xlsx, changes its Cells and those of `edits` with an
-/// Editor, taking the Values of `edits`, and reads it back: the same as
+/// Writes `workbook` in `format`, changes its Cells and those of `edits` with
+/// an Editor, taking the Values of `edits`, and reads it back: the same as
 /// `workbook` with those Values, without any Cached Result (§9.6).
-pub(crate) fn check_edited(workbook: &Workbook, edits: &Workbook) -> Result<(), TestCaseError> {
-    let format = Format::Xlsx;
+pub(crate) fn check_edited(
+    format: Format,
+    workbook: &Workbook,
+    edits: &Workbook,
+) -> Result<(), TestCaseError> {
     let bytes = write(format, workbook).map_err(|error| fail("write", &error))?;
     // What the file holds: its Cells have the default Number Formats of the
     // dates, which a new Value keeps.
@@ -175,6 +178,8 @@ pub(crate) fn check_edited(workbook: &Workbook, edits: &Workbook) -> Result<(), 
         .map_err(|error| fail("open", &error))?;
     let edited = expected.sheets.iter_mut().zip(&edits.sheets);
     let mut changed = false;
+    // The Cells that a change gives a Value, of each Sheet.
+    let mut new = vec![HashSet::new(); edits.sheets.len()];
     for (at, (sheet, source)) in edited.enumerate() {
         editor
             .select_sheet(at)
@@ -210,6 +215,9 @@ pub(crate) fn check_edited(workbook: &Workbook, edits: &Workbook) -> Result<(), 
                 .set_cell(to.0, to.1, input)
                 .map_err(|error| fail("set_cell", &error))?;
             changed = true;
+            if let Some(new) = new.get_mut(at) {
+                new.insert(to);
+            }
             let cell = sheet.cells.entry(to).or_insert(Cell {
                 value: Owned::Empty,
                 rich_text: None,
@@ -238,11 +246,20 @@ pub(crate) fn check_edited(workbook: &Workbook, edits: &Workbook) -> Result<(), 
         read(format, saved).map_err(|error| TestCaseError::fail(format!("read: {error}")))?;
     let formats = [format];
     let comparable = |read| without_run_colors(workbook, &formats, read);
-    same(
-        &comparable(&normalize_for(format, &expected)),
-        &comparable(&read),
-        &formats,
-    )
+    let mut wanted = normalize_for(format, &expected);
+    // What no change touches is as it was read from the file: in ods
+    // normalizing it again is not the same.
+    for (at, (wanted, sheet)) in wanted.sheets.iter_mut().zip(&expected.sheets).enumerate() {
+        wanted.widths.clone_from(&sheet.widths);
+        wanted.default_width = sheet.default_width;
+        for (to, cell) in &mut wanted.cells {
+            let kept = new.get(at).is_none_or(|new| !new.contains(to));
+            if let Some(read) = sheet.cells.get(to).filter(|_| kept) {
+                cell.clone_from(read);
+            }
+        }
+    }
+    same(&comparable(&wanted), &comparable(&read), &formats)
 }
 
 /// Whether `format` writes the dates and the Durations as serials (§5.1),

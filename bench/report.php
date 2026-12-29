@@ -87,7 +87,7 @@ function mib(int $bytes): string
 
 foreach (['csv', 'xlsx', 'ods', 'xls'] as $format) {
     $names = array_map(fn(Dataset $d) => $d->name, Dataset::catalog($format));
-    foreach (['write', 'read', ...($format === 'xlsx' ? ['edit', 'append'] : [])] as $operation) {
+    foreach (['write', 'read', ...(in_array($format, Dataset::EDITABLE, true) ? ['edit', 'append'] : [])] as $operation) {
         $editing = in_array($operation, ['edit', 'append'], true);
         foreach ($editing ? Dataset::EDITED : $names as $large) {
             $l = $memory["cellstream $format $large $operation"] ?? null;

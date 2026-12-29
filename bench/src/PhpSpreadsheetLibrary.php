@@ -89,7 +89,7 @@ final class PhpSpreadsheetLibrary implements EditingLibrary
     {
         $spreadsheet = IOFactory::load($source);
         $spreadsheet->getActiveSheet()->setCellValueExplicit('C1', 'changed', DataType::TYPE_STRING);
-        IOFactory::createWriter($spreadsheet, 'Xlsx')->save($path);
+        IOFactory::createWriter($spreadsheet, ucfirst(pathinfo($path, PATHINFO_EXTENSION)))->save($path);
         $spreadsheet->disconnectWorksheets();
     }
 
@@ -98,7 +98,7 @@ final class PhpSpreadsheetLibrary implements EditingLibrary
         $spreadsheet = IOFactory::load($source);
         $worksheet = $spreadsheet->getActiveSheet();
         self::fill($worksheet, $rows, $worksheet->getHighestRow(), self::styles(false), self::styles(true));
-        IOFactory::createWriter($spreadsheet, 'Xlsx')->save($path);
+        IOFactory::createWriter($spreadsheet, ucfirst(pathinfo($path, PATHINFO_EXTENSION)))->save($path);
         $spreadsheet->disconnectWorksheets();
     }
 

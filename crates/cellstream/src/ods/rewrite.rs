@@ -165,6 +165,28 @@ pub(super) const VALUE_ATTRIBUTES: [(&str, &str); 11] = [
 const FORMULA_ATTRIBUTES: usize = 3;
 /// Where `table:formula` is among them.
 pub(super) const FORMULA: usize = 2;
+/// Where the two types of the Value are.
+const VALUE_TYPE: usize = 3;
+const STRING_VALUE: usize = 9;
+const CALC_VALUE_TYPE: usize = 10;
+
+/// Whether the Cell with these [`VALUE_ATTRIBUTES`] holds a constant Error
+/// Value: its formula is how ods writes a Value, which stays (spec §9.3). As
+/// for the Reader, only an error has one.
+fn constant_error<'a>(value: impl Fn(usize) -> Option<&'a str>) -> bool {
+    let error = [VALUE_TYPE, CALC_VALUE_TYPE]
+        .iter()
+        .any(|&at| value(at) == Some("error"));
+    // Without a string-value the code is in the paragraphs.
+    let shown = value(STRING_VALUE).filter(|shown| !shown.is_empty());
+    error
+        && value(FORMULA).is_some_and(|formula| {
+            let text = formula.strip_prefix("of:").unwrap_or(formula);
+            KNOWN_CODES.iter().any(|(_, code)| {
+                shown.is_none_or(|shown| shown == *code) && is_constant(text, code)
+            })
+        })
+}
 
 /// The prefixes that the new elements and attributes use.
 const PREFIXES: [(&str, &str); 4] = [
@@ -500,15 +522,10 @@ impl Row {
             .map(|found| written(found.key.into_inner(), &found.value))
             .collect();
         let result = values.iter().skip(FORMULA_ATTRIBUTES).any(Option::is_some);
-        // The formula of a constant Error Value is how ods writes a Value,
-        // which stays (spec §9.3).
-        let constant = values
-            .get(FORMULA)
-            .and_then(Option::as_ref)
-            .is_some_and(|found| {
-                let text = found.value.strip_prefix("of:").unwrap_or(&found.value);
-                KNOWN_CODES.iter().any(|(_, code)| is_constant(text, code))
-            });
+        let constant = constant_error(|at| {
+            let found = values.get(at).and_then(Option::as_ref);
+            found.map(|found| &*found.value)
+        });
         let touched = Touched {
             name: element.name().to_owned(),
             named: named.unwrap_or_default(),

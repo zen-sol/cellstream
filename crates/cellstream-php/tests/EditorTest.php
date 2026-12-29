@@ -33,11 +33,19 @@ final class EditorTest extends TestCase
     use RunsPhp;
     use Workbooks;
 
-    public function testTheChangesComeBackFromTheReaderAndTheRestStays(): void
+    /** @return iterable<string, array{string}> */
+    public static function extensions(): iterable
+    {
+        yield 'xlsx' => ['xlsx'];
+        yield 'ods' => ['ods'];
+    }
+
+    #[DataProvider('extensions')]
+    public function testTheChangesComeBackFromTheReaderAndTheRestStays(string $extension): void
     {
         // Spec §7, §9.6: a Cell by its name, by numbers from 1 and by indexes
         // from 0; without a path save() replaces the file it opened.
-        $path = self::workbook();
+        $path = self::workbook(extension: $extension);
         $editor = Editor::open($path);
         self::assertSame(['First', 'Second'], $editor->sheetNames());
         $editor->setCell('B1', 'by name');
@@ -216,6 +224,18 @@ final class EditorTest extends TestCase
         yield 'appendRow, the Core' => [static fn(Editor $e) => $e->appendRow([1 => INF]), InvalidValue::class, null, 2];
     }
 
+    public function testARefusedValueOfAnOdsSaysItsSheet(): void
+    {
+        $editor = Editor::open(self::workbook(extension: 'ods'));
+        $editor->selectSheet(1);
+        try {
+            $editor->setCell('B5', "\xff");
+            self::fail('no exception');
+        } catch (InvalidValue $error) {
+            self::assertSame(['Second', 5, 2], [$error->getSheet(), $error->getRow(), $error->getColumn()]);
+        }
+    }
+
     /**
      * @param \Closure(Editor): void $change
      * @param class-string<\Throwable> $class
@@ -233,10 +253,11 @@ final class EditorTest extends TestCase
         }
     }
 
-    public function testARefusedChangeIsAnErrorOfSaveThatLeavesTheFile(): void
+    #[DataProvider('extensions')]
+    public function testARefusedChangeIsAnErrorOfSaveThatLeavesTheFile(string $extension): void
     {
         // Spec §9.6, §8.5: save() closes the Editor also when it fails.
-        $path = self::workbook(merge: true);
+        $path = self::workbook(merge: true, extension: $extension);
         $before = file_get_contents($path);
         $editor = Editor::open($path);
         $editor->setCell('B1', 'covered');
@@ -369,15 +390,16 @@ final class EditorTest extends TestCase
         new Editor();
     }
 
-    public function testAUrlIsOpenedAndSavedThroughTheStreamsOfPhp(): void
+    #[DataProvider('extensions')]
+    public function testAUrlIsOpenedAndSavedThroughTheStreamsOfPhp(string $extension): void
     {
         // Spec §7.2 (12.0c, D21): save('php://output') sends the file.
-        $data = 'data://application/octet-stream;base64,' . base64_encode((string) file_get_contents(self::workbook()));
+        $data = 'data://application/octet-stream;base64,' . base64_encode((string) file_get_contents(self::workbook(extension: $extension)));
         $editor = Editor::open($data);
         $editor->setCell('A1', 'changed');
         ob_start();
         $editor->save('php://output');
-        $saved = self::temporary('xlsx');
+        $saved = self::temporary($extension);
         file_put_contents($saved, ob_get_clean());
 
         self::assertSame('changed', self::firstCell($saved));
@@ -474,12 +496,13 @@ final class EditorTest extends TestCase
         }
     }
 
-    public function testSaveKeepsChangesAndRemovesThePassword(): void
+    #[DataProvider('extensions')]
+    public function testSaveKeepsChangesAndRemovesThePassword(string $extension): void
     {
         // Spec §9.6 (12.0c, D7).
-        $path = self::workbook(password: 'one');
-        $two = self::temporary('xlsx');
-        $clear = self::temporary('xlsx');
+        $path = self::workbook(password: 'one', extension: $extension);
+        $two = self::temporary($extension);
+        $clear = self::temporary($extension);
         $editor = Editor::open($path, password: 'one');
         $editor->setCell('A1', 'changed');
         $editor->save();
@@ -539,7 +562,7 @@ final class EditorTest extends TestCase
 
     public function testTheOptionsOfOpenAreChecked(): void
     {
-        // Spec §7.2: as those of Reader::open; csv, xls and ods come later (§9.6).
+        // Spec §7.2: as those of Reader::open; csv and xls come later (§9.6).
         $path = self::workbook();
         foreach ([
             [static fn() => Editor::open($path, memoryBudget: 1), \ValueError::class],
@@ -586,12 +609,12 @@ final class EditorTest extends TestCase
     }
 
     /**
-     * An xlsx with the Sheets First, with `$style` on its Cells and `A1:B1`
+     * A Workbook of `$extension` with the Sheets First, with `$style` on its Cells and `A1:B1`
      * merged with `$merge`, and Second, empty.
      */
-    private static function workbook(?Style $style = null, bool $merge = false, ?string $password = null): string
+    private static function workbook(?Style $style = null, bool $merge = false, ?string $password = null, string $extension = 'xlsx'): string
     {
-        $path = self::temporary('xlsx');
+        $path = self::temporary($extension);
         $writer = Writer::create($path, password: $password);
         $sheet = $writer->addSheet('First');
         if ($merge) {

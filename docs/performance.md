@@ -2,7 +2,7 @@
 
 Measured from PHP 8.3, through the Binding, on mixed data (integers, decimals, strings, Bools and dates) in 20 columns. Every measure has its own process, and a read touches every Value.
 
-**Edit** and **append** change an existing xlsx with `CellStream\Editor`: edit changes one text cell of a file of the rows of the table and saves it; append adds those rows at the end of a file of 1,000 rows and saves it (1,047,576 rows in the last table, up to the limit of the format). PhpSpreadsheet loads the file, changes it and saves it; OpenSpout does not edit files. The `Editor` is newer than 0.3.0, and these two lines were measured on 29 December 2026.
+**Edit** and **append** change an existing xlsx or ods with `CellStream\Editor`: edit changes one text cell of a file of the rows of the table and saves it; append adds those rows at the end of a file of 1,000 rows and saves it (1,047,576 rows in the last table, up to the limit of the format). PhpSpreadsheet loads the file, changes it and saves it; OpenSpout does not edit files. The `Editor` is newer than 0.3.0, and the lines of edit and append were measured on 29 December 2026. PhpSpreadsheet refuses to load the ods of the largest table, whose XML is over its own limit: the table says "refused".
 
 **Time**, in seconds: the median of 5 runs on 100,000 rows (65,536 in xls, the limit of the format).
 
@@ -14,6 +14,8 @@ Measured from PHP 8.3, through the Binding, on mixed data (integers, decimals, s
 | xlsx append | **2.15** | not supported | 45.73 |  |
 | ods read | **2.53** | 7.78 | 97.62 |  |
 | ods write | **1.67** | 11.90 | 69.60 |  |
+| ods edit | **2.42** | not supported | 125.50 |  |
+| ods append | **3.12** | not supported | 67.85 |  |
 | xls read | **0.44** | not supported | 9.40 |  |
 | xls write | **0.98** | not supported | 26.67 |  |
 | csv read | **0.33** | 1.54 | 14.16 | 0.81 |
@@ -29,6 +31,8 @@ Measured from PHP 8.3, through the Binding, on mixed data (integers, decimals, s
 | xlsx append | **6.0** | not supported | 1,286 |  |
 | ods read | **3.2** | 1.7 | 2,751 |  |
 | ods write | **3.3** | 1.7 | 1,597 |  |
+| ods edit | **4.5** | not supported | 3,298 |  |
+| ods append | **5.0** | not supported | 1,626 |  |
 | xls read | **7.2** | not supported | 832.2 |  |
 | xls write | **6.2** | not supported | 798.3 |  |
 | csv read | **2.0** | 1.1 | 1,066 | 0.5 |
@@ -59,6 +63,8 @@ The cellstream of this table is newer than 0.3.0: it keeps at most 1 MiB of stri
 | xlsx append | **6.1** | not supported | over 8,192 |  |
 | ods read | **3.3** | 1.7 | not measured |  |
 | ods write | **3.7** | 1.6 | over 8,192 |  |
+| ods edit | **4.3** | not supported | refused |  |
+| ods append | **4.8** | not supported | over 8,192 |  |
 | csv read | **2.2** | 0.9 | over 8,192 | 0.5 |
 | csv write | **2.7** | 0.6 | over 8,192 | 0.6 |
 

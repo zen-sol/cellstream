@@ -16,6 +16,8 @@ mod blocks;
 
 use blocks::peak;
 
+pub mod editor;
+
 /// The Memory Budget of every target: the smallest.
 pub const BUDGET: usize = MIN_MEMORY_BUDGET;
 

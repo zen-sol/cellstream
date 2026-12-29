@@ -75,7 +75,7 @@ function measure_command(string $extension, array $arguments): array
  * $among, as the arguments of measure.php. A read starts from the file cellstream
  * writes once in data/; a write goes to data/ too, out of the temporary
  * directory whose space the time runner measures, and is deleted after. So
- * do `edit` and `append`, in xlsx on S, M and L: the file edited is the one
+ * do `edit` and `append`, in xlsx and ods on S, M and L: the file edited is the one
  * of the dataset, the file appended to is the one of S.
  * PhpSpreadsheet holds every Cell: of the datasets past the 2 million Cells
  * of M it runs L only, which the memory runner stops at PHPSPREADSHEET_LIMIT.
@@ -90,7 +90,7 @@ function measures(string $extension, string $only, string $among = ''): Generato
                 if ($name === 'phpspreadsheet' && $dataset->name !== 'L' && $dataset->rows * $dataset->columns * $dataset->sheets > 2_000_000) {
                     continue;
                 }
-                $editing = $library instanceof EditingLibrary && $format === 'xlsx' && in_array($dataset->name, Dataset::EDITED, true);
+                $editing = $library instanceof EditingLibrary && in_array($format, Dataset::EDITABLE, true) && in_array($dataset->name, Dataset::EDITED, true);
                 foreach (['write', 'read', ...($editing ? ['edit', 'append'] : [])] as $operation) {
                     $key = "$name $format $dataset->name $operation";
                     if (preg_match('{' . $only . '}', $key) !== 1 || preg_match('{' . $among . '}', $key) !== 1) {

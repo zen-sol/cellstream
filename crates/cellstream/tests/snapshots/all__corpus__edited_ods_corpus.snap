@@ -1,0 +1,18 @@
+---
+source: crates/cellstream/tests/corpus.rs
+expression: refused.concat()
+---
+calamine/tests/covered.ods: save EditRefused: the Cell is covered by the merge of A2:A3: change A2 (sheet 'sheet1', cell A3, part 'content.xml')
+calamine/tests/dos_protection.ods: read Corrupt: the ods is broken: a Cell is past the grid of 1,048,576 rows by 16,384 columns (sheet 'Sheet1', cell XFE1, part 'content.xml')
+calamine/tests/unclosed_table.ods: open Corrupt: the XML is not well formed: ill-formed document: expected `</table:table>`, but `</office:spreadsheet>` was found (part 'content.xml', offset 7307)
+openspout/tests/resources/ods/attack_billion_laughs.ods: open Corrupt: the XML is not well formed: the entity &lol9; is not defined (part 'content.xml', offset 2906)
+openspout/tests/resources/ods/attack_quadratic_blowup.ods: open Corrupt: the XML is not well formed: the entity &x; is not defined (part 'content.xml', offset 10151)
+openspout/tests/resources/ods/file_corrupted.ods: open Corrupt: the ods is broken: the part is missing (part 'content.xml')
+openspout/tests/resources/ods/non_zip.ods: open UnsupportedFormat: the content is not xls, xlsx or ods; csv must be declared
+openspout/tests/resources/ods/sheet_with_all_cell_types.ods: read Corrupt: the ods is broken: the date "1987-11-29T13:37:00-10:00" cannot be read (sheet 'Sheet1', cell J1, part 'content.xml')
+openspout/tests/resources/ods/sheet_with_invalid_date_time.ods: read Corrupt: the ods is broken: the date "INVALID_DATE" cannot be read (sheet 'Sheet1', cell A1, part 'content.xml')
+phpspreadsheet/tests/data/Reader/Ods/BadRepeatCol.ods: read Corrupt: the ods is broken: a Cell is past the grid of 1,048,576 rows by 16,384 columns (sheet 'Sheet1', cell XFE1, part 'content.xml')
+phpspreadsheet/tests/data/Reader/Ods/BadRepeatRow.ods: read Corrupt: the ods is broken: a Cell is past the grid of 1,048,576 rows by 16,384 columns (sheet 'Sheet1', row 1048577, part 'content.xml')
+phpspreadsheet/tests/data/Reader/Ods/badcontent.ods: open Corrupt: the XML is not well formed: ill-formed document: expected `</table:table-rowxxx>`, but `</table:table-row>` was found (part 'content.xml', offset 3917)
+phpspreadsheet/tests/data/Reader/Ods/badstyle.ods: open Corrupt: the ods is broken: the root is not document-styles (part 'styles.xml')
+phpspreadsheet/tests/data/Reader/Ods/nomimetype.ods: open UnsupportedFormat: the content is not xls, xlsx or ods; csv must be declared

@@ -22,7 +22,7 @@ file_put_contents($stderr, "inherited\n");
 $passed[] = check('runner exit', 0, $status);
 @unlink($stderr);
 $lines = array_values(array_filter($lines, fn($l) => is_array($l) && is_string($l['format']) && is_string($l['operation'])));
-$passed[] = check('runner measures', ['csv write', 'csv read', 'ods write', 'ods read'], array_map(fn($l) => "$l[format] $l[operation]", $lines));
+$passed[] = check('runner measures', ['csv write', 'csv read', 'ods write', 'ods read', 'ods edit', 'ods append'], array_map(fn($l) => "$l[format] $l[operation]", $lines));
 foreach ($lines as $line) {
     $name = "$line[format] $line[operation]";
     $repetitions = $line['repetitions'];
@@ -31,8 +31,9 @@ foreach ($lines as $line) {
         sort($repetitions);
         $passed[] = check("$name median", $repetitions[2] ?? null, $line['median']);
     }
-    // The writer of ods keeps the content in a temporary file; csv and the readers need none.
-    $passed[] = check("$name temp", $name === 'ods write', is_int($line['temp']) && $line['temp'] > 0);
+    // The writer of ods keeps the content in a temporary file, and its Editor the
+    // rows to add; csv and the readers need none.
+    $passed[] = check("$name temp", in_array($name, ['ods write', 'ods append'], true), is_int($line['temp']) && $line['temp'] > 0);
     unset($line['repetitions'], $line['median'], $line['temp'], $line['format'], $line['operation']);
     $passed[] = check("$name line", ['library' => 'cellstream', 'version' => phpversion('cellstream'), 'dataset' => 'S', 'rss_net' => null], $line);
 }
