@@ -51,12 +51,24 @@ impl Moves {
         budget: &mut MemoryBudget,
     ) -> Result<Self> {
         // Where nothing has moved yet: the lengths are those of the end.
-        let nowhere = Self {
+        let mut nowhere = Self {
             edits,
             strings,
             ..Self::default()
         };
         let (mut shifts, mut charge) = (Vec::new(), Charge::default());
+        // A text goes only once every Cell is seen: the table comes before the
+        // Sheets, so they are read once more.
+        if nowhere.strings.as_ref().is_some_and(StringsEdit::may_empty) {
+            let mut end = 0;
+            nowhere.pass(records, &mut io::sink(), |old, _| {
+                end = old;
+                Ok(())
+            })?;
+            if let Some(strings) = &mut nowhere.strings {
+                strings.empty(records, end, &mut charge, budget)?;
+            }
+        }
         let (len, db_cells) = nowhere.pass(records, &mut io::sink(), |old, new| {
             let shift = new.cast_signed() - old.cast_signed();
             if shifts.last().map_or(0, |&(_, last)| last) == shift {
@@ -127,8 +139,8 @@ impl Moves {
         let mut db_cells = BTreeMap::new();
         // The position of the BOF of the substream open at the top.
         let mut top = 0;
-        // The `ib` of the new `ExtSST`, and where the new `SST` starts.
-        let (mut infos, mut table) = (Vec::new(), 0);
+        // The `ib` of the new `ExtSST`.
+        let mut infos = Vec::new();
         loop {
             let record = match records.next() {
                 Ok(Some(record))
@@ -162,9 +174,6 @@ impl Moves {
             let globals = strings.filter(|_| top == 0 && outer == 1);
             if let Some(strings) = globals {
                 new += strings.before(old, new, &mut infos, out)?;
-                if record == kind::SST {
-                    table = new;
-                }
             }
             // [MS-XLS] 2.4.117: a stream in clear has no FilePass. An `ExtSST`
             // is written again after new Strings.
@@ -179,8 +188,7 @@ impl Moves {
                 if let Some(strings) = globals
                     && record == kind::SST
                 {
-                    let at = (old, new, table);
-                    replaced = strings.fragment(&mut data, at, &mut infos, out)?;
+                    replaced = strings.fragment(&mut data, (old, new), &mut infos, out)?;
                 }
                 if fragment == record {
                     if kept {
@@ -202,11 +210,11 @@ impl Moves {
                     }
                     if kept {
                         each(old, new)?;
-                        if let Some(strings) = strings
-                            && record == kind::LABEL_SST
-                        {
-                            strings.check_label(&data, top)?;
-                        }
+                    }
+                    if let Some(strings) = strings
+                        && record == kind::LABEL_SST
+                    {
+                        strings.label(&data, kept, top)?;
                     }
                 }
                 old += len;

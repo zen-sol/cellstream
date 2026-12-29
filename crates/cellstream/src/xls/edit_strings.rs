@@ -1,8 +1,9 @@
 //! The Strings of an edited xls (spec §9.6): the new ones go after those of the
-//! Shared Strings Table ([MS-XLS] 2.4.265 `SST`, 2.4.58 `Continue`), which
-//! stays as it is, and `ExtSST` (2.4.107) is written again. The new Fonts of
-//! the runs go after those of the file (2.4.122), and what a chart counts
-//! past them follows.
+//! Shared Strings Table ([MS-XLS] 2.4.265 `SST`, 2.4.58 `Continue`), and the
+//! text of a changed Cell that no other Cell uses is emptied where it is, so
+//! that the other indices do not move. The rest of the table stays as it is,
+//! and `ExtSST` (2.4.107) is written again. The new Fonts of the runs go after
+//! those of the file (2.4.122), and what a chart counts past them follows.
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -107,12 +108,50 @@ pub(super) struct Table {
     end: (u64, usize),
     /// The position of the record after it.
     after: u64,
-    /// Where each entry that starts a portion is, from the `SST` record, and
-    /// its `cbOffset`.
-    portions: Vec<(u64, u64)>,
+    /// Where each entry that starts a portion is in the stream.
+    portions: Vec<u64>,
+    /// Where each entry to empty is in the stream, and the one past it.
+    emptied: Vec<(u64, u64)>,
 }
 
-/// Reads the table, keeping the place of each `dsst`th entry.
+/// The entries of the table of the file that Cells have, one bit each.
+pub(super) struct Uses {
+    /// Those of a Cell that stays as it is.
+    kept: Vec<u64>,
+    /// Those of a Cell that the changes replace.
+    replaced: Vec<u64>,
+}
+
+impl Uses {
+    fn new(count: u32, budget: &mut MemoryBudget) -> Result<Self> {
+        let words = count.div_ceil(64) as usize;
+        // Stays in the budget until the Editor closes.
+        budget.reserve(2 * words * size_of::<u64>())?;
+        Ok(Self {
+            kept: vec![0; words],
+            replaced: vec![0; words],
+        })
+    }
+
+    fn set(bits: &mut [u64], index: u32) {
+        if let Some(word) = bits.get_mut(index as usize / 64) {
+            *word |= 1 << (index % 64);
+        }
+    }
+
+    /// Whether the text of the entry `index` goes.
+    fn emptied(&self, index: u32) -> bool {
+        let word = index as usize / 64;
+        let of = |bits: &[u64]| bits.get(word).copied().unwrap_or_default();
+        (of(&self.replaced) & !of(&self.kept)) & (1 << (index % 64)) != 0
+    }
+}
+
+/// Reads the table, keeping the place of each `dsst`th entry and of those that
+/// `uses` says to empty.
+///
+/// [`Records::position`] is that of the stream, also inside the record header
+/// of a `Continue`, so an entry over several of them has one range.
 ///
 /// # Errors
 ///
@@ -122,7 +161,7 @@ pub(super) struct Table {
 pub(super) fn scan<R: Read + Seek>(
     records: &mut Records<R>,
     globals: &Globals,
-    dsst: Option<u32>,
+    (dsst, uses): (Option<u32>, Option<&Uses>),
     charge: &mut Charge,
     budget: &mut MemoryBudget,
 ) -> Result<Table> {
@@ -145,17 +184,20 @@ pub(super) fn scan<R: Read + Seek>(
         if records.left() == 0 {
             continue;
         }
+        let start = records.position();
         if dsst.is_some_and(|dsst| table.count.is_multiple_of(dsst)) {
-            let at = records.position();
-            let portion = (at - sst, at - records.fragment_start());
-            charge.push(&mut table.portions, portion, budget)?;
+            charge.push(&mut table.portions, start, budget)?;
         }
         let text = xl_unicode_rich_extended_string(records, &fonts, &mut runs, budget);
         text?;
+        if uses.is_some_and(|uses| uses.emptied(table.count)) {
+            let range = (start, records.position());
+            charge.push(&mut table.emptied, range, budget)?;
+        }
         table.count = table.count.saturating_add(1);
         let fragment = records.fragment_start();
-        let used = records.position() - fragment - 4;
-        table.end = (fragment, fit(used, "the end of the SST")?);
+        let len = records.position() - fragment - 4;
+        table.end = (fragment, fit(len, "the end of the SST")?);
     }
     runs.release(budget);
     while records.next_fragment()? {}
@@ -267,6 +309,8 @@ pub(super) struct StringsEdit {
     dsst: u32,
     /// The `LabelSst` records that the changes replace.
     replaced: u32,
+    /// The entries that the Cells have, if any text may go.
+    uses: Option<RefCell<Uses>>,
     /// The name of each Sheet by the position of its BOF.
     sheets: BTreeMap<u64, String>,
 }
@@ -278,15 +322,54 @@ impl StringsEdit {
         table: Table,
         replaced: u32,
         sheets: BTreeMap<u64, String>,
-    ) -> Self {
-        Self {
+        budget: &mut MemoryBudget,
+    ) -> Result<Self> {
+        let uses = if replaced > 0 {
+            Some(RefCell::new(Uses::new(table.count, budget)?))
+        } else {
+            None
+        };
+        Ok(Self {
             dsst: new.dsst(),
             new: RefCell::new(new),
             globals,
             table,
             replaced,
+            uses,
             sheets,
+        })
+    }
+
+    /// Whether a text may go: then every Cell has to be seen by
+    /// [`label`](Self::label) before [`empty`](Self::empty).
+    pub(super) fn may_empty(&self) -> bool {
+        self.uses.is_some()
+    }
+
+    /// Finds the entries to empty, once every `LabelSst` before the stream
+    /// position `end` is seen.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Corrupt`] for a Sheet past `end`, whose Cells are not
+    /// known, and those of [`scan`].
+    pub(super) fn empty<R: Read + Seek>(
+        &mut self,
+        records: &mut Records<R>,
+        end: u64,
+        charge: &mut Charge,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        let Some(uses) = &self.uses else {
+            return Ok(());
+        };
+        if let Some((_, name)) = self.sheets.range(end..).next() {
+            let at = Location::default().with_sheet(name);
+            return Err(broken("a Sheet cannot be read").with_location(at));
         }
+        let of = (Some(self.dsst), Some(&*uses.borrow()));
+        self.table = scan(records, &self.globals, of, charge, budget)?;
+        Ok(())
     }
 
     /// Writes to `out` what goes before the record at `old` of the Globals
@@ -313,7 +396,7 @@ impl StringsEdit {
         // A file without a table gets one where its `ExtSST` is, or at the
         // end.
         let anchor = self.globals.ext_sst.unwrap_or(self.globals.eof);
-        if self.globals.sst.is_none() && old == anchor {
+        if self.globals.sst.is_none() && old == anchor && self.added() > 0 {
             let mut head = Vec::new();
             head.extend(self.counts().0.to_le_bytes());
             head.extend(self.counts().1.to_le_bytes());
@@ -335,6 +418,11 @@ impl StringsEdit {
 
     fn counts(&self) -> (u32, u32) {
         self.totals(0)
+    }
+
+    /// The new entries.
+    fn added(&self) -> u32 {
+        self.new.borrow().strings.counts().0
     }
 
     fn ext_sst(&self, infos: &[(u32, u16)], out: &mut dyn Write) -> Result<u64> {
@@ -362,10 +450,63 @@ impl StringsEdit {
         new.append(packer, out, place, at, infos)
     }
 
+    /// Takes out of the `data` of a fragment, which starts in the stream at
+    /// `at` and at `new` once written, what is of the entries to empty, each of
+    /// which leaves a string without characters ([MS-XLS] 2.5.293) where its
+    /// header is; its flags in the `Continue` records after go too. The
+    /// `ISSTInf` of each portion that starts here goes to `infos`.
+    fn cut(
+        &self,
+        data: &mut Vec<u8>,
+        (at, new): (u64, u64),
+        infos: &mut Vec<(u32, u16)>,
+    ) -> Result<()> {
+        let stop = at + data.len() as u64;
+        let emptied = &self.table.emptied;
+        let first = emptied.partition_point(|&(_, end)| end <= at);
+        let ranges = emptied[first..].iter().take_while(|r| r.0 < stop);
+        let portions = &self.table.portions;
+        let first = portions.partition_point(|&start| start < at);
+        let mut portions = portions[first..].iter().take_while(|&&p| p < stop);
+        let mut next = portions.next();
+        // Positions in `data`, which holds no more than a record.
+        let within = |position: u64| fit::<usize, _>(position - at, "a position in the SST");
+        let mut kept = Vec::with_capacity(data.len());
+        let mut from = 0;
+        let mut info = |offset: usize| {
+            // [MS-XLS] 2.5.167: `cbOffset` counts from the record header.
+            let cb_offset = 4 + offset as u64;
+            let ib = fit::<u32, _>(new + cb_offset, "ib")?;
+            infos.push((ib, fit::<u16, _>(cb_offset, "cbOffset")?));
+            Ok::<_, Error>(())
+        };
+        for &(start, end) in ranges {
+            while let Some(&portion) = next
+                && portion <= start
+            {
+                info(kept.len() + within(portion)? - from)?;
+                next = portions.next();
+            }
+            let begin = within(start.max(at))?;
+            kept.extend_from_slice(&data[from..begin]);
+            if start >= at {
+                kept.extend([0; 3]);
+            }
+            from = within(end.min(stop))?;
+        }
+        while let Some(&portion) = next {
+            info(kept.len() + within(portion)? - from)?;
+            next = portions.next();
+        }
+        kept.extend_from_slice(&data[from..]);
+        *data = kept;
+        Ok(())
+    }
+
     /// Takes the `data` of the record at `old` of the `SST` of the file, the
-    /// `SST` record itself or a `Continue`, whose new position is `new`, while
-    /// that of the `SST` record is `start`. `Some` with the bytes written in its
-    /// place; `None` if it is copied as it is.
+    /// `SST` record itself or a `Continue`, whose new position is `new`. `Some`
+    /// with the bytes written in its place; `None` if `data` is written as a
+    /// record of the same kind.
     ///
     /// # Errors
     ///
@@ -373,7 +514,7 @@ impl StringsEdit {
     pub(super) fn fragment(
         &self,
         data: &mut Vec<u8>,
-        (old, new, start): (u64, u64, u64),
+        (old, new): (u64, u64),
         infos: &mut Vec<(u32, u16)>,
         out: &mut dyn Write,
     ) -> Result<Option<u64>> {
@@ -385,20 +526,24 @@ impl StringsEdit {
             data[0..4].copy_from_slice(&total.to_le_bytes());
             data[4..8].copy_from_slice(&unique.to_le_bytes());
             infos.clear();
-            for &(at, offset) in &self.table.portions {
-                let ib = fit::<u32, _>(start + at, "ib")?;
-                infos.push((ib, fit::<u16, _>(offset, "cbOffset")?));
-            }
         }
         let (end, used) = self.table.end;
-        if old < end {
-            return Ok(None);
-        }
         // Past the last entry there is nothing to keep.
         if old > end {
             return Ok(Some(0));
         }
-        data.truncate(used);
+        if old == end {
+            data.truncate(used);
+        }
+        self.cut(data, (old + 4, new), infos)?;
+        // A `Continue` of which nothing is left goes.
+        let empty = data.is_empty() && old != sst && (old < end || self.added() == 0);
+        if empty {
+            return Ok(Some(0));
+        }
+        if old < end {
+            return Ok(None);
+        }
         let data = std::mem::take(data);
         self.append(data, old == sst, new, infos, out).map(Some)
     }
@@ -423,14 +568,27 @@ impl StringsEdit {
         }
     }
 
-    /// A kept `LabelSst` of the Sheet at `sheet` that points past the table
-    /// would show a new String (spec §9.6).
+    /// Takes a `LabelSst` of the Sheet at `sheet`, `kept` or replaced by the
+    /// changes. A kept one that points past a table which takes new entries
+    /// would show one of them (spec §9.6).
     ///
     /// # Errors
     ///
     /// [`ErrorKind::Corrupt`] for one.
-    pub(super) fn check_label(&self, data: &[u8], sheet: u64) -> Result<()> {
-        if get_u32(data, 6).is_none_or(|index| index < self.table.count) {
+    pub(super) fn label(&self, data: &[u8], kept: bool, sheet: u64) -> Result<()> {
+        let Some(index) = get_u32(data, 6) else {
+            return Ok(());
+        };
+        if let Some(uses) = &self.uses {
+            let uses = &mut *uses.borrow_mut();
+            let bits = if kept {
+                &mut uses.kept
+            } else {
+                &mut uses.replaced
+            };
+            Uses::set(bits, index);
+        }
+        if !kept || index < self.table.count || self.added() == 0 {
             return Ok(());
         }
         let mut at = Location::default()
