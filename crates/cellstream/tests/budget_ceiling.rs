@@ -204,21 +204,24 @@ const SHORT: u32 = 10_000;
 /// the appended rows.
 const SLACK: usize = 16 * 1024;
 
-/// Spec §10.1 (#889 12.4d): an edit of an xlsx holds no more for a file
-/// four times as long, nor for four times as many appended rows. Every
-/// String is its own, so the Shared Strings Table grows with the rows.
+/// Spec §10.1 (#889 12.4d, 12.5f): an edit of an xlsx or of an ods holds no
+/// more for a file four times as long, nor for four times as many appended
+/// rows. Every String is its own, so the Shared Strings Table of the xlsx
+/// grows with the rows.
 fn an_edit_does_not_grow_with_the_file() {
-    let (short, long) = (editable(SHORT), editable(4 * SHORT));
-    let base = edit_peak(&short, SHORT);
-    for (file, appended, what) in [
-        (&long, SHORT, "the file"),
-        (&short, 4 * SHORT, "the appended rows"),
-    ] {
-        let peak = edit_peak(file, appended);
-        assert!(
-            peak <= base + SLACK,
-            "{what} four times as long: {peak} bytes, {base} before"
-        );
+    for format in [Format::Xlsx, Format::Ods] {
+        let (short, long) = (editable(format, SHORT), editable(format, 4 * SHORT));
+        let base = edit_peak(&short, SHORT);
+        for (file, appended, what) in [
+            (&long, SHORT, "the file"),
+            (&short, 4 * SHORT, "the appended rows"),
+        ] {
+            let peak = edit_peak(file, appended);
+            assert!(
+                peak <= base + SLACK,
+                "{format:?}, {what} four times as long: {peak} bytes, {base} before"
+            );
+        }
     }
 }
 
@@ -230,10 +233,10 @@ fn edit_cells(text: &str) -> [(u16, CellInput<'_>); 2] {
     ]
 }
 
-/// An xlsx of `rows` rows, each with a String of its own.
-fn editable(rows: u32) -> File {
+/// A Workbook of `rows` rows, each with a String of its own.
+fn editable(format: Format, rows: u32) -> File {
     let file = tempfile::tempfile().unwrap();
-    let mut writer = Writer::create(&file, Format::Xlsx, WriteOptions::default()).unwrap();
+    let mut writer = Writer::create(&file, format, WriteOptions::default()).unwrap();
     writer.start_sheet("Data", &[]).unwrap();
     for row in 0..rows {
         let text = format!("row {row}");

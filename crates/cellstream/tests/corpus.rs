@@ -189,48 +189,66 @@ const EDITED: &str = "cellstream-edited";
 fn the_fixtures_are_edited_in_one_cell() {
     let dir = files::fixture("");
     let out = std::env::var_os("CELLSTREAM_EDITED").map(PathBuf::from);
-    edit_every_file(&dir, "fixtures", |path, saved, _| {
-        let name = path.strip_prefix(&dir).unwrap_or(path);
-        if let Some(out) = &out
-            && name.starts_with("editing")
-        {
-            std::fs::create_dir_all(out).expect("the folder of CELLSTREAM_EDITED");
-            let name = path.file_name().expect("a file has a name");
-            std::fs::write(out.join(name), saved).expect("a changed fixture");
-        }
-    });
+    for (extensions, snapshot) in [(XLSX, "fixtures"), (ODS, "ods_fixtures")] {
+        edit_every_file(&dir, extensions, snapshot, |path, saved, _| {
+            let name = path.strip_prefix(&dir).unwrap_or(path);
+            if let Some(out) = &out
+                && name.starts_with("editing")
+            {
+                std::fs::create_dir_all(out).expect("the folder of CELLSTREAM_EDITED");
+                let name = path.file_name().expect("a file has a name");
+                std::fs::write(out.join(name), saved).expect("a changed fixture");
+            }
+        });
+    }
 }
+
+/// The files that each Editor changes.
+const XLSX: &[&str] = &["xlsx", "xlsm"];
+const ODS: &[&str] = &["ods", "ots"];
 
 // The same over the corpus; `LibreOffice` opens a sample of what is saved.
 #[test]
 fn the_corpus_is_edited_in_one_cell() {
     let soffice = crate::soffice::Soffice::from_env();
     let sample = tempfile::tempdir().expect("a folder for the sample");
-    edit_every_file(&corpus_dir(), "corpus", |path, saved, target| {
-        // One file in 25, the same at every run. The csv of a Sheet that
-        // reaches the end of the grid never ends.
-        let name = path.strip_prefix(corpus_dir()).unwrap_or(path);
-        let name = name.to_string_lossy().replace('\\', "/");
-        let hash = BuildHasherDefault::<DefaultHasher>::default().hash_one(name);
-        if target != NEW && hash.is_multiple_of(25) {
-            let file = sample.path().join(format!("{hash:x}.xlsx"));
-            std::fs::write(file, saved).expect("a file of the sample");
-        }
-    });
+    for (extensions, snapshot) in [(XLSX, "corpus"), (ODS, "ods_corpus")] {
+        edit_every_file(
+            &corpus_dir(),
+            extensions,
+            snapshot,
+            |path, saved, target| {
+                // One file in 25, the same at every run. The csv of a Sheet that
+                // reaches the end of the grid never ends.
+                let name = path.strip_prefix(corpus_dir()).unwrap_or(path);
+                let name = name.to_string_lossy().replace('\\', "/");
+                let hash = BuildHasherDefault::<DefaultHasher>::default().hash_one(name);
+                if target != NEW && hash.is_multiple_of(25) {
+                    let file = sample.path().join(format!("{hash:x}.{}", extensions[0]));
+                    std::fs::write(file, saved).expect("a file of the sample");
+                }
+            },
+        );
+    }
     let Some(soffice) = soffice else {
         return;
     };
-    for file in files::files(sample.path(), &["xlsx"]) {
+    for file in files::files(sample.path(), &["xlsx", "ods"]) {
         soffice.convert("csv", &file, sample.path());
         assert!(file.with_extension("csv").is_file(), "{}", file.display());
     }
 }
 
-/// Changes one Cell of each xlsx and xlsm under `dir`, gives `saved` what
-/// was saved and checks it. What the Editor refuses is the snapshot `name`;
+/// Changes one Cell of each file of `extensions` under `dir`, gives `saved`
+/// what was saved and checks it. What the Editor refuses is the snapshot `name`;
 /// a saved file that is not the original but for that Cell is a failure.
-fn edit_every_file(dir: &Path, name: &str, saved: impl Fn(&Path, &[u8], At) + Sync) {
-    let paths = files::files(dir, &["xlsx", "xlsm"]);
+fn edit_every_file(
+    dir: &Path,
+    extensions: &[&str],
+    name: &str,
+    saved: impl Fn(&Path, &[u8], At) + Sync,
+) {
+    let paths = files::files(dir, extensions);
     if paths.is_empty() {
         return;
     }
@@ -336,9 +354,10 @@ fn within(ranges: &[CellRange], (row, column): At) -> bool {
 fn check_edited(path: &Path, bytes: &[u8], sheet: usize, target: At) -> Vec<String> {
     let mut failed = Vec::new();
     let original = std::fs::read(path).expect("a file of the tests");
-    // An encrypted one is a Compound File: its parts cannot be compared.
+    // An encrypted one has no parts to compare: an xlsx is a Compound File,
+    // and those of an ods are saved in clear.
     let mut tables = Vec::new();
-    if original.starts_with(b"PK") {
+    if original.starts_with(b"PK") && options::password(path).is_none() {
         failed.extend(changed_parts(&original, bytes));
         tables = data_tables(&original);
     }
@@ -515,6 +534,8 @@ fn changed_parts(original: &[u8], saved: &[u8]) -> Vec<String> {
     let mut sheets = 0;
     for (name, root, formula) in changed {
         let expected = match root.as_str() {
+            // The Sheets of an ods; those of its objects have a longer name.
+            "document-content" => name == "content.xml",
             "worksheet" if formula => true,
             "worksheet" => {
                 sheets += 1;

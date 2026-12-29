@@ -172,7 +172,16 @@ proptest! {
         workbook in round_trip::workbook(Format::Xlsx),
         edits in round_trip::workbook(Format::Xlsx),
     ) {
-        round_trip::check_edited(&workbook, &edits)?;
+        round_trip::check_edited(Format::Xlsx, &workbook, &edits)?;
+    }
+
+    // The same for ods.
+    #[test]
+    fn ods_reads_back_what_the_editor_changed(
+        workbook in round_trip::workbook(Format::Ods),
+        edits in round_trip::workbook(Format::Ods),
+    ) {
+        round_trip::check_edited(Format::Ods, &workbook, &edits)?;
     }
 
     // Spec §12, the cross-format matrix: an xls read back and written as

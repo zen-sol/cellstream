@@ -41,8 +41,7 @@ impl OpenedPath {
 /// the same one, with what no change touches as it was, also what cellstream
 /// does not read, such as charts and macros.
 ///
-/// xlsx and ods for now, and an ods takes neither new array Formulas nor new
-/// rows yet: they and the other File Formats give
+/// xlsx and ods for now: the other File Formats give
 /// [`ErrorKind::UnsupportedFormat`].
 ///
 /// Saving closes the Editor; dropping it discards the changes. Nothing
@@ -275,6 +274,7 @@ impl<R: Read + Seek> Editor<R> {
     pub fn save_temporary(self, name: &Path, options: SaveOptions) -> Result<impl Read + use<R>> {
         match self {
             Self::Xlsx(editor) => editor.save_temporary(name, options),
+            Self::Ods(editor) => editor.save_temporary(name, options),
         }
     }
 
@@ -284,6 +284,7 @@ impl<R: Read + Seek> Editor<R> {
     pub fn current_sheet_name(&self) -> Result<&str> {
         match self {
             Self::Xlsx(editor) => editor.current_name().map(|(_, name)| name),
+            Self::Ods(editor) => editor.current_name(),
         }
     }
 }

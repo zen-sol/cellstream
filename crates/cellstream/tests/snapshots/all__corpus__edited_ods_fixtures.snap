@@ -1,0 +1,5 @@
+---
+source: crates/cellstream/tests/corpus.rs
+expression: refused.concat()
+---
+

@@ -22,8 +22,11 @@ final class Dataset
         public readonly int $emptyRows = 0,
     ) {}
 
-    /** The datasets `edit` and `append` run on, in xlsx. */
+    /** The datasets `edit` and `append` run on. */
     public const EDITED = ['S', 'M', 'L'];
+
+    /** The File Formats of `edit` and `append`. */
+    public const EDITABLE = ['xlsx', 'ods'];
 
     /** The rows `append` adds to S: as many as this dataset, or as fit below it in the grid. */
     public function appended(): self

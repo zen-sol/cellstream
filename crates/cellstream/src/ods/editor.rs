@@ -30,7 +30,7 @@ use crate::reader::find_sheet;
 use crate::serial::{DateKind, date_serial_and_format, duration_serial};
 use crate::sheet_name::same_caseless;
 use crate::style::{StyleRegistry, validate_font};
-use crate::temp::TempDir;
+use crate::temp::{TempDir, TempFile};
 use crate::xlsx::edit_strings::{Added, Root, edit_root};
 use crate::xlsx::edit_styles::{EDIT_ESTIMATE, StyleEdit};
 use crate::xml::{check_xml_text, push_attribute};
@@ -842,6 +842,24 @@ impl<R: Read + Seek> Editor<R> {
         // `save` closes the source, which Windows may refuse to replace.
         let file = self.save(file, options)?;
         pending.persist(&file)
+    }
+
+    /// Saves to an encrypted temporary file, to copy from its start to `name`,
+    /// a URL of the Binding, as [`xlsx::Editor`](crate::xlsx::Editor) does
+    /// (spec §9.6).
+    pub(crate) fn save_temporary(self, name: &Path, options: SaveOptions) -> Result<TempFile> {
+        self.check_extension(name)?;
+        let file = self.temp.file()?;
+        let mut file = self.save(file, options)?;
+        file.rewind()
+            .map_err(|source| Error::io("cannot read a temporary file", source))?;
+        Ok(file)
+    }
+
+    /// The name of the current Sheet.
+    pub(crate) fn current_name(&self) -> Result<&str> {
+        let (sheet, _) = self.current_sheet()?;
+        Ok(self.tables.sheets.get(sheet).map_or("", SheetInfo::name))
     }
 
     /// Checks that the extension of `path` does not say something else than

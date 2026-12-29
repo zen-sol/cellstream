@@ -8,8 +8,8 @@
 use std::io::Cursor;
 
 use cellstream::{
-    ArrayKind, CellInput, Date, EditOptions, Editor, ErrorKind, Format, ReadOptions, Reader,
-    SaveOptions, Style, Value, WriteOptions, Writer,
+    ArrayKind, CellInput, Date, EditOptions, Editor, ErrorKind, ErrorValue, Format, ReadOptions,
+    Reader, SaveOptions, Style, Value, WriteOptions, Writer,
 };
 
 use crate::editor::changed_part;
@@ -153,6 +153,25 @@ fn a_constant_error_value_stays() {
     editor.set_cell(9, 0, CellInput::new(5.0)).unwrap();
     let saved = try_save(editor).unwrap();
     assert!(rows(&saved).contains(error), "{}", rows(&saved));
+}
+
+// Spec §9.3, §9.6: the same Formula with a Cached Result that is not the error
+// is no constant, and loses it.
+#[test]
+fn a_formula_of_an_error_code_with_another_result_loses_it() {
+    let empty = CellInput::new("").with_formula("=#N/A");
+    let number = CellInput::new(5.0).with_formula("=#N/A");
+    let other = CellInput::new(Value::Error(ErrorValue::Null)).with_formula("=#N/A");
+    let mut writer = Writer::create(Vec::new(), Format::Ods, WriteOptions::default()).unwrap();
+    writer.start_sheet("Data", &[]).unwrap();
+    let cells = [(0, empty), (1, number), (2, other)];
+    writer.add_row(0, cells, None).unwrap();
+    let mut editor = open(writer.finish().unwrap());
+    editor.set_cell(9, 0, CellInput::new(5.0)).unwrap();
+    let saved = try_save(editor).unwrap();
+    for column in 0..3 {
+        assert_eq!(cell(&saved, 0, (0, column)), bare("=#N/A"));
+    }
 }
 
 // Spec §9.6: a Style alone keeps them.
