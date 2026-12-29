@@ -14,7 +14,7 @@ use std::io::{self, Read, Seek, Write};
 use super::edit_cells::{Output, SheetEdit, SheetPass, check_formats};
 use super::edit_strings::StringsEdit;
 use super::edit_styles::NewStyles;
-use super::record::kind;
+use super::record::{Record, kind};
 use super::records::{Records, broken};
 use crate::error::fit;
 use crate::le::get_u32;
@@ -33,6 +33,23 @@ pub(super) struct Changes {
     /// The Styles, if there are `edits`; the row that they are at changes
     /// while the stream is read.
     pub(super) styles: Option<RefCell<NewStyles>>,
+    /// A Value or a Formula changes: the calculation becomes automatic and
+    /// the next program recalculates (spec §9.6).
+    pub(super) recalculate: bool,
+    /// The `ExternSheet` for the new Formulas, after a new `SupBook`, and the
+    /// position in the Globals Substream where it goes, in place of the one
+    /// of the file.
+    pub(super) links: Option<(u64, Vec<Record>)>,
+}
+
+/// Spec §9.6: `RecalcId` ([MS-XLS] 2.4.215) with `dwBuild` 0, and `CalcMode`
+/// (2.4.34) of each Sheet automatic.
+fn recalculate(record: u16, data: &mut [u8]) {
+    match record {
+        kind::RECALC_ID if data.len() >= 8 => data[4..8].fill(0),
+        kind::CALC_MODE if data.len() >= 2 => data[..2].copy_from_slice(&1_u16.to_le_bytes()),
+        _ => {}
+    }
 }
 
 /// Where the records of a Workbook stream go when it is written again.
@@ -146,6 +163,8 @@ impl Moves {
             edits,
             strings,
             styles,
+            recalculate: recalculates,
+            links,
         } = &self.changes;
         let mut styles = styles.as_ref().map(RefCell::borrow_mut);
         records.seek(0)?;
@@ -157,8 +176,10 @@ impl Moves {
         // The changed Sheet being read, and the position of its BOF.
         let mut sheet: Option<(u64, SheetPass<'_>)> = None;
         let mut db_cells = BTreeMap::new();
-        // The position of the BOF of the substream open at the top.
+        // The position of the BOF of the substream open at the top, and
+        // whether it is a macro sheet, which is copied as it is (spec §9.6).
         let mut top = 0;
+        let mut macros = false;
         // The `ib` of the new `ExtSST`.
         let mut infos = Vec::new();
         loop {
@@ -196,13 +217,24 @@ impl Moves {
             if in_globals && let Some(styles) = &styles {
                 new += styles.before(old, out)?;
             }
+            let links = links.as_ref().filter(|_| in_globals && outer > 0);
+            if let Some((at, records)) = links
+                && *at == old
+            {
+                for record in records {
+                    record.write_to(out).map_err(failed)?;
+                    new += record.len();
+                }
+            }
             if let Some(strings) = globals {
                 new += strings.before(old, new, &mut infos, out)?;
             }
             // [MS-XLS] 2.4.117: a stream in clear has no FilePass. An `ExtSST`
-            // is written again after new Strings.
-            let mut kept =
-                record != kind::FILE_PASS && (record != kind::EXT_SST || globals.is_none());
+            // is written again after new Strings, an `ExternSheet` with new
+            // entries.
+            let mut kept = record != kind::FILE_PASS
+                && (record != kind::EXT_SST || globals.is_none())
+                && (record != kind::EXTERN_SHEET || links.is_none());
             let mut fragment = record;
             loop {
                 data.resize(records.left(), 0);
@@ -217,6 +249,13 @@ impl Moves {
                 if fragment == record {
                     if kept {
                         self.relocate(record, &mut data);
+                    }
+                    // [MS-XLS] 2.4.21 BOF `dt`: 0x0040 for a macro sheet.
+                    if outer == 0 {
+                        macros = data.get(2..4) == Some(&[0x40, 0]);
+                    }
+                    if *recalculates && outer > 0 && !macros {
+                        recalculate(record, &mut data);
                     }
                     if let Some(styles) = &mut styles
                         && outer > 0

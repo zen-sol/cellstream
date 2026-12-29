@@ -22,12 +22,38 @@ const ENTRY_OVERHEAD: usize = 96;
 /// Sheets are resolved at `finish`.
 #[derive(Debug, Default)]
 pub(super) struct Links {
-    /// Pairs of the [`caseless_key`] of the names; the position of a pair
-    /// is the index of its `XTI`.
+    /// Pairs of the [`caseless_key`] of the names; the position of a pair,
+    /// after those of the file, is the index of its `XTI`.
     pairs: InsertionOrder<(String, String), ()>,
+    /// The `XTI` that a file being edited has, by the pair of their Sheets,
+    /// and their number.
+    of_file: HashMap<(String, String), u16>,
+    file_count: u16,
 }
 
 impl Links {
+    /// The links to add to a file whose `ExternSheet` has `count` `XTI`,
+    /// those of `sheets` among them, each with the names of its Sheets.
+    pub(super) fn of_file<'a>(
+        count: u16,
+        sheets: impl Iterator<Item = (u16, &'a str, &'a str)>,
+    ) -> Self {
+        let mut of_file = HashMap::new();
+        for (index, first, last) in sheets {
+            let key = (caseless_key(first), caseless_key(last));
+            of_file.entry(key).or_insert(index);
+        }
+        Self {
+            pairs: InsertionOrder::default(),
+            of_file,
+            file_count: count,
+        }
+    }
+
+    /// Whether the file has to get new `XTI`.
+    pub(super) fn adds(&self) -> bool {
+        !self.pairs.is_empty()
+    }
     /// The index of the `XTI` from Sheet `first` to Sheet `last` (the same
     /// for a reference to one Sheet).
     ///
@@ -44,11 +70,15 @@ impl Links {
     ) -> Result<u16> {
         let key = (caseless_key(first), caseless_key(last));
         // A pair already cited keeps its index; a new one takes the next.
+        if let Some(&index) = self.of_file.get(&key) {
+            return Ok(index);
+        }
+        let file = usize::from(self.file_count);
         if let Some(index) = self.pairs.index(&key) {
-            return fit(index, "XTI");
+            return fit(file + index, "XTI");
         }
         // `cXTI` ([MS-XLS] 2.4.106) counts at most 65,535 XTI.
-        let Some(index) = u16::try_from(self.pairs.len())
+        let Some(index) = u16::try_from(file + self.pairs.len())
             .ok()
             .filter(|&i| i < u16::MAX)
         else {
@@ -89,6 +119,20 @@ impl Links {
         if self.pairs.is_empty() {
             return Ok(Vec::new());
         }
+        // [MS-XLS] 2.4.106 ExternSheet: `cXTI`, then each XTI: `iSupBook` 0
+        // (the only SupBook), `itabFirst`, `itabLast`.
+        let mut data = Vec::with_capacity(2 + 6 * self.pairs.len());
+        let count: u16 = fit(self.pairs.len(), "cXTI")?;
+        data.extend(count.to_le_bytes());
+        self.entries(sheets, 0, &mut data);
+        let mut records = vec![sup_book(sheets.len())?];
+        records.extend(extern_sheet(&data));
+        Ok(records)
+    }
+
+    /// Appends to `data` the new `XTI`, of the `SupBook` `book`, for the
+    /// Sheets `sheets` in the order of their `BoundSheet8` records.
+    pub(super) fn entries(&self, sheets: &[&str], book: u16, data: &mut Vec<u8>) {
         // Sheet names are unique regardless of case: one key per Sheet.
         let itabs: HashMap<String, i16> = sheets
             .iter()
@@ -98,33 +142,33 @@ impl Links {
         // [MS-XLS] 2.5.344: -1 when the Sheet cannot be found, which the
         // check of the cited Sheets at `finish` (spec §5.2) prevents.
         let itab = |name: &String| itabs.get(name).copied().unwrap_or(-1);
-        // [MS-XLS] 2.4.271 SupBook, self-referencing: `ctab` is undefined and
-        // ignored; it holds the number of Sheets.
-        let ctab: u16 = fit(sheets.len(), "ctab")?;
-        let supbook = Record::new(kind::SUP_BOOK).u16(ctab).u16(SELF_REFERENCING);
-        // [MS-XLS] 2.4.106 ExternSheet: `cXTI`, then each XTI: `iSupBook` 0
-        // (the only SupBook), `itabFirst`, `itabLast`.
-        let mut data = Vec::with_capacity(2 + 6 * self.pairs.len());
-        let count: u16 = fit(self.pairs.len(), "cXTI")?;
-        data.extend(count.to_le_bytes());
         for ((first, last), ()) in self.pairs.iter() {
             // A 3D reference written backwards (`Sheet3:Sheet1`) is swapped
             // in the order of the Sheets, as Excel does (spec §9.2, Q37).
             let (first, last) = (itab(first), itab(last));
-            data.extend(0_u16.to_le_bytes());
+            data.extend(book.to_le_bytes());
             data.extend(first.min(last).to_le_bytes());
             data.extend(first.max(last).to_le_bytes());
         }
-        // [MS-XLS] 2.1.4: data beyond 8,224 bytes goes on in Continue
-        // records (`SUPBOOK = SupBook … [ExternSheet] *Continue`).
-        let mut records = vec![supbook];
-        let mut chunks = data.chunks(MAX_DATA);
-        if let Some(head) = chunks.next() {
-            records.push(Record::new(kind::EXTERN_SHEET).bytes(head));
-        }
-        records.extend(chunks.map(|chunk| Record::new(kind::CONTINUE).bytes(chunk)));
-        Ok(records)
     }
+}
+
+/// [MS-XLS] 2.4.271 `SupBook`, self-referencing: `ctab` is undefined and
+/// ignored; it holds the number of Sheets.
+pub(super) fn sup_book(sheets: usize) -> Result<Record> {
+    let ctab: u16 = fit(sheets, "ctab")?;
+    Ok(Record::new(kind::SUP_BOOK).u16(ctab).u16(SELF_REFERENCING))
+}
+
+/// The `ExternSheet` record of `data`. [MS-XLS] 2.1.4: data beyond 8,224
+/// bytes goes on in Continue records (`SUPBOOK = SupBook … [ExternSheet]
+/// *Continue`).
+pub(super) fn extern_sheet(data: &[u8]) -> impl Iterator<Item = Record> {
+    let kinds = std::iter::once(kind::EXTERN_SHEET).chain(std::iter::repeat(kind::CONTINUE));
+    let chunks = data.chunks(MAX_DATA);
+    kinds
+        .zip(chunks)
+        .map(|(kind, chunk)| Record::new(kind).bytes(chunk))
 }
 
 /// Bytes counted for the `XTI` of the pair `key`.

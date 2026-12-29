@@ -37,6 +37,11 @@ impl FormulaContext {
     pub(in crate::xls) fn new(sheets: Vec<String>, links: LinkTable) -> Self {
         Self { sheets, links }
     }
+
+    /// The names of the Sheets of every `BoundSheet8`, and the links.
+    pub(in crate::xls) fn links(&self) -> (&[String], &LinkTable) {
+        (&self.sheets, &self.links)
+    }
 }
 
 /// The Formula of `rgce` in Canonical Formula Syntax, with its `=`; `None`
@@ -938,6 +943,88 @@ fn moved(row: u16, column: u16, origin: Option<Origin>) -> (u16, u16) {
         (column & !ptg::COLUMN) | (from_column.wrapping_add(column & ptg::COLUMN) % COLUMNS)
     };
     (row, column)
+}
+
+/// The `rgce` of a shared Formula as that of the Cell at `origin` alone: each
+/// [MS-XLS] 2.5.198.88 `PtgRefN` and 2.5.198.31 `PtgAreaN` becomes the
+/// `PtgRef` or `PtgArea` of the Cells it points to from there, in as many
+/// bytes, and every other Ptg stays as it is, with its `RgbExtra`. `None` for
+/// a Ptg that is unknown or cut short.
+pub(in crate::xls) fn unshare(rgce: &[u8], origin: Origin) -> Option<Vec<u8>> {
+    let mut out = rgce.to_vec();
+    let mut at = 0;
+    while let Some(&ptg) = rgce.get(at) {
+        let after = rgce.get(at + 1..)?;
+        let classed = (ptg & ptg::CLASS != 0).then_some(ptg & ptg::TYPE);
+        let size = match (classed, ptg) {
+            (Some(ptg::REF_N), _) => {
+                let (row, column) = moved_at(out.get_mut(at + 1..at + 5)?, origin)?;
+                out[at] = ptg - (ptg::REF_N - ptg::REF);
+                out.get_mut(at + 1..at + 3)?.copy_from_slice(&row);
+                out.get_mut(at + 3..at + 5)?.copy_from_slice(&column);
+                4
+            }
+            (Some(ptg::AREA_N), _) => {
+                let area = out.get_mut(at + 1..at + 9)?;
+                let (rows, columns) = area.split_at_mut(4);
+                for (row, column) in rows.chunks_mut(2).zip(columns.chunks_mut(2)) {
+                    let cell = [row[0], row[1], column[0], column[1]];
+                    let (new_row, new_column) = moved_at(&cell, origin)?;
+                    row.copy_from_slice(&new_row);
+                    column.copy_from_slice(&new_column);
+                }
+                out[at] = ptg - (ptg::AREA_N - ptg::AREA);
+                8
+            }
+            (Some(classed), _) => match classed {
+                ptg::FUNC | ptg::MEM_FUNC => MEM_FUNC_LENGTH,
+                ptg::FUNC_VAR => 3,
+                ptg::NAME | ptg::REF | ptg::REF_ERR => 4,
+                ptg::MEM_AREA
+                | ptg::MEM_ERR
+                | ptg::MEM_NO_MEM
+                | ptg::NAME_X
+                | ptg::REF_3D
+                | ptg::REF_ERR_3D => MEM_LENGTH,
+                ptg::ARRAY => ARRAY_LENGTH,
+                ptg::AREA | ptg::AREA_ERR => 8,
+                ptg::AREA_3D | ptg::AREA_ERR_3D => 10,
+                _ => return None,
+            },
+            (None, ptg::ADD..=ptg::PERCENT | ptg::PAREN | ptg::MISS_ARG) => 0,
+            (None, ptg::ERR | ptg::BOOL) => 1,
+            (None, ptg::INT) => 2,
+            (None, ptg::NUM) => 8,
+            // `cch` and `fHighByte`, then the characters.
+            (None, ptg::STR) => {
+                let (&count, &flags) = (after.first()?, after.get(1)?);
+                let width = if flags & HIGH_BYTE != 0 { 2 } else { 1 };
+                2 + usize::from(count) * width
+            }
+            // The PtgAttr tokens are three bytes after the first, but
+            // PtgAttrChoose, with its offsets.
+            (None, ptg::ATTR) => match *after.get(..3)? {
+                [ptg::ATTR_CHOOSE, low, high] => {
+                    3 + 2 * (usize::from(u16::from_le_bytes([low, high])) + 1)
+                }
+                _ => 3,
+            },
+            _ => return None,
+        };
+        at += 1 + size;
+    }
+    (at == rgce.len()).then_some(out)
+}
+
+/// The row and the column field of the `RgceLocRel` in `cell` as those of the
+/// Cell at `origin`.
+fn moved_at(cell: &[u8], origin: Origin) -> Option<([u8; 2], [u8; 2])> {
+    let &[r0, r1, c0, c1] = cell else {
+        return None;
+    };
+    let (row, column) = (u16::from_le_bytes([r0, r1]), u16::from_le_bytes([c0, c1]));
+    let (row, column) = moved(row, column, Some(origin));
+    Some((row.to_le_bytes(), column.to_le_bytes()))
 }
 
 /// The `iftab` of a function called by name ([MS-XLS] 2.5.198.17 Ftab).

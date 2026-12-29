@@ -98,7 +98,7 @@ pub struct Reader<R> {
     /// The error that made the Reader unusable (spec §8.2).
     poisoned: Poison,
     /// What the Formulas point to (spec §9.2).
-    formulas: Arc<FormulaContext>,
+    pub(super) formulas: Arc<FormulaContext>,
     /// Send but not Sync (spec §4.3).
     _not_sync: PhantomData<Cell<()>>,
 }

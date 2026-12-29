@@ -35,8 +35,8 @@ mod editor_rows;
 mod editor_strings;
 mod editor_styles;
 mod editor_xls;
-mod editor_xls_styles;
-mod export;
+mod editor_xls_formulas;
+mod editor_xls_styles;mod export;
 mod formula_errors;
 mod frozen_panes;
 #[path = "common/helpers.rs"]

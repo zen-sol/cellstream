@@ -15,6 +15,7 @@ pub(crate) mod kind {
     pub const EOF: u16 = 0x000A;
     pub const CALC_COUNT: u16 = 0x000C;
     pub const CALC_MODE: u16 = 0x000D;
+    pub const RECALC_ID: u16 = 0x01C1;
     pub const CALC_PRECISION: u16 = 0x000E;
     pub const CALC_REF_MODE: u16 = 0x000F;
     pub const CALC_DELTA: u16 = 0x0010;
@@ -76,6 +77,10 @@ pub(crate) mod kind {
     pub const INTERFACE_HDR: u16 = 0x00E1;
     pub const INTERFACE_END: u16 = 0x00E2;
     pub const MERGE_CELLS: u16 = 0x00E5;
+    pub const MSO_DRAWING_GROUP: u16 = 0x00EB;
+    pub const SX_EX: u16 = 0x00F1;
+    pub const RTD: u16 = 0x0813;
+    pub const HF_PICTURE: u16 = 0x0866;
     pub const BK_HIM: u16 = 0x00E9;
     pub const SST: u16 = 0x00FC;
     pub const LABEL_SST: u16 = 0x00FD;

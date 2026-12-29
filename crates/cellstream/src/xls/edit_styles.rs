@@ -644,6 +644,13 @@ impl NewStyles {
         Ok(id)
     }
 
+    /// [MS-XLS] 2.4.127 Formula `fFill`: whether the XF `xf` aligns with a
+    /// fill or a center-across-selection.
+    pub(super) fn fills(&self, xf: u16) -> bool {
+        let xf = self.xfs.get(usize::from(xf));
+        xf.is_some_and(|xf| matches!(xf.data[6] & 0x07, 4 | 6))
+    }
+
     /// Whether any XF is added.
     pub(super) fn any(&self) -> bool {
         self.xfs.len() > self.first
@@ -749,6 +756,14 @@ impl NewStyles {
         }
     }
 
+    /// `location` with the name of the Sheet at `sheet`.
+    pub(super) fn named(&self, location: Location, sheet: u64) -> Location {
+        match self.sheets.get(&sheet) {
+            Some(name) => location.with_sheet(name),
+            None => location,
+        }
+    }
+
     /// Takes the XF of a Cell, a row or a column of the Sheet at `sheet` that
     /// stays as it is: one past the XF records would take a new one that is
     /// not for it.
@@ -765,10 +780,7 @@ impl NewStyles {
         if usize::from(xf) < self.first || !self.any() {
             return Ok(());
         }
-        let mut location = at(Location::default());
-        if let Some(name) = self.sheets.get(&sheet) {
-            location = location.with_sheet(name);
-        }
+        let location = self.named(at(Location::default()), sheet);
         Err(broken("the Style points past the cell formats").with_location(location))
     }
 }

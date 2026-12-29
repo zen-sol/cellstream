@@ -6,12 +6,13 @@
 mod compiler;
 pub(super) use compiler::{Compiled, Holder, compile};
 mod decompiler;
-pub(super) use decompiler::FormulaContext;
 use decompiler::decompile;
+pub(super) use decompiler::{FormulaContext, unshare};
 #[rustfmt::skip]
 mod ftab;
 mod ptg;
 pub(super) use ptg::EXP as PTG_EXP;
+pub(super) use ptg::TBL as PTG_TBL;
 #[rustfmt::skip]
 mod functions;
 
