@@ -12,8 +12,8 @@ use std::path::Path;
 use std::time::SystemTime;
 
 use cellstream::{
-    CellInput, CellRange, Color, EditOptions, Editor, ErrorKind, ErrorValue, Font, Format,
-    ReadOptions, Reader, RichText, SaveOptions, Style, TextRun, Value, WriteOptions, edit_path,
+    CellInput, Color, EditOptions, Editor, ErrorKind, ErrorValue, Font, Format, ReadOptions,
+    Reader, RichText, SaveOptions, Style, TextRun, Value, WriteOptions, edit_path,
 };
 
 #[path = "common/files.rs"]
@@ -386,7 +386,7 @@ fn values(file: &[u8], sheet: &str) -> Vec<((u32, u16), String, bool)> {
 }
 
 /// The records of the Workbook stream of an xls: position, kind, data.
-fn records(file: &[u8]) -> Vec<(u64, u16, Vec<u8>)> {
+pub(crate) fn records(file: &[u8]) -> Vec<(u64, u16, Vec<u8>)> {
     let entries = entries(file).unwrap();
     let (_, stream, _) = entries.iter().find(|e| e.0 == "/Workbook").unwrap();
     let mut records = Vec::new();
@@ -419,7 +419,7 @@ const CELLS: [u16; 8] = [
 
 /// Checks what [MS-XLS] 2.4.78, 2.4.90, 2.4.144 and 2.4.221 say of the cell
 /// table of every worksheet.
-fn assert_cell_tables(file: &[u8]) {
+pub(crate) fn assert_cell_tables(file: &[u8]) {
     let records = records(file);
     let at = |position: u64| records.iter().position(|r| r.0 == position).unwrap();
     for (start, (_, kind, _)) in records.iter().enumerate() {
@@ -1185,15 +1185,9 @@ fn strings_that_an_xls_cannot_take_are_refused() {
 fn the_changes_of_an_xls_are_unsupported_for_now() {
     let file = fs::read(fixture("excel-02-values.xls")).unwrap();
     let mut editor = open(file, EditOptions::default()).unwrap();
-    let range = CellRange::new(0, 0, 0, 0).unwrap();
-    let date = cellstream::Date::new(2026, 1, 2).unwrap();
     for result in [
-        editor.set_cell(0, 0, CellInput::new(date)),
         editor.set_cell(0, 0, CellInput::new(2.0).with_formula("=1+1")),
         editor.append_row([(0, CellInput::new(1.0))]),
-        editor.add_style(&Style::default()).map(drop),
-        editor.set_style(range, &Style::default()),
-        editor.clear_style(range),
     ] {
         assert_eq!(result.unwrap_err().kind(), ErrorKind::UnsupportedFormat);
     }

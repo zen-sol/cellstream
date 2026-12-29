@@ -12,6 +12,7 @@ pub(crate) mod container;
 mod decrypt;
 mod edit_cells;
 mod edit_strings;
+mod edit_styles;
 #[cfg(fuzzing)]
 pub(crate) use decrypt::fuzz_file_pass;
 mod editor;

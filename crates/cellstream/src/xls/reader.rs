@@ -71,7 +71,7 @@ pub struct Reader<R> {
     /// The Styles, one per XF record (spec §5.3).
     pub(super) styles: Vec<Style>,
     /// What the Number Format of each Style makes of a serial (spec §5.1).
-    date_kinds: Vec<Option<DateKind>>,
+    pub(super) date_kinds: Vec<Option<DateKind>>,
     /// The name and the size of the Normal font.
     pub(crate) normal_font: Font,
     /// The Fonts of the runs of the Rich Texts.
@@ -86,7 +86,7 @@ pub struct Reader<R> {
     /// The stream position of the BOF of each Sheet.
     pub(super) positions: Vec<u64>,
     /// The Workbook uses the 1904 date system ([MS-XLS] 2.4.77).
-    date1904: bool,
+    pub(super) date1904: bool,
     /// The Sheet chosen with `select_sheet`.
     selected: Option<usize>,
     /// The rows of the selected Sheet.

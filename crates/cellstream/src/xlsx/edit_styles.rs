@@ -139,14 +139,16 @@ impl Patch {
         })
     }
 
-    /// The cell format that a Cell of cell format `own` starts from, and the
-    /// Style of `registry` set over it.
-    pub(super) fn over(
+    /// The cell format that a Cell of cell format `own` starts from, in a
+    /// Workbook whose default one is `default`, and the Style of `registry`
+    /// set over it.
+    pub(crate) fn over(
         self,
         own: usize,
+        default: usize,
         registry: Option<&StyleRegistry>,
     ) -> (usize, Option<&Style>) {
-        let own = if self.cleared { 0 } else { own };
+        let own = if self.cleared { default } else { own };
         let style = self.style.zip(registry);
         (own, style.and_then(|(id, registry)| registry.get(id)))
     }
@@ -238,7 +240,7 @@ impl RowStyles {
     }
 
     /// What the edits do to the Cell of the current row at `column`.
-    pub(super) fn at(&self, column: u32) -> Option<Patch> {
+    pub(crate) fn at(&self, column: u32) -> Option<Patch> {
         self.from(column)
             .first()
             .filter(|(first, ..)| *first <= column)
@@ -256,7 +258,7 @@ impl RowStyles {
 
     /// The columns of the current row, from `column` on, whose Cells are made
     /// if they are not there: the first and the last of each run.
-    pub(super) fn made(&self, column: u32) -> impl Iterator<Item = (u32, u32)> {
+    pub(crate) fn made(&self, column: u32) -> impl Iterator<Item = (u32, u32)> {
         self.from(column)
             .iter()
             .filter(|(.., patch)| patch.creates)
@@ -365,6 +367,17 @@ fn whole(
     }
 }
 
+/// Whether a Number Format that makes `kind` of a serial shows a date of
+/// built-in Number Format `format`: a Date or a `DateTime` under any format
+/// with a date, a Duration under a time or an elapsed time (spec §9.6).
+pub(crate) fn shows(kind: Option<DateKind>, format: u16) -> bool {
+    match kind {
+        Some(DateKind::Duration) => format == DURATION_FORMAT,
+        Some(DateKind::Date | DateKind::DateTime) => format != DURATION_FORMAT,
+        None => false,
+    }
+}
+
 /// The cell formats of the changed Cells.
 #[derive(Default)]
 pub(super) struct CellFormats {
@@ -414,13 +427,14 @@ impl CellFormats {
         registry: Option<&StyleRegistry>,
         budget: &mut MemoryBudget,
     ) -> Result<usize> {
-        let (own, set) = patch.map_or((own, None), |patch| patch.over(own, registry));
+        let (own, set) = patch.map_or((own, None), |patch| patch.over(own, 0, registry));
         let id = patch.and_then(|patch| patch.style);
         // Spec §8.4: an index past the list is the default.
         let from = if own < self.kinds.len() { own } else { 0 };
         // A Number Format given with a Style always wins (user decision, D8).
         let date = date.filter(|&format| {
-            set.is_none_or(|style| style.number_format.is_none()) && !self.shows(from, format)
+            let kind = self.kinds.get(from).copied().flatten();
+            set.is_none_or(|style| style.number_format.is_none()) && !shows(kind, format)
         });
         let Some(tables) = &mut self.tables else {
             return Ok(own);
@@ -437,17 +451,6 @@ impl CellFormats {
         budget.reserve(ENTRY_ESTIMATE)?;
         self.known.insert(key, index);
         Ok(index)
-    }
-
-    /// Whether the cell format `own` shows a date of built-in Number Format
-    /// `format`: a Date or a `DateTime` under any format with a date, a
-    /// Duration under a time or an elapsed time (spec §9.6).
-    fn shows(&self, own: usize, format: u16) -> bool {
-        match self.kinds.get(own).copied().flatten() {
-            Some(DateKind::Duration) => format == DURATION_FORMAT,
-            Some(DateKind::Date | DateKind::DateTime) => format != DURATION_FORMAT,
-            None => false,
-        }
     }
 
     /// Whether any entry has to be added.

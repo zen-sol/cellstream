@@ -42,8 +42,7 @@ impl OpenedPath {
 /// does not read, such as charts and macros.
 ///
 /// xlsx and ods for now: csv gives [`ErrorKind::UnsupportedFormat`], and so
-/// does every change of an xls but the Numbers, Bools, Error Values, Strings
-/// and Rich Texts of its Cells and their emptying.
+/// does every change of an xls but the Values and the Styles of its Cells.
 ///
 /// Saving closes the Editor; dropping it discards the changes. Nothing
 /// checks whether another program changed the file in the meantime: the last
