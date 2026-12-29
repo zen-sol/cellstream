@@ -27,7 +27,7 @@ use crate::{CellInput, CellRange, Error, Location, PageOrientation, Result, Shee
 pub(crate) const MAX_ROW: u32 = 65_535;
 pub(crate) const MAX_COLUMN: u16 = 255;
 /// [MS-XLS] 2.4.78 `DBCell`: rows per block.
-const BLOCK_ROWS: u32 = 32;
+pub(super) const BLOCK_ROWS: u32 = 32;
 /// [MS-XLS] 2.4.168: ranges per `MergeCells` record.
 const MERGES_PER_RECORD: usize = 1026;
 /// The grid of BIFF8.
@@ -37,7 +37,7 @@ pub(crate) const GRID: Grid = Grid {
     name: "the grid of 65,536 rows by 256 columns",
 };
 /// Row height of an Arial 10 sheet, in twips.
-const ROW_HEIGHT: u16 = 255;
+pub(super) const ROW_HEIGHT: u16 = 255;
 /// Bytes of a Row record, header included.
 const ROW_RECORD_LEN: usize = 20;
 /// Bytes of the `DBCell` record of a full block, header included: `dbRtrw`
@@ -51,7 +51,7 @@ const WS_BOOL_FLAGS: u16 = 0x00C1;
 /// Spec §5.4: the default width of a column, in characters.
 const DEFAULT_COLUMN_WIDTH: u16 = 8;
 /// [MS-XLS] 2.4.221 Row: `reserved3`, which must be 1, with `ixfe` 0.
-const ROW_RESERVED3: u32 = 0x0100;
+pub(super) const ROW_RESERVED3: u32 = 0x0100;
 /// [MS-XLS] 2.4.346 Window2: gridlines, headings, zeros, default gridline
 /// colour, outline symbols.
 const WINDOW2_FLAGS: u16 = 0x00B6;
@@ -94,6 +94,10 @@ impl CellRecord {
             records,
         }
     }
+
+    pub(crate) fn records(&self) -> &[Record] {
+        &self.records
+    }
 }
 
 /// Adds an empty cell to `cells`, those before it in the row: a `Blank` or
@@ -123,7 +127,7 @@ pub(crate) fn push_number(cells: &mut Vec<CellRecord>, at: (u16, u16), xf: u16, 
 /// Adds the cell at `row` and `column` to `cells`: a record of type
 /// `single` with `entry`, its XF index and its value, or one more entry of
 /// the record of the cell beside it, which becomes a `many`.
-fn push_entry(
+pub(super) fn push_entry(
     cells: &mut Vec<CellRecord>,
     (row, column): (u16, u16),
     [single, many]: [u16; 2],
