@@ -10,7 +10,8 @@ use cellstream::{CsvOptions, Format, ReadOptions};
 /// `51832.xls`, `pwtest2.xls`, `60320-protected.xlsx`,
 /// `agile-encrypted-excel.xlsx`, `protected_sha512.xlsx` and
 /// `encrypted_standard_libreoffice_unicode_password.xlsx` is not known.
-const PASSWORDS: [(&str, &str); 14] = [
+const PASSWORDS: [(&str, &str); 15] = [
+    ("protection-encrypted-written-resaved.xlsx", "pàss€1"),
     ("35897-type4.xls", "freedom"),
     ("encryptAES.xlsx", "password"),
     ("encryptSHA1.xlsx", "password"),
@@ -40,11 +41,16 @@ pub(crate) fn read_options(path: &Path) -> ReadOptions {
             .format(Format::Csv)
             .csv(CsvOptions::default().infer_types(true));
     }
-    let password = PASSWORDS
-        .iter()
-        .find(|(name, _)| path.file_name().is_some_and(|file| file == *name));
-    match password {
-        Some((_, password)) => ReadOptions::default().password(*password),
+    match password(path) {
+        Some(password) => ReadOptions::default().password(password),
         None => ReadOptions::default(),
     }
+}
+
+/// The password of the file at `path`, if it is a known encrypted one.
+pub(crate) fn password(path: &Path) -> Option<&'static str> {
+    PASSWORDS
+        .iter()
+        .find(|(name, _)| path.file_name().is_some_and(|file| file == *name))
+        .map(|&(_, password)| password)
 }

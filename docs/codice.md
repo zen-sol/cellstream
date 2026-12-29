@@ -135,7 +135,7 @@ Ogni modulo registra le sue funzioni e classi con un proprio `register(module)`:
 |---|---|
 | I test di integrazione in un binario solo, che elenca i file (`mod nome;`, e una guardia fallisce se ne manca uno): uno solo si esegue con `cargo test --test all nome::`. `memory.rs` e `budget_ceiling.rs` restano binari propri, perché contano la memoria del processo | `tests/all.rs` |
 | La lettura col budget minimo accanto a quella di default (`reads_the_same`, `Facts`), per `budget.rs` e `corpus.rs` | `smallest_budget.rs` |
-| Dump testuale di tutto ciò che il Reader dà | `dump.rs` |
+| Dump testuale di tutto ciò che il Reader dà, anche con una Cell senza Value o lasciata fuori (`dump_seeing`) | `dump.rs` |
 | Fixture e file di una cartella | `files.rs` |
 | Opzioni di lettura di un file del corpus | `options.rs` |
 | Un lavoro per file su tutti i core | `parallel.rs` |

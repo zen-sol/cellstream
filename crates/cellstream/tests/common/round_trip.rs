@@ -24,8 +24,9 @@ use std::io::Cursor;
 
 use cellstream::{
     ArrayKind, CellInput, CellRange, CsvOptions, Date, DateTime, DocumentProperties, Duration,
-    ErrorValue, Font, Format, HAlign, PageOrientation, ReadOptions, Reader, RichText, Script,
-    SheetOptions, SheetVisibility, Style, TextRun, Underline, VAlign, Value, WriteOptions, Writer,
+    EditOptions, Editor, ErrorValue, Font, Format, HAlign, PageOrientation, ReadOptions, Reader,
+    RichText, SaveOptions, Script, SheetOptions, SheetVisibility, Style, TextRun, Underline,
+    VAlign, Value, WriteOptions, Writer,
 };
 use proptest::prelude::*;
 use proptest::test_runner::TestCaseError;
@@ -154,6 +155,91 @@ pub(crate) fn check(format: Format, workbook: &Workbook) -> Result<(), TestCaseE
     let comparable = |read| without_run_colors(workbook, &formats, read);
     same(
         &comparable(&normalize_for(format, workbook)),
+        &comparable(&read),
+        &formats,
+    )
+}
+
+/// Writes `workbook` as xlsx, changes its Cells and those of `edits` with an
+/// Editor, taking the Values of `edits`, and reads it back: the same as
+/// `workbook` with those Values, without any Cached Result (§9.6).
+pub(crate) fn check_edited(workbook: &Workbook, edits: &Workbook) -> Result<(), TestCaseError> {
+    let format = Format::Xlsx;
+    let bytes = write(format, workbook).map_err(|error| fail("write", &error))?;
+    // What the file holds: its Cells have the default Number Formats of the
+    // dates, which a new Value keeps.
+    let mut expected = read(format, bytes.clone())
+        .map_err(|error| TestCaseError::fail(format!("read: {error}")))?;
+    expected.normal_font = workbook.normal_font;
+    let mut editor = Editor::open(Cursor::new(bytes), EditOptions::default())
+        .map_err(|error| fail("open", &error))?;
+    let edited = expected.sheets.iter_mut().zip(&edits.sheets);
+    let mut changed = false;
+    for (at, (sheet, source)) in edited.enumerate() {
+        editor
+            .select_sheet(at)
+            .map_err(|error| fail("select", &error))?;
+        // A covered Cell and one of an array are refused or empty the others.
+        let mut fixed = array_cells(sheet);
+        for &range in &sheet.merges {
+            let first = (range.first_row(), range.first_column());
+            fixed.extend(positions(range).filter(|&at| at != first));
+        }
+        // The Cells of the file take the first Values, the new ones the rest.
+        let targets: Vec<_> = sheet.cells.keys().chain(source.cells.keys()).collect();
+        let targets: Vec<(u32, u16)> = targets.into_iter().copied().collect();
+        for (&to, from) in targets.iter().zip(source.cells.values()) {
+            if fixed.contains(&to) {
+                continue;
+            }
+            let style = sheet.cells.get(&to).and_then(|cell| cell.style.as_ref());
+            // The Editor replaces a Number Format that does not show a date,
+            // the Writer keeps the one it is given (D8).
+            let is_date = matches!(
+                from.value,
+                Owned::Date(_) | Owned::DateTime(_) | Owned::Duration(_)
+            );
+            if is_date && style.is_some_and(|style| style.number_format.is_some()) {
+                continue;
+            }
+            let input = match &from.rich_text {
+                Some(rich_text) => CellInput::new(rich_text),
+                None => CellInput::new(from.value.as_value()),
+            };
+            editor
+                .set_cell(to.0, to.1, input)
+                .map_err(|error| fail("set_cell", &error))?;
+            changed = true;
+            let cell = sheet.cells.entry(to).or_insert(Cell {
+                value: Owned::Empty,
+                rich_text: None,
+                style: None,
+                formula: None,
+            });
+            cell.value = from.value.clone();
+            cell.rich_text.clone_from(&from.rich_text);
+            cell.formula = None;
+        }
+    }
+    let saved = editor
+        .save(Vec::new(), SaveOptions::default())
+        .map_err(|error| fail("save", &error))?;
+    // With no change at all, the Cached Results stay.
+    for sheet in expected.sheets.iter_mut().filter(|_| changed) {
+        let in_arrays = array_cells(sheet);
+        for (at, cell) in &mut sheet.cells {
+            if cell.formula.is_some() || in_arrays.contains(at) {
+                cell.value = Owned::Empty;
+                cell.rich_text = None;
+            }
+        }
+    }
+    let read =
+        read(format, saved).map_err(|error| TestCaseError::fail(format!("read: {error}")))?;
+    let formats = [format];
+    let comparable = |read| without_run_colors(workbook, &formats, read);
+    same(
+        &comparable(&normalize_for(format, &expected)),
         &comparable(&read),
         &formats,
     )

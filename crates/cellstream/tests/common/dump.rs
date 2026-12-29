@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::io::{Read, Seek};
 use std::path::Path;
 
-use cellstream::{ReadOptions, Reader, open_path};
+use cellstream::{CellRef, ReadOptions, Reader, SheetKind, open_path};
 
 /// Calls `line` with every fact of the Workbook at `path`, read with
 /// `options`: see [`dump_reader`].
@@ -23,6 +23,18 @@ pub(crate) fn dump(
 /// its merged ranges. Stops at the first error, which it returns.
 pub(crate) fn dump_reader<R: Read + Seek>(
     reader: &mut Reader<R>,
+    line: impl FnMut(String),
+) -> cellstream::Result<()> {
+    dump_seeing(reader, |_, _, _, _, _| Some(true), line)
+}
+
+/// [`dump_reader`], with `see` called for each Cell with the index and the
+/// kind of its Sheet, its row and its column. It says how the Cell goes in
+/// the dump: `None` for not at all, `Some(false)` without its Value, as
+/// after a change that drops the Cached Results.
+pub(crate) fn dump_seeing<R: Read + Seek>(
+    reader: &mut Reader<R>,
+    mut see: impl FnMut(usize, SheetKind, u32, u16, CellRef<'_>) -> Option<bool>,
     mut line: impl FnMut(String),
 ) -> cellstream::Result<()> {
     let sheets: Vec<_> = reader
@@ -99,15 +111,20 @@ pub(crate) fn dump_reader<R: Read + Seek>(
                     break;
                 };
                 row.cells()
-                    .map(|(column, cell)| {
-                        (
+                    .filter_map(|(column, cell)| {
+                        let (value, rich_text) = if see(at, *kind, row.index(), column, cell)? {
+                            (format!("{:?}", cell.value()), cell.rich_text())
+                        } else {
+                            ("Empty".to_owned(), None)
+                        };
+                        Some((
                             row.index(),
                             column,
-                            format!("{:?}", cell.value()),
+                            value,
                             cell.style(),
                             cell.formula().map(std::borrow::Cow::into_owned),
-                            cell.rich_text(),
-                        )
+                            rich_text,
+                        ))
                     })
                     .collect()
             };
