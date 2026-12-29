@@ -6,6 +6,7 @@
 //! complete only at the end (spec §9.2).
 
 mod add_in_names;
+mod append;
 mod cell;
 mod cell_order;
 pub(crate) mod container;

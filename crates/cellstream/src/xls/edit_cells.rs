@@ -4,28 +4,35 @@
 //! blocks ([MS-XLS] 2.4.78) that change get their `DBCell` again, and `Index`
 //! (2.4.144), `Dimensions` (2.4.90) and `Row` (2.4.221) stay true.
 
+use std::cell::RefCell;
+use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Read, Seek, Write};
 use std::ops::Range;
 
+use super::append::{
+    Appended, Content, NewRows, Placed, PlacedRows, Row, no_room, read_failed, read_row,
+};
 use super::edit_formulas::{
-    Gone, NewFormula, Rules, expand, fill_arrays, in_array_records, master_of,
+    Below, Gone, NewFormula, Rules, expand, fill_arrays, in_array_records, master_of,
 };
 use super::edit_styles::NewStyles;
 use super::record::{Record, kind};
 use super::records::{Records, broken};
 use super::rows::{RK_REC, is_table_record};
 use super::sheet::{
-    BLOCK_ROWS, CellRecord, MAX_COLUMN, ROW_HEIGHT, ROW_RESERVED3, push_blank, push_entry,
+    BLOCK_ROWS, CellRecord, MAX_COLUMN, MAX_ROW, ROW_HEIGHT, ROW_RESERVED3, push_blank, push_entry,
     push_number,
 };
 use super::stylesheet::DEFAULT_XF;
 use crate::error::fit;
 use crate::le::{get_u32, u16_at};
 use crate::memory::{Charge, MemoryBudget};
+use crate::xlsx::append::last_taken;
 use crate::xlsx::edit_strings::Text;
 use crate::xlsx::edit_styles::Patch;
-use crate::{Error, ErrorKind, Location, Result};
+use crate::xlsx::pivot::Pivot;
+use crate::{CellRange, Error, ErrorKind, Location, Result};
 
 /// Estimated bytes of what is kept of a row in one of the maps.
 const ROW_ESTIMATE: usize = 64;
@@ -61,6 +68,16 @@ impl Written {
         }
     }
 }
+
+/// Compiles the Formula of an added Cell, with its Cached Result and the range
+/// of an array.
+pub(super) type Compile<'a> =
+    dyn FnMut(&str, (Written, Option<CellRange>), &mut MemoryBudget) -> Result<NewFormula> + 'a;
+
+/// Gives a text its index in the Shared Strings Table: it takes it with the XF
+/// that its Cell had and what the edits do to it.
+pub(super) type Label<'a> =
+    dyn FnMut(&Text, (u16, Option<Patch>), &mut NewStyles, &mut MemoryBudget) -> Result<u32> + 'a;
 
 /// What the writing of a changed Sheet takes from the save.
 pub(super) struct Output<'a> {
@@ -136,6 +153,16 @@ pub(super) struct SheetEdit {
     db_cells: usize,
     /// The `LabelSst` records of the changed Cells.
     pub(super) labels: u32,
+    /// The rows with a `Row` record, of those that may take new Cells, and
+    /// whether the new ones get one.
+    made: BTreeSet<u16>,
+    with_rows: bool,
+    /// The row that the added rows start at, what they may meet there, and
+    /// where each with Cells waits.
+    first: u32,
+    below: Below,
+    added: BTreeMap<u16, u64>,
+    added_rows: Option<RefCell<PlacedRows>>,
 }
 
 /// The bytes of an entry of a cell record, which start at the fourth one with
@@ -211,8 +238,9 @@ fn cells_of(record: u16, data: &[u8]) -> Option<(u16, impl Iterator<Item = (u16,
 }
 
 /// Reads the Sheet of index `sheet` at `position` and finds where the changes
-/// of `cells` and of its Styles go; `styles` takes the XF records that they
-/// need.
+/// of `cells` and of its Styles go, and, if `appending`, the row that the added
+/// ones start at; `styles` takes the XF records that the changes need.
+/// [`SheetEdit::place`] ends the work.
 ///
 /// # Errors
 ///
@@ -224,7 +252,7 @@ fn cells_of(record: u16, data: &[u8]) -> Option<(u16, impl Iterator<Item = (u16,
 pub(super) fn survey<R: Read + Seek>(
     records: &mut Records<R>,
     (sheet, position, name): (usize, u64, &str),
-    mut cells: Cells,
+    (mut cells, appending): (Cells, bool),
     styles: &mut NewStyles,
     charge: &mut Charge,
     budget: &mut MemoryBudget,
@@ -235,7 +263,7 @@ pub(super) fn survey<R: Read + Seek>(
         return Err(broken("a Sheet does not start with a BOF record"));
     }
     let rows: BTreeSet<u16> = cells.keys().map(|&(row, _)| row).collect();
-    let mut rules = Rules::new(name, cells.keys().copied(), arrays);
+    let mut rules = Rules::new(name, cells.keys().copied(), arrays, appending);
     let edit = SheetEdit {
         sheet,
         position,
@@ -256,14 +284,20 @@ pub(super) fn survey<R: Read + Seek>(
         indexed: false,
         db_cells: 0,
         labels: 0,
+        made: BTreeSet::new(),
+        with_rows: false,
+        first: 0,
+        below: Below::default(),
+        added: BTreeMap::new(),
+        added_rows: None,
     };
     let mut found = Survey {
         edit,
         rows,
         styled: styles.next_row(sheet, 0).is_some(),
         name,
-
-        made: BTreeSet::new(),
+        appending,
+        last: None,
         filled: BTreeSet::new(),
         block: None,
         has_cells: false,
@@ -301,24 +335,27 @@ pub(super) fn survey<R: Read + Seek>(
             records.read(&mut more)?;
             rules.go_on(&more, charge, budget)?;
         }
-        found.read((record, &data), at, styles, charge, budget)?;
+        let replaced = record == kind::FORMULA && rules.replaced(&data);
+        found.read((record, &data), replaced, at, styles, charge, budget)?;
     }
     let Survey {
         mut edit,
-        made,
         block,
         has_cells,
+        last,
         ..
     } = found;
     if let Some(block) = block {
         charge.push(&mut edit.blocks, block, budget)?;
     }
     edit.table_end = table_end.unwrap_or_default();
-    edit.gone = rules.end()?;
+    (edit.gone, edit.below) = rules.end()?;
     // Some producers write no Row record at all: then none is added.
-    let with_rows = !edit.blocks.is_empty() || !has_cells;
+    edit.with_rows = !edit.blocks.is_empty() || !has_cells;
+    if appending {
+        edit.first = edit.first_added(last);
+    }
     edit.format(styles, charge, budget)?;
-    edit.place(&made, with_rows);
     Ok(edit)
 }
 
@@ -331,8 +368,10 @@ struct Survey<'a> {
     styled: bool,
     /// The name of the Sheet, for errors.
     name: &'a str,
-    /// The rows with a `Row` record, of those that may take new Cells.
-    made: BTreeSet<u16>,
+    /// Rows are added, which may make Cells in any row.
+    appending: bool,
+    /// The last row with a Value or a Formula that no change takes away.
+    last: Option<u32>,
     /// The changed Cells with a content, which count over the blank ones
     /// (spec §9.2).
     filled: BTreeSet<(u16, u16)>,
@@ -346,6 +385,7 @@ impl Survey<'_> {
     fn read(
         &mut self,
         (record, data): (u16, &[u8]),
+        replaced: bool,
         at: u64,
         styles: &mut NewStyles,
         charge: &mut Charge,
@@ -370,7 +410,7 @@ impl Survey<'_> {
                     charge.push(&mut edit.blocks, block, budget)?;
                 }
             }
-            _ => self.cells(record, data, styles, charge, budget)?,
+            _ => self.cells((record, data), replaced, styles, charge, budget)?,
         }
         Ok(())
     }
@@ -389,8 +429,8 @@ impl Survey<'_> {
             last: row,
         };
         self.block.get_or_insert(new).add(row);
-        if self.styled || self.rows.contains(&row) {
-            if self.made.insert(row) {
+        if self.styled || self.appending || self.rows.contains(&row) {
+            if self.edit.made.insert(row) {
                 charge.add(budget, ROW_ESTIMATE)?;
             }
             if let Some(xf) = row_format(data)? {
@@ -402,8 +442,8 @@ impl Survey<'_> {
 
     fn cells(
         &mut self,
-        record: u16,
-        data: &[u8],
+        (record, data): (u16, &[u8]),
+        replaced: bool,
         styles: &mut NewStyles,
         charge: &mut Charge,
         budget: &mut MemoryBudget,
@@ -415,7 +455,7 @@ impl Survey<'_> {
         let blank = matches!(record, kind::BLANK | kind::MUL_BLANK);
         styles.go(self.edit.sheet, row.into(), budget)?;
         // Whether the row may take new Cells.
-        let takes = self.rows.contains(&row) || styles.made().next().is_some();
+        let takes = self.appending || self.rows.contains(&row) || styles.made().next().is_some();
         if !takes && !self.styled {
             return Ok(());
         }
@@ -437,6 +477,9 @@ impl Survey<'_> {
                 *word |= 1 << (column % 64);
             }
             if !self.edit.cells.contains_key(&key) {
+                if !blank && !replaced {
+                    self.last = self.last.max(Some(row.into()));
+                }
                 if let Some(patch) = styles.patch(column) {
                     let new = styles.index(xf, Some(patch), None, budget);
                     new.map_err(|error| error.with_location(place(column)))?;
@@ -461,11 +504,174 @@ impl SheetEdit {
     /// Whether the Cell at `at`, to which the edits do `patch`, is made. Spec
     /// §9.6: emptying one that is not there does not make it.
     fn makes(&self, at: (u16, u16), patch: Option<Patch>) -> bool {
-        let there = self.there.get(&at.0);
-        let word = there.and_then(|there| there.get(usize::from(at.1) / 64));
-        word.is_none_or(|word| word & (1 << (at.1 % 64)) == 0)
+        !self.is_there(at)
             && (patch.is_some_and(|patch| patch.creates)
                 || self.cells.get(&at).is_some_and(|v| *v != Written::Empty))
+    }
+
+    /// Whether the file has the Cell at `at`, of a row that may take new ones.
+    fn is_there(&self, at: (u16, u16)) -> bool {
+        let there = self.there.get(&at.0);
+        let word = there.and_then(|there| there.get(usize::from(at.1) / 64));
+        word.is_some_and(|word| word & (1 << (at.1 % 64)) != 0)
+    }
+
+    /// The row that the added rows start at (spec §9.6, 12.0c, D18): after
+    /// `last`, the last one of the Cells that stay, of the changed ones and of
+    /// what takes its rows.
+    fn first_added(&self, last: Option<u32>) -> u32 {
+        let given = self.cells.iter().filter(|(_, v)| **v != Written::Empty);
+        let given = given.map(|(&(row, _), _)| u32::from(row)).max();
+        let last = last.max(given).max(self.below.arrays_end);
+        let merges = self.below.merges.iter();
+        let ranges = merges.map(|range| (range.first_row(), range.last_row()));
+        let pivots = self.below.pivots.iter().map(Pivot::rows);
+        let last = last_taken(last, ranges.chain(pivots));
+        last.map_or(0, |last| last.saturating_add(1))
+    }
+
+    /// Gives the `rows` their place, their cell formats and their Shared
+    /// Strings, and keeps them in `placed`: `formula` compiles one, `label`
+    /// gives a text its index, as in [`SheetEdit::label`].
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::EditRefused`] for a Cell that the file does not take,
+    /// [`ErrorKind::LimitExceeded`] for rows past the grid or more XF records
+    /// than xls holds, [`ErrorKind::MemoryBudgetExceeded`] and
+    /// [`ErrorKind::Io`].
+    #[expect(clippy::too_many_arguments, reason = "what a save holds apart")]
+    pub(super) fn append<R: Read + Seek>(
+        &mut self,
+        records: &mut Records<R>,
+        name: &str,
+        (rows, mut placed): (NewRows, Placed),
+        styles: &mut NewStyles,
+        formula: &mut Compile<'_>,
+        label: &mut Label<'_>,
+        charge: &mut Charge,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        let end = self.first.saturating_add(rows.count);
+        if end > MAX_ROW + 1 {
+            return Err(no_room());
+        }
+        let existing = self.cells_in(records, self.first..end, charge, budget)?;
+        let mut rows = rows.rows()?;
+        for row in self.first..end {
+            let cells = read_row(&mut rows).map_err(read_failed)?;
+            if cells.is_empty() {
+                continue;
+            }
+            let row: u16 = fit(row, "rw")?;
+            let alone = |column| CellRange::new(row.into(), column, row.into(), column);
+            let given: Vec<_> = cells
+                .iter()
+                .map(|cell| (u32::from(row), u32::from(cell.column)))
+                .collect();
+            let arrays = cells.iter().filter(|cell| cell.array);
+            let arrays: Vec<_> = arrays.filter_map(|cell| alone(cell.column)).collect();
+            self.below.check(&given, &arrays, name)?;
+            styles.go(self.sheet, row.into(), budget)?;
+            let mut out = Row::new();
+            for cell in cells {
+                let Appended {
+                    column,
+                    style,
+                    formula: text,
+                    array,
+                    value,
+                } = cell;
+                if value == Written::Empty && text.is_none() && style.is_none() {
+                    continue;
+                }
+                let at = (row, column);
+                let there = existing.get(&at).copied();
+                let own = there.unwrap_or_else(|| self.new_xf(at));
+                let mut patch = styles.patch(column);
+                if let Some(style) = style {
+                    patch = Some(styles.patch_over(patch, style, budget)?);
+                }
+                let new = text.map(|text| {
+                    let array = alone(column).filter(|_| array);
+                    formula(&text, (value.clone(), array), budget)
+                });
+                let new = new.transpose()?;
+                let date = new
+                    .as_ref()
+                    .map_or_else(|| value.date_format(), NewFormula::date_format);
+                let place = || Location::default().with_row(row.into()).with_column(column);
+                let xf = styles.index(own, patch, date, budget);
+                let xf = xf.map_err(|error| error.with_location(place()))?;
+                let content = match (new, value) {
+                    (Some(new), _) => Content::Records(new.records(at, xf, styles.fills(xf))?),
+                    (None, Written::Text(text)) => {
+                        let index = label(&text, (own, patch), styles, budget)?;
+                        Content::Value(Written::Label(index))
+                    }
+                    (None, value) => Content::Value(value),
+                };
+                if there.is_some() {
+                    charge.add(budget, ROW_ESTIMATE)?;
+                    self.found.insert(at, own);
+                } else if let Some(span) = self.spans.get_mut(&row) {
+                    *span = (span.0.min(column), span.1.max(column));
+                } else {
+                    charge.add(budget, ROW_ESTIMATE)?;
+                    self.spans.insert(row, (column, column));
+                }
+                out.insert(column, (xf, content));
+            }
+            charge.add(budget, ROW_ESTIMATE)?;
+            self.added.insert(row, placed.add(&out)?);
+        }
+        self.added_rows = Some(RefCell::new(placed.finish()?));
+        Ok(())
+    }
+
+    /// The XF of each Cell that the Sheet has in `rows`: they have only a
+    /// format, or are emptied.
+    fn cells_in<R: Read + Seek>(
+        &self,
+        records: &mut Records<R>,
+        rows: Range<u32>,
+        charge: &mut Charge,
+        budget: &mut MemoryBudget,
+    ) -> Result<BTreeMap<(u16, u16), u16>> {
+        let mut found = BTreeMap::new();
+        if !self.there.keys().any(|&row| rows.contains(&row.into())) {
+            return Ok(found);
+        }
+        records.seek(self.position)?;
+        let (mut depth, mut data) = (0_usize, Vec::new());
+        loop {
+            let record = records
+                .next()?
+                .ok_or_else(|| broken("a substream has no EOF"))?;
+            match record {
+                kind::BOF => depth += 1,
+                kind::EOF => depth -= 1,
+                _ if depth == 1 => {
+                    data.resize(records.left(), 0);
+                    records.read(&mut data)?;
+                    let cells = cells_of(record, &data);
+                    let Some((row, cells)) = cells.filter(|(row, _)| rows.contains(&(*row).into()))
+                    else {
+                        continue;
+                    };
+                    for (column, xf) in cells {
+                        if let Entry::Vacant(cell) = found.entry((row, column)) {
+                            charge.add(budget, ROW_ESTIMATE)?;
+                            cell.insert(xf);
+                        }
+                    }
+                }
+                _ => {}
+            }
+            if depth == 0 {
+                return Ok(found);
+            }
+        }
     }
 
     /// Gives `styles` the XF records of the changed Cells and of those that are
@@ -524,14 +730,14 @@ impl SheetEdit {
         Ok(())
     }
 
-    /// Finds the rows and the blocks of the Cells to make, given the rows with
-    /// a `Row` record.
-    fn place(&mut self, made: &BTreeSet<u16>, with_rows: bool) {
-        if with_rows {
+    /// Finds the rows and the blocks of the Cells to make, once they are all
+    /// known.
+    pub(super) fn place(&mut self) {
+        if self.with_rows {
             self.unmade = self
                 .spans
                 .keys()
-                .filter(|row| !made.contains(row))
+                .filter(|row| !self.made.contains(row))
                 .copied()
                 .collect();
         }
@@ -644,6 +850,9 @@ pub(super) struct SheetPass<'a> {
     /// A Formula was dropped: what follows it goes too, its `String` and the
     /// master of a shared or array Formula or of a data table.
     dropped: bool,
+    /// The added Cells of the row `loaded`.
+    row: Row,
+    loaded: Option<u16>,
     /// The positions of the `DBCell` records written.
     pub(super) db_cells: Vec<u32>,
 }
@@ -660,8 +869,23 @@ impl<'a> SheetPass<'a> {
             last_row: 0,
             pending: &[],
             dropped: false,
+            row: Row::new(),
+            loaded: None,
             db_cells: Vec::new(),
         }
+    }
+
+    /// Reads the added Cells of `row`.
+    fn load(&mut self, row: u16) -> Result<()> {
+        if self.loaded == Some(row) {
+            return Ok(());
+        }
+        self.loaded = Some(row);
+        self.row = match (self.edit.added.get(&row), &self.edit.added_rows) {
+            (Some(&at), Some(rows)) => rows.borrow_mut().row(at)?,
+            _ => Row::new(),
+        };
+        Ok(())
     }
 
     /// Changes the `data` of the record at `old` of the Sheet, not of a
@@ -756,12 +980,14 @@ impl<'a> SheetPass<'a> {
         let Some(&(first, last)) = edit.spans.get(&row) else {
             return Ok(());
         };
+        self.load(row)?;
         out.styles.go(edit.sheet, row.into(), out.budget)?;
         let mut cells = Vec::new();
         for column in columns.start.max(first)..columns.end.min(last + 1) {
             let at = (row, column);
-            if edit.makes(at, out.styles.patch(column)) {
-                push_changed(&mut cells, at, edit.new_xf(at), edit, out)?;
+            let added = self.row.contains_key(&column) && !edit.is_there(at);
+            if added || edit.makes(at, out.styles.patch(column)) {
+                push_changed(&mut cells, at, edit.new_xf(at), (edit, &self.row), out)?;
             }
         }
         self.cells(&cells, row, out)
@@ -914,6 +1140,7 @@ impl<'a> SheetPass<'a> {
             return Ok(true);
         };
         let found: Vec<(u16, u16)> = found.collect();
+        self.load(row)?;
         out.styles.go(edit.sheet, row.into(), out.budget)?;
         let mut replaces = false;
         for (i, &(column, xf)) in found.iter().enumerate() {
@@ -940,7 +1167,7 @@ impl<'a> SheetPass<'a> {
             if let Some(&xf) = edit.found.get(&at) {
                 // The first record at its place takes it; the others go.
                 if self.done.insert(at) {
-                    push_changed(&mut cells, at, xf, edit, out)?;
+                    push_changed(&mut cells, at, xf, (edit, &self.row), out)?;
                 }
             } else if record == kind::MUL_RK {
                 let entry = &data[4 + i * RK_REC..4 + (i + 1) * RK_REC];
@@ -992,9 +1219,17 @@ fn push_changed(
     cells: &mut Vec<CellRecord>,
     at: (u16, u16),
     own: u16,
-    edit: &SheetEdit,
+    (edit, added): (&SheetEdit, &Row),
     out: &mut Output<'_>,
 ) -> Result<()> {
+    // An added Cell, over one that a change empties.
+    if let Some((xf, content)) = added.get(&at.1) {
+        match content {
+            Content::Value(value) => push_value(cells, at, *xf, value),
+            Content::Records(records) => cells.push(CellRecord::new(at.1, records.clone())),
+        }
+        return Ok(());
+    }
     let value = edit.cells.get(&at).unwrap_or(&Written::Empty);
     let patch = out.styles.patch(at.1);
     let format = value.date_format();

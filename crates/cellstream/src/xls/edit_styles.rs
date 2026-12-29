@@ -370,6 +370,20 @@ impl NewStyles {
         self.at.as_ref()?.styles.at(column.into())
     }
 
+    /// `under` with the Style `style` of the registry set over it.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::MemoryBudgetExceeded`] if the two do not fit.
+    pub(super) fn patch_over(
+        &mut self,
+        under: Option<Patch>,
+        style: StyleId,
+        budget: &mut MemoryBudget,
+    ) -> Result<Patch> {
+        Patch::with(under, style, &mut self.registry, budget)
+    }
+
     /// The columns of the current row whose Cells are made if they are not
     /// there: the first and the last of each run.
     pub(super) fn made(&self) -> impl Iterator<Item = (u32, u32)> {
