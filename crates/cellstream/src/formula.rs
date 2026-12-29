@@ -359,7 +359,7 @@ pub(crate) fn parse(text: &str) -> Result<Formula> {
         )),
         OperandKind::StructuredReference(_) => Err(Error::invalid_formula(
             FormulaErrorReason::UnsupportedReference,
-            "a formula cannot hold a structured reference: the Workbook has no tables",
+            "a formula cannot hold a structured reference (a table column)",
         )),
         _ => Ok(()),
     })?;
