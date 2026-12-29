@@ -144,7 +144,7 @@ function work(array $measure): Closure
 
 $processes = (int) (getenv('BENCH_PROCESSES') ?: 20);
 $dataset = getenv('BENCH_DATASET');
-$chosen = '^(?!phpspreadsheet )' . ($dataset === false ? '\S+ (\S+ M|xls L) ' : "\S+ \S+ $dataset ");
+$chosen = '^(?!phpspreadsheet )' . ($dataset === false ? '\S+ (\S+ M|xls L) ' : "\S+ \S+ $dataset ") . '(write|read)$';
 $baseline = fork_round($processes, fn() => fn() => null);
 assert(is_int($baseline));
 foreach (measures($extension, $only, $chosen) as $measure) {

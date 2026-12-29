@@ -8,6 +8,7 @@ declare(strict_types=1);
 require __DIR__ . '/vendor/autoload.php';
 
 use CellStream\Bench\Dataset;
+use CellStream\Bench\EditingLibrary;
 use CellStream\Bench\Libraries;
 
 /** The memory_limit of PhpSpreadsheet, in GiB: the machine must hold it. */
@@ -73,7 +74,9 @@ function measure_command(string $extension, array $arguments): array
  * Every measure whose "library format dataset operation" matches $only and
  * $among, as the arguments of measure.php. A read starts from the file cellstream
  * writes once in data/; a write goes to data/ too, out of the temporary
- * directory whose space the time runner measures, and is deleted after.
+ * directory whose space the time runner measures, and is deleted after. So
+ * do `edit` and `append`, in xlsx on S, M and L: the file edited is the one
+ * of the dataset, the file appended to is the one of S.
  * PhpSpreadsheet holds every Cell: of the datasets past the 2 million Cells
  * of M it runs L only, which the memory runner stops at PHPSPREADSHEET_LIMIT.
  *
@@ -87,7 +90,8 @@ function measures(string $extension, string $only, string $among = ''): Generato
                 if ($name === 'phpspreadsheet' && $dataset->name !== 'L' && $dataset->rows * $dataset->columns * $dataset->sheets > 2_000_000) {
                     continue;
                 }
-                foreach (['write', 'read'] as $operation) {
+                $editing = $library instanceof EditingLibrary && $format === 'xlsx' && in_array($dataset->name, Dataset::EDITED, true);
+                foreach (['write', 'read', ...($editing ? ['edit', 'append'] : [])] as $operation) {
                     $key = "$name $format $dataset->name $operation";
                     if (preg_match('{' . $only . '}', $key) !== 1 || preg_match('{' . $among . '}', $key) !== 1) {
                         continue;
@@ -95,25 +99,34 @@ function measures(string $extension, string $only, string $among = ''): Generato
                     @mkdir(__DIR__ . '/data');
                     $path = __DIR__ . "/data/written-" . getmypid() . ".$format";
                     if ($operation === 'read') {
-                        $path = __DIR__ . "/data/$dataset->name.$format";
-                        if (!file_exists($path)) {
-                            $write = measure_command($extension, ['cellstream', $format, $dataset->name, 'write', "$path.part"]);
-                            if (proc_close(proc_open($write, [1 => ['file', '/dev/null', 'w']], $pipes) ?: throw new RuntimeException("cannot write $path")) !== 0) {
-                                throw new RuntimeException("cannot write $path");
-                            }
-                            rename("$path.part", $path);
-                        }
+                        $path = written($extension, $format, $dataset->name);
+                    } elseif ($operation !== 'write') {
+                        written($extension, $format, $operation === 'edit' ? $dataset->name : 'S');
                     }
                     fwrite(STDERR, "$name $format $dataset->name $operation\n");
                     yield [$name, $format, $dataset->name, $operation, $path];
                     // A write stopped at the memory limit may leave no file.
-                    if ($operation === 'write' && file_exists($path)) {
+                    if ($operation !== 'read' && file_exists($path)) {
                         unlink($path);
                     }
                 }
             }
         }
     }
+}
+
+/** The file of a dataset in data/, which cellstream writes when it is missing. */
+function written(string $extension, string $format, string $dataset): string
+{
+    $path = __DIR__ . "/data/$dataset.$format";
+    if (!file_exists($path)) {
+        $write = measure_command($extension, ['cellstream', $format, $dataset, 'write', "$path.part"]);
+        if (proc_close(proc_open($write, [1 => ['file', '/dev/null', 'w']], $pipes) ?: throw new RuntimeException("cannot write $path")) !== 0) {
+            throw new RuntimeException("cannot write $path");
+        }
+        rename("$path.part", $path);
+    }
+    return $path;
 }
 
 /**

@@ -87,8 +87,9 @@ function mib(int $bytes): string
 
 foreach (['csv', 'xlsx', 'ods', 'xls'] as $format) {
     $names = array_map(fn(Dataset $d) => $d->name, Dataset::catalog($format));
-    foreach (['write', 'read'] as $operation) {
-        foreach ($names as $large) {
+    foreach (['write', 'read', ...($format === 'xlsx' ? ['edit', 'append'] : [])] as $operation) {
+        $editing = in_array($operation, ['edit', 'append'], true);
+        foreach ($editing ? Dataset::EDITED : $names as $large) {
             $l = $memory["cellstream $format $large $operation"] ?? null;
             // (a): the large dataset against the small one of the same kind.
             $small = match ($large) {
@@ -106,6 +107,10 @@ foreach (['csv', 'xlsx', 'ods', 'xls'] as $format) {
             if (!str_starts_with($large, 'wide-')) {
                 $passed[] = verdict($only, $l === null ? null : $l <= 96 * MIB, "$format $operation (b) $large ≤ 96 MiB", mib((int) $l));
             }
+        }
+        // Editing has no threshold of time.
+        if ($editing) {
+            continue;
         }
         // Time: xls has no M, L is the nearest (decision of the user).
         [$rival, $dataset, $strict] = match ($format) {

@@ -1,0 +1,10 @@
+{"library":"cellstream","version":"0.3.0","format":"xlsx","dataset":"S","operation":"edit","rss_net":4644864,"temp":null}
+{"library":"cellstream","version":"0.3.0","format":"xlsx","dataset":"S","operation":"append","rss_net":5267456,"temp":null}
+{"library":"cellstream","version":"0.3.0","format":"xlsx","dataset":"M","operation":"edit","rss_net":5033984,"temp":null}
+{"library":"cellstream","version":"0.3.0","format":"xlsx","dataset":"M","operation":"append","rss_net":6336512,"temp":null}
+{"library":"cellstream","version":"0.3.0","format":"xlsx","dataset":"L","operation":"edit","rss_net":6328320,"temp":null}
+{"library":"cellstream","version":"0.3.0","format":"xlsx","dataset":"L","operation":"append","rss_net":6438912,"temp":null}
+{"library":"phpspreadsheet","version":"5.12.0","format":"xlsx","dataset":"M","operation":"edit","rss_net":4935847936,"temp":null}
+{"library":"phpspreadsheet","version":"5.12.0","format":"xlsx","dataset":"M","operation":"append","rss_net":1348284416,"temp":null}
+{"library":"phpspreadsheet","version":null,"format":"xlsx","dataset":"L","operation":"edit","rss_net":null,"over":8589934592,"temp":null}
+{"library":"phpspreadsheet","version":null,"format":"xlsx","dataset":"L","operation":"append","rss_net":null,"over":8589934592,"temp":null}

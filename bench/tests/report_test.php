@@ -69,6 +69,12 @@ $passed[] = check('ceiling over the limit', true, in_array('FAIL ods read (b) st
 $passed[] = check('ceiling missing', true, in_array('MISSING xls write (b) empty-styled ≤ 96 MiB', $output, true));
 $passed[] = check('no ceiling on wide Sheets', [], preg_grep('{\(b\) wide}', $output));
 
+// Editing has the thresholds of memory on S, M and L of xlsx.
+[$output] = report([memory('cellstream', 'xlsx', 'S', 'append', 1), memory('cellstream', 'xlsx', 'L', 'append', 9, 1), memory('cellstream', 'xlsx', 'M', 'edit', 96)]);
+$passed[] = check('append over the limit', true, in_array('FAIL xlsx append (a) L ≤ S + 8 MiB: 9.00 MiB, 1.00 MiB', $output, true));
+$passed[] = check('edit ceiling', true, in_array('PASS xlsx edit (b) M ≤ 96 MiB: 96.00 MiB', $output, true));
+$passed[] = check('no editing time', [], preg_grep('{(edit|append) time}', $output));
+
 // Time: the median on M no slower than OpenSpout and fgetcsv, on L of xls
 // faster than PhpSpreadsheet. The memory line of the same measure does not count.
 [$output] = report([
@@ -117,7 +123,8 @@ $all = [];
 foreach (Libraries::all() as $name => $library) {
     foreach ($library->formats() as $format) {
         foreach (Dataset::catalog($format) as $dataset) {
-            foreach (['write', 'read'] as $operation) {
+            $editing = $format === 'xlsx' && in_array($dataset->name, Dataset::EDITED, true);
+            foreach (['write', 'read', ...($editing ? ['edit', 'append'] : [])] as $operation) {
                 $all[] = memory($name, $format, $dataset->name, $operation, 1);
                 $all[] = time_line($name, $format, $dataset->name, $operation, $name === 'cellstream' ? 1.25 : 2.5);
             }
@@ -127,8 +134,9 @@ foreach (Libraries::all() as $name => $library) {
 [$output, $status] = report([memory('cellstream', 'csv', 'S', 'read', 200)], $all);
 $passed[] = check('all passed', [], array_values(preg_grep('{^PASS }', $output, PREG_GREP_INVERT) ?: []));
 $passed[] = check('exit when all passed', 0, $status);
-// Per operation: csv 3 (a) + 6 (b) + time, xlsx and ods 5 + 11 + 1 each, xls 6 + 10 + 1.
-$passed[] = check('lines when all passed', 2 * (10 + 17 + 17 + 17), count($output));
+// Per operation: csv 3 (a) + 6 (b) + time, xlsx and ods 5 + 11 + 1 each, xls 6 + 10 + 1;
+// edit and append of xlsx 1 (a) + 3 (b) each.
+$passed[] = check('lines when all passed', 2 * (10 + 17 + 17 + 17 + 4), count($output));
 
 // --only chooses the thresholds that decide: the others are printed if they
 // are measured, as informative, and are never missing.

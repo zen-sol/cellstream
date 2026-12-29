@@ -11,6 +11,7 @@ require __DIR__ . '/../runner.php';
 require __DIR__ . '/helpers.php';
 
 use CellStream\Bench\Dataset;
+use CellStream\Bench\EditingLibrary;
 use CellStream\Bench\Libraries;
 use CellStream\Bench\Library;
 
@@ -138,6 +139,31 @@ foreach (Libraries::all() as $name => $library) {
     }
 }
 unlink($path);
+
+// Editing: the String of C1 changed, then the rows of S again at the end.
+$path = tempnam(sys_get_temp_dir(), 'bench');
+$saved = tempnam(sys_get_temp_dir(), 'bench');
+$before = new Dataset('plain', 40, 7);
+foreach (Libraries::all() as $name => $library) {
+    if (!$library instanceof EditingLibrary) {
+        continue;
+    }
+    Libraries::all()['cellstream']->write($before, 'xlsx', $path);
+    $rows = iterator_to_array(expected($before, 'xlsx'), false);
+    $library->edit($path, $saved);
+    [$values, $styles] = $rows[0];
+    $changed = [[array_values(array_replace($values, [2 => 'changed'])), $styles], ...array_slice($rows, 1)];
+    $passed[] = check("$name edit", digest($changed), digest(reread($saved, 'xlsx', false)));
+    $library->append(new Dataset('plain', 5, 7), $path, $saved);
+    $added = array_slice($rows, 0, 5);
+    $passed[] = check("$name append", digest([...$rows, ...$added]), digest(reread($saved, 'xlsx', false)));
+}
+unlink($path);
+unlink($saved);
+$passed[] = check('rows appended to L', [1_047_576, 1_048_576], [Dataset::named('xlsx', 'L')->appended()->rows, Dataset::named('xlsx', 'L')->afterAppend()->rows]);
+[$status, $lines] = run_runner('memory.php', $argv[1], '^cellstream xlsx S ', [2 => ['file', '/dev/null', 'w']]);
+$passed[] = check('editing runner exit', 0, $status);
+$passed[] = check('editing runner lines', ['write', 'read', 'edit', 'append'], array_column($lines, 'operation'));
 
 // A measure fails when the file has not a Value per Cell of the dataset: here
 // the read of S finds the 40 rows of a smaller csv.

@@ -12,6 +12,7 @@ use PhpOffice\PhpSpreadsheet\Shared\Date;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Style\Style;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 /**
  * PhpSpreadsheet, from its documentation only: a Style applied to
@@ -19,7 +20,7 @@ use PhpOffice\PhpSpreadsheet\Style\Style;
  * empty row by its index with addCellXf and setXfIndex, from the API
  * reference. The reads load data only, without empty Cells.
  */
-final class PhpSpreadsheetLibrary implements Library
+final class PhpSpreadsheetLibrary implements EditingLibrary
 {
     public function name(): string
     {
@@ -52,24 +53,7 @@ final class PhpSpreadsheetLibrary implements Library
         for ($sheet = 1; $sheet <= $dataset->sheets; $sheet++) {
             $worksheet = $sheet === 1 ? $spreadsheet->getActiveSheet() : $spreadsheet->createSheet();
             $worksheet->setTitle("Sheet$sheet");
-            $row = 0;
-            foreach ($dataset->generate() as [$values, $indexes]) {
-                $row++;
-                foreach ($values as $i => $value) {
-                    $cell = $worksheet->getCell([$i + 1, $row]);
-                    if (is_string($value)) {
-                        $cell->setValueExplicit($value, DataType::TYPE_STRING);
-                    } elseif ($value instanceof DateTimeImmutable) {
-                        $cell->setValue(Date::PHPToExcel($value));
-                    } else {
-                        $cell->setValue($value);
-                    }
-                    $style = ($value instanceof DateTimeImmutable ? $dates : $styles)[$indexes[$i] ?? 0];
-                    if ($style !== null) {
-                        $cell->getStyle()->applyFromArray($style);
-                    }
-                }
-            }
+            $row = self::fill($worksheet, $dataset, 0, $styles, $dates);
             for ($empty = 0; $empty < $dataset->emptyRows; $empty++) {
                 $worksheet->getRowDimension(++$row)->setXfIndex($rowXf);
             }
@@ -99,6 +83,51 @@ final class PhpSpreadsheetLibrary implements Library
         }
         $spreadsheet->disconnectWorksheets();
         return $count;
+    }
+
+    public function edit(string $source, string $path): void
+    {
+        $spreadsheet = IOFactory::load($source);
+        $spreadsheet->getActiveSheet()->setCellValueExplicit('C1', 'changed', DataType::TYPE_STRING);
+        IOFactory::createWriter($spreadsheet, 'Xlsx')->save($path);
+        $spreadsheet->disconnectWorksheets();
+    }
+
+    public function append(Dataset $rows, string $source, string $path): void
+    {
+        $spreadsheet = IOFactory::load($source);
+        $worksheet = $spreadsheet->getActiveSheet();
+        self::fill($worksheet, $rows, $worksheet->getHighestRow(), self::styles(false), self::styles(true));
+        IOFactory::createWriter($spreadsheet, 'Xlsx')->save($path);
+        $spreadsheet->disconnectWorksheets();
+    }
+
+    /**
+     * Writes the rows of $dataset below row $row; returns the last one.
+     *
+     * @param list<?array<string, mixed>> $styles
+     * @param list<?array<string, mixed>> $dates
+     */
+    private static function fill(Worksheet $worksheet, Dataset $dataset, int $row, array $styles, array $dates): int
+    {
+        foreach ($dataset->generate() as [$values, $indexes]) {
+            $row++;
+            foreach ($values as $i => $value) {
+                $cell = $worksheet->getCell([$i + 1, $row]);
+                if (is_string($value)) {
+                    $cell->setValueExplicit($value, DataType::TYPE_STRING);
+                } elseif ($value instanceof DateTimeImmutable) {
+                    $cell->setValue(Date::PHPToExcel($value));
+                } else {
+                    $cell->setValue($value);
+                }
+                $style = ($value instanceof DateTimeImmutable ? $dates : $styles)[$indexes[$i] ?? 0];
+                if ($style !== null) {
+                    $cell->getStyle()->applyFromArray($style);
+                }
+            }
+        }
+        return $row;
     }
 
     /**
