@@ -13,9 +13,9 @@ use std::fs::File;
 use std::io::{Cursor, Read, Seek, Write};
 
 use cellstream::{
-    CellInput, ConvertOptions, DEFAULT_MEMORY_BUDGET, DocumentProperties, ErrorKind, Font, Format,
-    MIN_MEMORY_BUDGET, PropertyValue, ReadOptions, Reader, RichText, Style, TextRun, Value,
-    WriteOptions, Writer, convert_path, create_path,
+    CellInput, ConvertOptions, DEFAULT_MEMORY_BUDGET, DocumentProperties, EditOptions, Editor,
+    ErrorKind, Font, Format, MIN_MEMORY_BUDGET, PropertyValue, ReadOptions, Reader, RichText,
+    SaveOptions, Style, TextRun, Value, WriteOptions, Writer, convert_path, create_path,
 };
 
 #[path = "common/blocks.rs"]
@@ -194,6 +194,71 @@ fn the_writer_holds_what_the_budget_accounts() {
         assert!(peak <= budget + FIXED, "{format:?}: {peak} bytes");
     }
     many_entries_stop_within_the_budget();
+    an_edit_does_not_grow_with_the_file();
+}
+
+/// The rows of the short Workbook of the edits.
+const SHORT: u32 = 10_000;
+
+/// What the peak of an edit may vary by with the length of the file or of
+/// the appended rows.
+const SLACK: usize = 16 * 1024;
+
+/// Spec §10.1 (#889 12.4d): an edit of an xlsx holds no more for a file
+/// four times as long, nor for four times as many appended rows. Every
+/// String is its own, so the Shared Strings Table grows with the rows.
+fn an_edit_does_not_grow_with_the_file() {
+    let (short, long) = (editable(SHORT), editable(4 * SHORT));
+    let base = edit_peak(&short, SHORT);
+    for (file, appended, what) in [
+        (&long, SHORT, "the file"),
+        (&short, 4 * SHORT, "the appended rows"),
+    ] {
+        let peak = edit_peak(file, appended);
+        assert!(
+            peak <= base + SLACK,
+            "{what} four times as long: {peak} bytes, {base} before"
+        );
+    }
+}
+
+/// A row of the Workbooks of the edits.
+fn edit_cells(text: &str) -> [(u16, CellInput<'_>); 2] {
+    [
+        (0, CellInput::new(text)),
+        (1, CellInput::new(Value::Number(1.0))),
+    ]
+}
+
+/// An xlsx of `rows` rows, each with a String of its own.
+fn editable(rows: u32) -> File {
+    let file = tempfile::tempfile().unwrap();
+    let mut writer = Writer::create(&file, Format::Xlsx, WriteOptions::default()).unwrap();
+    writer.start_sheet("Data", &[]).unwrap();
+    for row in 0..rows {
+        let text = format!("row {row}");
+        writer.add_row(row, edit_cells(&text), None).unwrap();
+    }
+    writer.finish().unwrap();
+    file
+}
+
+/// The peak of an edit of `file`: a String that nothing else uses is
+/// replaced, `appended` rows are added, and the Workbook is saved.
+fn edit_peak(mut file: &File, appended: u32) -> usize {
+    file.rewind().unwrap();
+    peak(|| {
+        let mut editor = Editor::open(file, EditOptions::default()).unwrap();
+        editor.set_cell(0, 0, CellInput::new("changed")).unwrap();
+        for row in 0..appended {
+            // A few Strings repeated: distinct ones would fill the
+            // deduplication cache, which grows up to 2 MiB (§10.2).
+            let text = format!("added {}", row % 50);
+            editor.append_row(edit_cells(&text)).unwrap();
+        }
+        let saved = tempfile::tempfile().unwrap();
+        editor.save(saved, SaveOptions::default()).unwrap();
+    })
 }
 
 /// Spec §10.1 (#827 11.11 R15): each structure that grows with the file,

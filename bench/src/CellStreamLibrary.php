@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace CellStream\Bench;
 
 use CellStream\Cell;
+use CellStream\Editor;
 use CellStream\Font;
 use CellStream\Format;
 use CellStream\Reader;
@@ -12,7 +13,7 @@ use CellStream\Style;
 use CellStream\Writer;
 
 /** cellstream, with the default Memory Budget. */
-final class CellStreamLibrary implements Library
+final class CellStreamLibrary implements EditingLibrary
 {
     public function name(): string
     {
@@ -63,6 +64,22 @@ final class CellStreamLibrary implements Library
         }
         $reader->close();
         return $count;
+    }
+
+    public function edit(string $source, string $path): void
+    {
+        $editor = Editor::open($source);
+        $editor->setCell('C1', 'changed');
+        $editor->save($path);
+    }
+
+    public function append(Dataset $rows, string $source, string $path): void
+    {
+        $editor = Editor::open($source);
+        foreach ($rows->generate() as [$values]) {
+            $editor->appendRow($values);
+        }
+        $editor->save($path);
     }
 
     /**

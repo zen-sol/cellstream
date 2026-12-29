@@ -2,7 +2,7 @@
 
 // One measure of the runners of §11, in a process of its own:
 //
-//   measure.php LIBRARY FORMAT DATASET write|read PATH [time]
+//   measure.php LIBRARY FORMAT DATASET write|read|edit|append PATH [time]
 //   measure.php baseline
 //
 // It prints a JSON object: the peak RSS of the process in bytes, from
@@ -13,6 +13,9 @@
 // of its own after the first, the warm-up, then the JSON object with the 5
 // times in seconds as "repetitions".
 //
+// `edit` and `append` write PATH from the file of the dataset, or of S, that
+// is beside it.
+//
 // The file must have a Value per Cell of the dataset, checked out of the
 // clock and of the measure: a read uses its own count, at every run; a write
 // is read back once by the library, after the last run and after ru_maxrss
@@ -21,7 +24,9 @@
 declare(strict_types=1);
 
 use CellStream\Bench\Dataset;
+use CellStream\Bench\EditingLibrary;
 use CellStream\Bench\Libraries;
+use CellStream\Bench\Library;
 
 $version = null;
 $times = [];
@@ -44,6 +49,8 @@ if (($argv[1] ?? '') !== 'baseline') {
         match ($operation) {
             'write' => $library->write($dataset, $format, $path),
             'read' => $values = $library->read($format, $path),
+            'edit' => editing($library)->edit(dirname($path) . "/$datasetName.$format", $path),
+            'append' => editing($library)->append($dataset->appended(), dirname($path) . "/S.$format", $path),
             default => throw new InvalidArgumentException("unknown operation $operation"),
         };
         $time = (hrtime(true) - $start) / 1e9;
@@ -64,10 +71,16 @@ if (($argv[1] ?? '') !== 'baseline') {
     if ($mode !== 'time') {
         $rss = rss();
     }
-    $dataset->check($path, $values ?? $library->read($format, $path));
+    $expected = $operation === 'append' ? $dataset->afterAppend() : $dataset;
+    $expected->check($path, $values ?? $library->read($format, $path));
     $version = $library->version();
 }
 echo json_encode(['rss' => $rss ?? rss(), 'version' => $version, 'repetitions' => $times], JSON_THROW_ON_ERROR), "\n";
+
+function editing(Library $library): EditingLibrary
+{
+    return $library instanceof EditingLibrary ? $library : throw new InvalidArgumentException($library->name() . ' does not edit');
+}
 
 /** The peak RSS of the process in bytes: ru_maxrss is in KiB on Linux. */
 function rss(): int

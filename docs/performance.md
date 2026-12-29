@@ -2,12 +2,16 @@
 
 Measured from PHP 8.3, through the Binding, on mixed data (integers, decimals, strings, Bools and dates) in 20 columns. Every measure has its own process, and a read touches every Value.
 
+**Edit** and **append** change an existing xlsx with `CellStream\Editor`: edit changes one text cell of a file of the rows of the table and saves it; append adds those rows at the end of a file of 1,000 rows and saves it (1,047,576 rows in the last table, up to the limit of the format). PhpSpreadsheet loads the file, changes it and saves it; OpenSpout does not edit files. The `Editor` is newer than 0.3.0, and these two lines were measured on 29 December 2026.
+
 **Time**, in seconds: the median of 5 runs on 100,000 rows (65,536 in xls, the limit of the format).
 
 | | cellstream | OpenSpout | PhpSpreadsheet | `fgetcsv`, `fputcsv` |
 |---|---:|---:|---:|---:|
 | xlsx read | **1.75** | 12.50 | 20.04 |  |
 | xlsx write | **1.85** | 11.28 | 48.34 |  |
+| xlsx edit | **1.96** | not supported | 34.40 |  |
+| xlsx append | **2.15** | not supported | 45.73 |  |
 | ods read | **2.53** | 7.78 | 97.62 |  |
 | ods write | **1.67** | 11.90 | 69.60 |  |
 | xls read | **0.44** | not supported | 9.40 |  |
@@ -21,6 +25,8 @@ Measured from PHP 8.3, through the Binding, on mixed data (integers, decimals, s
 |---|---:|---:|---:|---:|
 | xlsx read | **7.6** | 3.7 | 4,500 |  |
 | xlsx write | **6.5** | 1.9 | 1,274 |  |
+| xlsx edit | **4.8** | not supported | 4,707 |  |
+| xlsx append | **6.0** | not supported | 1,286 |  |
 | ods read | **3.2** | 1.7 | 2,751 |  |
 | ods write | **3.3** | 1.7 | 1,597 |  |
 | xls read | **7.2** | not supported | 832.2 |  |
@@ -49,6 +55,8 @@ The cellstream of this table is newer than 0.3.0: it keeps at most 1 MiB of stri
 |---|---:|---:|---:|---:|
 | xlsx read | **7.4** | 4.0 | over 8,192 |  |
 | xlsx write | **6.6** | 1.9 | over 8,192 |  |
+| xlsx edit | **6.0** | not supported | over 8,192 |  |
+| xlsx append | **6.1** | not supported | over 8,192 |  |
 | ods read | **3.3** | 1.7 | not measured |  |
 | ods write | **3.7** | 1.6 | over 8,192 |  |
 | csv read | **2.2** | 0.9 | over 8,192 | 0.5 |

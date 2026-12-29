@@ -22,6 +22,21 @@ final class Dataset
         public readonly int $emptyRows = 0,
     ) {}
 
+    /** The datasets `edit` and `append` run on, in xlsx. */
+    public const EDITED = ['S', 'M', 'L'];
+
+    /** The rows `append` adds to S: as many as this dataset, or as fit below it in the grid. */
+    public function appended(): self
+    {
+        return new self($this->name, min($this->rows, 1_048_576 - 1000));
+    }
+
+    /** What `append` leaves: S and the rows added. */
+    public function afterAppend(): self
+    {
+        return new self($this->name, 1000 + $this->appended()->rows);
+    }
+
     /**
      * The datasets of a File Format: xls truncated to its grid of 65,536
      * rows and 256 columns, csv without Styles and with one Sheet.
