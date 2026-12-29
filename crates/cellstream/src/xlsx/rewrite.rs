@@ -15,12 +15,13 @@ use super::{broken, corrupt, formula_text};
 use crate::error::column_name;
 use crate::formula::moved_xlsx;
 use crate::memory::{Charge, MemoryBudget};
+use crate::merges::intersects;
 use crate::number_text::number_text;
 use crate::row::Shift;
 use crate::style::StyleRegistry;
 use crate::xml_reader::{Element, XmlEvent, XmlReader, xsd_boolean};
 use crate::zip_archive::ZipArchive;
-use crate::{CellRange, Error, ErrorKind, Location, Result, StyleId};
+use crate::{ArrayKind, CellRange, Error, ErrorKind, Location, Result, StyleId};
 
 /// The new content of a Cell.
 #[derive(Debug, Clone)]
@@ -32,6 +33,8 @@ pub(super) struct Change {
     pub(super) formula: Option<String>,
     /// The Formula has a `LET` or a `LAMBDA`.
     pub(super) parameters: bool,
+    /// The kind and the range of an array Formula.
+    pub(super) array: Option<(ArrayKind, CellRange)>,
     pub(super) value: Written,
     /// For a date, the built-in Number Format it takes in a Cell whose own
     /// does not show it (spec §9.6).
@@ -59,6 +62,7 @@ impl Change {
             style: None,
             formula: None,
             parameters: false,
+            array: None,
             value: Written::Empty,
             date_format: None,
         }
@@ -107,7 +111,19 @@ impl Change {
         };
         let mut inner = String::new();
         if let Some(formula) = &self.formula {
-            inner.extend(["<", prefix, "f>"]);
+            inner.extend(["<", prefix, "f"]);
+            if let Some((_, range)) = self.array {
+                let (last_row, last_column) = (range.last_row(), range.last_column());
+                inner.push_str(" t=\"array\" ref=\"");
+                inner.push_str(&reference(range.first_row(), range.first_column().into()));
+                // As Excel, a range of one Cell is that Cell.
+                if (last_row, last_column) != (range.first_row(), range.first_column()) {
+                    inner.push(':');
+                    inner.push_str(&reference(last_row, last_column.into()));
+                }
+                inner.push('"');
+            }
+            inner.push('>');
             push_xstring(&mut inner, formula);
             inner.extend(["</", prefix, "f>"]);
         }
@@ -115,6 +131,11 @@ impl Change {
             inner.extend(["<", prefix, "v>", &value, "</", prefix, "v>"]);
         }
         Ok((kind, inner))
+    }
+
+    /// Whether it is a dynamic array Formula, whose Cell takes a `cm`.
+    fn is_dynamic(&self) -> bool {
+        matches!(self.array, Some((ArrayKind::Dynamic, _)))
     }
 
     /// Whether what the Cell takes depends on its cell format.
@@ -139,6 +160,8 @@ pub(super) struct Needs {
     pub(super) formulas: bool,
     /// A Formula has a `LET` or a `LAMBDA`.
     pub(super) parameters: bool,
+    /// A Formula is a dynamic array.
+    pub(super) dynamic: bool,
     /// A date or a Style may add a cell format.
     pub(super) formats: bool,
     /// One has a text of the Shared Strings Table.
@@ -152,6 +175,7 @@ impl Needs {
         self.join(Self {
             formulas: change.formula.is_some(),
             parameters: change.parameters,
+            dynamic: change.is_dynamic(),
             formats: change.date_format.is_some() || change.style.is_some(),
             texts: matches!(change.value, Written::Text(_)),
             rich: matches!(change.value, Written::Text(Text::Rich(_))),
@@ -161,6 +185,7 @@ impl Needs {
     pub(super) fn join(&mut self, other: Self) {
         self.formulas |= other.formulas;
         self.parameters |= other.parameters;
+        self.dynamic |= other.dynamic;
         self.formats |= other.formats;
         self.texts |= other.texts;
         self.rich |= other.rich;
@@ -320,6 +345,114 @@ impl Arrays {
             return (column <= u32::from(array.range.last_column())).then_some(array);
         }
     }
+
+    /// One met, of those not replaced, that shares a Cell with `range`, whose
+    /// first row is the one being read.
+    fn over(&self, range: CellRange) -> Option<CellRange> {
+        let before = self.0.range(..=u32::from(range.last_column())).rev();
+        before
+            .map(|(_, array)| array)
+            .filter(|array| array.range.last_row() >= range.first_row())
+            // The others are more to the left.
+            .take_while(|array| array.range.last_column() >= range.first_column())
+            .find(|array| !array.replaced)
+            .map(|array| array.range)
+    }
+}
+
+/// The new array Formulas of a Sheet whose Cell the part has passed.
+#[derive(Default)]
+struct NewArrays(Arrays);
+
+impl NewArrays {
+    /// The range, of another first Cell, that holds the Cell at `row` and
+    /// `column`.
+    fn at(&mut self, row: u32, column: u32) -> Option<CellRange> {
+        let range = self.0.at(row, column)?.range;
+        ((range.first_row(), u32::from(range.first_column())) != (row, column)).then_some(range)
+    }
+
+    /// Takes the array of `change`, if it has one, whose Cell comes after
+    /// those of `old`, the arrays that the file has.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::EditRefused`] if it shares a Cell with an array that is
+    /// not replaced, or with another new one.
+    fn take(&mut self, change: Option<&Change>, old: &Arrays, sheet: &str) -> Result<()> {
+        let Some((_, range)) = change.and_then(|change| change.array) else {
+            return Ok(());
+        };
+        if let Some(other) = old.over(range).or_else(|| self.0.over(range)) {
+            return Err(overlap(range, other, sheet));
+        }
+        // Its bytes are those of the change, which stay in the budget.
+        let array = Array {
+            range,
+            replaced: false,
+        };
+        self.0.0.insert(u32::from(range.first_column()), array);
+        Ok(())
+    }
+
+    /// Checks an array that the file has, met at its first Cell: a new one
+    /// takes it whole or not at all.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::EditRefused`].
+    fn check(&mut self, array: Array, sheet: &str) -> Result<()> {
+        let old = array.range;
+        let taker = self.at(old.first_row(), old.first_column().into());
+        let refused = match taker {
+            Some(new) => old.last_row() > new.last_row() || old.last_column() > new.last_column(),
+            None => !array.replaced,
+        };
+        match self.0.over(old) {
+            Some(new) if refused => Err(overlap(new, old, sheet)),
+            _ => Ok(()),
+        }
+    }
+}
+
+/// The error of the new array Formula over `range`, which shares a Cell with
+/// the array in `other`.
+fn overlap(range: CellRange, other: CellRange, sheet: &str) -> Error {
+    let why = format!(
+        "the new array Formula in {range} takes a part of the array Formula or data table in \
+         {other}"
+    );
+    Error::new(ErrorKind::EditRefused, why).with_location(first_cell(range, sheet))
+}
+
+/// Refuses the new array Formulas over `arrays` if the merge of `merge`
+/// shares a Cell with one.
+///
+/// # Errors
+///
+/// [`ErrorKind::EditRefused`].
+// shortcut: a scan for each merge; index them if Sheets with thousands of
+// both show up.
+pub(super) fn check_merged(arrays: &[CellRange], merge: CellRange, sheet: &str) -> Result<()> {
+    let Some(&range) = arrays.iter().find(|range| intersects(**range, merge)) else {
+        return Ok(());
+    };
+    let why = format!("the new array Formula in {range} shares a Cell with the merge of {merge}");
+    Err(Error::new(ErrorKind::EditRefused, why).with_location(first_cell(range, sheet)))
+}
+
+/// The first Cell of `range`, for an error.
+pub(super) fn first_cell(range: CellRange, sheet: &str) -> Location {
+    location(sheet, range.first_row(), range.first_column().into())
+}
+
+/// The error of a change of the Cell at `row` and `column`, in the range of
+/// the new array Formula over `range` but not its first.
+fn in_new_array(range: CellRange, sheet: &str, row: u32, column: u32) -> Error {
+    let why = format!(
+        "the Cell is in the range of the new array Formula in {range}, which gives it its Value"
+    );
+    Error::new(ErrorKind::EditRefused, why).with_location(location(sheet, row, column))
 }
 
 impl Array {
@@ -463,6 +596,8 @@ pub(super) struct Writing {
     pub(super) formulas: bool,
     /// A new Formula has a `LET` or a `LAMBDA`.
     pub(super) calc_features: bool,
+    /// The `cm` of the Cells of the new dynamic arrays.
+    pub(super) dynamic: u32,
     /// The rows added to each Sheet, by its index.
     pub(super) added: BTreeMap<usize, PlacedRows>,
     /// The tables of the changed Sheets, which the added rows grow.
@@ -539,6 +674,7 @@ struct SheetChanges<'a> {
     /// The cell format of the current row, if it has one.
     row_style: Option<usize>,
     arrays: Arrays,
+    new_arrays: NewArrays,
 }
 
 impl<'a> SheetChanges<'a> {
@@ -563,7 +699,29 @@ impl<'a> SheetChanges<'a> {
             columns: BTreeMap::new(),
             row_style: None,
             arrays: Arrays::default(),
+            new_arrays: NewArrays::default(),
         }
+    }
+
+    /// Takes the array of `change`, that of the Cell at `row` and `column`,
+    /// and says whether the range of another new one empties the Cell.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::EditRefused`] for a change of such a Cell, or an array
+    /// that shares a Cell with another.
+    fn new_array(
+        &mut self,
+        sheet: &str,
+        (row, column): (u32, u32),
+        change: Option<&Change>,
+    ) -> Result<bool> {
+        let range = self.new_arrays.at(row, column);
+        if let Some(range) = range.filter(|_| change.is_some()) {
+            return Err(in_new_array(range, sheet, row, column));
+        }
+        self.new_arrays.take(change, &self.arrays, sheet)?;
+        Ok(range.is_some())
     }
 
     /// What the edits of the Styles and `change` do to the Style of the Cell
@@ -620,6 +778,7 @@ impl<'a> SheetChanges<'a> {
             {
                 return Err(array.refused(sheet, row, column));
             }
+            self.new_array(sheet, (row, column), change.as_ref())?;
             let at = |error: Error| error.with_location(location(sheet, row, column));
             let patch = self.patch(column, change.as_ref(), budget).map_err(at)?;
             if !change.as_ref().is_some_and(Change::creates) && !patch.is_some_and(|p| p.creates) {
@@ -645,6 +804,9 @@ impl<'a> SheetChanges<'a> {
             let mut cell = format!("<{p}c r=\"{}\"", reference(row, column));
             if style != 0 {
                 cell.extend([" s=\"", &style.to_string(), "\""]);
+            }
+            if change.as_ref().is_some_and(Change::is_dynamic) {
+                cell.extend([" cm=\"", &self.writing.dynamic.to_string(), "\""]);
             }
             if let Some(kind) = kind {
                 cell.extend([" t=\"", kind, "\""]);
@@ -777,8 +939,8 @@ impl<'z, W: Write> Part<'z, W> {
 /// # Errors
 ///
 /// [`ErrorKind::Corrupt`] for a part that cannot be read or has no
-/// `sheetData` for a new Cell, [`ErrorKind::UnsupportedFormat`] for a change
-/// that cannot be made yet, [`ErrorKind::LimitExceeded`],
+/// `sheetData` for a new Cell, [`ErrorKind::EditRefused`] for a change that a
+/// range of the Sheet cannot take, [`ErrorKind::LimitExceeded`],
 /// [`ErrorKind::MemoryBudgetExceeded`] and [`ErrorKind::Io`] as writing.
 #[expect(
     clippy::too_many_lines,
@@ -800,6 +962,11 @@ pub(super) fn sheet<B: BufRead, W: Write>(
     let mut written = Vec::new();
     charge.reserve(&mut written, cells().count(), budget)?;
     written.extend(cells().map(|(&(_, row, column), _)| (row, column)));
+    // And the new arrays, which it may touch.
+    let mut arrays = Vec::new();
+    for (_, range) in cells().filter_map(|(_, change)| change.array) {
+        charge.push(&mut arrays, range, budget)?;
+    }
     let mut new = SheetChanges::new(index, changes, writing);
     let mut depth = 0_usize;
     let mut has_data = false;
@@ -852,6 +1019,7 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                         && let Some(range) = merge_range(&element, sheet)?
                     {
                         check_covered(&written, range, sheet)?;
+                        check_merged(&arrays, range, sheet)?;
                     }
                 } else if depth == 3 && in_cols && element.is(MAIN_NS, "col") {
                     let at = || Location::default().with_sheet(sheet);
@@ -902,6 +1070,9 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                     // Spec §9.6: the other Cells of a replaced array are
                     // emptied, and those of one that stays do not change.
                     let array = new.arrays.at(row, column);
+                    if new.new_array(sheet, (row, column), edit.as_ref())? {
+                        edit = Some(Change::empty());
+                    }
                     // Its first Cell has the `<f>`; the others only the results.
                     outdated = new.writing.recalculate && array.is_some();
                     if let Some(array) = array {
@@ -950,7 +1121,10 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                         let (kind, inner) = edit
                             .parts(prefix, own, patch, new.writing, budget)
                             .map_err(at)?;
-                        let set: Vec<_> = given.into_iter().chain(kind.map(|t| ("t", t))).collect();
+                        let cm = new.writing.dynamic.to_string();
+                        let cm = edit.is_dynamic().then_some(("cm", cm.as_str()));
+                        let set = given.into_iter().chain(cm).chain(kind.map(|t| ("t", t)));
+                        let set: Vec<_> = set.collect();
                         // `cm` and `vm` are of the Value that goes.
                         let dropped = [&["t", "cm", "vm"], dropped].concat();
                         let mut tag = element.start_tag(&dropped, &set)?;
@@ -998,8 +1172,12 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                     }
                     if formula {
                         let at = (last_row.unwrap_or(0), last_column.unwrap_or(0));
-                        new.arrays
-                            .start(&element, cell.is_some(), &mut charge, budget)?;
+                        let array =
+                            new.arrays
+                                .start(&element, cell.is_some(), &mut charge, budget)?;
+                        if let Some(array) = array {
+                            new.new_arrays.check(array, sheet)?;
+                        }
                         new_tag = groups.start(&element, at, cell.is_some(), sheet)?;
                     }
                     let own = formula && new_tag.is_some();

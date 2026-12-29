@@ -15,8 +15,8 @@ use crate::{
 /// the same one, with what no change touches as it was, also what cellstream
 /// does not read, such as charts and macros.
 ///
-/// Only xlsx for now, and no new array Formulas: they and the other File
-/// Formats give [`ErrorKind::UnsupportedFormat`].
+/// Only xlsx for now: the other File Formats give
+/// [`ErrorKind::UnsupportedFormat`].
 ///
 /// Saving closes the Editor; dropping it discards the changes. Nothing
 /// checks whether another program changed the file in the meantime: the last

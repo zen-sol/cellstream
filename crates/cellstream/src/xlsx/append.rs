@@ -11,7 +11,7 @@ use super::package::MAIN_NS;
 use super::pivot::Pivot;
 use super::rewrite::{
     Arrays, CHANGE_ESTIMATE, Change, Changes, Needs, Written, cell_column, check_covered,
-    merge_range, row_number, union,
+    check_merged, merge_range, row_number, union,
 };
 use super::tables::Table;
 use crate::grid::MAX_ROW;
@@ -20,10 +20,11 @@ use crate::process::Owned;
 use crate::temp::TempFile;
 use crate::xml_reader::{XmlEvent, XmlReader};
 use crate::{
-    CellRange, Error, ErrorKind, ErrorValue, Font, Result, RichText, Script, StyleId, TextRun,
-    Underline,
+    ArrayKind, CellRange, Error, ErrorKind, ErrorValue, Font, Result, RichText, Script, StyleId,
+    TextRun, Underline,
 };
 
+const ARRAY_KINDS: [ArrayKind; 2] = [ArrayKind::Dynamic, ArrayKind::Classic];
 const BOOLS: [bool; 2] = [false, true];
 const UNDERLINES: [Underline; 5] = [
     Underline::None,
@@ -164,15 +165,17 @@ impl PlacedRows {
             return Ok(());
         }
         self.next += 1;
-        let mut cells = Vec::new();
+        let (mut cells, mut arrays) = (Vec::new(), Vec::new());
         for _ in 0..read_u32(&mut self.file).map_err(read_failed)? {
-            let (column, change) = read_cell(&mut self.file).map_err(read_failed)?;
+            let (column, change) = read_cell(&mut self.file, row).map_err(read_failed)?;
             let column = u32::from(column);
             self.charge.add(budget, CHANGE_ESTIMATE + change.bytes())?;
-            Table::check(tables, (index, sheet), (row, column), &change)?;
+            // An array is checked against the table that it grows too.
             if change.creates() {
                 Table::grow(tables, (index, sheet), (row, column))?;
             }
+            Table::check(tables, (index, sheet), (row, column), &change)?;
+            arrays.extend(change.array.map(|(_, range)| range));
             changes.insert((index, row, column), change);
             cells.push((row, column));
         }
@@ -181,6 +184,7 @@ impl PlacedRows {
         }
         for merge in self.merges.iter().take_while(|m| m.first_row() <= row) {
             check_covered(&cells, *merge, sheet)?;
+            check_merged(&arrays, *merge, sheet)?;
         }
         for &(row, column) in &cells {
             Pivot::check(&self.pivots, sheet, row, column)?;
@@ -221,9 +225,9 @@ pub(super) fn end<B: BufRead>(
 ) -> Result<End> {
     let of_sheet = changes.range((index, 0, 0)..(index + 1, 0, 0));
     let mut last = of_sheet
-        .rev()
-        .find(|(_, change)| change.creates())
-        .map(|(key, _)| key.1);
+        .filter(|(_, change)| change.creates())
+        .map(|(key, change)| change.array.map_or(key.1, |(_, range)| range.last_row()))
+        .max();
     let mut merges = Vec::new();
     let mut merges_charge = Charge::default();
     let mut arrays = Arrays::default();
@@ -365,7 +369,8 @@ fn write_cell(out: &mut impl Write, column: u16, change: &Change) -> io::Result<
     write_len(out, style.unwrap_or(0))?;
     write_option(out, change.formula.as_deref())?;
     let format = change.date_format.map_or(0, |format| u32::from(format) + 1);
-    out.write_all(&[u8::from(change.parameters)])?;
+    let kind = change.array.map(|(kind, _)| kind);
+    out.write_all(&[u8::from(change.parameters), choice(&ARRAY_KINDS, kind)])?;
     out.write_all(&format.to_le_bytes())?;
     match &change.value {
         Written::Empty => out.write_all(&[0]),
@@ -401,12 +406,14 @@ fn write_cell(out: &mut impl Write, column: u16, change: &Change) -> io::Result<
     }
 }
 
-/// The Cell that [`write_cell`] wrote.
-fn read_cell(from: &mut impl Read) -> io::Result<(u16, Change)> {
+/// The Cell that [`write_cell`] wrote, whose row is `row`: an array Formula is
+/// alone in it.
+fn read_cell(from: &mut impl Read, row: u32) -> io::Result<(u16, Change)> {
     let column = u16::from_le_bytes(read(from)?);
     let style = read_u32(from)?.checked_sub(1).map(StyleId::from_index);
     let formula = read_option(from)?;
-    let [parameters] = read(from)?;
+    let [parameters, kind] = read(from)?;
+    let array = chosen(&ARRAY_KINDS, kind).zip(CellRange::new(row, column, row, column));
     let date_format = match read_u32(from)?.checked_sub(1) {
         Some(format) => Some(u16::try_from(format).map_err(io::Error::other)?),
         None => None,
@@ -438,6 +445,7 @@ fn read_cell(from: &mut impl Read) -> io::Result<(u16, Change)> {
         style,
         formula,
         parameters: parameters == 1,
+        array,
         value,
         date_format,
     };

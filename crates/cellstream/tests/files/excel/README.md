@@ -716,6 +716,8 @@ Provato il 2026-12-28 ([#889](https://github.com/zen-sol/cellstream/issues/889) 
 
 **Tabella con la sola intestazione** (`ins-kept`, `ins-removed`): con `insertRow="1"`, riempita la riga, Excel apre il file con l'attributo e senza. Un `ref` allargato sopra un'unione fa rifiutare il file (12.3e).
 
+**Matrici nuove** (12.3f, 2026-12-29, Excel 16.0, senza fixture: file scritti dall'`Editor`, aperti da COM con `DisplayAlerts` a falso). Da `arrays`, `table`, `strict` e `recalc`, con matrici classiche e dinamiche nuove, anche in una riga aggiunta: Excel li apre, riempie ogni intervallo, anche dove le altre Cell mancano, ed espande le dinamiche. In `xl/metadata.xml`, `<metadataTypes>` senza `count` fa rifiutare il file, anche in `arrays` com'è salvato da Excel; con `count` si apre `rich-errors` a cui si è tolto e poi aggiunto il blocco delle dinamiche, anche con un prefisso, e i suoi Error Value restano.
+
 **Voci vuote** (`sst-empty`): con due voci della Shared Strings Table senza testo e senza Cell (`<si><t></t></si>` e `<si/>`), come le lascia l'Editor, Excel apre il file senza log di riparazione (provato nel pre-volo 12.0c, con LibreOffice).
 
 **Matrici e tabella dati** (`arrays*`): `C1:C3` classica, `E1:E3` dinamica e `H2:H4` tabella dati su `J1`. Con la prima Cell di una sostituita da un Value e le altre svuotate (file modificato come l'Editor) Excel e LibreOffice aprono, mostrano il Value e lasciano le altre vuote, senza log di riparazione.

@@ -8,7 +8,8 @@
 use std::io::Cursor;
 
 use cellstream::{
-    CellInput, EditOptions, Editor, ErrorKind, ReadOptions, Reader, SaveOptions, Style, Value,
+    ArrayKind, CellInput, EditOptions, Editor, ErrorKind, ReadOptions, Reader, SaveOptions, Style,
+    Value,
 };
 
 use crate::editor::files::fixture;
@@ -111,6 +112,167 @@ fn another_cell_of_an_array_is_refused() {
     let saved = save(editor);
     assert_eq!(cell(&saved, 0, (0, 0)), value(4.0));
     assert_eq!(cell(&saved, 0, (1, 1)), value(5.0));
+}
+
+/// A new array Formula over `range`.
+fn array(kind: ArrayKind, range: &str) -> CellInput<'static> {
+    CellInput::new(Value::Empty)
+        .with_formula("=A1:A3*5")
+        .with_array_kind(kind)
+        .with_array_range(range.parse().unwrap())
+}
+
+/// The kind and the range of every array of the first Sheet of `file`.
+fn arrays(file: &[u8]) -> Vec<(ArrayKind, String)> {
+    let mut reader = Reader::open(Cursor::new(file), ReadOptions::default()).unwrap();
+    reader.select_sheet(0).unwrap();
+    let mut found = Vec::new();
+    while let Some(row) = reader.next_row().unwrap() {
+        let row = row.to_row();
+        found.extend(row.cells().filter_map(|(_, cell)| {
+            let range = cell.array_range()?.to_string();
+            Some((cell.array_kind()?, range))
+        }));
+    }
+    found
+}
+
+// Spec §9.6 (user decision, D13): a new array Formula, classic or dynamic,
+// takes its range and empties the other Cells there, a whole array too.
+#[test]
+fn a_new_array_empties_its_range() {
+    for kind in [ArrayKind::Classic, ArrayKind::Dynamic] {
+        let file = editing("arrays.xlsx");
+        let mut editor = open(file.clone());
+        // Over the array in C1:C3, and G2:G4 next to the data table.
+        editor.set_cell(0, 1, array(kind, "B1:D3")).unwrap();
+        editor.set_cell(1, 5, array(kind, "F2:G3")).unwrap();
+        // In place of the one in E1:E3, and shorter.
+        editor.set_cell(0, 4, array(kind, "E1:E2")).unwrap();
+        let saved = save(editor);
+        let ranges = ["B1:D3", "E1:E2", "F2:G3"];
+        assert_eq!(arrays(&saved), ranges.map(|range| (kind, range.to_owned())));
+        for at in [(0, 2), (1, 2), (2, 2), (1, 4), (2, 4), (1, 6), (2, 6)] {
+            assert_eq!(cell(&saved, 0, at), value(Value::Empty), "{at:?}");
+        }
+        for at in [(0, 0), (2, 0), (3, 6)] {
+            assert_eq!(cell(&saved, 0, at), cell(&file, 0, at), "{at:?}");
+        }
+        let formula = cell(&saved, 0, (0, 1)).0;
+        assert_eq!(formula.as_deref(), Some("=A1:A3*5"));
+    }
+}
+
+/// Gives `cells` to an Editor on `file` and saves, which must be refused at
+/// the Cell `at`, with `shown` in the message.
+fn refused_with(
+    file: &[u8],
+    cells: &[(u32, u16, CellInput<'static>)],
+    at: (u32, u16),
+    shown: &str,
+) {
+    let mut editor = open(file.to_vec());
+    for (row, column, input) in cells {
+        editor.set_cell(*row, *column, input.clone()).unwrap();
+    }
+    let error = editor.save(Vec::new(), SaveOptions::default()).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::EditRefused, "{error}");
+    let location = error.location();
+    assert_eq!(
+        (location.row(), location.column()),
+        (Some(at.0), Some(at.1))
+    );
+    assert!(error.to_string().contains(shown), "{error}");
+}
+
+// Spec §9.6 (user decision, D13): a part of another array or data table, a
+// merge, a table and a pivot table refuse it, at the Cell of the Formula.
+#[test]
+fn a_new_array_over_what_it_cannot_take_is_refused() {
+    let classic = |range| array(ArrayKind::Classic, range);
+    let file = editing("arrays.xlsx");
+    // The other array starts above, in the same row, lower and to the left.
+    refused_with(&file, &[(1, 1, classic("B2:D2"))], (1, 1), "C1:C3");
+    refused_with(&file, &[(0, 1, classic("B1:C2"))], (0, 1), "C1:C3");
+    refused_with(&file, &[(0, 7, classic("H1:H2"))], (0, 7), "H2:H4");
+    refused_with(
+        &file,
+        &[(0, 8, classic("I1:J2")), (1, 6, classic("G2:H2"))],
+        (1, 6),
+        "H2:H4",
+    );
+    let wide = sheet(
+        "<row r=\"2\"><c r=\"A2\"><f t=\"array\" ref=\"A2:C2\">1</f></c></row>",
+        "",
+    );
+    refused_with(&wide, &[(0, 1, classic("B1:B3"))], (0, 1), "A2:C2");
+    // The other array goes with its first Cell, and does not count.
+    let mut editor = open(wide);
+    editor.set_cell(0, 1, classic("B1:B3")).unwrap();
+    editor.set_cell(1, 0, CellInput::new(1.0)).unwrap();
+    assert_eq!(arrays(&save(editor)).len(), 1);
+    // Two new ones: neither holds the first Cell of the other, or one does.
+    let empty = sheet("", "");
+    let cross = [(0, 1, classic("B1:B3")), (1, 0, classic("A2:C2"))];
+    refused_with(&empty, &cross, (1, 0), "B1:B3");
+    let inside = [(0, 0, classic("A1:B3")), (1, 1, classic("B2:B2"))];
+    refused_with(&empty, &inside, (1, 1), "A1:B3");
+
+    let after = "<mergeCells count=\"1\"><mergeCell ref=\"B2:C3\"/></mergeCells>";
+    let merged = sheet("<row r=\"1\"><c r=\"A1\"/></row>", after);
+    refused_with(&merged, &[(0, 0, classic("A1:B2"))], (0, 0), "B2:C3");
+    let alone = CellInput::new(1.0).with_formula("=1");
+    let alone = alone.with_array_kind(ArrayKind::Dynamic);
+    refused_with(&merged, &[(1, 1, alone.clone())], (1, 1), "B2:C3");
+
+    let table = editing("table.xlsx");
+    refused_with(&table, &[(1, 1, alone)], (1, 1), "table");
+    refused_with(&table, &[(1, 1, classic("B2:F9"))], (1, 1), "table");
+
+    // The filters of the pivot table take A8:B8 and D8:E8.
+    let pivot = changed_part(
+        editing("parts.xlsx"),
+        "xl/pivotTables/pivotTable1.xml",
+        |part| {
+            part.replace(
+                "<location ref=\"A1:B4\"",
+                "<location ref=\"B10:C13\" rowPageCount=\"1\" colPageCount=\"2\"",
+            )
+        },
+    );
+    for (row, column, range, touches) in [
+        (8, 0, "A9:A20", false),
+        (11, 0, "A12:B12", true),
+        (6, 1, "B7:B8", true),
+        (7, 3, "D8:D8", false),
+        (7, 3, "D8:E8", true),
+    ] {
+        let mut editor = open(pivot.clone());
+        editor.select_sheet(1).unwrap();
+        editor.set_cell(row, column, classic(range)).unwrap();
+        let saved = editor.save(Vec::new(), SaveOptions::default());
+        assert_eq!(saved.is_err(), touches, "{range}");
+        if let Err(error) = saved {
+            assert_eq!(error.kind(), ErrorKind::EditRefused);
+            assert_eq!(error.location().row(), Some(row));
+            assert!(error.to_string().contains("B10:C13"), "{error}");
+        }
+    }
+}
+
+// Spec §9.6 (12.3f, open question): another Cell of the range is refused, in
+// any order, as for an array that the file has.
+#[test]
+fn another_cell_of_a_new_array_is_refused() {
+    let new = || (0, 0, array(ArrayKind::Dynamic, "A1:B2"));
+    // Of a Cell that the file has, and of one that it does not.
+    let file = sheet("<row r=\"1\"><c r=\"B1\"><v>1</v></c></row>", "");
+    for at in [(0, 1), (1, 1)] {
+        for given in [CellInput::new(5.0), CellInput::new(Value::Empty)] {
+            refused_with(&file, &[new(), (at.0, at.1, given.clone())], at, "A1:B2");
+            refused_with(&file, &[(at.0, at.1, given), new()], at, "A1:B2");
+        }
+    }
 }
 
 // The arrays of a row and those of the rows after them, over the same columns.

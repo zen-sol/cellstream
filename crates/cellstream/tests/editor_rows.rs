@@ -7,8 +7,9 @@
 use std::io::{Cursor, Read};
 
 use cellstream::{
-    CellInput, Date, EditOptions, Editor, ErrorKind, ErrorValue, Font, Format, ReadOptions, Reader,
-    RichText, SaveOptions, Script, Style, TextRun, Underline, Value, WriteOptions, Writer,
+    ArrayKind, CellInput, Date, EditOptions, Editor, ErrorKind, ErrorValue, Font, Format,
+    ReadOptions, Reader, RichText, SaveOptions, Script, Style, TextRun, Underline, Value,
+    WriteOptions, Writer,
 };
 
 use crate::editor::files::fixture;
@@ -297,6 +298,65 @@ fn style(file: &[u8], row: u32, column: u16) -> Style {
             let style = next.get(column).unwrap().style();
             return reader.style(style).unwrap().clone();
         }
+    }
+}
+
+/// `=SORT(A1:A3)` as an array Formula alone in its Cell.
+fn array(kind: ArrayKind) -> CellInput<'static> {
+    let cell = CellInput::new(Value::Empty).with_formula("=SORT(A1:A3)");
+    cell.with_array_kind(kind)
+}
+
+// Spec §9.6 (12.3f): an added row takes an array Formula alone in its Cell;
+// with a range it is refused at once, as the row is not known (open question).
+#[test]
+fn an_added_row_takes_an_array_of_one_cell() {
+    let mut editor = open(sheet("<row r=\"2\"><c r=\"A2\"><v>1</v></c></row>", ""));
+    let ranged = array(ArrayKind::Classic).with_array_range("B3:B4".parse().unwrap());
+    let error = editor.append_row([(1, ranged)]).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::Usage);
+    assert_eq!(error.location().column(), Some(1));
+    editor
+        .append_row([
+            (0, array(ArrayKind::Classic)),
+            (1, array(ArrayKind::Dynamic)),
+        ])
+        .unwrap();
+    let saved = save(editor);
+    let mut reader = Reader::open(Cursor::new(&saved), ReadOptions::default()).unwrap();
+    reader.select_sheet(0).unwrap();
+    reader.next_row().unwrap();
+    let row = reader.next_row().unwrap().unwrap().to_row();
+    let found = |column| {
+        let cell = row.get(column).unwrap();
+        cell.array_kind()
+            .zip(cell.array_range().map(|r| r.to_string()))
+    };
+    assert_eq!(found(0), Some((ArrayKind::Classic, "A3:A3".to_owned())));
+    assert_eq!(found(1), Some((ArrayKind::Dynamic, "B3:B3".to_owned())));
+}
+
+// Spec §9.6: the rows go below the range of a new array; the array of one is
+// refused in a merge, also in its first Cell, and in a table that it grows.
+#[test]
+fn a_new_array_counts_for_the_added_rows() {
+    let file = sheet("<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>", "");
+    let landed = lands(file, |editor| {
+        let cell = array(ArrayKind::Classic).with_array_range("C1:C4".parse().unwrap());
+        editor.set_cell(0, 2, cell).unwrap();
+    });
+    assert_eq!(landed, "F5");
+    let merged = sheet(
+        "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>",
+        "<mergeCells><mergeCell ref=\"A2:B2\"/></mergeCells>",
+    );
+    for (file, row) in [(merged, 1), (table("A1:B2"), 2), (table("A1:B5"), 2)] {
+        let mut editor = open(file);
+        editor.append_row([(0, array(ArrayKind::Classic))]).unwrap();
+        let error = editor.save(Vec::new(), SaveOptions::default()).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::EditRefused, "{error}");
+        assert_eq!(error.location().row(), Some(row));
+        assert_eq!(error.location().column(), Some(0));
     }
 }
 

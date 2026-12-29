@@ -545,8 +545,13 @@ impl<R> Opened<R> {
         self.relationships.target_of(CALC_CHAIN_REL)
     }
 
-    /// Two ids that no relationship of the Workbook part has.
-    pub(super) fn free_relationship_ids(&self) -> [String; 2] {
+    /// The Metadata part ([ECMA-376-1] §12.3.10), maybe missing.
+    pub(super) fn metadata_part(&self) -> Option<String> {
+        self.relationships.target_of(METADATA_REL)
+    }
+
+    /// Three ids that no relationship of the Workbook part has.
+    pub(super) fn free_relationship_ids(&self) -> [String; 3] {
         let mut n = self.relationships.list.len();
         std::array::from_fn(|_| {
             loop {

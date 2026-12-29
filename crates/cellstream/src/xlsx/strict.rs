@@ -23,6 +23,10 @@ pub(super) const STRICT_SHARED_STRINGS_REL: &str =
 pub(super) const STRICT_STYLES_REL: &str =
     "http://purl.oclc.org/ooxml/officeDocument/relationships/styles";
 
+/// The relationship to the Metadata part in Strict.
+pub(super) const STRICT_METADATA_REL: &str =
+    "http://purl.oclc.org/ooxml/officeDocument/relationships/sheetMetadata";
+
 /// The Transitional namespace of the Strict `uri`; none for a URI that is
 /// not Strict, or of a namespace that the Reader does not look for.
 pub(crate) fn transitional_namespace(uri: &str) -> Option<&'static str> {

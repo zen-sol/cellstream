@@ -8,9 +8,9 @@
 use std::io::{Cursor, Read};
 
 use cellstream::{
-    ArrayKind, CellInput, Date, DateTime, Duration, EditOptions, Editor, ErrorKind, ErrorValue,
-    Format, ReadOptions, Reader, Row, SaveOptions, SheetKind, SheetOptions, SheetSelector,
-    SheetVisibility, Style, Value, WriteOptions, Writer, edit_path,
+    CellInput, Date, DateTime, Duration, EditOptions, Editor, ErrorKind, ErrorValue, Format,
+    ReadOptions, Reader, Row, SaveOptions, SheetKind, SheetOptions, SheetSelector, SheetVisibility,
+    Style, Value, WriteOptions, Writer, edit_path,
 };
 
 use crate::editor::files::fixture;
@@ -261,14 +261,6 @@ fn what_cannot_be_written_is_refused_at_once() {
             0,
             CellInput::new(1.0).with_style(foreign),
             ErrorKind::Usage,
-        ),
-        (
-            0,
-            0,
-            CellInput::new(1.0)
-                .with_formula("=1")
-                .with_array_kind(ArrayKind::Classic),
-            ErrorKind::UnsupportedFormat,
         ),
     ];
     for (row, column, cell, kind) in refused {

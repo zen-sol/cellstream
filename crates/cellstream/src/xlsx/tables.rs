@@ -10,6 +10,7 @@ use super::unread::each_relationship;
 use super::xstring::decode_xstring;
 use super::{broken, corrupt};
 use crate::memory::{Charge, MemoryBudget};
+use crate::merges::intersects;
 use crate::xml_reader::{XmlEvent, XmlReader};
 use crate::zip_archive::ZipArchive;
 use crate::zip_source::ZipSource;
@@ -57,7 +58,8 @@ enum Total {
 impl Table {
     /// Refuses a change to the Cell at `row` and `column` of `sheet` that the
     /// header or the totals row of one of the `tables` of the Sheet `index`
-    /// cannot take: Excel opens no file with them.
+    /// cannot take: Excel opens no file with them. A new array Formula is
+    /// refused over any Cell of a table, also grown.
     ///
     /// # Errors
     ///
@@ -68,6 +70,20 @@ impl Table {
         (row, column): (u32, u32),
         change: &Change,
     ) -> Result<()> {
+        if let Some((_, range)) = change.array
+            && let Some(table) = tables.iter().find(|table| {
+                table.sheet == index
+                    && intersects(range, table.longer(table.area).unwrap_or(table.area))
+            })
+        {
+            let why = format!(
+                "the new array Formula in {range} shares a Cell with the table {}, which cannot \
+                 hold one",
+                table.name
+            );
+            let at = location(sheet, row, column);
+            return Err(Error::new(ErrorKind::EditRefused, why).with_location(at));
+        }
         let holds = |table: &&Self| table.sheet == index && table.holds(row, column);
         let Some(table) = tables.iter().find(holds) else {
             return Ok(());

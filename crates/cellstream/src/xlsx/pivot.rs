@@ -4,7 +4,7 @@
 use std::io::{Read, Seek};
 
 use super::package::{MAIN_NS, PIVOT_TABLE_REL};
-use super::rewrite::location;
+use super::rewrite::{first_cell, location};
 use super::unread::each_relationship;
 use super::{broken, corrupt};
 use crate::memory::{Charge, MemoryBudget};
@@ -51,6 +51,36 @@ impl Pivot {
             (rows, _) => rows.saturating_add(1),
         };
         (first.saturating_sub(above), self.body.last_row())
+    }
+
+    /// Refuses a new array Formula of `sheet` whose `range` holds a Cell of
+    /// one of `pivots`.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::EditRefused`].
+    pub(super) fn check_array(pivots: &[Self], sheet: &str, range: CellRange) -> Result<()> {
+        let rows = range.first_row()..=range.last_row();
+        // The first row that it shares with the filters or with the body is
+        // its own first or theirs.
+        let touched = |pivot: &&Self| {
+            [range.first_row(), pivot.rows().0, pivot.body.first_row()]
+                .into_iter()
+                .filter(|row| rows.contains(row))
+                .any(|row| {
+                    (range.first_column()..=range.last_column())
+                        .any(|column| pivot.holds(row, column.into()))
+                })
+        };
+        let Some(pivot) = pivots.iter().find(touched) else {
+            return Ok(());
+        };
+        let why = format!(
+            "the new array Formula in {range} shares a Cell with the pivot table in {}, whose \
+             next refresh would write over it",
+            pivot.body
+        );
+        Err(Error::new(ErrorKind::EditRefused, why).with_location(first_cell(range, sheet)))
     }
 
     /// Refuses a changed Cell, at `row` and `column` of `sheet`, that is of
