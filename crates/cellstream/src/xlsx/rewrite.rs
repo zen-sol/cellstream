@@ -1,25 +1,30 @@
 //! The parts of an edited xlsx that are written anew, in one pass each: all
 //! that no change touches comes out as it was (spec §9.6).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::io::{BufRead, Write};
 
 use super::edit_strings::{RichFonts, SharedCell, Strings, Text};
 use super::edit_styles::{self, CellFormats, Patch, RowStyles, StyleEdit};
 use super::package::{CHUNK, MAIN_NS};
 use super::sheet::parse_reference;
-use super::{broken, corrupt};
+use super::xstring::push_xstring;
+use super::{broken, corrupt, formula_text};
 use crate::error::column_name;
+use crate::formula::moved_xlsx;
 use crate::memory::{Charge, MemoryBudget};
 use crate::number_text::number_text;
+use crate::row::Shift;
 use crate::style::StyleRegistry;
-use crate::xml_reader::{XmlEvent, XmlReader, xsd_boolean};
+use crate::xml_reader::{Element, XmlEvent, XmlReader, xsd_boolean};
 use crate::zip_archive::ZipArchive;
 use crate::{Error, ErrorKind, Location, Result};
 
 /// The new content of a Cell.
 #[derive(Debug, Clone)]
 pub(super) struct Change {
+    /// The text of `<f>`, whose Cached Result is `value`.
+    pub(super) formula: Option<String>,
     pub(super) value: Written,
     /// For a date, the built-in Number Format it takes in a Cell whose own
     /// does not show it (spec §9.6).
@@ -36,19 +41,32 @@ pub(super) enum Written {
     Error(&'static str),
     /// A String or a Rich Text of the Shared Strings Table.
     Text(Text),
+    /// The String that a Formula gives.
+    Str(String),
 }
 
 impl Change {
-    /// The `t` of the Cell and the content of its `<v>`, if it has them, for a
-    /// Cell that had the cell format `own` and takes `patch`.
+    /// The bytes of its texts in the Memory Budget.
+    pub(super) fn bytes(&self) -> usize {
+        let value = match &self.value {
+            Written::Text(text) => text.bytes(),
+            Written::Str(text) => text.len(),
+            _ => 0,
+        };
+        value + self.formula.as_ref().map_or(0, String::len)
+    }
+
+    /// The `t` of the Cell and its `<f>` and `<v>`, in the namespace of
+    /// `prefix`, for a Cell that had the cell format `own` and takes `patch`.
     fn parts(
         &self,
+        prefix: &str,
         own: usize,
         patch: Option<Patch>,
         writing: &mut Writing,
         budget: &mut MemoryBudget,
-    ) -> Result<(Option<&'static str>, Option<String>)> {
-        Ok(match &self.value {
+    ) -> Result<(Option<&'static str>, String)> {
+        let (kind, value) = match &self.value {
             Written::Empty => (None, None),
             Written::Number(number) => (None, Some(number_text(*number))),
             Written::Bool(value) => (Some("b"), Some(u8::from(*value).to_string())),
@@ -63,7 +81,22 @@ impl Change {
                 let index = writing.strings.index(text, fonts, font, budget)?;
                 (Some("s"), Some(index.to_string()))
             }
-        })
+            Written::Str(text) => {
+                let mut escaped = String::new();
+                push_xstring(&mut escaped, text);
+                (Some("str"), Some(escaped))
+            }
+        };
+        let mut inner = String::new();
+        if let Some(formula) = &self.formula {
+            inner.extend(["<", prefix, "f>"]);
+            push_xstring(&mut inner, formula);
+            inner.extend(["</", prefix, "f>"]);
+        }
+        if let Some(value) = value {
+            inner.extend(["<", prefix, "v>", &value, "</", prefix, "v>"]);
+        }
+        Ok((kind, inner))
     }
 
     /// Whether what the Cell takes depends on its cell format.
@@ -73,7 +106,114 @@ impl Change {
 
     /// Whether it makes a Cell that is not there.
     fn creates(&self) -> bool {
-        !matches!(self.value, Written::Empty)
+        self.formula.is_some() || !matches!(self.value, Written::Empty)
+    }
+}
+
+/// The shared Formulas of a Sheet ([ECMA-376-1] §18.3.1.40) as its part is
+/// read, by `si`.
+#[derive(Default)]
+struct Shared {
+    /// The master of each group met, `None` if it stays.
+    masters: HashMap<u32, Option<Master>>,
+    /// The `si` of the `<f>` being read, whose group has no master yet, and
+    /// whether its Cell is changed.
+    reading: Option<(u32, bool)>,
+    text: String,
+    charge: Charge,
+    text_charge: Charge,
+}
+
+/// A master that goes with its Cell: its text, decoded, and Cell.
+struct Master {
+    text: String,
+    row: u32,
+    column: u32,
+}
+
+impl Shared {
+    /// Takes the `<f>` `element` of the Cell at `row` and `column`, `changed`
+    /// or not, and returns what takes its place: the Formula of its own, if
+    /// its master goes.
+    fn start(
+        &mut self,
+        element: &Element<'_>,
+        (row, column): (u32, u32),
+        changed: bool,
+        sheet: &str,
+    ) -> Result<Option<String>> {
+        let attribute = |name| element.attribute(None, name);
+        let kind = attribute("t")?;
+        if changed && matches!(kind.as_deref(), Some("array" | "dataTable")) {
+            return Err(Error::new(
+                ErrorKind::UnsupportedFormat,
+                "changing a Cell with an array Formula or a data table is not supported yet",
+            )
+            .with_location(location(sheet, row, column)));
+        }
+        let si = attribute("si")?.and_then(|si| si.trim().parse::<u32>().ok());
+        let Some(si) = si.filter(|_| kind.as_deref() == Some("shared")) else {
+            return Ok(None);
+        };
+        let master = match self.masters.get(&si) {
+            None => {
+                self.reading = Some((si, changed));
+                self.text.clear();
+                return Ok(None);
+            }
+            Some(master) => match master {
+                Some(master) if !changed => master,
+                _ => return Ok(None),
+            },
+        };
+        let distance = |to: u32, from: u32| i32::try_from(i64::from(to) - i64::from(from)).ok();
+        let shift = distance(row, master.row).zip(distance(column, master.column));
+        let moved = shift
+            .and_then(|(rows, columns)| moved_xlsx(&master.text, Shift { rows, columns }))
+            .ok_or_else(|| {
+                Error::new(
+                    ErrorKind::EditRefused,
+                    "the Cell has a shared Formula whose master is changed, and it cannot be \
+                     written as one of its own",
+                )
+                .with_location(location(sheet, row, column))
+            })?;
+        let mut own = element.start_tag(&["t", "si", "ref"], &[])?;
+        push_xstring(&mut own, &moved);
+        own.extend(["</", element.name(), ">"]);
+        Ok(Some(own))
+    }
+
+    /// A piece of the text of the `<f>`.
+    fn text(&mut self, piece: &str, budget: &mut MemoryBudget) -> Result<()> {
+        match self.reading {
+            Some(_) => self.text_charge.push_str(&mut self.text, piece, budget),
+            None => Ok(()),
+        }
+    }
+
+    /// The end of the `<f>`: one with a text is the master of its group.
+    fn end(&mut self, (row, column): (u32, u32), budget: &mut MemoryBudget) -> Result<()> {
+        let Some((si, changed)) = self.reading.take() else {
+            return Ok(());
+        };
+        // As the Reader: a text of only spaces does not count.
+        if self.text.trim().is_empty() {
+            return Ok(());
+        }
+        let master = if changed {
+            let text = formula_text(&self.text);
+            self.charge.add(budget, text.len())?;
+            Some(Master { text, row, column })
+        } else {
+            None
+        };
+        self.charge.insert(&mut self.masters, si, master, budget)
+    }
+
+    fn release(&mut self, budget: &mut MemoryBudget) {
+        self.charge.clear(budget);
+        self.text_charge.clear(budget);
     }
 }
 
@@ -201,11 +341,13 @@ impl<'a> SheetChanges<'a> {
             let at = |error: Error| error.with_location(location(sheet, row, column));
             let style = self.writing.format(own, patch, change.as_ref(), budget);
             let style = style.map_err(at)?;
-            let (kind, value) = match &change {
-                Some(change) => change.parts(own, patch, self.writing, budget).map_err(at)?,
-                None => (None, None),
-            };
             let p = &self.prefix;
+            let (kind, inner) = match &change {
+                Some(change) => change
+                    .parts(p, own, patch, self.writing, budget)
+                    .map_err(at)?,
+                None => (None, String::new()),
+            };
             let mut cell = format!("<{p}c r=\"{}\"", reference(row, column));
             if style != 0 {
                 cell.extend([" s=\"", &style.to_string(), "\""]);
@@ -213,9 +355,10 @@ impl<'a> SheetChanges<'a> {
             if let Some(kind) = kind {
                 cell.extend([" t=\"", kind, "\""]);
             }
-            match value {
-                Some(value) => cell.extend(["><", p, "v>", &value, "</", p, "v></", p, "c>"]),
-                None => cell.push_str("/>"),
+            if inner.is_empty() {
+                cell.push_str("/>");
+            } else {
+                cell.extend([">", &inner, "</", p, "c>"]);
             }
             out.write(cell.as_bytes())?;
         }
@@ -366,6 +509,7 @@ pub(super) fn sheet<B: BufRead, W: Write>(
     let mut dropped = false;
     // The Cell being read, if its Value is in the Shared Strings Table.
     let mut shared: Option<SharedCell> = None;
+    let mut groups = Shared::default();
     loop {
         match xml.next(budget)? {
             XmlEvent::Start(element) => {
@@ -498,17 +642,16 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                         _ => (&[], Some(("s", given.as_str()))),
                     };
                     if let Some(edit) = edit {
-                        let (kind, value) =
-                            edit.parts(own, patch, new.writing, budget).map_err(at)?;
+                        // The prefix of the Cell is that of its `<f>` and `<v>`.
+                        let prefix = element.name().strip_suffix('c').unwrap_or_default();
+                        let (kind, inner) = edit
+                            .parts(prefix, own, patch, new.writing, budget)
+                            .map_err(at)?;
                         let set: Vec<_> = given.into_iter().chain(kind.map(|t| ("t", t))).collect();
                         // `cm` and `vm` are of the Value that goes.
                         let dropped = [&["t", "cm", "vm"], dropped].concat();
                         let mut tag = element.start_tag(&dropped, &set)?;
-                        // The prefix of the Cell is that of its `<v>`.
-                        let prefix = element.name().strip_suffix('c').unwrap_or_default();
-                        if let Some(value) = value {
-                            tag.extend(["<", prefix, "v>", &value, "</", prefix, "v>"]);
-                        }
+                        tag.push_str(&inner);
                         cell = Some(format!("</{}>", element.name()));
                         new_tag = Some(tag);
                     } else if style != own {
@@ -525,20 +668,15 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                     if let Some(shared) = &mut shared {
                         shared.in_v = element.is(MAIN_NS, "v");
                     }
-                    if cell.is_some() && element.is(MAIN_NS, "f") {
-                        let row = last_row.unwrap_or(0);
-                        return Err(Error::new(
-                            ErrorKind::UnsupportedFormat,
-                            "changing a Cell with a Formula is not supported yet",
-                        )
-                        .with_location(location(
-                            sheet,
-                            row,
-                            last_column.unwrap_or(0),
-                        )));
+                    let formula = in_row && element.is(MAIN_NS, "f");
+                    if formula {
+                        let at = (last_row.unwrap_or(0), last_column.unwrap_or(0));
+                        new_tag = groups.start(&element, at, cell.is_some(), sheet)?;
                     }
-                    dropped =
-                        cell.is_some() && (element.is(MAIN_NS, "v") || element.is(MAIN_NS, "is"));
+                    let own = formula && new_tag.is_some();
+                    dropped = own
+                        || cell.is_some()
+                            && (formula || element.is(MAIN_NS, "v") || element.is(MAIN_NS, "is"));
                 }
                 match new_tag {
                     Some(tag) => out.write(tag.as_bytes())?,
@@ -549,10 +687,14 @@ pub(super) fn sheet<B: BufRead, W: Write>(
             XmlEvent::End => {
                 let closed = depth;
                 depth = depth.saturating_sub(1);
-                if closed == 5
-                    && let Some(shared) = &mut shared
-                {
-                    shared.in_v = false;
+                if closed == 5 {
+                    if let Some(shared) = &mut shared {
+                        shared.in_v = false;
+                    }
+                    let at = (last_row.unwrap_or(0), last_column.unwrap_or(0));
+                    groups
+                        .end(at, budget)
+                        .map_err(|error| error.with_location(location(sheet, at.0, at.1)))?;
                 }
                 if closed == 4
                     && let Some(shared) = shared.take()
@@ -602,6 +744,7 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                 if let Some(shared) = &mut shared {
                     shared.text(&piece, budget)?;
                 }
+                groups.text(&piece, budget)?;
                 drop(piece);
                 if !(dropped || depth == 4 && cell.is_some()) {
                     out.write(xml.raw())?;
@@ -618,6 +761,7 @@ pub(super) fn sheet<B: BufRead, W: Write>(
         return Err(corrupt(name, "the part has no sheetData"));
     }
     charge.clear(budget);
+    groups.release(budget);
     xml.release(budget);
     out.finish()
 }

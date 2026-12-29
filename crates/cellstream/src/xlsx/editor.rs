@@ -29,6 +29,7 @@ use crate::options::Password;
 use crate::output::SiblingFile;
 use crate::reader::find_sheet;
 use crate::serial::{DateSystem, date_serial_and_format_in};
+use crate::sheet_name::same_caseless;
 use crate::style::StyleRegistry;
 use crate::temp::TempDir;
 use crate::value::{check_finite, check_normal, check_string_units};
@@ -248,7 +249,10 @@ impl<R: Read + Seek> Editor<R> {
     /// A Style of the `cell`, one of [`add_style`](Self::add_style), changes
     /// only what it says, as [`set_style`](Self::set_style) of that Cell.
     ///
-    /// Only without Formula, in a Cell that holds no Formula, for now.
+    /// A Cell takes a Formula in Canonical Formula Syntax, with the Value as
+    /// its Cached Result, and loses the one it had; a Value without a Formula
+    /// takes that away. The other Cells of a shared Formula keep theirs. Array
+    /// Formulas and data tables cannot be written or changed yet.
     ///
     /// # Errors
     ///
@@ -256,9 +260,10 @@ impl<R: Read + Seek> Editor<R> {
     ///   [`StyleId`] of another object;
     /// - [`ErrorKind::LimitExceeded`] for a Cell past the grid, a String over
     ///   32,767 characters and a Font of a run past the limits of xlsx;
-    /// - [`ErrorKind::InvalidValue`] for a Value that xlsx cannot hold;
+    /// - [`ErrorKind::InvalidValue`] for a Value that xlsx cannot hold, and
+    ///   for a Formula outside the grammar or that cites a Sheet the Workbook
+    ///   does not have;
     /// - [`ErrorKind::UnsupportedFormat`] for what cannot be written yet;
-    ///   for a Cell that holds a Formula, [`save`](Self::save) gives it;
     /// - [`ErrorKind::MemoryBudgetExceeded`] if the changes do not fit.
     #[expect(
         clippy::needless_pass_by_value,
@@ -277,17 +282,13 @@ impl<R: Read + Seek> Editor<R> {
         };
         let range = CellRange::new(row, column, row, column).filter(|_| style.is_some());
         let key = (sheet, row, u32::from(column));
-        let bytes = |change: &Change| match &change.value {
-            Written::Text(text) => text.bytes(),
-            _ => 0,
-        };
         let (old, estimate) = match self.changes.get(&key) {
-            Some(change) => (bytes(change), 0),
+            Some(change) => (change.bytes(), 0),
             None => (0, CHANGE_ESTIMATE),
         };
         let estimate = estimate + range.map_or(0, |_| EDIT_ESTIMATE);
         self.changes_charge
-            .add(&mut self.budget, estimate + bytes(&change))
+            .add(&mut self.budget, estimate + change.bytes())
             .map_err(|error| error.with_location(at))?;
         self.changes_charge.give_back(&mut self.budget, old);
         self.changes.insert(key, change);
@@ -437,9 +438,10 @@ impl<R: Read + Seek> Editor<R> {
                 format!("writing {what} is not supported yet"),
             ))
         };
-        if cell.formula.is_some() || cell.array_kind.is_some() || cell.array_range.is_some() {
-            return unsupported("a Formula");
+        if cell.array_kind.is_some() || cell.array_range.is_some() {
+            return unsupported("an array Formula");
         }
+        let formula = cell.formula.map(|text| self.formula(text)).transpose()?;
         let mut date_format = None;
         let value =
             if let Some((serial, format)) = date_serial_and_format_in(&cell.value, self.system)? {
@@ -472,7 +474,34 @@ impl<R: Read + Seek> Editor<R> {
                     }
                 }
             };
-        Ok(Change { value, date_format })
+        // Spec §9.1: a Cached Result is in the Cell, never in the Shared
+        // Strings Table, and an empty String stays one (§5.2).
+        let value = match value {
+            _ if formula.is_none() => value,
+            _ if cell.value.text() == Some("") => Written::Str(String::new()),
+            Written::Text(Text::Plain(text)) => Written::Str(text),
+            Written::Text(Text::Rich(rich)) => Written::Str(rich.text().to_owned()),
+            value => value,
+        };
+        Ok(Change {
+            formula,
+            value,
+            date_format,
+        })
+    }
+
+    /// The text of `<f>` of `text`, whose Sheets the Workbook must have.
+    fn formula(&self, text: &str) -> Result<String> {
+        let formula = crate::formula::xlsx_text(text)?;
+        let has = |name: &str| {
+            self.sheets
+                .iter()
+                .any(|sheet| same_caseless(sheet.name(), name))
+        };
+        match formula.sheets.iter().find(|cited| !has(&cited.name)) {
+            Some(missing) => Err(missing.missing()),
+            None => Ok(formula.text),
+        }
     }
 
     /// Writes to `copy` the entries of the package in order, those that the
@@ -810,8 +839,10 @@ impl<R: Read + Seek> Editor<R> {
     /// - [`ErrorKind::Corrupt`] for a part that ends past the file, one to
     ///   change that cannot be read, or a Cell that would take a String or a
     ///   Style added for another one, as it points past those of the file;
-    /// - [`ErrorKind::UnsupportedFormat`] for a changed Cell that holds a
-    ///   Formula;
+    /// - [`ErrorKind::UnsupportedFormat`] for a changed Cell that holds an
+    ///   array Formula or a data table;
+    /// - [`ErrorKind::EditRefused`] for a shared Formula whose master is
+    ///   changed and that cannot be given to another of its Cells;
     /// - [`ErrorKind::MemoryBudgetExceeded`] if the index of the new package
     ///   does not fit;
     /// - [`ErrorKind::Io`] if reading the source or writing `sink` fails, or
