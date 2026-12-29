@@ -69,13 +69,13 @@ pub struct Reader<R> {
     /// The Shared Strings Table, loaded at the first string asked.
     strings: StringTable,
     /// The Styles, one per XF record (spec §5.3).
-    styles: Vec<Style>,
+    pub(super) styles: Vec<Style>,
     /// What the Number Format of each Style makes of a serial (spec §5.1).
     date_kinds: Vec<Option<DateKind>>,
     /// The name and the size of the Normal font.
     pub(crate) normal_font: Font,
     /// The Fonts of the runs of the Rich Texts.
-    run_fonts: RunFonts,
+    pub(super) run_fonts: RunFonts,
     /// The digits of the Normal font, for the column widths (spec §5.4).
     digit: DigitWidth,
     /// Numbers stay Numbers whatever their Number Format (spec §6).

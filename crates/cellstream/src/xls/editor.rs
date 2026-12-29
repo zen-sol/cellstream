@@ -12,8 +12,10 @@ use super::cell::{error_code, number};
 use super::container::STREAM_NAMES;
 use super::decrypt::{ENCRYPTION_STREAM, Rc4Key, encrypted_entries};
 use super::edit_cells::{Cells, Written, survey};
+use super::edit_strings::{NewStrings, StringsEdit, read_globals, scan};
 use super::rewrite::{Edits, Moves};
 use super::sheet::{MAX_COLUMN, MAX_ROW};
+use super::styles::Styles;
 use crate::cfb::{
     CompoundFile, Storage, Stream, StreamEntry, StreamReader, check_names, compare_names,
     write_container_with,
@@ -25,10 +27,13 @@ use crate::memory::{Charge, MemoryBudget};
 use crate::output::SiblingFile;
 use crate::reader::find_sheet;
 use crate::temp::{TempDir, TempFile};
+use crate::value::check_string_units;
+use crate::xlsx::edit_strings::Text;
 use crate::zip_archive::CHUNK;
 use crate::{
-    CellInput, CellRange, EditOptions, Error, ErrorKind, Format, Location, ReadOptions, Result,
-    SaveOptions, SheetInfo, SheetKind, SheetSelector, SheetVisibility, Style, StyleId, Value,
+    CellInput, CellRange, EditOptions, Error, ErrorKind, Font, Format, Location, ReadOptions,
+    Result, SaveOptions, SheetInfo, SheetKind, SheetSelector, SheetVisibility, Style, StyleId,
+    Value,
 };
 
 /// The bytes of one changed Cell in the Memory Budget: its place and Value,
@@ -43,9 +48,12 @@ const SIGNATURE_STORAGE: &str = "_xmlsignatures";
 /// Editing of an existing xls Workbook: what no change touches is saved as
 /// it was, also what cellstream does not read, such as macros.
 ///
-/// For now only the Numbers, Bools and Error Values of the Cells change, and
-/// Cells are emptied: every other change gives
+/// For now only the Numbers, Bools, Error Values, Strings and Rich Texts of
+/// the Cells change, and Cells are emptied: every other change gives
 /// [`ErrorKind::UnsupportedFormat`].
+///
+/// A String that no Cell has any more stays in the Shared Strings Table of
+/// the file.
 ///
 /// # Examples
 ///
@@ -186,6 +194,14 @@ fn copy(source: impl Read, out: &mut dyn Write) -> Result<()> {
     })
 }
 
+/// The bytes of the text of `value` in the Memory Budget.
+fn bytes(value: &Written) -> usize {
+    match value {
+        Written::Text(text) => text.bytes(),
+        _ => 0,
+    }
+}
+
 /// What a change gives until its box of the Phase 12 is done (spec §9.6).
 fn not_yet(what: &str) -> Error {
     Error::new(
@@ -271,21 +287,26 @@ impl<R: Read + Seek> Editor<R> {
     /// the Formula away, and makes no Cell. Changes come in any order, and on
     /// a Cell the last one counts.
     ///
-    /// For now the Value is a Number, a Bool, an Error Value or nothing.
+    /// For now the Value is a Number, a Bool, an Error Value, a String, a Rich
+    /// Text or nothing. The runs of a Rich Text take what they do not say
+    /// from the Font of the Cell.
     ///
     /// # Errors
     ///
     /// - [`ErrorKind::Usage`] for a Workbook without a worksheet or an array
     ///   kind or range that does not go together with the Formula;
-    /// - [`ErrorKind::UnsupportedFormat`] for a text, a date, a Formula or a
-    ///   Style;
+    /// - [`ErrorKind::UnsupportedFormat`] for a date, a Formula or a Style;
     /// - [`ErrorKind::LimitExceeded`] for a Cell past the 65,536 rows or the
-    ///   256 columns;
+    ///   256 columns, a text over 32,767 characters or a Font of a run that
+    ///   xls cannot hold;
     /// - [`ErrorKind::InvalidValue`] for a Value that xls cannot hold;
     /// - [`ErrorKind::MemoryBudgetExceeded`] if the changes do not fit.
     ///
     /// [`save`](Self::save) gives [`ErrorKind::UnsupportedFormat`] for a Cell
-    /// of a shared or array Formula or of a data table.
+    /// of a shared or array Formula or of a data table,
+    /// [`ErrorKind::LimitExceeded`] for more Strings or Fonts than xls holds,
+    /// and [`ErrorKind::Corrupt`] for a Cell that points past the Shared
+    /// Strings Table, which would show a new String.
     #[expect(
         clippy::needless_pass_by_value,
         reason = "the signature of spec §6, like Writer::add_row"
@@ -300,13 +321,14 @@ impl<R: Read + Seek> Editor<R> {
             .changes
             .entry(self.current.unwrap_or_default())
             .or_default();
-        if !cells.contains_key(&(row, column)) {
-            let budget = &mut self.reader.budget;
-            budget
-                .reserve(CHANGE_ESTIMATE)
-                .map_err(|error| error.with_location(at))?;
+        let budget = &mut self.reader.budget;
+        let new = usize::from(!cells.contains_key(&(row, column))) * CHANGE_ESTIMATE;
+        budget
+            .reserve(new + bytes(&value))
+            .map_err(|error| error.with_location(at))?;
+        if let Some(old) = cells.insert((row, column), value) {
+            budget.release(bytes(&old));
         }
-        cells.insert((row, column), value);
         Ok(())
     }
 
@@ -383,8 +405,8 @@ impl<R: Read + Seek> Editor<R> {
                  clear, with remove_password",
             ));
         }
-        let budget = &mut self.reader.budget;
         let mut charge = Charge::default();
+        let budget = &mut self.reader.budget;
         let (mut storages, entries) = stream.compound_file_mut().tree(&mut charge, budget)?;
         let mut streams: Parts = entries
             .into_iter()
@@ -403,32 +425,13 @@ impl<R: Read + Seek> Editor<R> {
             let tree = (&mut storages, &mut streams);
             unpack(stream.compound_file_mut(), &key, tree, &mut charge, budget)?;
         }
-        let mut edits = Edits::new();
-        for (sheet, cells) in std::mem::take(&mut self.changes) {
-            let position = self.reader.positions.get(sheet).copied();
-            let name = self.reader.sheets.get(sheet).map_or("", SheetInfo::name);
-            let edit = survey(
-                &mut stream.records,
-                position.unwrap_or(u64::MAX),
-                name,
-                cells,
-                &mut charge,
-                budget,
-            )
-            .map_err(|error| {
-                let at = Location::default().with_sheet(name);
-                if error.location().row().is_none() {
-                    error.with_location(at)
-                } else {
-                    error
-                }
-            })?;
-            edits.insert(position.unwrap_or_default(), edit);
-        }
+        let (edits, strings) = self.changed_sheets(&mut charge)?;
+        let stream = &mut self.reader.stream;
+        let budget = &mut self.reader.budget;
         // In clear, the Workbook loses its FilePass; it moves too with changes.
         let encrypted = stream.is_encrypted();
         let moves = if encrypted || !edits.is_empty() {
-            Some(Moves::plan(&mut stream.records, edits, budget)?)
+            Some(Moves::plan(&mut stream.records, (edits, strings), budget)?)
         } else {
             None
         };
@@ -470,6 +473,59 @@ impl<R: Read + Seek> Editor<R> {
         write_container_with(&mut out, copies, &storages)?;
         out.into_inner()
             .map_err(|error| Error::io("cannot write the output", error.into_error()))
+    }
+
+    /// Reads what the changes need: each changed Sheet, and the Shared
+    /// Strings Table for new texts.
+    fn changed_sheets(&mut self, charge: &mut Charge) -> Result<(Edits, Option<StringsEdit>)> {
+        let reader = &mut *self.reader;
+        let (records, budget) = (&mut reader.stream.records, &mut reader.budget);
+        // The new Strings go after those of the table, whose entries are
+        // counted before.
+        let mut texts = self.changes.values().flat_map(BTreeMap::values);
+        let mut strings = None;
+        if texts.any(|value| matches!(value, Written::Text(_))) {
+            let globals = read_globals(records, charge, budget)?;
+            let table = scan(records, &globals, None, charge, budget)?;
+            let file = self.temp.file()?;
+            let new = NewStrings::new(file, table.count, &globals, &reader.normal_font);
+            strings = Some((new, globals));
+        }
+        let (mut edits, mut replaced) = (Edits::new(), 0_u32);
+        for (sheet, cells) in std::mem::take(&mut self.changes) {
+            let position = reader.positions.get(sheet).copied();
+            let name = reader.sheets.get(sheet).map_or("", SheetInfo::name);
+            let start = position.unwrap_or(u64::MAX);
+            let mut edit =
+                survey(records, start, name, cells, charge, budget).map_err(|error| {
+                    let at = Location::default().with_sheet(name);
+                    if error.location().row().is_none() {
+                        error.with_location(at)
+                    } else {
+                        error
+                    }
+                })?;
+            if let Some((new, globals)) = &mut strings {
+                let (styles, run_fonts) = (&reader.styles, &reader.run_fonts);
+                edit.label(|text, xf| {
+                    let font = styles.get(usize::from(xf)).map(|style| &style.font);
+                    let cell = Font::of_cell(font, &run_fonts.cell);
+                    new.index(text, (xf, &cell), globals, budget)
+                })?;
+            }
+            replaced = replaced.saturating_add(edit.labels);
+            edits.insert(position.unwrap_or_default(), edit);
+        }
+        let strings = match strings {
+            Some((new, globals)) => {
+                let table = scan(records, &globals, Some(new.dsst()), charge, budget)?;
+                let titles = reader.sheets.iter().map(|s| s.name().to_owned());
+                let sheets = reader.positions.iter().copied().zip(titles).collect();
+                Some(StringsEdit::new(new, globals, table, replaced, sheets))
+            }
+            None => None,
+        };
+        Ok((edits, strings))
     }
 
     /// Remembers that the Workbook was opened from `path`.
@@ -557,7 +613,18 @@ fn change(row: u32, column: u16, cell: &CellInput<'_>) -> Result<(u16, Written)>
         // Spec §5.1: a text without characters is an empty Cell.
         Value::Empty | Value::String("") => Written::Empty,
         Value::RichText(rich) if rich.text().is_empty() => Written::Empty,
-        Value::String(_) | Value::RichText(_) => return Err(not_yet("writing a text to an xls")),
+        Value::String(text) => {
+            check_string_units(text, "xls")?;
+            Written::Text(Text::Plain((*text).to_owned()))
+        }
+        Value::RichText(rich) => {
+            check_string_units(rich.text(), "xls")?;
+            // The Fonts of the runs are checked at once.
+            for font in rich.runs().iter().filter_map(|run| run.font.as_ref()) {
+                Styles::check_font(font)?;
+            }
+            Written::Text(Text::Rich((*rich).clone()))
+        }
         Value::Date(_) | Value::DateTime(_) | Value::Duration(_) => {
             return Err(not_yet("writing a date to an xls"));
         }

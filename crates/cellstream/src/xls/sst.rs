@@ -30,7 +30,7 @@ const DSST_DIVISOR: u32 = 128;
 const MIN_DSST: u32 = 8;
 /// The most strings in the table: beyond them `dsst` exceeds 16 bits
 /// (spec §9.2).
-const MAX_UNIQUE: u32 = u16::MAX as u32 * DSST_DIVISOR - 1;
+pub(super) const MAX_UNIQUE: u32 = u16::MAX as u32 * DSST_DIVISOR - 1;
 /// Bytes of an `ExtSST` record without its `ISSTInf`, header included, and
 /// of one [MS-XLS] 2.5.167 `ISSTInf`.
 const EXT_SST_FIXED_LEN: u64 = 4 + 2;
@@ -47,36 +47,51 @@ pub(super) struct FormatRun {
 /// The bytes of a [`FormatRun`].
 const RUN_LEN: usize = 4;
 
-/// The `FormatRun` of `rich` in a Cell whose Style has the Font `cell`, with
-/// their Fonts added to `styles` (spec §9.2): each run has its whole Font, but
-/// a first one without a Font, which is that of the Cell and needs none. A run
-/// without text is left out.
+/// The `FormatRun` of `rich` (spec §9.2): each run has its whole Font, but a
+/// first one without a Font, which is that of the Cell and needs none.
+/// `ifnt` gives the `FontIndex` of a run from its Font, `None` for that of the
+/// Cell. A run without text is left out.
 ///
 /// # Errors
 ///
-/// Those of the Font of a Style.
+/// Those of `ifnt`.
 pub(super) fn format_runs(
     rich: &RichText,
-    cell: Option<&Font>,
-    styles: &mut Styles,
-    budget: &mut MemoryBudget,
+    mut ifnt: impl FnMut(Option<&Font>) -> Result<u16>,
 ) -> Result<Vec<FormatRun>> {
-    let cell = &cell.cloned().unwrap_or_default();
     let mut runs = Vec::new();
     let mut ich = 0;
     for run in rich.runs().iter().filter(|run| !run.text.is_empty()) {
-        let ifnt = match &run.font {
-            Some(font) => Some(styles.run_font(&font.over(cell), budget)?),
+        let font = match &run.font {
             None if ich == 0 => None,
-            None => Some(styles.run_font(cell, budget)?),
+            font => Some(ifnt(font.as_ref())?),
         };
-        if let Some(ifnt) = ifnt {
+        if let Some(ifnt) = font {
             let ich = fit(ich, "ich")?;
             runs.push(FormatRun { ich, ifnt });
         }
         ich += run.text.encode_utf16().count();
     }
     Ok(runs)
+}
+
+/// The [`format_runs`] of `rich` in a Cell of a Writer whose Style has the
+/// Font `cell`, with their Fonts added to `styles`.
+///
+/// # Errors
+///
+/// Those of the Font of a Style.
+pub(super) fn written_runs(
+    rich: &RichText,
+    cell: Option<&Font>,
+    styles: &mut Styles,
+    budget: &mut MemoryBudget,
+) -> Result<Vec<FormatRun>> {
+    let cell = &cell.cloned().unwrap_or_default();
+    format_runs(rich, |font| match font {
+        Some(font) => styles.run_font(&font.over(cell), budget),
+        None => styles.run_font(cell, budget),
+    })
 }
 
 /// The key of `text` with `runs` in the cache.
@@ -178,7 +193,12 @@ impl SharedStrings {
 
     /// `dsst` of [MS-XLS] 2.4.107: strings per `ExtSST` bucket.
     fn bucket(&self) -> u32 {
-        (self.unique / DSST_DIVISOR + 1).max(MIN_DSST)
+        bucket_of(self.unique)
+    }
+
+    /// The strings added, each once, and the Cells that take them.
+    pub(super) fn counts(&self) -> (u32, u32) {
+        (self.unique, self.total)
     }
 
     /// Bytes of the SST record and its Continue records, headers included.
@@ -199,21 +219,46 @@ impl SharedStrings {
     /// [`ErrorKind::Io`](crate::ErrorKind::Io) if reading the temporary file
     /// or writing `out` fails.
     pub(crate) fn write_to(self, out: &mut dyn Write, offset: u64) -> Result<()> {
-        let bucket = self.bucket();
-        let mut file = self
-            .file
-            .into_inner()
-            .map_err(|e| write_failed(e.into_error()))?
-            .into_inner();
+        let mut this = self;
+        let bucket = this.bucket();
+        // [MS-XLS] 2.4.265: cstTotal and cstUnique open the SST record.
+        let mut head = Vec::new();
+        head.extend(this.total.to_le_bytes());
+        head.extend(this.unique.to_le_bytes());
+        let mut infos = Vec::new();
+        this.append(
+            Packer::continuing(head, true),
+            out,
+            (0, bucket),
+            offset,
+            &mut infos,
+        )?;
         let failed = |source| Error::io("cannot copy the shared strings to the output", source);
+        ext_sst(bucket, &infos)?.write_to(out).map_err(failed)
+    }
+
+    /// Writes to `out` the record of `packer` and the strings added after it,
+    /// the first of which is the `first`th of the table, and returns the bytes
+    /// written. `offset` is the stream position of that record; the `ISSTInf`
+    /// of each string that starts a portion of `dsst` goes to `infos`.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`write_to`](Self::write_to).
+    pub(super) fn append(
+        &mut self,
+        mut packer: Packer,
+        out: &mut dyn Write,
+        (first, dsst): (u32, u32),
+        offset: u64,
+        infos: &mut Vec<(u32, u16)>,
+    ) -> Result<u64> {
+        self.file.flush().map_err(write_failed)?;
+        let failed = |source| Error::io("cannot copy the shared strings to the output", source);
+        let file = self.file.get_mut().get_mut();
         file.seek(SeekFrom::Start(0)).map_err(failed)?;
         let mut input = BufReader::new(file);
-        let mut packer = Packer::new();
-        // [MS-XLS] 2.4.265: cstTotal and cstUnique open the SST record.
-        packer.buf.extend(self.total.to_le_bytes());
-        packer.buf.extend(self.unique.to_le_bytes());
         let mut sink = Some(out);
-        let mut infos = Vec::new();
         // One buffer for every string, not an allocation each (#861).
         let mut chars = Chars::new("");
         for index in 0..self.unique {
@@ -230,7 +275,7 @@ impl SharedStrings {
             let mut runs = vec![0; usize::from(u16::from_le_bytes(run_count)) * RUN_LEN];
             input.read_exact(&mut runs).map_err(failed)?;
             let placed = packer.string(&chars, &runs, &mut sink).map_err(failed)?;
-            if index % bucket == 0 {
+            if (first + index) % dsst == 0 {
                 // [MS-XLS] 2.5.167 ISSTInf; cbOffset counts from the start of
                 // the record header (spec §9.2).
                 let ib = offset + placed.record + placed.in_record;
@@ -240,16 +285,29 @@ impl SharedStrings {
                 ));
             }
         }
+        let written = packer.total();
         packer.finish(&mut sink).map_err(failed)?;
-        let Some(out) = sink else {
-            return Ok(());
-        };
-        let mut ext = Record::new(kind::EXT_SST).u16(fit(bucket, "dsst")?);
-        for (ib, cb_offset) in infos {
-            ext = ext.u32(ib).u16(cb_offset).u16(0);
-        }
-        ext.write_to(out).map_err(failed)
+        Ok(written)
     }
+}
+
+/// `dsst` of [MS-XLS] 2.4.107 for a table of `unique` strings.
+pub(super) fn bucket_of(unique: u32) -> u32 {
+    (unique / DSST_DIVISOR + 1).max(MIN_DSST)
+}
+
+/// The [MS-XLS] 2.4.107 `ExtSST` of `dsst` and the `ib` and `cbOffset` of each
+/// portion.
+///
+/// # Errors
+///
+/// [`ErrorKind::LimitExceeded`] for a `dsst` past 16 bits.
+pub(super) fn ext_sst(dsst: u32, infos: &[(u32, u16)]) -> Result<Record> {
+    let mut record = Record::new(kind::EXT_SST).u16(fit(dsst, "dsst")?);
+    for &(ib, cb_offset) in infos {
+        record = record.u32(ib).u16(cb_offset).u16(0);
+    }
+    Ok(record)
 }
 
 /// Lays strings out in an SST record followed by Continue records, writing
@@ -260,7 +318,7 @@ impl SharedStrings {
 /// record repeats `fHighByte` in its first byte; the format runs split between
 /// one and the next, and the Continue record repeats nothing, as Excel writes
 /// them (`sst-rich-continue.xls`, spec §9.2).
-struct Packer {
+pub(super) struct Packer {
     /// Bytes of the records already closed, headers included.
     closed: u64,
     /// Data of the open record; only its length when counting.
@@ -297,6 +355,17 @@ impl Packer {
             // cstTotal and cstUnique.
             used: 8,
             first: true,
+        }
+    }
+
+    /// A packer that goes on in a record with `data`: the `SST` record if
+    /// `sst`, otherwise a `Continue`.
+    pub(super) fn continuing(data: Vec<u8>, sst: bool) -> Self {
+        Self {
+            closed: 0,
+            used: data.len(),
+            buf: data,
+            first: sst,
         }
     }
 

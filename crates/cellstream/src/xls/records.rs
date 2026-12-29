@@ -23,6 +23,8 @@ pub(crate) struct Records<R> {
     position: u64,
     /// The stream position of the current record.
     start: u64,
+    /// The stream position of the current fragment.
+    fragment: u64,
     /// The stream position of the last header read, or of the next one after
     /// a seek: `source` seeks only there, never inside a record, which it may
     /// have to decrypt ([`Decrypted`](super::decrypt::Decrypted)).
@@ -49,6 +51,7 @@ impl<R: Read> Records<R> {
             at_end: false,
             position: 0,
             start: 0,
+            fragment: 0,
             header_start: 0,
         }
     }
@@ -62,6 +65,17 @@ impl<R: Read> Records<R> {
     /// Shared Strings Table.
     pub(crate) fn record_start(&self) -> u64 {
         self.start
+    }
+
+    /// The stream position of the next byte to read.
+    pub(crate) fn position(&self) -> u64 {
+        self.position
+    }
+
+    /// The stream position of the current fragment: of the record, or of the
+    /// last Continue gone into since [`next`](Self::next).
+    pub(crate) fn fragment_start(&self) -> u64 {
+        self.fragment
     }
 
     /// Where the reader is.
@@ -93,6 +107,7 @@ impl<R: Read> Records<R> {
             self.ahead = None;
             self.left = usize::from(size);
             self.start = self.position - 4;
+            self.fragment = self.start;
             if record != kind::CONTINUE {
                 return Ok(Some(record));
             }
@@ -174,6 +189,7 @@ impl<R: Read> Records<R> {
             Some((kind::CONTINUE, size)) => {
                 self.ahead = None;
                 self.left = usize::from(size);
+                self.fragment = self.position - 4;
                 Ok(true)
             }
             _ => Ok(false),

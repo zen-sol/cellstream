@@ -31,7 +31,7 @@ use crate::{
 };
 
 /// [MS-XLS] 2.5.129: Font records, the four default ones included.
-const MAX_FONTS: usize = 510;
+pub(super) const MAX_FONTS: usize = 510;
 /// [MS-XLS] 2.1.7.20.3 `8*218Format`: the 8 fixed records leave 210.
 const MAX_CUSTOM_FORMATS: usize = 210;
 /// [MS-XLS] 2.4.353 XFCRC: 4,050 XF records, 16 of them fixed.
@@ -258,6 +258,38 @@ impl Styles {
         }
         self.palette.extend(new_colors);
         Ok(index)
+    }
+
+    /// The palette of a Workbook that Editing changes: full, so that no
+    /// colour takes a new slot (spec §9.6, 12.0c, D24).
+    pub(super) fn set_palette(&mut self, palette: &[Color]) {
+        self.palette = palette.to_vec();
+    }
+
+    /// The Font record of a run of a Rich Text with the Font `font`, for a
+    /// Workbook that Editing changes, with its colour from the palette.
+    ///
+    /// # Errors
+    ///
+    /// Those of the Font of a Style.
+    pub(super) fn run_record(&self, font: &Font) -> Result<Record> {
+        validate_font(font)?;
+        let mut colors = Colors {
+            styles: self,
+            new: Vec::new(),
+        };
+        let icv = font.color.map(|color| colors.icv(color).0);
+        self.font_key(font, icv)?.record()
+    }
+
+    /// Checks that a run can have the Font `font`.
+    ///
+    /// # Errors
+    ///
+    /// Those of the Font of a Style.
+    pub(super) fn check_font(font: &Font) -> Result<()> {
+        validate_font(font)?;
+        Self::new().font_key(font, None).map(drop)
     }
 
     /// The Font records and the colours so far, for

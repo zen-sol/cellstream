@@ -19,15 +19,15 @@ use crate::zip_archive::ZipArchive;
 use crate::{Font, Location, Result, RichText, Style};
 
 /// The text that a changed Cell takes.
-#[derive(Debug, Clone)]
-pub(super) enum Text {
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum Text {
     Plain(String),
     Rich(RichText),
 }
 
 impl Text {
     /// The bytes it takes in the Memory Budget.
-    pub(super) fn bytes(&self) -> usize {
+    pub(crate) fn bytes(&self) -> usize {
         match self {
             Self::Plain(text) => text.len(),
             Self::Rich(rich) => rich.runs().iter().fold(rich.text().len(), |bytes, run| {

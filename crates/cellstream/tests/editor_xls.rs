@@ -12,8 +12,8 @@ use std::path::Path;
 use std::time::SystemTime;
 
 use cellstream::{
-    CellInput, CellRange, EditOptions, Editor, ErrorKind, ErrorValue, Format, ReadOptions, Reader,
-    SaveOptions, Style, Value, WriteOptions, edit_path,
+    CellInput, CellRange, Color, EditOptions, Editor, ErrorKind, ErrorValue, Font, Format,
+    ReadOptions, Reader, RichText, SaveOptions, Style, TextRun, Value, WriteOptions, edit_path,
 };
 
 #[path = "common/files.rs"]
@@ -657,10 +657,11 @@ fn only_the_changed_cells_of_any_xls_change() {
         ]);
         for (i, &(row, column)) in targets.iter().enumerate() {
             let value = f64::from(u32::try_from(i).unwrap()) + 0.25;
-            let value = if i % 5 == 4 {
-                Value::Empty
-            } else {
-                Value::Number(value)
+            let added = format!("added € {}", i % 3);
+            let value = match i % 5 {
+                4 => Value::Empty,
+                3 => Value::String(&added),
+                _ => Value::Number(value),
             };
             if value == Value::Empty {
                 expected.remove(&(row, column));
@@ -669,6 +670,12 @@ fn only_the_changed_cells_of_any_xls_change() {
             }
             editor.set_cell(row, column, CellInput::new(value)).unwrap();
         }
+        // A Rich Text with a Font of its own, which moves those of the charts.
+        let mut font = Font::default();
+        font.name = Some("Courier New".to_owned());
+        let rich = RichText::new([TextRun::new("new"), TextRun::new("run").with_font(font)]);
+        editor.set_cell(12, 7, CellInput::new(&rich)).unwrap();
+        expected.insert((12, 7), text("newrun"));
         let password = SaveOptions::default().remove_password(true);
         let saved = match editor.save(Vec::new(), password) {
             Ok(saved) => saved,
@@ -753,6 +760,325 @@ fn a_cell_of_a_shared_or_array_formula_is_refused_in_save() {
     assert!(refused);
 }
 
+const SST: u16 = 0x00FC;
+const CONTINUE: u16 = 0x003C;
+const EXT_SST: u16 = 0x00FF;
+const FONT: u16 = 0x0031;
+const LABEL_SST: u16 = 0x00FD;
+
+/// The strings of the SST of an xls ([MS-XLS] 2.5.293), each with the stream
+/// position of its header and that of its record.
+fn shared(file: &[u8]) -> Vec<(u64, u64, String)> {
+    let mut fragments = records(file).into_iter().skip_while(|r| r.1 != SST);
+    let mut fragment = fragments.next().unwrap();
+    let mut fragments = fragments.take_while(|r| r.1 == CONTINUE);
+    let count = u32_of(&fragment.2, 4);
+    let mut at = 8;
+    let mut strings = Vec::new();
+    for _ in 0..count {
+        if at == fragment.2.len() {
+            fragment = fragments.next().unwrap();
+            at = 0;
+        }
+        let header = (fragment.0 + 4 + at as u64, fragment.0);
+        let data = &fragment.2;
+        let (cch, flags) = (usize::from(u16_of(data, at)), data[at + 2]);
+        at += 3;
+        let mut runs = 0;
+        if flags & 0x08 != 0 {
+            runs = usize::from(u16_of(data, at));
+            at += 2;
+        }
+        let mut high = flags & 0x01 != 0;
+        let mut units = Vec::new();
+        while units.len() < cch {
+            if at == fragment.2.len() {
+                fragment = fragments.next().unwrap();
+                high = fragment.2[0] != 0;
+                at = 1;
+            }
+            if high {
+                units.push(u16_of(&fragment.2, at));
+                at += 2;
+            } else {
+                units.push(u16::from(fragment.2[at]));
+                at += 1;
+            }
+        }
+        for _ in 0..runs {
+            if at == fragment.2.len() {
+                fragment = fragments.next().unwrap();
+                at = 0;
+            }
+            at += 4;
+        }
+        strings.push((header.0, header.1, String::from_utf16(&units).unwrap()));
+    }
+    assert!(at == fragment.2.len() && fragments.next().is_none());
+    strings
+}
+
+/// Checks the `ExtSST` of an xls ([MS-XLS] 2.4.107, 2.5.167).
+fn assert_ext_sst(file: &[u8]) {
+    let strings = shared(file);
+    let records = records(file);
+    let ext = &records.iter().find(|r| r.1 == EXT_SST).unwrap().2;
+    let dsst = usize::from(u16_of(ext, 0));
+    assert!(dsst >= 8);
+    assert_eq!((ext.len() - 2) / 8, strings.len().div_ceil(dsst));
+    for (i, info) in ext[2..].chunks(8).enumerate() {
+        let (header, record, _) = &strings[i * dsst];
+        assert_eq!(u64::from(u32_of(info, 0)), *header, "ib {i}");
+        assert_eq!(u64::from(u16_of(info, 4)), header - record, "cbOffset {i}");
+    }
+}
+
+/// The Values of the Cells of the Sheet `sheet`, and their Style.
+fn cells_of(file: &[u8], sheet: &str) -> BTreeMap<(u32, u16), String> {
+    let found = values(file, sheet).into_iter();
+    found.map(|cell| (cell.0, cell.1)).collect()
+}
+
+fn edited(file: Vec<u8>, changes: &[(u32, u16, Value<'_>)]) -> Vec<u8> {
+    let mut editor = open(file, EditOptions::default()).unwrap();
+    for (row, column, value) in changes {
+        let cell = CellInput::new(value.clone());
+        editor.set_cell(*row, *column, cell).unwrap();
+    }
+    editor.save(Vec::new(), SaveOptions::default()).unwrap()
+}
+
+fn text(value: &str) -> String {
+    format!("{:?}", Value::String(value))
+}
+
+// Spec §9.6: the new Strings go after those of the table, one entry for equal
+// ones, and `Index`, `ExtSST` and `lbPlyPos` follow.
+#[test]
+fn strings_are_written_at_the_end_of_the_shared_strings_table() {
+    let mut writer = cellstream::xls::Writer::create(Vec::new(), WriteOptions::default()).unwrap();
+    writer.start_sheet("Data", &[]).unwrap();
+    let old = [(0, CellInput::new("kept")), (1, CellInput::new("old"))];
+    writer.add_row(0, old, None).unwrap();
+    writer.start_sheet("Other", &[]).unwrap();
+    writer
+        .add_row(0, [(0, CellInput::new("kept"))], None)
+        .unwrap();
+    let file = writer.finish().unwrap();
+    let saved = edited(
+        file,
+        &[
+            (0, 1, Value::String("new €")),
+            (5, 0, Value::String("new €")),
+            (5, 1, Value::String("kept")),
+            (40, 2, Value::String("é")),
+        ],
+    );
+    assert_cell_tables(&saved);
+    assert_ext_sst(&saved);
+    let strings: Vec<String> = shared(&saved).into_iter().map(|s| s.2).collect();
+    // Only the new ones are deduplicated, and nothing goes (12.6i).
+    assert_eq!(strings, ["kept", "old", "new €", "kept", "é"]);
+    let total = records(&saved).into_iter().find(|r| r.1 == SST).unwrap().2;
+    // cstTotal: the two of the file but the one replaced, and the four new.
+    assert_eq!(u32_of(&total, 0), 6);
+    let expected = [
+        ((0, 0), text("kept")),
+        ((0, 1), text("new €")),
+        ((5, 0), text("new €")),
+        ((5, 1), text("kept")),
+        ((40, 2), text("é")),
+    ];
+    assert_eq!(cells_of(&saved, "Data"), BTreeMap::from(expected));
+    assert_eq!(
+        cells_of(&saved, "Other"),
+        BTreeMap::from([((0, 0), text("kept"))])
+    );
+}
+
+// Spec §9.6: the table of Excel, with its `Continue` records and rich Strings,
+// takes new ones after them; also one that goes over several `Continue`.
+#[test]
+fn strings_are_appended_after_the_continue_records_of_excel() {
+    let long = "x€".repeat(16_000);
+    let narrow = "y".repeat(30_000);
+    for name in ["excel-07-sst-continue.xls", "sst-rich-continue.xls"] {
+        let file = fs::read(fixture(name)).unwrap();
+        let sheet = open(file.clone(), EditOptions::default()).unwrap().sheets()[0]
+            .name()
+            .to_owned();
+        let mut expected = cells_of(&file, &sheet);
+        let mut changes = vec![
+            (20_000, 0, Value::String(&long)),
+            (20_000, 1, Value::String(&narrow)),
+        ];
+        let many: Vec<String> = (0..2_000).map(|i| format!("added {i}")).collect();
+        for (i, value) in (0..).zip(&many) {
+            changes.push((30_000 + i, 0, Value::String(value)));
+        }
+        for (row, column, value) in &changes {
+            expected.insert((*row, *column), format!("{value:?}"));
+        }
+        let before = shared(&file).len();
+        let saved = edited(file, &changes);
+        assert_eq!(shared(&saved).len(), before + changes.len());
+        assert_ext_sst(&saved);
+        assert_cell_tables(&saved);
+        // Not printed whole: the Sheets are long.
+        assert!(cells_of(&saved, &sheet) == expected, "{name}");
+    }
+}
+
+// Spec §9.6: a Rich Text is what the Writer writes with the Style of the Cell,
+// its Fonts added after those of the file once; `FontX` and the like of a
+// chart, which count past them, move.
+#[test]
+fn a_rich_text_takes_the_font_of_its_cell_in_xls() {
+    let mut italic = Font::default();
+    italic.italic = Some(true);
+    italic.color = Some(Color::rgb(1, 2, 3));
+    let rich = RichText::new([
+        TextRun::new("a"),
+        TextRun::new("b").with_font(italic),
+        TextRun::new("c"),
+    ]);
+    let written = |value: CellInput<'_>| {
+        let mut writer =
+            cellstream::xls::Writer::create(Vec::new(), WriteOptions::default()).unwrap();
+        let mut bold = Style::default();
+        bold.font.bold = Some(true);
+        let bold = writer.add_style(bold).unwrap();
+        writer.start_sheet("Data", &[]).unwrap();
+        writer
+            .add_row(0, [(0, value.with_style(bold))], None)
+            .unwrap();
+        writer.finish().unwrap()
+    };
+    let saved = edited(written(CellInput::new(1.0)), &[(0, 0, (&rich).into())]);
+    assert_ext_sst(&saved);
+    let expected = written(CellInput::new(&rich));
+    assert_eq!(cells_of(&saved, "Data"), cells_of(&expected, "Data"));
+    let fonts = |file: &[u8]| records(file).iter().filter(|r| r.1 == FONT).count();
+    let again = edited(saved.clone(), &[(0, 0, (&rich).into())]);
+    assert_eq!(fonts(&again), fonts(&saved));
+    assert_eq!(cells_of(&again, "Data"), cells_of(&expected, "Data"));
+}
+
+/// The xls of `numbers` without its table and `ExtSST`, as some programs
+/// write a Workbook without Strings.
+fn without_a_table() -> Vec<u8> {
+    let file = numbers();
+    let records = records(&file);
+    let gone = |kind| kind == SST || kind == CONTINUE || kind == EXT_SST;
+    let removed: u64 = records
+        .iter()
+        .filter(|r| gone(r.1))
+        .map(|r| 4 + r.2.len() as u64)
+        .sum();
+    let mut stream = Vec::new();
+    for (_, kind, mut data) in records {
+        if gone(kind) {
+            continue;
+        }
+        // BoundSheet8, then `ibXF` and `rgibRw` of Index.
+        let positions: Vec<usize> = match kind {
+            0x0085 => vec![0],
+            INDEX => (12..data.len()).step_by(4).collect(),
+            _ => Vec::new(),
+        };
+        for at in positions {
+            let moved = u64::from(u32_of(&data, at)) - removed;
+            data[at..at + 4].copy_from_slice(&u32::try_from(moved).unwrap().to_le_bytes());
+        }
+        stream.extend(kind.to_le_bytes());
+        stream.extend(u16::try_from(data.len()).unwrap().to_le_bytes());
+        stream.extend(data);
+    }
+    let mut compound = cfb::CompoundFile::open(Cursor::new(file)).unwrap();
+    let mut workbook = compound.create_stream("/Workbook").unwrap();
+    workbook.write_all(&stream).unwrap();
+    drop(workbook);
+    compound.flush().unwrap();
+    compound.into_inner().into_inner()
+}
+
+// Spec §9.6: a file without the Shared Strings Table takes one.
+#[test]
+fn an_xls_without_a_shared_strings_table_takes_one() {
+    let file = without_a_table();
+    assert!(!records(&file).iter().any(|r| r.1 == SST));
+    let saved = edited(file, &[(0, 0, Value::String("first"))]);
+    assert_ext_sst(&saved);
+    assert_cell_tables(&saved);
+    assert_eq!(cells_of(&saved, "Data")[&(0, 0)], text("first"));
+}
+
+/// The `iFont` of each `FontX` of a chart ([MS-XLS] 2.4.123) and the Fonts of
+/// the Globals.
+fn chart_fonts(file: &[u8]) -> (Vec<u16>, u16) {
+    let records = records(file);
+    let fonts = records.iter().take_while(|r| r.1 != 0x000A);
+    let fonts = fonts.filter(|r| r.1 == FONT).count();
+    let found = records.iter().filter(|r| r.1 == 0x1026);
+    let found = found.map(|r| u16_of(&r.2, 0)).collect();
+    (found, u16::try_from(fonts).unwrap())
+}
+
+// Spec §9.6: a chart counts its own Fonts after those of the Globals.
+#[test]
+fn the_fonts_of_a_chart_follow_the_new_ones() {
+    let mut file = fs::read(fixture("unread-contents.xls")).unwrap();
+    let (before, count) = chart_fonts(&file);
+    assert_ne!(before.len(), 0);
+    // The first `FontX` takes a Font of the chart.
+    let at = records(&file).into_iter().find(|r| r.1 == 0x1026).unwrap();
+    let pattern = [&[0x26, 0x10, 2, 0][..], &at.2].concat();
+    let start = file.windows(6).position(|w| w == pattern).unwrap();
+    file[start + 4..start + 6].copy_from_slice(&(count + 1).to_le_bytes());
+    let mut font = Font::default();
+    font.name = Some("Courier New".to_owned());
+    let rich = RichText::new([TextRun::new("a").with_font(font)]);
+    let saved = edited(file, &[(100, 0, (&rich).into())]);
+    let (after, now) = chart_fonts(&saved);
+    assert_eq!(now, count + 1);
+    assert_eq!(after[0], count + 2);
+    assert_eq!(after[1..], before[1..]);
+}
+
+// Spec §9.6: what is wrong in the value comes at once; a Cell that points past
+// the table would take a new String, so the file is refused.
+#[test]
+fn strings_that_an_xls_cannot_take_are_refused() {
+    let mut editor = open(numbers(), EditOptions::default()).unwrap();
+    let long = "a".repeat(32_768);
+    let mut huge = Font::default();
+    huge.size = Some(500.0);
+    let rich = RichText::new([TextRun::new("a").with_font(huge)]);
+    for cell in [CellInput::new(long.as_str()), CellInput::new(&rich)] {
+        let error = editor.set_cell(0, 0, cell).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::LimitExceeded, "{error}");
+    }
+
+    let mut writer = cellstream::xls::Writer::create(Vec::new(), WriteOptions::default()).unwrap();
+    writer.start_sheet("Data", &[]).unwrap();
+    writer.add_row(0, [(0, CellInput::new("a"))], None).unwrap();
+    let mut file = writer.finish().unwrap();
+    // [MS-XLS] 2.4.149 LabelSst: `isst` after the Cell.
+    let label = records(&file)
+        .into_iter()
+        .find(|r| r.1 == LABEL_SST)
+        .unwrap();
+    let data: Vec<u8> = [&[0xFD, 0, 10, 0][..], &label.2].concat();
+    let at = file.windows(data.len()).position(|w| w == data).unwrap();
+    file[at + 10] = 1;
+    let mut editor = open(file, EditOptions::default()).unwrap();
+    editor.set_cell(3, 3, CellInput::new("b")).unwrap();
+    let error = editor.save(Vec::new(), SaveOptions::default()).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::Corrupt, "{error}");
+    assert_eq!(error.location().sheet(), Some("Data"));
+    assert_eq!(error.location().row(), Some(0));
+}
+
 // Spec §9.6: an operation whose box is open.
 #[test]
 fn the_changes_of_an_xls_are_unsupported_for_now() {
@@ -761,7 +1087,6 @@ fn the_changes_of_an_xls_are_unsupported_for_now() {
     let range = CellRange::new(0, 0, 0, 0).unwrap();
     let date = cellstream::Date::new(2026, 1, 2).unwrap();
     for result in [
-        editor.set_cell(0, 0, CellInput::new("text")),
         editor.set_cell(0, 0, CellInput::new(date)),
         editor.set_cell(0, 0, CellInput::new(2.0).with_formula("=1+1")),
         editor.append_row([(0, CellInput::new(1.0))]),

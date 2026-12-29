@@ -11,6 +11,7 @@ mod cell_order;
 pub(crate) mod container;
 mod decrypt;
 mod edit_cells;
+mod edit_strings;
 #[cfg(fuzzing)]
 pub(crate) use decrypt::fuzz_file_pass;
 mod editor;
@@ -55,7 +56,7 @@ pub(crate) use self::record::kind;
 use self::record::{Record, xl_unicode_string};
 pub(crate) use self::sheet::GRID;
 use self::sheet::{CellRecord, MAX_COLUMN, MAX_ROW, Sheet, SheetSummary, push_blank, push_number};
-use self::sst::{FormatRun, SharedStrings, format_runs};
+use self::sst::{FormatRun, SharedStrings, written_runs};
 use self::styles::{CellXf, Styles, XfLookup};
 use self::stylesheet::DEFAULT_XF;
 use self::summary_information::CP_WINUNICODE;
@@ -424,7 +425,7 @@ impl<W: Write> Writer<W> {
             if let Prepared::String(text, runs) = &mut cell {
                 if let Value::RichText(rich) = &input.value {
                     let font = self.registry.get(style).map(|style| &style.font);
-                    *runs = format_runs(rich, font, &mut self.styles, &mut self.budget)
+                    *runs = written_runs(rich, font, &mut self.styles, &mut self.budget)
                         .map_err(|e| e.with_location(at.clone()))?;
                 }
                 self.strings

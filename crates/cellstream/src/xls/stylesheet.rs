@@ -137,6 +137,30 @@ impl FontRecord {
     }
 }
 
+/// Reads the [MS-XLS] 2.4.188 `Palette` record into `palette`, the default one:
+/// `ccv` does not count, the colours present, at most 56, replace the first
+/// slots (principle 3; user decision 8.17f, 3).
+///
+/// # Errors
+///
+/// Those of reading.
+pub(super) fn read_palette<R: Read>(records: &mut Records<R>, palette: &mut [Color]) -> Result<()> {
+    let mut ccv = [0; 2];
+    if records.left() < ccv.len() {
+        return Ok(());
+    }
+    records.read(&mut ccv)?;
+    for slot in palette {
+        let mut rgb = [0; 4];
+        if records.left() < rgb.len() {
+            break;
+        }
+        records.read(&mut rgb)?;
+        *slot = Color::rgb(rgb[0], rgb[1], rgb[2]);
+    }
+    Ok(())
+}
+
 /// The place of the Font record of a [MS-XLS] 2.5.129 `FontIndex`: 0 to 3
 /// count from 0, from 5 on from 1, and 4 names none.
 fn font_position(ifnt: u16) -> Option<usize> {
@@ -311,21 +335,7 @@ impl StyleRecords {
             // (principle 3): the colours present, at most 56, replace the
             // first slots; a record without `ccv` is ignored (user
             // decision 8.17f, 3).
-            kind::PALETTE => {
-                let mut ccv = [0; 2];
-                if records.left() < ccv.len() {
-                    return Ok(true);
-                }
-                records.read(&mut ccv)?;
-                for slot in &mut self.palette {
-                    let mut rgb = [0; 4];
-                    if records.left() < rgb.len() {
-                        break;
-                    }
-                    records.read(&mut rgb)?;
-                    *slot = Color::rgb(rgb[0], rgb[1], rgb[2]);
-                }
-            }
+            kind::PALETTE => read_palette(records, &mut self.palette)?,
             // [MS-XLS] 2.4.353 XF.
             kind::XF => {
                 let mut xf = [0; XF_SIZE];
