@@ -1,11 +1,13 @@
 # Recipes
 
-Common jobs in PHP. Each one works with `.xlsx`, `.xls`, `.ods` and `.csv`: the extension of the file decides the format when you write, its content when you read (a csv must be declared).
+Common jobs in PHP. Each one works with `.xlsx`, `.xls`, `.ods` and `.csv`, except those that change an existing file, which is xlsx only for now: the extension of the file decides the format when you write, its content when you read (a csv must be declared).
 
 - [Export a database query](#export-a-database-query)
 - [Send a file to the browser](#send-a-file-to-the-browser)
 - [Import a file and report the errors row by row](#import-a-file-and-report-the-errors-row-by-row)
 - [Export a sheet to JSON, SQL, Markdown, XML or TSV](#export-a-sheet-to-json-sql-markdown-xml-or-tsv)
+- [Fill a template](#fill-a-template)
+- [Add rows to a log](#add-rows-to-a-log)
 - [Files with a password](#files-with-a-password)
 - [Format a report](#format-a-report)
 - [Read and write a European csv](#read-and-write-a-european-csv)
@@ -140,6 +142,55 @@ sqlite3 -bail shop.db < orders.sql
 - Formulas are beside the values in JSON and XML. The other formats have no place for them: the report that every method returns, the same as that of `convert()`, counts them, unless you ask for `valuesOnly: true`.
 - A TSV keeps a text that starts with `=` as it is, and a spreadsheet that opens the file runs it as a formula: if it holds text written by your users, add `escapeFormulas: true`.
 
+## Fill a template
+
+Make the invoice in Excel, with its logo, styles and formulas, then write only the data in it.
+
+```php
+use CellStream\{EditRefused, Editor};
+
+$lines = [['Pen', 10, 1.5], ['Notebook', 2, 4.0]];
+
+$editor = Editor::open('invoice-template.xlsx');
+$editor->setCell('B2', 'Ada');
+$editor->setCell('B3', new DateTimeImmutable('2026-12-29'));
+foreach ($lines as $i => [$item, $quantity, $price]) {
+    $row = 6 + $i;
+    $editor->setCellAt($row, 1, $item); // row and column from 1: column 1 is A
+    $editor->setCellAt($row, 2, $quantity);
+    $editor->setCellAt($row, 3, $price);
+}
+try {
+    $editor->save('invoice-0042.xlsx'); // the template stays as it was
+} catch (EditRefused $e) {
+    echo $e->getMessage(); // for example a cell hidden by a merge, with its sheet and cell
+}
+```
+
+- A cell keeps its style, so format the empty cells of the template.
+- Rows are not inserted: leave in the template as many as the longest invoice needs.
+- A total such as `=SUM(D6:D30)` has no result until Excel or LibreOffice opens the file: a program that does not calculate, cellstream included, reads it empty.
+
+## Add rows to a log
+
+`appendRow()` adds after the last row with a value or a formula. Memory does not grow, whatever the file and the rows are.
+
+```php
+use CellStream\Editor;
+
+$editor = Editor::open('log.xlsx');
+$editor->selectSheet('Log');
+foreach ($events as [$user, $action]) {
+    $editor->appendRow([new DateTimeImmutable(), $user, $action]);
+}
+$editor->save(); // over log.xlsx
+```
+
+- The file must exist: create it the first time with `Writer`.
+- Every `save()` writes the whole file again, so add the rows in batches, not one call to `save()` for each.
+- There is no lock: if two processes change the same file at once, the rows of the one that saves first are lost. Let one process write, or take a lock with `flock()` on another file.
+- Rows just below a table of Excel without a totals row make it larger.
+
 ## Files with a password
 
 ```php
@@ -235,7 +286,7 @@ $reader->close();
 
 ## Come from PhpSpreadsheet or OpenSpout
 
-cellstream works like OpenSpout, one row after the other, and has the formats of PhpSpreadsheet. It does not load a file to change it: to do that, read it and write another.
+cellstream works like OpenSpout, one row after the other, and has the formats of PhpSpreadsheet. It does not load a file in memory: `Editor` changes an existing xlsx in one pass, and does not give the values, which you read with a `Reader`. To change another format, read it and write another file.
 
 | | PhpSpreadsheet | OpenSpout | cellstream |
 |---|---|---|---|
