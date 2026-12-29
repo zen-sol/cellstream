@@ -16,6 +16,7 @@ use super::package::{
     CONTENT_TYPES, CONTENT_TYPES_NS, DECLARATION, MAIN_NS, PACKAGE_RELATIONSHIPS_NS,
     SHARED_STRINGS_REL, STYLES_REL,
 };
+use super::pivot;
 use super::reader::{Opened, relationships_part};
 use super::rewrite::{self, Change, Changes, Writing, Written};
 use super::sst::rich_si;
@@ -251,8 +252,14 @@ impl<R: Read + Seek> Editor<R> {
     ///
     /// A Cell takes a Formula in Canonical Formula Syntax, with the Value as
     /// its Cached Result, and loses the one it had; a Value without a Formula
-    /// takes that away. The other Cells of a shared Formula keep theirs. Array
-    /// Formulas and data tables cannot be written or changed yet.
+    /// takes that away. The other Cells of a shared Formula keep theirs. A
+    /// change of the first Cell of an array Formula or of a data table
+    /// replaces it whole and empties its other Cells. A new array Formula
+    /// cannot be written yet.
+    ///
+    /// [`save`](Self::save) refuses a change of another Cell of such a range,
+    /// of a Cell that a merge covers and of a Cell of a pivot table, also to
+    /// empty it.
     ///
     /// # Errors
     ///
@@ -808,6 +815,7 @@ impl<R: Read + Seek> Editor<R> {
         sheet: usize,
         writing: &mut Writing,
     ) -> Result<()> {
+        self.check_pivots(name, sheet)?;
         let entry = self.zip.entry(name)?;
         let entry = entry.ok_or_else(|| corrupt(name, "the part is missing"))?;
         let xml = XmlReader::keeping_raw(BufReader::new(entry), name)?;
@@ -821,6 +829,31 @@ impl<R: Read + Seek> Editor<R> {
             writing,
             &mut self.budget,
         )
+    }
+
+    /// Refuses a changed Cell of a pivot table of the Sheet `sheet`, whose
+    /// part is `name`: the next refresh would write over it.
+    fn check_pivots(&mut self, name: &str, sheet: usize) -> Result<()> {
+        let cells = (sheet, 0, 0)..(sheet + 1, 0, 0);
+        if self.changes.range(cells.clone()).next().is_none() {
+            return Ok(());
+        }
+        let mut charge = Charge::default();
+        let pivots = pivot::pivots(&mut self.zip, name, &mut charge, &mut self.budget)?;
+        for &(_, row, column) in self.changes.range(cells).map(|(key, _)| key) {
+            if let Some(pivot) = pivots.iter().find(|pivot| pivot.holds(row, column)) {
+                let title = self.sheets.get(sheet).map_or("", SheetInfo::name);
+                let why = format!(
+                    "the Cell is of the pivot table in {}, whose next refresh would write \
+                     over it",
+                    pivot.body
+                );
+                return Err(Error::new(ErrorKind::EditRefused, why)
+                    .with_location(rewrite::location(title, row, column)));
+            }
+        }
+        charge.clear(&mut self.budget);
+        Ok(())
     }
 
     /// Writes the Workbook to `sink`, which it returns. The Editor is closed
@@ -839,10 +872,11 @@ impl<R: Read + Seek> Editor<R> {
     /// - [`ErrorKind::Corrupt`] for a part that ends past the file, one to
     ///   change that cannot be read, or a Cell that would take a String or a
     ///   Style added for another one, as it points past those of the file;
-    /// - [`ErrorKind::UnsupportedFormat`] for a changed Cell that holds an
-    ///   array Formula or a data table;
-    /// - [`ErrorKind::EditRefused`] for a shared Formula whose master is
-    ///   changed and that cannot be given to another of its Cells;
+    /// - [`ErrorKind::EditRefused`], with the Sheet and the Cell, for a changed
+    ///   Cell that a merge covers, of a pivot table, or of an array Formula or
+    ///   data table whose first Cell is not changed; and for a shared Formula
+    ///   whose master is changed and that cannot be given to another of its
+    ///   Cells;
     /// - [`ErrorKind::MemoryBudgetExceeded`] if the index of the new package
     ///   does not fit;
     /// - [`ErrorKind::Io`] if reading the source or writing `sink` fails, or

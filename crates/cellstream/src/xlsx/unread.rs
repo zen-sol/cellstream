@@ -197,7 +197,7 @@ fn is_shown(element: &Element<'_>) -> Result<bool> {
 ///
 /// `Corrupt` if that part is broken, `MemoryBudgetExceeded` if it does not
 /// fit, `Io` if reading fails, and those of `visit`.
-fn each_relationship<R: Read + Seek>(
+pub(super) fn each_relationship<R: Read + Seek>(
     zip: &mut ZipSource<R>,
     source: &str,
     budget: &mut MemoryBudget,

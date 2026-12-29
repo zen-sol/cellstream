@@ -718,6 +718,8 @@ Provato il 2026-12-28 ([#889](https://github.com/zen-sol/cellstream/issues/889) 
 
 **Parti da copiare** (`parts.xlsx`): un commento, una convalida, un formato condizionale, un grafico e una pivot. Per le macro c'è già `macro.xlsm`.
 
+**Pivot con una Cell cambiata** (`pivot-cell.xlsx`, `parts.xlsx` modificato con uno script): Excel la apre e il totale resta vecchio; per questo l'Editor rifiuta le Cell di una pivot (§9.6).
+
 **Estensioni diverse dal contenuto**: Excel rifiuta `macro-as.xlsx` (`../macro.xlsm` rinominato), `plain-as.xlsm` e `plain-as-template.xltx` (`recalc.xlsx` rinominato) e `template-as.xlsx` (`recalc.xlsx` col content type di un modello), dicendo che l'estensione non corrisponde al formato; apre `plain-as.dat` (provato nel pre-volo [12.0c](https://github.com/zen-sol/cellstream/issues/889), 2026-12-28, gli stessi programmi). È la regola di §9.6 sull'estensione.
 
 ## Checklist di apertura dell'output di cellstream
