@@ -19,7 +19,7 @@ use crate::{CellRange, Error, ErrorKind, Result};
 use super::edit_strings::Text;
 
 /// A table of a Sheet and what the added rows make of it.
-pub(super) struct Table {
+pub(crate) struct Table {
     /// The index of its Sheet.
     pub(super) sheet: usize,
     pub(super) part: String,
@@ -146,7 +146,7 @@ impl Table {
     /// Says which `tables` of the Sheet `index` the rows added from `first`
     /// may grow: those without totals row that end right above, or lower. None
     /// takes the rows of one of the `others`, or of another table.
-    pub(super) fn start_growth(
+    pub(crate) fn start_growth(
         tables: &mut [Self],
         index: usize,
         first: u32,
@@ -182,7 +182,7 @@ impl Table {
     ///
     /// [`ErrorKind::EditRefused`] if one would take a merge, a pivot table or
     /// another table.
-    pub(super) fn grow(
+    pub(crate) fn grow(
         tables: &mut [Self],
         (index, sheet): (usize, &str),
         (row, column): (u32, u32),
@@ -207,6 +207,32 @@ impl Table {
             table.bottom = row;
         }
         Ok(())
+    }
+
+    /// A database range of an ods over `area`, which grows as a table of
+    /// Excel does, unless it has a totals row (spec §9.6).
+    pub(crate) fn database_range(
+        sheet: usize,
+        name: String,
+        area: CellRange,
+        totals: bool,
+    ) -> Self {
+        Self {
+            sheet,
+            part: String::new(),
+            name,
+            area,
+            header_rows: 0,
+            totals_rows: u32::from(totals),
+            columns: Vec::new(),
+            growth: None,
+            bottom: area.last_row(),
+        }
+    }
+
+    /// The area that the added rows have grown it to, `None` if they did not.
+    pub(crate) fn grown_area(&self) -> Option<CellRange> {
+        self.longer(self.area).filter(|_| self.grown())
     }
 
     /// Whether the added rows have grown it.

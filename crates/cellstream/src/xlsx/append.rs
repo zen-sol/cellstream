@@ -35,6 +35,9 @@ const UNDERLINES: [Underline; 5] = [
 ];
 const SCRIPTS: [Script; 3] = [Script::Baseline, Script::Superscript, Script::Subscript];
 
+/// The bytes of the buffer of the temporary file of the added rows.
+pub(crate) const BUFFER: usize = 8 * 1024;
+
 /// The rows added to a Sheet, before the save.
 pub(super) struct NewRows {
     file: BufWriter<Owned<TempFile>>,
@@ -48,7 +51,7 @@ pub(super) struct NewRows {
 
 impl NewRows {
     /// The bytes in the Memory Budget: the buffer of the file.
-    pub(super) const ESTIMATE: usize = 8 * 1024 + size_of::<Self>();
+    pub(super) const ESTIMATE: usize = BUFFER + size_of::<Self>();
 
     pub(super) fn new(file: TempFile) -> Self {
         Self {
@@ -316,7 +319,8 @@ pub(super) fn end<B: BufRead>(
     xml.release(budget);
     arrays_charge.clear(budget);
     charge.absorb(&mut merges_charge);
-    let last = last_taken(last, &merges, pivots);
+    let ranges = merges.iter().map(|r| (r.first_row(), r.last_row()));
+    let last = last_taken(last, ranges.chain(pivots.iter().map(Pivot::rows)));
     Ok(End {
         first: last.map_or(0, |last| last.saturating_add(1)),
         merges,
@@ -324,12 +328,13 @@ pub(super) fn end<B: BufRead>(
 }
 
 /// The last row that `last`, the last one with a Value or a Formula, takes
-/// with the `merges` and the `pivots` that start no lower: each may bring in
-/// the next one.
-fn last_taken(mut last: Option<u32>, merges: &[CellRange], pivots: &[Pivot]) -> Option<u32> {
-    let rows = |range: &CellRange| (range.first_row(), range.last_row());
-    let mut ranges: Vec<_> = merges.iter().map(rows).collect();
-    ranges.extend(pivots.iter().map(Pivot::rows));
+/// with the merges and the pivot tables, each from its first to its last row
+/// in `ranges`, that start no lower: each may bring in the next one.
+pub(crate) fn last_taken(
+    mut last: Option<u32>,
+    ranges: impl Iterator<Item = (u32, u32)>,
+) -> Option<u32> {
+    let mut ranges: Vec<_> = ranges.collect();
     ranges.sort_unstable();
     for (from, to) in ranges {
         if Some(from) > last {
@@ -393,17 +398,34 @@ fn write_cell(out: &mut impl Write, column: u16, change: &Change) -> io::Result<
         }
         Written::Text(Text::Rich(rich)) => {
             out.write_all(&[6])?;
-            write_len(out, rich.runs().len())?;
-            for run in rich.runs() {
-                write_text(out, &run.text)?;
-                out.write_all(&[u8::from(run.font.is_some())])?;
-                if let Some(font) = &run.font {
-                    write_font(out, font)?;
-                }
-            }
-            Ok(())
+            write_rich(out, rich)
         }
     }
+}
+
+/// Writes a Rich Text for [`read_rich`].
+pub(crate) fn write_rich(out: &mut impl Write, rich: &RichText) -> io::Result<()> {
+    write_len(out, rich.runs().len())?;
+    for run in rich.runs() {
+        write_text(out, &run.text)?;
+        out.write_all(&[u8::from(run.font.is_some())])?;
+        if let Some(font) = &run.font {
+            write_font(out, font)?;
+        }
+    }
+    Ok(())
+}
+
+pub(crate) fn read_rich(from: &mut impl Read) -> io::Result<RichText> {
+    let mut runs = Vec::new();
+    for _ in 0..read_u32(from)? {
+        let mut run = TextRun::new(read_text(from)?);
+        if read(from)? == [1] {
+            run.font = Some(read_font(from)?);
+        }
+        runs.push(run);
+    }
+    Ok(RichText::new(runs))
 }
 
 /// The Cell that [`write_cell`] wrote, whose row is `row`: an array Formula is
@@ -429,17 +451,7 @@ fn read_cell(from: &mut impl Read, row: u32) -> io::Result<(u16, Change)> {
         }
         4 => Written::Str(read_text(from)?),
         5 => Written::Text(Text::Plain(read_text(from)?)),
-        _ => {
-            let mut runs = Vec::new();
-            for _ in 0..read_u32(from)? {
-                let mut run = TextRun::new(read_text(from)?);
-                if read(from)? == [1] {
-                    run.font = Some(read_font(from)?);
-                }
-                runs.push(run);
-            }
-            Written::Text(Text::Rich(RichText::new(runs)))
-        }
+        _ => Written::Text(Text::Rich(read_rich(from)?)),
     };
     let change = Change {
         style,
@@ -495,7 +507,7 @@ fn chosen<T: Copy>(all: &[T], choice: u8) -> Option<T> {
     all.get(usize::from(choice).checked_sub(1)?).copied()
 }
 
-fn write_len(out: &mut impl Write, len: usize) -> io::Result<()> {
+pub(crate) fn write_len(out: &mut impl Write, len: usize) -> io::Result<()> {
     let len = u32::try_from(len).map_err(io::Error::other)?;
     out.write_all(&len.to_le_bytes())
 }
@@ -505,18 +517,18 @@ fn write_text(out: &mut impl Write, text: &str) -> io::Result<()> {
     out.write_all(text.as_bytes())
 }
 
-fn write_option(out: &mut impl Write, text: Option<&str>) -> io::Result<()> {
+pub(crate) fn write_option(out: &mut impl Write, text: Option<&str>) -> io::Result<()> {
     out.write_all(&[u8::from(text.is_some())])?;
     text.map_or(Ok(()), |text| write_text(out, text))
 }
 
-fn read<const N: usize>(from: &mut impl Read) -> io::Result<[u8; N]> {
+pub(crate) fn read<const N: usize>(from: &mut impl Read) -> io::Result<[u8; N]> {
     let mut bytes = [0; N];
     from.read_exact(&mut bytes)?;
     Ok(bytes)
 }
 
-fn read_u32(from: &mut impl Read) -> io::Result<u32> {
+pub(crate) fn read_u32(from: &mut impl Read) -> io::Result<u32> {
     read(from).map(u32::from_le_bytes)
 }
 
@@ -527,7 +539,7 @@ fn read_text(from: &mut impl Read) -> io::Result<String> {
     String::from_utf8(bytes).map_err(io::Error::other)
 }
 
-fn read_option(from: &mut impl Read) -> io::Result<Option<String>> {
+pub(crate) fn read_option(from: &mut impl Read) -> io::Result<Option<String>> {
     match read(from)? {
         [0] => Ok(None),
         _ => read_text(from).map(Some),

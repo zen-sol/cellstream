@@ -5,7 +5,7 @@
 //! while its rows come; the other parts are written at
 //! [`finish`](Writer::finish), in the order of spec §9.1.
 
-mod append;
+pub(crate) mod append;
 mod calc;
 mod cell_metadata;
 mod core;
@@ -27,7 +27,7 @@ mod sst;
 mod strict;
 mod styles;
 mod stylesheet;
-mod tables;
+pub(crate) mod tables;
 mod unread;
 mod xstring;
 

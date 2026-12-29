@@ -9,6 +9,7 @@ use std::fmt::Write as _;
 use std::io::BufRead;
 use std::ops::Range;
 
+use super::append::{Added, Placed, refused_by_pivot};
 use super::edit_styles::{self, Look, NewStyles, Origin};
 use super::package::Out;
 use super::sheet::{RowStart, TABLE_DEPTH, default_style, is_constant, place, repeated, row_start};
@@ -20,7 +21,7 @@ use crate::memory::{Charge, MemoryBudget};
 use crate::serial::DateKind;
 use crate::style::StyleRegistry;
 use crate::value::KNOWN_CODES;
-use crate::xlsx::edit_styles::{RowStyles, StyleEdit};
+use crate::xlsx::edit_styles::{Patch, RowStyles, StyleEdit};
 use crate::xlsx::rewrite::{Array, Arrays, reference};
 use crate::xml_reader::{Element, XmlEvent, XmlReader};
 use crate::zip_archive::CHUNK;
@@ -35,9 +36,28 @@ pub(super) struct Change {
     pub(super) serial: Option<Ready>,
     /// The Rich Text that `cell` has the text of.
     pub(super) rich: Option<RichText>,
+    /// The Style of a Cell of an added row, over those of the Sheet; that of
+    /// one of `set_cell` is among the [`Edits::restyled`].
+    pub(super) style: Option<StyleId>,
 }
 
 impl Change {
+    /// One that gives `cell` alone.
+    pub(super) fn of(cell: Ready) -> Self {
+        Self {
+            cell,
+            date: None,
+            serial: None,
+            rich: None,
+            style: None,
+        }
+    }
+
+    /// Whether it makes a Cell that is not there.
+    pub(super) fn creates(&self) -> bool {
+        self.style.is_some() || !self.cell.is_empty()
+    }
+
     /// The bytes of its texts in the Memory Budget.
     pub(super) fn bytes(&self) -> usize {
         let runs = self.rich.iter().flat_map(RichText::runs);
@@ -73,12 +93,48 @@ pub(super) struct Edits<'a> {
     pub(super) sheets: BTreeMap<usize, (usize, String)>,
     /// The styles of the file and the new ones, if a change needs them.
     pub(super) styles: Option<&'a mut NewStyles>,
+    /// The added rows and what they may meet.
+    pub(super) placed: &'a mut Placed,
+}
+
+impl Edits<'_> {
+    /// Whether a Value changes, so that the Cached Results go.
+    fn recalculate(&self) -> bool {
+        !self.changes.is_empty() || !self.placed.added.is_empty()
+    }
+
+    /// The next added row of the Sheet `index`.
+    fn added(&self, index: usize) -> Option<u32> {
+        self.placed.added.get(&index).and_then(Added::next)
+    }
+
+    /// The changes of the row `row` of the Sheet `sheet` at `index` if rows
+    /// are added there.
+    fn take(
+        &mut self,
+        row: u32,
+        sheet: (usize, &str),
+        budget: &mut MemoryBudget,
+    ) -> Result<Option<Changes>> {
+        let placed = &mut *self.placed;
+        let Some(added) = placed.added.get_mut(&sheet.0) else {
+            return Ok(None);
+        };
+        added.take(
+            row,
+            sheet,
+            self.changes,
+            &mut placed.tables,
+            &placed.pivots,
+            budget,
+        )
+    }
 }
 
 /// The attributes of a Cell that are of its Formula, the first
 /// [`FORMULA_ATTRIBUTES`], and of its Value, which is the Cached Result of a
 /// Formula (ODF 1.4 Part 3 §9.1.4, §19.389).
-const VALUE_ATTRIBUTES: [(&str, &str); 11] = [
+pub(super) const VALUE_ATTRIBUTES: [(&str, &str); 11] = [
     (TABLE_NS, "number-matrix-columns-spanned"),
     (TABLE_NS, "number-matrix-rows-spanned"),
     (TABLE_NS, "formula"),
@@ -93,7 +149,7 @@ const VALUE_ATTRIBUTES: [(&str, &str); 11] = [
 ];
 const FORMULA_ATTRIBUTES: usize = 3;
 /// Where `table:formula` is among them.
-const FORMULA: usize = 2;
+pub(super) const FORMULA: usize = 2;
 
 /// The prefixes that the new elements and attributes use.
 const PREFIXES: [(&str, &str); 4] = [
@@ -212,7 +268,7 @@ impl Touched {
 
 /// Where a child of a changed Cell goes: the paragraphs are its old text.
 #[derive(Clone, Copy)]
-enum Child {
+pub(super) enum Child {
     Text,
     Before,
     After,
@@ -221,7 +277,7 @@ enum Child {
 impl Child {
     /// ODF 1.4 Part 3 §9.1.4: the source of a linked range, the annotation
     /// and the detective come before the text; the shapes among it.
-    fn of(element: &Element<'_>) -> Self {
+    pub(super) fn of(element: &Element<'_>) -> Self {
         let before = [
             (TABLE_NS, "cell-range-source"),
             (OFFICE_NS, "annotation"),
@@ -247,6 +303,8 @@ struct Wanted<'c> {
     /// The first and the last that a Style edit of the Sheet touches.
     styled: Option<(u64, u64)>,
     changes: &'c Changes,
+    /// Rows are added among them, in columns not known yet.
+    added: bool,
 }
 
 /// What a run of columns of a row takes.
@@ -380,9 +438,9 @@ impl Row {
         let end = piece.end();
         let next = u16::try_from(first).ok();
         let next = next.and_then(|first| wanted.columns.range(first..).next());
-        let changed = next.is_some_and(|&column| u64::from(column) < end);
+        let changed = wanted.added || next.is_some_and(|&column| u64::from(column) < end);
         let columns = wanted.styled;
-        let restyles = columns.is_some_and(|(from, to)| first <= to && end > from);
+        let restyles = wanted.added || columns.is_some_and(|(from, to)| first <= to && end > from);
         if !changed && !restyles && !table.recalculate {
             return Ok(piece);
         }
@@ -823,8 +881,32 @@ struct Table {
 }
 
 /// The column `first`, if it is one of the grid.
-fn next_column(first: u64) -> Option<u16> {
+pub(super) fn next_column(first: u64) -> Option<u16> {
     u16::try_from(first).ok().filter(|&c| c <= MAX_COLUMN)
+}
+
+/// The range that the Cell `element` at `row` and `column` starts by its
+/// attributes of `spans`, the columns and the rows, `None` without them.
+pub(super) fn span_range(
+    element: &Element<'_>,
+    (row, column): (u32, u16),
+    (columns, rows): (&str, &str),
+) -> Result<Option<CellRange>> {
+    let [columns, rows] =
+        element.attributes([(Some(TABLE_NS), columns), (Some(TABLE_NS), rows)])?;
+    if columns.is_none() && rows.is_none() {
+        return Ok(None);
+    }
+    // As the Reader, a span that cannot be read is of the Cell.
+    let span = |found: Option<_>| -> Result<u32> {
+        let value = element.value(found.as_ref())?;
+        let value = value.and_then(|value| value.trim().parse::<u32>().ok());
+        Ok(value.unwrap_or(1).max(1) - 1)
+    };
+    let columns = u32::from(column).saturating_add(span(columns)?);
+    let last = u16::try_from(columns).map_or(MAX_COLUMN, |c| c.min(MAX_COLUMN));
+    let rows = row.saturating_add(span(rows)?).min(MAX_ROW);
+    Ok(CellRange::new(row, column, rows, last))
 }
 
 /// The first and the last column that the Style edits of the Sheet `sheet`
@@ -846,7 +928,7 @@ impl Table {
     /// The table `element` of the Sheet `sheet`, whose index is `index`.
     fn new(element: &Element<'_>, index: usize, sheet: String, edits: &Edits<'_>) -> Self {
         let empty = element.is_self_closing();
-        let recalculate = !edits.changes.is_empty();
+        let recalculate = edits.recalculate();
         let edits = edits.restyled;
         Self {
             recalculate,
@@ -900,19 +982,22 @@ impl Table {
         sheet: Option<(usize, String)>,
         edits: &Edits<'_>,
     ) -> Option<Self> {
-        let other = || (!edits.changes.is_empty()).then(|| (usize::MAX, String::new()));
+        let other = || edits.recalculate().then(|| (usize::MAX, String::new()));
         let (index, sheet) = sheet.or_else(other)?;
         Some(Self::new(element, index, sheet, edits))
     }
 
     /// The columns that may change in the rows before `end`, `None` if none
     /// does.
-    fn wanted<'c>(&mut self, changes: &'c Changes, end: u64) -> Option<Wanted<'c>> {
+    fn wanted<'c>(&mut self, edits: &Edits<'c>, end: u64) -> Option<Wanted<'c>> {
+        let changes = edits.changes;
         let styled = self.styled;
         let styled = styled.filter(|_| self.styles.touches(self.seen, end));
         if !self.recalculate && styled.is_none() && self.next(changes, end).is_none() {
             return None;
         }
+        let added = edits.added(self.index);
+        let added = added.is_some_and(|row| u64::from(row) < end);
         let from = u32::try_from(self.seen).unwrap_or(u32::MAX);
         let columns = changes
             .range((self.index, from, 0)..)
@@ -924,7 +1009,25 @@ impl Table {
             columns,
             styled,
             changes,
+            added,
         })
+    }
+
+    /// Takes the default cell style of the `table:table-column` `element`.
+    fn add_column(
+        &mut self,
+        element: &Element<'_>,
+        styles: &CellStyles,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        let at = || place(&self.sheet, self.next_row, None);
+        let name = "number-columns-repeated";
+        let repeat = element.attribute(Some(TABLE_NS), name)?;
+        let repeat = repeated(repeat, name, at)?;
+        let style = default_style(element, styles)?;
+        let last = self.columns.last().map_or(0, |(end, _)| *end);
+        let run = (last.saturating_add(repeat), style);
+        self.columns_charge.push(&mut self.columns, run, budget)
     }
 
     /// The end of the run of columns with one default cell style that
@@ -946,36 +1049,19 @@ impl Table {
         changes: &Changes,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
-        let range = |columns: &str, rows: &str| -> Result<Option<CellRange>> {
-            let [columns, rows] =
-                element.attributes([(Some(TABLE_NS), columns), (Some(TABLE_NS), rows)])?;
-            if columns.is_none() && rows.is_none() {
-                return Ok(None);
-            }
-            // As the Reader, a span that cannot be read is of the Cell.
-            let span = |found: Option<_>| -> Result<u32> {
-                let value = element.value(found.as_ref())?;
-                let value = value.and_then(|value| value.trim().parse::<u32>().ok());
-                Ok(value.unwrap_or(1).max(1) - 1)
-            };
-            let columns = u32::from(column).saturating_add(span(columns)?);
-            let last = u16::try_from(columns).map_or(MAX_COLUMN, |c| c.min(MAX_COLUMN));
-            let rows = row.saturating_add(span(rows)?).min(MAX_ROW);
-            Ok(CellRange::new(row, column, rows, last))
-        };
-        if let Some(range) = range("number-columns-spanned", "number-rows-spanned")? {
+        let spans = ("number-columns-spanned", "number-rows-spanned");
+        if let Some(range) = span_range(element, (row, column), spans)? {
             let merge = Array {
                 range,
                 replaced: false,
             };
             self.merges.insert(merge, &mut self.ranges_charge, budget)?;
         }
-        if formula
-            && let Some(range) = range(
-                "number-matrix-columns-spanned",
-                "number-matrix-rows-spanned",
-            )?
-        {
+        let spans = (
+            "number-matrix-columns-spanned",
+            "number-matrix-rows-spanned",
+        );
+        if formula && let Some(range) = span_range(element, (row, column), spans)? {
             let array = Array {
                 range,
                 replaced: changes.contains_key(&(self.index, row, column)),
@@ -1044,17 +1130,15 @@ impl Table {
         row: Option<&Row>,
         at: u32,
         end: u64,
-        edits: &mut Edits<'c>,
+        changes: &'c Changes,
+        edits: &mut Edits<'_>,
         budget: &mut MemoryBudget,
     ) -> Result<(Vec<Put<'c>>, u64)> {
         self.styles.advance(at, edits.registry, budget)?;
         let other = self.styles.other_row().map_or(end, u64::from);
-        let (cells, end) = match self.next(edits.changes, end) {
-            Some(changed) if changed == at => (self.cells(edits.changes, at), u64::from(at) + 1),
-            changed => (
-                Vec::new(),
-                changed.map_or(end, u64::from).min(other).min(end),
-            ),
+        let (cells, end) = match self.next(changes, end) {
+            Some(row) if row == at => (self.cells(changes, at), u64::from(at) + 1),
+            found => (Vec::new(), found.map_or(end, u64::from).min(other).min(end)),
         };
         let mut cells = cells.into_iter().peekable();
         let mut puts = Vec::new();
@@ -1070,6 +1154,11 @@ impl Table {
                 last = last.min(u64::from(*changed));
             }
             let first = u64::from(column);
+            // The Style of an added Cell goes over those of the Sheet.
+            let patch = match change.and_then(|(_, change)| change.style) {
+                Some(style) => Some(Patch::with(patch, style, edits.registry, budget)?),
+                None => patch,
+            };
             if change.is_some() || patch.is_some() {
                 let cell = row.and_then(|row| row.touched(first));
                 last = last.min(cell.map_or(u64::MAX, |(_, end)| end));
@@ -1108,7 +1197,7 @@ impl Table {
         change: Option<&'c Change>,
         cell: Option<&Touched>,
         origin: Origin,
-        edits: &mut Edits<'c>,
+        edits: &mut Edits<'_>,
         budget: &mut MemoryBudget,
     ) -> Result<Option<(Look, Content<'c>)>> {
         if change.is_some() {
@@ -1161,7 +1250,14 @@ impl Table {
             let Some(at) = u32::try_from(self.seen).ok().filter(|&at| at <= MAX_ROW) else {
                 break;
             };
-            let (puts, mut last) = self.puts(Some(row), at, end, edits, budget)?;
+            let own = edits.take(at, (self.index, &self.sheet), budget)?;
+            // The rows before the next added one, or that one alone.
+            let same = match &own {
+                Some(_) => u64::from(at) + 1,
+                None => edits.added(self.index).map_or(end, u64::from).min(end),
+            };
+            let changes = own.as_ref().unwrap_or(edits.changes);
+            let (puts, mut last) = self.puts(Some(row), at, same, changes, edits, budget)?;
             // An array that the rows are in, whose results go: they are
             // written in blocks that are all in the same ones.
             let held = self.arrays.end_after(at).filter(|_| self.recalculate);
@@ -1233,10 +1329,19 @@ impl Table {
     ) -> Result<()> {
         let grid = u64::from(MAX_ROW) + 1;
         while let Some(from) = u32::try_from(self.seen).ok().filter(|&row| row <= MAX_ROW) {
-            let changed = self.next(edits.changes, grid);
-            let next = changed.into_iter().chain(self.styles.next_row(from)).min();
-            let Some(at) = next else { break };
-            let (puts, last) = self.puts(None, at, grid, edits, budget)?;
+            let given = self.next(edits.changes, grid);
+            let added = edits.added(self.index);
+            let next = given.into_iter().chain(self.styles.next_row(from));
+            let Some(at) = next.chain(added).min() else {
+                break;
+            };
+            let own = edits.take(at, (self.index, &self.sheet), budget)?;
+            let same = match &own {
+                Some(_) => u64::from(at) + 1,
+                None => added.map_or(grid, u64::from),
+            };
+            let changes = own.as_ref().unwrap_or(edits.changes);
+            let (puts, last) = self.puts(None, at, same, changes, edits, budget)?;
             self.seen = last;
             if puts.is_empty() {
                 continue;
@@ -1261,16 +1366,12 @@ impl Table {
     }
 }
 
-/// Refuses the changes of the Cells of the pivot table `element`, whose next
-/// refresh rewrites them (spec §9.6, ODF 1.4 Part 3 §9.6.3).
-///
-/// # Errors
-///
-/// [`ErrorKind::EditRefused`].
-fn check_pivot(element: &Element<'_>, edits: &Edits<'_>) -> Result<()> {
+/// The Sheet and the range of the `table:target-range-address` of `element`,
+/// `None` without one that can be read.
+pub(super) fn target_range(element: &Element<'_>) -> Result<Option<(String, CellRange)>> {
     let target = element.attribute(Some(TABLE_NS), "target-range-address")?;
     let Some((from, to)) = target.as_deref().and_then(|target| target.split_once(':')) else {
-        return Ok(());
+        return Ok(None);
     };
     // `$'A sheet'.$A$3`; a name may have a dot, a reference has none.
     let split = |end: &str| {
@@ -1278,7 +1379,7 @@ fn check_pivot(element: &Element<'_>, edits: &Edits<'_>) -> Result<()> {
         Some((sheet.to_owned(), cell.replace('$', "")))
     };
     let Some(((sheet, from), (_, to))) = split(from).zip(split(to)) else {
-        return Ok(());
+        return Ok(None);
     };
     let sheet = sheet.strip_prefix('$').unwrap_or(&sheet);
     let sheet = sheet
@@ -1286,8 +1387,21 @@ fn check_pivot(element: &Element<'_>, edits: &Edits<'_>) -> Result<()> {
         .and_then(|sheet| sheet.strip_suffix('\''))
         .map_or_else(|| sheet.to_owned(), |quoted| quoted.replace("''", "'"));
     let range = format!("{from}:{to}").parse::<CellRange>();
+    Ok(range.ok().map(|range| (sheet, range)))
+}
+
+/// Refuses the changes of the Cells of the pivot table `element`, whose next
+/// refresh rewrites them (spec §9.6, ODF 1.4 Part 3 §9.6.3).
+///
+/// # Errors
+///
+/// [`ErrorKind::EditRefused`].
+fn check_pivot(element: &Element<'_>, edits: &Edits<'_>) -> Result<()> {
+    let Some((sheet, range)) = target_range(element)? else {
+        return Ok(());
+    };
     let own = edits.sheets.values().find(|(_, name)| *name == sheet);
-    let (Ok(range), Some(&(index, _))) = (range, own) else {
+    let Some(&(index, _)) = own else {
         return Ok(());
     };
     let rows = (index, range.first_row(), 0)..=(index, range.last_row(), u16::MAX);
@@ -1299,9 +1413,38 @@ fn check_pivot(element: &Element<'_>, edits: &Edits<'_>) -> Result<()> {
     let Some((_, row, column)) = changed else {
         return Ok(());
     };
-    let why = format!("the Cell is of the pivot table in {range}, which its next refresh rewrites");
-    let at = place(&sheet, row.into(), Some(column.into()));
-    Err(Error::new(ErrorKind::EditRefused, why).with_location(at))
+    Err(refused_by_pivot(&sheet, range, row, column))
+}
+
+/// The start tag of the `table:database-range` `element` with the address that
+/// the added rows have grown it to, `None` if they did not.
+fn grown_range(element: &Element<'_>, placed: &Placed) -> Result<Option<String>> {
+    let [name, address] = element.attributes([
+        (Some(TABLE_NS), "name"),
+        (Some(TABLE_NS), "target-range-address"),
+    ])?;
+    let key = address.as_ref().map(|found| found.key.into_inner());
+    let name = element.value(name.as_ref())?;
+    let address = element.value(address.as_ref())?;
+    let (Some(key), Some(name), Some(address)) = (key, name, address) else {
+        return Ok(None);
+    };
+    let mut ranges = placed.tables.iter().zip(&placed.ranges);
+    let area = ranges
+        .find_map(|(table, (of, at))| table.grown_area().filter(|_| *of == name && *at == address));
+    let Some((area, (from, to))) = area.zip(address.split_once(':')) else {
+        return Ok(None);
+    };
+    let Some((sheet, _)) = to.rsplit_once('.') else {
+        return Ok(None);
+    };
+    let last = reference(area.last_row(), area.last_column().into());
+    let grown = format!("{from}:{sheet}.{last}");
+    let mut tag = element.start_tag(&[], &[(key, &grown)])?;
+    if element.is_self_closing() {
+        tag.insert(tag.len() - 1, '/');
+    }
+    Ok(Some(tag))
 }
 
 /// The lists of styles before the rows, in their order (ODF 1.4 Part 3
@@ -1389,6 +1532,7 @@ pub(super) fn content<B: BufRead>(
         lists.new = styles.lists();
     }
     let mut sheets = edits.sheets.clone();
+    edits.placed.rewind()?;
     let none = CellStyles::default();
     let mut row = Row::default();
     let mut depth = 0_usize;
@@ -1424,7 +1568,7 @@ pub(super) fn content<B: BufRead>(
                         table.has_rows = true;
                         let start = row_start(&element, styles, at)?;
                         let end = table.next_row.saturating_add(start.repeat);
-                        if let Some(wanted) = table.wanted(edits.changes, end) {
+                        if let Some(wanted) = table.wanted(edits, end) {
                             row.open(&element, &start, budget)?;
                             row.read(&mut xml, &wanted, styles, table, budget)?;
                             table.divide(&row, edits, &mut out, budget)?;
@@ -1437,18 +1581,18 @@ pub(super) fn content<B: BufRead>(
                     } else if element.is(TABLE_NS, "shapes") {
                         whole = Some(depth);
                     } else if element.is(TABLE_NS, "table-column") {
-                        let name = "number-columns-repeated";
-                        let repeat = element.attribute(Some(TABLE_NS), name)?;
-                        let repeat = repeated(repeat, name, at)?;
-                        let style = default_style(&element, styles)?;
-                        let last = table.columns.last().map_or(0, |(end, _)| *end);
-                        let run = (last.saturating_add(repeat), style);
-                        table.columns_charge.push(&mut table.columns, run, budget)?;
+                        table.add_column(&element, styles, budget)?;
                     } else if depth == TABLE_DEPTH + 1 && table.ends_at(&element) {
                         table.new_rows(edits, &mut out, budget)?;
                     }
                 } else if in_spreadsheet && element.is(TABLE_NS, "data-pilot-table") {
                     check_pivot(&element, edits)?;
+                } else if in_spreadsheet
+                    && element.is(TABLE_NS, "database-range")
+                    && let Some(tag) = grown_range(&element, edits.placed)?
+                {
+                    out.write(tag.as_bytes(), budget)?;
+                    continue;
                 }
             }
             XmlEvent::End => {
@@ -1480,6 +1624,7 @@ pub(super) fn content<B: BufRead>(
         return Err(corrupt(Location::in_part(CONTENT), why));
     }
     row.release(budget);
+    edits.placed.release(budget);
     xml.release(budget);
     out.flush(budget)
 }

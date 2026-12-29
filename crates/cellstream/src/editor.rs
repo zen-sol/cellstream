@@ -68,10 +68,6 @@ impl OpenedPath {
 /// ```
 #[non_exhaustive]
 #[derive(Debug)]
-#[expect(
-    clippy::large_enum_variant,
-    reason = "one Editor per Workbook: its size does not matter, a Box would change the variants"
-)]
 pub enum Editor<R> {
     /// An xlsx Workbook.
     Xlsx(xlsx::Editor<R>),
@@ -186,10 +182,7 @@ impl<R: Read + Seek> Editor<R> {
     ) -> Result<()> {
         match self {
             Self::Xlsx(editor) => editor.append_row(cells),
-            Self::Ods(_) => Err(Error::new(
-                ErrorKind::UnsupportedFormat,
-                "adding rows to an ods is not supported yet",
-            )),
+            Self::Ods(editor) => editor.append_row(cells),
         }
     }
 

@@ -28,6 +28,7 @@ mod editor_formulas;
 mod editor_ods;
 mod editor_ods_cells;
 mod editor_ods_formulas;
+mod editor_ods_rows;
 mod editor_ods_styles;
 mod editor_ranges;
 mod editor_rows;
