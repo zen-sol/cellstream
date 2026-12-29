@@ -877,8 +877,9 @@ fn strings_are_written_at_the_end_of_the_shared_strings_table() {
     assert_cell_tables(&saved);
     assert_ext_sst(&saved);
     let strings: Vec<String> = shared(&saved).into_iter().map(|s| s.2).collect();
-    // Only the new ones are deduplicated, and nothing goes (12.6i).
-    assert_eq!(strings, ["kept", "old", "new €", "kept", "é"]);
+    // Only the new ones are deduplicated; "old", which no Cell has any more,
+    // is emptied where it is.
+    assert_eq!(strings, ["kept", "", "new €", "kept", "é"]);
     let total = records(&saved).into_iter().find(|r| r.1 == SST).unwrap().2;
     // cstTotal: the two of the file but the one replaced, and the four new.
     assert_eq!(u32_of(&total, 0), 6);
@@ -926,6 +927,104 @@ fn strings_are_appended_after_the_continue_records_of_excel() {
         assert_cell_tables(&saved);
         // Not printed whole: the Sheets are long.
         assert!(cells_of(&saved, &sheet) == expected, "{name}");
+    }
+}
+
+// Spec §9.6 (user decision, D10): a text that no Cell has any more leaves
+// nothing in the file; one that any Cell of any Sheet keeps stays.
+#[test]
+fn a_text_that_no_cell_of_an_xls_has_any_more_is_emptied() {
+    let mut writer = cellstream::xls::Writer::create(Vec::new(), WriteOptions::default()).unwrap();
+    writer.start_sheet("Data", &[]).unwrap();
+    let row = [
+        (0, CellInput::new("Mario Rossi")),
+        (1, CellInput::new("twice")),
+        (2, CellInput::new("elsewhere")),
+    ];
+    writer.add_row(0, row, None).unwrap();
+    writer
+        .add_row(1, [(0, CellInput::new("twice"))], None)
+        .unwrap();
+    writer.start_sheet("Other", &[]).unwrap();
+    writer
+        .add_row(0, [(0, CellInput::new("elsewhere"))], None)
+        .unwrap();
+    let file = writer.finish().unwrap();
+    let changes = [
+        (0, 0, Value::Empty),
+        (0, 1, Value::Number(1.0)),
+        (0, 2, Value::Empty),
+    ];
+    let saved = edited(file.clone(), &changes);
+    assert_cell_tables(&saved);
+    assert_ext_sst(&saved);
+    let strings: Vec<String> = shared(&saved).into_iter().map(|s| s.2).collect();
+    assert_eq!(strings, ["", "twice", "elsewhere"]);
+    assert!(!saved.windows(11).any(|bytes| bytes == b"Mario Rossi"));
+    assert_eq!(cells_of(&saved, "Data")[&(1, 0)], text("twice"));
+    assert_eq!(cells_of(&saved, "Other")[&(0, 0)], text("elsewhere"));
+    let table = records(&saved).into_iter().find(|r| r.1 == SST).unwrap().2;
+    assert_eq!(u32_of(&table, 0), 2, "cstTotal");
+
+    // The last Cell that has each goes too.
+    let mut editor = open(file, EditOptions::default()).unwrap();
+    for (row, column) in [(0, 0), (0, 1), (0, 2), (1, 0)] {
+        editor
+            .set_cell(row, column, CellInput::new(Value::Empty))
+            .unwrap();
+    }
+    editor.select_sheet("Other").unwrap();
+    editor.set_cell(0, 0, CellInput::new("new")).unwrap();
+    let saved = editor.save(Vec::new(), SaveOptions::default()).unwrap();
+    assert_ext_sst(&saved);
+    let strings: Vec<String> = shared(&saved).into_iter().map(|s| s.2).collect();
+    assert_eq!(strings, ["", "", "", "new"]);
+}
+
+// Spec §9.6: the strings of Excel that go over several `Continue` records, rich
+// ones too, are emptied and the others stay.
+#[test]
+fn texts_are_emptied_across_the_continue_records_of_excel() {
+    for name in ["excel-07-sst-continue.xls", "sst-rich-continue.xls"] {
+        let file = fs::read(fixture(name)).unwrap();
+        let sheet = open(file.clone(), EditOptions::default()).unwrap().sheets()[0]
+            .name()
+            .to_owned();
+        let found: Vec<_> = records(&file)
+            .into_iter()
+            .filter(|r| r.1 == LABEL_SST)
+            .map(|r| (u16_of(&r.2, 0), u16_of(&r.2, 2), u32_of(&r.2, 6)))
+            .collect();
+        let before: Vec<String> = shared(&file).into_iter().map(|s| s.2).collect();
+        // Every text, every other one, and only the first: each cuts the
+        // records in other places.
+        for (every, only_first) in [(1, false), (2, false), (1, true)] {
+            let gone = |index: u32| index.is_multiple_of(every) && (!only_first || index == 0);
+            let mut expected = cells_of(&file, &sheet);
+            let mut changes = Vec::new();
+            for &(row, column, _) in found.iter().filter(|cell| gone(cell.2)) {
+                expected.remove(&(u32::from(row), column));
+                changes.push((u32::from(row), column, Value::Empty));
+            }
+            assert_ne!(changes.len(), 0, "{name}");
+            let saved = edited(file.clone(), &changes);
+            assert_cell_tables(&saved);
+            assert_ext_sst(&saved);
+            let strings: Vec<String> = shared(&saved).into_iter().map(|s| s.2).collect();
+            let left: Vec<String> = (0..)
+                .zip(&before)
+                .map(|(index, text)| {
+                    let used = found.iter().any(|cell| cell.2 == index);
+                    let goes = used && gone(index);
+                    if goes { String::new() } else { text.clone() }
+                })
+                .collect();
+            // Not printed whole: the strings are long.
+            assert!(strings == left, "{name} {every} {only_first}");
+            let mut cells = cells_of(&saved, &sheet);
+            cells.retain(|_, value| *value != format!("{:?}", Value::Empty));
+            assert!(cells == expected, "{name} {every} {only_first}");
+        }
     }
 }
 
@@ -1071,6 +1170,8 @@ fn strings_that_an_xls_cannot_take_are_refused() {
     let data: Vec<u8> = [&[0xFD, 0, 10, 0][..], &label.2].concat();
     let at = file.windows(data.len()).position(|w| w == data).unwrap();
     file[at + 10] = 1;
+    // Without new ones it shows none.
+    edited(file.clone(), &[(3, 3, Value::Number(1.0))]);
     let mut editor = open(file, EditOptions::default()).unwrap();
     editor.set_cell(3, 3, CellInput::new("b")).unwrap();
     let error = editor.save(Vec::new(), SaveOptions::default()).unwrap_err();

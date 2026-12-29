@@ -52,8 +52,8 @@ const SIGNATURE_STORAGE: &str = "_xmlsignatures";
 /// the Cells change, and Cells are emptied: every other change gives
 /// [`ErrorKind::UnsupportedFormat`].
 ///
-/// A String that no Cell has any more stays in the Shared Strings Table of
-/// the file.
+/// The text of a changed Cell that no other Cell uses is emptied in the
+/// Shared Strings Table of the file, so that nothing of it is left.
 ///
 /// # Examples
 ///
@@ -306,7 +306,8 @@ impl<R: Read + Seek> Editor<R> {
     /// of a shared or array Formula or of a data table,
     /// [`ErrorKind::LimitExceeded`] for more Strings or Fonts than xls holds,
     /// and [`ErrorKind::Corrupt`] for a Cell that points past the Shared
-    /// Strings Table, which would show a new String.
+    /// Strings Table, which would show a new String, or, when a text may go,
+    /// for a Sheet that cannot be read.
     #[expect(
         clippy::needless_pass_by_value,
         reason = "the signature of spec §6, like Writer::add_row"
@@ -476,56 +477,52 @@ impl<R: Read + Seek> Editor<R> {
     }
 
     /// Reads what the changes need: each changed Sheet, and the Shared
-    /// Strings Table for new texts.
+    /// Strings Table if texts are added or may go.
     fn changed_sheets(&mut self, charge: &mut Charge) -> Result<(Edits, Option<StringsEdit>)> {
         let reader = &mut *self.reader;
         let (records, budget) = (&mut reader.stream.records, &mut reader.budget);
-        // The new Strings go after those of the table, whose entries are
-        // counted before.
         let mut texts = self.changes.values().flat_map(BTreeMap::values);
-        let mut strings = None;
-        if texts.any(|value| matches!(value, Written::Text(_))) {
-            let globals = read_globals(records, charge, budget)?;
-            let table = scan(records, &globals, None, charge, budget)?;
-            let file = self.temp.file()?;
-            let new = NewStrings::new(file, table.count, &globals, &reader.normal_font);
-            strings = Some((new, globals));
-        }
+        let adds = texts.any(|value| matches!(value, Written::Text(_)));
         let (mut edits, mut replaced) = (Edits::new(), 0_u32);
         for (sheet, cells) in std::mem::take(&mut self.changes) {
             let position = reader.positions.get(sheet).copied();
             let name = reader.sheets.get(sheet).map_or("", SheetInfo::name);
             let start = position.unwrap_or(u64::MAX);
-            let mut edit =
-                survey(records, start, name, cells, charge, budget).map_err(|error| {
-                    let at = Location::default().with_sheet(name);
-                    if error.location().row().is_none() {
-                        error.with_location(at)
-                    } else {
-                        error
-                    }
-                })?;
-            if let Some((new, globals)) = &mut strings {
-                let (styles, run_fonts) = (&reader.styles, &reader.run_fonts);
-                edit.label(|text, xf| {
-                    let font = styles.get(usize::from(xf)).map(|style| &style.font);
-                    let cell = Font::of_cell(font, &run_fonts.cell);
-                    new.index(text, (xf, &cell), globals, budget)
-                })?;
-            }
+            let edit = survey(records, start, name, cells, charge, budget).map_err(|error| {
+                let at = Location::default().with_sheet(name);
+                if error.location().row().is_none() {
+                    error.with_location(at)
+                } else {
+                    error
+                }
+            })?;
             replaced = replaced.saturating_add(edit.labels);
             edits.insert(position.unwrap_or_default(), edit);
         }
-        let strings = match strings {
-            Some((new, globals)) => {
-                let table = scan(records, &globals, Some(new.dsst()), charge, budget)?;
-                let titles = reader.sheets.iter().map(|s| s.name().to_owned());
-                let sheets = reader.positions.iter().copied().zip(titles).collect();
-                Some(StringsEdit::new(new, globals, table, replaced, sheets))
-            }
-            None => None,
-        };
-        Ok((edits, strings))
+        // The table changes for new texts, and for those that may go.
+        if !adds && replaced == 0 {
+            return Ok((edits, None));
+        }
+        // The new Strings go after those of the table, whose entries are
+        // counted before.
+        let globals = read_globals(records, charge, budget)?;
+        let count = scan(records, &globals, (None, None), charge, budget)?.count;
+        let file = self.temp.file()?;
+        let mut new = NewStrings::new(file, count, &globals, &reader.normal_font);
+        let (styles, run_fonts) = (&reader.styles, &reader.run_fonts);
+        for edit in edits.values_mut() {
+            edit.label(|text, xf| {
+                let font = styles.get(usize::from(xf)).map(|style| &style.font);
+                let cell = Font::of_cell(font, &run_fonts.cell);
+                new.index(text, (xf, &cell), &globals, budget)
+            })?;
+        }
+        let of = (Some(new.dsst()), None);
+        let table = scan(records, &globals, of, charge, budget)?;
+        let titles = reader.sheets.iter().map(|s| s.name().to_owned());
+        let sheets = reader.positions.iter().copied().zip(titles).collect();
+        let strings = StringsEdit::new(new, globals, table, replaced, sheets, budget)?;
+        Ok((edits, Some(strings)))
     }
 
     /// Remembers that the Workbook was opened from `path`.
