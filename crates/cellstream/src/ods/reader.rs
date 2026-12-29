@@ -397,7 +397,8 @@ static DEFAULT_STYLE: std::sync::LazyLock<Style> = std::sync::LazyLock::new(Styl
 /// The Sheets of `content.xml`, from one pass over it (spec §9.3).
 pub(super) struct Tables {
     pub(super) sheets: Vec<SheetInfo>,
-    positions: Vec<usize>,
+    /// The place of each Sheet among the tables of the spreadsheet.
+    pub(super) positions: Vec<usize>,
     /// The master page of each Sheet, empty without one.
     masters: Vec<String>,
     /// The Sheets in the Memory Budget: the names, and the capacity of
@@ -436,11 +437,16 @@ impl Tables {
         match read {
             Ok(()) => Ok(tables),
             Err(error) => {
-                for charge in &mut tables.charges {
-                    charge.clear(budget);
-                }
+                tables.release(budget);
                 Err(error)
             }
+        }
+    }
+
+    /// Gives back to `budget` what the Sheets hold.
+    pub(super) fn release(&mut self, budget: &mut MemoryBudget) {
+        for charge in &mut self.charges {
+            charge.clear(budget);
         }
     }
 

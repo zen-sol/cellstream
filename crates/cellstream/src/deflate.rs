@@ -107,6 +107,10 @@ impl<W: Write> DeflateWriter<W> {
         }
     }
 
+    pub(crate) fn sink(&mut self) -> &mut W {
+        &mut self.sink
+    }
+
     /// Compresses `bytes` into the stream. An error may be of bytes given
     /// before; after one the stream is unusable.
     pub(crate) fn write_all(&mut self, mut bytes: &[u8]) -> io::Result<()> {

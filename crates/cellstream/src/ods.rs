@@ -19,6 +19,7 @@ mod package;
 mod page_layout;
 mod parents;
 mod reader;
+mod rewrite;
 mod settings;
 mod sheet;
 mod styles;

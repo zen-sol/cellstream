@@ -16,12 +16,15 @@ use super::decrypt::{AES_CBC, CHECKED, MANIFEST, SHA256, SHA256_1K};
 use super::{CONTENT, MANIFEST_NS, MEDIA_TYPE};
 use crate::encryption::{encode, random};
 use crate::memory::{Charge, MemoryBudget};
-use crate::zip_archive::{Deflated, ZipArchive, deflated_head};
+use crate::zip_archive::{CHUNK, Deflated, ZipArchive, deflated_head};
 use crate::zip_cipher::Enciphered;
 use crate::{Error, Location, Result};
 
 /// The rounds of PBKDF2, those of `LibreOffice`.
 const ROUNDS: u32 = 100_000;
+
+/// Takes a part being written, in pieces.
+pub(super) type Out<'a> = dyn FnMut(&[u8], &mut MemoryBudget) -> Result<()> + 'a;
 
 /// The start key of a password (ODF 1.4 Part 2 §3.4.2), which gives the key
 /// of each part.
@@ -94,7 +97,10 @@ impl<W: Write> Package<W> {
             return write(&mut |xml| self.zip.write(xml));
         }
         let mut charge = Charge::default();
-        let (bytes, len) = deflate_waiting(path, self.level, &mut charge, budget, write)?;
+        let (bytes, len) =
+            deflate_waiting(path, self.level, &mut charge, budget, |out, budget| {
+                write(&mut |xml| out(xml, budget))
+            })?;
         let added = self.add_encrypted(path, &bytes[..], bytes.len() as u64, len);
         charge.clear(budget);
         added
@@ -222,47 +228,38 @@ pub(super) fn deflate_waiting(
     level: Compression,
     charge: &mut Charge,
     budget: &mut MemoryBudget,
-    write: impl FnOnce(&mut dyn FnMut(&[u8]) -> Result<()>) -> Result<()>,
+    write: impl FnOnce(&mut Out<'_>, &mut MemoryBudget) -> Result<()>,
 ) -> Result<(Vec<u8>, u64)> {
     let failed = |source: io::Error| {
-        Error::carried_by(&source)
-            .unwrap_or_else(|| Error::io("cannot compress a part of the ods", source))
+        Error::io("cannot compress a part of the ods", source)
             .with_location(Location::in_part(path))
     };
-    let waiting = Waiting {
-        bytes: Vec::new(),
-        charge,
-        budget,
-    };
-    let mut deflated = Deflated::new(waiting, level);
-    let mut len = 0;
-    write(&mut |xml| {
-        len += xml.len() as u64;
-        deflated.write(xml).map_err(failed)
-    })?;
-    let (Waiting { bytes, .. }, _) = deflated.finish().map_err(failed)?;
-    Ok((bytes, len))
-}
-
-/// The compressed bytes of a part that waits to be encrypted.
-struct Waiting<'a> {
-    bytes: Vec<u8>,
-    charge: &'a mut Charge,
-    budget: &'a mut MemoryBudget,
-}
-
-impl Write for Waiting<'_> {
-    fn write(&mut self, piece: &[u8]) -> io::Result<usize> {
-        self.charge
-            .reserve(&mut self.bytes, piece.len(), self.budget)
-            .map_err(Error::into_io)?;
-        self.bytes.extend_from_slice(piece);
-        Ok(piece.len())
-    }
-
-    fn flush(&mut self) -> io::Result<()> {
+    let mut bytes = Vec::new();
+    // `write` uses the budget too, so what comes out compressed is taken from
+    // the sink and counted after each piece.
+    let mut take = |compressed: &mut Vec<u8>, budget: &mut MemoryBudget| {
+        charge
+            .reserve(&mut bytes, compressed.len(), budget)
+            .map_err(|error| error.with_location(Location::in_part(path)))?;
+        bytes.append(compressed);
         Ok(())
-    }
+    };
+    let mut deflated = Deflated::new(Vec::new(), level);
+    let mut len = 0;
+    write(
+        &mut |xml, budget| {
+            len += xml.len() as u64;
+            for piece in xml.chunks(CHUNK) {
+                deflated.write(piece).map_err(failed)?;
+                take(deflated.sink(), budget)?;
+            }
+            Ok(())
+        },
+        budget,
+    )?;
+    let (mut rest, _) = deflated.finish().map_err(failed)?;
+    take(&mut rest, budget)?;
+    Ok((bytes, len))
 }
 
 /// The file entry of the part `path` (ODF 1.4 Part 2 §4.3), without its end.

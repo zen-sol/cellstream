@@ -10,6 +10,7 @@ use crate::error::column_name;
 use crate::number_text::number_text;
 use crate::reader::WidthRange;
 use crate::xml::push_attribute;
+pub(super) use crate::zip_archive::CHUNK;
 use crate::{CellRange, PageOrientation, SheetVisibility};
 
 /// The XML declaration of every part.
@@ -199,9 +200,6 @@ fn push_frozen_panes(xml: &mut String, FrozenPanes { rows, columns }: FrozenPane
     );
 }
 
-/// Bytes of a part buffered before they go to the archive, and of each copy
-/// from a temporary file.
-pub(super) const CHUNK: usize = 64 * 1024;
 /// The end of `<sheetData>`.
 pub(super) const SHEET_DATA_END: &str = "</sheetData>";
 /// The end of a Worksheet part.
