@@ -1109,7 +1109,7 @@ fn push_merge(
 }
 
 /// What a `<mergeCell>` merges.
-enum Merge {
+pub(super) enum Merge {
     Range(CellRange),
     /// One Cell, which merges nothing.
     OneCell,
@@ -1118,7 +1118,7 @@ enum Merge {
 /// The merge of an A1 range such as `B2:C3`, normalized when given
 /// backwards; `None` for a reference that cannot be read or past the grid
 /// (spec §9.1).
-fn parse_range(reference: &str) -> Option<Merge> {
+pub(super) fn parse_range(reference: &str) -> Option<Merge> {
     let (first, last) = reference.split_once(':').unwrap_or((reference, reference));
     let (first, last) = (first.trim(), last.trim());
     let letters = |part: &str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_alphabetic());

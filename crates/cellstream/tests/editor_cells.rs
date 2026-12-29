@@ -335,19 +335,6 @@ fn text(file: &[u8], part: &str) -> String {
     text
 }
 
-// Spec §9.6: what depends on the content of the file comes from `save`; the
-// array Formulas are a box to come.
-#[test]
-fn a_cell_that_cannot_be_changed_yet_fails_the_saving() {
-    let formula =
-        sheet_xml("<x:row><x:c><x:f t=\"array\" ref=\"A1\">1+1</x:f><x:v>2</x:v></x:c></x:row>");
-    let mut editor = open(with_part("xl/worksheets/sheet1.xml", |_| formula.clone()));
-    editor.set_cell(0, 0, CellInput::new(1.0)).unwrap();
-    let error = editor.save(Vec::new(), SaveOptions::default()).unwrap_err();
-    assert_eq!(error.kind(), ErrorKind::UnsupportedFormat, "{error}");
-    assert_eq!(error.location().sheet(), Some("Data"));
-}
-
 // Spec §9.6: missing rows and Cells are made in their place; an emptied Cell
 // keeps its Style and one that is not there is not made; `dimension` and
 // `spans` stay true.

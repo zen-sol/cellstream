@@ -7,7 +7,7 @@ use std::io::{BufRead, Write};
 use super::edit_strings::{RichFonts, SharedCell, Strings, Text};
 use super::edit_styles::{self, CellFormats, Patch, RowStyles, StyleEdit};
 use super::package::{CHUNK, MAIN_NS};
-use super::sheet::parse_reference;
+use super::sheet::{Merge, parse_range, parse_reference};
 use super::xstring::push_xstring;
 use super::{broken, corrupt, formula_text};
 use crate::error::column_name;
@@ -18,7 +18,7 @@ use crate::row::Shift;
 use crate::style::StyleRegistry;
 use crate::xml_reader::{Element, XmlEvent, XmlReader, xsd_boolean};
 use crate::zip_archive::ZipArchive;
-use crate::{Error, ErrorKind, Location, Result};
+use crate::{CellRange, Error, ErrorKind, Location, Result};
 
 /// The new content of a Cell.
 #[derive(Debug, Clone)]
@@ -46,6 +46,15 @@ pub(super) enum Written {
 }
 
 impl Change {
+    /// That of a Cell emptied with the array it is of.
+    fn empty() -> Self {
+        Self {
+            formula: None,
+            value: Written::Empty,
+            date_format: None,
+        }
+    }
+
     /// The bytes of its texts in the Memory Budget.
     pub(super) fn bytes(&self) -> usize {
         let value = match &self.value {
@@ -144,13 +153,6 @@ impl Shared {
     ) -> Result<Option<String>> {
         let attribute = |name| element.attribute(None, name);
         let kind = attribute("t")?;
-        if changed && matches!(kind.as_deref(), Some("array" | "dataTable")) {
-            return Err(Error::new(
-                ErrorKind::UnsupportedFormat,
-                "changing a Cell with an array Formula or a data table is not supported yet",
-            )
-            .with_location(location(sheet, row, column)));
-        }
         let si = attribute("si")?.and_then(|si| si.trim().parse::<u32>().ok());
         let Some(si) = si.filter(|_| kind.as_deref() == Some("shared")) else {
             return Ok(None);
@@ -217,6 +219,95 @@ impl Shared {
     }
 }
 
+/// An array Formula or a data table of the part being read, whose first Cell
+/// is changed (`replaced`) or not.
+#[derive(Clone, Copy)]
+struct Array {
+    range: CellRange,
+    replaced: bool,
+}
+
+/// Those met that may hold the Cells still to come, by first column: they do
+/// not overlap ([ECMA-376-1] §18.3.1.40).
+#[derive(Default)]
+struct Arrays(BTreeMap<u32, Array>);
+
+impl Arrays {
+    /// Takes the `<f>` `element` of a Cell, `changed` or not.
+    fn start(
+        &mut self,
+        element: &Element<'_>,
+        changed: bool,
+        charge: &mut Charge,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        let kind = element.attribute(None, "t")?;
+        if !matches!(kind.as_deref(), Some("array" | "dataTable")) {
+            return Ok(());
+        }
+        // As the Reader: a `ref` that cannot be read is that of the Cell.
+        let range = element.attribute(None, "ref")?;
+        if let Some(range) = range.and_then(|range| range.trim().parse::<CellRange>().ok()) {
+            charge.add(budget, size_of::<(u32, Array)>() * 2)?;
+            let array = Array {
+                range,
+                replaced: changed,
+            };
+            self.0.insert(u32::from(range.first_column()), array);
+        }
+        Ok(())
+    }
+
+    /// The array of the Cell at `row` and `column`, met in the order of the
+    /// part.
+    fn at(&mut self, row: u32, column: u32) -> Option<Array> {
+        loop {
+            let (&first, &array) = self.0.range(..=column).next_back()?;
+            if array.range.last_row() < row {
+                self.0.remove(&first);
+                continue;
+            }
+            return (column <= u32::from(array.range.last_column())).then_some(array);
+        }
+    }
+}
+
+impl Array {
+    /// The error of a change of the Cell at `row` and `column`, not the first.
+    fn refused(self, sheet: &str, row: u32, column: u32) -> Error {
+        let range = self.range;
+        let first = reference(range.first_row(), u32::from(range.first_column()));
+        let why = format!(
+            "the Cell is of the array Formula or data table in {range}: change {first}, which \
+             replaces it whole"
+        );
+        Error::new(ErrorKind::EditRefused, why).with_location(location(sheet, row, column))
+    }
+}
+
+/// The first of the `cells`, sorted by row and column, that the merge of
+/// `range` covers: all of its Cells but the first.
+fn covered(cells: &[(u32, u32)], range: CellRange) -> Option<(u32, u32)> {
+    let (first, last) = (range.first_column(), range.last_column());
+    let (first, last) = (u32::from(first), u32::from(last));
+    let mut from = (range.first_row(), first + 1);
+    loop {
+        let at @ (row, column) = *cells.get(cells.partition_point(|at| *at < from))?;
+        if row > range.last_row() {
+            return None;
+        }
+        from = if column < first {
+            (row, first)
+        } else if column > last {
+            (row.saturating_add(1), first)
+        } else if (row, column) == (range.first_row(), first) {
+            (row, first + 1)
+        } else {
+            return Some(at);
+        };
+    }
+}
+
 /// What the rewriting of the Sheets gathers for the parts written after them,
 /// and what it takes from the file.
 #[derive(Default)]
@@ -270,6 +361,7 @@ struct SheetChanges<'a> {
     columns: BTreeMap<u32, (u32, usize)>,
     /// The cell format of the current row, if it has one.
     row_style: Option<usize>,
+    arrays: Arrays,
 }
 
 impl<'a> SheetChanges<'a> {
@@ -290,6 +382,7 @@ impl<'a> SheetChanges<'a> {
             prefix: String::new(),
             columns: BTreeMap::new(),
             row_style: None,
+            arrays: Arrays::default(),
         }
     }
 
@@ -326,6 +419,12 @@ impl<'a> SheetChanges<'a> {
             };
             self.next.1 = column + 1;
             let change = self.changes.remove(&(self.index, row, column));
+            if let Some(array) = self.arrays.at(row, column)
+                && !array.replaced
+                && change.is_some()
+            {
+                return Err(array.refused(sheet, row, column));
+            }
             let patch = self.styles.at(column);
             if !change.as_ref().is_some_and(Change::creates) && !patch.is_some_and(|p| p.creates) {
                 continue;
@@ -495,11 +594,17 @@ pub(super) fn sheet<B: BufRead, W: Write>(
     budget: &mut MemoryBudget,
 ) -> Result<()> {
     let mut out = Part::start(zip, name)?;
-    let mut new = SheetChanges::new(index, changes, writing);
     let mut charge = Charge::default();
+    // The changed Cells, which `<mergeCells>`, after them, may cover.
+    let cells = || changes.range((index, 0, 0)..(index + 1, 0, 0));
+    let mut written = Vec::new();
+    charge.reserve(&mut written, cells().count(), budget)?;
+    written.extend(cells().map(|(&(_, row, column), _)| (row, column)));
+    let mut new = SheetChanges::new(index, changes, writing);
     let mut depth = 0_usize;
     let mut has_data = false;
     let (mut in_cols, mut in_data, mut in_row) = (false, false, false);
+    let mut in_merges = false;
     let (mut last_row, mut last_column) = (None::<u32>, None::<u32>);
     // The end tags of an empty `sheetData` and `row` that take new elements.
     let (mut data_end, mut row_end) = (None::<String>, None::<String>);
@@ -519,6 +624,7 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                 if depth == 2 {
                     in_cols = element.is(MAIN_NS, "cols");
                     in_data = element.is(MAIN_NS, "sheetData");
+                    in_merges = element.is(MAIN_NS, "mergeCells");
                     if element.is(MAIN_NS, "dimension") {
                         let old = element.attribute(None, "ref")?;
                         let wider = new.bounds.zip(old).and_then(|(b, old)| wider(&old, b));
@@ -536,6 +642,26 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                         if empty && new.bounds.is_some() {
                             data_end = Some(format!("</{}>", element.name()));
                             new_tag = Some(element.start_tag(&[], &[])?);
+                        }
+                    }
+                } else if depth == 3 && in_merges && element.is(MAIN_NS, "mergeCell") {
+                    if !written.is_empty() {
+                        let text = element.attribute(None, "ref")?.unwrap_or_default();
+                        let merge = parse_range(&text).ok_or_else(|| {
+                            let why = format!("the merged range {text:?} cannot be read");
+                            broken(&why).with_location(Location::default().with_sheet(sheet))
+                        })?;
+                        if let Merge::Range(range) = merge
+                            && let Some((row, column)) = covered(&written, range)
+                        {
+                            let first = u32::from(range.first_column());
+                            let why = format!(
+                                "the Cell is covered by the merge of {range}: change {}, the \
+                                 one that shows",
+                                reference(range.first_row(), first)
+                            );
+                            return Err(Error::new(ErrorKind::EditRefused, why)
+                                .with_location(location(sheet, row, column)));
                         }
                     }
                 } else if depth == 3 && in_cols && element.is(MAIN_NS, "col") {
@@ -611,7 +737,16 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                     last_column = Some(column);
                     new.cells(&mut out, sheet, row, column, budget)?;
                     new.next.1 = column.saturating_add(1);
-                    let edit = new.changes.remove(&(index, row, column));
+                    let mut edit = new.changes.remove(&(index, row, column));
+                    // Spec §9.6: the other Cells of a replaced array are
+                    // emptied, and those of one that stays do not change.
+                    if let Some(array) = new.arrays.at(row, column) {
+                        if array.replaced {
+                            edit.get_or_insert_with(Change::empty);
+                        } else if edit.is_some() {
+                            return Err(array.refused(sheet, row, column));
+                        }
+                    }
                     let patch = new.styles.at(column);
                     shared = SharedCell::of(&element, edit.is_some())?;
                     let at = |error: Error| error.with_location(location(sheet, row, column));
@@ -671,6 +806,8 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                     let formula = in_row && element.is(MAIN_NS, "f");
                     if formula {
                         let at = (last_row.unwrap_or(0), last_column.unwrap_or(0));
+                        new.arrays
+                            .start(&element, cell.is_some(), &mut charge, budget)?;
                         new_tag = groups.start(&element, at, cell.is_some(), sheet)?;
                     }
                     let own = formula && new_tag.is_some();
@@ -767,7 +904,7 @@ pub(super) fn sheet<B: BufRead, W: Write>(
 }
 
 /// The Cell of an error.
-fn location(sheet: &str, row: u32, column: u32) -> Location {
+pub(super) fn location(sheet: &str, row: u32, column: u32) -> Location {
     let location = Location::default().with_sheet(sheet).with_row(row);
     match u16::try_from(column) {
         Ok(column) => location.with_column(column),

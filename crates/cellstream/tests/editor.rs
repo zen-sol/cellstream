@@ -124,7 +124,11 @@ fn with_types(change: impl Fn(&str) -> String) -> Vec<u8> {
 
 /// An xlsx whose part `part` is what `change` makes of it.
 pub(crate) fn with_part(part: &str, change: impl Fn(&str) -> String) -> Vec<u8> {
-    let file = xlsx(&["Data"], None);
+    changed_part(xlsx(&["Data"], None), part, change)
+}
+
+/// `file` with the text of its part `part` changed.
+pub(crate) fn changed_part(file: Vec<u8>, part: &str, change: impl Fn(&str) -> String) -> Vec<u8> {
     let mut source = zip::ZipArchive::new(Cursor::new(file)).unwrap();
     let mut target = zip::ZipWriter::new(Cursor::new(Vec::new()));
     for i in 0..source.len() {
