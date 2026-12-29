@@ -57,11 +57,17 @@ impl Error {
     }
 
     /// The [`ErrorKind::InvalidValue`] error of a value that the Binding
-    /// refuses before a Writer sees it, at its Cell, or at its row without a
-    /// `column` (spec §8.3).
+    /// refuses before a Writer or an Editor sees it, at what is known of its
+    /// Cell (spec §8.3).
     #[doc(hidden)]
-    pub fn invalid_value_at(message: &str, sheet: &str, row: u32, column: Option<u16>) -> Self {
-        let mut location = Location::default().with_sheet(sheet).with_row(row);
+    pub fn invalid_value_at(
+        message: &str,
+        sheet: &str,
+        row: Option<u32>,
+        column: Option<u16>,
+    ) -> Self {
+        let mut location = Location::default().with_sheet(sheet);
+        location.row = row;
         location.column = column;
         Self::new(ErrorKind::InvalidValue, message).with_location(location)
     }

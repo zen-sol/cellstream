@@ -7,6 +7,8 @@ use std::io::{Read, Seek, SeekFrom, Write};
 
 use ext_php_rs::prelude::*;
 
+use crate::editor::Editor;
+use crate::exception::guarded;
 use crate::stream::{self, Target};
 use crate::values::{Bytes, CsvOptions};
 use crate::writer::Writer;
@@ -22,6 +24,7 @@ pub fn register(module: ModuleBuilder) -> ModuleBuilder {
         .function(wrap_function!(filesystem_path))
         .function(wrap_function!(row_written))
         .function(wrap_function!(panic_in))
+        .function(wrap_function!(panic_in_editor))
         .class::<Stream>()
 }
 
@@ -93,8 +96,18 @@ pub fn row_written(writer: &mut Writer, row: u64) {
 #[php(name = "CellStream\\Internal\\panic_in")]
 #[expect(clippy::panic, reason = "the hook exists to panic")]
 pub fn panic_in(writer: &mut Writer) -> PhpResult<()> {
-    crate::writer::guarded(writer, |_| {
+    guarded(writer, |_| {
         panic!("CellStream\\Internal\\panic_in() was called")
+    })
+}
+
+/// As [`panic_in`], inside a method of `$editor`.
+#[php_function]
+#[php(name = "CellStream\\Internal\\panic_in_editor")]
+#[expect(clippy::panic, reason = "the hook exists to panic")]
+pub fn panic_in_editor(editor: &mut Editor) -> PhpResult<()> {
+    guarded(editor, |_| {
+        panic!("CellStream\\Internal\\panic_in_editor() was called")
     })
 }
 

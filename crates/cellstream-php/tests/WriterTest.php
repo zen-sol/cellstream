@@ -1249,7 +1249,7 @@ final class WriterTest extends TestCase
         // Spec §7.2 (Q6): \TypeError for a value that §7.1 does not map.
         $sheet = $this->sheet();
         $this->expectException(\TypeError::class);
-        $this->expectExceptionMessage('a value of $values has a type §7.1 does not map');
+        $this->expectExceptionMessage('a value to write has a type §7.1 does not map');
         $sheet->addRow([$value]);
     }
 

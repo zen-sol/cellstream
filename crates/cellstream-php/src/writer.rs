@@ -7,7 +7,6 @@
 )]
 
 use std::fs::File;
-use std::panic::{self, AssertUnwindSafe};
 use std::path::Path;
 
 use cellstream::{CellInput, CellRange, ErrorKind, SheetOptions, StyleId, Value, WriteOptions};
@@ -20,7 +19,7 @@ use ext_php_rs::types::{ArrayKey, ZendClassObject, ZendHashTable, Zval};
 use crate::coerce::Coerced;
 use crate::dates;
 use crate::enums::{Format, PageOrientation, SheetVisibility, StyleFidelity};
-use crate::exception::{OrThrow, Poison, Refused, type_error, value_error};
+use crate::exception::{OrThrow, Poison, Poisonable, Refused, guarded, type_error, value_error};
 use crate::rich_text::RichText;
 use crate::stream::{self, Stream, Target};
 use crate::style::Style;
@@ -51,9 +50,7 @@ pub struct Writer {
     sheets: u32,
     /// The name of the open one, for the errors of the Binding (§8.3).
     sheet_name: String,
-    /// The last `Style` object seen and its `StyleId`: only one, so the cache
-    /// does not grow with the rows (§7.2, Q9).
-    style: Option<(Object<Style>, StyleId)>,
+    style: LastStyle,
 }
 
 /// The Writer of the Core to a file, through the sibling file of §10.4, or to
@@ -137,7 +134,7 @@ impl Writer {
             next_row: 0,
             sheets: 0,
             sheet_name: String::new(),
-            style: None,
+            style: LastStyle::default(),
         })
     }
 
@@ -166,7 +163,7 @@ impl Writer {
         frozenColumns: Coerced<i64>,
         pageOrientation: Option<PageOrientation>,
     ) -> PhpResult<SheetWriter> {
-        let sheet = guarded(self_, |writer| {
+        let sheet = guarded(&mut **self_, |writer| {
             // A closed or poisoned Writer comes before the arguments (§8.5).
             let sink = writer.sink()?;
             let mut widths = Vec::new();
@@ -218,7 +215,7 @@ impl Writer {
             let Some(sink) = writer.sink.take() else {
                 return Ok(());
             };
-            writer.style = None;
+            writer.style = LastStyle::default();
             // A failure has already dropped the Core Writer: buffers,
             // temporary files and the sibling file are gone (§10.4).
             let failure = match sink {
@@ -251,27 +248,33 @@ impl Writer {
     }
 }
 
-/// `body` on `writer`, which a panic poisons: its Core Writer is dropped, as
-/// by a Writer destroyed without `close()` (§7.3, §8.2).
-pub(crate) fn guarded<T>(
-    writer: &mut Writer,
-    body: impl FnOnce(&mut Writer) -> PhpResult<T>,
-) -> PhpResult<T> {
-    let payload = match panic::catch_unwind(AssertUnwindSafe(|| body(writer))) {
-        Ok(result) => return result,
-        Err(payload) => payload,
-    };
-    let message = payload
-        .downcast_ref::<&str>()
-        .map(|message| (*message).to_owned())
-        .or_else(|| payload.downcast_ref::<String>().cloned())
-        .unwrap_or_else(|| "non-string panic payload".to_owned());
-    writer.sink = None;
-    writer.style = None;
-    let poison = Poison::Panic(message);
-    let exception = poison.throw();
-    writer.poison = Some(poison);
-    Err(exception)
+impl Poisonable for Writer {
+    fn poison(&mut self, poison: Poison) {
+        self.sink = None;
+        self.style = LastStyle::default();
+        self.poison = Some(poison);
+    }
+}
+
+/// The last `Style` object that a Writer or an Editor saw and its `StyleId`:
+/// only one, so that the cache does not grow with the rows (§7.2, Q9).
+#[derive(Default)]
+pub struct LastStyle(Option<(Object<Style>, StyleId)>);
+
+impl LastStyle {
+    /// The `StyleId` of `style` if it is the last object.
+    pub fn id(&self, style: &Object<Style>) -> Option<StyleId> {
+        let address = |object: &Object<Style>| object.zval().object().map(std::ptr::from_ref);
+        self.0
+            .as_ref()
+            .filter(|(last, _)| address(last) == address(style))
+            .map(|&(_, id)| id)
+    }
+
+    /// Makes `style`, registered as `id`, the last object.
+    pub fn keep(&mut self, style: &Object<Style>, id: StyleId) {
+        self.0 = Some((style.clone(), id));
+    }
 }
 
 impl Writer {
@@ -290,15 +293,12 @@ impl Writer {
     /// object other than the last one, which `add_style` deduplicates: an
     /// error, such as `Strict`'s, comes from there (§7.2, Q9).
     fn style_id(&mut self, style: &Object<Style>) -> Result<StyleId, Refused> {
-        let address = |object: &Object<Style>| object.zval().object().map(std::ptr::from_ref);
-        if let Some((last, id)) = &self.style
-            && address(last) == address(style)
-        {
-            return Ok(*id);
+        if let Some(id) = self.style.id(style) {
+            return Ok(id);
         }
         let core = style.get()?.write()?;
         let id = each!(self.sink()?, sink => sink.add_style(core)).or_throw()?;
-        self.style = Some((style.clone(), id));
+        self.style.keep(style, id);
         Ok(id)
     }
 }
@@ -317,8 +317,8 @@ pub struct SheetWriter {
     cells: Vec<RowCell<'static>>,
 }
 
-/// A Cell of `addRow`: its column, its input and the Style to resolve.
-type RowCell<'a> = (u16, CellInput<'a>, Option<&'a Object<Style>>);
+/// A Cell of a row: its column, its input and the Style to resolve.
+pub type RowCell<'a> = (u16, CellInput<'a>, Option<&'a Object<Style>>);
 
 #[php_impl]
 impl SheetWriter {
@@ -395,25 +395,19 @@ fn add_row<'a>(
             exception::limit_exceeded("the row after 4,294,967,296 is past the last of the API")
         })?,
     };
-    cells.reserve(values.len());
-    for (key, value) in values {
-        let column = column(&key, "$values")?;
-        let (input, style) =
-            input_of(value).map_err(|e| e.at(&writer.sheet_name, row, Some(column)))?;
-        cells.push((column, input, style));
-    }
-    // The keys of an array are unique: no scratch buffer of a stable sort.
-    cells.sort_unstable_by_key(|&(column, _, _)| column);
+    row_cells(cells, values, |e, column| {
+        e.at(&writer.sheet_name, Some(row), Some(column))
+    })?;
     let row_style = style
         .map(|style| writer.style_id(&style))
         .transpose()
-        .map_err(|e| e.at(&writer.sheet_name, row, None))?;
+        .map_err(|e| e.at(&writer.sheet_name, Some(row), None))?;
     // In column order, as the Styles were always added (§7.2, Q9).
     for (column, input, style) in cells.iter_mut() {
         if let Some(style) = style {
             let id = writer
                 .style_id(style)
-                .map_err(|e| e.at(&writer.sheet_name, row, Some(*column)))?;
+                .map_err(|e| e.at(&writer.sheet_name, Some(row), Some(*column)))?;
             input.style = Some(id);
         }
     }
@@ -424,11 +418,29 @@ fn add_row<'a>(
     Ok(())
 }
 
+/// Fills the empty `cells` with the array `values` of a row, in column order;
+/// `at` places the error of a value.
+pub fn row_cells<'a>(
+    cells: &mut Vec<RowCell<'a>>,
+    values: &'a ZendHashTable,
+    at: impl Fn(Refused, u16) -> PhpException,
+) -> PhpResult<()> {
+    cells.reserve(values.len());
+    for (key, value) in values {
+        let column = column(&key, "$values")?;
+        let (input, style) = input_of(value).map_err(|e| at(e, column))?;
+        cells.push((column, input, style));
+    }
+    // The keys of an array are unique: no scratch buffer of a stable sort.
+    cells.sort_unstable_by_key(|&(column, _, _)| column);
+    Ok(())
+}
+
 impl SheetWriter {
     /// The Writer, or the `InvalidUsage` of a Writer closed or poisoned, or
     /// of a Sheet that `addSheet` closed.
-    fn open_writer(&mut self) -> PhpResult<&mut ZendClassObject<Writer>> {
-        let writer = <&mut ZendClassObject<Writer>>::from_zval_mut(&mut self.writer)
+    fn open_writer(&mut self) -> PhpResult<&mut Writer> {
+        let writer: &mut Writer = <&mut ZendClassObject<Writer>>::from_zval_mut(&mut self.writer)
             .ok_or("the Writer of the Sheet is gone")?;
         writer.sink()?;
         if writer.sheets != self.sheet {
@@ -459,7 +471,7 @@ fn column(key: &ArrayKey<'_>, array: &str) -> PhpResult<u16> {
 
 /// The Cell of the PHP `value`, a `Cell` or a value of §7.1, and its Style
 /// still to register.
-fn input_of(value: &Zval) -> Result<(CellInput<'_>, Option<&Object<Style>>), Refused> {
+pub fn input_of(value: &Zval) -> Result<(CellInput<'_>, Option<&Object<Style>>), Refused> {
     let Some(cell) = <&Cell>::from_zval(value.dereference()) else {
         return Ok((CellInput::new(value_of(value)?), None));
     };
@@ -475,7 +487,7 @@ fn input_of(value: &Zval) -> Result<(CellInput<'_>, Option<&Object<Style>>), Ref
 }
 
 /// The range `text` in A1 notation, such as `A1:C2` (§7.2).
-fn a1_range(text: &Bytes) -> PhpResult<CellRange> {
+pub fn a1_range(text: &Bytes) -> PhpResult<CellRange> {
     // Text that is not UTF-8 is not A1 notation either.
     String::from_utf8_lossy(&text.0)
         .parse()
@@ -517,7 +529,7 @@ pub(crate) fn value_of(value: &Zval) -> Result<Value<'_>, Refused> {
     } else if let Some(interval) = values::instance_of(value, "DateInterval") {
         dates::duration_of(interval).map(Value::Duration)
     } else {
-        Err(type_error("a value of $values has a type §7.1 does not map").into())
+        Err(type_error("a value to write has a type §7.1 does not map").into())
     }
 }
 
