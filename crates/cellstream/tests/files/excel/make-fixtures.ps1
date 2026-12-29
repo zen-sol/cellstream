@@ -4114,7 +4114,7 @@ function Build-Editing {
         $list = $ws.ListObjects.Add(1, $ws.Range('A1:B2'), $null, 1)
         if ($totals) { $list.ShowTotals = $true }
         $name = if ($totals) { 'table-totals' } else { 'table' }
-        Save-As $wb "editing\$name.xlsx" $xlOpenXMLWorkbook
+        Save-All $wb "editing\$name" @('xlsx', 'ods')
         $wb.Close($false)
     }
 

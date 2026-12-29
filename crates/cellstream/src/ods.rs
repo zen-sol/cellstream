@@ -9,6 +9,7 @@ macro_rules! media_type {
     };
 }
 
+mod append;
 mod columns;
 mod decrypt;
 mod edit_styles;

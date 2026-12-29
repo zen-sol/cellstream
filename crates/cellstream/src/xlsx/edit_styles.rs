@@ -125,7 +125,7 @@ impl Patch {
     ///
     /// [`ErrorKind::MemoryBudgetExceeded`] if the Style they make does not
     /// fit in `registry`.
-    pub(super) fn with(
+    pub(crate) fn with(
         under: Option<Self>,
         style: StyleId,
         registry: &mut Option<StyleRegistry>,

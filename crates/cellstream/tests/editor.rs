@@ -134,15 +134,16 @@ pub(crate) fn changed_part(file: Vec<u8>, part: &str, change: impl Fn(&str) -> S
     for i in 0..source.len() {
         let mut entry = source.by_index(i).unwrap();
         let name = entry.name().unwrap().into_owned();
-        let mut data = String::new();
-        entry.read_to_string(&mut data).unwrap();
+        // Only the part to change must be text.
+        let mut data = Vec::new();
+        entry.read_to_end(&mut data).unwrap();
         if name == part {
-            data = change(&data);
+            data = change(&String::from_utf8(data).unwrap()).into_bytes();
         }
         target
             .start_file(name, zip::write::SimpleFileOptions::DEFAULT)
             .unwrap();
-        target.write_all(data.as_bytes()).unwrap();
+        target.write_all(&data).unwrap();
     }
     target.finish().unwrap().into_inner()
 }

@@ -8,7 +8,7 @@
 use std::cell::Cell;
 use std::collections::{BTreeMap, HashSet};
 use std::fmt::Write as _;
-use std::io::{BufWriter, Seek, SeekFrom, Write};
+use std::io::{self, BufWriter, Read, Seek, SeekFrom, Write};
 use std::marker::PhantomData;
 use std::mem::take;
 
@@ -41,6 +41,7 @@ use crate::sheet_name::same_caseless;
 use crate::style::StyleRegistry;
 use crate::temp::TempFile;
 use crate::value::check_finite;
+use crate::xlsx::append::{read as xlsx_read, read_option, write_option};
 use crate::xml::{check_xml_text, push_attribute, push_text};
 use crate::zip_archive::Deflated;
 use crate::{
@@ -1520,6 +1521,61 @@ impl Ready {
     /// Whether it has neither a Formula nor a Value.
     pub(super) fn is_empty(&self) -> bool {
         self.formula.is_none() && matches!(self.value, Prepared::Empty)
+    }
+
+    /// A Cell without a Formula or a Value.
+    pub(super) fn empty() -> Self {
+        Self {
+            formula: None,
+            value: Prepared::Empty,
+            matrix: None,
+        }
+    }
+
+    /// Writes it for [`Ready::read`]; the Sheets that it cites, checked, are
+    /// not kept, and neither is the size of an array Formula, which an added
+    /// row cannot have yet.
+    pub(super) fn write(&self, out: &mut impl Write) -> io::Result<()> {
+        let formula = self.formula.as_ref();
+        write_option(out, formula.map(|formula| formula.text.as_str()))?;
+        let (kind, text) = match &self.value {
+            Prepared::Empty => (0, ""),
+            Prepared::Number(text) => (1, text.as_str()),
+            Prepared::Bool(value) => (2, if *value { "1" } else { "" }),
+            Prepared::Date(text) => (3, text.as_str()),
+            Prepared::Duration(text) => (4, text.as_str()),
+            Prepared::String(text) => (5, text.as_str()),
+            Prepared::Error(code) => (6, *code),
+        };
+        out.write_all(&[kind])?;
+        write_option(out, Some(text))
+    }
+
+    pub(super) fn read(from: &mut impl Read) -> io::Result<Self> {
+        let formula = read_option(from)?.map(|text| WrittenFormula {
+            text,
+            sheets: Vec::new(),
+            has_parameters: false,
+        });
+        let [kind] = xlsx_read(from)?;
+        let text = read_option(from)?.unwrap_or_default();
+        let value = match kind {
+            0 => Prepared::Empty,
+            1 => Prepared::Number(text),
+            2 => Prepared::Bool(!text.is_empty()),
+            3 => Prepared::Date(text),
+            4 => Prepared::Duration(text),
+            5 => Prepared::String(text),
+            _ => {
+                let value = ErrorValue::from_code(&text);
+                Prepared::Error(error_code(&value).map_err(io::Error::other)?)
+            }
+        };
+        Ok(Self {
+            formula,
+            value,
+            matrix: None,
+        })
     }
 
     /// The heap bytes it holds, for the row buffer (spec §10).

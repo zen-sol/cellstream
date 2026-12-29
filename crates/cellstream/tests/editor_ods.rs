@@ -145,14 +145,6 @@ fn the_sheets_of_an_ods_are_those_of_the_reader() {
     assert_eq!(error.kind(), ErrorKind::Usage);
 }
 
-// Spec §9.6: an operation whose box is open is UnsupportedFormat.
-#[test]
-fn an_ods_takes_no_new_row_yet() {
-    let mut editor = open(written(None), EditOptions::default()).unwrap();
-    let error = editor.append_row([(0, CellInput::new(1.0))]).unwrap_err();
-    assert_eq!(error.kind(), ErrorKind::UnsupportedFormat);
-}
-
 // Spec §9.6: any change breaks the signature of the document; that of the
 // macros goes with them.
 #[test]

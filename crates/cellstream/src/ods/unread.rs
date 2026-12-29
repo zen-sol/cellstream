@@ -19,7 +19,7 @@ const CHART: &str = "application/vnd.oasis.opendocument.chart";
 const OTHER_RULES: [&str; 4] = ["color-scale", "data-bar", "icon-set", "date-is"];
 /// The start of the names that `LibreOffice` gives to the filters without
 /// one, and to the built-in names of an xls or an xlsx.
-const ANONYMOUS: &str = "__Anonymous_Sheet_DB__";
+pub(super) const ANONYMOUS: &str = "__Anonymous_Sheet_DB__";
 const BUILT_IN: &str = "Excel_BuiltIn_";
 /// The names that Excel gives to the print settings.
 const PRINT_SETTINGS: [&str; 2] = ["Print_Area", "Print_Titles"];
