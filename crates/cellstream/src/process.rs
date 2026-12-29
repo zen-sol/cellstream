@@ -81,6 +81,11 @@ impl<W> Owned<W> {
     pub(crate) fn get_ref(&self) -> &W {
         &self.sink
     }
+
+    /// The sink, to read it back.
+    pub(crate) fn get_mut(&mut self) -> &mut W {
+        &mut self.sink
+    }
 }
 
 impl<W: Write> Write for Owned<W> {

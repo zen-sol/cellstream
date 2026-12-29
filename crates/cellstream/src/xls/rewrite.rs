@@ -11,6 +11,7 @@ use std::collections::BTreeMap;
 use std::io::{self, Read, Seek, Write};
 
 use super::edit_cells::{SheetEdit, SheetPass};
+use super::edit_strings::StringsEdit;
 use super::record::kind;
 use super::records::{Records, broken};
 use crate::error::fit;
@@ -25,6 +26,8 @@ pub(super) type Edits = BTreeMap<u64, SheetEdit>;
 #[derive(Default)]
 pub(super) struct Moves {
     edits: Edits,
+    /// The new Strings, if any.
+    strings: Option<StringsEdit>,
     /// The new positions of the `DBCell` records of each changed Sheet.
     db_cells: BTreeMap<u64, Vec<u32>>,
     /// From each position of the old stream on, how far the records go.
@@ -44,12 +47,13 @@ impl Moves {
     /// [`ErrorKind::Io`] if reading fails.
     pub(super) fn plan<R: Read + Seek>(
         records: &mut Records<R>,
-        edits: Edits,
+        (edits, strings): (Edits, Option<StringsEdit>),
         budget: &mut MemoryBudget,
     ) -> Result<Self> {
         // Where nothing has moved yet: the lengths are those of the end.
         let nowhere = Self {
             edits,
+            strings,
             ..Self::default()
         };
         let (mut shifts, mut charge) = (Vec::new(), Charge::default());
@@ -101,6 +105,10 @@ impl Moves {
     /// positions, gives the old and the new position of each that stays to
     /// `each`, and returns the length of the new stream and the positions of
     /// the `DBCell` records of each changed Sheet.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one loop over the records, with what each takes"
+    )]
     fn pass<R: Read + Seek>(
         &self,
         records: &mut Records<R>,
@@ -117,6 +125,10 @@ impl Moves {
         // The changed Sheet being read, and the position of its BOF.
         let mut sheet: Option<(u64, SheetPass<'_>)> = None;
         let mut db_cells = BTreeMap::new();
+        // The position of the BOF of the substream open at the top.
+        let mut top = 0;
+        // The `ib` of the new `ExtSST`, and where the new `SST` starts.
+        let (mut infos, mut table) = (Vec::new(), 0);
         loop {
             let record = match records.next() {
                 Ok(Some(record))
@@ -142,16 +154,43 @@ impl Moves {
                 let index = self.db_cells.get(&old).map_or(&[][..], Vec::as_slice);
                 sheet = Some((old, SheetPass::new(edit, index)));
             }
-            // [MS-XLS] 2.4.117: a stream in clear has no FilePass.
-            let mut kept = record != kind::FILE_PASS;
+            if outer == 0 {
+                top = old;
+            }
+            // The Globals Substream is the first one.
+            let strings = self.strings.as_ref().filter(|_| outer > 0);
+            let globals = strings.filter(|_| top == 0 && outer == 1);
+            if let Some(strings) = globals {
+                new += strings.before(old, new, &mut infos, out)?;
+                if record == kind::SST {
+                    table = new;
+                }
+            }
+            // [MS-XLS] 2.4.117: a stream in clear has no FilePass. An `ExtSST`
+            // is written again after new Strings.
+            let mut kept =
+                record != kind::FILE_PASS && (record != kind::EXT_SST || globals.is_none());
             let mut fragment = record;
             loop {
                 data.resize(records.left(), 0);
                 records.read(&mut data)?;
                 let len = 4 + data.len() as u64;
+                let mut replaced = None;
+                if let Some(strings) = globals
+                    && record == kind::SST
+                {
+                    let at = (old, new, table);
+                    replaced = strings.fragment(&mut data, at, &mut infos, out)?;
+                }
                 if fragment == record {
                     if kept {
                         self.relocate(record, &mut data);
+                    }
+                    if let Some(strings) = strings
+                        && top > 0
+                        && kept
+                    {
+                        strings.move_chart_fonts(record, &mut data);
                     }
                     if outer == 1
                         && let Some((_, sheet)) = &mut sheet
@@ -163,10 +202,17 @@ impl Moves {
                     }
                     if kept {
                         each(old, new)?;
+                        if let Some(strings) = strings
+                            && record == kind::LABEL_SST
+                        {
+                            strings.check_label(&data, top)?;
+                        }
                     }
                 }
                 old += len;
-                if kept {
+                if let Some(written) = replaced {
+                    new += written;
+                } else if kept {
                     let size: u16 = fit(data.len(), "the size of a record")?;
                     let head = [fragment.to_le_bytes(), size.to_le_bytes()];
                     out.write_all(head.as_flattened()).map_err(failed)?;
@@ -236,7 +282,7 @@ mod tests {
     use crate::{ReadOptions, xls};
 
     fn rewritten<R: Read + Seek>(records: &mut Records<R>) -> Result<Vec<u8>> {
-        let moves = Moves::plan(records, Edits::new(), &mut budget())?;
+        let moves = Moves::plan(records, (Edits::new(), None), &mut budget())?;
         let mut out = Vec::new();
         moves.write(records, &mut out)?;
         assert_eq!(moves.len(), out.len() as u64);

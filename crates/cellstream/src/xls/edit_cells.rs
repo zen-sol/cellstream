@@ -17,11 +17,16 @@ use super::stylesheet::DEFAULT_XF;
 use crate::error::fit;
 use crate::le::{get_u32, u16_at};
 use crate::memory::{Charge, MemoryBudget};
+use crate::xlsx::edit_strings::Text;
 use crate::{Error, ErrorKind, Location, Result};
 
 /// The new content of a Cell; it keeps its Style.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub(super) enum Written {
+    /// A String or a Rich Text to add to the Shared Strings Table.
+    Text(Text),
+    /// The index of one there.
+    Label(u32),
     /// No Value: a `Blank`, if the Cell is there.
     Empty,
     /// A Number checked by [`number`](super::cell::number).
@@ -94,6 +99,8 @@ pub(super) struct SheetEdit {
     indexed: bool,
     /// The `DBCell` records of the file.
     db_cells: usize,
+    /// The `LabelSst` records of the changed Cells.
+    pub(super) labels: u32,
 }
 
 /// The Cells of a cell record: its row, then the column and the XF of each.
@@ -153,6 +160,7 @@ pub(super) fn survey<R: Read + Seek>(
         table_end: 0,
         indexed: false,
         db_cells: 0,
+        labels: 0,
     };
     let mut found = Survey {
         edit,
@@ -299,6 +307,9 @@ impl Survey<'_> {
                            supported yet";
                 return Err(Error::new(ErrorKind::UnsupportedFormat, why).with_location(at));
             }
+            if record == kind::LABEL_SST {
+                self.edit.labels = self.edit.labels.saturating_add(1);
+            }
             if !self.filled.contains(&key) {
                 self.edit.found.insert(key, xf);
                 if !blank {
@@ -378,6 +389,26 @@ impl SheetEdit {
                 .values()
                 .flatten()
                 .any(|block| (block.first..=block.last).contains(&row))
+    }
+
+    /// Gives each text its index in the Shared Strings Table: `index` takes it
+    /// with the XF of its Cell.
+    ///
+    /// # Errors
+    ///
+    /// Those of `index`.
+    pub(super) fn label(&mut self, mut index: impl FnMut(&Text, u16) -> Result<u32>) -> Result<()> {
+        // The cells are read while `new_xf` reads the rest.
+        let mut cells = std::mem::take(&mut self.cells);
+        for (at, value) in &mut cells {
+            if let Written::Text(text) = value {
+                let xf = self.found.get(at).copied();
+                let xf = xf.unwrap_or_else(|| self.new_xf(at.0, at.1));
+                *value = Written::Label(index(text, xf)?);
+            }
+        }
+        self.cells = cells;
+        Ok(())
     }
 
     /// The XF of the Cell to make at `row` and `column` (spec §9.6, 12.0c,
@@ -526,9 +557,9 @@ impl<'a> SheetPass<'a> {
 
     fn new_cell(&mut self, at: (u16, u16)) -> Result<()> {
         let mut cells = Vec::new();
-        let value = self.edit.cells.get(&at).copied();
+        let value = self.edit.cells.get(&at);
         let xf = self.edit.new_xf(at.0, at.1);
-        push_value(&mut cells, at, xf, value.unwrap_or(Written::Empty));
+        push_value(&mut cells, at, xf, value.unwrap_or(&Written::Empty));
         self.cells(&cells, at.0)
     }
 
@@ -695,8 +726,8 @@ impl<'a> SheetPass<'a> {
             if let Some(&xf) = edit.found.get(&at) {
                 // The first record at its place takes it; the others go.
                 if self.done.insert(at) {
-                    let value = edit.cells.get(&at).copied();
-                    push_value(&mut cells, at, xf, value.unwrap_or(Written::Empty));
+                    let value = edit.cells.get(&at);
+                    push_value(&mut cells, at, xf, value.unwrap_or(&Written::Empty));
                 }
             } else if record == kind::MUL_RK {
                 let entry = &data[4 + i * RK_REC..4 + (i + 1) * RK_REC];
@@ -714,18 +745,24 @@ impl<'a> SheetPass<'a> {
 }
 
 /// Adds the Cell of `value` to `cells`, those before it in the row.
-fn push_value(cells: &mut Vec<CellRecord>, at: (u16, u16), xf: u16, value: Written) {
+fn push_value(cells: &mut Vec<CellRecord>, at: (u16, u16), xf: u16, value: &Written) {
     let (row, column) = at;
     // [MS-XLS] 2.4.24 BoolErr: the value, then `fError`.
     let bool_err = |value: u8, error: u8| {
         let record = Record::new(kind::BOOL_ERR).u16(row).u16(column).u16(xf);
         CellRecord::new(column, vec![record.u8(value).u8(error)])
     };
-    match value {
+    match *value {
         Written::Empty => push_blank(cells, at, xf),
         Written::Number(number) => push_number(cells, at, xf, number),
         Written::Bool(value) => cells.push(bool_err(u8::from(value), 0)),
         Written::Error(code) => cells.push(bool_err(code, 1)),
+        // [MS-XLS] 2.4.149 LabelSst.
+        Written::Label(index) => {
+            let record = Record::new(kind::LABEL_SST).u16(row).u16(column).u16(xf);
+            cells.push(CellRecord::new(column, vec![record.u32(index)]));
+        }
+        Written::Text(_) => unreachable!("`label` gives each text its index"),
     }
 }
 
