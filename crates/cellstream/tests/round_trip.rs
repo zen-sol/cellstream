@@ -165,6 +165,16 @@ proptest! {
         round_trip::check(Format::Ods, &workbook)?;
     }
 
+    // Spec §12, round trip of Editing (§9.6): what the Editor changes in an
+    // xlsx reads back changed, and the rest as it was.
+    #[test]
+    fn xlsx_reads_back_what_the_editor_changed(
+        workbook in round_trip::workbook(Format::Xlsx),
+        edits in round_trip::workbook(Format::Xlsx),
+    ) {
+        round_trip::check_edited(&workbook, &edits)?;
+    }
+
     // Spec §12, the cross-format matrix: an xls read back and written as
     // xlsx keeps what xls kept and loses what xlsx loses. The Workbooks are
     // those of xls, within the limits of both File Formats.

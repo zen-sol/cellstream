@@ -1,0 +1,17 @@
+---
+source: crates/cellstream/tests/corpus.rs
+expression: refused.concat()
+---
+array-formulas.xlsx: save EditRefused: the Cell is of the array Formula or data table in G14:I16: change G14, which replaces it whole (sheet 'arrays', cell I16)
+editing/arr-left.xlsx: save EditRefused: the Cell is of the array Formula or data table in H2:H4: change H2, which replaces it whole (sheet 'arrays', cell H4)
+editing/arrays-classic.xlsx: save EditRefused: the Cell is of the array Formula or data table in H2:H4: change H2, which replaces it whole (sheet 'arrays', cell H4)
+editing/arrays-dynamic.xlsx: save EditRefused: the Cell is of the array Formula or data table in H2:H4: change H2, which replaces it whole (sheet 'arrays', cell H4)
+editing/arrays.xlsx: save EditRefused: the Cell is of the array Formula or data table in H2:H4: change H2, which replaces it whole (sheet 'arrays', cell H4)
+editing/t0-control.xlsx: save EditRefused: the Cell of the table Tabella1 is in the totals row, whose text is "Totale" (sheet 'table', cell A3)
+editing/t1-label-x.xlsx: save EditRefused: the Cell of the table Tabella1 is in the totals row, whose text is "Totale" (sheet 'table', cell A3)
+editing/t3-label-number.xlsx: save EditRefused: the Cell of the table Tabella1 is in the totals row, whose text is "Totale" (sheet 'table', cell A3)
+editing/t5-func-empty.xlsx: save EditRefused: the Cell of the table Tabella1 is in the totals row, whose text is "Totale" (sheet 'table', cell A3)
+editing/t6-func-other.xlsx: save EditRefused: the Cell of the table Tabella1 is in the totals row, whose text is "Totale" (sheet 'table', cell A3)
+editing/t7-label-x-both.xlsx: save EditRefused: the Cell of the table Tabella1 is in the totals row, whose text is "x" (sheet 'table', cell A3)
+editing/table-totals.xlsx: save EditRefused: the Cell of the table Tabella1 is in the totals row, whose text is "Totale" (sheet 'table', cell A3)
+protection-encrypted-255.xlsx: open Encrypted: the xlsx is encrypted: reading it needs the password

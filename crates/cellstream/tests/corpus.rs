@@ -3,23 +3,27 @@
 //! error, so that a `Corrupt` is a case to look at, not a broken test.
 //! Runs only when `cargo xtask corpus fetch` has filled `corpus/files/`.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::fmt::Write as _;
+use std::hash::{BuildHasher, BuildHasherDefault, DefaultHasher};
+use std::io::{Cursor, Read as _, Seek};
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 use std::thread;
 
 use cellstream::export::{self, Database, ExportOptions};
 use cellstream::{
-    ConversionReport, ConvertOptions, EditOptions, ErrorKind, SheetSelector, convert_path,
-    edit_path, open_path,
+    CellInput, CellRange, CellRef, ConversionReport, ConvertOptions, EditOptions, ErrorKind,
+    ReadOptions, Reader, SaveOptions, SheetKind, SheetSelector, Value, convert_path, edit_path,
+    open_path,
 };
 use quick_xml::events::Event;
 use sha2::{Digest, Sha256};
 
+use crate::editor::{RawEntry, raw};
+
 #[path = "common/dump.rs"]
 mod dump;
-#[expect(dead_code, reason = "only `files` is used here")]
 #[path = "common/files.rs"]
 mod files;
 #[path = "common/options.rs"]
@@ -173,6 +177,423 @@ fn the_corpus_counts_its_unread_contents() {
         ))
     });
     insta::assert_snapshot!(lines.into_iter().flatten().collect::<String>());
+}
+
+/// The text that the Editor writes in the Cell it changes.
+const EDITED: &str = "cellstream-edited";
+
+// Spec §9.6, §12 (#889 12.4b): each xlsx and xlsm of the fixtures changed in
+// one Cell. With `CELLSTREAM_EDITED` set, the changed files are written there
+// too, for Excel to open them (`scripts/excel.ps1`).
+#[test]
+fn the_fixtures_are_edited_in_one_cell() {
+    let dir = files::fixture("");
+    let out = std::env::var_os("CELLSTREAM_EDITED").map(PathBuf::from);
+    edit_every_file(&dir, "fixtures", |path, saved, _| {
+        let name = path.strip_prefix(&dir).unwrap_or(path);
+        if let Some(out) = &out
+            && name.starts_with("editing")
+        {
+            std::fs::create_dir_all(out).expect("the folder of CELLSTREAM_EDITED");
+            let name = path.file_name().expect("a file has a name");
+            std::fs::write(out.join(name), saved).expect("a changed fixture");
+        }
+    });
+}
+
+// The same over the corpus; `LibreOffice` opens a sample of what is saved.
+#[test]
+fn the_corpus_is_edited_in_one_cell() {
+    let soffice = crate::soffice::Soffice::from_env();
+    let sample = tempfile::tempdir().expect("a folder for the sample");
+    edit_every_file(&corpus_dir(), "corpus", |path, saved, target| {
+        // One file in 25, the same at every run. The csv of a Sheet that
+        // reaches the end of the grid never ends.
+        let name = path.strip_prefix(corpus_dir()).unwrap_or(path);
+        let name = name.to_string_lossy().replace('\\', "/");
+        let hash = BuildHasherDefault::<DefaultHasher>::default().hash_one(name);
+        if target != NEW && hash.is_multiple_of(25) {
+            let file = sample.path().join(format!("{hash:x}.xlsx"));
+            std::fs::write(file, saved).expect("a file of the sample");
+        }
+    });
+    let Some(soffice) = soffice else {
+        return;
+    };
+    for file in files::files(sample.path(), &["xlsx"]) {
+        soffice.convert("csv", &file, sample.path());
+        assert!(file.with_extension("csv").is_file(), "{}", file.display());
+    }
+}
+
+/// Changes one Cell of each xlsx and xlsm under `dir`, gives `saved` what
+/// was saved and checks it. What the Editor refuses is the snapshot `name`;
+/// a saved file that is not the original but for that Cell is a failure.
+fn edit_every_file(dir: &Path, name: &str, saved: impl Fn(&Path, &[u8], At) + Sync) {
+    let paths = files::files(dir, &["xlsx", "xlsm"]);
+    if paths.is_empty() {
+        return;
+    }
+    let results = parallel::map(&paths, |path| {
+        let at = path.strip_prefix(dir).unwrap_or(path);
+        let at = at.to_string_lossy().replace('\\', "/");
+        let (refused, failed) = edit_one_cell(path, &saved);
+        let lines = |found: Vec<String>| -> String {
+            found
+                .iter()
+                .fold(String::new(), |text, line| format!("{text}{at}: {line}\n"))
+        };
+        (lines(refused), lines(failed))
+    });
+    let (refused, failed): (Vec<_>, Vec<_>) = results.into_iter().unzip();
+    let failed = failed.concat();
+    assert!(failed.is_empty(), "{failed}");
+    insta::assert_snapshot!(format!("edited_{name}"), refused.concat());
+}
+
+/// The row and the column of a Cell.
+type At = (u32, u16);
+
+/// A Cell that no file of the tests has: the last one of the grid.
+const NEW: At = (1_048_575, 16_383);
+
+/// What the Editor refuses of the file at `path`, and what is wrong in what
+/// it saves. The Cell it changes is the last one with a Value and without a
+/// Formula of the Sheet it opens on; if that one is refused, or there is
+/// none, a new Cell at the end of the grid.
+fn edit_one_cell(path: &Path, saved: &impl Fn(&Path, &[u8], At)) -> (Vec<String>, Vec<String>) {
+    let mut refused = Vec::new();
+    let edit = || {
+        let mut options = EditOptions::default();
+        if let Some(password) = options::password(path) {
+            options = options.password(password);
+        }
+        edit_path(path, options)
+    };
+    let name = edit().and_then(|editor| editor.current_sheet_name().map(str::to_owned));
+    let name = match name {
+        Ok(name) => name,
+        Err(error) => {
+            refused.push(format!("open {:?}: {error}", error.kind()));
+            return (refused, Vec::new());
+        }
+    };
+    let mut targets = vec![NEW];
+    match last_value(path, &name) {
+        Ok(found) => targets.extend(found),
+        Err(error) => refused.push(format!("read {:?}: {error}", error.kind())),
+    }
+    while let Some(target) = targets.pop() {
+        let edited = edit().and_then(|mut editor| {
+            let sheet = editor.select_sheet(name.as_str())?;
+            editor.set_cell(target.0, target.1, CellInput::new(EDITED))?;
+            let options = SaveOptions::default().remove_password(true);
+            Ok((sheet, editor.save(Vec::new(), options)?))
+        });
+        match edited {
+            Ok((sheet, bytes)) => {
+                saved(path, &bytes, target);
+                return (refused, check_edited(path, &bytes, sheet, target));
+            }
+            Err(error) => refused.push(format!("save {:?}: {error}", error.kind())),
+        }
+    }
+    (refused, Vec::new())
+}
+
+/// The last Cell of the Sheet `name` with a Value, without a Formula and
+/// outside the arrays.
+fn last_value(path: &Path, name: &str) -> cellstream::Result<Option<At>> {
+    let mut reader = open_path(path, options::read_options(path))?;
+    reader.select_sheet(name)?;
+    let mut arrays = Vec::new();
+    let mut last = None;
+    while let Some(row) = reader.next_row()? {
+        for (column, cell) in row.cells() {
+            arrays.extend(cell.array_range());
+            let at = (row.index(), column);
+            if cell.value() != Value::Empty && !cell.has_formula() && !within(&arrays, at) {
+                last = Some(at);
+            }
+        }
+    }
+    Ok(last)
+}
+
+fn within(ranges: &[CellRange], (row, column): At) -> bool {
+    ranges.iter().any(|range| {
+        (range.first_row()..=range.last_row()).contains(&row)
+            && (range.first_column()..=range.last_column()).contains(&column)
+    })
+}
+
+/// What is wrong in `bytes`, the file at `path` saved after a change of the
+/// Cell `target` of the Sheet `sheet`.
+#[expect(
+    clippy::expect_used,
+    reason = "the helper of a test: a failure is a failing test"
+)]
+fn check_edited(path: &Path, bytes: &[u8], sheet: usize, target: At) -> Vec<String> {
+    let mut failed = Vec::new();
+    let original = std::fs::read(path).expect("a file of the tests");
+    // An encrypted one is a Compound File: its parts cannot be compared.
+    let mut tables = Vec::new();
+    if original.starts_with(b"PK") {
+        failed.extend(changed_parts(&original, bytes));
+        tables = data_tables(&original);
+    }
+    let before = Compared::of(Cursor::new(original), path, sheet, target, &tables, false);
+    let after = Compared::of(Cursor::new(bytes), path, sheet, target, &tables, true);
+    // A Reader that stops at a bad Cell may not get to the changed one.
+    let unread = after.target.is_none() && after.error.is_some();
+    let edited = format!("{:?}", Value::String(EDITED));
+    if !unread && after.target != Some(edited) {
+        failed.push(format!("the Cell {target:?} reads {:?}", after.target));
+    }
+    if before.style.is_some() && before.style != after.style {
+        failed.push(format!(
+            "the Style of {target:?} was {:?}, is {:?}",
+            before.style, after.style
+        ));
+    }
+    if let Some(member) = after.kept {
+        failed.push(format!("a Cell of an array keeps its Value: {member}"));
+    }
+    if before.error != after.error {
+        failed.push(format!(
+            "reading ended with {:?}, now {:?}",
+            before.error, after.error
+        ));
+    }
+    let same = before
+        .lines
+        .iter()
+        .zip(&after.lines)
+        .take_while(|(a, b)| a == b);
+    let same = same.count();
+    let (count, now) = (before.lines.len(), after.lines.len());
+    if same < count || same < now {
+        failed.push(format!(
+            "fact {same} differs, of {count} before and {now} after"
+        ));
+    }
+    failed
+}
+
+/// What the Reader gives of a Workbook but for the Cell that was changed and
+/// for what a change drops: the Cached Results, and with them the other
+/// Cells of the arrays (§9.6).
+struct Compared {
+    /// Their hashes, as in [`Facts`].
+    lines: Vec<u64>,
+    error: Option<ErrorKind>,
+    /// The Value and the Style of the changed Cell.
+    target: Option<String>,
+    style: Option<String>,
+    /// A Cell of an array that still has a Value, after the change.
+    kept: Option<String>,
+}
+
+impl Compared {
+    fn of(
+        source: impl std::io::Read + Seek,
+        path: &Path,
+        sheet: usize,
+        target: At,
+        tables: &[CellRange],
+        after: bool,
+    ) -> Self {
+        let mut facts = Self {
+            lines: Vec::new(),
+            error: None,
+            target: None,
+            style: None,
+            kept: None,
+        };
+        // The saved file has no password any more.
+        let options = if after {
+            ReadOptions::default()
+        } else {
+            options::read_options(path)
+        };
+        let skipped = [
+            format!("cell {sheet} {} {} ", target.0, target.1),
+            format!("run {sheet} {} {} ", target.0, target.1),
+        ];
+        let mut arrays = (0, Vec::new());
+        let mut style = None;
+        let result = Reader::open(source, options).and_then(|mut reader| {
+            let see = |at, kind, row, column, cell: CellRef<'_>| {
+                if (at, row, column) == (sheet, target.0, target.1) {
+                    facts.target = Some(format!("{:?}", cell.value()));
+                    style = Some(cell.style());
+                }
+                if arrays.0 != at {
+                    arrays = (at, Vec::new());
+                }
+                arrays.1.extend(cell.array_range());
+                let member = within(&arrays.1, (row, column)) || within(tables, (row, column));
+                if !cell.has_formula() && member {
+                    if after && cell.value() != Value::Empty {
+                        facts.kept = Some(format!("{at} {row} {column}"));
+                    }
+                    None
+                } else {
+                    Some(after || kind != SheetKind::Worksheet || !cell.has_formula())
+                }
+            };
+            let read = dump::dump_seeing(&mut reader, see, |line| {
+                if !skipped.iter().any(|start| line.starts_with(start)) {
+                    let hasher = BuildHasherDefault::<DefaultHasher>::default();
+                    facts.lines.push(hasher.hash_one(&line));
+                }
+            });
+            if let Some(style) = style {
+                facts.style = Some(format!("{:?}", reader.style(style)?));
+            }
+            read
+        });
+        facts.error = result.err().map(|error| error.kind());
+        facts
+    }
+}
+
+/// The parts of `saved` that a change of one Cell has no reason to touch in
+/// `original`, or to add or take away (§9.6).
+#[expect(
+    clippy::expect_used,
+    reason = "the helper of a test: a failure is a failing test"
+)]
+fn changed_parts(original: &[u8], saved: &[u8]) -> Vec<String> {
+    let mut now: HashMap<Vec<u8>, VecDeque<RawEntry>> = HashMap::new();
+    for entry in raw(saved) {
+        now.entry(entry.0.clone()).or_default().push_back(entry);
+    }
+    let mut zip = zip::ZipArchive::new(Cursor::new(original)).expect("the Editor read it");
+    let (mut changed, mut removed) = (Vec::new(), Vec::new());
+    let mut formulas = false;
+    for (at, before) in raw(original).into_iter().enumerate() {
+        let after = now.get_mut(&before.0).and_then(VecDeque::pop_front);
+        let name = String::from_utf8_lossy(&before.0).into_owned();
+        let mut data = Vec::new();
+        // A part that does not decompress can only have been copied.
+        let read = zip
+            .by_index(at)
+            .is_ok_and(|mut entry| entry.read_to_end(&mut data).is_ok());
+        let (root, formula) = if read {
+            part(&data)
+        } else {
+            Default::default()
+        };
+        formulas |= formula;
+        match after {
+            Some(after) if after == before => {}
+            Some(_) => changed.push((name, root, formula)),
+            None => removed.push((name, root)),
+        }
+    }
+    let added: Vec<(String, String)> = now
+        .into_values()
+        .flatten()
+        .map(|entry| {
+            let name = String::from_utf8_lossy(&entry.0).into_owned();
+            (name, "added".to_owned())
+        })
+        .collect();
+    let mut wrong = Vec::new();
+    wrong.extend(
+        removed
+            .iter()
+            .filter(|(_, root)| root != "calcChain")
+            .map(|(name, _)| format!("part {name} is gone")),
+    );
+    // Only the Shared Strings Table, and what names it, can be new.
+    if added.len() > 1 {
+        wrong.push(format!("new parts {added:?}"));
+    }
+    let listed = !removed.is_empty() || !added.is_empty();
+    let mut sheets = 0;
+    for (name, root, formula) in changed {
+        let expected = match root.as_str() {
+            "worksheet" if formula => true,
+            "worksheet" => {
+                sheets += 1;
+                sheets == 1
+            }
+            "sst" => true,
+            "workbook" => formulas,
+            "Types" | "Relationships" => listed,
+            _ => false,
+        };
+        if !expected {
+            wrong.push(format!("part {name} ({root}) changed"));
+        }
+    }
+    wrong
+}
+
+/// The ranges of the data tables of the xlsx `file`, of any Sheet: the
+/// Reader does not give them.
+#[expect(
+    clippy::expect_used,
+    reason = "the helper of a test: a failure is a failing test"
+)]
+fn data_tables(file: &[u8]) -> Vec<CellRange> {
+    // The 0-based row and column of an A1 reference.
+    let at = |text: &str| -> Option<At> {
+        let digits = text.find(|c: char| c.is_ascii_digit())?;
+        let (letters, row) = text.split_at(digits);
+        let column = letters.bytes().try_fold(0u16, |column, letter| {
+            column
+                .checked_mul(26)?
+                .checked_add(u16::from(letter.checked_sub(b'A')?) + 1)
+        })?;
+        Some((
+            row.parse::<u32>().ok()?.checked_sub(1)?,
+            column.checked_sub(1)?,
+        ))
+    };
+    let mut found = Vec::new();
+    let mut zip = zip::ZipArchive::new(Cursor::new(file)).expect("the Editor read it");
+    for i in 0..zip.len() {
+        let mut data = String::new();
+        let Ok(mut entry) = zip.by_index(i) else {
+            continue;
+        };
+        if entry.read_to_string(&mut data).is_err() || !data.contains("dataTable") {
+            continue;
+        }
+        for range in data.split("t=\"dataTable\" ref=\"").skip(1) {
+            let range = range.split('"').next().unwrap_or_default();
+            let (first, last) = range.split_once(':').unwrap_or((range, range));
+            if let (Some(first), Some(last)) = (at(first), at(last)) {
+                found.extend(CellRange::new(first.0, first.1, last.0, last.1));
+            }
+        }
+    }
+    found
+}
+
+/// The local name of the root of the XML `data`, and whether it has an `f`
+/// element, a Formula.
+fn part(data: &[u8]) -> (String, bool) {
+    let text = String::from_utf8_lossy(data);
+    let mut reader = quick_xml::Reader::from_str(&text);
+    let mut root = String::new();
+    loop {
+        match reader.read_event() {
+            Ok(Event::Start(tag) | Event::Empty(tag)) => {
+                let name = tag.local_name();
+                if root.is_empty() {
+                    name.as_ref().clone_into(&mut root);
+                } else if name.as_ref() == "f" {
+                    return (root, true);
+                }
+            }
+            Ok(Event::Eof) | Err(_) => return (root, false),
+            Ok(_) => {}
+        }
+    }
 }
 
 // Spec §9.6: the files that Excel signed, and the same one without signature.

@@ -1,0 +1,78 @@
+---
+source: crates/cellstream/tests/corpus.rs
+expression: refused.concat()
+---
+calamine/tests/bool_cell_values.xlsx: read Corrupt: the xlsx is broken: the boolean "FALSE" cannot be read (sheet 'Sheet1', cell E1, part 'xl/worksheets/sheet1.xml')
+calamine/tests/invalid_relationship_errors.xlsx: open Corrupt: the ZIP entry is broken: its bytes do not match the size and the CRC-32 of the central directory (part 'xl/_rels/workbook.xml.rels')
+calamine/tests/pivots.xlsx: save EditRefused: the Cell is of the pivot table in A3:E5, whose next refresh would write over it (sheet 'PivotSheet1', cell E5)
+ironcalc/xlsx/tests/calc_tests/tables_issue_1735.xlsx: save EditRefused: the Cell of the table Table1 is in the totals row, whose text is "Total" (sheet 'Totals', cell A5)
+openspout/tests/resources/xlsx/attack_billion_laughs.xlsx: read Corrupt: the XML is not well formed: the entity &lol9; is not defined (part 'xl/sharedStrings.xml', offset 957)
+openspout/tests/resources/xlsx/attack_billion_laughs.xlsx: save Corrupt: the XML is not well formed: the entity &lol9; is not defined (part 'xl/sharedStrings.xml', offset 957)
+openspout/tests/resources/xlsx/attack_quadratic_blowup.xlsx: read Corrupt: the XML is not well formed: the entity &x; is not defined (part 'xl/sharedStrings.xml', offset 8232)
+openspout/tests/resources/xlsx/attack_quadratic_blowup.xlsx: save Corrupt: the XML is not well formed: the entity &x; is not defined (part 'xl/sharedStrings.xml', offset 8232)
+openspout/tests/resources/xlsx/encrypted_standard_libreoffice_unicode_password.xlsx: open Encrypted: the xlsx is encrypted: reading it needs the password
+openspout/tests/resources/xlsx/file_corrupted.xlsx: open UnsupportedFormat: the content is not xls, xlsx or ods; csv must be declared
+openspout/tests/resources/xlsx/file_with_no_sheets_in_workbook_xml.xlsx: open Usage: the Workbook has no worksheet to change
+openspout/tests/resources/xlsx/file_with_sheet_xml_not_matching_content_types.xlsx: read Corrupt: the part of the Sheet is missing (sheet 'Sheet1', part 'xl/worksheets/sheet1.xml')
+openspout/tests/resources/xlsx/file_with_sheet_xml_not_matching_content_types.xlsx: save Corrupt: the part of the Sheet is missing (sheet 'Sheet1')
+openspout/tests/resources/xlsx/one_sheet_with_invalid_xml_characters.xlsx: read Corrupt: the XML is not well formed: ill-formed document: entity or character reference not closed: `;` not found before end of input (part 'xl/worksheets/sheet1.xml', offset 309)
+openspout/tests/resources/xlsx/one_sheet_with_invalid_xml_characters.xlsx: save Corrupt: the XML is not well formed: ill-formed document: entity or character reference not closed: `;` not found before end of input (part 'xl/worksheets/sheet1.xml', offset 309)
+openspout/tests/resources/xlsx/sheet_with_all_cell_types.xlsx: read Corrupt: the xlsx is broken: the date "invalid::date" is not ISO 8601 (sheet 'Sheet1', cell K1, part 'xl/worksheets/sheet1.xml')
+openspout/tests/resources/xlsx/sheet_with_malformed_shared_strings.xlsx: read Corrupt: the XML is not well formed: ill-formed document: expected `</t>`, but `</si>` was found (part 'xl/sharedStrings.xml', offset 869)
+openspout/tests/resources/xlsx/sheet_with_malformed_shared_strings.xlsx: save Corrupt: the XML is not well formed: ill-formed document: expected `</t>`, but `</si>` was found (part 'xl/sharedStrings.xml', offset 869)
+phpspreadsheet/tests/data/Calculation/TableFormulae.xlsx: save EditRefused: the Cell of the table DeptSales is in the totals row, whose text is "Total" (sheet 'Sheet1', cell A8)
+phpspreadsheet/tests/data/Reader/XLSX/TableWithoutFilter.xlsx: save EditRefused: the Cell of the table DeptSales is in the totals row, whose text is "Total" (sheet 'Sheet1', cell A8)
+phpspreadsheet/tests/data/Reader/XLSX/agile-encrypted-excel.xlsx: open Encrypted: the xlsx is encrypted: reading it needs the password
+phpspreadsheet/tests/data/Reader/XLSX/issue.3665.xlsx: save EditRefused: the Cell of the table Table5 is in the header, whose name is "Omite en informe 347" (sheet 'Cuenta', cell M3)
+phpspreadsheet/tests/data/Reader/XLSX/namespaces.xlsx: save EditRefused: the Cell of the table Table1 is in the header, whose name is "ValueDate" (sheet 'transactions', cell K1)
+phpspreadsheet/tests/data/Reader/XLSX/sec36jj.bomb-rels.xlsx: open MemoryBudgetExceeded: an XML event does not fit in the memory budget (part '_rels/.rels', offset 38)
+phpspreadsheet/tests/data/Reader/XLSX/sec937c.xlsx: read Corrupt: the XML is not well formed: the encoding "ISO-2022-JP" is neither UTF-8 nor UTF-16 (part 'xl/sharedStrings.xml', offset 44)
+phpspreadsheet/tests/data/Reader/XLSX/sec937c.xlsx: save Corrupt: the XML is not well formed: the encoding "ISO-2022-JP" is neither UTF-8 nor UTF-16 (part 'xl/sharedStrings.xml', offset 44)
+phpspreadsheet/tests/data/Reader/XLSX/tableTest.xlsx: save EditRefused: the Cell of the table SalesData is in the totals row, whose text is "Total" (sheet 'Worksheet', cell B16)
+phpspreadsheet/tests/data/Worksheet/Table/TableFormulae.xlsx: save EditRefused: the Cell of the table DeptSales is in the totals row, whose text is "Total" (sheet 'Sheet1', cell A8)
+poi/test-data/openxml4j/invalid.xlsx: open UnsupportedFormat: the content is not xls, xlsx or ods; csv must be declared
+poi/test-data/poifs/60320-protected.xlsx: open Encrypted: the xlsx is encrypted: reading it needs the password
+poi/test-data/poifs/protected_sha512.xlsx: open Encrypted: the xlsx is encrypted: reading it needs the password
+poi/test-data/spreadsheet/54764-2.xlsx: read Corrupt: the XML is not well formed: the entity &lol9; is not defined (part 'xl/sharedStrings.xml', offset 938)
+poi/test-data/spreadsheet/54764-2.xlsx: save Corrupt: the XML is not well formed: the entity &lol9; is not defined (part 'xl/sharedStrings.xml', offset 938)
+poi/test-data/spreadsheet/54764.xlsx: read Corrupt: the XML is not well formed: the entity &lol9; is not defined (part 'xl/sharedStrings.xml', offset 938)
+poi/test-data/spreadsheet/54764.xlsx: save Corrupt: the XML is not well formed: the entity &lol9; is not defined (part 'xl/sharedStrings.xml', offset 938)
+poi/test-data/spreadsheet/55745.xlsx: save EditRefused: the Cell of the table 表30 is in the header, whose name is "列1" (sheet 'Sheet2', cell G19)
+poi/test-data/spreadsheet/56274.xlsx: save EditRefused: the Cell of the table Data_Unique_Shoppers is in the header, whose name is "Header E" (sheet 'Worksheet', cell E1)
+poi/test-data/spreadsheet/bug66215.xlsx: save EditRefused: the Cell of the table Tabelle1 is in the totals row, whose text is "Ergebnis" (sheet 'Tabelle2', cell B7)
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIFuzzer-5040805309710336.xlsx: open Corrupt: the ZIP entry is broken: its local header is missing (part '_rels/.rels')
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-4828727001088000.xlsx: open Corrupt: the ZIP central directory is broken: an entry has no signature
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-5089447305609216.xlsx: open Corrupt: the end of the ZIP central directory is broken: it is missing
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-5185049589579776.xlsx: open Corrupt: the ZIP central directory is broken: an entry has no signature
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-5265527465181184.xlsx: open Corrupt: the ZIP entry is broken: its bytes do not match the size and the CRC-32 of the central directory (part '_rels/.rels')
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-5937385319563264.xlsx: save Corrupt: the ZIP entry is broken: its bytes do not match the size and the CRC-32 of the central directory (part 'xl/worksheets/sheet8.xml')
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-5937385319563264.xlsx: save Corrupt: the ZIP entry is broken: its bytes do not match the size and the CRC-32 of the central directory (part 'xl/worksheets/sheet8.xml')
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-6123461607817216.xlsx: open Corrupt: the end of the ZIP central directory is broken: it is missing
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-6419366255919104.xlsx: open Corrupt: the end of the ZIP central directory is broken: it is missing
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-6448258963341312.xlsx: open Corrupt: the ZIP central directory is broken: an entry has no signature
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-XLSX2CSVFuzzer-5025401116950528.xlsx: open Corrupt: the ZIP central directory is broken: an entry has no signature
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-XLSX2CSVFuzzer-5542865479270400.xlsx: open Corrupt: the end of the ZIP central directory is broken: it is missing
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-XLSX2CSVFuzzer-5636439151607808.xlsx: open Corrupt: the end of the ZIP central directory is broken: it is missing
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-XLSX2CSVFuzzer-6504225896792064.xlsx: open Corrupt: the ZIP central directory is broken: an entry has no signature
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-XLSX2CSVFuzzer-6594557414080512.xlsx: open Corrupt: the end of the ZIP central directory is broken: it is missing
+poi/test-data/spreadsheet/crash-274d6342e4842d61be0fb48eaadad6208ae767ae.xlsx: open Corrupt: the ZIP central directory is broken: an entry has no signature
+poi/test-data/spreadsheet/crash-9bf3cd4bd6f50a8a9339d363c2c7af14b536865c.xlsx: open Encrypted: the xlsx is encrypted: reading it needs the password
+poi/test-data/spreadsheet/deep-data.xlsx: open Corrupt: the end of the ZIP central directory is broken: it is missing
+poi/test-data/spreadsheet/duplicate-filename-case-insensitive.xlsx: read Corrupt: the ZIP entry is broken: two entries have the name of the part (sheet 'v1', part 'xl/worksheets/sheet1.xml')
+poi/test-data/spreadsheet/duplicate-filename-case-insensitive.xlsx: save Corrupt: the ZIP entry is broken: two entries have the name of the part (part 'xl/worksheets/sheet1.xml')
+poi/test-data/spreadsheet/duplicate-filename.xlsx: read Corrupt: the ZIP entry is broken: two entries have the name of the part (sheet 'v1', part 'xl/worksheets/sheet1.xml')
+poi/test-data/spreadsheet/duplicate-filename.xlsx: save Corrupt: the ZIP entry is broken: two entries have the name of the part (part 'xl/worksheets/sheet1.xml')
+poi/test-data/spreadsheet/invalid_cell_reference.xlsx: read Corrupt: the xlsx is broken: the Cell reference "B" cannot be read (sheet 'sheet', row 1, part 'xl/worksheets/sheet1.xml')
+poi/test-data/spreadsheet/invalid_cell_reference.xlsx: save Corrupt: the xlsx is broken: the Cell "B" is not of its row (part 'xl/worksheets/sheet1.xml')
+poi/test-data/spreadsheet/poc-shared-strings.xlsx: read Corrupt: the xlsx is broken: the row number "0" cannot be read (sheet 'Tabelle1', part 'xl/worksheets/sheet1.xml')
+poi/test-data/spreadsheet/poc-shared-strings.xlsx: save Corrupt: the xlsx is broken: the row number "0" cannot be read (part 'xl/worksheets/sheet1.xml')
+poi/test-data/spreadsheet/poc-xmlbomb-empty.xlsx: read Corrupt: the XML is not well formed: the entity &a5; is not defined (part 'xl/sharedStrings.xml', offset 366)
+poi/test-data/spreadsheet/poc-xmlbomb-empty.xlsx: save Corrupt: the XML is not well formed: the entity &a5; is not defined (part 'xl/sharedStrings.xml', offset 366)
+poi/test-data/spreadsheet/poc-xmlbomb.xlsx: read Corrupt: the XML is not well formed: the entity &a5; is not defined (part 'xl/sharedStrings.xml', offset 375)
+poi/test-data/spreadsheet/poc-xmlbomb.xlsx: save Corrupt: the XML is not well formed: the entity &a5; is not defined (part 'xl/sharedStrings.xml', offset 375)
+poi/test-data/spreadsheet/sample-beta.xlsx: open Corrupt: the xlsx is broken: the root is not a Transitional or Strict workbook (part 'xl/workbook.xml')
+poi/test-data/spreadsheet/table-sample.xlsx: save EditRefused: the Cell of the table Tabelle1 is in the totals row, whose text is "Ergebnis" (sheet 'Tabelle1', cell C9)
+poi/test-data/spreadsheet/tableStyle.xlsx: save EditRefused: the Cell of the table Table1 is in the totals row, whose text is "Total" (sheet 'Sheet1', cell D7)
+poi/test-data/spreadsheet/xlsx-corrupted.xlsx: open Corrupt: the XML is not well formed: text outside the root element (part '_rels/.rels', offset 48)
+poi/test-data/xmldsign/hello-world-signed.xlsx: open EditRefused: the xlsx has a digital signature, which any change makes invalid: save it without one before editing it
+poi/test-data/xmldsign/ms-office-2010-signed.xlsx: open EditRefused: the xlsx has a digital signature, which any change makes invalid: save it without one before editing it
