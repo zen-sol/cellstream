@@ -1532,9 +1532,14 @@ impl Ready {
         }
     }
 
+    /// The range of its array Formula, if it has one, at `row` and `column`.
+    pub(super) fn array(&self, row: u32, column: u16) -> Option<CellRange> {
+        let (columns, rows) = self.matrix?;
+        CellRange::new(row, column, row + rows - 1, column + columns - 1)
+    }
+
     /// Writes it for [`Ready::read`]; the Sheets that it cites, checked, are
-    /// not kept, and neither is the size of an array Formula, which an added
-    /// row cannot have yet.
+    /// not kept.
     pub(super) fn write(&self, out: &mut impl Write) -> io::Result<()> {
         let formula = self.formula.as_ref();
         write_option(out, formula.map(|formula| formula.text.as_str()))?;
@@ -1548,7 +1553,11 @@ impl Ready {
             Prepared::Error(code) => (6, *code),
         };
         out.write_all(&[kind])?;
-        write_option(out, Some(text))
+        write_option(out, Some(text))?;
+        // No array has 0 columns.
+        let (columns, rows) = self.matrix.unwrap_or_default();
+        out.write_all(&columns.to_le_bytes())?;
+        out.write_all(&rows.to_le_bytes())
     }
 
     pub(super) fn read(from: &mut impl Read) -> io::Result<Self> {
@@ -1571,10 +1580,12 @@ impl Ready {
                 Prepared::Error(error_code(&value).map_err(io::Error::other)?)
             }
         };
+        let columns = u16::from_le_bytes(xlsx_read(from)?);
+        let rows = u32::from_le_bytes(xlsx_read(from)?);
         Ok(Self {
             formula,
             value,
-            matrix: None,
+            matrix: (columns > 0).then_some((columns, rows)),
         })
     }
 

@@ -48,9 +48,8 @@ const SIGNATURES: &str = "META-INF/documentsignatures.xml";
 /// Editing of an existing ods Workbook: what no change touches is saved as
 /// it was.
 ///
-/// Its Cells take new Values, Formulas and Styles, not yet new array
-/// Formulas, and rows are added at the end of its Sheets; it is saved also
-/// with another password or without one.
+/// Its Cells take new Values, Formulas and Styles, rows are added at the end
+/// of its Sheets, and it is saved also with another password or without one.
 ///
 /// # Examples
 ///
@@ -220,18 +219,25 @@ impl<R: Read + Seek> Editor<R> {
     /// finds a Formula without one until the file is saved again.
     ///
     /// The first Cell of an array Formula replaces it whole and empties its
-    /// other Cells. A new array Formula cannot be given yet.
+    /// other Cells.
+    ///
+    /// A Formula with an [`ArrayKind`](crate::ArrayKind) is a new array
+    /// Formula over its range, or over its Cell alone without one: the other
+    /// Cells of the range are emptied and keep their Style, and a whole array
+    /// among them goes. ods has no dynamic array, which becomes a
+    /// [`Classic`](crate::ArrayKind::Classic) one.
     ///
     /// # Errors
     ///
     /// - [`ErrorKind::Usage`] for a Workbook without a Sheet, a [`StyleId`] of
     ///   another object, an array kind without a Formula or an array range
     ///   without a kind;
-    /// - [`ErrorKind::LimitExceeded`] for a Cell past the grid;
+    /// - [`ErrorKind::LimitExceeded`] for a Cell or an array range past the
+    ///   grid;
     /// - [`ErrorKind::InvalidValue`] for a Value or a Formula that ods cannot
-    ///   hold, also in the Font of a run, and for a Formula that cites a Sheet
-    ///   that the Workbook does not have;
-    /// - [`ErrorKind::UnsupportedFormat`] for an array Formula;
+    ///   hold, also in the Font of a run, for a Formula that cites a Sheet
+    ///   that the Workbook does not have, and for an array range that starts
+    ///   at another Cell;
     /// - [`ErrorKind::MemoryBudgetExceeded`] if the changes do not fit.
     ///
     /// # Examples
@@ -305,7 +311,8 @@ impl<R: Read + Seek> Editor<R> {
     /// their columns, unless they have a totals row.
     ///
     /// The Cells are as those of [`set_cell`](Self::set_cell), and the Style
-    /// of one goes over what [`set_style`](Self::set_style) gives it.
+    /// of one goes over what [`set_style`](Self::set_style) gives it. An array
+    /// Formula is alone in its Cell: a range needs the row.
     ///
     /// # Errors
     ///
@@ -548,7 +555,9 @@ impl<R: Read + Seek> Editor<R> {
     ///   write again that cannot be read;
     /// - [`ErrorKind::EditRefused`], with the Sheet and the Cell, for a change
     ///   of a Cell that a merge covers, of an array Formula past its first
-    ///   Cell, or of a pivot table;
+    ///   Cell, or of a pivot table; for a new array Formula that shares a Cell
+    ///   with a merge, a database range with a name, a pivot table or a part
+    ///   of another array, and for a change of another Cell of its range;
     /// - [`ErrorKind::MemoryBudgetExceeded`] if a part to encrypt, which
     ///   waits compressed in memory, a row, held while it is written, or the
     ///   index of the package does not fit;
@@ -871,10 +880,6 @@ fn change(row: u32, column: u16, cell: &CellInput<'_>, sheets: &[SheetInfo]) -> 
         return limit("column beyond the 16,384 columns of ods");
     }
     cell.check_array(row, column, GRID)?;
-    if cell.array_kind.is_some() {
-        let why = "setting an array Formula in an ods is not supported yet";
-        return Err(Error::new(ErrorKind::UnsupportedFormat, why));
-    }
     let (mut value, mut date, mut rich) = (cell.value.clone(), None, None);
     match value {
         // A Rich Text without text is an empty Cell (spec §5.1); the Cached
@@ -901,6 +906,7 @@ fn change(row: u32, column: u16, cell: &CellInput<'_>, sheets: &[SheetInfo]) -> 
     let ready = |value| {
         let mut input = CellInput::new(value);
         input.formula = cell.formula;
+        (input.array_kind, input.array_range) = (cell.array_kind, cell.array_range);
         prepare(&input, (row, column), false)
     };
     let content = ready(value)?;

@@ -14,15 +14,19 @@ use super::edit_styles::{self, Look, NewStyles, Origin};
 use super::package::Out;
 use super::sheet::{RowStart, TABLE_DEPTH, default_style, is_constant, place, repeated, row_start};
 use super::styles::CellStyles;
+use super::unread::ANONYMOUS;
 use super::writer::{Ready, push_paragraphs, push_repeated, push_value};
 use super::{CALCEXT_NS, CONTENT, OF_NS, OFFICE_NS, TABLE_NS, TEXT_NS, corrupt};
 use crate::grid::{MAX_COLUMN, MAX_ROW};
 use crate::memory::{Charge, MemoryBudget};
+use crate::merges::intersects;
 use crate::serial::DateKind;
 use crate::style::StyleRegistry;
 use crate::value::KNOWN_CODES;
 use crate::xlsx::edit_styles::{Patch, RowStyles, StyleEdit};
-use crate::xlsx::rewrite::{Array, Arrays, reference};
+use crate::xlsx::rewrite::{
+    Array, Arrays, check_merged, first_cell, in_new_array, overlap, reference,
+};
 use crate::xml_reader::{Element, XmlEvent, XmlReader};
 use crate::zip_archive::CHUNK;
 use crate::{CellRange, Error, ErrorKind, Location, Result, RichText, StyleId};
@@ -78,6 +82,17 @@ impl Change {
 
 /// The changed Cells by Sheet, row and column.
 pub(super) type Changes = BTreeMap<(usize, u32, u16), Change>;
+
+/// The ranges of the new array Formulas of the Sheet `sheet`.
+fn new_arrays(changes: &Changes, sheet: usize) -> impl Iterator<Item = CellRange> {
+    let of_sheet = changes.range((sheet, 0, 0)..=(sheet, u32::MAX, u16::MAX));
+    of_sheet.filter_map(|(&(_, row, column), change)| change.cell.array(row, column))
+}
+
+fn holds(range: CellRange, row: u32, column: u16) -> bool {
+    (range.first_row()..=range.last_row()).contains(&row)
+        && (range.first_column()..=range.last_column()).contains(&column)
+}
 
 /// Estimated bytes of one changed Cell, in the map and in the lists of its
 /// row.
@@ -450,13 +465,13 @@ impl Row {
         if let (Some(row), Some(column)) = origin {
             table.take_ranges(element, (row, column), formula, wanted.changes, budget)?;
         }
-        // Whether an array holds some of its Cells.
+        // Whether an array holds some of its Cells, or a new one empties them.
         let held = origin.0.is_some_and(|row| {
             let (held, other) = table
                 .arrays
                 .run(row, u32::try_from(first).unwrap_or(u32::MAX));
             held || other < end
-        });
+        }) || table.emptied_in(self.opening.repeat, first..end);
         if !changed && !restyles && !formula && !held {
             return Ok(piece);
         }
@@ -553,6 +568,10 @@ impl Row {
                     if depth == 1 && cell {
                         let cell = self.cell(&element, column, wanted, styles, table, budget);
                         opened = Some(cell.map_err(|error| {
+                            // A new array is refused at its own Cell.
+                            if error.location().sheet().is_some() {
+                                return error;
+                            }
                             error.with_location(place(&table.sheet, table.next_row, Some(column)))
                         })?);
                     } else if depth == 1 {
@@ -878,6 +897,10 @@ struct Table {
     arrays: Arrays,
     merges: Arrays,
     ranges_charge: Charge,
+    /// The new array Formulas of the Sheet, known from the start.
+    // shortcut: a scan for each row and Cell that may change; index them if a
+    // save with thousands of them shows up.
+    new: Vec<CellRange>,
 }
 
 /// The column `first`, if it is one of the grid.
@@ -935,6 +958,7 @@ impl Table {
             arrays: Arrays::default(),
             merges: Arrays::default(),
             ranges_charge: Charge::default(),
+            new: Vec::new(),
             index,
             sheet,
             declarations: declarations(element),
@@ -947,6 +971,56 @@ impl Table {
             styles: RowStyles::new(edits, index),
             styled: styled_columns(edits, index),
         }
+    }
+
+    /// Takes the new array Formulas of the Sheet, which share no Cell.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::EditRefused`] and [`ErrorKind::MemoryBudgetExceeded`].
+    fn take_new(&mut self, changes: &Changes, budget: &mut MemoryBudget) -> Result<()> {
+        for range in new_arrays(changes, self.index) {
+            if let Some(&other) = self.new.iter().find(|other| intersects(**other, range)) {
+                let (row, column) = (range.first_row(), range.first_column());
+                return Err(if holds(other, row, column) {
+                    in_new_array(other, &self.sheet, row, column.into())
+                } else {
+                    overlap(range, other, &self.sheet)
+                });
+            }
+            self.ranges_charge.push(&mut self.new, range, budget)?;
+        }
+        Ok(())
+    }
+
+    /// Whether a new array empties a Cell in `columns` of the `rows` rows from
+    /// `next_row` on.
+    fn emptied_in(&self, rows: u64, columns: Range<u64>) -> bool {
+        let end = self.next_row.saturating_add(rows);
+        self.new.iter().any(|range| {
+            u64::from(range.first_row()) < end
+                && u64::from(range.last_row()) >= self.next_row
+                && u64::from(range.first_column()) < columns.end
+                && u64::from(range.last_column()) >= columns.start
+        })
+    }
+
+    /// Whether a new array empties the Cell at `row` and `column`, and the
+    /// first column after it in which that changes.
+    fn emptied(&self, row: u32, column: u16) -> (bool, u64) {
+        let (mut emptied, mut other) = (false, u64::MAX);
+        for range in &self.new {
+            if !(range.first_row()..=range.last_row()).contains(&row) {
+                continue;
+            }
+            if holds(*range, row, column) {
+                emptied = (row, column) != (range.first_row(), range.first_column());
+                other = other.min(u64::from(range.last_column()) + 1);
+            } else if range.first_column() > column {
+                other = other.min(u64::from(range.first_column()));
+            }
+        }
+        (emptied, other)
     }
 
     /// Whether `element`, a child of the table, comes after its rows
@@ -981,10 +1055,15 @@ impl Table {
         element: &Element<'_>,
         sheet: Option<(usize, String)>,
         edits: &Edits<'_>,
-    ) -> Option<Self> {
+        budget: &mut MemoryBudget,
+    ) -> Result<Option<Self>> {
         let other = || edits.recalculate().then(|| (usize::MAX, String::new()));
-        let (index, sheet) = sheet.or_else(other)?;
-        Some(Self::new(element, index, sheet, edits))
+        let Some((index, sheet)) = sheet.or_else(other) else {
+            return Ok(None);
+        };
+        let mut table = Self::new(element, index, sheet, edits);
+        table.take_new(edits.changes, budget)?;
+        Ok(Some(table))
     }
 
     /// The columns that may change in the rows before `end`, `None` if none
@@ -1051,6 +1130,7 @@ impl Table {
     ) -> Result<()> {
         let spans = ("number-columns-spanned", "number-rows-spanned");
         if let Some(range) = span_range(element, (row, column), spans)? {
+            check_merged(&self.new, range, &self.sheet)?;
             let merge = Array {
                 range,
                 replaced: false,
@@ -1062,10 +1142,18 @@ impl Table {
             "number-matrix-rows-spanned",
         );
         if formula && let Some(range) = span_range(element, (row, column), spans)? {
-            let array = Array {
-                range,
-                replaced: changes.contains_key(&(self.index, row, column)),
-            };
+            let replaced = changes.contains_key(&(self.index, row, column));
+            // A new array takes it whole or not at all, unless it is gone.
+            let part = self.new.iter().find(|new| {
+                let whole = holds(**new, row, column)
+                    && range.last_row() <= new.last_row()
+                    && range.last_column() <= new.last_column();
+                !replaced && !whole && intersects(**new, range)
+            });
+            if let Some(&new) = part {
+                return Err(overlap(new, range, &self.sheet));
+            }
+            let array = Array { range, replaced };
             self.arrays.insert(array, &mut self.ranges_charge, budget)?;
         }
         Ok(())
@@ -1091,6 +1179,13 @@ impl Table {
     ///
     /// [`ErrorKind::EditRefused`].
     fn check_change(&mut self, row: u32, column: u16, cell: Option<&Touched>) -> Result<()> {
+        let new = self.new.iter().find(|range| {
+            holds(**range, row, column)
+                && (row, column) != (range.first_row(), range.first_column())
+        });
+        if let Some(&range) = new {
+            return Err(in_new_array(range, &self.sheet, row, column.into()));
+        }
         let visible = |range: CellRange| (range.first_row(), range.first_column()) == (row, column);
         let merge = self.merges.at(row, column.into()).map(|merge| merge.range);
         let covered = cell.is_some_and(|cell| cell.covered);
@@ -1136,10 +1231,16 @@ impl Table {
     ) -> Result<(Vec<Put<'c>>, u64)> {
         self.styles.advance(at, edits.registry, budget)?;
         let other = self.styles.other_row().map_or(end, u64::from);
-        let (cells, end) = match self.next(changes, end) {
+        let (cells, mut end) = match self.next(changes, end) {
             Some(row) if row == at => (self.cells(changes, at), u64::from(at) + 1),
             found => (Vec::new(), found.map_or(end, u64::from).min(other).min(end)),
         };
+        // The rows below a new array are not emptied.
+        for range in &self.new {
+            if (range.first_row()..=range.last_row()).contains(&at) {
+                end = end.min(u64::from(range.last_row()) + 1);
+            }
+        }
         let mut cells = cells.into_iter().peekable();
         let mut puts = Vec::new();
         let mut column = 0;
@@ -1159,8 +1260,16 @@ impl Table {
                 Some(style) => Some(Patch::with(patch, style, edits.registry, budget)?),
                 None => patch,
             };
-            if change.is_some() || patch.is_some() {
+            let (emptied, other) = self.emptied(at, column);
+            last = last.min(other);
+            // A given Cell of a new array is refused.
+            let emptied = emptied && change.is_none();
+            if change.is_some() || patch.is_some() || emptied {
                 let cell = row.and_then(|row| row.touched(first));
+                // Those that are emptied are written one by one.
+                if emptied && cell.is_some_and(|(cell, _)| cell.filled()) {
+                    last = first + 1;
+                }
                 last = last.min(cell.map_or(u64::MAX, |(_, end)| end));
                 let cell = cell.map(|(cell, _)| cell);
                 let row_style = row.and_then(|row| row.style);
@@ -1174,7 +1283,7 @@ impl Table {
                     patch,
                 };
                 let change = change.map(|(_, change)| change);
-                let put = self.put((at, column), change, cell, origin, edits, budget)?;
+                let put = self.put((at, column), change, emptied, cell, origin, edits, budget)?;
                 let creates = patch.is_some_and(|patch| patch.creates);
                 puts.extend(put.map(|(look, content)| Put {
                     first,
@@ -1190,23 +1299,35 @@ impl Table {
     }
 
     /// What the Cell `cell` at `row` and `column`, or a missing one, takes,
-    /// `None` if nothing changes.
+    /// `None` if nothing changes; `emptied` if a new array empties it.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "what there is of one Cell to write"
+    )]
     fn put<'c>(
         &mut self,
         (row, column): (u32, u16),
         change: Option<&'c Change>,
+        emptied: bool,
         cell: Option<&Touched>,
         origin: Origin,
         edits: &mut Edits<'_>,
         budget: &mut MemoryBudget,
     ) -> Result<Option<(Look, Content<'c>)>> {
-        if change.is_some() {
+        if let Some(change) = change {
             self.check_change(row, column, cell)?;
-        }
-        let mut content = match change {
-            Some(change) if !change.cell.is_empty() || cell.is_some_and(Touched::filled) => {
-                Content::Given(&change.cell)
+            // The merges of the file are checked as they are met, but not
+            // against an added row, which comes after.
+            if let Some(range) = change.cell.array(row, column)
+                && let Some(merge) = self.merges.at(row, column.into())
+            {
+                check_merged(&[range], merge.range, &self.sheet)?;
             }
+        }
+        let filled = cell.is_some_and(Touched::filled);
+        let mut content = match change {
+            Some(change) if !change.cell.is_empty() || filled => Content::Given(&change.cell),
+            None if emptied && filled => Content::Made(Ready::empty()),
             _ => Content::Kept,
         };
         let mut look = Look::Kept;
@@ -1410,10 +1531,45 @@ fn check_pivot(element: &Element<'_>, edits: &Edits<'_>) -> Result<()> {
     let changed = changed
         .map(|(key, _)| *key)
         .find(|key| columns.contains(&key.2));
-    let Some((_, row, column)) = changed else {
+    if let Some((_, row, column)) = changed {
+        return Err(refused_by_pivot(&sheet, range, row, column));
+    }
+    let Some(new) = new_arrays(edits.changes, index).find(|new| intersects(*new, range)) else {
         return Ok(());
     };
-    Err(refused_by_pivot(&sheet, range, row, column))
+    let why = format!(
+        "the new array Formula in {new} shares a Cell with the pivot table in {range}, whose next \
+         refresh would write over it"
+    );
+    Err(Error::new(ErrorKind::EditRefused, why).with_location(first_cell(new, &sheet)))
+}
+
+/// Refuses a new array Formula over the `table:database-range` `element`, if
+/// it has a name: it is then a table, which cannot hold one (spec §9.6).
+///
+/// # Errors
+///
+/// [`ErrorKind::EditRefused`].
+fn check_database_range(element: &Element<'_>, edits: &Edits<'_>) -> Result<()> {
+    let name = element.attribute(Some(TABLE_NS), "name")?;
+    // ODF 1.4 Part 3 §9.4.15: without a name it is a filter.
+    let Some(name) = name.filter(|name| !name.starts_with(ANONYMOUS)) else {
+        return Ok(());
+    };
+    let Some((sheet, range)) = target_range(element)? else {
+        return Ok(());
+    };
+    let own = edits.sheets.values().find(|(_, of)| *of == sheet);
+    let new = own.and_then(|&(index, _)| {
+        new_arrays(edits.changes, index).find(|new| intersects(*new, range))
+    });
+    let Some(new) = new else {
+        return Ok(());
+    };
+    let why = format!(
+        "the new array Formula in {new} shares a Cell with the table {name}, which cannot hold one"
+    );
+    Err(Error::new(ErrorKind::EditRefused, why).with_location(first_cell(new, &sheet)))
 }
 
 /// The start tag of the `table:database-range` `element` with the address that
@@ -1556,7 +1712,7 @@ pub(super) fn content<B: BufRead>(
                 } else if depth == TABLE_DEPTH && in_spreadsheet && element.is(TABLE_NS, "table") {
                     let sheet = sheets.remove(&position);
                     position += 1;
-                    table = Table::of(&element, sheet, edits);
+                    table = Table::of(&element, sheet, edits, budget)?;
                     if table.is_some() && element.is_self_closing() {
                         let tag = element.start_tag(&[], &[])?;
                         out.write(tag.as_bytes(), budget)?;
@@ -1587,12 +1743,12 @@ pub(super) fn content<B: BufRead>(
                     }
                 } else if in_spreadsheet && element.is(TABLE_NS, "data-pilot-table") {
                     check_pivot(&element, edits)?;
-                } else if in_spreadsheet
-                    && element.is(TABLE_NS, "database-range")
-                    && let Some(tag) = grown_range(&element, edits.placed)?
-                {
-                    out.write(tag.as_bytes(), budget)?;
-                    continue;
+                } else if in_spreadsheet && element.is(TABLE_NS, "database-range") {
+                    check_database_range(&element, edits)?;
+                    if let Some(tag) = grown_range(&element, edits.placed)? {
+                        out.write(tag.as_bytes(), budget)?;
+                        continue;
+                    }
                 }
             }
             XmlEvent::End => {

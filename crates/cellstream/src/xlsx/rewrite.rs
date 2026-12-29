@@ -445,7 +445,7 @@ impl NewArrays {
 
 /// The error of the new array Formula over `range`, which shares a Cell with
 /// the array in `other`.
-fn overlap(range: CellRange, other: CellRange, sheet: &str) -> Error {
+pub(crate) fn overlap(range: CellRange, other: CellRange, sheet: &str) -> Error {
     let why = format!(
         "the new array Formula in {range} takes a part of the array Formula or data table in \
          {other}"
@@ -461,7 +461,7 @@ fn overlap(range: CellRange, other: CellRange, sheet: &str) -> Error {
 /// [`ErrorKind::EditRefused`].
 // shortcut: a scan for each merge; index them if Sheets with thousands of
 // both show up.
-pub(super) fn check_merged(arrays: &[CellRange], merge: CellRange, sheet: &str) -> Result<()> {
+pub(crate) fn check_merged(arrays: &[CellRange], merge: CellRange, sheet: &str) -> Result<()> {
     let Some(&range) = arrays.iter().find(|range| intersects(**range, merge)) else {
         return Ok(());
     };
@@ -470,13 +470,13 @@ pub(super) fn check_merged(arrays: &[CellRange], merge: CellRange, sheet: &str) 
 }
 
 /// The first Cell of `range`, for an error.
-pub(super) fn first_cell(range: CellRange, sheet: &str) -> Location {
+pub(crate) fn first_cell(range: CellRange, sheet: &str) -> Location {
     location(sheet, range.first_row(), range.first_column().into())
 }
 
 /// The error of a change of the Cell at `row` and `column`, in the range of
 /// the new array Formula over `range` but not its first.
-fn in_new_array(range: CellRange, sheet: &str, row: u32, column: u32) -> Error {
+pub(crate) fn in_new_array(range: CellRange, sheet: &str, row: u32, column: u32) -> Error {
     let why = format!(
         "the Cell is in the range of the new array Formula in {range}, which gives it its Value"
     );

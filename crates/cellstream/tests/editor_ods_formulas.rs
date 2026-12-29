@@ -12,8 +12,9 @@ use cellstream::{
     SaveOptions, Style, Value, WriteOptions, Writer,
 };
 
+use crate::editor::changed_part;
 use crate::editor::files::fixture;
-use crate::editor_ods_cells::{ONE, content, ods, ods_table, open, rows, try_save};
+use crate::editor_ods_cells::{ONE, cells, content, ods, ods_table, open, rows, try_save};
 
 /// The Formula and the Value of the Cell at `row` and `column` of the Sheet
 /// `sheet` of `file`; none and Empty for a Cell that is not there.
@@ -87,13 +88,19 @@ fn a_new_formula_is_written_with_its_cached_result() {
 fn a_formula_that_cannot_be_written_fails_at_once() {
     let mut editor = open(two_formulas());
     let formula = |text| CellInput::new(Value::Empty).with_formula(text);
-    let array = formula("=A1").with_array_kind(ArrayKind::Classic);
+    let kind = CellInput::new(1.0).with_array_kind(ArrayKind::Classic);
+    let range = formula("=A1").with_array_range("C4:D5".parse().unwrap());
+    let elsewhere = formula("=A1")
+        .with_array_kind(ArrayKind::Classic)
+        .with_array_range("A1:D5".parse().unwrap());
     let refused = [
         (formula("=Nope!A1"), ErrorKind::InvalidValue),
         (formula("=1+"), ErrorKind::InvalidValue),
         (formula("=Table1[Column]"), ErrorKind::InvalidValue),
         (formula("=[1]Data!A1"), ErrorKind::InvalidValue),
-        (array, ErrorKind::UnsupportedFormat),
+        (kind, ErrorKind::Usage),
+        (range, ErrorKind::Usage),
+        (elsewhere, ErrorKind::InvalidValue),
     ];
     for (input, kind) in refused {
         let error = editor.set_cell(3, 2, input).unwrap_err();
@@ -231,6 +238,284 @@ fn the_first_cell_replaces_the_whole_array() {
     assert_eq!(cell(&saved, 0, (2, 1)), value(Value::Empty));
     assert_eq!(cell(&saved, 0, (3, 1)), value(1.0));
 }
+
+/// The kind and the range of the array Formula of the Cell at `row` and
+/// `column` of the first Sheet of `file`.
+fn array_of(file: &[u8], (row, column): (u32, u16)) -> Option<(ArrayKind, String)> {
+    let mut reader = Reader::open(Cursor::new(file), ReadOptions::default()).unwrap();
+    reader.select_sheet(0).unwrap();
+    while let Some(next) = reader.next_row().unwrap() {
+        let next = next.to_row();
+        if next.index() == row
+            && let Some(cell) = next.get(column)
+        {
+            let range = cell.array_range().map(|range| range.to_string());
+            return cell.array_kind().zip(range);
+        }
+    }
+    None
+}
+
+/// A new array Formula over `range`.
+fn array(range: &str, kind: ArrayKind) -> CellInput<'static> {
+    CellInput::new(9.0)
+        .with_formula("=1")
+        .with_array_kind(kind)
+        .with_array_range(range.parse().unwrap())
+}
+
+/// A Number 1, `more` among its attributes.
+fn one(more: &str) -> String {
+    format!(
+        "<table:table-cell{more} office:value-type=\"float\" office:value=\"1\">\
+         <text:p>1</text:p></table:table-cell>"
+    )
+}
+
+// Spec §9.6: a new array Formula empties the other Cells of its range, also in
+// repeated Cells and rows, which keep their Styles; ods has no dynamic one
+// (spec §5.2).
+#[test]
+fn a_new_array_formula_empties_its_range() {
+    let four = one(" table:style-name=\"bold\" table:number-columns-repeated=\"4\"");
+    let file = ods(&format!(
+        "<table:table-row>{four}</table:table-row>\
+         <table:table-row table:number-rows-repeated=\"4\">{four}</table:table-row>"
+    ));
+    for kind in [ArrayKind::Classic, ArrayKind::Dynamic] {
+        let mut editor = open(file.clone());
+        editor.set_cell(1, 1, array("B2:C4", kind)).unwrap();
+        let saved = try_save(editor).unwrap();
+        assert_eq!(cell(&saved, 0, (1, 1)), with("=1", 9.0));
+        let classic = Some((ArrayKind::Classic, "B2:C4".to_owned()));
+        assert_eq!(array_of(&saved, (1, 1)), classic);
+        for row in 0..5 {
+            for column in 0..4 {
+                let inside = (1..4).contains(&row) && (1..3).contains(&column);
+                if (row, column) == (1, 1) {
+                    continue;
+                }
+                let expected = if inside {
+                    value(Value::Empty)
+                } else {
+                    value(1.0)
+                };
+                let at = (row, column);
+                assert_eq!(cell(&saved, 0, at), expected, "{at:?}");
+            }
+        }
+        // Each emptied Cell keeps its Style.
+        let found = cells(&saved, 0);
+        assert!(found.iter().all(|cell| cell.3.font.bold == Some(true)));
+        assert!(found.iter().any(|cell| (cell.0, cell.1) == (2, 2)));
+    }
+}
+
+// Spec §9.6: without a range it is of its Cell alone, and the Cells of a range
+// that the file does not have are not made.
+#[test]
+fn a_new_array_formula_makes_no_cell_of_its_range() {
+    let mut editor = open(two_formulas());
+    let alone = CellInput::new(1.0)
+        .with_formula("=1")
+        .with_array_kind(ArrayKind::Dynamic);
+    editor.set_cell(3, 0, alone).unwrap();
+    editor
+        .set_cell(5, 0, array("A6:C9", ArrayKind::Classic))
+        .unwrap();
+    let saved = try_save(editor).unwrap();
+    let classic = |range: &str| Some((ArrayKind::Classic, range.to_owned()));
+    assert_eq!(array_of(&saved, (3, 0)), classic("A4:A4"));
+    assert_eq!(array_of(&saved, (5, 0)), classic("A6:C9"));
+    let mut reader = Reader::open(Cursor::new(&saved), ReadOptions::default()).unwrap();
+    reader.select_sheet(0).unwrap();
+    while let Some(row) = reader.next_row().unwrap() {
+        assert!(row.index() <= 5, "{}", row.index());
+    }
+}
+
+/// Saves `editor`, which must be refused at the Cell `at`, with `shown` in the
+/// message.
+fn refused_at(editor: Editor<Cursor<Vec<u8>>>, at: (u32, u16), shown: &str) {
+    let error = editor.save(Vec::new(), SaveOptions::default()).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::EditRefused, "{error}");
+    let found = (error.location().row(), error.location().column());
+    assert_eq!(found, (Some(at.0), Some(at.1)), "{error}");
+    assert!(error.to_string().contains(shown), "{error}");
+}
+
+/// The Editor of `file` with a new array Formula over `range`, at its first
+/// Cell `at`.
+fn with_array(file: &[u8], at: (u32, u16), range: &str) -> Editor<Cursor<Vec<u8>>> {
+    let mut editor = open(file.to_vec());
+    let cell = array(range, ArrayKind::Classic);
+    editor.set_cell(at.0, at.1, cell).unwrap();
+    editor
+}
+
+// Spec §9.6 (user decision, #889): a new array takes an old one whole or not
+// at all, but one whose first Cell is changed does not count.
+#[test]
+fn a_new_array_takes_another_whole_or_not_at_all() {
+    // Arrays in A2:B2 and C2:C3.
+    let span = |columns: u32, rows: u32| {
+        format!(
+            " table:number-matrix-columns-spanned=\"{columns}\" \
+             table:number-matrix-rows-spanned=\"{rows}\" table:formula=\"of:=1\""
+        )
+    };
+    let empty = "<table:table-cell/>";
+    let file = ods(&format!(
+        "<table:table-row>{empty}</table:table-row>\
+         <table:table-row>{}{}{}</table:table-row>\
+         <table:table-row>{empty}{empty}{}</table:table-row>",
+        one(&span(2, 1)),
+        one(""),
+        one(&span(1, 2)),
+        one("")
+    ));
+    for (at, range, other) in [
+        ((0, 1), "B1:B2", "A2:B2"),
+        ((1, 1), "B2", "A2:B2"),
+        ((0, 2), "C1:D2", "C2:C3"),
+        ((2, 2), "C3:D3", "C2:C3"),
+    ] {
+        refused_at(with_array(&file, at, range), at, other);
+    }
+    let saved = try_save(with_array(&file, (0, 0), "A1:D3")).unwrap();
+    assert_eq!(content(&saved).matches("number-matrix-rows").count(), 1);
+    for at in [(1, 0), (1, 1), (1, 2), (2, 2)] {
+        assert_eq!(cell(&saved, 0, at), value(Value::Empty), "{at:?}");
+    }
+    let mut editor = with_array(&file, (0, 1), "B1:B2");
+    editor.set_cell(1, 0, CellInput::new(2.0)).unwrap();
+    try_save(editor).unwrap();
+}
+
+// Spec §9.6 (user decision, #889): a Cell given to the range, also empty and
+// in any order, is refused, and so is another new array over it.
+#[test]
+fn a_cell_given_to_a_new_array_is_refused() {
+    let file = ods(ONE_ROW);
+    for given in [CellInput::new(1.0), CellInput::new(Value::Empty)] {
+        for first in [true, false] {
+            let mut editor = open(file.clone());
+            if first {
+                editor.set_cell(1, 1, given.clone()).unwrap();
+            }
+            editor
+                .set_cell(0, 0, array("A1:B3", ArrayKind::Classic))
+                .unwrap();
+            if !first {
+                editor.set_cell(1, 1, given.clone()).unwrap();
+            }
+            refused_at(editor, (1, 1), "A1:B3");
+        }
+    }
+    let mut editor = with_array(&file, (1, 0), "A2:C2");
+    editor
+        .set_cell(0, 1, array("B1:B3", ArrayKind::Classic))
+        .unwrap();
+    refused_at(editor, (1, 0), "B1:B3");
+}
+
+// Spec §9.6: a new array shares no Cell with a merge, also one of its Cell
+// alone.
+#[test]
+fn a_new_array_shares_no_cell_with_a_merge() {
+    let file = ods(
+        "<table:table-row><table:table-cell table:number-columns-spanned=\"2\"/>\
+         <table:covered-table-cell/></table:table-row>\
+         <table:table-row><table:table-cell/></table:table-row>\
+         <table:table-row><table:table-cell/><table:table-cell/>\
+         <table:table-cell table:number-columns-spanned=\"2\"/>\
+         <table:covered-table-cell/></table:table-row>",
+    );
+    refused_at(with_array(&file, (0, 0), "A1"), (0, 0), "merge of A1:B1");
+    refused_at(with_array(&file, (1, 0), "A2:C4"), (1, 0), "merge of C3:D3");
+    try_save(with_array(&file, (1, 0), "A2:B4")).unwrap();
+}
+
+// Spec §9.6: nor with a pivot table.
+#[test]
+fn a_new_array_shares_no_cell_with_a_pivot_table() {
+    let file = std::fs::read(fixture("unread-contents.ods")).unwrap();
+    let pivots = {
+        let editor = open(file.clone());
+        let found = editor.sheets().iter().position(|s| s.name() == "pivots");
+        found.unwrap()
+    };
+    let over = |at: (u32, u16), range: &str| {
+        let mut editor = open(file.clone());
+        editor.select_sheet(pivots).unwrap();
+        let cell = array(range, ArrayKind::Classic);
+        editor.set_cell(at.0, at.1, cell).unwrap();
+        editor
+    };
+    refused_at(over((1, 2), "C2:F3"), (1, 2), "pivot table");
+    try_save(over((1, 2), "C2:E20")).unwrap();
+}
+
+// Spec §9.6: nor with a table, which in ods is a database range with a name; a
+// filter is not one.
+#[test]
+fn a_new_array_shares_no_cell_with_a_table() {
+    let inner = format!(
+        "<table:table-column/>{ONE_ROW}</table:table><table:database-ranges>\
+         <table:database-range table:name=\"T\" \
+         table:target-range-address=\"Data.A5:Data.B6\"/></table:database-ranges>\
+         <table:table table:name=\"Unused\">"
+    );
+    let file = ods_table(&inner);
+    refused_at(with_array(&file, (0, 0), "A1:A5"), (0, 0), "table T");
+    try_save(with_array(&file, (0, 0), "A1:A4")).unwrap();
+    let filter = changed_part(file, "content.xml", |xml| {
+        xml.replace("\"T\"", "\"__Anonymous_Sheet_DB__0\"")
+    });
+    try_save(with_array(&filter, (0, 0), "A1:A5")).unwrap();
+}
+
+// Spec §9.6: the rows added go below a new array; one of theirs is of its Cell
+// alone, and is refused where a range of the Sheet is.
+#[test]
+fn an_added_row_takes_an_array_of_its_cell_alone() {
+    let alone = || {
+        let cell = CellInput::new(3.0).with_formula("=1+2");
+        [(0, cell.with_array_kind(ArrayKind::Dynamic))]
+    };
+    let file = ods(ONE_ROW);
+    let mut editor = with_array(&file, (0, 1), "B1:B4");
+    editor.append_row(alone()).unwrap();
+    let saved = try_save(editor).unwrap();
+    assert_eq!(cell(&saved, 0, (4, 0)), with("=1+2", 3.0));
+    let classic = Some((ArrayKind::Classic, "A5:A5".to_owned()));
+    assert_eq!(array_of(&saved, (4, 0)), classic);
+    let below = format!(
+        "{ONE_ROW}<table:table-row table:number-rows-repeated=\"2\"><table:table-cell/>\
+         </table:table-row><table:table-row>\
+         <table:table-cell table:number-columns-spanned=\"2\"/><table:covered-table-cell/>\
+         </table:table-row>"
+    );
+    let mut editor = open(ods(&below));
+    for _ in 0..2 {
+        editor.append_row([(1, CellInput::new(1.0))]).unwrap();
+    }
+    editor.append_row(alone()).unwrap();
+    refused_at(editor, (3, 0), "merge");
+    let inner = format!(
+        "<table:table-column/>{ONE_ROW}</table:table><table:database-ranges>\
+         <table:database-range table:name=\"T\" \
+         table:target-range-address=\"Data.A1:Data.A1\"/></table:database-ranges>\
+         <table:table table:name=\"Unused\">"
+    );
+    let mut editor = open(ods_table(&inner));
+    editor.append_row(alone()).unwrap();
+    refused_at(editor, (1, 0), "table T");
+}
+
+/// A row with a Number in A.
+const ONE_ROW: &str = "<table:table-row><table:table-cell office:value-type=\"float\" \
+                       office:value=\"1\"><text:p>1</text:p></table:table-cell></table:table-row>";
 
 // Spec §9.6: a covered Cell is refused, naming the visible one; its Style
 // changes.
