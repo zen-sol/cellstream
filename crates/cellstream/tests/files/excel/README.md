@@ -716,6 +716,8 @@ Provato il 2026-12-28 ([#889](https://github.com/zen-sol/cellstream/issues/889) 
 
 **Tabelle in ods** (`table.ods`, `table-totals.ods`, `table-libreoffice.ods`, `table-totals-libreoffice.ods`, `ods-header.ods`; pre-volo 12.0c, copiate in 12.5e): `table.xlsx` e `table-totals.xlsx` salvate come ods da Excel, e risalvate da LibreOffice. La tabella è un `table:database-range` con un nome. Excel lo ferma sopra la riga dei totali (`A1:B2`); LibreOffice la comprende (`A1:B3`) e scrive `calcext:contains-footer`. `ods-header` è `table.ods` con l'intestazione cambiata solo nella Cell: Excel la apre.
 
+**Tabelle in xls** (`table.xls`, `x1-header.xls`; pre-volo 12.0c, copiate in 12.6g): `table.xlsx` salvata come xls da Excel, e la stessa con un'intestazione cambiata nei byte (`.ralph/preflight12/patch2.py`, `Totale` → `Sommas`), per la decisione D26: in xls le Cell di una tabella sono Cell normali.
+
 **Tabella con la sola intestazione** (`ins-kept`, `ins-removed`): con `insertRow="1"`, riempita la riga, Excel apre il file con l'attributo e senza. Un `ref` allargato sopra un'unione fa rifiutare il file (12.3e).
 
 **Matrici nuove** (12.3f, 2026-12-29, Excel 16.0, senza fixture: file scritti dall'`Editor`, aperti da COM con `DisplayAlerts` a falso). Da `arrays`, `table`, `strict` e `recalc`, con matrici classiche e dinamiche nuove, anche in una riga aggiunta: Excel li apre, riempie ogni intervallo, anche dove le altre Cell mancano, ed espande le dinamiche. In `xl/metadata.xml`, `<metadataTypes>` senza `count` fa rifiutare il file, anche in `arrays` com'è salvato da Excel; con `count` si apre `rich-errors` a cui si è tolto e poi aggiunto il blocco delle dinamiche, anche con un prefisso, e i suoi Error Value restano.

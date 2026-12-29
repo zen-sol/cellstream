@@ -55,7 +55,7 @@ impl Pivot {
     }
 
     /// Its first and last row, filters included.
-    pub(super) fn rows(&self) -> (u32, u32) {
+    pub(crate) fn rows(&self) -> (u32, u32) {
         let first = self.body.first_row();
         let above = match self.filters {
             (0, _) | (_, 0) => 0,

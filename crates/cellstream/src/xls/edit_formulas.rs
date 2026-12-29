@@ -36,6 +36,9 @@ const SHARED_CCE: usize = 8;
 /// Estimated bytes of what is kept of a master.
 const MASTER_ESTIMATE: usize = 64;
 
+/// The masters that a change takes away, by their Cell.
+pub(super) type Masters = BTreeMap<(u16, u16), Gone>;
+
 /// What goes with the master of a shared or array Formula, or of a data table,
 /// when its Cell changes.
 pub(super) enum Gone {
@@ -91,6 +94,58 @@ pub(super) struct Rules<'a> {
     /// The changed Cells that point to another master.
     others: Vec<((u16, u16), (u16, u16))>,
     pivots: Vec<Pivot>,
+    /// The merges and the tables, kept if rows are added.
+    below: Option<(Vec<CellRange>, Vec<CellRange>)>,
+}
+
+/// What of a Sheet the added rows may meet.
+#[derive(Default)]
+pub(super) struct Below {
+    pub(super) merges: Vec<CellRange>,
+    tables: Vec<CellRange>,
+    pub(super) pivots: Vec<Pivot>,
+    /// The last row of an array Formula or data table that stays.
+    pub(super) arrays_end: Option<u32>,
+}
+
+impl Below {
+    /// Checks the added `cells` and the new `arrays` among them, of `sheet`.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::EditRefused`] for a Cell that a merge covers or of a pivot
+    /// table, and for an array Formula in a merge or a table.
+    pub(super) fn check(
+        &self,
+        cells: &[(u32, u32)],
+        arrays: &[CellRange],
+        sheet: &str,
+    ) -> Result<()> {
+        for &merge in &self.merges {
+            check_covered(cells, merge, sheet)?;
+            check_merged(arrays, merge, sheet)?;
+        }
+        for &(row, column) in cells {
+            Pivot::check(&self.pivots, sheet, row, fit(column, "col")?)?;
+        }
+        for &table in &self.tables {
+            check_table(arrays, table, sheet)?;
+        }
+        Ok(())
+    }
+}
+
+/// Checks that no new array Formula shares a Cell with `table`.
+fn check_table(new: &[CellRange], table: CellRange, sheet: &str) -> Result<()> {
+    let Some(&new) = new.iter().find(|new| intersects(**new, table)) else {
+        return Ok(());
+    };
+    let why = format!(
+        "the new array Formula in {new} shares a Cell with the table in {table}, which cannot \
+         hold one"
+    );
+    let at = first_cell(new, sheet);
+    Err(Error::new(ErrorKind::EditRefused, why).with_location(at))
 }
 
 impl<'a> Rules<'a> {
@@ -98,8 +153,10 @@ impl<'a> Rules<'a> {
         sheet: &'a str,
         changed: impl Iterator<Item = (u16, u16)>,
         new: Vec<CellRange>,
+        appending: bool,
     ) -> Self {
         Self {
+            below: appending.then(Default::default),
             sheet,
             changed: changed.map(|(r, c)| (r.into(), c.into())).collect(),
             new,
@@ -177,6 +234,9 @@ impl<'a> Rules<'a> {
                     if let Some(range) = range.filter(|_| (first, left) != (last, right)) {
                         check_merged(&self.new, range, self.sheet)?;
                         check_covered(&self.changed, range, self.sheet)?;
+                        if let Some((merges, _)) = &mut self.below {
+                            charge.push(merges, range, budget)?;
+                        }
                     }
                 }
             }
@@ -184,14 +244,11 @@ impl<'a> Rules<'a> {
             // table, the `ref8` of the FrtRefHeaderU.
             kind::FEATURE11 | kind::FEATURE12 if data.len() >= 12 => {
                 let table = CellRange::new(word(4).into(), word(8), word(6).into(), word(10));
-                let shares = |new: &&CellRange| table.is_some_and(|table| intersects(**new, table));
-                if let (Some(table), Some(&new)) = (table, self.new.iter().find(shares)) {
-                    let why = format!(
-                        "the new array Formula in {new} shares a Cell with the table in {table}, \
-                         which cannot hold one"
-                    );
-                    let at = first_cell(new, self.sheet);
-                    return Err(Error::new(ErrorKind::EditRefused, why).with_location(at));
+                if let Some(table) = table {
+                    check_table(&self.new, table, self.sheet)?;
+                    if let Some((_, tables)) = &mut self.below {
+                        charge.push(tables, table, budget)?;
+                    }
                 }
             }
             // [MS-XLS] 2.4.313 SxView: the body of a pivot table, a Ref8U.
@@ -233,14 +290,22 @@ impl<'a> Rules<'a> {
         Ok(())
     }
 
-    /// The masters that go, once the whole Sheet is read.
+    /// Whether the Formula record `data` is of an array Formula or data table
+    /// that a change of its first Cell replaces.
+    pub(super) fn replaced(&self, data: &[u8]) -> bool {
+        master_of(data)
+            .is_some_and(|master| self.arrays.contains_key(&master) && self.changes(master))
+    }
+
+    /// The masters that go and what the added rows may meet, once the whole
+    /// Sheet is read.
     ///
     /// # Errors
     ///
     /// [`ErrorKind::EditRefused`] for a changed Cell of a pivot table, or of
     /// an array Formula or data table whose first Cell stays, and for a new
     /// array Formula over a pivot table or a part of another array.
-    pub(super) fn end(mut self) -> Result<BTreeMap<(u16, u16), Gone>> {
+    pub(super) fn end(mut self) -> Result<(Masters, Below)> {
         for &range in &self.new {
             Pivot::check_array(&self.pivots, self.sheet, range)?;
         }
@@ -266,10 +331,22 @@ impl<'a> Rules<'a> {
             return Err(Error::new(ErrorKind::EditRefused, why).with_location(at));
         }
         let arrays = std::mem::take(&mut self.arrays);
-        let replaced: Vec<_> = arrays.into_keys().filter(|&m| self.changes(m)).collect();
-        self.gone
-            .extend(replaced.into_iter().map(|master| (master, Gone::Array)));
-        Ok(self.gone)
+        let mut arrays_end = None;
+        for (master, range) in arrays {
+            if self.changes(master) {
+                self.gone.insert(master, Gone::Array);
+            } else {
+                arrays_end = arrays_end.max(Some(range.last_row()));
+            }
+        }
+        let (merges, tables) = self.below.unwrap_or_default();
+        let below = Below {
+            merges,
+            tables,
+            pivots: self.pivots,
+            arrays_end,
+        };
+        Ok((self.gone, below))
     }
 
     /// Checks that the new arrays take the array or data table of `master` in
@@ -524,7 +601,7 @@ mod tests {
             .flat_map(u16::to_le_bytes)
             .collect();
         let (mut charge, mut budget) = (Charge::default(), budget());
-        let mut rules = Rules::new("Data", [at].into_iter(), Vec::new());
+        let mut rules = Rules::new("Data", [at].into_iter(), Vec::new(), false);
         rules
             .read(kind::SX_VIEW, &view, &mut charge, &mut budget)
             .unwrap();

@@ -1159,15 +1159,6 @@ fn strings_that_an_xls_cannot_take_are_refused() {
     assert_eq!(error.location().row(), Some(0));
 }
 
-// Spec §9.6: an operation whose box is open.
-#[test]
-fn the_changes_of_an_xls_are_unsupported_for_now() {
-    let file = fs::read(fixture("excel-02-values.xls")).unwrap();
-    let mut editor = open(file, EditOptions::default()).unwrap();
-    let result = editor.append_row([(0, CellInput::new(1.0))]);
-    assert_eq!(result.unwrap_err().kind(), ErrorKind::UnsupportedFormat);
-}
-
 // Spec §9.2, §9.6: a stream longer than its chain, also one that cellstream
 // does not read, stops the save.
 #[test]

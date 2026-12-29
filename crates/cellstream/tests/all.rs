@@ -36,6 +36,7 @@ mod editor_strings;
 mod editor_styles;
 mod editor_xls;
 mod editor_xls_formulas;
+mod editor_xls_rows;
 mod editor_xls_styles;
 mod export;
 mod formula_errors;
