@@ -25,7 +25,7 @@ const HEAD_MAX: u64 = 200;
 const TAIL: &str = "</sst>";
 
 /// The strings of a Workbook being written.
-pub(super) struct SharedStrings {
+pub(crate) struct SharedStrings {
     file: BufWriter<Owned<TempFile>>,
     /// Bytes of the `<si>` elements in `file`.
     len: u64,

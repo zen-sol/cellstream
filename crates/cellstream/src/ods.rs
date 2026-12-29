@@ -11,6 +11,7 @@ macro_rules! media_type {
 
 mod columns;
 mod decrypt;
+mod editor;
 mod error_codes;
 pub(crate) mod length;
 mod meta;
@@ -27,6 +28,7 @@ mod writer;
 
 #[cfg(fuzzing)]
 pub(crate) use self::decrypt::fuzz_manifest;
+pub use self::editor::Editor;
 pub use self::reader::Reader;
 pub(crate) use self::sheet::open_formula;
 pub use self::writer::Writer;

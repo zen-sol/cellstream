@@ -361,10 +361,8 @@ fn a_sink_that_fails_is_io() {
 // Spec §9.6: a File Format whose box is open is `UnsupportedFormat`.
 #[test]
 fn the_other_file_formats_are_unsupported() {
-    for name in ["excel-02-values.xls", "excel-02-values.ods"] {
-        let error = edit_path(fixture(name), EditOptions::default()).unwrap_err();
-        assert_eq!(error.kind(), ErrorKind::UnsupportedFormat, "{name}");
-    }
+    let error = edit_path(fixture("excel-02-values.xls"), EditOptions::default()).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::UnsupportedFormat);
     let csv = EditOptions::default().format(Format::Csv);
     let error = open(b"a,b\r\n".to_vec(), csv).unwrap_err();
     assert_eq!(error.kind(), ErrorKind::UnsupportedFormat);

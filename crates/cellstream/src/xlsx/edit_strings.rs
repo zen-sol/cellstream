@@ -372,21 +372,21 @@ pub(super) fn mark_used<B: BufRead>(
 }
 
 /// What changes under the root of a part.
-pub(super) struct Root<'a> {
+pub(crate) struct Root<'a> {
     /// The namespace and the local name the root has to have.
-    pub(super) is: (&'a str, &'a str),
+    pub(crate) is: (&'a str, &'a str),
     /// The attributes of the root that go.
-    pub(super) drop: &'a [&'a str],
+    pub(crate) drop: &'a [&'a str],
     /// The attributes of the root that take a value.
-    pub(super) set: &'a [(&'a str, &'a str)],
+    pub(crate) set: &'a [(&'a str, &'a str)],
     /// The new children, without prefix: they take that of the root and go at
     /// its end, before an `extLst`.
-    pub(super) add: Added<'a>,
+    pub(crate) add: Added<'a>,
 }
 
 /// The new children of a root.
 #[derive(Clone, Copy)]
-pub(super) enum Added<'a> {
+pub(crate) enum Added<'a> {
     Elements(&'a [&'a str]),
     /// The entries of a Shared Strings Table, flushed.
     Strings(&'a SharedStrings),
@@ -417,7 +417,7 @@ impl Added<'_> {
 /// Writes to the entry `name` of `zip` the part read by `xml` with the changes
 /// of `root`; `replace` gives what takes the place of a child of the root,
 /// `None` to keep it.
-pub(super) fn edit_root<B: BufRead, W: Write>(
+pub(crate) fn edit_root<B: BufRead, W: Write>(
     mut xml: XmlReader<B, true>,
     zip: &mut ZipArchive<W>,
     name: &str,

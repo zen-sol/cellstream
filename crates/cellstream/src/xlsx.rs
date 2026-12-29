@@ -12,7 +12,7 @@ mod core;
 mod custom;
 mod decrypt;
 mod edit_metadata;
-mod edit_strings;
+pub(crate) mod edit_strings;
 mod edit_styles;
 mod editor;
 mod encrypt;

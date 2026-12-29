@@ -106,7 +106,7 @@ impl<R: Read + Seek> Reader<R> {
     pub fn open(source: R, options: ReadOptions) -> Result<Self> {
         let mut budget = MemoryBudget::new(options.common.memory_budget)?;
         Format::Ods.check_declared(options.common.format)?;
-        let mut zip = decrypt::open(source, &options.common, &mut budget)?;
+        let (mut zip, _) = decrypt::open(source, &options.common, &mut budget)?;
         // ODF 1.4 Part 3 §2.2: a spreadsheet has its cells in `content.xml`.
         if !zip.has(CONTENT) {
             return Err(corrupt(Location::in_part(CONTENT), "the part is missing"));
@@ -395,8 +395,8 @@ impl<R> Reader<R> {
 static DEFAULT_STYLE: std::sync::LazyLock<Style> = std::sync::LazyLock::new(Style::default);
 
 /// The Sheets of `content.xml`, from one pass over it (spec §9.3).
-struct Tables {
-    sheets: Vec<SheetInfo>,
+pub(super) struct Tables {
+    pub(super) sheets: Vec<SheetInfo>,
     positions: Vec<usize>,
     /// The master page of each Sheet, empty without one.
     masters: Vec<String>,
@@ -414,7 +414,7 @@ impl Tables {
     /// another root or a table without a name;
     /// [`ErrorKind::MemoryBudgetExceeded`] if the Sheets do not fit;
     /// [`ErrorKind::Io`] if reading fails.
-    fn read<R: Read + Seek>(
+    pub(super) fn read<R: Read + Seek>(
         zip: &mut ZipSource<R>,
         sheet: &mut StyleSheet,
         budget: &mut MemoryBudget,

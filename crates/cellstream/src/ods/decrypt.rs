@@ -17,7 +17,7 @@ use super::settings::SETTINGS;
 use super::styles::STYLES;
 use super::{CONTENT, LOEXT_NS, MANIFEST_NS, corrupt};
 use crate::encryption::{self, base64};
-use crate::memory::MemoryBudget;
+use crate::memory::{Charge, MemoryBudget};
 use crate::options::CommonOptions;
 use crate::temp::TempFile;
 use crate::xml_reader::{Element, XmlEvent, XmlReader};
@@ -85,8 +85,8 @@ impl<R: Read + Seek> Seek for Package<R> {
 }
 
 /// The package in `source`, a spreadsheet, whose entries read in clear with
-/// the password of `options`; one without a manifest is not encrypted (spec
-/// §9.3, user decision in 6.10).
+/// the password of `options`, and whether it was encrypted; one without a
+/// manifest is not (spec §9.3, user decision in 6.10).
 ///
 /// # Errors
 ///
@@ -103,13 +103,13 @@ pub(super) fn open<R: Read + Seek>(
     source: R,
     options: &CommonOptions,
     budget: &mut MemoryBudget,
-) -> Result<ZipSource<Package<R>>> {
+) -> Result<(ZipSource<Package<R>>, bool)> {
     let mut zip = ZipSource::new(Package::Source(source), budget)?;
     check_mimetype(&mut zip)?;
     let Some(encryption) = Encryption::read(&mut zip, budget)? else {
-        return Ok(zip);
+        return Ok((zip, false));
     };
-    let is_whole = encryption.parts[Kind::Whole as usize].is_some();
+    let is_whole = matches!(encryption.parts.get(Kind::Whole as usize), Some(Some(_)));
     let mut parts = encryption.parts.into_iter().flatten();
     let first = parts.next().ok_or_else(broken_manifest)?.finish()?;
     let Some(password) = options.password() else {
@@ -123,7 +123,7 @@ pub(super) fn open<R: Read + Seek>(
             let part = part.finish()?;
             zip.decrypt(&part.path, part.cipher(password)?, part.size);
         }
-        return Ok(zip);
+        return Ok((zip, true));
     }
     // The archive needs a seek, and the package is compressed.
     let mut file = options.temp_dir(true).file()?;
@@ -138,7 +138,7 @@ pub(super) fn open<R: Read + Seek>(
     check_mimetype(&mut zip)?;
     match Encryption::read(&mut zip, budget)? {
         Some(_) => Err(unknown("the package in it is encrypted too")),
-        None => Ok(zip),
+        None => Ok((zip, true)),
     }
 }
 
@@ -154,7 +154,7 @@ fn missing_part() -> Error {
 #[cfg(fuzzing)]
 pub(crate) fn fuzz_manifest(data: &[u8], budget: &mut MemoryBudget) {
     let mut xml = XmlReader::new(data, MANIFEST);
-    let Ok(Some(encryption)) = Encryption::parse(&mut xml, budget) else {
+    let Ok(Some(encryption)) = Encryption::parse(&mut xml, budget, None) else {
         return;
     };
     for part in encryption.parts.into_iter().flatten() {
@@ -201,8 +201,9 @@ impl Kind {
 
 /// What the manifest says of the encryption.
 struct Encryption {
-    /// At most one [`Draft`] for each [`Kind`].
-    parts: [Option<Draft>; 6],
+    /// At most one [`Draft`] for each [`Kind`], in the slot of its number;
+    /// after those, every one when the caller asks for them.
+    parts: Vec<Option<Draft>>,
 }
 
 impl Encryption {
@@ -222,16 +223,20 @@ impl Encryption {
             return Ok(None);
         };
         let mut xml = XmlReader::new(BufReader::new(entry), MANIFEST);
-        let read = Self::parse(&mut xml, budget);
+        let read = Self::parse(&mut xml, budget, None);
         xml.release(budget);
         read
     }
 
+    /// With `every`, each encrypted entry has its slot, counted in it.
     fn parse<B: BufRead>(
         xml: &mut XmlReader<B>,
         budget: &mut MemoryBudget,
+        mut every: Option<&mut Charge>,
     ) -> Result<Option<Self>> {
-        let mut parts = [const { None }; 6];
+        let mut parts: Vec<Option<Draft>> = std::iter::repeat_with(|| None)
+            .take(if every.is_some() { 0 } else { 6 })
+            .collect();
         let mut encrypted = false;
         let mut depth = 0_usize;
         // The open file entry, and the slot of the encryption data in it.
@@ -252,11 +257,22 @@ impl Encryption {
                         file = Some(Draft::of(&element)?);
                     } else if element.is(MANIFEST_NS, "encryption-data") {
                         encrypted = true;
-                        // Of two for one part, the first.
-                        slot = file.as_ref().map(|file| file.kind as usize);
-                        slot = slot.filter(|slot| parts[*slot].is_none());
-                        if let Some(slot) = slot {
-                            parts[slot] = file.take();
+                        if let Some(charge) = every.as_deref_mut() {
+                            slot = None;
+                            if let Some(file) = file.take() {
+                                // Its strings are a few hundred bytes.
+                                let bytes = size_of::<Draft>() + file.path.len() + 256;
+                                charge.add(budget, bytes)?;
+                                slot = Some(parts.len());
+                                parts.push(Some(file));
+                            }
+                        } else {
+                            // Of two for one part, the first.
+                            slot = file.as_ref().map(|file| file.kind as usize);
+                            slot = slot.filter(|slot| parts[*slot].is_none());
+                            if let Some(slot) = slot {
+                                parts[slot] = file.take();
+                            }
                         }
                     }
                     if let Some(part) = slot.and_then(|slot| parts[slot].as_mut()) {
@@ -269,6 +285,41 @@ impl Encryption {
             }
         }
     }
+}
+
+/// Makes every encrypted entry of `zip`, which `password` opened, read in
+/// clear: also those that [`open`] leaves, which only the Editor copies.
+///
+/// # Errors
+///
+/// Those of [`open`].
+pub(super) fn decrypt_rest<R: Read + Seek>(
+    zip: &mut ZipSource<R>,
+    password: &str,
+    budget: &mut MemoryBudget,
+) -> Result<()> {
+    let Some(entry) = zip.entry(MANIFEST)? else {
+        return Ok(());
+    };
+    let mut xml = XmlReader::new(BufReader::new(entry), MANIFEST);
+    let mut charge = Charge::default();
+    let read = Encryption::parse(&mut xml, budget, Some(&mut charge));
+    xml.release(budget);
+    let done = read.and_then(|encryption| {
+        let drafts = encryption.into_iter().flat_map(|e| e.parts);
+        // The first six slots are those of [`Kind`], empty here.
+        for part in drafts.flatten() {
+            let part = part.finish()?;
+            if zip.is_decrypted(&part.path) {
+                continue;
+            }
+            let cipher = part.open(zip, password)?;
+            zip.decrypt(&part.path, cipher, part.size);
+        }
+        Ok(())
+    });
+    charge.clear(budget);
+    done
 }
 
 /// The attributes of the encryption of a file entry as they are in the

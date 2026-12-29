@@ -121,6 +121,12 @@ impl<R: Read + Seek> ZipSource<R> {
         self.encrypted.push((part_key(name), cipher, size));
     }
 
+    /// Whether [`Self::decrypt`] was given the part `name`.
+    pub(crate) fn is_decrypted(&self, name: &str) -> bool {
+        let key = part_key(name);
+        self.encrypted.iter().any(|(part, ..)| *part == key)
+    }
+
     /// The entry at `index` of [`Self::names`] as the archive stores it, to
     /// copy it without decompressing it: an encrypted or broken one included.
     ///
