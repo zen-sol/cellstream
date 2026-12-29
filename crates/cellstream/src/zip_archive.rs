@@ -25,6 +25,10 @@ use crate::memory::{Charge, MemoryBudget};
 use crate::zip_source::{RawEntry, name_bytes};
 use crate::{Error, ErrorKind, Location, Result};
 
+/// Bytes of a part buffered before they go to the archive, and of each copy
+/// from a temporary file.
+pub(crate) const CHUNK: usize = 64 * 1024;
+
 /// The most uncompressed bytes in one entry written a piece at a time: 4 GiB
 /// less one byte, since `0xFFFF_FFFF` in a size field means Zip64 (APPNOTE
 /// 4.4.8, 4.5.3).
@@ -574,6 +578,11 @@ impl<W: Write> Deflated<W> {
         self.encoder.write_all(bytes)?;
         self.crc.update(bytes);
         Ok(())
+    }
+
+    /// The sink, to take what it holds.
+    pub(crate) fn sink(&mut self) -> &mut W {
+        self.encoder.sink()
     }
 
     /// Ends the stream with its last block and returns the sink and the CRC.

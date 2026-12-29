@@ -1290,7 +1290,7 @@ fn check_name(name: &str, others: &[String]) -> Result<()> {
 
 /// Appends `table:number-{what}-repeated` for `count` repetitions, if more
 /// than one (ODF 1.4 Part 3 §19.679, §19.681).
-fn push_repeated(xml: &mut String, what: &str, count: u32) {
+pub(super) fn push_repeated(xml: &mut String, what: &str, count: u32) {
     if count > 1 {
         let _ = write!(xml, " table:number-{what}-repeated=\"{count}\"");
     }
@@ -1375,6 +1375,21 @@ fn push_cell(
     if let Some(range) = anchor {
         push_spans(xml, range);
     }
+    push_value(xml, cell);
+    if matches!(cell.value, Prepared::Empty) {
+        xml.push_str("/>");
+        return;
+    }
+    xml.push('>');
+    push_paragraphs(xml, cell);
+    for piece in ["</", element, ">"] {
+        xml.push_str(piece);
+    }
+}
+
+/// Appends the attributes of the Formula and of the Value of `cell` to the
+/// open tag of its element.
+pub(super) fn push_value(xml: &mut String, cell: &Ready) {
     // ODF 1.4 Part 3 §19.683, §19.684: the size of an array Formula.
     if let Some((columns, rows)) = cell.matrix {
         let _ = write!(
@@ -1389,55 +1404,50 @@ fn push_cell(
         push_attribute(xml, &formula.text);
         xml.push('"');
     }
-    let mut push_value = |kind: &str, attribute: &str, text: &str| {
-        for piece in [
-            " office:value-type=\"",
-            kind,
-            "\" office:",
-            attribute,
-            "=\"",
-            text,
-            "\">",
-        ] {
-            xml.push_str(piece);
-        }
+    let (kind, attribute, text) = match &cell.value {
+        Prepared::Empty => return,
+        Prepared::String(_) => return xml.push_str(" office:value-type=\"string\""),
+        Prepared::Number(text) => ("float", "value", text.as_str()),
+        Prepared::Bool(true) => ("boolean", "boolean-value", "true"),
+        Prepared::Bool(false) => ("boolean", "boolean-value", "false"),
+        Prepared::Date(text) => ("date", "date-value", text.as_str()),
+        Prepared::Duration(text) => ("time", "time-value", text.as_str()),
+        // ODF 1.4 Part 3 §19.389 `error`, the code in office:string-value
+        // and as the text (spec §9.3, Q23).
+        Prepared::Error(code) => ("error", "string-value", *code),
+    };
+    for piece in [
+        " office:value-type=\"",
+        kind,
+        "\" office:",
+        attribute,
+        "=\"",
+        text,
+        "\"",
+    ] {
+        xml.push_str(piece);
+    }
+}
+
+/// Appends the paragraphs of `cell`, the content of its element.
+pub(super) fn push_paragraphs(xml: &mut String, cell: &Ready) {
+    let text = match &cell.value {
+        Prepared::Empty => return,
+        Prepared::String(paragraphs) => return xml.push_str(paragraphs),
+        Prepared::Error(code) => *code,
         // Spec §9.3 (#850): PhpSpreadsheet skips a Cell without a paragraph;
         // with an empty one LibreOffice drops a zero Cached Result and
         // calculates the Formula again.
-        if cell.formula.is_some() && matches!(text, "0" | "false" | "PT00H00M00S") {
-            let _ = write!(xml, "<text:p>{text}</text:p></");
-        } else {
-            xml.push_str("<text:p/></");
-        }
-        xml.push_str(element);
-        xml.push('>');
+        Prepared::Number(text) if text == "0" => "0",
+        Prepared::Bool(false) => "false",
+        Prepared::Duration(text) if text == "PT00H00M00S" => "PT00H00M00S",
+        _ => "",
     };
-    match &cell.value {
-        Prepared::Empty => xml.push_str("/>"),
-        Prepared::Number(text) => push_value("float", "value", text),
-        Prepared::Bool(true) => push_value("boolean", "boolean-value", "true"),
-        Prepared::Bool(false) => push_value("boolean", "boolean-value", "false"),
-        Prepared::Date(text) => push_value("date", "date-value", text),
-        Prepared::Duration(text) => push_value("time", "time-value", text),
-        Prepared::String(paragraphs) => {
-            for piece in [
-                " office:value-type=\"string\">",
-                paragraphs,
-                "</",
-                element,
-                ">",
-            ] {
-                xml.push_str(piece);
-            }
-        }
-        // ODF 1.4 Part 3 §19.389 `error`, the code in office:string-value
-        // and as the text (spec §9.3, Q23).
-        Prepared::Error(code) => {
-            let _ = write!(
-                xml,
-                " office:value-type=\"error\" office:string-value=\"{code}\">\
-                 <text:p>{code}</text:p></{element}>"
-            );
+    if text.is_empty() || cell.formula.is_none() && !matches!(cell.value, Prepared::Error(_)) {
+        xml.push_str("<text:p/>");
+    } else {
+        for piece in ["<text:p>", text, "</text:p>"] {
+            xml.push_str(piece);
         }
     }
 }
@@ -1483,7 +1493,7 @@ const ERROR_VALUES: [ErrorValue; 7] = [
 
 /// A Cell checked and ready to become a `table:table-cell`: its
 /// `table:formula`, if any, and its Value.
-struct Ready {
+pub(super) struct Ready {
     formula: Option<WrittenFormula>,
     value: Prepared,
     /// The columns and rows of an array Formula.
@@ -1491,8 +1501,13 @@ struct Ready {
 }
 
 impl Ready {
+    /// Whether it has neither a Formula nor a Value.
+    pub(super) fn is_empty(&self) -> bool {
+        self.formula.is_none() && matches!(self.value, Prepared::Empty)
+    }
+
     /// The heap bytes it holds, for the row buffer (spec §10).
-    fn bytes(&self) -> usize {
+    pub(super) fn bytes(&self) -> usize {
         let value = match &self.value {
             Prepared::Number(text)
             | Prepared::Date(text)
@@ -1507,7 +1522,11 @@ impl Ready {
 
 /// The content of `input`, at `at`, as a `table:table-cell` (spec §5.2, §9.3);
 /// `in_array` if the range of an array Formula holds the Cell.
-fn prepare(input: &CellInput<'_>, (row, column): (u32, u16), in_array: bool) -> Result<Ready> {
+pub(super) fn prepare(
+    input: &CellInput<'_>,
+    (row, column): (u32, u16),
+    in_array: bool,
+) -> Result<Ready> {
     let formula = input.formula.map(formula::ods_text).transpose()?;
     let value = match input.value.text() {
         // Spec §5.2: an empty String as Cached Result stays a String, an

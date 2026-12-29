@@ -29,7 +29,7 @@ use crate::ErrorKind;
 
 /// The depth of a `table:table` of the spreadsheet: `office:document-content`,
 /// `office:body`, `office:spreadsheet`, `table:table`.
-const TABLE_DEPTH: usize = 4;
+pub(super) const TABLE_DEPTH: usize = 4;
 
 /// The reader of the rows of one Sheet.
 pub(super) struct SheetReader<R> {
@@ -106,11 +106,11 @@ impl ColumnRun {
 }
 
 /// The attributes of a `table:table-row` (ODF 1.4 Part 3 §9.1.3).
-struct RowStart {
+pub(super) struct RowStart {
     /// §19.615 table:default-cell-style-name.
-    style: Option<StyleId>,
+    pub(super) style: Option<StyleId>,
     /// §19.684 table:number-rows-repeated.
-    repeat: u64,
+    pub(super) repeat: u64,
 }
 
 /// The Cell being read.
@@ -1316,7 +1316,7 @@ impl NextRow {
 
 /// Where the row `row`, or its Cell at `column`, of the Sheet `sheet` is;
 /// an index past the grid is left out.
-fn place(sheet: &str, row: u64, column: Option<u64>) -> Location {
+pub(super) fn place(sheet: &str, row: u64, column: Option<u64>) -> Location {
     let mut at = Location::default().with_sheet(sheet).with_part(CONTENT);
     if let Ok(row) = u32::try_from(row) {
         at = at.with_row(row);
@@ -1335,7 +1335,11 @@ fn place(sheet: &str, row: u64, column: Option<u64>) -> Location {
 /// [`ErrorKind::Corrupt`] at `at` if it is not a positive integer (§18.2;
 /// spec §9.0, user decision in 6.12). A Location is a String to copy: `at`
 /// makes it only then.
-fn repeated(text: Option<Cow<'_, str>>, name: &str, at: impl FnOnce() -> Location) -> Result<u64> {
+pub(super) fn repeated(
+    text: Option<Cow<'_, str>>,
+    name: &str,
+    at: impl FnOnce() -> Location,
+) -> Result<u64> {
     let Some(text) = text else {
         return Ok(1);
     };
@@ -1352,7 +1356,7 @@ fn repeated(text: Option<Cow<'_, str>>, name: &str, at: impl FnOnce() -> Locatio
 ///
 /// [`ErrorKind::Corrupt`] for attributes that are not well formed or a
 /// repetition that is not a positive integer.
-fn row_start(
+pub(super) fn row_start(
     element: &Element<'_>,
     styles: &CellStyles,
     at: impl FnOnce() -> Location,
@@ -1401,7 +1405,7 @@ fn column_width(
 /// # Errors
 ///
 /// [`ErrorKind::Corrupt`] for an attribute that cannot be read.
-fn default_style(element: &Element<'_>, styles: &CellStyles) -> Result<Option<StyleId>> {
+pub(super) fn default_style(element: &Element<'_>, styles: &CellStyles) -> Result<Option<StyleId>> {
     let name = element.attribute(Some(TABLE_NS), "default-cell-style-name")?;
     Ok(name.map(|name| styles.id(&name)))
 }

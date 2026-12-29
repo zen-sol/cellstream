@@ -37,11 +37,11 @@ impl OpenedPath {
     }
 }
 
-/// What a change of an ods gives, until ods takes changes.
+/// What a new row or a Style in an ods gives, until ods takes them.
 fn not_yet() -> Error {
     Error::new(
         ErrorKind::UnsupportedFormat,
-        "changing the Cells of an ods is not supported yet",
+        "adding rows and changing Styles in an ods is not supported yet",
     )
 }
 
@@ -49,8 +49,8 @@ fn not_yet() -> Error {
 /// the same one, with what no change touches as it was, also what cellstream
 /// does not read, such as charts and macros.
 ///
-/// xlsx and ods for now, ods without a change to its Cells: the other File
-/// Formats give [`ErrorKind::UnsupportedFormat`].
+/// xlsx and ods for now, and of an ods only the Values of its Cells change:
+/// the other File Formats give [`ErrorKind::UnsupportedFormat`].
 ///
 /// Saving closes the Editor; dropping it discards the changes. Nothing
 /// checks whether another program changed the file in the meantime: the last
@@ -161,7 +161,7 @@ impl<R: Read + Seek> Editor<R> {
     pub fn set_cell(&mut self, row: u32, column: u16, cell: CellInput<'_>) -> Result<()> {
         match self {
             Self::Xlsx(editor) => editor.set_cell(row, column, cell),
-            Self::Ods(_) => Err(not_yet()),
+            Self::Ods(editor) => editor.set_cell(row, column, cell),
         }
     }
 
