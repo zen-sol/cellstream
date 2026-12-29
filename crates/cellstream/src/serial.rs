@@ -175,7 +175,7 @@ pub(crate) enum DateSystem {
 }
 
 /// What a date Number Format shows of a serial (spec §5.1).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum DateKind {
     /// A date without time.
     Date,

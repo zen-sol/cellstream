@@ -10,8 +10,8 @@ use std::fs;
 use std::io::{Cursor, Read, Write};
 
 use cellstream::{
-    CellInput, CellRange, EditOptions, Editor, Error, ErrorKind, Format, ReadOptions, Reader,
-    SaveOptions, Style, Value, WriteOptions, Writer, edit_path,
+    CellInput, EditOptions, Editor, ErrorKind, Format, ReadOptions, Reader, SaveOptions, Value,
+    WriteOptions, Writer, edit_path,
 };
 
 #[path = "common/files.rs"]
@@ -147,19 +147,10 @@ fn the_sheets_of_an_ods_are_those_of_the_reader() {
 
 // Spec §9.6: an operation whose box is open is UnsupportedFormat.
 #[test]
-fn an_ods_takes_no_new_row_and_no_style_yet() {
+fn an_ods_takes_no_new_row_yet() {
     let mut editor = open(written(None), EditOptions::default()).unwrap();
-    let range: CellRange = "A1".parse().unwrap();
-    let style = Style::default();
-    let errors: [Result<(), Error>; 4] = [
-        editor.append_row([(0, CellInput::new(1.0))]),
-        editor.add_style(&style).map(drop),
-        editor.set_style(range, &style),
-        editor.clear_style(range),
-    ];
-    for error in errors {
-        assert_eq!(error.unwrap_err().kind(), ErrorKind::UnsupportedFormat);
-    }
+    let error = editor.append_row([(0, CellInput::new(1.0))]).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::UnsupportedFormat);
 }
 
 // Spec §9.6: any change breaks the signature of the document; that of the

@@ -7,7 +7,7 @@
 use std::io::Cursor;
 
 use cellstream::{
-    CellInput, Date, DateTime, Duration, EditOptions, Editor, ErrorKind, ErrorValue, Format,
+    CellInput, Date, DateTime, Duration, EditOptions, Editor, ErrorKind, ErrorValue, Font, Format,
     ReadOptions, Reader, RichText, SaveOptions, SheetOptions, SheetVisibility, Style, TextRun,
     Value, WriteOptions, Writer,
 };
@@ -17,11 +17,11 @@ use crate::editor::{changed_part, same};
 
 const CONTENT: &str = "content.xml";
 
-fn open(file: Vec<u8>) -> Editor<Cursor<Vec<u8>>> {
+pub(crate) fn open(file: Vec<u8>) -> Editor<Cursor<Vec<u8>>> {
     Editor::open(Cursor::new(file), EditOptions::default()).unwrap()
 }
 
-fn try_save(editor: Editor<Cursor<Vec<u8>>>) -> cellstream::Result<Vec<u8>> {
+pub(crate) fn try_save(editor: Editor<Cursor<Vec<u8>>>) -> cellstream::Result<Vec<u8>> {
     editor.save(Vec::new(), SaveOptions::default())
 }
 
@@ -35,19 +35,19 @@ fn edited(file: Vec<u8>, cells: &[(u32, u16, Value<'_>)]) -> cellstream::Result<
 }
 
 /// The text of `content.xml` in `file`.
-fn content(file: &[u8]) -> String {
+pub(crate) fn content(file: &[u8]) -> String {
     let mut zip = zip::ZipArchive::new(Cursor::new(file)).unwrap();
     std::io::read_to_string(zip.by_name(CONTENT).unwrap()).unwrap()
 }
 
 /// An ods whose first Sheet, `Data`, has `rows` as its rows; its automatic
 /// cell styles are `date`, `bold` and `time`.
-fn ods(rows: &str) -> Vec<u8> {
+pub(crate) fn ods(rows: &str) -> Vec<u8> {
     ods_table(&format!("<table:table-column/>{rows}"))
 }
 
 /// An ods whose first Sheet, `Data`, has `inner` as its content.
-fn ods_table(inner: &str) -> Vec<u8> {
+pub(crate) fn ods_table(inner: &str) -> Vec<u8> {
     let mut writer = Writer::create(Vec::new(), Format::Ods, WriteOptions::default()).unwrap();
     writer.start_sheet("Data", &[]).unwrap();
     writer.start_sheet("Other", &[]).unwrap();
@@ -83,7 +83,7 @@ fn table(file: &[u8]) -> String {
 }
 
 /// The rows of the first table of `file`, made by [`ods`].
-fn rows(file: &[u8]) -> String {
+pub(crate) fn rows(file: &[u8]) -> String {
     let table = table(file);
     table
         .strip_prefix("<table:table-column/>")
@@ -92,10 +92,10 @@ fn rows(file: &[u8]) -> String {
 }
 
 /// A Cell read: its row, its column, its Value and its Style.
-type Read = (u32, u16, String, Style);
+pub(crate) type Read = (u32, u16, String, Style);
 
 /// Every Cell of the Sheet `sheet`.
-fn cells(file: &[u8], sheet: usize) -> Vec<Read> {
+pub(crate) fn cells(file: &[u8], sheet: usize) -> Vec<Read> {
     let mut reader = Reader::open(Cursor::new(file.to_vec()), ReadOptions::default()).unwrap();
     reader.select_sheet(sheet).unwrap();
     let mut found = Vec::new();
@@ -126,7 +126,7 @@ fn number(n: f64) -> String {
     format!("{:?}", Value::Number(n))
 }
 
-const ONE: &str = r#"<table:table-cell office:value-type="float" office:value="1"><text:p>1</text:p></table:table-cell>"#;
+pub(crate) const ONE: &str = r#"<table:table-cell office:value-type="float" office:value="1"><text:p>1</text:p></table:table-cell>"#;
 
 // Spec §9.6: a new Value takes the place of the old one, and what no change
 // touches stays as it was, byte for byte.
@@ -449,7 +449,9 @@ fn the_changes_go_to_the_current_sheet_of_an_ods() {
 fn what_an_ods_cannot_hold_is_refused_at_once() {
     let mut writer = Writer::create(Vec::new(), Format::Ods, WriteOptions::default()).unwrap();
     let foreign = writer.add_style(Style::default()).unwrap();
-    let rich = RichText::new([TextRun::new("a")]);
+    let mut nameless = Font::default();
+    nameless.name = Some(String::new());
+    let rich = RichText::new([TextRun::new("a").with_font(nameless)]);
     let file = ods(&format!("<table:table-row>{ONE}</table:table-row>"));
     let mut editor = open(file.clone());
     let one = || CellInput::new(1.0);
@@ -468,7 +470,7 @@ fn what_an_ods_cannot_hold_is_refused_at_once() {
             one().with_formula("1+1"),
             ErrorKind::UnsupportedFormat,
         ),
-        (0, 0, rich, ErrorKind::UnsupportedFormat),
+        (0, 0, rich, ErrorKind::InvalidValue),
     ];
     for (row, column, cell, kind) in refused {
         let error = editor.set_cell(row, column, cell).unwrap_err();
@@ -490,19 +492,11 @@ fn what_a_cell_does_not_take_yet_is_refused_in_save() {
         <table:table-cell table:formula=\"of:=1\" table:number-matrix-columns-spanned=\"1\" \
          table:number-matrix-rows-spanned=\"1\" office:value-type=\"float\" office:value=\"1\"/>\
         <table:table-cell table:formula=\"of:=#N/A\" office:value-type=\"error\" \
-         office:string-value=\"#N/A\"><text:p>#N/A</text:p></table:table-cell>\
-        <table:table-cell table:style-name=\"time\"/>\
-        <table:table-cell table:style-name=\"date\"/></table:table-row>";
-    let day = Date::new(2026, 12, 29).unwrap();
-    let span = Duration::from_micros(1);
+         office:string-value=\"#N/A\"><text:p>#N/A</text:p></table:table-cell></table:table-row>";
     for (column, value) in [
         (1, Value::Number(1.0)),
         (1, Value::Empty),
         (2, Value::Number(1.0)),
-        (3, Value::Date(day)),
-        (4, Value::Date(day)),
-        (5, Value::Duration(span)),
-        (9, Value::Date(day)),
     ] {
         let error = edited(ods(row), &[(0, column, value)]).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::UnsupportedFormat, "{error}");

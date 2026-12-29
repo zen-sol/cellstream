@@ -10,27 +10,31 @@ use std::marker::PhantomData;
 use std::path::Path;
 
 use super::decrypt::{self, MANIFEST, Package};
+use super::edit_styles::NewStyles;
 use super::package::{Out, StartKey, add_encrypted, deflate_waiting};
 use super::reader::Tables;
-use super::rewrite::{self, CHANGE_ESTIMATE, Change, Changes};
+use super::rewrite::{self, CHANGE_ESTIMATE, Change, Changes, Edits};
 use super::styles::{CellStyles, StyleSheet};
-use super::writer::prepare;
+use super::writer::{check_font_name, prepare};
 use super::{CONTENT, MANIFEST_NS, MEDIA_TYPE, corrupt};
 use crate::editor::OpenedPath;
 use crate::grid::{GRID, MAX_COLUMN, MAX_ROW};
 use crate::memory::{Charge, MemoryBudget};
+use crate::number_format::ods::approximate_style;
 use crate::options::Password;
 use crate::output::SiblingFile;
 use crate::reader::find_sheet;
-use crate::serial::{DateKind, duration_serial};
+use crate::serial::{DateKind, date_serial_and_format, duration_serial};
+use crate::style::{StyleRegistry, validate_font};
 use crate::xlsx::edit_strings::{Added, Root, edit_root};
-use crate::xml::push_attribute;
+use crate::xlsx::edit_styles::{EDIT_ESTIMATE, StyleEdit};
+use crate::xml::{check_xml_text, push_attribute};
 use crate::xml_reader::{Element, XmlEvent, XmlReader};
 use crate::zip_archive::ZipArchive;
 use crate::zip_source::{ZipSource, entry_error, part_key};
 use crate::{
-    CellInput, EditOptions, Error, ErrorKind, Format, Location, Result, SaveOptions, SheetInfo,
-    SheetSelector, SheetVisibility, Value, WriteOptions,
+    CellInput, CellRange, EditOptions, Error, ErrorKind, Font, Format, Location, Result,
+    SaveOptions, SheetInfo, SheetSelector, SheetVisibility, Style, StyleId, Value, WriteOptions,
 };
 
 /// The signature of the document (ODF 1.4 Part 2 §5).
@@ -39,7 +43,7 @@ const SIGNATURES: &str = "META-INF/documentsignatures.xml";
 /// Editing of an existing ods Workbook: what no change touches is saved as
 /// it was.
 ///
-/// Its Cells take new Values, not yet Formulas and Styles; it is saved also
+/// Its Cells take new Values and Styles, not yet Formulas; it is saved also
 /// with another password or without one.
 ///
 /// # Examples
@@ -69,6 +73,10 @@ pub struct Editor<R> {
     changes: Changes,
     /// The bytes of `changes` in the budget.
     changes_charge: Charge,
+    /// The Styles given, `None` until the first one.
+    registry: Option<StyleRegistry>,
+    /// What changes in the Styles of the Cells, in order.
+    style_edits: Vec<StyleEdit>,
     /// The mimetype is that of a spreadsheet template.
     template: bool,
     /// The path the Workbook was opened from, `None` for a source.
@@ -141,6 +149,8 @@ impl<R: Read + Seek> Editor<R> {
             current,
             changes: Changes::new(),
             changes_charge: Charge::default(),
+            registry: None,
+            style_edits: Vec::new(),
             template: mimetype != MEDIA_TYPE.as_bytes(),
             opened: None,
             password: options
@@ -180,20 +190,28 @@ impl<R: Read + Seek> Editor<R> {
     /// order, and on a Cell the last one counts. [`Value::Empty`] takes the
     /// Value away and leaves the Style.
     ///
-    /// Formulas, Styles and Rich Texts cannot be given yet, and
-    /// [`save`](Self::save) refuses for now a date in a Cell whose Number
-    /// Format does not show it, and a change of a Cell that a merge covers or
-    /// that has an array Formula. The Cached Results of the other Formulas
-    /// stay as they were.
+    /// A date in a Cell whose Number Format does not show it takes the default
+    /// one of its type. The runs of a Rich Text take what they do not say from
+    /// the Font of the Cell.
+    ///
+    /// A Style of the `cell`, one of [`add_style`](Self::add_style), changes
+    /// only what it says, as [`set_style`](Self::set_style) of that Cell. Its
+    /// Number Format always wins: under one of another type a date is written
+    /// as its serial, a Number, as [`ods::Writer`](crate::ods::Writer) does.
+    ///
+    /// A Formula cannot be given yet, and [`save`](Self::save) refuses for now
+    /// a change of a Cell that a merge covers or that has an array Formula.
+    /// The Cached Results of the other Formulas stay as they were.
     ///
     /// # Errors
     ///
-    /// - [`ErrorKind::Usage`] for a Workbook without a Sheet, a
-    ///   [`StyleId`](crate::StyleId), which this Editor does not give yet, an
-    ///   array kind without a Formula or an array range without a kind;
+    /// - [`ErrorKind::Usage`] for a Workbook without a Sheet, a [`StyleId`] of
+    ///   another object, an array kind without a Formula or an array range
+    ///   without a kind;
     /// - [`ErrorKind::LimitExceeded`] for a Cell past the grid;
-    /// - [`ErrorKind::InvalidValue`] for a Value that ods cannot hold;
-    /// - [`ErrorKind::UnsupportedFormat`] for a Formula or a Rich Text;
+    /// - [`ErrorKind::InvalidValue`] for a Value that ods cannot hold, also in
+    ///   the Font of a run;
+    /// - [`ErrorKind::UnsupportedFormat`] for a Formula;
     /// - [`ErrorKind::MemoryBudgetExceeded`] if the changes do not fit.
     ///
     /// # Examples
@@ -224,28 +242,162 @@ impl<R: Read + Seek> Editor<R> {
         reason = "the signature of spec §6, like Writer::add_row"
     )]
     pub fn set_cell(&mut self, row: u32, column: u16, cell: CellInput<'_>) -> Result<()> {
+        let (sheet, at) = self.current_sheet()?;
+        let at = at.with_row(row).with_column(column);
+        let change = change(row, column, &cell).map_err(|error| error.with_location(at.clone()))?;
+        let style = match (&self.registry, cell.style) {
+            (Some(registry), id) => registry.own(id, &at)?,
+            (None, None) => None,
+            (None, Some(_)) => return Err(Error::unknown_style().with_location(at)),
+        };
+        let range = CellRange::new(row, column, row, column).filter(|_| style.is_some());
+        let key = (sheet, row, column);
+        let (old, estimate) = match self.changes.get(&key) {
+            Some(change) => (change.bytes(), 0),
+            None => (0, CHANGE_ESTIMATE),
+        };
+        let estimate = estimate + range.map_or(0, |_| EDIT_ESTIMATE);
+        self.changes_charge
+            .add(&mut self.budget, estimate + change.bytes())
+            .map_err(|error| error.with_location(at))?;
+        self.changes_charge.give_back(&mut self.budget, old);
+        self.changes.insert(key, change);
+        self.style_edits.extend(range.map(|range| StyleEdit {
+            sheet,
+            range,
+            style,
+        }));
+        Ok(())
+    }
+
+    /// The index of the current Sheet, and its place in an error.
+    fn current_sheet(&self) -> Result<(usize, Location)> {
         let Some(sheet) = self.current else {
             let why = "the Workbook has no Sheet to change";
             return Err(Error::new(ErrorKind::Usage, why));
         };
         let name = self.tables.sheets.get(sheet).map_or("", SheetInfo::name);
-        let at = Location::default().with_sheet(name);
-        let at = |error: Error| error.with_location(at.with_row(row).with_column(column));
-        let change = match change(row, column, &cell) {
-            Ok(change) => change,
-            Err(error) => return Err(at(error)),
+        Ok((sheet, Location::default().with_sheet(name)))
+    }
+
+    /// Registers a Style for [`CellInput::with_style`]; equal ones have one
+    /// [`StyleId`], which holds only for this Editor.
+    ///
+    /// The attributes that ods cannot hold are approximated, as
+    /// [`ods::Writer`](crate::ods::Writer) does by default.
+    ///
+    /// # Errors
+    ///
+    /// - [`ErrorKind::InvalidValue`] for an attribute that no Workbook can
+    ///   hold, such as a rotation past 90 degrees, for an empty font name, for
+    ///   a malformed Number Format, and for a character that XML 1.0 cannot
+    ///   hold in either;
+    /// - [`ErrorKind::MemoryBudgetExceeded`] if the Style does not fit.
+    pub fn add_style(&mut self, style: &Style) -> Result<StyleId> {
+        let registry = match &mut self.registry {
+            Some(registry) => registry,
+            none => none.insert(StyleRegistry::new(&mut self.budget)?),
         };
-        let key = (sheet, row, column);
-        let (old, estimate) = match self.changes.get(&key) {
-            Some(change) => (change.cell.bytes(), 0),
-            None => (0, CHANGE_ESTIMATE),
-        };
-        let bytes = estimate + change.cell.bytes();
+        if let Some(id) = registry.find(style)? {
+            return Ok(id);
+        }
+        check_font(&style.font)?;
+        if let Some(format) = &style.number_format {
+            check_xml_text("Number Format", format)?;
+            approximate_style(format, "N")?;
+        }
+        registry.add(style.clone(), &mut self.budget)
+    }
+
+    /// Changes the Style of the Cells of `range` in the current Sheet, only in
+    /// what `style` says: the rest stays, also what cellstream does not read,
+    /// as the conditional formatting and the attributes for Asian and complex
+    /// text. A Cell with a named style takes a new one, its child.
+    ///
+    /// The Cells that the file does not have are made, empty, with the Style
+    /// of their row or column under this one; equal rows are written once with
+    /// their count, so that `A1:A1048576` writes a few. The range takes no
+    /// more memory than one Cell.
+    ///
+    /// The changes to a Style add up in the order they are given, one property
+    /// at a time; the order against [`set_cell`](Self::set_cell) does not
+    /// count. `Some(false)`, [`Underline::None`](crate::Underline::None),
+    /// [`Script::Baseline`](crate::Script::Baseline) and
+    /// [`HAlign::General`](crate::HAlign::General) take away what the Cell
+    /// has; a fill and a border go only with
+    /// [`clear_style`](Self::clear_style), and a side of the borders is
+    /// replaced whole, line and colour. A rotation takes the place of a
+    /// vertical text, and the other way round.
+    ///
+    /// The runs of a Rich Text that the Cell already has keep their own Fonts,
+    /// and a date that the Cell already has stays one, also under a Number
+    /// Format of another type.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`add_style`](Self::add_style), [`ErrorKind::Usage`] for a
+    /// Workbook without a Sheet and [`ErrorKind::LimitExceeded`] for a range
+    /// past the grid.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use std::io::Cursor;
+    ///
+    /// use cellstream::{Color, EditOptions, SaveOptions, Style, WriteOptions};
+    ///
+    /// let mut writer = cellstream::ods::Writer::create(Vec::new(), WriteOptions::default())?;
+    /// writer.start_sheet("Data", &[])?;
+    /// let file = Cursor::new(writer.finish()?);
+    ///
+    /// let mut editor = cellstream::ods::Editor::open(file, EditOptions::default())?;
+    /// let mut yellow = Style::default();
+    /// yellow.fill = Some(Color::rgb(0xFF, 0xFF, 0));
+    /// editor.set_style("A1:C1".parse()?, &yellow)?;
+    /// editor.clear_style("B1".parse()?)?;
+    /// editor.save(Vec::new(), SaveOptions::default())?;
+    /// # Ok::<(), cellstream::Error>(())
+    /// ```
+    pub fn set_style(&mut self, range: CellRange, style: &Style) -> Result<()> {
+        self.check_range(range)?;
+        let style = self.add_style(style)?;
+        self.edit_style(range, Some(style))
+    }
+
+    /// Takes the whole Style away from the Cells of `range` in the current
+    /// Sheet, which take the default one of the Workbook, not that of their
+    /// row or column. No Cell is made.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] for a Workbook without a Sheet,
+    /// [`ErrorKind::LimitExceeded`] for a range past the grid and
+    /// [`ErrorKind::MemoryBudgetExceeded`] if the change does not fit.
+    pub fn clear_style(&mut self, range: CellRange) -> Result<()> {
+        self.check_range(range)?;
+        self.edit_style(range, None)
+    }
+
+    fn edit_style(&mut self, range: CellRange, style: Option<StyleId>) -> Result<()> {
+        let (sheet, at) = self.current_sheet()?;
         self.changes_charge
-            .add(&mut self.budget, bytes)
-            .map_err(at)?;
-        self.changes_charge.give_back(&mut self.budget, old);
-        self.changes.insert(key, change);
+            .add(&mut self.budget, EDIT_ESTIMATE)
+            .map_err(|error| error.with_location(at))?;
+        self.style_edits.push(StyleEdit {
+            sheet,
+            range,
+            style,
+        });
+        Ok(())
+    }
+
+    /// Checks that `range` is in the grid of the current Sheet.
+    fn check_range(&self, range: CellRange) -> Result<()> {
+        let (_, at) = self.current_sheet()?;
+        if range.last_row() > MAX_ROW || range.last_column() > MAX_COLUMN {
+            let why = "range beyond the 1,048,576 rows or the 16,384 columns of ods";
+            return Err(Error::new(ErrorKind::LimitExceeded, why).with_location(at));
+        }
         Ok(())
     }
 
@@ -279,19 +431,36 @@ impl<R: Read + Seek> Editor<R> {
             decrypt::decrypt_rest(&mut self.zip, password, &mut self.budget)?;
         }
         let key = password.map(|Password(password)| StartKey::of(&password));
-        let mut changes = std::mem::take(&mut self.changes);
-        let mut styles = CellStyles::default();
-        if changes.values().any(|change| change.date.is_some()) {
-            styles = self.styles()?;
+        let changes = std::mem::take(&mut self.changes);
+        let style_edits = std::mem::take(&mut self.style_edits);
+        let mut registry = self.registry.take();
+        let mut styles = None;
+        if !style_edits.is_empty() || changes.values().any(Change::needs_styles) {
+            let read = self.styles()?;
+            styles = Some(NewStyles::read(&mut self.zip, read, &mut self.budget)?);
         }
         let mut sheets = BTreeMap::new();
-        for &(sheet, ..) in changes.keys() {
+        let restyled = style_edits.iter().map(|edit| edit.sheet);
+        for sheet in changes.keys().map(|&(sheet, ..)| sheet).chain(restyled) {
             let tables = &self.tables;
             if let Some((place, info)) = tables.positions.get(sheet).zip(tables.sheets.get(sheet)) {
                 sheets
                     .entry(*place)
                     .or_insert_with(|| (sheet, info.name().to_owned()));
             }
+        }
+        let mut pending = (!sheets.is_empty()).then_some(Edits {
+            changes: &changes,
+            restyled: &style_edits,
+            registry: &mut registry,
+            sheets,
+            styles: styles.as_mut(),
+        });
+        // The new styles come before the rows, which say what they are.
+        if let Some(edits) = pending.as_mut().filter(|edits| edits.styles.is_some()) {
+            let mut drop = |_: &[u8], _: &mut MemoryBudget| Ok(());
+            let (zip, budget) = (&mut self.zip, &mut self.budget);
+            give_part(zip, CONTENT, Some(edits), &mut drop, budget)?;
         }
         // Spec §6: the parts written anew have the default level.
         let level = WriteOptions::default().deflate_level()?;
@@ -309,23 +478,21 @@ impl<R: Read + Seek> Editor<R> {
             }
             let decrypted = self.zip.is_decrypted(&name);
             let mut edits = None;
-            if !sheets.is_empty() && part_key(&name) == part_key(CONTENT) {
-                edits = Some(Edits {
-                    changes: &mut changes,
-                    sheets: std::mem::take(&mut sheets),
-                    styles: std::mem::take(&mut styles),
-                });
+            if part_key(&name) == part_key(CONTENT) {
+                edits = pending.take();
             }
             // ODF 1.4 Part 2 §3.4: the mimetype, the manifest and a folder
             // stay in clear, and a signature of macros is encrypted too.
             let encrypt = name != "mimetype" && !name.ends_with('/');
             let data = match &key {
-                Some(key) if encrypt => Some(self.encrypt(&mut copy, key, &name, edits)?),
+                Some(key) if encrypt => {
+                    Some(self.encrypt(&mut copy, key, &name, edits.as_mut())?)
+                }
                 _ if decrypted || edits.is_some() => {
                     copy.start_entry(&name)?;
                     let mut write = |bytes: &[u8], _: &mut MemoryBudget| copy.write(bytes);
                     let (zip, budget) = (&mut self.zip, &mut self.budget);
-                    give_part(zip, &name, edits, &mut write, budget)?;
+                    give_part(zip, &name, edits.as_mut(), &mut write, budget)?;
                     None
                 }
                 _ => {
@@ -361,7 +528,7 @@ impl<R: Read + Seek> Editor<R> {
         copy: &mut ZipArchive<W>,
         key: &StartKey,
         name: &str,
-        edits: Option<Edits<'_>>,
+        edits: Option<&mut Edits<'_>>,
     ) -> Result<(u64, String)> {
         let level = WriteOptions::default().deflate_level()?;
         let mut charge = Charge::default();
@@ -543,20 +710,19 @@ fn change(row: u32, column: u16, cell: &CellInput<'_>) -> Result<Change> {
         return limit("column beyond the 16,384 columns of ods");
     }
     cell.check_array(row, column, GRID)?;
-    if cell.style.is_some() {
-        return Err(Error::unknown_style());
-    }
-    let not_yet = |what| {
-        let why = format!("setting {what} in an ods is not supported yet");
-        Err(Error::new(ErrorKind::UnsupportedFormat, why))
-    };
     if cell.formula.is_some() {
-        return not_yet("a Formula");
+        let why = "setting a Formula in an ods is not supported yet";
+        return Err(Error::new(ErrorKind::UnsupportedFormat, why));
     }
-    let (mut value, mut date) = (cell.value.clone(), None);
+    let (mut value, mut date, mut rich) = (cell.value.clone(), None, None);
     match value {
         // A Rich Text without text is an empty Cell (spec §5.1).
-        Value::RichText(rich) if !rich.text().is_empty() => return not_yet("a Rich Text"),
+        Value::RichText(text) if !text.text().is_empty() => {
+            for font in text.runs().iter().filter_map(|run| run.font.as_ref()) {
+                check_font(font)?;
+            }
+            rich = Some(text.clone());
+        }
         Value::Date(_) => date = Some(DateKind::Date),
         Value::DateTime(_) => date = Some(DateKind::DateTime),
         Value::Duration(duration) => {
@@ -568,17 +734,23 @@ fn change(row: u32, column: u16, cell: &CellInput<'_>) -> Result<Change> {
         }
         _ => {}
     }
-    let cell = prepare(&CellInput::new(value), (row, column), false)?;
-    Ok(Change { cell, date })
+    // A date before 1900 has no serial and stays one, as in the Writer.
+    let serial = date_serial_and_format(&cell.value).ok().flatten();
+    let ready = |value| prepare(&CellInput::new(value), (row, column), false);
+    Ok(Change {
+        cell: ready(value)?,
+        date,
+        serial: serial
+            .map(|(serial, _)| ready(Value::Number(serial)))
+            .transpose()?,
+        rich,
+    })
 }
 
-/// The changes of the Cells, as the save writes them.
-struct Edits<'a> {
-    changes: &'a mut Changes,
-    /// The index and the name of each changed Sheet by the place of its table.
-    sheets: BTreeMap<usize, (usize, String)>,
-    /// The Styles of the file, if a change is a date.
-    styles: CellStyles,
+/// Checks what ods refuses in `font`, of a Style or of a run.
+fn check_font(font: &Font) -> Result<()> {
+    validate_font(font)?;
+    font.name.as_deref().map_or(Ok(()), check_font_name)
 }
 
 /// Gives the content of the part `name` of `zip` in clear to `write`, in
@@ -586,7 +758,7 @@ struct Edits<'a> {
 fn give_part<R: Read + Seek>(
     zip: &mut ZipSource<R>,
     name: &str,
-    edits: Option<Edits<'_>>,
+    edits: Option<&mut Edits<'_>>,
     write: &mut Out<'_>,
     budget: &mut MemoryBudget,
 ) -> Result<()> {
@@ -595,8 +767,7 @@ fn give_part<R: Read + Seek>(
     let mut entry = BufReader::new(entry);
     if let Some(edits) = edits {
         let xml = XmlReader::keeping_raw(entry, name)?;
-        let (sheets, changes) = (edits.sheets, edits.changes);
-        return rewrite::content(xml, write, sheets, changes, &edits.styles, budget);
+        return rewrite::content(xml, write, edits, budget);
     }
     loop {
         let chunk = entry

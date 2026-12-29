@@ -1,29 +1,57 @@
 //! The `content.xml` of an edited ods, written anew in one pass: all that no
 //! change touches comes out as it was (spec §9.6). Only the rows with a
 //! changed Cell are held, one at a time, since a repeated one is divided
-//! around it.
+//! around it. New Styles come before the rows: a pass without output gathers
+//! them first.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write as _;
 use std::io::BufRead;
 use std::ops::Range;
 
+use super::edit_styles::{self, Look, NewStyles, Origin};
 use super::package::Out;
 use super::sheet::{RowStart, TABLE_DEPTH, default_style, place, repeated, row_start};
 use super::styles::CellStyles;
 use super::writer::{Ready, push_paragraphs, push_repeated, push_value};
 use super::{CALCEXT_NS, CONTENT, OF_NS, OFFICE_NS, TABLE_NS, TEXT_NS, corrupt};
+use crate::grid::{MAX_COLUMN, MAX_ROW};
 use crate::memory::{Charge, MemoryBudget};
-use crate::number_format::date_kind;
 use crate::serial::DateKind;
+use crate::style::StyleRegistry;
+use crate::xlsx::edit_styles::{RowStyles, StyleEdit};
 use crate::xml_reader::{Element, XmlEvent, XmlReader};
 use crate::zip_archive::CHUNK;
-use crate::{Error, ErrorKind, Location, Result, StyleId};
+use crate::{Error, ErrorKind, Location, Result, RichText, StyleId};
 
 /// The new content of a Cell.
 pub(super) struct Change {
     pub(super) cell: Ready,
     /// For a date, what a Number Format that shows it makes of a serial.
     pub(super) date: Option<DateKind>,
+    /// A date as its serial, for a given Number Format that does not show it.
+    pub(super) serial: Option<Ready>,
+    /// The Rich Text that `cell` has the text of.
+    pub(super) rich: Option<RichText>,
+}
+
+impl Change {
+    /// The bytes of its texts in the Memory Budget.
+    pub(super) fn bytes(&self) -> usize {
+        let runs = self.rich.iter().flat_map(RichText::runs);
+        let rich: usize = runs
+            .map(|run| {
+                let name = run.font.as_ref().and_then(|font| font.name.as_ref());
+                size_of_val(run) + 2 * run.text.len() + name.map_or(0, String::len)
+            })
+            .sum();
+        rich + self.cell.bytes() + self.serial.as_ref().map_or(0, Ready::bytes)
+    }
+
+    /// Whether it may need a Style that the file does not have.
+    pub(super) fn needs_styles(&self) -> bool {
+        self.date.is_some() || self.rich.is_some()
+    }
 }
 
 /// The changed Cells by Sheet, row and column.
@@ -32,6 +60,18 @@ pub(super) type Changes = BTreeMap<(usize, u32, u16), Change>;
 /// Estimated bytes of one changed Cell, in the map and in the lists of its
 /// row.
 pub(super) const CHANGE_ESTIMATE: usize = 2 * size_of::<((usize, u32, u16), Change)>();
+
+/// What a save changes in the Cells.
+pub(super) struct Edits<'a> {
+    pub(super) changes: &'a Changes,
+    pub(super) restyled: &'a [StyleEdit],
+    /// The Styles that they cite.
+    pub(super) registry: &'a mut Option<StyleRegistry>,
+    /// The index and the name of each changed Sheet by the place of its table.
+    pub(super) sheets: BTreeMap<usize, (usize, String)>,
+    /// The styles of the file and the new ones, if a change needs them.
+    pub(super) styles: Option<&'a mut NewStyles>,
+}
 
 /// The attributes of a Cell that are of its Value and of its Formula, those
 /// of an array first (ODF 1.4 Part 3 §9.1.4, §19.389).
@@ -136,8 +176,12 @@ impl Piece {
 struct Touched {
     /// Its name, prefix included.
     name: String,
-    /// Its start tag without its end, its repetition and its Value.
+    /// The attribute of its style, after a space, if it has one.
+    named: String,
+    /// Its other attributes but its repetition and its Value.
     stripped: String,
+    /// The same with its Value, if its Style may change alone.
+    unstyled: String,
     declarations: String,
     /// It is a `table:covered-table-cell`.
     covered: bool,
@@ -178,6 +222,55 @@ impl Child {
         } else {
             Self::After
         }
+    }
+}
+
+/// The columns whose Cells may change in the rows being read.
+struct Wanted {
+    /// Those with a new content.
+    columns: BTreeSet<u16>,
+    /// The first and the last that a Style edit of the Sheet touches.
+    styled: Option<(u64, u64)>,
+}
+
+/// What a run of columns of a row takes.
+struct Put<'c> {
+    /// Its first column, and the one after the last.
+    first: u64,
+    end: u64,
+    look: Look,
+    content: Content<'c>,
+    /// Its Cells are empty and take a Style: they are written one by one,
+    /// since repeated ones at the end of a row are not read (spec §9.0).
+    apart: bool,
+}
+
+/// The content that a Cell takes.
+enum Content<'c> {
+    /// The one it has.
+    Kept,
+    Given(&'c Ready),
+    /// A Rich Text, whose runs follow the Style of the Cell.
+    Made(Ready),
+}
+
+impl Content<'_> {
+    /// The new one, if there is one.
+    fn ready(&self) -> Option<&Ready> {
+        match self {
+            Self::Kept => None,
+            Self::Given(ready) => Some(ready),
+            Self::Made(ready) => Some(ready),
+        }
+    }
+}
+
+/// The attribute of `look` for a Cell that has the attribute `own`.
+fn style_attribute(look: &Look, own: &str) -> String {
+    match look {
+        Look::Kept => own.to_owned(),
+        Look::Bare => String::new(),
+        Look::Named(name) => format!(" table:style-name=\"{name}\""),
     }
 }
 
@@ -247,12 +340,12 @@ impl Row {
     }
 
     /// The Cell of `element`, which starts at the column `first`, of a row
-    /// whose Cells in `columns` change.
+    /// whose Cells in `wanted` may change.
     fn cell(
         &mut self,
         element: &Element<'_>,
         first: u64,
-        columns: &BTreeSet<u16>,
+        wanted: &Wanted,
         styles: &CellStyles,
         at: impl Fn() -> Location,
         budget: &mut MemoryBudget,
@@ -268,21 +361,39 @@ impl Row {
         piece.opening.repeat = repeat;
         let end = piece.end();
         let next = u16::try_from(first).ok();
-        let next = next.and_then(|first| columns.range(first..).next());
-        if next.is_none_or(|&column| u64::from(column) >= end) {
+        let next = next.and_then(|first| wanted.columns.range(first..).next());
+        let changed = next.is_some_and(|&column| u64::from(column) < end);
+        let columns = wanted.styled;
+        let restyles = columns.is_some_and(|(from, to)| first <= to && end > from);
+        if !changed && !restyles {
             return Ok(piece);
         }
         if repeat > 1 {
             piece.opening = self.opening(element, counter, repeat, budget)?;
         }
         let values = element.attributes(VALUE_ATTRIBUTES.map(|(ns, name)| (Some(ns), name)))?;
-        let keys = values.iter().chain([&found]).flatten();
+        let keys = [&style, &found].into_iter().chain(&values).flatten();
         let keys: Vec<&str> = keys.map(|found| found.key.into_inner()).collect();
-        let mut stripped = element.start_tag(&keys, &[])?;
-        stripped.pop();
+        // The attributes without those of `drop`.
+        let without = |drop: &[&str]| -> Result<String> {
+            let mut tag = element.start_tag(drop, &[])?;
+            tag.pop();
+            Ok(tag.split_off(1 + element.name().len()))
+        };
+        let own = usize::from(style.is_some()) + usize::from(found.is_some());
+        let named = style.as_ref().map(|style| {
+            let value = style.value.replace('"', "&quot;");
+            format!(" {}=\"{value}\"", style.key.into_inner())
+        });
         let touched = Touched {
             name: element.name().to_owned(),
-            stripped,
+            named: named.unwrap_or_default(),
+            stripped: without(&keys)?,
+            unstyled: if restyles {
+                without(keys.get(..own).unwrap_or_default())?
+            } else {
+                String::new()
+            },
             declarations: declarations(element),
             covered: element.is(TABLE_NS, "covered-table-cell"),
             array: values.iter().take(2).any(Option::is_some),
@@ -293,7 +404,14 @@ impl Row {
             before: Vec::new(),
             after: Vec::new(),
         };
-        let bytes = touched.name.len() + touched.stripped.len() + touched.declarations.len();
+        let texts = [
+            &touched.name,
+            &touched.named,
+            &touched.stripped,
+            &touched.unstyled,
+            &touched.declarations,
+        ];
+        let bytes = texts.into_iter().map(String::len).sum();
         self.touched_charge.add(budget, bytes)?;
         piece.touched = Some(touched);
         Ok(piece)
@@ -303,7 +421,7 @@ impl Row {
     fn read<B: BufRead>(
         &mut self,
         xml: &mut XmlReader<B, true>,
-        columns: &BTreeSet<u16>,
+        wanted: &Wanted,
         styles: &CellStyles,
         (sheet, row): (&str, u64),
         budget: &mut MemoryBudget,
@@ -324,7 +442,7 @@ impl Row {
                     if depth == 1 && cell {
                         let at = || place(sheet, row, Some(column));
                         opened = Some(
-                            self.cell(&element, column, columns, styles, at, budget)
+                            self.cell(&element, column, wanted, styles, at, budget)
                                 .map_err(|error| error.with_location(at()))?,
                         );
                     } else if depth == 1 {
@@ -397,11 +515,12 @@ impl Row {
         self.pieces_charge.push(&mut self.pieces, piece, budget)
     }
 
-    /// The Cell at `column`, if the row has it.
-    fn touched(&self, column: u16) -> Option<&Touched> {
-        let column = u64::from(column);
+    /// The Cell at `column`, if the row has it, and the column after the last
+    /// one it stands for.
+    fn touched(&self, column: u64) -> Option<(&Touched, u64)> {
         let at = self.pieces.partition_point(|piece| piece.end() <= column);
-        self.pieces.get(at)?.touched.as_ref()
+        let piece = self.pieces.get(at)?;
+        Some((piece.touched.as_ref()?, piece.end()))
     }
 
     /// Writes `opening` for `count` repetitions, open even if it was empty
@@ -433,38 +552,40 @@ impl Row {
         out.write(end, budget)
     }
 
-    /// Writes `count` repetitions of the row, with `cells` in place of those
-    /// it has, or after them.
+    /// Writes `count` repetitions of the row, with `puts` over the Cells it
+    /// has, or after them.
     fn write(
         &self,
         count: u64,
-        cells: Vec<(u16, Change)>,
+        puts: &[Put<'_>],
         table: &Table,
         out: &mut Chunks<'_, '_>,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
-        let filled = !cells.is_empty();
+        let filled = !puts.is_empty();
         self.start(&self.opening, count, filled, out, budget)?;
-        let mut cells = cells.into_iter().peekable();
+        let mut puts = puts.iter().peekable();
         let mut column = 0;
         for piece in &self.pieces {
             column = piece.first;
-            while let Some((at, change)) = cells.next_if(|(at, _)| u64::from(*at) < piece.end()) {
-                let at = u64::from(at);
-                if at > column {
-                    self.copy(piece, at - column, out, budget)?;
+            while let Some(put) = puts.next_if(|put| put.first < piece.end()) {
+                if put.first > column {
+                    self.copy(piece, put.first - column, out, budget)?;
                 }
                 if let Some(touched) = &piece.touched {
-                    self.changed(touched, &change, out, budget)?;
+                    match put.content.ready() {
+                        Some(cell) => self.changed(touched, cell, &put.look, out, budget)?,
+                        None => self.restyled(piece, touched, put, out, budget)?,
+                    }
                 }
-                column = at + 1;
+                column = put.end;
             }
             if column < piece.end() || piece.opening.repeat == 0 {
                 self.copy(piece, piece.end() - column, out, budget)?;
             }
             column = piece.end();
         }
-        table.new_cells(column, cells, out, budget)?;
+        table.new_cells(column, puts, out, budget)?;
         if self.opening.empty && !filled {
             return Ok(());
         }
@@ -480,25 +601,70 @@ impl Row {
         budget: &mut MemoryBudget,
     ) -> Result<()> {
         self.start(&piece.opening, count, false, out, budget)?;
+        self.inside(piece, out, budget)
+    }
+
+    /// Writes what `piece` has after its start tag.
+    fn inside(
+        &self,
+        piece: &Piece,
+        out: &mut Chunks<'_, '_>,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
         let rest = piece.opening.whole.end.max(piece.all.start)..piece.all.end;
         out.write(self.bytes.get(rest).unwrap_or_default(), budget)
     }
 
-    /// Writes the Cell `touched` with the content of `change`.
-    fn changed(
+    /// Writes the Cells of `piece` that `put` gives another Style.
+    fn restyled(
         &self,
+        piece: &Piece,
         touched: &Touched,
-        change: &Change,
+        put: &Put<'_>,
         out: &mut Chunks<'_, '_>,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
-        let mut xml = touched.stripped.clone();
-        if !change.cell.is_empty() {
-            xml.push_str(&touched.declarations);
-            push_value(&mut xml, &change.cell);
+        let mut xml = format!("<{}", touched.name);
+        xml.push_str(&style_attribute(&put.look, &touched.named));
+        xml.push_str(&touched.unstyled);
+        xml.push_str(&touched.declarations);
+        let count = put.end - put.first;
+        if put.apart {
+            xml.push_str(if piece.opening.empty { "/>" } else { ">" });
+            for _ in 0..count {
+                out.write(xml.as_bytes(), budget)?;
+                self.inside(piece, out, budget)?;
+            }
+            return Ok(());
         }
+        if count > 1 {
+            let counter = self.bytes.get(piece.opening.counter.clone());
+            let counter = String::from_utf8_lossy(counter.unwrap_or_default());
+            let _ = write!(xml, " {counter}=\"{count}\"");
+        }
+        xml.push_str(if piece.opening.empty { "/>" } else { ">" });
+        out.write(xml.as_bytes(), budget)?;
+        self.inside(piece, out, budget)
+    }
+
+    /// Writes the Cell `touched` with the content `cell` and the Style `look`.
+    fn changed(
+        &self,
+        touched: &Touched,
+        cell: &Ready,
+        look: &Look,
+        out: &mut Chunks<'_, '_>,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        let mut xml = format!("<{}", touched.name);
+        xml.push_str(&style_attribute(look, &touched.named));
+        xml.push_str(&touched.stripped);
+        if !cell.is_empty() || matches!(look, Look::Named(_)) {
+            xml.push_str(&touched.declarations);
+        }
+        push_value(&mut xml, cell);
         let kept = touched.before.len() + touched.after.len();
-        if kept == 0 && change.cell.is_empty() {
+        if kept == 0 && cell.is_empty() {
             xml.push_str("/>");
             return out.write(xml.as_bytes(), budget);
         }
@@ -508,7 +674,7 @@ impl Row {
             out.write(self.bytes.get(child.clone()).unwrap_or_default(), budget)?;
         }
         xml.clear();
-        push_paragraphs(&mut xml, &change.cell);
+        push_paragraphs(&mut xml, cell);
         out.write(xml.as_bytes(), budget)?;
         for child in &touched.after {
             out.write(self.bytes.get(child.clone()).unwrap_or_default(), budget)?;
@@ -530,15 +696,54 @@ struct Table {
     declarations: String,
     /// The end tag that an empty table needs.
     end: Option<String>,
+    /// The first row not written yet.
     next_row: u64,
+    /// The first row whose changes are not looked at yet.
+    seen: u64,
     /// A row has been met.
     has_rows: bool,
     /// The default cell styles of the columns: the end of each run.
     columns: Vec<(u64, Option<StyleId>)>,
     columns_charge: Charge,
+    styles: RowStyles,
+    /// The first and the last column that they touch.
+    styled: Option<(u64, u64)>,
 }
 
+/// The first and the last column that the Style edits of the Sheet `sheet`
+/// touch.
+fn styled_columns(edits: &[StyleEdit], sheet: usize) -> Option<(u64, u64)> {
+    let own = edits.iter().filter(|edit| edit.sheet == sheet);
+    own.map(|edit| {
+        let range = edit.range;
+        let (first, last) = (range.first_column(), range.last_column());
+        (u64::from(first), u64::from(last))
+    })
+    .reduce(|(first, last), (from, to)| (first.min(from), last.max(to)))
+}
+
+/// The changed Cells of a row, by column.
+type RowChanges<'c> = Vec<(u16, &'c Change)>;
+
 impl Table {
+    /// The table `element` of the Sheet `sheet`, whose index is `index`.
+    fn new(element: &Element<'_>, index: usize, sheet: String, edits: &[StyleEdit]) -> Self {
+        let empty = element.is_self_closing();
+        Self {
+            index,
+            sheet,
+            declarations: declarations(element),
+            end: empty.then(|| format!("</{}>", element.name())),
+            next_row: 0,
+            seen: 0,
+            has_rows: false,
+            columns: Vec::new(),
+            columns_charge: Charge::default(),
+            styles: RowStyles::new(edits, index),
+            styled: styled_columns(edits, index),
+        }
+    }
+
     /// Whether `element`, a child of the table, comes after its rows
     /// (ODF 1.4 Part 3 §9.1.2): only another row or a group of them does not.
     fn ends_at(&self, element: &Element<'_>) -> bool {
@@ -548,19 +753,45 @@ impl Table {
         self.has_rows && !row || element.is(TABLE_NS, "named-expressions")
     }
 
-    /// The next changed row, if it is before `end`.
+    /// The next row not looked at with a new content, if it is before `end`.
     fn next(&self, changes: &Changes, end: u64) -> Option<u32> {
-        let (&(sheet, row, _), _) = changes.range((self.index, 0, 0)..).next()?;
+        let from = u32::try_from(self.seen).ok()?;
+        let (&(sheet, row, _), _) = changes.range((self.index, from, 0)..).next()?;
         (sheet == self.index && u64::from(row) < end).then_some(row)
     }
 
-    /// Takes the changes of the row `row` out of `changes`.
-    fn take(&self, changes: &mut Changes, row: u32) -> Vec<(u16, Change)> {
+    /// The changes of the row `row`.
+    fn cells<'c>(&self, changes: &'c Changes, row: u32) -> RowChanges<'c> {
         let cells = (self.index, row, 0)..=(self.index, row, u16::MAX);
-        changes
-            .extract_if(cells, |_, _| true)
-            .map(|((.., column), change)| (column, change))
+        let cells = changes.range(cells);
+        cells
+            .map(|((.., column), change)| (*column, change))
             .collect()
+    }
+
+    /// The columns that may change in the rows before `end`, `None` if none
+    /// does.
+    fn wanted(&mut self, changes: &Changes, end: u64) -> Option<Wanted> {
+        let styled = self.styled;
+        let styled = styled.filter(|_| self.styles.touches(self.seen, end));
+        if styled.is_none() && self.next(changes, end).is_none() {
+            return None;
+        }
+        let from = u32::try_from(self.seen).unwrap_or(u32::MAX);
+        let columns = changes
+            .range((self.index, from, 0)..)
+            .map(|(key, _)| *key)
+            .take_while(|key| key.0 == self.index && u64::from(key.1) < end)
+            .map(|key| key.2)
+            .collect();
+        Some(Wanted { columns, styled })
+    }
+
+    /// The end of the run of columns with one default cell style that
+    /// `column` is in, and that style.
+    fn column(&self, column: u64) -> (u64, Option<StyleId>) {
+        let run = self.columns.partition_point(|(end, _)| *end <= column);
+        self.columns.get(run).copied().unwrap_or((u64::MAX, None))
     }
 
     /// The error of a change that waits for its box of phase 12.
@@ -570,109 +801,192 @@ impl Table {
         Error::new(ErrorKind::UnsupportedFormat, why).with_location(at)
     }
 
-    /// Whether `change` does something to the Cell `cell` at `row` and
-    /// `column`, in a row of the default style `row_style`: emptying what is
-    /// empty does not.
+    /// What `at`, a row that `row` stands for if the table has it, takes, and
+    /// the end of the rows from it on, not past `end`, that take the same:
+    /// what changes nothing is left out, as emptying what is empty.
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::UnsupportedFormat`] for a change that the Cell does not
-    /// take yet.
-    fn changes(
+    /// [`ErrorKind::UnsupportedFormat`] for a change that a Cell does not take
+    /// yet.
+    fn puts<'c>(
+        &mut self,
+        row: Option<&Row>,
+        at: u32,
+        end: u64,
+        edits: &mut Edits<'c>,
+        budget: &mut MemoryBudget,
+    ) -> Result<(Vec<Put<'c>>, u64)> {
+        self.styles.advance(at, edits.registry, budget)?;
+        let other = self.styles.other_row().map_or(end, u64::from);
+        let (cells, end) = match self.next(edits.changes, end) {
+            Some(changed) if changed == at => (self.cells(edits.changes, at), u64::from(at) + 1),
+            changed => (
+                Vec::new(),
+                changed.map_or(end, u64::from).min(other).min(end),
+            ),
+        };
+        let mut cells = cells.into_iter().peekable();
+        let mut puts = Vec::new();
+        let mut column = 0;
+        while column <= MAX_COLUMN {
+            // The columns from this one on in which nothing differs.
+            let (patch, other) = self.styles.run(u32::from(column));
+            let mut last = other.map_or(u64::from(MAX_COLUMN) + 1, u64::from);
+            let change = cells.next_if(|(changed, _)| *changed == column);
+            if change.is_some() {
+                last = u64::from(column) + 1;
+            } else if let Some((changed, _)) = cells.peek() {
+                last = last.min(u64::from(*changed));
+            }
+            let first = u64::from(column);
+            if change.is_some() || patch.is_some() {
+                let cell = row.and_then(|row| row.touched(first));
+                last = last.min(cell.map_or(u64::MAX, |(_, end)| end));
+                let cell = cell.map(|(cell, _)| cell);
+                let row_style = row.and_then(|row| row.style);
+                let (run, column_style) = self.column(first);
+                last = last.min(run);
+                let origin = Origin {
+                    own: cell.and_then(|cell| cell.style),
+                    inherited: row_style.or(column_style),
+                    patch,
+                };
+                let change = change.map(|(_, change)| change);
+                let put = self.put((at, column), change, cell, origin, edits, budget)?;
+                let creates = patch.is_some_and(|patch| patch.creates);
+                puts.extend(put.map(|(look, content)| Put {
+                    first,
+                    end: last,
+                    look,
+                    content,
+                    apart: creates && !cell.is_some_and(|cell| cell.filled),
+                }));
+            }
+            column = u16::try_from(last).unwrap_or(u16::MAX);
+        }
+        Ok((puts, end))
+    }
+
+    /// What the Cell `cell` at `row` and `column`, or a missing one, takes,
+    /// `None` if nothing changes.
+    fn put<'c>(
         &self,
         (row, column): (u32, u16),
-        change: &Change,
+        change: Option<&'c Change>,
         cell: Option<&Touched>,
-        row_style: Option<StyleId>,
-        styles: &CellStyles,
-    ) -> Result<bool> {
-        if cell.is_some_and(|cell| cell.covered) {
+        origin: Origin,
+        edits: &mut Edits<'c>,
+        budget: &mut MemoryBudget,
+    ) -> Result<Option<(Look, Content<'c>)>> {
+        if change.is_some() && cell.is_some_and(|cell| cell.covered) {
             return Err(self.not_yet(row, column, "a Cell that a merge covers"));
         }
-        if cell.is_some_and(|cell| cell.array) {
+        if change.is_some() && cell.is_some_and(|cell| cell.array) {
             return Err(self.not_yet(row, column, "an array Formula"));
         }
-        if let Some(kind) = change.date {
-            let run = self
-                .columns
-                .partition_point(|(end, _)| *end <= u64::from(column));
-            let style = cell.and_then(|cell| cell.style).or(row_style);
-            let style = style.or(self.columns.get(run).and_then(|(_, style)| *style));
-            let format = styles.style(style.unwrap_or(StyleId::DEFAULT));
-            let format = format.and_then(|style| style.number_format.as_deref());
-            let shown = format.and_then(date_kind);
-            // Spec §9.6 (user decision, D8).
-            let duration = |kind| kind == DateKind::Duration;
-            if shown.is_none_or(|shown| duration(shown) != duration(kind)) {
-                let what = "a Cell to a date that its Number Format does not show";
-                return Err(self.not_yet(row, column, what));
+        let mut content = match change {
+            Some(change) if !change.cell.is_empty() || cell.is_some_and(|cell| cell.filled) => {
+                Content::Given(&change.cell)
+            }
+            _ => Content::Kept,
+        };
+        let mut look = Look::Kept;
+        if let Some(styles) = &mut edits.styles {
+            let registry = edits.registry.as_ref();
+            let at = || place(&self.sheet, row.into(), Some(column.into()));
+            let located = |error: Error| error.with_location(at());
+            let date = change.and_then(|change| change.date);
+            let (found, as_serial) = styles
+                .look(origin, date, registry, budget)
+                .map_err(located)?;
+            look = found;
+            if let Some(serial) = change.and_then(|change| change.serial.as_ref())
+                && as_serial
+            {
+                content = Content::Given(serial);
+            } else if let Some(rich) = change.and_then(|change| change.rich.as_ref()) {
+                let text = styles.paragraphs(rich, origin, registry, budget);
+                content = Content::Made(Ready::of_paragraphs(text.map_err(located)?));
             }
         }
-        Ok(!change.cell.is_empty() || cell.is_some_and(|cell| cell.filled))
+        // A missing Cell is made only for a content or a Style of its own.
+        let makes = origin.patch.is_some_and(|patch| patch.creates);
+        if matches!(content, Content::Kept) && (look == Look::Kept || cell.is_none() && !makes) {
+            return Ok(None);
+        }
+        Ok(Some((look, content)))
     }
 
     /// Writes the rows that `row` stands for, divided around the changed
-    /// ones, which it takes out of `changes`.
+    /// ones.
     fn divide(
         &mut self,
         row: &Row,
-        changes: &mut Changes,
-        styles: &CellStyles,
+        edits: &mut Edits<'_>,
         out: &mut Chunks<'_, '_>,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
         let end = self.next_row.saturating_add(row.opening.repeat);
-        while let Some(at) = self.next(changes, end) {
-            let cells = self.take(changes, at);
-            let mut kept = Vec::with_capacity(cells.len());
-            for (column, change) in cells {
-                let cell = row.touched(column);
-                if self.changes((at, column), &change, cell, row.style, styles)? {
-                    kept.push((column, change));
-                }
-            }
-            if kept.is_empty() {
+        while self.seen < end {
+            let Some(at) = u32::try_from(self.seen).ok().filter(|&at| at <= MAX_ROW) else {
+                break;
+            };
+            let (puts, last) = self.puts(Some(row), at, end, edits, budget)?;
+            self.seen = last;
+            if puts.is_empty() {
                 continue;
             }
             let at = u64::from(at);
             if at > self.next_row {
-                row.write(at - self.next_row, Vec::new(), self, out, budget)?;
+                row.write(at - self.next_row, &[], self, out, budget)?;
             }
-            row.write(1, kept, self, out, budget)?;
-            self.next_row = at + 1;
+            row.write(last - at, &puts, self, out, budget)?;
+            self.next_row = last;
         }
         if self.next_row < end {
-            row.write(end - self.next_row, Vec::new(), self, out, budget)?;
+            row.write(end - self.next_row, &[], self, out, budget)?;
         }
-        self.next_row = end;
+        (self.next_row, self.seen) = (end, end);
         Ok(())
     }
 
-    /// Writes `cells` in a row whose Cells end before `column`.
-    fn new_cells(
+    /// Writes `puts` in a row whose Cells end before `column`.
+    fn new_cells<'p, 'c: 'p>(
         &self,
         mut column: u64,
-        cells: impl Iterator<Item = (u16, Change)>,
+        puts: impl Iterator<Item = &'p Put<'c>>,
         out: &mut Chunks<'_, '_>,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
-        for (at, change) in cells {
-            let gap = u32::try_from(u64::from(at) - column).unwrap_or(0);
+        for put in puts {
             let mut xml = String::new();
-            if gap > 0 {
+            if put.first > column {
+                let gap = u32::try_from(put.first - column).unwrap_or(0);
                 xml.extend(["<table:table-cell", &self.declarations]);
                 push_repeated(&mut xml, "columns", gap);
                 xml.push_str("/>");
+                out.write(xml.as_bytes(), budget)?;
+                xml.clear();
             }
             // Spec §9.6: without a style it takes that of its row or of its
             // column by itself (ODF 1.4 Part 3 §19.619).
             xml.extend(["<table:table-cell", &self.declarations]);
-            push_value(&mut xml, &change.cell);
-            xml.push('>');
-            push_paragraphs(&mut xml, &change.cell);
-            xml.push_str("</table:table-cell>");
-            out.write(xml.as_bytes(), budget)?;
-            column = u64::from(at) + 1;
+            xml.push_str(&style_attribute(&put.look, ""));
+            match put.content.ready().filter(|cell| !cell.is_empty()) {
+                Some(cell) => {
+                    push_value(&mut xml, cell);
+                    xml.push('>');
+                    push_paragraphs(&mut xml, cell);
+                    xml.push_str("</table:table-cell>");
+                }
+                None => xml.push_str("/>"),
+            }
+            // Only empty ones that are written `apart` are more than one.
+            for _ in put.first..put.end {
+                out.write(xml.as_bytes(), budget)?;
+            }
+            column = put.end;
         }
         Ok(())
     }
@@ -680,41 +994,105 @@ impl Table {
     /// Writes the changed rows after those of the table.
     fn new_rows(
         &mut self,
-        changes: &mut Changes,
-        styles: &CellStyles,
+        edits: &mut Edits<'_>,
         out: &mut Chunks<'_, '_>,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
-        while let Some(at) = self.next(changes, u64::MAX) {
-            let mut cells = self.take(changes, at);
-            for (column, change) in &cells {
-                self.changes((at, *column), change, None, None, styles)?;
-            }
-            cells.retain(|(_, change)| !change.cell.is_empty());
-            if cells.is_empty() {
+        let grid = u64::from(MAX_ROW) + 1;
+        while let Some(from) = u32::try_from(self.seen).ok().filter(|&row| row <= MAX_ROW) {
+            let changed = self.next(edits.changes, grid);
+            let next = changed.into_iter().chain(self.styles.next_row(from)).min();
+            let Some(at) = next else { break };
+            let (puts, last) = self.puts(None, at, grid, edits, budget)?;
+            self.seen = last;
+            if puts.is_empty() {
                 continue;
             }
             let row = u64::from(at);
-            let gap = u32::try_from(row.saturating_sub(self.next_row)).unwrap_or(0);
+            let count = |rows: u64| u32::try_from(rows).unwrap_or(0);
             let mut xml = String::new();
-            if gap > 0 {
+            if row > self.next_row {
                 xml.extend(["<table:table-row", &self.declarations]);
-                push_repeated(&mut xml, "rows", gap);
+                push_repeated(&mut xml, "rows", count(row - self.next_row));
                 xml.push_str("><table:table-cell/></table:table-row>");
             }
-            xml.extend(["<table:table-row", &self.declarations, ">"]);
+            xml.extend(["<table:table-row", &self.declarations]);
+            push_repeated(&mut xml, "rows", count(last - row));
+            xml.push('>');
             out.write(xml.as_bytes(), budget)?;
-            self.new_cells(0, cells.into_iter(), out, budget)?;
+            self.new_cells(0, puts.iter(), out, budget)?;
             out.write(b"</table:table-row>", budget)?;
-            self.next_row = row + 1;
+            self.next_row = last;
         }
         Ok(())
     }
 }
 
-/// Writes to `out` the `content.xml` read by `xml`, with the Cells of
-/// `changes`, which it takes out, in the `sheets`: the index and the name of
-/// each by the position of its table. `styles` counts only for the dates.
+/// The lists of styles before the rows, in their order (ODF 1.4 Part 3
+/// §3.1.3.2).
+const LISTS: [&str; 2] = ["font-face-decls", "automatic-styles"];
+
+/// The new elements of the [`LISTS`], each written at the end of its list, or
+/// in a list of its own if the part has none.
+#[derive(Default)]
+struct Lists {
+    new: [String; LISTS.len()],
+    /// Those of the list being copied, and the end tag that an empty one
+    /// needs.
+    adding: Option<(String, String)>,
+}
+
+impl Lists {
+    /// Writes what goes before `element`, a child of the root, and its start
+    /// tag if it takes elements; it returns whether it did.
+    fn start(
+        &mut self,
+        element: &Element<'_>,
+        out: &mut Chunks<'_, '_>,
+        budget: &mut MemoryBudget,
+    ) -> Result<bool> {
+        let at = LISTS.iter().position(|name| element.is(OFFICE_NS, name));
+        let before = if element.is(OFFICE_NS, "body") {
+            LISTS.len()
+        } else {
+            at.unwrap_or(0)
+        };
+        let lists = LISTS.iter().zip(&mut self.new).take(before);
+        for (name, new) in lists.filter(|(_, new)| !new.is_empty()) {
+            let new = std::mem::take(new);
+            let scope = edit_styles::declarations(None, &new);
+            let list = format!("<office:{name}{scope}>{new}</office:{name}>");
+            out.write(list.as_bytes(), budget)?;
+        }
+        let list = at.and_then(|at| self.new.get_mut(at));
+        let Some(new) = list.filter(|new| !new.is_empty()) else {
+            return Ok(false);
+        };
+        let new = std::mem::take(new);
+        let mut tag = element.start_tag(&[], &[])?;
+        tag.pop();
+        tag.push_str(&edit_styles::declarations(Some(element), &new));
+        tag.push('>');
+        out.write(tag.as_bytes(), budget)?;
+        let end = element.is_self_closing();
+        let end = end.then(|| format!("</{}>", element.name()));
+        self.adding = Some((new, end.unwrap_or_default()));
+        Ok(true)
+    }
+
+    /// Writes what goes before the end of a child of the root.
+    fn end(&mut self, out: &mut Chunks<'_, '_>, budget: &mut MemoryBudget) -> Result<()> {
+        if let Some((new, end)) = self.adding.take() {
+            out.write(new.as_bytes(), budget)?;
+            out.write(end.as_bytes(), budget)?;
+        }
+        Ok(())
+    }
+}
+
+/// Writes to `out` the `content.xml` read by `xml` with the `edits` made. The
+/// new styles are those of the passes before: with a change that needs any,
+/// one with an `out` that drops all comes first.
 ///
 /// # Errors
 ///
@@ -725,13 +1103,17 @@ impl Table {
 pub(super) fn content<B: BufRead>(
     mut xml: XmlReader<B, true>,
     out: &mut Out<'_>,
-    mut sheets: BTreeMap<usize, (usize, String)>,
-    changes: &mut Changes,
-    styles: &CellStyles,
+    edits: &mut Edits<'_>,
     budget: &mut MemoryBudget,
 ) -> Result<()> {
     let bytes = Vec::with_capacity(CHUNK);
     let mut out = Chunks { bytes, out };
+    let mut lists = Lists::default();
+    if let Some(styles) = &edits.styles {
+        lists.new = styles.lists();
+    }
+    let mut sheets = edits.sheets.clone();
+    let none = CellStyles::default();
     let mut row = Row::default();
     let mut depth = 0_usize;
     let mut position = 0_usize;
@@ -744,23 +1126,19 @@ pub(super) fn content<B: BufRead>(
         match xml.next(budget)? {
             XmlEvent::Start(element) => {
                 depth += 1;
-                if depth == 3 {
+                let styles = edits.styles.as_ref().map_or(&none, |styles| &styles.read);
+                if depth == 2 {
+                    if lists.start(&element, &mut out, budget)? {
+                        continue;
+                    }
+                } else if depth == 3 {
                     in_spreadsheet = element.is(OFFICE_NS, "spreadsheet");
                 } else if depth == TABLE_DEPTH && in_spreadsheet && element.is(TABLE_NS, "table") {
                     let sheet = sheets.remove(&position);
                     position += 1;
                     if let Some((index, sheet)) = sheet {
                         let empty = element.is_self_closing();
-                        table = Some(Table {
-                            index,
-                            sheet,
-                            declarations: declarations(&element),
-                            end: empty.then(|| format!("</{}>", element.name())),
-                            next_row: 0,
-                            has_rows: false,
-                            columns: Vec::new(),
-                            columns_charge: Charge::default(),
-                        });
+                        table = Some(Table::new(&element, index, sheet, edits.restyled));
                         if empty {
                             let tag = element.start_tag(&[], &[])?;
                             out.write(tag.as_bytes(), budget)?;
@@ -773,22 +1151,16 @@ pub(super) fn content<B: BufRead>(
                         table.has_rows = true;
                         let start = row_start(&element, styles, at)?;
                         let end = table.next_row.saturating_add(start.repeat);
-                        if table.next(changes, end).is_some() {
+                        if let Some(wanted) = table.wanted(edits.changes, end) {
                             row.open(&element, &start, budget)?;
-                            let columns = changes
-                                .range((table.index, 0, 0)..)
-                                .map(|(key, _)| *key)
-                                .take_while(|key| key.0 == table.index && u64::from(key.1) < end)
-                                .map(|key| key.2)
-                                .collect();
                             let at = (table.sheet.as_str(), table.next_row);
-                            row.read(&mut xml, &columns, styles, at, budget)?;
-                            table.divide(&row, changes, styles, &mut out, budget)?;
+                            row.read(&mut xml, &wanted, styles, at, budget)?;
+                            table.divide(&row, edits, &mut out, budget)?;
                             // Its end is read too.
                             depth -= 1;
                             continue;
                         }
-                        table.next_row = end;
+                        (table.next_row, table.seen) = (end, end);
                         whole = Some(depth);
                     } else if element.is(TABLE_NS, "shapes") {
                         whole = Some(depth);
@@ -801,7 +1173,7 @@ pub(super) fn content<B: BufRead>(
                         let run = (last.saturating_add(repeat), style);
                         table.columns_charge.push(&mut table.columns, run, budget)?;
                     } else if depth == TABLE_DEPTH + 1 && table.ends_at(&element) {
-                        table.new_rows(changes, styles, &mut out, budget)?;
+                        table.new_rows(edits, &mut out, budget)?;
                     }
                 }
             }
@@ -812,9 +1184,11 @@ pub(super) fn content<B: BufRead>(
                 if depth == TABLE_DEPTH
                     && let Some(mut table) = table.take()
                 {
-                    table.new_rows(changes, styles, &mut out, budget)?;
+                    table.new_rows(edits, &mut out, budget)?;
                     table.columns_charge.clear(budget);
                     out.write(table.end.unwrap_or_default().as_bytes(), budget)?;
+                } else if depth == 2 {
+                    lists.end(&mut out, budget)?;
                 }
                 depth = depth.saturating_sub(1);
             }
