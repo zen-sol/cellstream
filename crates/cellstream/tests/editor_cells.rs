@@ -8,9 +8,9 @@
 use std::io::{Cursor, Read};
 
 use cellstream::{
-    CellInput, Date, DateTime, Duration, EditOptions, Editor, ErrorKind, ErrorValue, Format,
-    ReadOptions, Reader, Row, SaveOptions, SheetKind, SheetOptions, SheetSelector, SheetVisibility,
-    Style, Value, WriteOptions, Writer, edit_path,
+    ArrayKind, CellInput, Date, DateTime, Duration, EditOptions, Editor, ErrorKind, ErrorValue,
+    Format, ReadOptions, Reader, Row, SaveOptions, SheetKind, SheetOptions, SheetSelector,
+    SheetVisibility, Style, Value, WriteOptions, Writer, edit_path,
 };
 
 use crate::editor::files::fixture;
@@ -265,7 +265,9 @@ fn what_cannot_be_written_is_refused_at_once() {
         (
             0,
             0,
-            CellInput::new(1.0).with_formula("=1"),
+            CellInput::new(1.0)
+                .with_formula("=1")
+                .with_array_kind(ArrayKind::Classic),
             ErrorKind::UnsupportedFormat,
         ),
     ];
@@ -334,10 +336,11 @@ fn text(file: &[u8], part: &str) -> String {
 }
 
 // Spec §9.6: what depends on the content of the file comes from `save`; the
-// Formulas are a box to come.
+// array Formulas are a box to come.
 #[test]
 fn a_cell_that_cannot_be_changed_yet_fails_the_saving() {
-    let formula = sheet_xml("<x:row><x:c><x:f>1+1</x:f><x:v>2</x:v></x:c></x:row>");
+    let formula =
+        sheet_xml("<x:row><x:c><x:f t=\"array\" ref=\"A1\">1+1</x:f><x:v>2</x:v></x:c></x:row>");
     let mut editor = open(with_part("xl/worksheets/sheet1.xml", |_| formula.clone()));
     editor.set_cell(0, 0, CellInput::new(1.0)).unwrap();
     let error = editor.save(Vec::new(), SaveOptions::default()).unwrap_err();

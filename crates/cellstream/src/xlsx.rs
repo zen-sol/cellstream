@@ -100,6 +100,11 @@ fn flag(
 /// end-of-line handling makes of a CR LF ([XML 1.0] §2.11), is the CR LF of
 /// the grammar (spec §9.1). The relative references move by `shift`.
 pub(crate) fn read_formula(raw: &str, shift: Shift) -> Option<String> {
+    crate::formula::from_xlsx(&formula_text(raw), shift)
+}
+
+/// The text of an `<f>` as the grammar reads it (see [`read_formula`]).
+fn formula_text(raw: &str) -> String {
     let decoded = decode_xstring(raw);
     let mut text = String::with_capacity(decoded.len());
     let mut after_cr = false;
@@ -110,7 +115,7 @@ pub(crate) fn read_formula(raw: &str, shift: Shift) -> Option<String> {
         text.push(c);
         after_cr = c == '\r';
     }
-    crate::formula::from_xlsx(&text, shift)
+    text
 }
 
 /// Bytes kept for a Sheet until `finish` besides its name.

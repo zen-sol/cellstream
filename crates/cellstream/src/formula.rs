@@ -456,6 +456,17 @@ pub(crate) fn from_xlsx(text: &str, shift: Shift) -> Option<String> {
     finish_reading(formula)
 }
 
+/// The text of the `<f>` of a shared Formula as `text`, decoded, moved by
+/// `shift`: that of a Formula of its own, with the prefixes it has. `None`
+/// outside the grammar, or if a reference leaves the grid.
+pub(crate) fn moved_xlsx(text: &str, shift: Shift) -> Option<String> {
+    let mut formula = parser::parse(&format!("={text}")).ok()?;
+    move_references(&mut formula.expr, shift)?;
+    let mut moved = emit::canonical(&formula);
+    moved.remove(0);
+    Some(moved)
+}
+
 /// The Formula of `text`, the text of a file with `=`; `None` outside the
 /// grammar of the file, which has `_xlfn.ANCHORARRAY`, `_xlfn.SINGLE` and
 /// `_xlop.b` where the Canonical Formula Syntax has `#`, `@` and `[b]` (spec
