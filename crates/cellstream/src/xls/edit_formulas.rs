@@ -3,19 +3,24 @@
 //! tables, the merges and the pivot tables of the file.
 
 use std::collections::BTreeMap;
+use std::collections::btree_map::Entry;
 
-use super::cell::{CachedResult, FormulaCell, formula_records};
-use super::edit_cells::Written;
+use super::cell::{CachedResult, FormulaCell, array_record, formula_records, ptg_exp};
+use super::edit_cells::{Cells, Written};
+use super::editor::CHANGE_ESTIMATE;
 use super::formula::{Compiled, FormulaContext, Holder, PTG_EXP, PTG_TBL, compile, unshare};
 use super::links::{Links, extern_sheet, sup_book};
 use super::record::{MAX_DATA, Record, kind};
 use crate::error::fit;
 use crate::le::u16_at;
 use crate::memory::{Charge, MemoryBudget};
+use crate::merges::{holds, intersects};
 use crate::sheet_name::same_caseless;
 use crate::xlsx::edit_strings::Text;
 use crate::xlsx::pivot::Pivot;
-use crate::xlsx::rewrite::{check_covered, reference};
+use crate::xlsx::rewrite::{
+    check_covered, check_merged, first_cell, in_new_array, overlap, reference,
+};
 use crate::{CellRange, Error, ErrorKind, Location, Result, SheetInfo};
 
 /// [MS-XLS] 2.4.127 Formula: its flags, with `fShrFmla`, its `cce` and where
@@ -71,8 +76,10 @@ pub(super) fn expand(data: &mut Vec<u8>, at: (u16, u16), ptgs: &[u8], cce: usize
 pub(super) struct Rules<'a> {
     /// The name of the Sheet, for errors.
     sheet: &'a str,
-    /// The changed Cells, by row and column.
+    /// The changed Cells, by row and column, those in a new array too.
     changed: Vec<(u32, u32)>,
+    /// The ranges of the new array Formulas, which share no Cell.
+    new: Vec<CellRange>,
     /// The Formula whose master the next record can be.
     formula: Option<(u16, u16)>,
     /// The changed master of the `ShrFmla` just read.
@@ -87,10 +94,15 @@ pub(super) struct Rules<'a> {
 }
 
 impl<'a> Rules<'a> {
-    pub(super) fn new(sheet: &'a str, changed: impl Iterator<Item = (u16, u16)>) -> Self {
+    pub(super) fn new(
+        sheet: &'a str,
+        changed: impl Iterator<Item = (u16, u16)>,
+        new: Vec<CellRange>,
+    ) -> Self {
         Self {
             sheet,
             changed: changed.map(|(r, c)| (r.into(), c.into())).collect(),
+            new,
             formula: None,
             shared: None,
             arrays: BTreeMap::new(),
@@ -110,7 +122,8 @@ impl<'a> Rules<'a> {
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::EditRefused`] for a changed Cell that a merge covers;
+    /// [`ErrorKind::EditRefused`] for a changed Cell that a merge covers, or a
+    /// new array Formula that shares a Cell with one or with a table;
     /// [`ErrorKind::MemoryBudgetExceeded`] if the masters do not fit.
     pub(super) fn read(
         &mut self,
@@ -160,9 +173,25 @@ impl<'a> Rules<'a> {
                 for range in ranges.iter().take(word(0).into()) {
                     let [first, last, left, right] = [0, 2, 4, 6].map(|at| u16_at(range, at));
                     let range = CellRange::new(first.into(), left, last.into(), right);
-                    if let Some(range) = range {
+                    // One of a single Cell merges nothing.
+                    if let Some(range) = range.filter(|_| (first, left) != (last, right)) {
+                        check_merged(&self.new, range, self.sheet)?;
                         check_covered(&self.changed, range, self.sheet)?;
                     }
+                }
+            }
+            // [MS-XLS] 2.4.114 Feature11 and 2.4.115 Feature12: the Cells of a
+            // table, the `ref8` of the FrtRefHeaderU.
+            kind::FEATURE11 | kind::FEATURE12 if data.len() >= 12 => {
+                let table = CellRange::new(word(4).into(), word(8), word(6).into(), word(10));
+                let shares = |new: &&CellRange| table.is_some_and(|table| intersects(**new, table));
+                if let (Some(table), Some(&new)) = (table, self.new.iter().find(shares)) {
+                    let why = format!(
+                        "the new array Formula in {new} shares a Cell with the table in {table}, \
+                         which cannot hold one"
+                    );
+                    let at = first_cell(new, self.sheet);
+                    return Err(Error::new(ErrorKind::EditRefused, why).with_location(at));
                 }
             }
             // [MS-XLS] 2.4.313 SxView: the body of a pivot table, a Ref8U.
@@ -209,8 +238,15 @@ impl<'a> Rules<'a> {
     /// # Errors
     ///
     /// [`ErrorKind::EditRefused`] for a changed Cell of a pivot table, or of
-    /// an array Formula or data table whose first Cell stays.
+    /// an array Formula or data table whose first Cell stays, and for a new
+    /// array Formula over a pivot table or a part of another array.
     pub(super) fn end(mut self) -> Result<BTreeMap<(u16, u16), Gone>> {
+        for &range in &self.new {
+            Pivot::check_array(&self.pivots, self.sheet, range)?;
+        }
+        for (&master, &range) in &self.arrays {
+            self.check_taken(master, range)?;
+        }
         for &(row, column) in &self.changed {
             Pivot::check(&self.pivots, self.sheet, row, column)?;
         }
@@ -235,6 +271,102 @@ impl<'a> Rules<'a> {
             .extend(replaced.into_iter().map(|master| (master, Gone::Array)));
         Ok(self.gone)
     }
+
+    /// Checks that the new arrays take the array or data table of `master` in
+    /// `range`, one of the file, whole or not at all, unless its first Cell is
+    /// changed by itself.
+    // shortcut: a scan for each array of the file; index the new ones if Sheets
+    // with thousands of both show up.
+    fn check_taken(&self, master: (u16, u16), range: CellRange) -> Result<()> {
+        let (row, column) = (u32::from(master.0), master.1);
+        let taker = self.new.iter().find(|new| holds(**new, row, column));
+        let part = match taker {
+            Some(new) if (new.first_row(), new.first_column()) == (row, column) => None,
+            Some(new) => Some(new).filter(|new| {
+                range.last_row() > new.last_row() || range.last_column() > new.last_column()
+            }),
+            None if self.changes(master) => None,
+            None => self.new.iter().find(|new| intersects(**new, range)),
+        };
+        part.map_or(Ok(()), |&new| Err(overlap(new, range, self.sheet)))
+    }
+}
+
+/// Adds to `cells`, those changed in `sheet`, the other Cells of the ranges of
+/// their new array Formulas, as each has a Formula of its own ([MS-XLS] 2.4.4),
+/// and returns the ranges.
+///
+/// # Errors
+///
+/// [`ErrorKind::EditRefused`] for a range with another changed Cell or with one
+/// of another new array; [`ErrorKind::MemoryBudgetExceeded`] if they do not fit.
+// shortcut: the Cells of a range are all held in memory; make them while the
+// Sheet is written if ranges of hundreds of thousands of Cells show up.
+pub(super) fn fill_arrays(
+    cells: &mut Cells,
+    sheet: &str,
+    charge: &mut Charge,
+    budget: &mut MemoryBudget,
+) -> Result<Vec<CellRange>> {
+    let mut ranges = Vec::new();
+    for value in cells.values() {
+        if let Written::Formula(formula) = value
+            && let Some(range) = formula.array
+        {
+            charge.push(&mut ranges, range, budget)?;
+        }
+    }
+    for &range in &ranges {
+        let first = (fit(range.first_row(), "rw")?, range.first_column());
+        for row in first.0..=fit(range.last_row(), "rw")? {
+            for column in first.1..=range.last_column() {
+                if (row, column) == first {
+                    continue;
+                }
+                match cells.entry((row, column)) {
+                    Entry::Vacant(cell) => {
+                        charge.add(budget, CHANGE_ESTIMATE)?;
+                        cell.insert(Written::InArray(first.0, first.1));
+                    }
+                    Entry::Occupied(cell) => {
+                        let &Written::InArray(top, left) = cell.get() else {
+                            return Err(in_new_array(range, sheet, row.into(), column.into()));
+                        };
+                        let at = (u32::from(top), left);
+                        let mut others = ranges.iter();
+                        let other = others.find(|r| (r.first_row(), r.first_column()) == at);
+                        return Err(overlap(range, *other.unwrap_or(&range), sheet));
+                    }
+                }
+            }
+        }
+    }
+    Ok(ranges)
+}
+
+/// The records of the Cell at `row` and `column`, in the new array Formula
+/// whose first Cell is `first`: no result, as in the Writer (spec §9.2).
+///
+/// # Errors
+///
+/// Those of [`formula_records`].
+pub(super) fn in_array_records(
+    (row, column): (u16, u16),
+    xf: u16,
+    fill: bool,
+    first: (u16, u16),
+) -> Result<Vec<Record>> {
+    formula_records(FormulaCell {
+        row,
+        column,
+        xf,
+        result: CachedResult::Empty,
+        rgce: &ptg_exp(first.0, first.1),
+        extra: &[],
+        units: &[],
+        fill,
+        always_calc: false,
+    })
 }
 
 /// The links that the new Formulas of a Workbook of `context` take.
@@ -277,11 +409,13 @@ pub(super) fn link_records(links: &Links, context: &FormulaContext) -> Result<Ve
 pub(super) struct NewFormula {
     compiled: Compiled,
     result: Written,
+    /// The range of an array Formula.
+    array: Option<CellRange>,
 }
 
 impl NewFormula {
     /// Compiles `text`, a Formula of a Workbook of `sheets`, with `result` as
-    /// its Cached Result.
+    /// its Cached Result; an array Formula over `array`, if given.
     ///
     /// # Errors
     ///
@@ -289,17 +423,22 @@ impl NewFormula {
     /// for a Sheet cited that the Workbook does not have.
     pub(super) fn new(
         text: &str,
-        result: Written,
+        (result, array): (Written, Option<CellRange>),
         sheets: &[SheetInfo],
         links: &mut Links,
         budget: &mut MemoryBudget,
     ) -> Result<Self> {
-        let compiled = compile(text, links, budget, Holder::Cell)?;
+        let holder = array.map_or(Holder::Cell, |_| Holder::Array);
+        let compiled = compile(text, links, budget, holder)?;
         let has = |name: &str| sheets.iter().any(|s| same_caseless(s.name(), name));
         if let Some(missing) = compiled.sheets.iter().find(|cited| !has(&cited.name)) {
             return Err(missing.missing());
         }
-        Ok(Self { compiled, result })
+        Ok(Self {
+            compiled,
+            result,
+            array,
+        })
     }
 
     /// The heap bytes it holds, for the Memory Budget.
@@ -321,7 +460,7 @@ impl NewFormula {
     ///
     /// # Errors
     ///
-    /// Those of [`formula_records`].
+    /// Those of [`formula_records`] and [`array_record`].
     pub(super) fn records(
         &self,
         (row, column): (u16, u16),
@@ -334,19 +473,34 @@ impl NewFormula {
             &(Written::Number(number) | Written::Date(number, _)) => CachedResult::Number(number),
             &Written::Bool(value) => CachedResult::Bool(value),
             &Written::Error(code) => CachedResult::Error(code),
-            Written::Empty | Written::Label(_) | Written::Formula(_) => CachedResult::Empty,
+            Written::Empty | Written::Label(_) | Written::Formula(_) | Written::InArray(..) => {
+                CachedResult::Empty
+            }
         };
-        formula_records(FormulaCell {
+        let compiled = &self.compiled;
+        let cell = FormulaCell {
             row,
             column,
             xf,
             result,
-            rgce: &self.compiled.rgce,
-            extra: &self.compiled.extra,
-            units: &self.compiled.units,
+            rgce: &compiled.rgce,
+            extra: &compiled.extra,
+            units: &compiled.units,
             fill,
-            always_calc: self.compiled.volatile,
-        })
+            always_calc: compiled.volatile,
+        };
+        let Some(range) = self.array else {
+            return formula_records(cell);
+        };
+        let mut records = formula_records(FormulaCell {
+            rgce: &ptg_exp(row, column),
+            extra: &[],
+            units: &[],
+            ..cell
+        })?;
+        let array = array_record(range, &compiled.rgce, &compiled.extra, compiled.volatile)?;
+        records.insert(1, array);
+        Ok(records)
     }
 }
 
@@ -370,7 +524,7 @@ mod tests {
             .flat_map(u16::to_le_bytes)
             .collect();
         let (mut charge, mut budget) = (Charge::default(), budget());
-        let mut rules = Rules::new("Data", [at].into_iter());
+        let mut rules = Rules::new("Data", [at].into_iter(), Vec::new());
         rules
             .read(kind::SX_VIEW, &view, &mut charge, &mut budget)
             .unwrap();

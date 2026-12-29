@@ -11,8 +11,8 @@ use std::io::Cursor;
 use std::path::Path;
 
 use cellstream::{
-    CellInput, Date, EditOptions, Editor, ErrorKind, ReadOptions, SaveOptions, Style, Value,
-    WriteOptions,
+    ArrayKind, CellInput, Date, EditOptions, Editor, ErrorKind, ReadOptions, SaveOptions, Style,
+    Value, WriteOptions,
 };
 
 use crate::editor_xls::{assert_cell_tables, records};
@@ -355,4 +355,247 @@ fn a_change_of_a_value_asks_for_a_recalculation() {
     let mut editor = open(&editing("norecalcid.xls"));
     editor.set_cell(0, 0, CellInput::new(5.0)).unwrap();
     assert_eq!(all(&saved(editor), RECALC_ID).len(), 0);
+}
+
+/// A new array Formula over `range`, with 1 as its result.
+fn array(kind: ArrayKind, range: &str) -> CellInput<'static> {
+    formula("=A1:A3*5", 1.0)
+        .with_array_kind(kind)
+        .with_array_range(range.parse().unwrap())
+}
+
+/// The kind and the range of every array of the first Sheet of `file`.
+fn arrays(file: &[u8]) -> Vec<(ArrayKind, String)> {
+    let options = ReadOptions::default();
+    let mut reader = cellstream::xls::Reader::open(Cursor::new(file), options).unwrap();
+    reader.select_sheet(0).unwrap();
+    let mut found = Vec::new();
+    while let Some(row) = reader.next_row().unwrap() {
+        found.extend(row.cells().filter_map(|(_, cell)| {
+            let range = cell.array_range()?.to_string();
+            Some((cell.array_kind()?, range))
+        }));
+    }
+    found
+}
+
+/// The Cells whose Formula is a lone [MS-XLS] 2.5.198.58 `PtgExp` to `first`.
+fn parts(file: &[u8], first: (u16, u16)) -> Vec<(u16, u16)> {
+    let mut exp = vec![5, 0, 0x01];
+    exp.extend(first.0.to_le_bytes());
+    exp.extend(first.1.to_le_bytes());
+    let word = |data: &[u8], at: usize| u16::from_le_bytes([data[at], data[at + 1]]);
+    let formulas = all(file, 0x0006).into_iter();
+    formulas
+        .filter(|data| data[20..] == exp)
+        .map(|data| (word(&data, 0), word(&data, 2)))
+        .collect()
+}
+
+// Spec §9.6 (12.0c, D13) and [MS-XLS] 2.4.4 Array: a new array Formula,
+// classic also if given as dynamic, has a `Formula` in each Cell of its range,
+// which loses its Value and keeps its Style; a Cell that is not there is made.
+#[test]
+fn a_new_array_takes_its_range() {
+    let mut bold = Style::default();
+    bold.font.bold = Some(true);
+    for kind in [ArrayKind::Classic, ArrayKind::Dynamic] {
+        let mut editor = open(&written(&["Data"]));
+        editor.set_style("B1".parse().unwrap(), &bold).unwrap();
+        let mut editor = open(&saved(editor));
+        editor.set_cell(0, 0, array(kind, "A1:B2")).unwrap();
+        editor.set_cell(40, 3, array(kind, "D41:D42")).unwrap();
+        let alone = formula("=SUM(A1:A3*2)", 4.0).with_array_kind(kind);
+        editor.set_cell(3, 0, alone).unwrap();
+        let file = saved(editor);
+        let ranges = ["A1:B2", "A4:A4", "D41:D42"];
+        let ranges = ranges.map(|range| (ArrayKind::Classic, range.to_owned()));
+        assert_eq!(arrays(&file), ranges);
+        assert_eq!(parts(&file, (0, 0)), [(0, 0), (0, 1), (1, 0), (1, 1)]);
+        assert_eq!(parts(&file, (3, 0)), [(3, 0)]);
+        assert_eq!(parts(&file, (40, 3)), [(40, 3), (41, 3)]);
+        let found = cells(&file, 0);
+        assert_eq!(found[&(0, 0)], of("=A1:A3*5", 1.0));
+        assert_eq!(found[&(0, 1)], (None, format!("{:?}", Value::String(""))));
+        assert_eq!(found[&(3, 0)], of("=SUM(A1:A3*2)", 4.0));
+
+        let options = ReadOptions::default();
+        let mut reader = cellstream::xls::Reader::open(Cursor::new(&file), options).unwrap();
+        reader.select_sheet(0).unwrap();
+        let row = reader.next_row().unwrap().unwrap();
+        let style = row.cells().nth(1).unwrap().1.style();
+        assert_eq!(reader.style(style).unwrap().font.bold, Some(true));
+    }
+}
+
+/// A change that gives `cells` to an Editor.
+fn give(cells: &[(u32, u16, CellInput<'static>)]) -> impl Fn(&mut Xls) {
+    move |editor| {
+        for (row, column, cell) in cells {
+            editor.set_cell(*row, *column, cell.clone()).unwrap();
+        }
+    }
+}
+
+fn classic(range: &str) -> CellInput<'static> {
+    array(ArrayKind::Classic, range)
+}
+
+// Spec §9.6 (12.3f): a new array takes another one, or a data table, whole or
+// not at all; one whose first Cell is changed does not count.
+#[test]
+fn a_new_array_takes_another_whole_or_not_at_all() {
+    // K1:L3 is an array, G3:G6 a data table.
+    let file = fs::read(fixture("array-formulas.xls")).unwrap();
+    for (at, range, other) in [
+        ((1, 11), "L2:M2", "K1:L3"),
+        ((0, 9), "J1:K2", "K1:L3"),
+        ((2, 11), "L3:L4", "K1:L3"),
+        ((1, 6), "G2:G4", "G3:G6"),
+    ] {
+        let (kind, found, why) = refused(&file, give(&[(at.0, at.1, classic(range))]));
+        assert_eq!((kind, found), (ErrorKind::EditRefused, Some(at)), "{range}");
+        assert!(why.contains(other), "{why}");
+    }
+    let before = arrays(&file);
+    assert_eq!(before[0].1, "K1:L3");
+    let mut expected = before.clone();
+    expected[0].1 = "J1:M4".to_owned();
+    let mut editor = open(&file);
+    give(&[(0, 9, classic("J1:M4"))])(&mut editor);
+    let whole = saved(editor);
+    assert_eq!(arrays(&whole), expected);
+    assert_eq!(parts(&whole, (0, 9)).len(), 16);
+    assert_eq!(parts(&whole, (0, 10)), []);
+
+    expected[0].1 = "L2:M2".to_owned();
+    let mut editor = open(&file);
+    give(&[(1, 11, classic("L2:M2")), (0, 10, CellInput::new(5.0))])(&mut editor);
+    assert_eq!(arrays(&saved(editor)), expected);
+}
+
+// Spec §9.6 (12.3f): a Cell given to the range of a new array, also empty and
+// in any order, is refused, and so are two new arrays that share a Cell.
+#[test]
+fn a_cell_given_to_a_new_array_is_refused() {
+    let file = written(&["Data"]);
+    let empty = CellInput::new(Value::Empty);
+    for (one, other, at, shown) in [
+        (
+            (0, 0, classic("A1:B2")),
+            (1, 1, CellInput::new(5.0)),
+            (1, 1),
+            "A1:B2",
+        ),
+        ((0, 0, classic("A1:B2")), (0, 1, empty), (0, 1), "A1:B2"),
+        (
+            (0, 0, classic("A1:B3")),
+            (1, 1, classic("B2:C2")),
+            (1, 1),
+            "A1:B3",
+        ),
+        (
+            (0, 1, classic("B1:B3")),
+            (1, 0, classic("A2:C2")),
+            (1, 0),
+            "B1:B3",
+        ),
+    ] {
+        for given in [[one.clone(), other.clone()], [other, one]] {
+            let (kind, found, why) = refused(&file, give(&given));
+            assert_eq!((kind, found), (ErrorKind::EditRefused, Some(at)));
+            assert!(why.contains(shown), "{why}");
+        }
+    }
+}
+
+// Spec §9.6 (12.0c, D13): a table refuses it, also in one Cell, and takes the
+// other Formulas; over more Cells Excel would drop the table.
+#[test]
+fn a_new_array_over_a_table_is_refused() {
+    let file = fs::read(fixture("unread-contents.xls")).unwrap();
+    // [MS-XLS] 2.4.114 Feature11: its `ref8`, which ends in A5.
+    let tables = all(&file, 0x0872);
+    assert_eq!(tables.len(), 1);
+    assert_eq!(tables[0][6..10], [4, 0, 0, 0]);
+    let save = |sheet: usize, row: u32, cell: &CellInput<'static>| {
+        let mut editor = open(&file);
+        editor.select_sheet(sheet).ok()?;
+        editor.set_cell(row, 0, cell.clone()).unwrap();
+        Some(editor.save(Vec::new(), SaveOptions::default()))
+    };
+    let sheets = open(&file).sheets().len();
+    for range in ["A5:A6", "A5"] {
+        let cell = classic(range);
+        let refusals: Vec<_> = (0..sheets)
+            .filter_map(|sheet| Some((sheet, save(sheet, 4, &cell)?.err()?)))
+            .filter(|(_, error)| error.to_string().contains("with the table in"))
+            .collect();
+        assert_eq!(refusals.len(), 1, "{range}");
+        let (sheet, error) = &refusals[0];
+        assert_eq!(error.kind(), ErrorKind::EditRefused);
+        let at = error.location();
+        assert_eq!((at.row(), at.column()), (Some(4), Some(0)));
+        save(*sheet, 4, &formula("=1", 1.0)).unwrap().unwrap();
+        save(*sheet, 5, &classic("A6:A7")).unwrap().unwrap();
+    }
+}
+
+// Spec §9.6 (12.0c, D13): a merge and a pivot table refuse it, at the Cell of
+// the Formula.
+#[test]
+fn a_new_array_over_a_merge_or_a_pivot_table_is_refused() {
+    // A1:C1 is merged.
+    let file = fs::read(fixture("merged.xls")).unwrap();
+    for (at, range) in [((0, 0), "A1:A2"), ((0, 2), "C1:D2"), ((0, 0), "A1")] {
+        let (kind, found, why) = refused(&file, give(&[(at.0, at.1, classic(range))]));
+        assert_eq!((kind, found), (ErrorKind::EditRefused, Some(at)), "{range}");
+        assert!(why.contains("merge of A1:C1"), "{why}");
+    }
+    // The body of a pivot table of one Sheet is F3:G8.
+    let file = fs::read(fixture("unread-contents.xls")).unwrap();
+    let mut refusals = 0;
+    for sheet in 0..open(&file).sheets().len() {
+        let mut editor = open(&file);
+        if editor.select_sheet(sheet).is_err() {
+            continue;
+        }
+        give(&[(7, 6, classic("G8:H9"))])(&mut editor);
+        if let Err(error) = editor.save(Vec::new(), SaveOptions::default()) {
+            assert_eq!(error.kind(), ErrorKind::EditRefused, "{error}");
+            assert_eq!(error.location().row(), Some(7));
+            assert!(error.to_string().contains("pivot table in F3:G8"));
+            refusals += 1;
+        }
+    }
+    assert_eq!(refusals, 1);
+}
+
+// Spec §5.2 and §9.6: what does not depend on the file is an error at once.
+#[test]
+fn a_wrong_array_is_refused_at_once() {
+    let without_formula = CellInput::new(1.0).with_array_kind(ArrayKind::Classic);
+    let without_kind = formula("=1", 1.0).with_array_range("A1:A2".parse().unwrap());
+    for (cell, kind) in [
+        (without_formula, ErrorKind::Usage),
+        (without_kind, ErrorKind::Usage),
+        (classic("A2:A3"), ErrorKind::InvalidValue),
+        (classic("A1:A65537"), ErrorKind::LimitExceeded),
+        (classic("A1:IW1"), ErrorKind::LimitExceeded),
+    ] {
+        let mut editor = open(&written(&["Data"]));
+        let error = editor.set_cell(0, 0, cell).unwrap_err();
+        assert_eq!(error.kind(), kind, "{error}");
+        assert_eq!(cells(&saved(editor), 0)[&(0, 0)].0, None);
+    }
+}
+
+// Spec §10.1: the Cells of the range count in the Memory Budget.
+#[test]
+fn the_range_of_a_new_array_is_in_the_memory_budget() {
+    let options = EditOptions::default().memory_budget(2 << 20);
+    let mut editor = Editor::open(Cursor::new(written(&["Data"])), options).unwrap();
+    give(&[(0, 0, classic("A1:IV65536"))])(&mut editor);
+    let error = editor.save(Vec::new(), SaveOptions::default()).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
 }

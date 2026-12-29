@@ -22,6 +22,12 @@ pub(crate) fn intersects(a: CellRange, b: CellRange) -> bool {
         && b.first_column() <= a.last_column()
 }
 
+/// Whether the Cell at `row` and `column` is in `range`.
+pub(crate) fn holds(range: CellRange, row: u32, column: u16) -> bool {
+    (range.first_row()..=range.last_row()).contains(&row)
+        && (range.first_column()..=range.last_column()).contains(&column)
+}
+
 /// The merged ranges of one Sheet, with a per-column index that keeps the
 /// overlap check at O(columns × log n).
 #[derive(Debug, Default)]

@@ -1164,15 +1164,8 @@ fn strings_that_an_xls_cannot_take_are_refused() {
 fn the_changes_of_an_xls_are_unsupported_for_now() {
     let file = fs::read(fixture("excel-02-values.xls")).unwrap();
     let mut editor = open(file, EditOptions::default()).unwrap();
-    let array = CellInput::new(2.0)
-        .with_formula("=1+1")
-        .with_array_kind(cellstream::ArrayKind::Classic);
-    for result in [
-        editor.set_cell(0, 0, array),
-        editor.append_row([(0, CellInput::new(1.0))]),
-    ] {
-        assert_eq!(result.unwrap_err().kind(), ErrorKind::UnsupportedFormat);
-    }
+    let result = editor.append_row([(0, CellInput::new(1.0))]);
+    assert_eq!(result.unwrap_err().kind(), ErrorKind::UnsupportedFormat);
 }
 
 // Spec §9.2, §9.6: a stream longer than its chain, also one that cellstream
