@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Read, Seek, Write};
 use std::ops::Range;
 
+use super::edit_formulas::{Gone, NewFormula, Rules, expand, master_of};
 use super::edit_styles::NewStyles;
 use super::record::{Record, kind};
 use super::records::{Records, broken};
@@ -44,12 +45,14 @@ pub(super) enum Written {
     Bool(bool),
     /// A `BErr`.
     Error(u8),
+    Formula(Box<NewFormula>),
 }
 
 impl Written {
-    fn date_format(&self) -> Option<u16> {
+    pub(super) fn date_format(&self) -> Option<u16> {
         match self {
             Self::Date(_, format) => Some(*format),
+            Self::Formula(formula) => formula.date_format(),
             _ => None,
         }
     }
@@ -68,11 +71,6 @@ pub(super) type Cells = BTreeMap<(u16, u16), Written>;
 /// [MS-XLS] 2.4.221 Row: `fDyZero` and `fGhostDirty`.
 const ROW_HIDDEN: u32 = 0x20;
 const ROW_FORMATTED: u32 = 0x80;
-/// [MS-XLS] 2.4.127 Formula: where its `rgce` starts, and the Ptgs of a
-/// shared or array Formula and of a data table, `PtgExp` and `PtgTbl`.
-const RGCE: usize = 22;
-const PTG_EXP_OR_TBL: [u8; 2] = [0x01, 0x02];
-
 /// A row block of the file.
 #[derive(Debug, Clone, Copy)]
 struct Block {
@@ -100,6 +98,8 @@ pub(super) struct SheetEdit {
     sheet: usize,
     position: u64,
     cells: Cells,
+    /// The masters of shared and array Formulas that go with their Cell.
+    gone: BTreeMap<(u16, u16), Gone>,
     /// The XF that the changed Cells that are there had.
     found: BTreeMap<(u16, u16), u16>,
     /// The columns of the Cells that are there, one bit each, of the rows that
@@ -212,9 +212,9 @@ fn cells_of(record: u16, data: &[u8]) -> Option<(u16, impl Iterator<Item = (u16,
 ///
 /// # Errors
 ///
-/// [`ErrorKind::UnsupportedFormat`] for a changed Cell of a shared or array
-/// Formula or of a data table; [`ErrorKind::Corrupt`] for a position without a
-/// Sheet or a Sheet without EOF; [`ErrorKind::LimitExceeded`] for more XF
+/// [`ErrorKind::EditRefused`] for a changed Cell that the file does not let
+/// change ([`Rules`]); [`ErrorKind::Corrupt`] for a position without a Sheet or
+/// a Sheet without EOF; [`ErrorKind::LimitExceeded`] for more XF
 /// records than xls holds; [`ErrorKind::MemoryBudgetExceeded`] if the blocks do
 /// not fit; [`ErrorKind::Io`] if reading fails.
 pub(super) fn survey<R: Read + Seek>(
@@ -230,10 +230,12 @@ pub(super) fn survey<R: Read + Seek>(
         return Err(broken("a Sheet does not start with a BOF record"));
     }
     let rows: BTreeSet<u16> = cells.keys().map(|&(row, _)| row).collect();
+    let mut rules = Rules::new(name, cells.keys().copied());
     let edit = SheetEdit {
         sheet,
         position,
         cells,
+        gone: BTreeMap::new(),
         found: BTreeMap::new(),
         there: BTreeMap::new(),
         blocks: Vec::new(),
@@ -255,6 +257,7 @@ pub(super) fn survey<R: Read + Seek>(
         rows,
         styled: styles.next_row(sheet, 0).is_some(),
         name,
+
         made: BTreeSet::new(),
         filled: BTreeSet::new(),
         block: None,
@@ -286,6 +289,13 @@ pub(super) fn survey<R: Read + Seek>(
         }
         data.resize(records.left(), 0);
         records.read(&mut data)?;
+        rules.read(record, &data, charge, budget)?;
+        // A shared Formula with array constants goes on in `Continue` records.
+        while record == kind::SHR_FMLA && records.next_fragment()? {
+            let mut more = vec![0; records.left()];
+            records.read(&mut more)?;
+            rules.go_on(&more, charge, budget)?;
+        }
         found.read((record, &data), at, styles, charge, budget)?;
     }
     let Survey {
@@ -299,6 +309,7 @@ pub(super) fn survey<R: Read + Seek>(
         charge.push(&mut edit.blocks, block, budget)?;
     }
     edit.table_end = table_end.unwrap_or_default();
+    edit.gone = rules.end()?;
     // Some producers write no Row record at all: then none is added.
     let with_rows = !edit.blocks.is_empty() || !has_cells;
     edit.format(styles, charge, budget)?;
@@ -397,8 +408,6 @@ impl Survey<'_> {
         };
         self.has_cells = true;
         let blank = matches!(record, kind::BLANK | kind::MUL_BLANK);
-        let shared =
-            record == kind::FORMULA && data.get(RGCE).is_some_and(|p| PTG_EXP_OR_TBL.contains(p));
         styles.go(self.edit.sheet, row.into(), budget)?;
         // Whether the row may take new Cells.
         let takes = self.rows.contains(&row) || styles.made().next().is_some();
@@ -428,12 +437,6 @@ impl Survey<'_> {
                     new.map_err(|error| error.with_location(place(column)))?;
                 }
                 continue;
-            }
-            if shared {
-                let at = place(column);
-                let why = "changing a Cell of a shared or array Formula of an xls is not \
-                           supported yet";
-                return Err(Error::new(ErrorKind::UnsupportedFormat, why).with_location(at));
             }
             if record == kind::LABEL_SST {
                 self.edit.labels = self.edit.labels.saturating_add(1);
@@ -633,8 +636,9 @@ pub(super) struct SheetPass<'a> {
     /// The block of the file being read, and its `Row` records to add.
     last_row: u16,
     pending: &'a [u16],
-    /// A Formula was dropped: its `String` goes too.
-    drop_string: bool,
+    /// A Formula was dropped: what follows it goes too, its `String` and the
+    /// master of a shared or array Formula or of a data table.
+    dropped: bool,
     /// The positions of the `DBCell` records written.
     pub(super) db_cells: Vec<u32>,
 }
@@ -650,7 +654,7 @@ impl<'a> SheetPass<'a> {
             block: Written32::default(),
             last_row: 0,
             pending: &[],
-            drop_string: false,
+            dropped: false,
             db_cells: Vec::new(),
         }
     }
@@ -674,8 +678,11 @@ impl<'a> SheetPass<'a> {
     ) -> Result<(u64, bool)> {
         self.position = new;
         self.insert(record, data, old, out)?;
-        let dropped_string = std::mem::take(&mut self.drop_string) && record == kind::STRING;
-        let kept = !dropped_string && self.change(record, data, out)?;
+        self.dropped &= matches!(
+            record,
+            kind::STRING | kind::SHR_FMLA | kind::ARRAY | kind::TABLE
+        );
+        let kept = !self.dropped && self.change(record, data, out)?;
         if kept {
             let row = (data.len() >= 2).then(|| u16_at(data, 0));
             self.note(record, row, data.len());
@@ -891,7 +898,12 @@ impl<'a> SheetPass<'a> {
         }
     }
 
-    fn change_cells(&mut self, record: u16, data: &mut [u8], out: &mut Output<'_>) -> Result<bool> {
+    fn change_cells(
+        &mut self,
+        record: u16,
+        data: &mut Vec<u8>,
+        out: &mut Output<'_>,
+    ) -> Result<bool> {
         let edit = self.edit;
         let Some((row, found)) = cells_of(record, data) else {
             return Ok(true);
@@ -912,7 +924,10 @@ impl<'a> SheetPass<'a> {
             }
         }
         if !replaces {
-            return Ok(true);
+            return match record {
+                kind::FORMULA => self.follow(data, out),
+                _ => Ok(true),
+            };
         }
         let mut cells = Vec::new();
         for (i, (column, _)) in found.into_iter().enumerate() {
@@ -930,10 +945,39 @@ impl<'a> SheetPass<'a> {
                 push_entry(&mut cells, at, [kind::BLANK, kind::MUL_BLANK], entry);
             }
         }
-        self.drop_string = record == kind::FORMULA;
+        self.dropped = record == kind::FORMULA;
         self.block.changed = true;
         self.cells(&cells, row, out)?;
         Ok(false)
+    }
+
+    /// Changes the Formula record `data`, of a Cell that stays as it is, whose
+    /// master goes: `false` if the record goes, with a `Blank` in its place.
+    fn follow(&mut self, data: &mut Vec<u8>, out: &mut Output<'_>) -> Result<bool> {
+        let edit = self.edit;
+        let Some(gone) = master_of(data).and_then(|master| edit.gone.get(&master)) else {
+            return Ok(true);
+        };
+        let at = (u16_at(data, 0), u16_at(data, 2));
+        self.block.changed = true;
+        match gone {
+            Gone::Array => {
+                let mut cells = Vec::new();
+                push_blank(&mut cells, at, u16_at(data, 4));
+                self.dropped = true;
+                self.cells(&cells, at.0, out)?;
+                Ok(false)
+            }
+            Gone::Shared { ptgs, cce } => {
+                if expand(data, at, ptgs, *cce).is_none() {
+                    let why = "the shared Formula cannot be written for this Cell alone";
+                    let place = Location::default().with_row(at.0.into()).with_column(at.1);
+                    let place = out.styles.named(place, edit.position);
+                    return Err(Error::new(ErrorKind::EditRefused, why).with_location(place));
+                }
+                Ok(true)
+            }
+        }
     }
 }
 
@@ -950,7 +994,12 @@ fn push_changed(
     let patch = out.styles.patch(at.1);
     let format = value.date_format();
     let xf = out.styles.index(own, patch, format, out.budget)?;
-    push_value(cells, at, xf, value);
+    if let Written::Formula(formula) = value {
+        let records = formula.records(at, xf, out.styles.fills(xf))?;
+        cells.push(CellRecord::new(at.1, records));
+    } else {
+        push_value(cells, at, xf, value);
+    }
     Ok(())
 }
 
@@ -973,6 +1022,7 @@ fn push_value(cells: &mut Vec<CellRecord>, at: (u16, u16), xf: u16, value: &Writ
             cells.push(CellRecord::new(column, vec![record.u32(index)]));
         }
         Written::Text(_) => unreachable!("`label` gives each text its index"),
+        Written::Formula(_) => unreachable!("`push_changed` writes the Formulas"),
     }
 }
 

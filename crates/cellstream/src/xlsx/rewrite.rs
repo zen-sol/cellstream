@@ -525,7 +525,7 @@ fn covered(cells: &[(u32, u32)], range: CellRange) -> Option<(u32, u32)> {
 /// # Errors
 ///
 /// [`ErrorKind::EditRefused`].
-pub(super) fn check_covered(cells: &[(u32, u32)], range: CellRange, sheet: &str) -> Result<()> {
+pub(crate) fn check_covered(cells: &[(u32, u32)], range: CellRange, sheet: &str) -> Result<()> {
     let Some((row, column)) = covered(cells, range) else {
         return Ok(());
     };

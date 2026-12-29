@@ -12,8 +12,10 @@ use super::cell::{error_code, number};
 use super::container::STREAM_NAMES;
 use super::decrypt::{ENCRYPTION_STREAM, Rc4Key, encrypted_entries};
 use super::edit_cells::{Cells, Written, survey};
+use super::edit_formulas::{NewFormula, link_records, links_of};
 use super::edit_strings::{NewStrings, StringsEdit, read_globals, scan};
 use super::edit_styles::NewStyles;
+use super::links::Links;
 use super::rewrite::{Changes, Edits, Moves};
 use super::sheet::{MAX_COLUMN, MAX_ROW};
 use super::styles::Styles;
@@ -53,8 +55,14 @@ const SIGNATURE_STORAGE: &str = "_xmlsignatures";
 /// Editing of an existing xls Workbook: what no change touches is saved as
 /// it was, also what cellstream does not read, such as macros.
 ///
-/// For now only the Values and the Styles of the Cells change: a Formula and a
-/// row at the end give [`ErrorKind::UnsupportedFormat`].
+/// For now a new array Formula and a row at the end give
+/// [`ErrorKind::UnsupportedFormat`].
+///
+/// A change of a Value or a Formula makes the calculation of the Workbook
+/// automatic, also if it was manual, and the program that opens it
+/// recalculates: until it saves the file again, the other Formulas keep the
+/// Cached Results they had, which can be old, also for a
+/// [`Reader`](crate::xls::Reader).
 ///
 /// The text of a changed Cell that no other Cell uses is emptied in the
 /// Shared Strings Table of the file, so that nothing of it is left.
@@ -88,6 +96,8 @@ pub struct Editor<R> {
     /// give, `None` without one.
     style_edits: Vec<StyleEdit>,
     registry: Option<StyleRegistry>,
+    /// The Sheets that the new Formulas cite, once there is one.
+    links: Option<Links>,
     /// For a Workbook to copy to a URL of the Binding.
     temp: TempDir,
     /// The path the Workbook was opened from, `None` for a source.
@@ -206,6 +216,7 @@ fn copy(source: impl Read, out: &mut dyn Write) -> Result<()> {
 fn bytes(value: &Written) -> usize {
     match value {
         Written::Text(text) => text.bytes(),
+        Written::Formula(formula) => formula.bytes(),
         _ => 0,
     }
 }
@@ -257,6 +268,7 @@ impl<R: Read + Seek> Editor<R> {
             changes: BTreeMap::new(),
             style_edits: Vec::new(),
             registry: None,
+            links: None,
             temp,
             opened: None,
             _not_sync: PhantomData,
@@ -297,6 +309,11 @@ impl<R: Read + Seek> Editor<R> {
     /// the Formula away, and makes no Cell. Changes come in any order, and on
     /// a Cell the last one counts.
     ///
+    /// The Value given with a Formula is its Cached Result. Writing the first
+    /// Cell of an array Formula or of a data table replaces it whole and empties
+    /// its other Cells; when the first Cell of a shared Formula changes, each
+    /// other one gets its own.
+    ///
     /// A Style of [`CellInput::with_style`] counts as one of
     /// [`set_style`](Self::set_style) for this Cell. A date takes the default
     /// Number Format of its type if that of the Cell does not show it. The runs
@@ -306,15 +323,18 @@ impl<R: Read + Seek> Editor<R> {
     ///
     /// - [`ErrorKind::Usage`] for a Workbook without a worksheet or a
     ///   [`StyleId`] of another object;
-    /// - [`ErrorKind::UnsupportedFormat`] for a Formula;
+    /// - [`ErrorKind::UnsupportedFormat`] for an array Formula;
+    /// - [`ErrorKind::InvalidFormula`] for a Formula that does not parse;
     /// - [`ErrorKind::LimitExceeded`] for a Cell past the 65,536 rows or the
-    ///   256 columns, a text over 32,767 characters or a Font of a run that
-    ///   xls cannot hold;
-    /// - [`ErrorKind::InvalidValue`] for a Value that xls cannot hold;
+    ///   256 columns, a text over 32,767 characters, or a Formula or a Font of
+    ///   a run that xls cannot hold;
+    /// - [`ErrorKind::InvalidValue`] for a Value or a Formula that xls cannot
+    ///   hold, or a Formula that cites a Sheet that the Workbook does not have;
     /// - [`ErrorKind::MemoryBudgetExceeded`] if the changes do not fit.
     ///
-    /// [`save`](Self::save) gives [`ErrorKind::UnsupportedFormat`] for a Cell
-    /// of a shared or array Formula or of a data table,
+    /// [`save`](Self::save) gives [`ErrorKind::EditRefused`] for a Cell that a
+    /// merge covers, one of a pivot table, or one of an array Formula or a data
+    /// table other than the first unless the first changes too,
     /// [`ErrorKind::LimitExceeded`] for more Strings, Fonts, Number Formats or
     /// cell formats than xls holds, and [`ErrorKind::Corrupt`] for a Cell that
     /// points past the Shared Strings Table or the cell formats, which would
@@ -334,12 +354,21 @@ impl<R: Read + Seek> Editor<R> {
             DateSystem::Base1900
         };
         let new = change(row, column, &cell, system);
-        let (row, value) = new.map_err(|error| error.with_location(at.clone()))?;
+        let (row, mut value) = new.map_err(|error| error.with_location(at.clone()))?;
         let style = match (&self.registry, cell.style) {
             (Some(registry), id) => registry.own(id, &at)?,
             (None, None) => None,
             (None, Some(_)) => return Err(Error::unknown_style().with_location(at)),
         };
+        if let Some(text) = cell.formula {
+            let reader = &mut *self.reader;
+            let (sheets, budget) = (&reader.sheets, &mut reader.budget);
+            let links = self.links.get_or_insert_with(|| links_of(&reader.formulas));
+            let new = NewFormula::new(text, value, sheets, links, budget);
+            value = Written::Formula(Box::new(
+                new.map_err(|error| error.with_location(at.clone()))?,
+            ));
+        }
         let sheet = self.current.unwrap_or_default();
         let cells = self.changes.entry(sheet).or_default();
         let budget = &mut self.reader.budget;
@@ -597,6 +626,13 @@ impl<R: Read + Seek> Editor<R> {
         if changes.is_empty() {
             return Ok(Changes::default());
         }
+        // Spec §9.6: a change of a Value or a Formula, not of a Style alone.
+        let recalculate = changes.values().any(|cells| !cells.is_empty());
+        let links = self.links.as_ref().filter(|links| links.adds());
+        let links = links
+            .map(|links| link_records(links, &reader.formulas))
+            .transpose()?
+            .unwrap_or_default();
         let titles = reader.sheets.iter().map(|s| s.name().to_owned());
         let sheets: BTreeMap<_, _> = reader.positions.iter().copied().zip(titles).collect();
         let sheets = Rc::new(sheets);
@@ -609,6 +645,7 @@ impl<R: Read + Seek> Editor<R> {
         let globals = read_globals(records, (&mut styles, &reader.normal_font), budget)?;
         let mut texts = changes.values().flat_map(BTreeMap::values);
         let adds = texts.any(|value| matches!(value, Written::Text(_)));
+        let links = (!links.is_empty()).then_some((globals.links, links));
         let (mut edits, mut replaced) = (Edits::new(), 0_u32);
         for (sheet, cells) in changes {
             let position = reader.positions.get(sheet).copied();
@@ -628,6 +665,8 @@ impl<R: Read + Seek> Editor<R> {
                 edits,
                 strings: None,
                 styles: Some(RefCell::new(styles)),
+                recalculate,
+                links,
             });
         }
         // The new Strings go after those of the table, whose entries are
@@ -654,6 +693,8 @@ impl<R: Read + Seek> Editor<R> {
             edits,
             strings: Some(strings),
             styles: Some(RefCell::new(styles)),
+            recalculate,
+            links,
         })
     }
 
@@ -734,8 +775,8 @@ fn change(
     if column > MAX_COLUMN {
         return Err(limit("column beyond the 256 columns of xls"));
     }
-    if cell.formula.is_some() || cell.array_kind.is_some() || cell.array_range.is_some() {
-        return Err(not_yet("writing a Formula to an xls"));
+    if cell.array_kind.is_some() || cell.array_range.is_some() {
+        return Err(not_yet("writing an array Formula to an xls"));
     }
     if let Some((serial, format)) = date_serial_and_format_in(&cell.value, system)? {
         return Ok((row, Written::Date(serial, format)));

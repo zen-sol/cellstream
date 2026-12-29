@@ -25,7 +25,7 @@ pub(super) const ROW_RELATIVE: u16 = 0x8000;
 /// 2.5.198.58 `PtgExp`, alone in the `rgce` of a Cell of a shared Formula.
 pub(in crate::xls) const EXP: u8 = 0x01;
 /// 2.5.198.92 `PtgTbl`, alone in the `rgce` of a Cell of a data table.
-pub(super) const TBL: u8 = 0x02;
+pub(in crate::xls) const TBL: u8 = 0x02;
 /// 2.5.198.62 `PtgFunc`, without its class.
 pub(super) const FUNC: u8 = 0x01;
 /// 2.5.198.63 `PtgFuncVar`, without its class.

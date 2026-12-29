@@ -684,7 +684,7 @@ Provato il 2026-12-25 ([#827](https://github.com/zen-sol/cellstream/issues/827) 
 
 Provato il 2026-12-28 ([#889](https://github.com/zen-sol/cellstream/issues/889) 12.0b) con `make-fixtures.ps1 -Only editing`. LibreOffice è headless con un profilo nuovo, cioè con le impostazioni di default. "Modificato come l'Editor" vuol dire come in §9.6: nessun Cached Result, `fullCalcOnLoad="1"`, senza `calcChain`.
 
-**Calcolo manuale** (`manual.xlsx`, `.xls`, `.ods`; pre-volo [12.0c](https://github.com/zen-sol/cellstream/issues/889), scritti da `editing_probes.py`): `recalc` modificato come l'Editor (in xls con `RecalcId` a 0) e con il calcolo manuale. Excel non ricalcola all'apertura con nessun attributo (xlsx vuota, xls vecchio); LibreOffice mostra 0 in xlsx e ods e ricalcola in xls. `m3-auto.xlsx`, con `calcMode="auto"` esplicito e `fullCalcOnLoad`, ricalcola.
+**Calcolo manuale** (`manual.xlsx`, `.xls`, `.ods`; pre-volo [12.0c](https://github.com/zen-sol/cellstream/issues/889), scritti da `editing_probes.py`): `recalc` modificato come l'Editor (in xls con `RecalcId` a 0) e con il calcolo manuale. Excel non ricalcola all'apertura con nessun attributo (xlsx vuota, xls vecchio); LibreOffice mostra 0 in xlsx e ods e ricalcola in xls. `m3-auto.xlsx`, con `calcMode="auto"` esplicito e `fullCalcOnLoad`, ricalcola. `norecalcid.xls` (12.6f) è `recalc-excel-stale.xls` senza il record `RecalcId`: Excel e LibreOffice ricalcolano già.
 
 **Ciò che l'Editor non deve lasciare** (`arr-left`, `arr-removed`, `tot-value`, stesso pre-volo): le altre Cell delle matrici coi risultati vecchi o tolte, e un Value cambiato in una tabella con la riga dei totali lasciando `calcChain`.
 

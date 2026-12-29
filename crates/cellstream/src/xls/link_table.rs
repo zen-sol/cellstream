@@ -256,6 +256,26 @@ impl LinkTable {
         self.names.get(at)?.as_ref()
     }
 
+    /// The number of `SupBook` records, and the index of the one of the
+    /// Workbook itself, if it has one.
+    pub(super) fn books(&self) -> (usize, Option<usize>) {
+        let own = self.books.iter().position(|book| book.link == Link::Own);
+        (self.books.len(), own)
+    }
+
+    /// The number of `XTI`.
+    pub(super) fn xti_count(&self) -> u16 {
+        u16::try_from(self.xtis.len()).unwrap_or(u16::MAX)
+    }
+
+    /// The bytes of the `XTI` structures, as an `ExternSheet` holds them.
+    pub(super) fn xti_bytes(&self) -> impl Iterator<Item = u8> {
+        self.xtis.iter().flat_map(|xti| {
+            let fields = [xti.sup_book.to_le_bytes(), xti.first.to_le_bytes()];
+            fields.into_iter().chain([xti.last.to_le_bytes()]).flatten()
+        })
+    }
+
     /// The indexes of the first and last `BoundSheet8` of `XTI` `ixti`, if
     /// it points to Sheets of the Workbook itself; `None` for another
     /// Workbook, a deleted Sheet (-1), the Workbook as a whole (-2) or an

@@ -681,15 +681,31 @@ fn only_the_changed_cells_of_any_xls_change() {
             Ok(saved) => saved,
             Err(error) => {
                 let kind = error.kind();
-                let known = matches!(kind, ErrorKind::Corrupt | ErrorKind::UnsupportedFormat);
+                // Merged Cells and array Formulas refuse some of the changes.
+                let known = matches!(kind, ErrorKind::Corrupt | ErrorKind::EditRefused);
                 assert!(known, "{}: {error}", path.display());
                 return false;
             }
         };
         let found = first_worksheet(&saved, sheet);
         // Not printed whole: the Sheets are long.
+        // An array Formula or a data table whose first Cell changes empties
+        // its other Cells ([MS-XLS] 2.4.4 Array, 2.4.319 Table).
+        // Their record heads, in either of the two Workbook streams.
+        let heads: [&[u8]; 2] = [&[0x21, 0x02], &[0x36, 0x02, 0x10, 0]];
+        // The `cfb` crate refuses some files of the corpus that cellstream opens.
+        let arrays = entries(&bytes)
+            .unwrap_or_default()
+            .iter()
+            .any(|(_, stream, _)| {
+                heads
+                    .iter()
+                    .any(|head| stream.windows(head.len()).any(|w| w == *head))
+            });
         let wrong = found.as_ref().map(|found| {
-            let differs = |at: &&(u32, u16)| found.get(at) != expected.get(at);
+            let differs = |at: &&(u32, u16)| {
+                found.get(at) != expected.get(at) && (!arrays || found.contains_key(at))
+            };
             let all = expected.keys().chain(found.keys());
             all.filter(differs)
                 .take(5)
@@ -721,43 +737,6 @@ fn a_value_that_an_xls_cannot_hold_is_refused_at_once() {
     }
     let error = editor.set_cell(0, 0, CellInput::new(ErrorValue::Spill));
     assert_eq!(error.unwrap_err().kind(), ErrorKind::InvalidValue);
-}
-
-// Until their box, a Cell of a shared or array Formula is not changed, which
-// would break the other ones.
-#[test]
-fn a_cell_of_a_shared_or_array_formula_is_refused_in_save() {
-    let file = fs::read(fixture("excel-12-formulas.xls")).unwrap();
-    // [MS-XLS] 2.4.127: the Formulas that start with a PtgExp.
-    let (row, column) = records(&file)
-        .iter()
-        .find(|(_, kind, data)| *kind == 0x0006 && data[22] == 0x01)
-        .map(|(_, _, data)| (u16_of(data, 0), u16_of(data, 2)))
-        .unwrap();
-    let mut editor = open(file, EditOptions::default()).unwrap();
-    let sheets = editor.sheets().len();
-    let refused = (0..sheets).any(|sheet| {
-        if sheet > 0 {
-            let file = fs::read(fixture("excel-12-formulas.xls")).unwrap();
-            editor = open(file, EditOptions::default()).unwrap();
-        }
-        if editor.select_sheet(sheet).is_err() {
-            return false;
-        }
-        let cell = CellInput::new(1.0);
-        editor.set_cell(u32::from(row), column, cell).unwrap();
-        let next = open(numbers(), EditOptions::default()).unwrap();
-        let editor = std::mem::replace(&mut editor, next);
-        match editor.save(Vec::new(), SaveOptions::default()) {
-            Ok(_) => false,
-            Err(error) => {
-                assert_eq!(error.kind(), ErrorKind::UnsupportedFormat, "{error}");
-                assert_eq!(error.location().row(), Some(u32::from(row)));
-                true
-            }
-        }
-    });
-    assert!(refused);
 }
 
 const SST: u16 = 0x00FC;
@@ -1185,8 +1164,11 @@ fn strings_that_an_xls_cannot_take_are_refused() {
 fn the_changes_of_an_xls_are_unsupported_for_now() {
     let file = fs::read(fixture("excel-02-values.xls")).unwrap();
     let mut editor = open(file, EditOptions::default()).unwrap();
+    let array = CellInput::new(2.0)
+        .with_formula("=1+1")
+        .with_array_kind(cellstream::ArrayKind::Classic);
     for result in [
-        editor.set_cell(0, 0, CellInput::new(2.0).with_formula("=1+1")),
+        editor.set_cell(0, 0, array),
         editor.append_row([(0, CellInput::new(1.0))]),
     ] {
         assert_eq!(result.unwrap_err().kind(), ErrorKind::UnsupportedFormat);

@@ -103,7 +103,7 @@ pub(super) const ROWS: u32 = crate::xls::sheet::MAX_ROW + 1;
 pub(super) const COLUMNS: u16 = 256;
 
 /// A compiled Formula.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(in crate::xls) struct Compiled {
     /// The `rgce` of the `CellParsedFormula`.
     pub(in crate::xls) rgce: Vec<u8>,

@@ -17,7 +17,7 @@ pub(crate) mod edit_styles;
 mod editor;
 mod encrypt;
 pub(crate) mod package;
-mod pivot;
+pub(crate) mod pivot;
 mod reader;
 pub(crate) mod rewrite;
 mod rich_string;

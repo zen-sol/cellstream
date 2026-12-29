@@ -30,6 +30,9 @@ pub(super) struct Globals {
     sst: Option<u64>,
     ext_sst: Option<u64>,
     eof: u64,
+    /// Where the `ExternSheet` is, or goes: before what follows the
+    /// `SupBook` records ([MS-XLS] 2.1.7.20.3).
+    pub(super) links: u64,
 }
 
 /// Reads the Globals Substream, at the start of the stream, with its Styles
@@ -50,15 +53,33 @@ pub(super) fn read_globals<R: Read + Seek>(
         sst: None,
         ext_sst: None,
         eof: 0,
+        links: 0,
     };
+    let (mut extern_sheet, mut after_links) = (None, None);
     loop {
         let record = records
             .next()?
             .ok_or_else(|| broken("the Globals Substream has no EOF"))?;
         let at = records.record_start();
         match record {
+            kind::EXTERN_SHEET => {
+                extern_sheet.get_or_insert(at);
+            }
+            kind::LBL
+            | kind::RTD
+            | kind::RECALC_ID
+            | kind::HF_PICTURE
+            | kind::MSO_DRAWING_GROUP
+            | kind::SST
+            | kind::EOF => {
+                after_links.get_or_insert(at);
+            }
+            _ => {}
+        }
+        match record {
             kind::EOF => {
                 globals.eof = at;
+                globals.links = extern_sheet.or(after_links).unwrap_or(at);
                 styles.complete(at, normal)?;
                 return Ok(globals);
             }

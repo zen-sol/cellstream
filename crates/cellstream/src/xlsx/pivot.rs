@@ -14,7 +14,7 @@ use crate::{CellRange, Error, ErrorKind, Result};
 
 /// A pivot table: its body and the filters above it, the page area.
 #[derive(Debug, Clone, Copy)]
-pub(super) struct Pivot {
+pub(crate) struct Pivot {
     /// The `ref` of `<location>` ([ECMA-376-1] §18.10.1.49).
     pub(super) body: CellRange,
     /// The rows and columns of filters.
@@ -22,6 +22,17 @@ pub(super) struct Pivot {
 }
 
 impl Pivot {
+    /// A pivot table of `body`, with no filters.
+    pub(crate) fn new(body: CellRange) -> Self {
+        let filters = (0, 0);
+        Self { body, filters }
+    }
+
+    /// Takes the rows and the columns of filters.
+    pub(crate) fn set_filters(&mut self, rows: u32, columns: u32) {
+        self.filters = (rows, columns);
+    }
+
     /// Whether the Cell is of the table. The page area ends one row above the
     /// body and begins in its first column; each filter takes two Cells, and a
     /// column parts those side by side ([ECMA-376-1] Part 1, "Page field
@@ -89,7 +100,7 @@ impl Pivot {
     /// # Errors
     ///
     /// [`ErrorKind::EditRefused`].
-    pub(super) fn check(pivots: &[Self], sheet: &str, row: u32, column: u32) -> Result<()> {
+    pub(crate) fn check(pivots: &[Self], sheet: &str, row: u32, column: u32) -> Result<()> {
         let Some(pivot) = pivots.iter().find(|pivot| pivot.holds(row, column)) else {
             return Ok(());
         };
