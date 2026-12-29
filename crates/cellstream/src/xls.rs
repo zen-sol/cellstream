@@ -21,10 +21,6 @@ mod links;
 mod reader;
 mod record;
 mod records;
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the first change of an xls uses it (#889 12.6b)")
-)]
 mod rewrite;
 mod rows;
 mod sheet;

@@ -84,8 +84,8 @@ impl<R: Read + Seek> Editor<R> {
     ///
     /// - [`ErrorKind::Usage`] for a Memory Budget below 1 MiB, or a declared
     ///   format other than the content;
-    /// - [`ErrorKind::UnsupportedFormat`] for csv and an encrypted xls, which
-    ///   cannot be edited yet, and for content that is not a Workbook;
+    /// - [`ErrorKind::UnsupportedFormat`] for csv, which cannot be edited yet,
+    ///   and for content that is not a Workbook;
     /// - [`ErrorKind::Encrypted`] for an encrypted Workbook that the password
     ///   of `options` does not open;
     /// - [`ErrorKind::EditRefused`] for a Workbook with a digital signature,

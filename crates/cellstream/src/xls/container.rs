@@ -79,6 +79,11 @@ impl<R: Read + Seek> WorkbookStream<R> {
         self.records.source_mut().get_mut().property_key()
     }
 
+    /// The layer of the decryption, which knows the password of the Workbook.
+    pub(super) fn decrypted(&mut self) -> &ClearStream<R> {
+        self.records.source_mut().get_mut()
+    }
+
     /// Whether the Workbook is encrypted, once its Globals are read.
     pub(super) fn is_encrypted(&mut self) -> bool {
         self.records.source_mut().get_mut().is_encrypted()

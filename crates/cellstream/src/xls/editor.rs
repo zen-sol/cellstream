@@ -9,9 +9,14 @@ use std::path::Path;
 
 use super::Reader;
 use super::container::STREAM_NAMES;
-use crate::cfb::{Stream, StreamReader, compare_names, write_container_with};
+use super::decrypt::{ENCRYPTION_STREAM, Rc4Key, encrypted_entries};
+use super::rewrite::Moves;
+use crate::cfb::{
+    CompoundFile, Storage, Stream, StreamEntry, StreamReader, check_names, compare_names,
+    write_container_with,
+};
 use crate::editor::OpenedPath;
-use crate::memory::Charge;
+use crate::memory::{Charge, MemoryBudget};
 use crate::output::SiblingFile;
 use crate::reader::find_sheet;
 use crate::temp::{TempDir, TempFile};
@@ -71,8 +76,105 @@ impl<R> fmt::Debug for Editor<R> {
     }
 }
 
-/// What a change, or a Workbook with a password, gives until its box of the
-/// Phase 12 is done (spec §9.6).
+/// The streams and storages with records that any encryption of an xls
+/// encrypts where they are, besides the Workbook ([MS-XLS] 2.2.10): the
+/// pivot caches and the revisions.
+const PIVOT_CACHES: &str = "_SX_DB_CUR";
+const REVISIONS: &str = "Revision Log";
+
+/// Where the bytes of a stream to save come from.
+enum Part {
+    /// A stream of the file.
+    Entry(StreamEntry),
+    /// What was inside the `encryption` stream, in clear.
+    Bytes(Vec<u8>),
+}
+
+/// The streams to save, each with its path.
+type Parts = Vec<(String, Part)>;
+
+/// The first name of `path`.
+fn top(path: &str) -> &str {
+    path.split_once('/').map_or(path, |(top, _)| top)
+}
+
+/// The bytes of the stream of `entry`, which count in `charge`.
+fn whole<R: Read + Seek>(
+    file: &mut CompoundFile<R>,
+    entry: StreamEntry,
+    charge: &mut Charge,
+    budget: &mut MemoryBudget,
+) -> Result<Vec<u8>> {
+    let len = usize::try_from(entry.size).unwrap_or(usize::MAX);
+    charge.add(budget, len)?;
+    // Exactly what is accounted: `read_to_end` from empty doubles past it.
+    let mut bytes = Vec::with_capacity(len);
+    let read = StreamReader::new(file, entry).read_to_end(&mut bytes);
+    read.map_err(|error| {
+        Error::carried_by(&error).unwrap_or_else(|| Error::io("cannot read the source", error))
+    })?;
+    Ok(bytes)
+}
+
+/// Puts back in its place each stream and storage that RC4 `CryptoAPI` moved
+/// into the `encryption` stream ([MS-OFFCRYPTO] 2.3.5.4), such as the
+/// Document Properties and the embedded objects, over what stands in for them
+/// in clear; the `encryption` stream goes.
+fn unpack<R: Read + Seek>(
+    file: &mut CompoundFile<R>,
+    key: &Rc4Key,
+    (storages, streams): (&mut Vec<Storage>, &mut Parts),
+    charge: &mut Charge,
+    budget: &mut MemoryBudget,
+) -> Result<()> {
+    let is = |path: &str, name: &str| compare_names(path, name).is_eq();
+    let Some(at) = streams.iter().position(|(p, _)| is(p, ENCRYPTION_STREAM)) else {
+        return Ok(());
+    };
+    let Part::Entry(entry) = streams.remove(at).1 else {
+        return Ok(());
+    };
+    let bytes = whole(file, entry, charge, budget)?;
+    let entries = encrypted_entries(&bytes, key)?;
+    for encrypted in &entries {
+        let name = encrypted.name.as_str();
+        streams.retain(|(path, _)| !is(top(path), name));
+        storages.retain(|storage| !is(top(storage.path()), name));
+    }
+    for encrypted in entries {
+        let name = encrypted.name.as_str();
+        // A `/` would put it inside a storage.
+        if name.contains('/') {
+            let why = format!("the '{ENCRYPTION_STREAM}' stream has the name {name:?}");
+            return Err(Error::new(ErrorKind::Corrupt, why));
+        }
+        charge.add(budget, encrypted.len())?;
+        let clear = encrypted.clear(&bytes, key)?;
+        if encrypted.is_stream {
+            streams.push((encrypted.name, Part::Bytes(clear)));
+            continue;
+        }
+        let mut storage = CompoundFile::open(io::Cursor::new(clear), budget)?;
+        let (inner, entries) = storage.tree(charge, budget)?;
+        for (path, entry) in entries {
+            let bytes = whole(&mut storage, entry, charge, budget)?;
+            streams.push((format!("{name}/{path}"), Part::Bytes(bytes)));
+        }
+        storages.extend(inner.into_iter().map(|storage| storage.under(name)));
+    }
+    let paths: Vec<&str> = streams.iter().map(|(path, _)| path.as_str()).collect();
+    check_names(&paths, storages)
+}
+
+/// Copies what `source` reads to `out`.
+fn copy(source: impl Read, out: &mut dyn Write) -> Result<()> {
+    let copied = io::copy(&mut BufReader::with_capacity(CHUNK, source), out);
+    copied.map(drop).map_err(|error| {
+        Error::carried_by(&error).unwrap_or_else(|| Error::io("cannot write the output", error))
+    })
+}
+
+/// What a change gives until its box of the Phase 12 is done (spec §9.6).
 fn not_yet(what: &str) -> Error {
     Error::new(
         ErrorKind::UnsupportedFormat,
@@ -86,9 +188,8 @@ impl<R: Read + Seek> Editor<R> {
     /// # Errors
     ///
     /// Those of [`xls::Reader::open`](crate::xls::Reader::open),
-    /// [`ErrorKind::EditRefused`] for a Workbook with a digital signature,
-    /// which any change makes invalid, and [`ErrorKind::UnsupportedFormat`]
-    /// for an encrypted one, which cannot be edited yet.
+    /// and [`ErrorKind::EditRefused`] for a Workbook with a digital
+    /// signature, which any change makes invalid.
     pub fn open(source: R, options: EditOptions) -> Result<Self> {
         let temp = options.common.temp_dir(true);
         let options = ReadOptions {
@@ -106,9 +207,6 @@ impl<R: Read + Seek> Editor<R> {
                 "the xls has a digital signature, which any change makes invalid: \
                  save it without one before editing it",
             ));
-        }
-        if reader.stream.is_encrypted() {
-            return Err(not_yet("editing an encrypted xls"));
         }
         // Spec §9.6: the first visible worksheet, or the first of all.
         let sheets = &reader.sheets;
@@ -209,10 +307,15 @@ impl<R: Read + Seek> Editor<R> {
     /// `Book` stream, for Excel 5.0 and 95: that one goes, as it would keep
     /// the old Cells.
     ///
+    /// An encrypted xls is saved in clear, and only with
+    /// [`SaveOptions::remove_password`], as cellstream writes no encrypted
+    /// xls; one with the password `VelvetSweatshop`, which Excel tries
+    /// without asking, without it too, as it protects nothing.
+    ///
     /// # Errors
     ///
-    /// - [`ErrorKind::Usage`] for a password, as cellstream writes no
-    ///   encrypted xls, before anything is written;
+    /// - [`ErrorKind::Usage`] for a password, or for an encrypted xls without
+    ///   `remove_password`, before anything is written;
     /// - [`ErrorKind::Corrupt`] for a stream or a storage of the Compound File
     ///   that cannot be read;
     /// - [`ErrorKind::LimitExceeded`] for a file over 2 GiB, the limit of an
@@ -221,29 +324,73 @@ impl<R: Read + Seek> Editor<R> {
     ///   File does not fit;
     /// - [`ErrorKind::Io`] if reading the source or writing `sink` fails.
     pub fn save<W: Write>(mut self, sink: W, options: SaveOptions) -> Result<W> {
+        let remove = options.remove_password;
         options.password_after(None, Format::Xls)?;
+        let stream = &mut self.reader.stream;
+        if stream.decrypted().is_protected() && !remove {
+            return Err(Error::new(
+                ErrorKind::Usage,
+                "cellstream writes no encrypted xls: this one is saved only in \
+                 clear, with remove_password",
+            ));
+        }
         let budget = &mut self.reader.budget;
-        let file = self.reader.stream.compound_file_mut();
-        let (storages, mut streams) = file.tree(&mut Charge::default(), budget)?;
+        let mut charge = Charge::default();
+        let (mut storages, entries) = stream.compound_file_mut().tree(&mut charge, budget)?;
+        let mut streams: Parts = entries
+            .into_iter()
+            .map(|(path, entry)| (path, Part::Entry(entry)))
+            .collect();
         // Spec §9.6 (12.0c, D25): the first of the names is the Workbook that
         // was opened.
         let [workbook, book] = STREAM_NAMES;
         let named = |name| move |(path, _): &(String, _)| compare_names(path, name).is_eq();
-        if streams.iter().any(named(workbook)) {
+        let dual = streams.iter().any(named(workbook));
+        if dual {
             streams.retain(|stream| !named(book)(stream));
         }
-        let file = RefCell::new(file);
+        let opened = if dual { workbook } else { book };
+        if let Some(key) = stream.decrypted().crypto_api_key() {
+            let tree = (&mut storages, &mut streams);
+            unpack(stream.compound_file_mut(), &key, tree, &mut charge, budget)?;
+        }
+        // In clear, the Workbook loses its FilePass, and what follows moves.
+        let moves = if stream.is_encrypted() {
+            Some(Moves::plan(&mut stream.records, budget)?)
+        } else {
+            None
+        };
+        let cipher = stream.decrypted().same_cipher(());
+        let moves = &moves;
+        let cipher = &cipher;
+        let file = RefCell::new(stream);
+        let file = &file;
         let copies = streams
             .iter()
-            .map(|(path, entry)| {
-                Stream::new(path, entry.size, |out| {
+            .map(|(path, part)| {
+                let entry = match part {
+                    Part::Bytes(bytes) => {
+                        return Stream::new(path, bytes.len() as u64, |out| copy(&**bytes, out));
+                    }
+                    Part::Entry(entry) => *entry,
+                };
+                if let Some(moves) = moves
+                    && compare_names(path, opened).is_eq()
+                {
+                    return Stream::new(path, moves.len(), |out| {
+                        moves.write(&mut file.borrow_mut().records, out)
+                    });
+                }
+                let records = compare_names(top(path), PIVOT_CACHES).is_eq()
+                    || compare_names(path, REVISIONS).is_eq();
+                Stream::new(path, entry.size, move |out| {
                     let mut file = file.borrow_mut();
-                    let stream = StreamReader::new(&mut **file, *entry);
-                    let copied = io::copy(&mut BufReader::with_capacity(CHUNK, stream), out);
-                    copied.map(drop).map_err(|error| {
-                        Error::carried_by(&error)
-                            .unwrap_or_else(|| Error::io("cannot write the output", error))
-                    })
+                    let source = StreamReader::new(file.compound_file_mut(), entry);
+                    if records && moves.is_some() {
+                        copy(cipher.same_cipher(source), out)
+                    } else {
+                        copy(source, out)
+                    }
                 })
             })
             .collect();

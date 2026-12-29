@@ -75,6 +75,28 @@ fn changed(
     file.into_inner().into_inner()
 }
 
+/// Whether the Workbook stream of an xls has a `FilePass` among the first
+/// records of its Globals ([MS-XLS] 2.4.117).
+fn has_file_pass(entries: &[Entry]) -> bool {
+    let workbook =
+        |path: &str| path.eq_ignore_ascii_case("/Workbook") || path.eq_ignore_ascii_case("/Book");
+    let Some((_, data, _)) = entries.iter().find(|(path, ..)| workbook(path)) else {
+        return false;
+    };
+    let mut rest = data.as_slice();
+    for _ in 0..4 {
+        let Some((head, tail)) = rest.split_first_chunk::<4>() else {
+            break;
+        };
+        if head[..2] == [0x2F, 0] {
+            return true;
+        }
+        let len = usize::from(u16::from_le_bytes([head[2], head[3]]));
+        rest = tail.get(len..).unwrap_or_default();
+    }
+    false
+}
+
 // Spec §9.6: what is not touched stays as it is: every stream and storage of
 // every xls of Excel and of the corpus, but for the `Book` of Excel 95 next
 // to a `Workbook`.
@@ -100,6 +122,15 @@ fn every_stream_of_an_unchanged_xls_is_identical() {
             );
             return false;
         };
+        // Those with the password `VelvetSweatshop` come out in clear.
+        if has_file_pass(&before) {
+            assert!(!has_file_pass(&entries(copy).unwrap()));
+            let options = ReadOptions::default;
+            // Not printed whole: the Workbooks are long.
+            let same = content(copy, options()) == content(&bytes, options());
+            assert!(same, "{}", path.display());
+            return true;
+        }
         // One of them has a `WorkBook`.
         let is = |path: &str, name| path.eq_ignore_ascii_case(name);
         if before.iter().any(|(path, ..)| is(path, "/Workbook")) {
@@ -212,8 +243,80 @@ fn an_xls_is_replaced_on_the_path_it_was_opened_from() {
     assert_eq!(entries(&fs::read(&path).unwrap()), entries(&file));
 }
 
-// Spec §9.5, §9.6: cellstream writes no encrypted xls, and an encrypted one
-// cannot be edited yet; one without a password ignores what opens it.
+/// The Cells of every worksheet and the Document Properties of an xls.
+fn content(file: &[u8], options: ReadOptions) -> (Vec<String>, cellstream::DocumentProperties) {
+    let mut reader = cellstream::xls::Reader::open(Cursor::new(file), options).unwrap();
+    let sheets = reader.sheets().unwrap().to_vec();
+    let mut cells = Vec::new();
+    for (index, sheet) in sheets.iter().enumerate() {
+        if sheet.kind() != cellstream::SheetKind::Worksheet {
+            continue;
+        }
+        reader.select_sheet(index).unwrap();
+        while let Some(row) = reader.next_row().unwrap() {
+            cells.extend(row.cells().map(|(_, cell)| format!("{:?}", cell.value())));
+        }
+    }
+    (cells, reader.properties().unwrap())
+}
+
+// Spec §9.6: every encryption of an xls opens with its password; it is saved
+// only in clear, and only on purpose, without the FilePass and the
+// `encryption` stream.
+#[test]
+fn an_encrypted_xls_is_saved_in_clear_only_on_purpose() {
+    let dir = tempfile::tempdir().unwrap();
+    let target = dir.path().join("a.xls");
+    for (name, password) in [
+        ("protection-encrypted.xls", "cellstream"),
+        ("protection-encrypted-rc4.xls", PASSWORD),
+        ("protection-encrypted-xor.xls", PASSWORD),
+        ("../libreoffice/encrypted/rc4.xls", PASSWORD),
+    ] {
+        let file = fs::read(fixture(name)).unwrap();
+        let editor = || open(file.clone(), EditOptions::default().password(password)).unwrap();
+        let clear = SaveOptions::default().remove_password(true);
+
+        fs::write(&target, b"old").unwrap();
+        let mut sink = Vec::new();
+        let error = editor()
+            .save(&mut sink, SaveOptions::default())
+            .unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Usage, "{name}");
+        assert!(error.to_string().contains("remove_password"), "{error}");
+        assert_eq!(sink.len(), 0);
+        let error = editor().save_path(&target, SaveOptions::default());
+        assert_eq!(error.unwrap_err().kind(), ErrorKind::Usage, "{name}");
+        assert_eq!(fs::read(&target).unwrap(), b"old");
+
+        let saved = editor().save(Vec::new(), clear).unwrap();
+        let expected = content(&file, ReadOptions::default().password(password));
+        assert!(!expected.0.is_empty(), "{name}");
+        let found = content(&saved, ReadOptions::default());
+        assert!(found == expected, "{name}: {found:?} {expected:?}");
+        let entries = entries(&saved).unwrap();
+        assert!(entries.iter().all(|(path, ..)| path != "/encryption"));
+    }
+}
+
+// Spec §9.6 (12.0c, D7): `VelvetSweatshop` protects nothing: the xls is saved
+// in clear without asking, whatever password was given to open it.
+#[test]
+fn an_xls_with_the_fixed_password_of_excel_is_saved_in_clear() {
+    let file = fs::read(fixture("velvet-sweatshop.xls")).unwrap();
+    for options in [
+        EditOptions::default(),
+        EditOptions::default().password("wrong"),
+    ] {
+        let editor = open(file.clone(), options).unwrap();
+        let saved = editor.save(Vec::new(), SaveOptions::default()).unwrap();
+        let expected = content(&file, ReadOptions::default());
+        assert_eq!(content(&saved, ReadOptions::default()), expected);
+    }
+}
+
+// Spec §9.5, §9.6: cellstream writes no encrypted xls; one without a password
+// ignores what opens it.
 #[test]
 fn the_passwords_of_an_xls() {
     let clear = fs::read(fixture("excel-02-values.xls")).unwrap();
@@ -231,12 +334,8 @@ fn the_passwords_of_an_xls() {
     assert_eq!(sink.len(), 0);
 
     let encrypted = fs::read(fixture("protection-encrypted.xls")).unwrap();
-    let error = open(encrypted.clone(), EditOptions::default()).unwrap_err();
-    assert_eq!(error.kind(), ErrorKind::Encrypted);
-    // Excel's own password opens it, without one given.
-    let encrypted = fs::read(fixture("velvet-sweatshop.xls")).unwrap();
     let error = open(encrypted, EditOptions::default()).unwrap_err();
-    assert_eq!(error.kind(), ErrorKind::UnsupportedFormat);
+    assert_eq!(error.kind(), ErrorKind::Encrypted);
 }
 
 // Spec §9.6: an operation whose box is open.
