@@ -41,7 +41,8 @@ final class EditorTest extends TestCase
         $editor = Editor::open($path);
         self::assertSame(['First', 'Second'], $editor->sheetNames());
         $editor->setCell('B1', 'by name');
-        $editor->setCell('c3', 2.5);
+        // A range of one Cell is that Cell, as in setStyle().
+        $editor->setCell('c3:C3', 2.5);
         $editor->setCellAt(2, 1, true);
         $editor->setCellAtIndex(1, 2, null);
         $editor->selectSheet('second');
@@ -140,7 +141,8 @@ final class EditorTest extends TestCase
     {
         // Spec §7.2 (12.0c, D21).
         yield 'a range' => [static fn(Editor $e) => $e->setCell('A1:B2', 1), \ValueError::class, '$cell must be one Cell, such as B5, not the range "A1:B2"'];
-        yield 'a range of one Cell' => [static fn(Editor $e) => $e->setCell('A1:A1', 1), \ValueError::class, '$cell must be one Cell'];
+        yield 'two rows' => [static fn(Editor $e) => $e->setCell('A1:A2', 1), \ValueError::class, '$cell must be one Cell'];
+        yield 'two columns' => [static fn(Editor $e) => $e->setCell('A1:B1', 1), \ValueError::class, '$cell must be one Cell'];
         yield 'not A1' => [static fn(Editor $e) => $e->setCell('$A$1', 1), \ValueError::class, 'is not a range in A1 notation'];
         yield 'not UTF-8' => [static fn(Editor $e) => $e->setCell("\xff", 1), \ValueError::class, 'is not a range in A1 notation'];
         yield 'a row of the name past the API' => [static fn(Editor $e) => $e->setCell('A4294967297', 1), LimitExceeded::class, 'past row 4,294,967,296'];

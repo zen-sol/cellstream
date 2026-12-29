@@ -1056,11 +1056,11 @@ final class Editor
      * of its range are emptied. A date in a Cell whose number format does not
      * show it takes the default one.
      *
-     * @param string $cell one Cell in A1 notation, such as `B5`, letters in any case, without `$`
-     *     or a Sheet name
+     * @param string $cell one Cell in A1 notation, such as `B5` or `B5:B5`, letters in any case,
+     *     without `$` or a Sheet name
      * @param mixed $value a value or a `Cell`, as those of `SheetWriter::addRow()`
      * @throws \TypeError for a value of another type
-     * @throws \ValueError for a range, or a text that is not A1 notation
+     * @throws \ValueError for a range of more Cells, or a text that is not A1 notation
      * @throws Exception as `SheetWriter::addRow()`, and an `InvalidUsage` after `save()`
      */
     public function setCell(string $cell, mixed $value): void {}
