@@ -64,8 +64,8 @@ pub(super) const HS_VERY_HIDDEN: u8 = 2;
 /// # Ok::<(), cellstream::Error>(())
 /// ```
 pub struct Reader<R> {
-    stream: WorkbookStream<R>,
-    budget: MemoryBudget,
+    pub(super) stream: WorkbookStream<R>,
+    pub(super) budget: MemoryBudget,
     /// The Shared Strings Table, loaded at the first string asked.
     strings: StringTable,
     /// The Styles, one per XF record (spec §5.3).
@@ -80,7 +80,7 @@ pub struct Reader<R> {
     digit: DigitWidth,
     /// Numbers stay Numbers whatever their Number Format (spec §6).
     raw_dates: bool,
-    sheets: Vec<SheetInfo>,
+    pub(super) sheets: Vec<SheetInfo>,
     /// The index of the active one.
     active: usize,
     /// The stream position of the BOF of each Sheet.

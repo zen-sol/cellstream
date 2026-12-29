@@ -4,7 +4,7 @@ Data that can be lost or misread today, one line per open issue of the [Fase 10]
 
 ### Editing with `Editor`
 
-- Only xlsx and ods can be changed: xls and csv are an `UnsupportedFormat`. Sheets, column widths, merged cells and document properties cannot be changed yet, nor rows and columns inserted or deleted ([#889](https://github.com/zen-sol/cellstream/issues/889)).
+- Only xlsx and ods can be changed: csv is an `UnsupportedFormat`, and so is every change of an xls, which opens and can only be saved as it is, without a password. Sheets, column widths, merged cells and document properties cannot be changed yet, nor rows and columns inserted or deleted ([#889](https://github.com/zen-sol/cellstream/issues/889)).
 - After a change of a value or a formula, **every formula of the file loses its result**, so that it is not left wrong: cellstream, and any program that does not calculate, reads those cells with no value until Excel or LibreOffice saves the file again. A changed file that has formulas also goes to automatic calculation, even if it was manual, and Excel asks to save it on closing.
 - Pivot tables are kept, and show the old data until they are refreshed. Writing into one is an `EditRefused`.
 - Tables of Excel: rows added just below one without a totals row make it larger, but its calculated columns are not filled, and a header cannot be renamed ([#887](https://github.com/zen-sol/cellstream/issues/887)). Ranges in formulas do not grow: `=SUM(B2:B10)` stays as it is.

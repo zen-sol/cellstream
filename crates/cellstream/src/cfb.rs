@@ -10,6 +10,7 @@
 //! and one FAT sector at a time; the directory is read one entry at a time. A stream is read along its chain,
 //! its contiguous sectors with one read.
 
+use std::collections::{HashMap, HashSet};
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::ops::DerefMut;
 
@@ -47,6 +48,19 @@ impl<'a> Stream<'a> {
     }
 }
 
+/// A storage of a container (spec §9.6).
+#[derive(Debug)]
+pub(crate) struct Storage {
+    /// Its path, as that of a [`Stream`]; empty for the root.
+    path: String,
+    /// Its CLSID, state bits, creation and modified times ([MS-CFB] 2.6.1),
+    /// as a directory entry holds them.
+    attributes: Attributes,
+}
+
+/// The fields of a directory entry from the CLSID to the modified time.
+type Attributes = [u8; entry_field::STARTING_SECTOR - entry_field::CLSID];
+
 /// Writes a version 3 container holding `streams`.
 ///
 /// # Errors
@@ -56,13 +70,28 @@ impl<'a> Stream<'a> {
 /// [`ErrorKind::Usage`] if a name is not valid or not unique;
 /// [`ErrorKind::Io`] if writing fails or a stream breaks its declared length.
 pub(crate) fn write_container<W: Write>(sink: &mut W, streams: Vec<Stream<'_>>) -> Result<()> {
+    write_container_with(sink, streams, &[])
+}
+
+/// As [`write_container`], with the `storages` of
+/// [`CompoundFile::tree`], also those without a stream.
+///
+/// # Errors
+///
+/// Those of [`write_container`].
+pub(crate) fn write_container_with<W: Write>(
+    sink: &mut W,
+    streams: Vec<Stream<'_>>,
+    storages: &[Storage],
+) -> Result<()> {
     let specs: Vec<(&str, u64)> = streams.iter().map(|s| (s.name, s.len)).collect();
-    let layout = Layout::new(&specs)?;
+    let nodes = nodes(&specs, storages);
+    let layout = Layout::new(&specs, &nodes)?;
     let mut out = Output { sink };
     layout.write_header(&mut out)?;
     layout.write_fat(&mut out)?;
     layout.write_difat(&mut out)?;
-    layout.write_directory(&mut out, &specs)?;
+    layout.write_directory(&mut out, &specs, &nodes, storages)?;
     layout.write_mini_fat(&mut out)?;
     // [MS-CFB] 2.4: the mini stream holds the small streams, in their order,
     // each padded to a mini sector; then the regular streams follow.
@@ -137,6 +166,8 @@ mod entry_field {
     pub(super) const LEFT_SIBLING: usize = 0x44;
     pub(super) const RIGHT_SIBLING: usize = 0x48;
     pub(super) const CHILD: usize = 0x4C;
+    /// Then the state bits, the creation time and the modified time.
+    pub(super) const CLSID: usize = 0x50;
     pub(super) const STARTING_SECTOR: usize = 0x74;
     pub(super) const STREAM_SIZE: usize = 0x78;
 }
@@ -173,9 +204,9 @@ struct Layout {
 }
 
 impl Layout {
-    fn new(streams: &[(&str, u64)]) -> Result<Self> {
-        let nodes = nodes(streams);
-        validate_names(&nodes)?;
+    /// The layout of `streams`, whose directory entries are `nodes`.
+    fn new(streams: &[(&str, u64)], nodes: &[&str]) -> Result<Self> {
+        validate_names(nodes)?;
         let too_large = || {
             Error::new(
                 ErrorKind::LimitExceeded,
@@ -382,9 +413,15 @@ impl Layout {
         &self,
         out: &mut Output<'_, W>,
         streams: &[(&str, u64)],
+        nodes: &[&str],
+        storages: &[Storage],
     ) -> Result<()> {
-        let nodes = nodes(streams);
-        let tree = Tree::new(&nodes);
+        let tree = Tree::new(nodes);
+        let (root, given): (Vec<&Storage>, Vec<_>) =
+            storages.iter().partition(|storage| storage.path.is_empty());
+        // `nodes` has them right after the streams, in their order.
+        let mut given = given.into_iter();
+        let of = |storage: Option<&Storage>| storage.map_or([0; _], |storage| storage.attributes);
         let root_start = if self.mini_stream == 0 {
             ENDOFCHAIN
         } else {
@@ -398,21 +435,27 @@ impl Layout {
             left: NOSTREAM,
             right: NOSTREAM,
             child: tree.root,
+            attributes: of(root.first().copied()),
             start: root_start,
             size: self.mini_stream_len,
         });
         for (i, path) in nodes.iter().enumerate() {
-            // A storage has neither a sector nor a size.
-            let (object_type, start, size) = match (self.placements.get(i), streams.get(i)) {
-                (Some(placement), Some(&(_, len))) => (object_type::STREAM, placement.start, len),
-                _ => (object_type::STORAGE, 0, 0),
-            };
+            // A storage has neither a sector nor a size, a stream has no
+            // attributes.
+            let (object_type, attributes, start, size) =
+                match (self.placements.get(i), streams.get(i)) {
+                    (Some(placement), Some(&(_, len))) => {
+                        (object_type::STREAM, [0; _], placement.start, len)
+                    }
+                    _ => (object_type::STORAGE, of(given.next()), 0, 0),
+                };
             entries.push(Entry {
                 name: split_path(path).1,
                 object_type,
                 left: tree.left[i],
                 right: tree.right[i],
                 child: tree.child[i],
+                attributes,
                 start,
                 size,
             });
@@ -439,15 +482,21 @@ impl Layout {
 }
 
 /// The paths of the directory entries after the root: the streams in their
-/// order, then the storages that hold them.
-fn nodes<'a>(streams: &[(&'a str, u64)]) -> Vec<&'a str> {
+/// order, the `storages` in theirs, then the others that hold a stream.
+fn nodes<'a>(streams: &[(&'a str, u64)], storages: &'a [Storage]) -> Vec<&'a str> {
+    let given = storages.iter().map(|storage| storage.path.as_str());
+    let given: Vec<&str> = given.filter(|path| !path.is_empty()).collect();
+    let mut known: HashSet<&str> = given.iter().copied().collect();
     let mut nodes: Vec<&str> = streams.iter().map(|&(path, _)| path).collect();
+    nodes.extend(given);
     for &(path, _) in streams {
-        for (end, _) in path.match_indices('/') {
-            let storage = &path[..end];
-            if !nodes[streams.len()..].contains(&storage) {
-                nodes.push(storage);
-            }
+        let mut rest = path;
+        // A storage that is known has the ones that hold it known too.
+        while let Some((storage, _)) = rest.rsplit_once('/')
+            && known.insert(storage)
+        {
+            nodes.push(storage);
+            rest = storage;
         }
     }
     nodes
@@ -461,31 +510,51 @@ fn split_path(path: &str) -> (&str, &str) {
 /// Every name has 1 to 31 UTF-16 code units, none of `/ \ : !`, and is
 /// unique in its storage under the comparison of [MS-CFB] 2.6.4.
 fn validate_names(nodes: &[&str]) -> Result<()> {
-    for (i, path) in nodes.iter().enumerate() {
-        let (storage, name) = split_path(path);
-        let units = name.encode_utf16().count();
-        if units == 0 || units > MAX_NAME_UNITS || name.contains(['\\', ':', '!']) {
-            return Err(Error::new(
-                ErrorKind::Usage,
-                format!("{name:?} is not a valid compound file stream name"),
-            ));
-        }
-        if nodes[..i].iter().any(|other| {
-            let (other_storage, other) = split_path(other);
-            other_storage == storage && compare_names(other, name).is_eq()
-        }) {
-            return Err(Error::new(
-                ErrorKind::Usage,
-                format!("stream name {name:?} is not unique"),
-            ));
+    let usage = |why| Err(Error::new(ErrorKind::Usage, why));
+    for path in nodes {
+        let name = split_path(path).1;
+        if !is_valid_name(name) {
+            return usage(format!("{name:?} is not a valid compound file stream name"));
         }
     }
-    Ok(())
+    match duplicate(nodes, &by_storage(nodes)) {
+        Some(name) => usage(format!("stream name {name:?} is not unique")),
+        None => Ok(()),
+    }
+}
+
+/// [MS-CFB] 2.6.1.
+fn is_valid_name(name: &str) -> bool {
+    let units = name.encode_utf16().count();
+    (1..=MAX_NAME_UNITS).contains(&units) && !name.contains(['/', '\\', ':', '!'])
+}
+
+/// The indexes of `nodes` storage by storage, each in the order of its tree.
+fn by_storage(nodes: &[&str]) -> Vec<usize> {
+    let mut order: Vec<usize> = (0..nodes.len()).collect();
+    order.sort_by(|&a, &b| {
+        let ((storage, name), (other_storage, other)) =
+            (split_path(nodes[a]), split_path(nodes[b]));
+        storage
+            .cmp(other_storage)
+            .then_with(|| compare_names(name, other))
+    });
+    order
+}
+
+/// A name that comes twice in a storage, for the `order` of
+/// [`by_storage`].
+fn duplicate<'a>(nodes: &[&'a str], order: &[usize]) -> Option<&'a str> {
+    order.array_windows().find_map(|&[a, b]| {
+        let ((storage, name), (other_storage, other)) =
+            (split_path(nodes[a]), split_path(nodes[b]));
+        (storage == other_storage && compare_names(name, other).is_eq()).then_some(other)
+    })
 }
 
 /// [MS-CFB] 2.6.4: shorter names first, then the UTF-16 code units
 /// uppercased one at a time (surrogates unchanged).
-fn compare_names(a: &str, b: &str) -> std::cmp::Ordering {
+pub(crate) fn compare_names(a: &str, b: &str) -> std::cmp::Ordering {
     let len = |s: &str| s.encode_utf16().count();
     len(a)
         .cmp(&len(b))
@@ -523,20 +592,17 @@ impl Tree {
             right: none.clone(),
             child: none,
         };
-        tree.root = tree.children(nodes, "");
-        for (i, path) in nodes.iter().enumerate() {
-            tree.child[i] = tree.children(nodes, path);
+        let index: HashMap<&str, usize> = nodes.iter().copied().zip(0..).collect();
+        let order = by_storage(nodes);
+        let storage = |i: usize| split_path(nodes[i]).0;
+        for children in order.chunk_by(|&a, &b| storage(a) == storage(b)) {
+            let root = tree.build(children);
+            match index.get(storage(children[0])) {
+                Some(&parent) => tree.child[parent] = root,
+                None => tree.root = root,
+            }
         }
         tree
-    }
-
-    /// Builds the tree of the nodes in `storage` and returns its stream ID.
-    fn children(&mut self, nodes: &[&str], storage: &str) -> u32 {
-        let mut order: Vec<usize> = (0..nodes.len())
-            .filter(|&i| split_path(nodes[i]).0 == storage)
-            .collect();
-        order.sort_by(|&a, &b| compare_names(split_path(nodes[a]).1, split_path(nodes[b]).1));
-        self.build(&order)
     }
 
     /// Builds the subtree of the sorted `order` and returns its stream ID.
@@ -565,6 +631,7 @@ struct Entry<'a> {
     left: u32,
     right: u32,
     child: u32,
+    attributes: Attributes,
     start: u32,
     size: u64,
 }
@@ -588,7 +655,7 @@ impl Entry<'_> {
         put_u32(&mut entry, entry_field::LEFT_SIBLING, self.left);
         put_u32(&mut entry, entry_field::RIGHT_SIBLING, self.right);
         put_u32(&mut entry, entry_field::CHILD, self.child);
-        // CLSID, state bits, creation and modified time: zero.
+        entry[entry_field::CLSID..entry_field::STARTING_SECTOR].copy_from_slice(&self.attributes);
         put_u32(&mut entry, entry_field::STARTING_SECTOR, self.start);
         put_u64(&mut entry, entry_field::STREAM_SIZE, self.size);
         entry
@@ -735,6 +802,9 @@ fn write_stream<W: Write>(out: &mut Output<'_, W>, stream: Stream<'_>, unit: u64
 
 /// [MS-CFB] 2.2 Header Signature.
 pub(crate) const CFB_SIGNATURE: [u8; 8] = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
+/// The bytes that a directory entry takes from [`CompoundFile::tree`] to the
+/// end of [`write_container_with`], besides its path.
+const NODE_ESTIMATE: usize = 512;
 /// Sector numbers in the largest sector, of version 4.
 const MAX_IDS_PER_SECTOR: usize = 1024;
 
@@ -745,6 +815,9 @@ pub(crate) struct StreamEntry {
     pub(crate) start: u32,
     pub(crate) size: u64,
 }
+
+/// The storages of a container, the root first, and its streams by path.
+pub(crate) type Contents = (Vec<Storage>, Vec<(String, StreamEntry)>);
 
 /// A version 3 or 4 Compound File open for reading (spec §9.2).
 pub(crate) struct CompoundFile<R> {
@@ -916,6 +989,74 @@ impl<R: Read + Seek> CompoundFile<R> {
             charge.push(stack, u32_at(&entry, entry_field::RIGHT_SIBLING), budget)?;
         }
         Ok(None)
+    }
+
+    /// Every storage of the container, also an empty one, the root first, and
+    /// the path of every stream (spec §9.6); what they take, also in
+    /// [`write_container_with`], counts in `charge`.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`find_stream`](Self::find_stream), and
+    /// [`ErrorKind::Corrupt`] for a name that is not valid or not unique.
+    pub(crate) fn tree(
+        &mut self,
+        charge: &mut Charge,
+        budget: &mut MemoryBudget,
+    ) -> Result<Contents> {
+        let mut storages = vec![Storage {
+            path: String::new(),
+            attributes: attributes(&self.entry(0)?),
+        }];
+        let mut streams = Vec::new();
+        // The entries to visit, each with the index of its storage.
+        let mut stack = vec![(self.root_child, 0)];
+        let mut steps = 0_u64;
+        while let Some((id, storage)) = stack.pop() {
+            if id == NOSTREAM {
+                continue;
+            }
+            steps += 1;
+            if steps > self.entries {
+                return Err(corrupt("the directory tree has a cycle"));
+            }
+            let entry = self.entry(id)?;
+            let Some(name) = entry_name(&entry) else {
+                return Err(corrupt(&format!("directory entry {id} has a wrong name")));
+            };
+            let parent = &storages[storage].path;
+            charge.add(budget, NODE_ESTIMATE + parent.len() + name.len())?;
+            let path = if parent.is_empty() {
+                name
+            } else {
+                format!("{parent}/{name}")
+            };
+            for sibling in [entry_field::LEFT_SIBLING, entry_field::RIGHT_SIBLING] {
+                stack.push((u32_at(&entry, sibling), storage));
+            }
+            match entry[entry_field::OBJECT_TYPE] {
+                object_type::STREAM => streams.push((path, self.stream_entry(&entry))),
+                object_type::STORAGE => {
+                    stack.push((u32_at(&entry, entry_field::CHILD), storages.len()));
+                    storages.push(Storage {
+                        path,
+                        attributes: attributes(&entry),
+                    });
+                }
+                other => {
+                    return Err(corrupt(&format!(
+                        "directory entry {id} has object type {other}"
+                    )));
+                }
+            }
+        }
+        let paths = streams.iter().map(|(path, _)| path);
+        let paths = paths.chain(storages.iter().skip(1).map(|storage| &storage.path));
+        let nodes: Vec<&str> = paths.map(String::as_str).collect();
+        match duplicate(&nodes, &by_storage(&nodes)) {
+            Some(name) => Err(corrupt(&format!("the name {name:?} comes twice"))),
+            None => Ok((storages, streams)),
+        }
     }
 
     /// Sector numbers in one sector.
@@ -1283,19 +1424,36 @@ impl<F> Seek for StreamReader<F> {
     }
 }
 
-/// [MS-CFB] 2.6.1: whether the name of a directory entry is `name`, by the
-/// comparison of 2.6.4. A name length out of 2..=64 bytes matches nothing.
-fn same_name(entry: &[u8; 128], name: &str) -> bool {
+/// The UTF-16 code units of the name of a directory entry ([MS-CFB] 2.6.1),
+/// `None` for a name length out of 2..=64 bytes.
+fn name_units(entry: &[u8; 128]) -> Option<impl Iterator<Item = u16>> {
     let len = usize::from(u16_at(entry, entry_field::NAME_LENGTH));
     if !(2..=64).contains(&len) || len % 2 != 0 {
-        return false;
+        return None;
     }
-    let units = entry[..len - 2]
-        .as_chunks::<2>()
-        .0
-        .iter()
-        .map(|&pair| upper(u16::from_le_bytes(pair)));
-    units.eq(name.encode_utf16().map(upper))
+    let units = entry[..len - 2].as_chunks::<2>().0.iter();
+    Some(units.map(|&pair| u16::from_le_bytes(pair)))
+}
+
+/// [MS-CFB] 2.6.1: whether the name of a directory entry is `name`, by the
+/// comparison of 2.6.4. A name of a wrong length matches nothing.
+fn same_name(entry: &[u8; 128], name: &str) -> bool {
+    name_units(entry).is_some_and(|units| units.map(upper).eq(name.encode_utf16().map(upper)))
+}
+
+/// The name of a directory entry, `None` if it is not a valid one.
+fn entry_name(entry: &[u8; 128]) -> Option<String> {
+    let name: String = char::decode_utf16(name_units(entry)?)
+        .collect::<std::result::Result<_, _>>()
+        .ok()?;
+    is_valid_name(&name).then_some(name)
+}
+
+/// The [`Attributes`] of a directory entry.
+fn attributes(entry: &[u8; 128]) -> Attributes {
+    let mut attributes = [0; _];
+    attributes.copy_from_slice(&entry[entry_field::CLSID..entry_field::STARTING_SECTOR]);
+    attributes
 }
 
 /// Reads `buf.len()` bytes at `offset`; a file that ends first is broken.
@@ -1402,7 +1560,7 @@ mod tests {
         let mut len = 4096;
         let mut step = 1 << 40;
         while step >= 512 {
-            if Layout::new(&[("Workbook", len + step)])
+            if Layout::new(&[("Workbook", len + step)], &["Workbook"])
                 .is_ok_and(|layout| u64::from(layout.fat) <= fat)
             {
                 len += step;
@@ -1630,6 +1788,114 @@ mod tests {
         assert_eq!(file.read_storage("/one").unwrap().count(), 2);
     }
 
+    // Spec §9.6, [MS-CFB] 2.6.1: a container written from the tree of another
+    // has its streams and its storages, also the empty ones, with their class,
+    // state bits and times.
+    #[test]
+    fn a_tree_is_written_as_it_was_read() {
+        let mut file = ::cfb::CompoundFile::create(Cursor::new(Vec::new())).unwrap();
+        file.create_storage("/MBD1").unwrap();
+        file.create_storage("/MBD1/empty").unwrap();
+        for (path, len) in [("/top", 5000), ("/MBD1/\u{1}Ole", 20)] {
+            let mut stream = file.create_stream(path).unwrap();
+            stream.write_all(&vec![7; len]).unwrap();
+        }
+        file.flush().unwrap();
+        let mut original = file.into_inner().into_inner();
+        // The attributes of the root and of the storages, which are contiguous.
+        for id in 0..5 {
+            let at = entry_at(&original, id);
+            if original[at + 0x42] != 2 {
+                original[at + 0x50..at + 0x74].fill(u8::try_from(id + 1).unwrap());
+            }
+        }
+
+        let mut budget = crate::memory::budget();
+        let mut file = CompoundFile::open(Cursor::new(&original), &mut budget).unwrap();
+        let mut charge = Charge::default();
+        let (storages, streams) = file.tree(&mut charge, &mut budget).unwrap();
+        assert!(charge.bytes() > 0);
+        let streams = streams
+            .iter()
+            .map(|(path, entry)| {
+                Stream::new(path, entry.size, |out| {
+                    out.write_all(&vec![7; usize::try_from(entry.size).unwrap()])
+                        .map_err(|e| Error::io("w", e))
+                })
+            })
+            .collect();
+        let mut copy = Vec::new();
+        write_container_with(&mut copy, streams, &storages).unwrap();
+
+        let entries = |bytes: &[u8]| {
+            let file = ::cfb::CompoundFile::open_strict(Cursor::new(bytes)).unwrap();
+            let mut entries: Vec<_> = file
+                .walk()
+                .map(|e| {
+                    let times = (e.created(), e.modified());
+                    (
+                        e.path().to_owned(),
+                        e.len(),
+                        *e.clsid(),
+                        e.state_bits(),
+                        times,
+                    )
+                })
+                .collect();
+            entries.sort_by(|a, b| a.0.cmp(&b.0));
+            entries
+        };
+        assert_eq!(entries(&copy).len(), 5);
+        // The length of the root is that of the mini stream.
+        assert_eq!(entries(&copy)[1..], entries(&original)[1..]);
+        assert_eq!(entries(&copy)[0].2, entries(&original)[0].2);
+    }
+
+    // Spec §9.6, §10.1: what the tree of a broken file gives before a copy
+    // of it is written, and one that does not fit.
+    #[test]
+    fn a_broken_tree_is_corrupt() {
+        type Break = fn(&mut [u8]);
+        let good = write(vec![
+            pattern_stream("one/a", 10, 0),
+            pattern_stream("one/b", 10, 0),
+        ]);
+        let tree = |bytes: &[u8], budget: &mut MemoryBudget| {
+            let mut file = CompoundFile::open(Cursor::new(bytes), budget).unwrap();
+            let tree = file.tree(&mut Charge::default(), budget);
+            tree.map(|(storages, streams)| (storages.len(), streams.len()))
+        };
+        let mut budget = crate::memory::budget();
+        assert_eq!(tree(&good, &mut budget).unwrap(), (2, 2));
+        let cases: [(&str, Break); 5] = [
+            ("wrong name", |entry| entry[0] = b'/'),
+            ("wrong name", |entry| entry[0x40] = 0),
+            ("comes twice", |entry| entry[0] = b'B'),
+            ("object type", |entry| entry[0x42] = 5),
+            // The child of a stream is not followed: its sibling is.
+            ("cycle", |entry| put_u32(entry, 0x44, 1)),
+        ];
+        for (why, change) in cases {
+            let mut bytes = good.clone();
+            let at = entry_at(&bytes, 1);
+            change(&mut bytes[at..at + 128]);
+            let error = tree(&bytes, &mut budget).unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::Corrupt, "{why}");
+            assert!(error.to_string().contains(why), "{error}");
+        }
+        let mut tight = crate::memory::budget();
+        tight.reserve(tight.limit() - 1000).unwrap();
+        let error = tree(&good, &mut tight).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
+    }
+
+    /// The offset of the directory entry `id`, in one sector or two that
+    /// follow each other.
+    fn entry_at(bytes: &[u8], id: usize) -> usize {
+        let start = usize::try_from(u32_at(bytes, 0x30)).unwrap();
+        (start + 1) * 512 + id * 128
+    }
+
     // [MS-CFB] 2.6.1: at most 31 UTF-16 code units, none of `/ \ : !`;
     // 2.6.4: names unique without case.
     #[test]
@@ -1661,12 +1927,12 @@ mod tests {
     #[test]
     fn container_up_to_the_range_lock_sector() {
         let mut len = 0x7FFF_FE00;
-        while Layout::new(&[("Workbook", len)]).is_err() {
+        while Layout::new(&[("Workbook", len)], &["Workbook"]).is_err() {
             len -= 512;
         }
-        let layout = Layout::new(&[("Workbook", len)]).unwrap();
+        let layout = Layout::new(&[("Workbook", len)], &["Workbook"]).unwrap();
         assert_eq!(layout.file_len(), 0x7FFF_FE00);
-        let error = Layout::new(&[("Workbook", len + 1)]).unwrap_err();
+        let error = Layout::new(&[("Workbook", len + 1)], &["Workbook"]).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::LimitExceeded);
         let mut bytes = Vec::new();
         let error =
@@ -1674,7 +1940,9 @@ mod tests {
         assert_eq!(error.kind(), ErrorKind::LimitExceeded);
         assert_eq!(bytes, Vec::<u8>::new());
         assert_eq!(
-            Layout::new(&[("Workbook", u64::MAX)]).unwrap_err().kind(),
+            Layout::new(&[("Workbook", u64::MAX)], &["Workbook"])
+                .unwrap_err()
+                .kind(),
             ErrorKind::LimitExceeded
         );
     }
@@ -1696,7 +1964,7 @@ mod tests {
             }
         }
         let mut len = 0x7FFF_FE00;
-        while Layout::new(&[("Workbook", len)]).is_err() {
+        while Layout::new(&[("Workbook", len)], &["Workbook"]).is_err() {
             len -= 512;
         }
         let mut sink = Counting(0);
