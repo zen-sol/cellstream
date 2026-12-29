@@ -148,7 +148,9 @@ impl Editor {
         self.edit(|editor| {
             let Coerced(text) = cell;
             let range = a1_range(&text)?;
-            if text.0.contains(&b':') {
+            // `A1:A1` is one Cell, as in `setStyle`.
+            if (range.first_row(), range.first_column()) != (range.last_row(), range.last_column())
+            {
                 return Err(value_error(format!(
                     "$cell must be one Cell, such as B5, not the range \"{range}\""
                 )));
