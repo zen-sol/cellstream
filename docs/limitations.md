@@ -2,6 +2,17 @@
 
 Data that can be lost or misread today, one line per open issue of the [Fase 10](https://github.com/zen-sol/cellstream/milestone/3) and [Fase 11](https://github.com/zen-sol/cellstream/milestone/4) milestones that loses data, plus the limits by design; each fix removes its line.
 
+### Editing with `Editor`
+
+- Only xlsx can be changed: xls, ods and csv are an `UnsupportedFormat`. Sheets, column widths, merged cells and document properties cannot be changed yet, nor rows and columns inserted or deleted ([#889](https://github.com/zen-sol/cellstream/issues/889)).
+- After a change of a value or a formula, **every formula of the file loses its result**, so that it is not left wrong: cellstream, and any program that does not calculate, reads those cells with no value until Excel or LibreOffice saves the file again. A changed file that has formulas also goes to automatic calculation, even if it was manual, and Excel asks to save it on closing.
+- Pivot tables are kept, and show the old data until they are refreshed. Writing into one is an `EditRefused`.
+- Tables of Excel: rows added just below one without a totals row make it larger, but its calculated columns are not filled, and a header cannot be renamed ([#887](https://github.com/zen-sol/cellstream/issues/887)). Ranges in formulas do not grow: `=SUM(B2:B10)` stays as it is.
+- A cell hidden by a merge, and a cell of an array formula other than the first, cannot be written (`EditRefused`).
+- A file with a digital signature does not open (`EditRefused`), and an encrypted xlsx is saved with AES-256, even if it had a weaker encryption.
+- [#894](https://github.com/zen-sol/cellstream/issues/894): a new formula cannot use structured references (`Table1[Total]`) or cite another workbook (`InvalidValue`).
+- [#888](https://github.com/zen-sol/cellstream/issues/888): the `Editor` does not give the values of the cells: read them with a `Reader` on the same file.
+
 ### By design
 
 - [#68](https://github.com/zen-sol/cellstream/issues/68): in xls, past 56 colors, Excel 2007 and later show the exact color, but earlier versions and LibreOffice show the nearest palette color, which the Writer picks by RGB distance, not by a perceptual one.

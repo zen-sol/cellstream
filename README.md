@@ -9,7 +9,7 @@
 
 [Quick start](#quick-start) · [Recipes](https://github.com/zen-sol/cellstream/blob/main/docs/recipes.md) · [Installation](#installation) · [Performance](https://github.com/zen-sol/cellstream/blob/main/docs/performance.md) · [Known limitations](https://github.com/zen-sol/cellstream/blob/main/docs/limitations.md) · [Changelog](https://github.com/zen-sol/cellstream/blob/main/CHANGELOG.md)
 
-cellstream reads and writes **xlsx, xls, ods and csv** one row at a time. It is a native **PHP** extension and a **Rust** crate, with the same engine in both.
+cellstream reads and writes **xlsx, xls, ods and csv** one row at a time, and changes an existing xlsx. It is a native **PHP** extension and a **Rust** crate, with the same engine in both.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/zen-sol/cellstream/main/assets/benchmark-dark.svg">
@@ -46,7 +46,7 @@ foreach ($reader->firstSheet()->rows() as $number => $row) {
 $reader->close();
 ```
 
-The [recipes](https://github.com/zen-sol/cellstream/blob/main/docs/recipes.md) show the common jobs: a database export, a download, an import with its errors, a formatted report, a European csv, and how to come from PhpSpreadsheet or OpenSpout. The whole API, with every option and exception, is in the [stub](https://github.com/zen-sol/cellstream/blob/main/crates/cellstream-php/cellstream.stub.php), which your editor can read.
+The [recipes](https://github.com/zen-sol/cellstream/blob/main/docs/recipes.md) show the common jobs: a database export, a download, an import with its errors, a filled template, rows added to a log, a formatted report, a European csv, and how to come from PhpSpreadsheet or OpenSpout. The whole API, with every option and exception, is in the [stub](https://github.com/zen-sol/cellstream/blob/main/crates/cellstream-php/cellstream.stub.php), which your editor can read.
 
 Use a `Writer` in the process that created it. After `pcntl_fork()`, a child that uses the `Writer` of its parent gets an `IoFailure`: create another one in the child. The parent goes on writing and closes its own.
 
@@ -67,6 +67,21 @@ foreach ($report->unreadContents as [$kind, $count]) {
 ```
 
 > **A conversion always loses images, charts, comments, macros, pivot tables, data validations, conditional formats, tables and defined names**, because cellstream does not read them. It copies values, rich text, formulas, styles, number formats, column widths, merged cells, frozen panes, page orientation, which sheet is active and document properties.
+
+## Change a file
+
+`Editor` opens an existing xlsx, takes the changes and saves it, copying everything else as it is. Memory does not grow with the file.
+
+```php
+use CellStream\Editor;
+
+$editor = Editor::open('orders.xlsx');
+$editor->setCell('A2', 'Ada Lovelace'); // the cell keeps its style
+$editor->appendRow(['Linus', new DateTimeImmutable('2026-12-27'), 99.5]);
+$editor->save(); // or save('copy.xlsx')
+```
+
+After a change of values or formulas the formulas of the file have **no result until Excel or LibreOffice calculates them again**: see the [limits of editing](https://github.com/zen-sol/cellstream/blob/main/docs/limitations.md#editing-with-editor), pivot tables and tables included. xls, ods and csv cannot be changed yet.
 
 ## Installation
 
@@ -99,11 +114,11 @@ cellstream is at 0.x: until 1.0 the API may change between two minor versions.
 | Reads and writes | xlsx, xls, ods, csv | xlsx, ods, csv | xlsx, xls, ods, csv and more |
 | Memory | does not grow with the rows | does not grow with the rows | grows with the cells |
 | Installs with | PIE, as an extension | Composer | Composer |
-| Changes a file in place | no | no | yes |
+| Changes an existing file | xlsx | no | yes |
 | Charts | no | no | yes |
 | Calculates formulas | no, it keeps the results you give | no | yes |
 
-Choose cellstream for exports and imports that are large, frequent, or in xls. Choose PhpSpreadsheet to edit a workbook, draw charts or calculate, and either of the two where you cannot install an extension.
+Choose cellstream for exports and imports that are large, frequent, or in xls. Choose PhpSpreadsheet to change an xls or ods file, draw charts or calculate, and either of the two where you cannot install an extension.
 
 Today cellstream does not read xlsb and fods, and leaves out images, charts, comments, macros and pivot tables; `unreadContents()` counts what a file holds and is not read. What can be lost or read differently from Excel is listed, case by case, in [Known limitations](https://github.com/zen-sol/cellstream/blob/main/docs/limitations.md).
 
@@ -142,6 +157,20 @@ fn main() -> cellstream::Result<()> {
     for (kind, count) in report.unread_contents() {
         println!("not read, so not copied: {count} {kind:?}");
     }
+    Ok(())
+}
+```
+
+Change an existing xlsx:
+
+```rust
+use cellstream::{CellInput, EditOptions, SaveOptions, edit_path};
+
+fn main() -> cellstream::Result<()> {
+    let mut editor = edit_path("report.xlsx", EditOptions::default())?;
+    editor.set_cell(0, 1, CellInput::new(7.0))?; // B1
+    editor.append_row([(0, CellInput::new("Extra")), (1, CellInput::new(1.0))])?;
+    editor.save_path("report.xlsx", SaveOptions::default())?; // the same file, or another
     Ok(())
 }
 ```
