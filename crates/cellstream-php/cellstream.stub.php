@@ -972,6 +972,197 @@ final class SheetWriter
 }
 
 /**
+ * An existing Workbook open for Editing: `save()` writes it again, over the
+ * same file or to a new one, with what no change touches as it was, also what
+ * cellstream does not read, such as charts, comments and macros.
+ *
+ *     $editor = Editor::open('template.xlsx');
+ *     $editor->setCell('B5', 'Rossi');
+ *     $editor->setStyle('B5:C5', new Style(font: new Font(bold: true)));
+ *     $editor->appendRow(['Total', 12.5]);
+ *     $editor->save('invoice.xlsx');
+ *
+ * Only xlsx for now: the other File Formats are an `UnsupportedFormat`.
+ *
+ * The changes go to the first visible worksheet until `selectSheet()`. They
+ * come in any order, and on a Cell the last one counts. One that is refused at
+ * once has no effect, and the Editor goes on; one that the content of the file
+ * does not allow, such as on a Cell that a merged range covers, is an
+ * `EditRefused` of `save()`. An Editor does not give the values of the Cells:
+ * open a `Reader` on the same file.
+ *
+ * After a change of a value or a Formula the saved Workbook has no Cached
+ * Results but those given with the new Formulas: Excel and LibreOffice compute
+ * when they open it, a program that does not compute, `Reader` too, finds the
+ * Formulas without a value.
+ *
+ * Nothing checks whether another program changed the file in the meantime: the
+ * last one that saves wins.
+ */
+final class Editor
+{
+    /** Not callable: it throws an `\Exception`. Use `open()`. */
+    public function __construct() {}
+
+    /**
+     * Opens the Workbook at `$path`, as `Reader::open()` does: a filesystem
+     * path, `file://`, or any other URL of PHP's streams.
+     *
+     * @param ?Format $format another File Format than the content is an `InvalidUsage`
+     * @param ?int $memoryBudget in bytes, at least 1 MiB, for the changes too but not for the rows
+     *     of `appendRow()`; `null` takes `cellstream.memory_budget`
+     * @param ?string $tempDir `null` takes `cellstream.temp_dir`, or `sys_get_temp_dir()` when empty
+     * @param ?CsvOptions $csv ignored for the other File Formats, but checked
+     * @param ?string $password as in `Reader::open()`; `save()` encrypts with it again
+     * @throws \ValueError for an invalid option
+     * @throws Exception for a Workbook that cannot be opened, and an `EditRefused` for one with a
+     *     digital signature, which any change makes invalid
+     */
+    public static function open(
+        string $path,
+        ?Format $format = null,
+        ?int $memoryBudget = null,
+        ?string $tempDir = null,
+        ?CsvOptions $csv = null,
+        #[\SensitiveParameter]
+        ?string $password = null,
+    ): self {}
+
+    /**
+     * The names of the Sheets, in their order.
+     *
+     * @return list<string>
+     * @throws Exception an `InvalidUsage` after `save()`
+     */
+    public function sheetNames(): array {}
+
+    /**
+     * Chooses the Sheet of the next changes, any number of times and in any
+     * order.
+     *
+     * @param string|int $nameOrIndex the name, in any case if none is equal, or the 0-based index
+     * @throws Exception an `InvalidUsage` for no such Sheet, one that is not a worksheet, or after
+     *     `save()`
+     */
+    public function selectSheet(mixed $nameOrIndex): void {}
+
+    /**
+     * Changes the value or the Formula of a Cell, which keeps its Style; one
+     * that the file does not have is made, with the Style of its row or
+     * column. `null` empties it.
+     *
+     * The Style of a `Cell` changes only what it says, as `setStyle()`. A
+     * `Cell` with an `$arrayKind` is a new array Formula, and the other Cells
+     * of its range are emptied. A date in a Cell whose number format does not
+     * show it takes the default one.
+     *
+     * @param string $cell one Cell in A1 notation, such as `B5`, letters in any case, without `$`
+     *     or a Sheet name
+     * @param mixed $value a value or a `Cell`, as those of `SheetWriter::addRow()`
+     * @throws \TypeError for a value of another type
+     * @throws \ValueError for a range, or a text that is not A1 notation
+     * @throws Exception as `SheetWriter::addRow()`, and an `InvalidUsage` after `save()`
+     */
+    public function setCell(string $cell, mixed $value): void {}
+
+    /**
+     * As `setCell()`, by numbers: B5 is row 5, column 2.
+     *
+     * @param int $row from 1
+     * @param int $column from 1
+     * @throws \TypeError for a value of another type
+     * @throws \ValueError for a number below 1
+     * @throws Exception as `setCell()`
+     */
+    public function setCellAt(int $row, int $column, mixed $value): void {}
+
+    /**
+     * As `setCell()`, by indexes: B5 is row 4, column 1.
+     *
+     * @param int $rowIndex from 0
+     * @param int $columnIndex from 0
+     * @throws \TypeError for a value of another type
+     * @throws \ValueError for a negative index
+     * @throws Exception as `setCell()`
+     */
+    public function setCellAtIndex(int $rowIndex, int $columnIndex, mixed $value): void {}
+
+    /**
+     * Changes the Style of the Cells of `$range`, only in what `$style` says:
+     * the rest stays. The Cells that the file does not have are made, empty:
+     * `A1:A1048576` writes a million Cells.
+     *
+     * `false`, `Underline::None`, `Script::Baseline` and `HAlign::General`
+     * take away what the Cell has; a fill and a border go only with
+     * `clearStyle()`.
+     *
+     * @param string $range in A1 notation, such as `A1:C2` or `A1`
+     * @throws \ValueError for a range not in A1 notation, or whose first Cell is after the last
+     * @throws Exception an `InvalidValue` or a `LimitExceeded` for a Style or a range that the File
+     *     Format cannot hold, an `InvalidUsage` after `save()`
+     */
+    public function setStyle(string $range, Style $style): void {}
+
+    /**
+     * Takes the Style away from the Cells of `$range`, which take the default
+     * one of the Workbook. No Cell is made.
+     *
+     * @param string $range in A1 notation, such as `A1:C2` or `A1`
+     * @throws \ValueError for a range not in A1 notation, or whose first Cell is after the last
+     * @throws Exception a `LimitExceeded` for a range past the grid, an `InvalidUsage` after `save()`
+     */
+    public function clearStyle(string $range): void {}
+
+    /**
+     * Adds a row after the last one with a value or a Formula, once every
+     * other change is made; an empty array leaves a blank row. The rows wait
+     * in a temporary file, so there can be any number of them. Just below a
+     * table of Excel without a totals row they make it larger.
+     *
+     * An error has the column and not the row, which only `save()` knows, and
+     * an array Formula takes no `$arrayRange`.
+     *
+     * @param array<int, mixed> $values as those of `SheetWriter::addRow()`
+     * @throws \TypeError for a string key or a value of another type
+     * @throws \ValueError for a negative key
+     * @throws Exception as `SheetWriter::addRow()`, and an `InvalidUsage` after `save()`
+     */
+    public function appendRow(array $values): void {}
+
+    /**
+     * Writes the Workbook and closes the Editor, even if it fails: every
+     * method then throws an `InvalidUsage`, with the failure of the writing as
+     * previous. A file is written beside its path and renamed over it, so what
+     * was there stays if anything fails; at any other URL of PHP's streams,
+     * such as `php://output`, nothing is sent before the Workbook is complete.
+     *
+     * @param ?string $path `null` is the file of `open()`, and an `InvalidUsage` after a URL. The
+     *     extension of another path must not say something else than the file, such as `.xlsm` for
+     *     one that is an `.xlsx`
+     * @param ?string $password encrypts the Workbook, as in `Writer::create()`; `null` keeps the one
+     *     that opened it
+     * @param bool $removePassword saves an encrypted Workbook without its password, for anyone to
+     *     read; ignored for one that is not encrypted
+     * @throws \ValueError for an empty password, or both `$password` and `$removePassword`
+     * @throws Exception an `EditRefused`, with its Sheet and Cell, for a change that the Workbook
+     *     does not allow; an `InvalidUsage` for such an extension; an `IoFailure` if it cannot be
+     *     written
+     */
+    public function save(
+        ?string $path = null,
+        #[\SensitiveParameter]
+        ?string $password = null,
+        bool $removePassword = false,
+    ): void {}
+
+    /**
+     * Changes that were not saved are discarded with an `E_WARNING`; without
+     * changes, and in the child of a `pcntl_fork()`, it is silent.
+     */
+    public function __destruct() {}
+}
+
+/**
  * What `convert()` or a method of `Export` lost. The losses are what cellstream reads and the new file
  * cannot hold; the unread contents are what no Reader gives, always lost. The
  * approximation of a Style is in neither.

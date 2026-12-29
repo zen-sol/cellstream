@@ -44,6 +44,9 @@ function path(string $path): ?string {}
 /** Panics inside a method of $writer, for the test that a panic poisons it. */
 function panic_in(\CellStream\Writer $writer): void {}
 
+/** Panics inside a method of $editor, for the test that a panic poisons it. */
+function panic_in_editor(\CellStream\Editor $editor): void {}
+
 /** The Writer goes on as if addRow had written the row numbered $row. */
 function row_written(\CellStream\Writer $writer, int $row): void {}
 

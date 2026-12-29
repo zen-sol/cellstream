@@ -225,6 +225,26 @@ impl<R: Read + Seek> Editor<R> {
             Self::Xlsx(editor) => editor.save_path(path, options),
         }
     }
+
+    /// For the Binding: the saved Workbook to copy to `name`, a URL of PHP,
+    /// from an encrypted temporary file, so that nothing reaches the
+    /// destination, which may be the source too, if saving fails. The
+    /// extension of `name` is checked as by [`save_path`](Self::save_path).
+    #[doc(hidden)]
+    pub fn save_temporary(self, name: &Path, options: SaveOptions) -> Result<impl Read + use<R>> {
+        match self {
+            Self::Xlsx(editor) => editor.save_temporary(name, options),
+        }
+    }
+
+    /// For the Binding: the name of the current Sheet, for the errors of the
+    /// values that it refuses, or the error of an Editor that takes no change.
+    #[doc(hidden)]
+    pub fn current_sheet_name(&self) -> Result<&str> {
+        match self {
+            Self::Xlsx(editor) => editor.current_name().map(|(_, name)| name),
+        }
+    }
 }
 
 impl<R> Editor<R> {

@@ -41,7 +41,7 @@ use crate::reader::find_sheet;
 use crate::serial::{DateSystem, date_serial_and_format_in};
 use crate::sheet_name::same_caseless;
 use crate::style::StyleRegistry;
-use crate::temp::TempDir;
+use crate::temp::{TempDir, TempFile};
 use crate::value::{check_finite, check_normal, check_string_units};
 use crate::xml::push_attribute;
 use crate::xml_reader::{XmlEvent, XmlReader};
@@ -461,6 +461,12 @@ impl<R: Read + Seek> Editor<R> {
 
     /// The index of the current Sheet, and its place in an error.
     fn current_sheet(&self) -> Result<(usize, Location)> {
+        let (sheet, name) = self.current_name()?;
+        Ok((sheet, Location::default().with_sheet(name)))
+    }
+
+    /// The index and the name of the current Sheet.
+    pub(crate) fn current_name(&self) -> Result<(usize, &str)> {
         self.poisoned.check()?;
         let Some(sheet) = self.current else {
             return Err(Error::new(
@@ -469,7 +475,7 @@ impl<R: Read + Seek> Editor<R> {
             ));
         };
         let name = self.sheets.get(sheet).map_or("", SheetInfo::name);
-        Ok((sheet, Location::default().with_sheet(name)))
+        Ok((sheet, name))
     }
 
     /// Registers a Style for [`CellInput::with_style`]; equal ones have one
@@ -1347,6 +1353,19 @@ impl<R: Read + Seek> Editor<R> {
         // `save` closes the source, which Windows may refuse to replace.
         let file = self.save(file, options)?;
         pending.persist(&file)
+    }
+
+    /// Saves to an encrypted temporary file, to copy from its start to `name`,
+    /// a URL of the Binding, whose extension is checked as by
+    /// [`save_path`](Self::save_path): nothing reaches the destination, which
+    /// may be the source too, if anything fails (spec §9.6).
+    pub(crate) fn save_temporary(mut self, name: &Path, options: SaveOptions) -> Result<TempFile> {
+        self.check_extension(name)?;
+        let file = self.temp.file()?;
+        let mut file = self.save(file, options)?;
+        file.rewind()
+            .map_err(|source| Error::io("cannot read a temporary file", source))?;
+        Ok(file)
     }
 
     /// Checks that the extension of `path` does not say something else than

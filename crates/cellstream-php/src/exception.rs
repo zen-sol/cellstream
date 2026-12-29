@@ -3,6 +3,7 @@
 //! under `InvalidValue` and `WrongPassword` under `EncryptedWorkbook`; all
 //! `final` but the two parents.
 
+use std::panic::{self, AssertUnwindSafe};
 use std::{io, ptr};
 
 use cellstream::{ErrorKind, FormulaError, Location};
@@ -157,6 +158,33 @@ impl Poison {
     }
 }
 
+/// An object that an error poisons, such as a Writer or an Editor.
+pub trait Poisonable {
+    /// Drops the object of the Core and keeps `poison` for the next calls.
+    fn poison(&mut self, poison: Poison);
+}
+
+/// `body` on `object`, which a panic poisons: its object of the Core is
+/// dropped, as by one destroyed without `close()` or `save()` (§7.3, §8.2).
+pub fn guarded<O: Poisonable, T>(
+    object: &mut O,
+    body: impl FnOnce(&mut O) -> PhpResult<T>,
+) -> PhpResult<T> {
+    let payload = match panic::catch_unwind(AssertUnwindSafe(|| body(object))) {
+        Ok(result) => return result,
+        Err(payload) => payload,
+    };
+    let message = payload
+        .downcast_ref::<&str>()
+        .map(|message| (*message).to_owned())
+        .or_else(|| payload.downcast_ref::<String>().cloned())
+        .unwrap_or_else(|| "non-string panic payload".to_owned());
+    let poison = Poison::Panic(message);
+    let exception = poison.throw();
+    object.poison(poison);
+    Err(exception)
+}
+
 /// `.map_err(|e| exception::throw(&e))` for the errors of the Core and of
 /// the Binding's own I/O.
 pub trait OrThrow<T> {
@@ -238,9 +266,9 @@ pub enum Refused {
 }
 
 impl Refused {
-    /// The exception, an `InvalidValue` with the Sheet and the 0-based row
-    /// and column, `None` for a value of the whole row.
-    pub fn at(self, sheet: &str, row: u32, column: Option<u16>) -> PhpException {
+    /// The exception, an `InvalidValue` with the Sheet and what is known of
+    /// the 0-based row and column.
+    pub fn at(self, sheet: &str, row: Option<u32>, column: Option<u16>) -> PhpException {
         match self {
             Self::Value(message) => throw(&cellstream::Error::invalid_value_at(
                 &message, sheet, row, column,

@@ -8,6 +8,7 @@ mod bindings;
 mod coerce;
 mod convert;
 mod dates;
+mod editor;
 mod enums;
 mod exception;
 mod export;
@@ -47,6 +48,7 @@ pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
         )))),
     ))));
     let module = rich_text::register(export::register(convert::register(module)));
+    let module = editor::register(module);
     #[cfg(feature = "test-hooks")]
     let module = internal::register(module);
     module
