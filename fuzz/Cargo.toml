@@ -31,6 +31,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "xlsx_editor"
+path = "fuzz_targets/xlsx_editor.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "ods"
 path = "fuzz_targets/ods.rs"
 test = false

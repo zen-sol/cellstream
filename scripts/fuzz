@@ -13,7 +13,8 @@
 # stay there, out of git. A run seeds with the fixtures and the files of
 # corpus/files/ whose extension is TARGET (xls for cfb), in fuzz/seeds/TARGET;
 # formula and rgce with the Formulas in them, encryption with the headers of
-# the encrypted ones (scripts/formula_seeds.py),
+# the encrypted ones (scripts/formula_seeds.py), xlsx_editor with the xlsx
+# files under 128 KiB,
 # and with the minimal files of the crashes in fuzz/regressions/TARGET.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -49,15 +50,20 @@ run)
       ../crates/cellstream/tests/files ../corpus/files
     ;;
   *)
-    # The Compound Files are the xls files.
-    extension=$target
+    # The Compound Files are the xls files, and an Editor changes the files of
+    # its File Format.
+    extension=${target%_editor}
     [ "$target" != cfb ] || extension=xls
     # The xlsm files are xlsx too.
     also=$extension
-    [ "$target" != xlsx ] || also=xlsm
+    [ "$extension" != xlsx ] || also=xlsm
+    # An Editor saves each input more than once: with the large files one
+    # goes past -timeout.
+    size=()
+    [ "$target" = "$extension" ] || size=(-size -128k)
     # Files of the same name in two folders are both kept.
     find ../crates/cellstream/tests/files ../corpus/files -type f \
-      \( -iname "*.$extension" -o -iname "*.$also" \) \
+      \( -iname "*.$extension" -o -iname "*.$also" \) "${size[@]}" \
       -exec cp --backup=numbered -t "seeds/$target" {} +
     ;;
   esac
