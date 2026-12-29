@@ -13,7 +13,7 @@ mod custom;
 mod decrypt;
 mod edit_metadata;
 pub(crate) mod edit_strings;
-mod edit_styles;
+pub(crate) mod edit_styles;
 mod editor;
 mod encrypt;
 pub(crate) mod package;

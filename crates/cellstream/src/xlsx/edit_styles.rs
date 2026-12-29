@@ -33,7 +33,7 @@ use crate::{
 
 /// Estimated bytes of one [`StyleEdit`]: in the list, which grows by
 /// doubling, and in those of the Sheet while it is written.
-pub(super) const EDIT_ESTIMATE: usize = 6 * size_of::<Edit>();
+pub(crate) const EDIT_ESTIMATE: usize = 6 * size_of::<Edit>();
 
 /// Estimated bytes of an entry of the tables besides its text: its place in
 /// the list and in the map, and the indices it holds.
@@ -92,11 +92,11 @@ const XF_ORDER: [&str; 3] = ["alignment", "protection", "extLst"];
 
 /// A Style given to a range of a Sheet, or taken away from it.
 #[derive(Debug, Clone, Copy)]
-pub(super) struct StyleEdit {
-    pub(super) sheet: usize,
-    pub(super) range: CellRange,
+pub(crate) struct StyleEdit {
+    pub(crate) sheet: usize,
+    pub(crate) range: CellRange,
     /// `None` for `clear_style`.
-    pub(super) style: Option<StyleId>,
+    pub(crate) style: Option<StyleId>,
 }
 
 /// A [`StyleEdit`] with its place among all, which says what comes later.
@@ -109,13 +109,13 @@ struct Edit {
 
 /// What the edits of one Cell do to its Style, all together.
 #[derive(Debug, Clone, Copy)]
-pub(super) struct Patch {
+pub(crate) struct Patch {
     /// It starts from the default Style, not from that of the Cell.
-    cleared: bool,
+    pub(crate) cleared: bool,
     /// A Cell that is not there is made.
-    pub(super) creates: bool,
+    pub(crate) creates: bool,
     /// What is set over it.
-    style: Option<StyleId>,
+    pub(crate) style: Option<StyleId>,
 }
 
 impl Patch {
@@ -156,7 +156,7 @@ impl Patch {
 type Segment = (u32, u32, Patch);
 
 /// The edits of one Sheet, row by row.
-pub(super) struct RowStyles {
+pub(crate) struct RowStyles {
     /// The edits of the rows to come, by their first row.
     edits: Peekable<IntoIter<Edit>>,
     /// Those of the current row, in their order.
@@ -166,7 +166,7 @@ pub(super) struct RowStyles {
 }
 
 impl RowStyles {
-    pub(super) fn new(edits: &[StyleEdit], sheet: usize) -> Self {
+    pub(crate) fn new(edits: &[StyleEdit], sheet: usize) -> Self {
         let mut own: Vec<Edit> = edits
             .iter()
             .enumerate()
@@ -186,7 +186,7 @@ impl RowStyles {
     }
 
     /// The next row, from `from` on, that may have Cells to make.
-    pub(super) fn next_row(&mut self, from: u32) -> Option<u32> {
+    pub(crate) fn next_row(&mut self, from: u32) -> Option<u32> {
         let goes_on = |edit: &Edit| edit.style.is_some() && edit.range.last_row() >= from;
         if self.active.iter().any(goes_on) {
             return Some(from);
@@ -196,8 +196,26 @@ impl RowStyles {
             .map(|edit| edit.range.first_row().max(from))
     }
 
+    /// Whether an edit is of a row from `from` on and before `end`, not before
+    /// the rows gone to.
+    pub(crate) fn touches(&mut self, from: u64, end: u64) -> bool {
+        let mut active = self.active.iter();
+        active.any(|edit| u64::from(edit.range.last_row()) >= from)
+            || self
+                .edits
+                .peek()
+                .is_some_and(|edit| u64::from(edit.range.first_row()) < end)
+    }
+
+    /// The first row after the current one with other edits.
+    pub(crate) fn other_row(&mut self) -> Option<u32> {
+        let ends = self.active.iter().map(|edit| edit.range.last_row() + 1);
+        let next = self.edits.peek().map(|edit| edit.range.first_row());
+        ends.chain(next).min()
+    }
+
     /// Goes to `row`, after the rows gone to before.
-    pub(super) fn advance(
+    pub(crate) fn advance(
         &mut self,
         row: u32,
         registry: &mut Option<StyleRegistry>,
@@ -225,6 +243,15 @@ impl RowStyles {
             .first()
             .filter(|(first, ..)| *first <= column)
             .map(|&(.., patch)| patch)
+    }
+
+    /// What the edits do to the Cell of the current row at `column`, and the
+    /// column after the last one with the same, `None` without one.
+    pub(crate) fn run(&self, column: u32) -> (Option<Patch>, Option<u32>) {
+        match self.from(column).first() {
+            Some(&(first, last, patch)) if first <= column => (Some(patch), Some(last + 1)),
+            next => (None, next.map(|&(first, ..)| first)),
+        }
     }
 
     /// The columns of the current row, from `column` on, whose Cells are made
@@ -1159,14 +1186,15 @@ fn argb(color: Color) -> String {
 
 /// An element with its content as the part has it.
 #[derive(Debug, Clone, Default, PartialEq)]
-struct Tag {
+pub(crate) struct Tag {
     /// The name with its prefix.
-    name: String,
-    /// The name in the main namespace, empty in another one.
-    local: String,
+    pub(crate) name: String,
+    /// The name in the main namespace, empty in another one; in an ods the
+    /// name with the usual prefix of its namespace.
+    pub(crate) local: String,
     /// The values with their references.
-    attributes: Vec<(String, String)>,
-    inner: String,
+    pub(crate) attributes: Vec<(String, String)>,
+    pub(crate) inner: String,
 }
 
 impl Tag {
@@ -1185,7 +1213,7 @@ impl Tag {
         })
     }
 
-    fn get(&self, name: &str) -> Option<&str> {
+    pub(crate) fn get(&self, name: &str) -> Option<&str> {
         let found = self.attributes.iter().find(|(key, _)| key == name);
         found.map(|(_, value)| value.as_str())
     }
@@ -1198,7 +1226,7 @@ impl Tag {
     }
 
     /// Gives `value` to the attribute `name`, where it is, or takes it away.
-    fn set(&mut self, name: &str, value: Option<&str>) {
+    pub(crate) fn set(&mut self, name: &str, value: Option<&str>) {
         let there = self.attributes.iter_mut().find(|(key, _)| key == name);
         match (there, value) {
             (Some((_, old)), Some(new)) => new.clone_into(old),
@@ -1232,14 +1260,14 @@ impl Tag {
 
 /// An entry of a list, its children apart.
 #[derive(Debug, Clone, Default, PartialEq)]
-struct Entry {
-    tag: Tag,
-    children: Vec<Tag>,
+pub(crate) struct Entry {
+    pub(crate) tag: Tag,
+    pub(crate) children: Vec<Tag>,
 }
 
 impl Entry {
     /// The first child with one of `names`.
-    fn child(&self, names: &[&str]) -> Option<&Tag> {
+    pub(crate) fn child(&self, names: &[&str]) -> Option<&Tag> {
         self.children
             .iter()
             .find(|child| names.contains(&child.local.as_str()))
@@ -1247,7 +1275,7 @@ impl Entry {
 
     /// Puts `new` in the place of the children with one of `names`, or in that
     /// of `order` if there are none.
-    fn put(&mut self, names: &[&str], new: Option<Tag>, order: &[&str]) {
+    pub(crate) fn put(&mut self, names: &[&str], new: Option<Tag>, order: &[&str]) {
         let is = |child: &Tag| names.contains(&child.local.as_str());
         let there = self.children.iter().position(is);
         self.children.retain(|child| !is(child));
@@ -1261,7 +1289,7 @@ impl Entry {
         self.children.insert(at.unwrap_or(self.children.len()), new);
     }
 
-    fn text(&self) -> String {
+    pub(crate) fn text(&self) -> String {
         let (mut inner, mut text) = (String::new(), String::new());
         for child in &self.children {
             child.push_to(&mut inner, &child.inner);

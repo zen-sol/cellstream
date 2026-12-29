@@ -18,8 +18,10 @@ pub(super) struct Mark {
     fonts: usize,
 }
 
-/// The automatic text styles of a Workbook: `Tn`, from 1.
+/// The automatic text styles of a Workbook, named `prefix` and a number from
+/// 1.
 pub(super) struct TextStyles {
+    prefix: String,
     /// The Normal font, the one of a Cell of the default Style.
     normal: Font,
     fidelity: StyleFidelity,
@@ -36,9 +38,11 @@ pub(super) struct TextStyles {
 }
 
 impl TextStyles {
-    /// No style yet, for a Workbook with the Normal font `normal`.
-    pub(super) fn new(normal: &Font, fidelity: StyleFidelity) -> Self {
+    /// No style yet, for a Workbook with the Normal font `normal`; `prefix` is
+    /// a name without references.
+    pub(super) fn new(normal: &Font, fidelity: StyleFidelity, prefix: String) -> Self {
         Self {
+            prefix,
             normal: normal.clone(),
             fidelity,
             ids: HashMap::new(),
@@ -69,8 +73,10 @@ impl TextStyles {
             return Ok(id);
         }
         let id = self.ids.len() + 1;
+        let prefix = &self.prefix;
         let style = format!(
-            "<style:style style:name=\"T{id}\" style:family=\"text\">{properties}</style:style>"
+            "<style:style style:name=\"{prefix}{id}\" style:family=\"text\">{properties}\
+             </style:style>"
         );
         self.xml_charge.push_str(&mut self.xml, &style, budget)?;
         if let Some(name) = font.name.as_ref().filter(|name| !self.fonts.contains(name)) {
@@ -157,7 +163,8 @@ impl TextStyles {
                 }
                 match style {
                     Some(id) if !line.is_empty() => {
-                        let _ = write!(xml, "<text:span text:style-name=\"T{id}\">");
+                        let prefix = &self.prefix;
+                        let _ = write!(xml, "<text:span text:style-name=\"{prefix}{id}\">");
                         push_line(&mut xml, line);
                         xml.push_str("</text:span>");
                     }

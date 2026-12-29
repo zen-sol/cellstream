@@ -399,6 +399,14 @@ impl CellStyles {
         id.index().and_then(|index| self.styles.get(index))
     }
 
+    /// The name of the cell style `id`, none for the default.
+    pub(super) fn name(&self, id: StyleId) -> Option<&str> {
+        let mut names = self.ids.iter();
+        names
+            .find(|(_, found)| **found == id)
+            .map(|(name, _)| name.as_str())
+    }
+
     /// The capacity of the list of Styles.
     #[cfg(test)]
     pub(super) fn capacity(&self) -> usize {

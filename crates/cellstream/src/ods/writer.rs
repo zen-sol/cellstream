@@ -343,7 +343,7 @@ impl<W: Write> Writer<W> {
             defaults: HashSet::new(),
             fonts: Vec::new(),
             column_styles: Vec::new(),
-            texts: TextStyles::new(&normal, options.style_fidelity),
+            texts: TextStyles::new(&normal, options.style_fidelity, "T".to_owned()),
             digit: DigitWidth::of_font(&normal),
             normal,
             cited: CitedSheets::default(),
@@ -1501,6 +1501,16 @@ pub(super) struct Ready {
 }
 
 impl Ready {
+    /// A Cell without a Formula that holds the `<text:p>` elements
+    /// `paragraphs`.
+    pub(super) fn of_paragraphs(paragraphs: String) -> Self {
+        Self {
+            formula: None,
+            value: Prepared::String(paragraphs),
+            matrix: None,
+        }
+    }
+
     /// Whether it has neither a Formula nor a Value.
     pub(super) fn is_empty(&self) -> bool {
         self.formula.is_none() && matches!(self.value, Prepared::Empty)

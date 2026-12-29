@@ -37,20 +37,12 @@ impl OpenedPath {
     }
 }
 
-/// What a new row or a Style in an ods gives, until ods takes them.
-fn not_yet() -> Error {
-    Error::new(
-        ErrorKind::UnsupportedFormat,
-        "adding rows and changing Styles in an ods is not supported yet",
-    )
-}
-
 /// An existing Workbook open for Editing: it is saved as a new file, or over
 /// the same one, with what no change touches as it was, also what cellstream
 /// does not read, such as charts and macros.
 ///
-/// xlsx and ods for now, and of an ods only the Values of its Cells change:
-/// the other File Formats give [`ErrorKind::UnsupportedFormat`].
+/// xlsx and ods for now, and an ods takes neither Formulas nor new rows yet:
+/// they and the other File Formats give [`ErrorKind::UnsupportedFormat`].
 ///
 /// Saving closes the Editor; dropping it discards the changes. Nothing
 /// checks whether another program changed the file in the meantime: the last
@@ -193,7 +185,10 @@ impl<R: Read + Seek> Editor<R> {
     ) -> Result<()> {
         match self {
             Self::Xlsx(editor) => editor.append_row(cells),
-            Self::Ods(_) => Err(not_yet()),
+            Self::Ods(_) => Err(Error::new(
+                ErrorKind::UnsupportedFormat,
+                "adding rows to an ods is not supported yet",
+            )),
         }
     }
 
@@ -207,14 +202,14 @@ impl<R: Read + Seek> Editor<R> {
     pub fn add_style(&mut self, style: &Style) -> Result<StyleId> {
         match self {
             Self::Xlsx(editor) => editor.add_style(style),
-            Self::Ods(_) => Err(not_yet()),
+            Self::Ods(editor) => editor.add_style(style),
         }
     }
 
     /// Changes the Style of the Cells of `range` in the current Sheet, only in
     /// what `style` says; the changes add up in the order they are given. The
-    /// Cells that the file does not have are made, empty: `A1:A1048576` writes
-    /// a million Cells.
+    /// Cells that the file does not have are made, empty: in an xlsx
+    /// `A1:A1048576` writes a million Cells.
     ///
     /// # Errors
     ///
@@ -223,7 +218,7 @@ impl<R: Read + Seek> Editor<R> {
     pub fn set_style(&mut self, range: CellRange, style: &Style) -> Result<()> {
         match self {
             Self::Xlsx(editor) => editor.set_style(range, style),
-            Self::Ods(_) => Err(not_yet()),
+            Self::Ods(editor) => editor.set_style(range, style),
         }
     }
 
@@ -237,7 +232,7 @@ impl<R: Read + Seek> Editor<R> {
     pub fn clear_style(&mut self, range: CellRange) -> Result<()> {
         match self {
             Self::Xlsx(editor) => editor.clear_style(range),
-            Self::Ods(_) => Err(not_yet()),
+            Self::Ods(editor) => editor.clear_style(range),
         }
     }
 
