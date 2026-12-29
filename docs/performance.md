@@ -2,7 +2,7 @@
 
 Measured from PHP 8.3, through the Binding, on mixed data (integers, decimals, strings, Bools and dates) in 20 columns. Every measure has its own process, and a read touches every Value.
 
-**Edit** and **append** change an existing xlsx or ods with `CellStream\Editor`: edit changes one text cell of a file of the rows of the table and saves it; append adds those rows at the end of a file of 1,000 rows and saves it (1,047,576 rows in the last table, up to the limit of the format). PhpSpreadsheet loads the file, changes it and saves it; OpenSpout does not edit files. The `Editor` is newer than 0.3.0, and the lines of edit and append were measured on 29 December 2026. PhpSpreadsheet refuses to load the ods of the largest table, whose XML is over its own limit: the table says "refused".
+**Edit** and **append** change an existing xlsx, ods or xls with `CellStream\Editor`: edit changes one text cell of a file of the rows of the table and saves it; append adds those rows at the end of a file of 1,000 rows and saves it (1,047,576 rows in the last table, and 64,536 in xls, up to the limit of the format). PhpSpreadsheet loads the file, changes it and saves it; OpenSpout does not edit files. The `Editor` is newer than 0.3.0, and the lines of edit and append were measured on 29 December 2026. PhpSpreadsheet refuses to load the ods of the largest table, whose XML is over its own limit: the table says "refused".
 
 **Time**, in seconds: the median of 5 runs on 100,000 rows (65,536 in xls, the limit of the format).
 
@@ -18,6 +18,8 @@ Measured from PHP 8.3, through the Binding, on mixed data (integers, decimals, s
 | ods append | **3.12** | not supported | 67.85 |  |
 | xls read | **0.44** | not supported | 9.40 |  |
 | xls write | **0.98** | not supported | 26.67 |  |
+| xls edit | **2.05** | not supported | 14.31 |  |
+| xls append | **1.69** | not supported | 25.22 |  |
 | csv read | **0.33** | 1.54 | 14.16 | 0.81 |
 | csv write | **1.30** | 2.35 | 39.47 | 1.39 |
 
@@ -35,6 +37,8 @@ Measured from PHP 8.3, through the Binding, on mixed data (integers, decimals, s
 | ods append | **5.0** | not supported | 1,626 |  |
 | xls read | **7.2** | not supported | 832.2 |  |
 | xls write | **6.2** | not supported | 798.3 |  |
+| xls edit | **4.0** | not supported | 924.0 |  |
+| xls append | **9.2** | not supported | 799.6 |  |
 | csv read | **2.0** | 1.1 | 1,066 | 0.5 |
 | csv write | **2.5** | 0.6 | 1,078 | 0.5 |
 

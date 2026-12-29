@@ -1,0 +1,8 @@
+{"library":"cellstream","version":"0.3.0","format":"xls","dataset":"S","operation":"edit","rss_net":3911680,"temp":null}
+{"library":"cellstream","version":"0.3.0","format":"xls","dataset":"S","operation":"append","rss_net":4845568,"temp":null}
+{"library":"cellstream","version":"0.3.0","format":"xls","dataset":"L","operation":"edit","rss_net":4190208,"temp":null}
+{"library":"cellstream","version":"0.3.0","format":"xls","dataset":"L","operation":"append","rss_net":9691136,"temp":null}
+{"library":"phpspreadsheet","version":"5.12.0","format":"xls","dataset":"S","operation":"edit","rss_net":21782528,"temp":null}
+{"library":"phpspreadsheet","version":"5.12.0","format":"xls","dataset":"S","operation":"append","rss_net":33964032,"temp":null}
+{"library":"phpspreadsheet","version":"5.12.0","format":"xls","dataset":"L","operation":"edit","rss_net":968916992,"temp":null}
+{"library":"phpspreadsheet","version":"5.12.0","format":"xls","dataset":"L","operation":"append","rss_net":838475776,"temp":null}

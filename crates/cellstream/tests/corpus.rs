@@ -14,8 +14,8 @@ use std::thread;
 use cellstream::export::{self, Database, ExportOptions};
 use cellstream::{
     CellInput, CellRange, CellRef, ConversionReport, ConvertOptions, EditOptions, ErrorKind,
-    ReadOptions, Reader, SaveOptions, SheetKind, SheetSelector, Value, convert_path, edit_path,
-    open_path,
+    Format, ReadOptions, Reader, SaveOptions, SheetKind, SheetSelector, Value, convert_path,
+    edit_path, open_path,
 };
 use quick_xml::events::Event;
 use sha2::{Digest, Sha256};
@@ -189,7 +189,11 @@ const EDITED: &str = "cellstream-edited";
 fn the_fixtures_are_edited_in_one_cell() {
     let dir = files::fixture("");
     let out = std::env::var_os("CELLSTREAM_EDITED").map(PathBuf::from);
-    for (extensions, snapshot) in [(XLSX, "fixtures"), (ODS, "ods_fixtures")] {
+    for (extensions, snapshot) in [
+        (XLSX, "fixtures"),
+        (ODS, "ods_fixtures"),
+        (XLS, "xls_fixtures"),
+    ] {
         edit_every_file(&dir, extensions, snapshot, |path, saved, _| {
             let name = path.strip_prefix(&dir).unwrap_or(path);
             if let Some(out) = &out
@@ -206,13 +210,14 @@ fn the_fixtures_are_edited_in_one_cell() {
 /// The files that each Editor changes.
 const XLSX: &[&str] = &["xlsx", "xlsm"];
 const ODS: &[&str] = &["ods", "ots"];
+const XLS: &[&str] = &["xls", "xlt"];
 
 // The same over the corpus; `LibreOffice` opens a sample of what is saved.
 #[test]
 fn the_corpus_is_edited_in_one_cell() {
     let soffice = crate::soffice::Soffice::from_env();
     let sample = tempfile::tempdir().expect("a folder for the sample");
-    for (extensions, snapshot) in [(XLSX, "corpus"), (ODS, "ods_corpus")] {
+    for (extensions, snapshot) in [(XLSX, "corpus"), (ODS, "ods_corpus"), (XLS, "xls_corpus")] {
         edit_every_file(
             &corpus_dir(),
             extensions,
@@ -223,7 +228,7 @@ fn the_corpus_is_edited_in_one_cell() {
                 let name = path.strip_prefix(corpus_dir()).unwrap_or(path);
                 let name = name.to_string_lossy().replace('\\', "/");
                 let hash = BuildHasherDefault::<DefaultHasher>::default().hash_one(name);
-                if target != NEW && hash.is_multiple_of(25) {
+                if target != NEW && target != XLS_NEW && hash.is_multiple_of(25) {
                     let file = sample.path().join(format!("{hash:x}.{}", extensions[0]));
                     std::fs::write(file, saved).expect("a file of the sample");
                 }
@@ -233,7 +238,7 @@ fn the_corpus_is_edited_in_one_cell() {
     let Some(soffice) = soffice else {
         return;
     };
-    for file in files::files(sample.path(), &["xlsx", "ods"]) {
+    for file in files::files(sample.path(), &["xlsx", "ods", "xls"]) {
         soffice.convert("csv", &file, sample.path());
         assert!(file.with_extension("csv").is_file(), "{}", file.display());
     }
@@ -274,6 +279,7 @@ type At = (u32, u16);
 
 /// A Cell that no file of the tests has: the last one of the grid.
 const NEW: At = (1_048_575, 16_383);
+const XLS_NEW: At = (65_535, 255);
 
 /// What the Editor refuses of the file at `path`, and what is wrong in what
 /// it saves. The Cell it changes is the last one with a Value and without a
@@ -288,15 +294,18 @@ fn edit_one_cell(path: &Path, saved: &impl Fn(&Path, &[u8], At)) -> (Vec<String>
         }
         edit_path(path, options)
     };
-    let name = edit().and_then(|editor| editor.current_sheet_name().map(str::to_owned));
-    let name = match name {
-        Ok(name) => name,
+    let name = edit().and_then(|editor| {
+        let name = editor.current_sheet_name()?.to_owned();
+        Ok((name, editor.format()))
+    });
+    let (name, format) = match name {
+        Ok(found) => found,
         Err(error) => {
             refused.push(format!("open {:?}: {error}", error.kind()));
             return (refused, Vec::new());
         }
     };
-    let mut targets = vec![NEW];
+    let mut targets = vec![if format == Format::Xls { XLS_NEW } else { NEW }];
     match last_value(path, &name) {
         Ok(found) => targets.extend(found),
         Err(error) => refused.push(format!("read {:?}: {error}", error.kind())),
@@ -361,8 +370,21 @@ fn check_edited(path: &Path, bytes: &[u8], sheet: usize, target: At) -> Vec<Stri
         failed.extend(changed_parts(&original, bytes));
         tables = data_tables(&original);
     }
-    let before = Compared::of(Cursor::new(original), path, sheet, target, &tables, false);
-    let after = Compared::of(Cursor::new(bytes), path, sheet, target, &tables, true);
+    // An xls comes out as a Compound File, and keeps its Cached Results.
+    let xls = !bytes.starts_with(b"PK");
+    if xls && options::password(path).is_none() {
+        failed.extend(changed_streams(&original, bytes));
+    }
+    let before = Compared::of(
+        Cursor::new(original),
+        path,
+        sheet,
+        target,
+        &tables,
+        false,
+        xls,
+    );
+    let after = Compared::of(Cursor::new(bytes), path, sheet, target, &tables, true, xls);
     // A Reader that stops at a bad Cell may not get to the changed one.
     let unread = after.target.is_none() && after.error.is_some();
     let edited = format!("{:?}", Value::String(EDITED));
@@ -421,6 +443,7 @@ impl Compared {
         target: At,
         tables: &[CellRange],
         after: bool,
+        xls: bool,
     ) -> Self {
         let mut facts = Self {
             lines: Vec::new(),
@@ -452,13 +475,13 @@ impl Compared {
                 }
                 arrays.1.extend(cell.array_range());
                 let member = within(&arrays.1, (row, column)) || within(tables, (row, column));
-                if !cell.has_formula() && member {
+                if !xls && !cell.has_formula() && member {
                     if after && cell.value() != Value::Empty {
                         facts.kept = Some(format!("{at} {row} {column}"));
                     }
                     None
                 } else {
-                    Some(after || kind != SheetKind::Worksheet || !cell.has_formula())
+                    Some(xls || after || kind != SheetKind::Worksheet || !cell.has_formula())
                 }
             };
             let read = dump::dump_seeing(&mut reader, see, |line| {
@@ -474,6 +497,43 @@ impl Compared {
         });
         facts.error = result.err().map(|error| error.kind());
         facts
+    }
+}
+
+/// The streams of an xls that a change of one Cell has no reason to touch:
+/// all but that of the Workbook, and the second one that goes away (§9.6,
+/// D25). A file that the `cfb` crate does not read is not compared.
+fn changed_streams(original: &[u8], saved: &[u8]) -> Vec<String> {
+    let streams = |file: &[u8]| {
+        let mut source = cfb::CompoundFile::open(Cursor::new(file)).ok()?;
+        let paths: Vec<_> = source
+            .walk()
+            .filter(cfb::Entry::is_stream)
+            .map(|entry| entry.path().to_path_buf())
+            .collect();
+        let mut streams = HashMap::new();
+        for path in paths {
+            let name = path.to_string_lossy().replace('\\', "/");
+            if name.eq_ignore_ascii_case("/Workbook") || name.eq_ignore_ascii_case("/Book") {
+                continue;
+            }
+            let mut data = Vec::new();
+            source.open_stream(path).ok()?.read_to_end(&mut data).ok()?;
+            streams.insert(name, data);
+        }
+        Some(streams)
+    };
+    let Some(before) = streams(original) else {
+        return Vec::new();
+    };
+    match streams(saved) {
+        Some(after) if after == before => Vec::new(),
+        Some(after) => {
+            let mut changed: Vec<_> = before.keys().chain(after.keys()).collect();
+            changed.retain(|name| before.get(*name) != after.get(*name));
+            vec![format!("the streams {changed:?} changed")]
+        }
+        None => vec!["the saved Compound File does not read".to_owned()],
     }
 }
 

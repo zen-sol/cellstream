@@ -89,7 +89,8 @@ foreach (['csv', 'xlsx', 'ods', 'xls'] as $format) {
     $names = array_map(fn(Dataset $d) => $d->name, Dataset::catalog($format));
     foreach (['write', 'read', ...(in_array($format, Dataset::EDITABLE, true) ? ['edit', 'append'] : [])] as $operation) {
         $editing = in_array($operation, ['edit', 'append'], true);
-        foreach ($editing ? Dataset::EDITED : $names as $large) {
+        // xls has no M.
+        foreach ($editing ? array_intersect(Dataset::EDITED, $names) : $names as $large) {
             $l = $memory["cellstream $format $large $operation"] ?? null;
             // (a): the large dataset against the small one of the same kind.
             $small = match ($large) {

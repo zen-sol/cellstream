@@ -38,6 +38,7 @@ final class EditorTest extends TestCase
     {
         yield 'xlsx' => ['xlsx'];
         yield 'ods' => ['ods'];
+        yield 'xls' => ['xls'];
     }
 
     #[DataProvider('extensions')]
@@ -496,7 +497,35 @@ final class EditorTest extends TestCase
         }
     }
 
-    #[DataProvider('extensions')]
+    public function testAnEncryptedXlsIsSavedOnlyInClear(): void
+    {
+        // Spec §9.6: cellstream writes no encrypted xls.
+        $fixture = __DIR__ . '/../../cellstream/tests/files/excel/protection-encrypted.xls';
+        $path = self::temporary('xls');
+        $clear = self::temporary('xls');
+        self::assertTrue(copy($fixture, $path));
+        $editor = Editor::open($path, password: 'cellstream');
+        $editor->setCell('A1', 'changed');
+        $editor->save($clear, removePassword: true);
+        self::assertSame('changed', self::firstCell($clear));
+
+        try {
+            Editor::open($path, password: 'cellstream')->save();
+            self::fail('an xls was saved with its password');
+        } catch (InvalidUsage $e) {
+            self::assertStringContainsString('xls', $e->getMessage());
+        }
+        self::assertSame(file_get_contents($fixture), file_get_contents($path));
+    }
+
+    /** @return iterable<string, array{string}> The formats written with a password. */
+    public static function encrypting(): iterable
+    {
+        yield 'xlsx' => ['xlsx'];
+        yield 'ods' => ['ods'];
+    }
+
+    #[DataProvider('encrypting')]
     public function testSaveKeepsChangesAndRemovesThePassword(string $extension): void
     {
         // Spec §9.6 (12.0c, D7).

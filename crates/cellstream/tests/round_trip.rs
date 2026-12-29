@@ -184,6 +184,15 @@ proptest! {
         round_trip::check_edited(Format::Ods, &workbook, &edits)?;
     }
 
+    // The same for xls, whose Cells without a Formula keep their Values.
+    #[test]
+    fn xls_reads_back_what_the_editor_changed(
+        workbook in round_trip::workbook(Format::Xls),
+        edits in round_trip::workbook(Format::Xls),
+    ) {
+        round_trip::check_edited(Format::Xls, &workbook, &edits)?;
+    }
+
     // Spec §12, the cross-format matrix: an xls read back and written as
     // xlsx keeps what xls kept and loses what xlsx loses. The Workbooks are
     // those of xls, within the limits of both File Formats.

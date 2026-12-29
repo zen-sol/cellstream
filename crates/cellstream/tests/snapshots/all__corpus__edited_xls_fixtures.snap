@@ -1,0 +1,7 @@
+---
+source: crates/cellstream/tests/corpus.rs
+expression: refused.concat()
+---
+array-formulas.xls: save EditRefused: the Cell is of the array Formula or data table in G14:I16: change G14, which replaces it whole (sheet 'arrays', cell I16)
+protection-encrypted-rc4.xls: open Encrypted: the xls is encrypted: reading it needs the password
+protection-encrypted-xor.xls: open Encrypted: the xls is encrypted: reading it needs the password

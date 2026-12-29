@@ -59,6 +59,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "xls_editor"
+path = "fuzz_targets/xls_editor.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "cfb"
 path = "fuzz_targets/cfb.rs"
 test = false

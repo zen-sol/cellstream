@@ -70,7 +70,7 @@ foreach ($report->unreadContents as [$kind, $count]) {
 
 ## Change a file
 
-`Editor` opens an existing xlsx or ods, takes the changes and saves it, copying everything else as it is. Memory does not grow with the file.
+`Editor` opens an existing xlsx, ods or xls, takes the changes and saves it, copying everything else as it is. Memory does not grow with the file.
 
 ```php
 use CellStream\Editor;
@@ -81,7 +81,7 @@ $editor->appendRow(['Linus', new DateTimeImmutable('2026-12-27'), 99.5]);
 $editor->save(); // or save('copy.xlsx')
 ```
 
-After a change of values or formulas the formulas of the file have **no result until Excel or LibreOffice calculates them again**: see the [limits of editing](https://github.com/zen-sol/cellstream/blob/main/docs/limitations.md#editing-with-editor), pivot tables and tables included. xls and csv cannot be changed yet.
+After a change of values or formulas the formulas of the file have **no result until Excel or LibreOffice calculates them again**: see the [limits of editing](https://github.com/zen-sol/cellstream/blob/main/docs/limitations.md#editing-with-editor), pivot tables and tables included. An xls keeps the old results until a program computes them. csv cannot be changed yet.
 
 ## Installation
 

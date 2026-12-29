@@ -162,7 +162,8 @@ pub(crate) fn check(format: Format, workbook: &Workbook) -> Result<(), TestCaseE
 
 /// Writes `workbook` in `format`, changes its Cells and those of `edits` with
 /// an Editor, taking the Values of `edits`, and reads it back: the same as
-/// `workbook` with those Values, without any Cached Result (§9.6).
+/// `workbook` with those Values, without any Cached Result but in xls
+/// (§9.6).
 pub(crate) fn check_edited(
     format: Format,
     workbook: &Workbook,
@@ -232,8 +233,9 @@ pub(crate) fn check_edited(
     let saved = editor
         .save(Vec::new(), SaveOptions::default())
         .map_err(|error| fail("save", &error))?;
-    // With no change at all, the Cached Results stay.
-    for sheet in expected.sheets.iter_mut().filter(|_| changed) {
+    // With no change at all, the Cached Results stay, and in xls always.
+    let dropped = changed && format != Format::Xls;
+    for sheet in expected.sheets.iter_mut().filter(|_| dropped) {
         let in_arrays = array_cells(sheet);
         for (at, cell) in &mut sheet.cells {
             if cell.formula.is_some() || in_arrays.contains(at) {
@@ -259,7 +261,18 @@ pub(crate) fn check_edited(
             }
         }
     }
-    same(&comparable(&wanted), &comparable(&read), &formats)
+    let (mut wanted, mut read) = (comparable(&wanted), comparable(&read));
+    // The palette of an xls never changes: a new run has its nearest colour
+    // (§9.6, D24).
+    if format == Format::Xls {
+        for side in [&mut wanted, &mut read] {
+            for (sheet, new) in side.sheets.iter_mut().zip(&new) {
+                let new = sheet.cells.iter_mut().filter(|(at, _)| new.contains(at));
+                new.for_each(|(_, cell)| drop_run_colors(cell));
+            }
+        }
+    }
+    same(&wanted, &read, &formats)
 }
 
 /// Whether `format` writes the dates and the Durations as serials (§5.1),
@@ -756,21 +769,24 @@ fn without_run_colors(source: &Workbook, formats: &[Format], workbook: &Workbook
         return workbook;
     }
     for sheet in &mut workbook.sheets {
-        for cell in sheet.cells.values_mut() {
-            cell.rich_text = cell.rich_text.take().and_then(|rich| {
-                let runs = rich.runs().iter().cloned().map(|mut run| {
-                    run.font = run.font.and_then(|mut font| {
-                        font.color = None;
-                        (font != Font::default()).then_some(font)
-                    });
-                    run
-                });
-                // Of two runs with one colour now, ods makes one (§9.3).
-                Some(ods::joined(runs)).filter(has_font)
-            });
-        }
+        sheet.cells.values_mut().for_each(drop_run_colors);
     }
     workbook
+}
+
+/// `cell` without the colours of its runs.
+fn drop_run_colors(cell: &mut Cell) {
+    cell.rich_text = cell.rich_text.take().and_then(|rich| {
+        let runs = rich.runs().iter().cloned().map(|mut run| {
+            run.font = run.font.and_then(|mut font| {
+                font.color = None;
+                (font != Font::default()).then_some(font)
+            });
+            run
+        });
+        // Of two runs with one colour now, ods makes one (§9.3).
+        Some(ods::joined(runs)).filter(has_font)
+    });
 }
 
 /// Whether a run of `rich` has a Font: else the Cell reads without runs

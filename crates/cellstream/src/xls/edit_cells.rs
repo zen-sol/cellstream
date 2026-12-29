@@ -455,7 +455,9 @@ impl Survey<'_> {
         let blank = matches!(record, kind::BLANK | kind::MUL_BLANK);
         styles.go(self.edit.sheet, row.into(), budget)?;
         // Whether the row may take new Cells.
-        let takes = self.appending || self.rows.contains(&row) || styles.made().next().is_some();
+        let takes = (self.appending && Some(u32::from(row)) > self.last)
+            || self.rows.contains(&row)
+            || styles.made().next().is_some();
         if !takes && !self.styled {
             return Ok(());
         }
@@ -463,9 +465,10 @@ impl Survey<'_> {
             charge.add(budget, ROW_ESTIMATE)?;
             self.edit.there.insert(row, [0; 4]);
         }
+        let name = self.name;
         let place = |column| {
             Location::default()
-                .with_sheet(self.name)
+                .with_sheet(name)
                 .with_row(u32::from(row))
                 .with_column(column)
         };
@@ -478,7 +481,7 @@ impl Survey<'_> {
             }
             if !self.edit.cells.contains_key(&key) {
                 if !blank && !replaced {
-                    self.last = self.last.max(Some(row.into()));
+                    self.used(row, charge, budget);
                 }
                 if let Some(patch) = styles.patch(column) {
                     let new = styles.index(xf, Some(patch), None, budget);
@@ -497,6 +500,32 @@ impl Survey<'_> {
             }
         }
         Ok(())
+    }
+
+    /// Takes `row` as one with a Value or a Formula. No row up to the last of
+    /// them takes an added Cell, so what is kept of them for that goes, and
+    /// the memory does not grow with the Sheet (spec §10.1).
+    fn used(&mut self, row: u16, charge: &mut Charge, budget: &mut MemoryBudget) {
+        let from = self.last.map_or(0, |last| last + 1);
+        if from > u32::from(row) {
+            return;
+        }
+        self.last = Some(row.into());
+        if !self.appending || self.styled {
+            return;
+        }
+        let edit = &mut self.edit;
+        for row in u16::try_from(from).unwrap_or(row)..=row {
+            if self.rows.contains(&row) {
+                continue;
+            }
+            edit.row_xf.remove(&row);
+            for _ in
+                0..u8::from(edit.there.remove(&row).is_some()) + u8::from(edit.made.remove(&row))
+            {
+                charge.give_back(budget, ROW_ESTIMATE);
+            }
+        }
     }
 }
 

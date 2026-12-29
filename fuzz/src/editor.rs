@@ -1,13 +1,13 @@
 //! The Editor on any input, for the targets `xlsx_editor`, seeded with xlsx
-//! and xlsm files, and `ods_editor` (spec §12): three sets of changes, each
+//! and xlsm files, `ods_editor` and `xls_editor` (spec §12): three sets of changes, each
 //! saved by an Editor of its own, so that one that the file refuses does not
 //! keep the others from the whole save.
 
 use std::io::{self, Cursor};
 
 use cellstream::{
-    ArrayKind, CellInput, CellRange, Date, EditOptions, Editor, Result, RichText, SaveOptions,
-    Style, TextRun, Value,
+    ArrayKind, CellInput, CellRange, Date, EditOptions, Editor, Format, Result, RichText,
+    SaveOptions, Style, TextRun, Value,
 };
 
 use crate::{BUDGET, within_budget};
@@ -37,7 +37,10 @@ fn save(data: &[u8], edit: Edit) -> Result<()> {
             edit(&mut editor)?;
         }
     }
-    editor.save(io::sink(), SaveOptions::default())?;
+    // An encrypted xls, as with the default password, is saved only in clear.
+    let in_clear = editor.format() == Format::Xls;
+    let options = SaveOptions::default().remove_password(in_clear);
+    editor.save(io::sink(), options)?;
     Ok(())
 }
 
@@ -56,9 +59,15 @@ fn near(editor: &mut Editor<Cursor<&[u8]>>) -> Result<()> {
 fn far(editor: &mut Editor<Cursor<&[u8]>>) -> Result<()> {
     let bold = editor.add_style(&style())?;
     let rich = RichText::new([TextRun::new("rich "), TextRun::new("text")]);
-    editor.set_cell(1_000_000, 100, CellInput::new(Value::RichText(&rich)))?;
+    // The grid of xls ends at row 65,536.
+    let row = if editor.format() == Format::Xls {
+        60_000
+    } else {
+        1_000_000
+    };
+    editor.set_cell(row, 100, CellInput::new(Value::RichText(&rich)))?;
     editor.set_cell(
-        1_000_001,
+        row + 1,
         100,
         CellInput::new(Value::Empty).with_formula("=LET(x,1,x+1)"),
     )?;
@@ -66,10 +75,10 @@ fn far(editor: &mut Editor<Cursor<&[u8]>>) -> Result<()> {
         let mut cell = CellInput::new(1.0)
             .with_formula("=A1:A2")
             .with_array_kind(kind);
-        if let Some(range) = CellRange::new(1_000_002, column, 1_000_003, column) {
+        if let Some(range) = CellRange::new(row + 2, column, row + 3, column) {
             cell = cell.with_array_range(range);
         }
-        editor.set_cell(1_000_002, column, cell)?;
+        editor.set_cell(row + 2, column, cell)?;
     }
     editor.append_row([
         (0, CellInput::new("row").with_style(bold)),

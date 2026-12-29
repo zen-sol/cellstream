@@ -286,7 +286,7 @@ $reader->close();
 
 ## Come from PhpSpreadsheet or OpenSpout
 
-cellstream works like OpenSpout, one row after the other, and has the formats of PhpSpreadsheet. It does not load a file in memory: `Editor` changes an existing xlsx or ods in one streaming pass, and does not give the values, which you read with a `Reader`. To change another format, read it and write another file.
+cellstream works like OpenSpout, one row after the other, and has the formats of PhpSpreadsheet. It does not load a file in memory: `Editor` changes an existing xlsx, ods or xls in one streaming pass, and does not give the values, which you read with a `Reader`. To change another format, read it and write another file.
 
 | | PhpSpreadsheet | OpenSpout | cellstream |
 |---|---|---|---|
