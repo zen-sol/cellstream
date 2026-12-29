@@ -4,6 +4,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::io::{BufRead, Write};
 
+use super::append::PlacedRows;
 use super::edit_strings::{RichFonts, SharedCell, Strings, Text};
 use super::edit_styles::{self, CellFormats, Patch, RowStyles, StyleEdit};
 use super::package::{CHUNK, MAIN_NS};
@@ -18,11 +19,14 @@ use crate::row::Shift;
 use crate::style::StyleRegistry;
 use crate::xml_reader::{Element, XmlEvent, XmlReader, xsd_boolean};
 use crate::zip_archive::ZipArchive;
-use crate::{CellRange, Error, ErrorKind, Location, Result};
+use crate::{CellRange, Error, ErrorKind, Location, Result, StyleId};
 
 /// The new content of a Cell.
 #[derive(Debug, Clone)]
 pub(super) struct Change {
+    /// The Style of a Cell of an added row, over the one that it has. Those of
+    /// the other Cells are among the [`StyleEdit`]s, in their order.
+    pub(super) style: Option<StyleId>,
     /// The text of `<f>`, whose Cached Result is `value`.
     pub(super) formula: Option<String>,
     /// The Formula has a `LET` or a `LAMBDA`.
@@ -51,6 +55,7 @@ impl Change {
     /// That of a Cell emptied with the array it is of.
     fn empty() -> Self {
         Self {
+            style: None,
             formula: None,
             parameters: false,
             value: Written::Empty,
@@ -117,8 +122,47 @@ impl Change {
     }
 
     /// Whether it makes a Cell that is not there.
-    fn creates(&self) -> bool {
-        self.formula.is_some() || !matches!(self.value, Written::Empty)
+    pub(super) fn creates(&self) -> bool {
+        self.style.is_some() || self.formula.is_some() || !matches!(self.value, Written::Empty)
+    }
+}
+
+/// What some changes take from the other parts of the package.
+#[derive(Debug, Clone, Copy, Default)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "one independent answer for each part"
+)]
+pub(super) struct Needs {
+    /// One has a Formula.
+    pub(super) formulas: bool,
+    /// A Formula has a `LET` or a `LAMBDA`.
+    pub(super) parameters: bool,
+    /// A date or a Style may add a cell format.
+    pub(super) formats: bool,
+    /// One has a text of the Shared Strings Table.
+    pub(super) texts: bool,
+    /// One is a Rich Text.
+    pub(super) rich: bool,
+}
+
+impl Needs {
+    pub(super) fn add(&mut self, change: &Change) {
+        self.join(Self {
+            formulas: change.formula.is_some(),
+            parameters: change.parameters,
+            formats: change.date_format.is_some() || change.style.is_some(),
+            texts: matches!(change.value, Written::Text(_)),
+            rich: matches!(change.value, Written::Text(Text::Rich(_))),
+        });
+    }
+
+    pub(super) fn join(&mut self, other: Self) {
+        self.formulas |= other.formulas;
+        self.parameters |= other.parameters;
+        self.formats |= other.formats;
+        self.texts |= other.texts;
+        self.rich |= other.rich;
     }
 }
 
@@ -225,45 +269,47 @@ impl Shared {
 /// An array Formula or a data table of the part being read, whose first Cell
 /// is changed (`replaced`) or not.
 #[derive(Clone, Copy)]
-struct Array {
-    range: CellRange,
-    replaced: bool,
+pub(super) struct Array {
+    pub(super) range: CellRange,
+    pub(super) replaced: bool,
 }
 
 /// Those met that may hold the Cells still to come, by first column: they do
 /// not overlap ([ECMA-376-1] §18.3.1.40).
 #[derive(Default)]
-struct Arrays(BTreeMap<u32, Array>);
+pub(super) struct Arrays(BTreeMap<u32, Array>);
 
 impl Arrays {
-    /// Takes the `<f>` `element` of a Cell, `changed` or not.
-    fn start(
+    /// Takes the `<f>` `element` of a Cell, `changed` or not, and returns its
+    /// array, if it has one.
+    pub(super) fn start(
         &mut self,
         element: &Element<'_>,
         changed: bool,
         charge: &mut Charge,
         budget: &mut MemoryBudget,
-    ) -> Result<()> {
+    ) -> Result<Option<Array>> {
         let kind = element.attribute(None, "t")?;
         if !matches!(kind.as_deref(), Some("array" | "dataTable")) {
-            return Ok(());
+            return Ok(None);
         }
         // As the Reader: a `ref` that cannot be read is that of the Cell.
         let range = element.attribute(None, "ref")?;
-        if let Some(range) = range.and_then(|range| range.trim().parse::<CellRange>().ok()) {
-            charge.add(budget, size_of::<(u32, Array)>() * 2)?;
-            let array = Array {
-                range,
-                replaced: changed,
-            };
-            self.0.insert(u32::from(range.first_column()), array);
-        }
-        Ok(())
+        let Some(range) = range.and_then(|range| range.trim().parse::<CellRange>().ok()) else {
+            return Ok(None);
+        };
+        charge.add(budget, size_of::<(u32, Array)>() * 2)?;
+        let array = Array {
+            range,
+            replaced: changed,
+        };
+        self.0.insert(u32::from(range.first_column()), array);
+        Ok(Some(array))
     }
 
     /// The array of the Cell at `row` and `column`, met in the order of the
     /// part.
-    fn at(&mut self, row: u32, column: u32) -> Option<Array> {
+    pub(super) fn at(&mut self, row: u32, column: u32) -> Option<Array> {
         loop {
             let (&first, &array) = self.0.range(..=column).next_back()?;
             if array.range.last_row() < row {
@@ -311,6 +357,94 @@ fn covered(cells: &[(u32, u32)], range: CellRange) -> Option<(u32, u32)> {
     }
 }
 
+/// Refuses the changed `cells` of `sheet`, sorted by row and column, if the
+/// merge of `range` covers one.
+///
+/// # Errors
+///
+/// [`ErrorKind::EditRefused`].
+pub(super) fn check_covered(cells: &[(u32, u32)], range: CellRange, sheet: &str) -> Result<()> {
+    let Some((row, column)) = covered(cells, range) else {
+        return Ok(());
+    };
+    let first = u32::from(range.first_column());
+    let why = format!(
+        "the Cell is covered by the merge of {range}: change {}, the one that shows",
+        reference(range.first_row(), first)
+    );
+    Err(Error::new(ErrorKind::EditRefused, why).with_location(location(sheet, row, column)))
+}
+
+/// The range of `element`, a `<mergeCell>` of `sheet`; none for one of a
+/// single Cell.
+///
+/// # Errors
+///
+/// [`ErrorKind::Corrupt`] for one that cannot be read.
+pub(super) fn merge_range(element: &Element<'_>, sheet: &str) -> Result<Option<CellRange>> {
+    let text = element.attribute(None, "ref")?.unwrap_or_default();
+    match parse_range(&text) {
+        Some(Merge::Range(range)) => Ok(Some(range)),
+        Some(Merge::OneCell) => Ok(None),
+        None => {
+            let why = format!("the merged range {text:?} cannot be read");
+            Err(broken(&why).with_location(Location::default().with_sheet(sheet)))
+        }
+    }
+}
+
+/// The number of `element`, a `<row>` of the part `name` after the row
+/// `last`, as the Reader counts them (spec §9.0, §9.1).
+///
+/// # Errors
+///
+/// [`ErrorKind::Corrupt`] for one that cannot be read or is out of order.
+pub(super) fn row_number(element: &Element<'_>, last: Option<u32>, name: &str) -> Result<u32> {
+    let row = match element.attribute(None, "r")? {
+        Some(r) => r
+            .trim()
+            .parse::<u32>()
+            .ok()
+            .and_then(|r| r.checked_sub(1))
+            .ok_or_else(|| corrupt(name, &format!("the row number {r:?} cannot be read")))?,
+        None => last.map_or(0, |last| last.saturating_add(1)),
+    };
+    if last.is_some_and(|last| row <= last) {
+        return Err(corrupt(name, "a row does not come after the previous one"));
+    }
+    Ok(row)
+}
+
+/// The column of `element`, a `<c>` of the row `row` of the part `name` after
+/// the column `last`, as the Reader counts them.
+///
+/// # Errors
+///
+/// [`ErrorKind::Corrupt`] for one that cannot be read or is out of order.
+pub(super) fn cell_column(
+    element: &Element<'_>,
+    row: u32,
+    last: Option<u32>,
+    name: &str,
+) -> Result<u32> {
+    let column = match element.attribute(None, "r")? {
+        Some(reference) => {
+            let at = parse_reference(reference.trim()).filter(|at| at.0 == row);
+            at.ok_or_else(|| {
+                let why = format!("the Cell {reference:?} is not of its row");
+                corrupt(name, &why)
+            })?
+            .1
+        }
+        None => last.map_or(0, |last| last.saturating_add(1)),
+    };
+    if last.is_some_and(|last| column <= last) {
+        let why = "a Cell does not come after the previous one in its row";
+        return Err(corrupt(name, why));
+    }
+    Ok(column)
+}
+
 /// What the rewriting of the Sheets gathers for the parts written after them,
 /// and what it takes from the file.
 #[derive(Default)]
@@ -328,6 +462,8 @@ pub(super) struct Writing {
     pub(super) formulas: bool,
     /// A new Formula has a `LET` or a `LAMBDA`.
     pub(super) calc_features: bool,
+    /// The rows added to each Sheet, by its index.
+    pub(super) added: BTreeMap<usize, PlacedRows>,
 }
 
 /// The start tag of a Cell with a type or value metadata, as it stays and
@@ -372,6 +508,10 @@ impl Writing {
 /// The changed Cells by Sheet, row and column.
 pub(super) type Changes = BTreeMap<(usize, u32, u32), Change>;
 
+/// Estimated bytes of one changed Cell in the map of the changes and in that
+/// of the cell formats it may add.
+pub(super) const CHANGE_ESTIMATE: usize = 2 * size_of::<((usize, u32, u32), Change)>();
+
 /// The changes of one Sheet while its part is written: each is taken out at
 /// its Cell, or makes a new one if the part has passed its place.
 struct SheetChanges<'a> {
@@ -380,6 +520,8 @@ struct SheetChanges<'a> {
     writing: &'a mut Writing,
     /// The Styles that the Cells take.
     styles: RowStyles,
+    /// The rows added at the end, which join `changes` one at a time.
+    added: Option<PlacedRows>,
     /// The first and last row and column of the Cells that the changes may
     /// make.
     bounds: Option<[u32; 4]>,
@@ -402,11 +544,14 @@ impl<'a> SheetChanges<'a> {
             .range((index, 0, 0)..(index + 1, 0, 0))
             .filter(|(_, change)| change.creates())
             .map(|(&(_, row, column), _)| [row, column, row, column]);
+        let added = writing.added.remove(&index);
         Self {
             index,
             bounds: values
                 .chain(edit_styles::bounds(&writing.styles, index))
+                .chain(added.as_ref().and_then(|added| added.bounds))
                 .reduce(union),
+            added,
             styles: RowStyles::new(&writing.styles, index),
             changes,
             writing,
@@ -415,6 +560,21 @@ impl<'a> SheetChanges<'a> {
             columns: BTreeMap::new(),
             row_style: None,
             arrays: Arrays::default(),
+        }
+    }
+
+    /// What the edits of the Styles and `change` do to the Style of the Cell
+    /// of the current row at `column`.
+    fn patch(
+        &mut self,
+        column: u32,
+        change: Option<&Change>,
+        budget: &mut MemoryBudget,
+    ) -> Result<Option<Patch>> {
+        let patch = self.styles.at(column);
+        match change.and_then(|change| change.style) {
+            Some(style) => Patch::with(patch, style, &mut self.writing.registry, budget).map(Some),
+            None => Ok(patch),
         }
     }
 
@@ -457,7 +617,8 @@ impl<'a> SheetChanges<'a> {
             {
                 return Err(array.refused(sheet, row, column));
             }
-            let patch = self.styles.at(column);
+            let at = |error: Error| error.with_location(location(sheet, row, column));
+            let patch = self.patch(column, change.as_ref(), budget).map_err(at)?;
             if !change.as_ref().is_some_and(Change::creates) && !patch.is_some_and(|p| p.creates) {
                 continue;
             }
@@ -469,7 +630,6 @@ impl<'a> SheetChanges<'a> {
                     .filter(|(_, (last, _))| column <= *last)
                     .map_or(0, |(_, &(_, style))| style)
             });
-            let at = |error: Error| error.with_location(location(sheet, row, column));
             let style = self.writing.format(own, patch, change.as_ref(), budget);
             let style = style.map_err(at)?;
             let p = &self.prefix;
@@ -510,11 +670,12 @@ impl<'a> SheetChanges<'a> {
             let changed = changed.map(|(key, _)| *key).next();
             let changed = changed.filter(|key| key.0 == self.index);
             let row = changed.map(|key| key.1).into_iter();
-            let row = row.chain(self.styles.next_row(from)).min();
-            let Some(row) = row.filter(|row| *row < end) else {
+            let row = row.chain(self.styles.next_row(from));
+            let row = row.chain(self.added.as_ref().and_then(PlacedRows::next));
+            let Some(row) = row.min().filter(|row| *row < end) else {
                 return Ok(());
             };
-            self.start_row(row, budget)?;
+            self.start_row(sheet, row, budget)?;
             let made = self.made(row).next().is_some();
             if made {
                 let tag = format!("<{}row r=\"{}\">", self.prefix, u64::from(row) + 1);
@@ -528,8 +689,11 @@ impl<'a> SheetChanges<'a> {
     }
 
     /// Goes to the row `row`.
-    fn start_row(&mut self, row: u32, budget: &mut MemoryBudget) -> Result<()> {
+    fn start_row(&mut self, sheet: &str, row: u32, budget: &mut MemoryBudget) -> Result<()> {
         self.next = (row.saturating_add(1), 0);
+        if let Some(added) = &mut self.added {
+            added.take(row, (self.index, sheet), self.changes, budget)?;
+        }
         self.styles.advance(row, &mut self.writing.registry, budget)
     }
 }
@@ -680,24 +844,10 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                         }
                     }
                 } else if depth == 3 && in_merges && element.is(MAIN_NS, "mergeCell") {
-                    if !written.is_empty() {
-                        let text = element.attribute(None, "ref")?.unwrap_or_default();
-                        let merge = parse_range(&text).ok_or_else(|| {
-                            let why = format!("the merged range {text:?} cannot be read");
-                            broken(&why).with_location(Location::default().with_sheet(sheet))
-                        })?;
-                        if let Merge::Range(range) = merge
-                            && let Some((row, column)) = covered(&written, range)
-                        {
-                            let first = u32::from(range.first_column());
-                            let why = format!(
-                                "the Cell is covered by the merge of {range}: change {}, the \
-                                 one that shows",
-                                reference(range.first_row(), first)
-                            );
-                            return Err(Error::new(ErrorKind::EditRefused, why)
-                                .with_location(location(sheet, row, column)));
-                        }
+                    if !written.is_empty()
+                        && let Some(range) = merge_range(&element, sheet)?
+                    {
+                        check_covered(&written, range, sheet)?;
                     }
                 } else if depth == 3 && in_cols && element.is(MAIN_NS, "col") {
                     let at = || Location::default().with_sheet(sheet);
@@ -715,24 +865,10 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                         new.columns.entry(min - 1).or_insert((max - 1, style));
                     }
                 } else if depth == 3 && in_data && element.is(MAIN_NS, "row") {
-                    // As the Reader counts rows and Cells (spec §9.0, §9.1).
-                    let row = match element.attribute(None, "r")? {
-                        Some(r) => r
-                            .trim()
-                            .parse::<u32>()
-                            .ok()
-                            .and_then(|r| r.checked_sub(1))
-                            .ok_or_else(|| {
-                                corrupt(name, &format!("the row number {r:?} cannot be read"))
-                            })?,
-                        None => last_row.map_or(0, |last| last.saturating_add(1)),
-                    };
-                    if last_row.is_some_and(|last| row <= last) {
-                        return Err(corrupt(name, "a row does not come after the previous one"));
-                    }
+                    let row = row_number(&element, last_row, name)?;
                     (last_row, last_column, in_row) = (Some(row), None, true);
                     new.rows(&mut out, sheet, row, budget)?;
-                    new.start_row(row, budget)?;
+                    new.start_row(sheet, row, budget)?;
                     let at = || Location::default().with_sheet(sheet).with_row(row);
                     new.writing.formats.note(&element, "s", at)?;
                     let attribute = |name| element.attribute(None, name).ok().flatten();
@@ -754,21 +890,7 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                     }
                 } else if depth == 4 && in_row && element.is(MAIN_NS, "c") {
                     let row = last_row.unwrap_or(0);
-                    let column = match element.attribute(None, "r")? {
-                        Some(reference) => {
-                            let at = parse_reference(reference.trim()).filter(|at| at.0 == row);
-                            at.ok_or_else(|| {
-                                let why = format!("the Cell {reference:?} is not of its row");
-                                corrupt(name, &why)
-                            })?
-                            .1
-                        }
-                        None => last_column.map_or(0, |last| last.saturating_add(1)),
-                    };
-                    if last_column.is_some_and(|last| column <= last) {
-                        let why = "a Cell does not come after the previous one in its row";
-                        return Err(corrupt(name, why));
-                    }
+                    let column = cell_column(&element, row, last_column, name)?;
                     last_column = Some(column);
                     new.cells(&mut out, sheet, row, column, budget)?;
                     new.next.1 = column.saturating_add(1);
@@ -785,9 +907,9 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                             return Err(array.refused(sheet, row, column));
                         }
                     }
-                    let patch = new.styles.at(column);
-                    shared = SharedCell::of(&element, edit.is_some())?;
                     let at = |error: Error| error.with_location(location(sheet, row, column));
+                    let patch = new.patch(column, edit.as_ref(), budget).map_err(at)?;
+                    shared = SharedCell::of(&element, edit.is_some())?;
                     let needs = patch.is_some() || edit.as_ref().is_some_and(Change::needs_style);
                     let own: usize = match element.attribute(None, "s")? {
                         Some(s) if needs && !s.trim().is_empty() => s
@@ -973,6 +1095,9 @@ pub(super) fn sheet<B: BufRead, W: Write>(
     }
     if new.bounds.is_some() && !has_data {
         return Err(corrupt(name, "the part has no sheetData"));
+    }
+    if let Some(added) = &mut new.added {
+        added.release(budget);
     }
     charge.clear(budget);
     groups.release(budget);

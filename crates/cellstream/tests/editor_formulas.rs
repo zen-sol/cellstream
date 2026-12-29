@@ -194,6 +194,24 @@ fn a_changed_value_takes_every_cached_result_away() {
     assert_eq!(part(&saved, plain), part(&file, plain));
 }
 
+// Spec §9.6: so does an added row; one with the only Formula of the Workbook
+// makes it compute too.
+#[test]
+fn an_added_row_takes_every_cached_result_away() {
+    let mut editor = open(cached_results());
+    editor.select_sheet(2).unwrap();
+    editor.append_row([(0, CellInput::new(5.0))]).unwrap();
+    let saved = save(editor);
+    assert_eq!(cached(&saved), Vec::<String>::new());
+    recalculates(&saved);
+    let mut editor = open(numbers());
+    let cell = CellInput::new(3.0).with_formula("=1+2");
+    editor.append_row([(0, cell)]).unwrap();
+    let saved = save(editor);
+    assert_eq!(cached(&saved), ["=1+2"]);
+    recalculates(&saved);
+}
+
 // Spec §9.6: a new Formula keeps the Cached Result given with it.
 #[test]
 fn a_new_formula_keeps_its_cached_result_and_the_old_ones_go() {

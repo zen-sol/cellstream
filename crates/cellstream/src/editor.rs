@@ -15,9 +15,8 @@ use crate::{
 /// the same one, with what no change touches as it was, also what cellstream
 /// does not read, such as charts and macros.
 ///
-/// Only xlsx for now, and only Styles, and new Values in Cells without a
-/// Formula: the other File Formats and changes give
-/// [`ErrorKind::UnsupportedFormat`].
+/// Only xlsx for now, and no new array Formulas: they and the other File
+/// Formats give [`ErrorKind::UnsupportedFormat`].
 ///
 /// Saving closes the Editor; dropping it discards the changes. Nothing
 /// checks whether another program changed the file in the meantime: the last
@@ -110,8 +109,6 @@ impl<R: Read + Seek> Editor<R> {
     /// which keeps its Style. Changes come in any order, and on a Cell the
     /// last one counts.
     ///
-    /// Only without Formula, in a Cell that holds no Formula, for now.
-    ///
     /// # Errors
     ///
     /// See the Editor of each File Format, for example
@@ -119,6 +116,37 @@ impl<R: Read + Seek> Editor<R> {
     pub fn set_cell(&mut self, row: u32, column: u16, cell: CellInput<'_>) -> Result<()> {
         match self {
             Self::Xlsx(editor) => editor.set_cell(row, column, cell),
+        }
+    }
+
+    /// Adds a row at the end of the current Sheet, with `cells` by strictly
+    /// increasing 0-based column; without Cells it leaves a blank row. The
+    /// rows wait in a temporary file, and start after the last one with a
+    /// Value or a Formula once every other change is made.
+    ///
+    /// # Errors
+    ///
+    /// See the Editor of each File Format, for example
+    /// [`xlsx::Editor::append_row`].
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use cellstream::{CellInput, EditOptions, SaveOptions, edit_path};
+    ///
+    /// fn log(path: &str, what: &str, total: f64) -> cellstream::Result<()> {
+    ///     let mut editor = edit_path(path, EditOptions::default())?;
+    ///     editor.append_row([(0, CellInput::new(what)), (1, CellInput::new(total))])?;
+    ///     editor.save_path(path, SaveOptions::default())
+    /// }
+    /// # let _ = log;
+    /// ```
+    pub fn append_row<'a>(
+        &mut self,
+        cells: impl IntoIterator<Item = (u16, CellInput<'a>)>,
+    ) -> Result<()> {
+        match self {
+            Self::Xlsx(editor) => editor.append_row(cells),
         }
     }
 

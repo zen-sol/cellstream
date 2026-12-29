@@ -76,6 +76,11 @@ impl<W> Owned<W> {
     pub(crate) fn into_inner(self) -> W {
         self.sink
     }
+
+    /// The sink, to read it.
+    pub(crate) fn get_ref(&self) -> &W {
+        &self.sink
+    }
 }
 
 impl<W: Write> Write for Owned<W> {

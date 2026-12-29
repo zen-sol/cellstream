@@ -5,6 +5,7 @@
 //! while its rows come; the other parts are written at
 //! [`finish`](Writer::finish), in the order of spec §9.1.
 
+mod append;
 mod calc;
 mod cell_metadata;
 mod core;
