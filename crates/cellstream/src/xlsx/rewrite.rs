@@ -9,6 +9,7 @@ use super::edit_strings::{RichFonts, SharedCell, Strings, Text};
 use super::edit_styles::{self, CellFormats, Patch, RowStyles, StyleEdit};
 use super::package::{CHUNK, MAIN_NS};
 use super::sheet::{Merge, parse_range, parse_reference};
+use super::tables::Table;
 use super::xstring::push_xstring;
 use super::{broken, corrupt, formula_text};
 use crate::error::column_name;
@@ -464,6 +465,8 @@ pub(super) struct Writing {
     pub(super) calc_features: bool,
     /// The rows added to each Sheet, by its index.
     pub(super) added: BTreeMap<usize, PlacedRows>,
+    /// The tables of the changed Sheets, which the added rows grow.
+    pub(super) tables: Vec<Table>,
 }
 
 /// The start tag of a Cell with a type or value metadata, as it stays and
@@ -692,7 +695,8 @@ impl<'a> SheetChanges<'a> {
     fn start_row(&mut self, sheet: &str, row: u32, budget: &mut MemoryBudget) -> Result<()> {
         self.next = (row.saturating_add(1), 0);
         if let Some(added) = &mut self.added {
-            added.take(row, (self.index, sheet), self.changes, budget)?;
+            let tables = &mut self.writing.tables;
+            added.take(row, (self.index, sheet), self.changes, tables, budget)?;
         }
         self.styles.advance(row, &mut self.writing.registry, budget)
     }

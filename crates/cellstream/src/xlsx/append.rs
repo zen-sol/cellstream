@@ -13,6 +13,7 @@ use super::rewrite::{
     Arrays, CHANGE_ESTIMATE, Change, Changes, Needs, Written, cell_column, check_covered,
     merge_range, row_number, union,
 };
+use super::tables::Table;
 use crate::grid::MAX_ROW;
 use crate::memory::{Charge, MemoryBudget};
 use crate::process::Owned;
@@ -148,13 +149,14 @@ impl PlacedRows {
     /// # Errors
     ///
     /// [`ErrorKind::EditRefused`] for a Cell that a merge covers or of a
-    /// pivot table, [`ErrorKind::MemoryBudgetExceeded`] and
-    /// [`ErrorKind::Io`].
+    /// pivot table, or that a table of `tables` cannot take,
+    /// [`ErrorKind::MemoryBudgetExceeded`] and [`ErrorKind::Io`].
     pub(super) fn take(
         &mut self,
         row: u32,
         (index, sheet): (usize, &str),
         changes: &mut Changes,
+        tables: &mut [Table],
         budget: &mut MemoryBudget,
     ) -> Result<()> {
         self.charge.clear(budget);
@@ -167,6 +169,10 @@ impl PlacedRows {
             let (column, change) = read_cell(&mut self.file).map_err(read_failed)?;
             let column = u32::from(column);
             self.charge.add(budget, CHANGE_ESTIMATE + change.bytes())?;
+            Table::check(tables, (index, sheet), (row, column), &change)?;
+            if change.creates() {
+                Table::grow(tables, (index, sheet), (row, column))?;
+            }
             changes.insert((index, row, column), change);
             cells.push((row, column));
         }

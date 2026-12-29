@@ -505,3 +505,153 @@ fn the_rows_can_be_more_than_the_memory_budget() {
     }
     assert!(reader.next_row().unwrap().is_none());
 }
+
+const TABLE: &str = "xl/tables/table1.xml";
+
+/// `table.xlsx`, whose table is `range` and whose data end at row 2.
+fn table(range: &str) -> Vec<u8> {
+    let file = std::fs::read(fixture("editing").join("table.xlsx")).unwrap();
+    let file = changed_part(file, SHEET, |sheet| {
+        let start = sheet.find("<row r=\"3\"").unwrap();
+        let end = sheet.find("</sheetData>").unwrap();
+        format!("{}{}", &sheet[..start], &sheet[end..])
+    });
+    changed_part(file, TABLE, |part| {
+        part.replace("ref=\"A1:B2\"", &format!("ref=\"{range}\""))
+    })
+}
+
+/// The `ref`s of the table part of `file`: the table's and its filter's.
+fn refs(file: &[u8]) -> Vec<String> {
+    let part = part(file, TABLE);
+    let found = part.split(" ref=\"").skip(1);
+    found
+        .map(|rest| rest.split('"').next().unwrap().to_owned())
+        .collect()
+}
+
+/// The `ref`s after adding `rows`, each with a Number in the column given or
+/// no Cell.
+fn grown(file: Vec<u8>, rows: &[Option<u16>]) -> Vec<String> {
+    let mut editor = open(file);
+    for column in rows {
+        let cells = column.map(|column| (column, CellInput::new(1.0)));
+        editor.append_row(cells).unwrap();
+    }
+    refs(&save(editor))
+}
+
+/// `file` with a second table, of one column, in `range`, whose header is
+/// `Other`.
+fn beside(file: Vec<u8>, range: &str) -> Vec<u8> {
+    let file = changed_part(file, "xl/worksheets/_rels/sheet1.xml.rels", |rels| {
+        let kind = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/table";
+        let added =
+            format!("<Relationship Id=\"rId9\" Type=\"{kind}\" Target=\"../tables/table2.xml\"/>");
+        rels.replace("</Relationships>", &format!("{added}</Relationships>"))
+    });
+    let mut source = zip::ZipArchive::new(Cursor::new(file)).unwrap();
+    let mut target = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    for i in 0..source.len() {
+        target.raw_copy_file(source.by_index(i).unwrap()).unwrap();
+    }
+    let part = format!(
+        "<table xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" id=\"2\" \
+         displayName=\"Second\" ref=\"{range}\"><tableColumns count=\"1\">\
+         <tableColumn id=\"1\" name=\"Other\"/></tableColumns></table>"
+    );
+    target
+        .start_file(
+            "xl/tables/table2.xml",
+            zip::write::SimpleFileOptions::default(),
+        )
+        .unwrap();
+    std::io::Write::write_all(&mut target, part.as_bytes()).unwrap();
+    target.finish().unwrap().into_inner()
+}
+
+// Spec §9.6 (user decision, D19): tables side by side grow each for itself.
+#[test]
+fn tables_side_by_side_grow_each_for_itself() {
+    let file = beside(table("A1:B2"), "D1:D2");
+    let mut editor = open(file.clone());
+    editor.append_row([(3, CellInput::new(1.0))]).unwrap();
+    editor.append_row(number(1.0)).unwrap();
+    editor.append_row([(3, CellInput::new(1.0))]).unwrap();
+    let saved = save(editor);
+    assert_eq!(refs(&saved), ["A1:B4", "A1:B4"]);
+    assert!(part(&saved, "xl/tables/table2.xml").contains("ref=\"D1:D5\""));
+    // One without rows of its own stays as it is.
+    let mut editor = open(file.clone());
+    editor.append_row(number(1.0)).unwrap();
+    let saved = save(editor);
+    let second = "xl/tables/table2.xml";
+    assert_eq!(part(&saved, second), part(&file, second));
+}
+
+// Spec §9.6: an empty table says that its row is the one to insert into;
+// grown, it has rows.
+#[test]
+fn a_grown_table_has_no_insert_row() {
+    let empty = changed_part(table("A1:B2"), TABLE, |part| {
+        part.replace(" totalsRowShown", " insertRow=\"1\" totalsRowShown")
+    });
+    let mut editor = open(empty);
+    editor.append_row(number(1.0)).unwrap();
+    let saved = save(editor);
+    assert_eq!(refs(&saved), ["A1:B3", "A1:B3"]);
+    assert!(!part(&saved, TABLE).contains("insertRow"));
+}
+
+// Spec §9.6: Excel opens no file whose table holds a merge, so a table that
+// would take one, a pivot table or another table is refused.
+#[test]
+fn a_table_does_not_grow_over_a_merge() {
+    let merged = changed_part(table("A1:B2"), SHEET, |sheet| {
+        sheet.replace(
+            "</sheetData>",
+            "</sheetData><mergeCells count=\"1\"><mergeCell ref=\"A4:B4\"/></mergeCells>",
+        )
+    });
+    let headerless = changed_part(
+        beside(table("A1:B2"), "B4:B5"),
+        "xl/tables/table2.xml",
+        |p| p.replace(" ref=", " headerRowCount=\"0\" ref="),
+    );
+    for file in [merged, headerless] {
+        let mut editor = open(file.clone());
+        editor.append_row(number(1.0)).unwrap();
+        let saved = save(editor);
+        assert_eq!(refs(&saved), ["A1:B3", "A1:B3"]);
+        let mut editor = open(file);
+        editor.append_row(number(1.0)).unwrap();
+        editor.append_row(number(1.0)).unwrap();
+        let error = editor.save(Vec::new(), SaveOptions::default()).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::EditRefused);
+        assert_eq!(error.location().row(), Some(3));
+        assert!(error.to_string().contains("Tabella1"), "{error}");
+    }
+}
+
+// Spec §9.6 (user decision, D19): the rows right below a table grow it, down
+// to the last one with a Cell in its columns.
+#[test]
+fn rows_right_below_a_table_grow_it() {
+    let file = table("A1:B2");
+    assert_eq!(grown(file.clone(), &[Some(0)]), ["A1:B3", "A1:B3"]);
+    let rows = [Some(2), None, Some(1), Some(2), None];
+    assert_eq!(grown(file.clone(), &rows), ["A1:B5", "A1:B5"]);
+    assert_eq!(grown(file.clone(), &[Some(2), None]), ["A1:B2", "A1:B2"]);
+    // Not by a set_cell, nor when what is below is taken.
+    let mut editor = open(file.clone());
+    editor.set_cell(2, 0, CellInput::new(1.0)).unwrap();
+    editor.append_row(number(1.0)).unwrap();
+    assert_eq!(refs(&save(editor)), ["A1:B2", "A1:B2"]);
+    // Its empty rows are filled first.
+    let long = table("A1:B5");
+    assert_eq!(grown(long.clone(), &[Some(0); 3]), ["A1:B5", "A1:B5"]);
+    assert_eq!(grown(long, &[Some(0); 4]), ["A1:B6", "A1:B6"]);
+    // With the totals row it does not grow.
+    let totals = std::fs::read(fixture("editing").join("table-totals.xlsx")).unwrap();
+    assert_eq!(grown(totals, &[Some(0)]), ["A1:B3", "A1:B2"]);
+}

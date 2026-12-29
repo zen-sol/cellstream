@@ -26,6 +26,7 @@ mod sst;
 mod strict;
 mod styles;
 mod stylesheet;
+mod tables;
 mod unread;
 mod xstring;
 

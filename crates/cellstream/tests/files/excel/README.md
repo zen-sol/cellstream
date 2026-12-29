@@ -712,6 +712,10 @@ Provato il 2026-12-28 ([#889](https://github.com/zen-sol/cellstream/issues/889) 
 
 **Tabelle** (`table*`): l'intestazione cambiata solo nella Cell (`table-header`) fa rifiutare il file a Excel; LibreOffice lo apre. `ref` allargato di una riga, con `autoFilter` allargato (`grow`), lasciato com'era (`grow-old-filter`) o tolto (`grow-no-filter`), si apre ed Excel vede la tabella allargata. Con la riga dei totali, `ref` allargato sotto di lei (`totals-grow`) si apre senza errori: la tabella è `A1:B4` e la riga dei totali resta `B3`.
 
+**Riga dei totali** (`t0`–`t7`, da `table-totals.xlsx`; pre-volo 12.0c): `t0-control` non cambia niente; nella Cell dell'etichetta un altro testo (`t1-label-x`) o un numero (`t3-label-number`) fa rifiutare il file a Excel, vuota (`t2-label-empty`) no, e lo stesso testo nuovo nella Cell e in `totalsRowLabel` si apre (`t7-label-x-both`); nella Cell del totale un testo (`t4-func-text`) o niente (`t5-func-empty`) si apre, un'altra Formula (`t6-func-other`) no. Senza `totalsRowLabel` e `totalsRowFunction` la Cell prende un testo o niente; un numero, un booleano, un errore o una Formula fanno rifiutare il file (12.3e).
+
+**Tabella con la sola intestazione** (`ins-kept`, `ins-removed`): con `insertRow="1"`, riempita la riga, Excel apre il file con l'attributo e senza. Un `ref` allargato sopra un'unione fa rifiutare il file (12.3e).
+
 **Voci vuote** (`sst-empty`): con due voci della Shared Strings Table senza testo e senza Cell (`<si><t></t></si>` e `<si/>`), come le lascia l'Editor, Excel apre il file senza log di riparazione (provato nel pre-volo 12.0c, con LibreOffice).
 
 **Matrici e tabella dati** (`arrays*`): `C1:C3` classica, `E1:E3` dinamica e `H2:H4` tabella dati su `J1`. Con la prima Cell di una sostituita da un Value e le altre svuotate (file modificato come l'Editor) Excel e LibreOffice aprono, mostrano il Value e lasciano le altre vuote, senza log di riparazione.
