@@ -22,6 +22,7 @@ use super::settings::SETTINGS;
 use super::styles::STYLES;
 use super::text_styles::TextStyles;
 use crate::arrays::ArrayRanges;
+use crate::cited_sheets::CitedSheet;
 use crate::cited_sheets::CitedSheets;
 use crate::columns::{DigitWidth, FrozenPanes};
 use crate::error::Poison;
@@ -1509,6 +1510,11 @@ impl Ready {
             value: Prepared::String(paragraphs),
             matrix: None,
         }
+    }
+
+    /// The Sheets that its Formula cites.
+    pub(super) fn cited(&self) -> &[CitedSheet] {
+        self.formula.as_ref().map_or(&[], |formula| &formula.sheets)
     }
 
     /// Whether it has neither a Formula nor a Value.

@@ -25,6 +25,7 @@ use crate::options::Password;
 use crate::output::SiblingFile;
 use crate::reader::find_sheet;
 use crate::serial::{DateKind, date_serial_and_format, duration_serial};
+use crate::sheet_name::same_caseless;
 use crate::style::{StyleRegistry, validate_font};
 use crate::xlsx::edit_strings::{Added, Root, edit_root};
 use crate::xlsx::edit_styles::{EDIT_ESTIMATE, StyleEdit};
@@ -43,8 +44,8 @@ const SIGNATURES: &str = "META-INF/documentsignatures.xml";
 /// Editing of an existing ods Workbook: what no change touches is saved as
 /// it was.
 ///
-/// Its Cells take new Values and Styles, not yet Formulas; it is saved also
-/// with another password or without one.
+/// Its Cells take new Values, Formulas and Styles, not yet new array
+/// Formulas; it is saved also with another password or without one.
 ///
 /// # Examples
 ///
@@ -199,9 +200,13 @@ impl<R: Read + Seek> Editor<R> {
     /// Number Format always wins: under one of another type a date is written
     /// as its serial, a Number, as [`ods::Writer`](crate::ods::Writer) does.
     ///
-    /// A Formula cannot be given yet, and [`save`](Self::save) refuses for now
-    /// a change of a Cell that a merge covers or that has an array Formula.
-    /// The Cached Results of the other Formulas stay as they were.
+    /// The Value of a `cell` with a Formula is its Cached Result. With any
+    /// call, the Formulas that the file has lose theirs, in every Sheet, so
+    /// that a program computes them again when it opens the file; a Reader
+    /// finds a Formula without one until the file is saved again.
+    ///
+    /// The first Cell of an array Formula replaces it whole and empties its
+    /// other Cells. A new array Formula cannot be given yet.
     ///
     /// # Errors
     ///
@@ -209,9 +214,10 @@ impl<R: Read + Seek> Editor<R> {
     ///   another object, an array kind without a Formula or an array range
     ///   without a kind;
     /// - [`ErrorKind::LimitExceeded`] for a Cell past the grid;
-    /// - [`ErrorKind::InvalidValue`] for a Value that ods cannot hold, also in
-    ///   the Font of a run;
-    /// - [`ErrorKind::UnsupportedFormat`] for a Formula;
+    /// - [`ErrorKind::InvalidValue`] for a Value or a Formula that ods cannot
+    ///   hold, also in the Font of a run, and for a Formula that cites a Sheet
+    ///   that the Workbook does not have;
+    /// - [`ErrorKind::UnsupportedFormat`] for an array Formula;
     /// - [`ErrorKind::MemoryBudgetExceeded`] if the changes do not fit.
     ///
     /// # Examples
@@ -244,7 +250,8 @@ impl<R: Read + Seek> Editor<R> {
     pub fn set_cell(&mut self, row: u32, column: u16, cell: CellInput<'_>) -> Result<()> {
         let (sheet, at) = self.current_sheet()?;
         let at = at.with_row(row).with_column(column);
-        let change = change(row, column, &cell).map_err(|error| error.with_location(at.clone()))?;
+        let change = change(row, column, &cell, &self.tables.sheets)
+            .map_err(|error| error.with_location(at.clone()))?;
         let style = match (&self.registry, cell.style) {
             (Some(registry), id) => registry.own(id, &at)?,
             (None, None) => None,
@@ -418,11 +425,12 @@ impl<R: Read + Seek> Editor<R> {
     ///   or that is encrypted in a way that cellstream does not know;
     /// - [`ErrorKind::Corrupt`] for a part that ends past the file, or one to
     ///   write again that cannot be read;
-    /// - [`ErrorKind::UnsupportedFormat`] for a change that a Cell does not
-    ///   take yet, as [`set_cell`](Self::set_cell) says;
+    /// - [`ErrorKind::EditRefused`], with the Sheet and the Cell, for a change
+    ///   of a Cell that a merge covers, of an array Formula past its first
+    ///   Cell, or of a pivot table;
     /// - [`ErrorKind::MemoryBudgetExceeded`] if a part to encrypt, which
-    ///   waits compressed in memory, a row with a changed Cell or the index
-    ///   of the package does not fit;
+    ///   waits compressed in memory, a row, held while it is written, or the
+    ///   index of the package does not fit;
     /// - [`ErrorKind::Io`] if reading the source or writing `sink` fails.
     pub fn save<W: Write>(mut self, sink: W, options: SaveOptions) -> Result<W> {
         let opened = self.password.take();
@@ -700,8 +708,9 @@ impl<R: Read + Seek> Editor<R> {
     }
 }
 
-/// What `cell` puts at `row` and `column`, checked at once (spec §9.6).
-fn change(row: u32, column: u16, cell: &CellInput<'_>) -> Result<Change> {
+/// What `cell` puts at `row` and `column` of a Workbook with `sheets`, checked
+/// at once (spec §9.6).
+fn change(row: u32, column: u16, cell: &CellInput<'_>, sheets: &[SheetInfo]) -> Result<Change> {
     let limit = |why| Err(Error::new(ErrorKind::LimitExceeded, why));
     if row > MAX_ROW {
         return limit("row beyond the 1,048,576 rows of ods");
@@ -710,18 +719,19 @@ fn change(row: u32, column: u16, cell: &CellInput<'_>) -> Result<Change> {
         return limit("column beyond the 16,384 columns of ods");
     }
     cell.check_array(row, column, GRID)?;
-    if cell.formula.is_some() {
-        let why = "setting a Formula in an ods is not supported yet";
+    if cell.array_kind.is_some() {
+        let why = "setting an array Formula in an ods is not supported yet";
         return Err(Error::new(ErrorKind::UnsupportedFormat, why));
     }
     let (mut value, mut date, mut rich) = (cell.value.clone(), None, None);
     match value {
-        // A Rich Text without text is an empty Cell (spec §5.1).
+        // A Rich Text without text is an empty Cell (spec §5.1); the Cached
+        // Result of a Formula is its plain text.
         Value::RichText(text) if !text.text().is_empty() => {
             for font in text.runs().iter().filter_map(|run| run.font.as_ref()) {
                 check_font(font)?;
             }
-            rich = Some(text.clone());
+            rich = cell.formula.is_none().then(|| text.clone());
         }
         Value::Date(_) => date = Some(DateKind::Date),
         Value::DateTime(_) => date = Some(DateKind::DateTime),
@@ -736,9 +746,19 @@ fn change(row: u32, column: u16, cell: &CellInput<'_>) -> Result<Change> {
     }
     // A date before 1900 has no serial and stays one, as in the Writer.
     let serial = date_serial_and_format(&cell.value).ok().flatten();
-    let ready = |value| prepare(&CellInput::new(value), (row, column), false);
+    let ready = |value| {
+        let mut input = CellInput::new(value);
+        input.formula = cell.formula;
+        prepare(&input, (row, column), false)
+    };
+    let content = ready(value)?;
+    // Spec §9.6: the Workbook has the Sheets that a new Formula cites.
+    let has = |name: &str| sheets.iter().any(|sheet| same_caseless(sheet.name(), name));
+    if let Some(missing) = content.cited().iter().find(|cited| !has(&cited.name)) {
+        return Err(missing.missing());
+    }
     Ok(Change {
-        cell: ready(value)?,
+        cell: content,
         date,
         serial: serial
             .map(|(serial, _)| ready(Value::Number(serial)))

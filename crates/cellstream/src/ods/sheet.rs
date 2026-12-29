@@ -1137,7 +1137,7 @@ struct ColumnStyle {
 
 /// Whether the OpenFormula `formula` is only the constant of the Error Value
 /// `code` (spec §9.3, user decision in #792 10.2f).
-fn is_constant(formula: &str, code: &str) -> bool {
+pub(super) fn is_constant(formula: &str, code: &str) -> bool {
     // ODF 1.4 Part 4 §5.2: a second `=` forces the recalculation.
     let body = formula.strip_prefix('=').unwrap_or(formula);
     let body = body.strip_prefix('=').unwrap_or(body);

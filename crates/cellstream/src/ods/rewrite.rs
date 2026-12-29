@@ -11,7 +11,7 @@ use std::ops::Range;
 
 use super::edit_styles::{self, Look, NewStyles, Origin};
 use super::package::Out;
-use super::sheet::{RowStart, TABLE_DEPTH, default_style, place, repeated, row_start};
+use super::sheet::{RowStart, TABLE_DEPTH, default_style, is_constant, place, repeated, row_start};
 use super::styles::CellStyles;
 use super::writer::{Ready, push_paragraphs, push_repeated, push_value};
 use super::{CALCEXT_NS, CONTENT, OF_NS, OFFICE_NS, TABLE_NS, TEXT_NS, corrupt};
@@ -19,10 +19,12 @@ use crate::grid::{MAX_COLUMN, MAX_ROW};
 use crate::memory::{Charge, MemoryBudget};
 use crate::serial::DateKind;
 use crate::style::StyleRegistry;
+use crate::value::KNOWN_CODES;
 use crate::xlsx::edit_styles::{RowStyles, StyleEdit};
+use crate::xlsx::rewrite::{Array, Arrays, reference};
 use crate::xml_reader::{Element, XmlEvent, XmlReader};
 use crate::zip_archive::CHUNK;
-use crate::{Error, ErrorKind, Location, Result, RichText, StyleId};
+use crate::{CellRange, Error, ErrorKind, Location, Result, RichText, StyleId};
 
 /// The new content of a Cell.
 pub(super) struct Change {
@@ -73,8 +75,9 @@ pub(super) struct Edits<'a> {
     pub(super) styles: Option<&'a mut NewStyles>,
 }
 
-/// The attributes of a Cell that are of its Value and of its Formula, those
-/// of an array first (ODF 1.4 Part 3 §9.1.4, §19.389).
+/// The attributes of a Cell that are of its Formula, the first
+/// [`FORMULA_ATTRIBUTES`], and of its Value, which is the Cached Result of a
+/// Formula (ODF 1.4 Part 3 §9.1.4, §19.389).
 const VALUE_ATTRIBUTES: [(&str, &str); 11] = [
     (TABLE_NS, "number-matrix-columns-spanned"),
     (TABLE_NS, "number-matrix-rows-spanned"),
@@ -88,6 +91,9 @@ const VALUE_ATTRIBUTES: [(&str, &str); 11] = [
     (OFFICE_NS, "string-value"),
     (CALCEXT_NS, "value-type"),
 ];
+const FORMULA_ATTRIBUTES: usize = 3;
+/// Where `table:formula` is among them.
+const FORMULA: usize = 2;
 
 /// The prefixes that the new elements and attributes use.
 const PREFIXES: [(&str, &str); 4] = [
@@ -185,14 +191,23 @@ struct Touched {
     declarations: String,
     /// It is a `table:covered-table-cell`.
     covered: bool,
-    /// It is the first Cell of an array Formula.
-    array: bool,
-    /// It has a Value or a Formula.
-    filled: bool,
+    /// The attributes of its Formula.
+    kept: String,
+    /// It has a Formula.
+    formula: bool,
+    /// It has a Value.
+    result: bool,
     style: Option<StyleId>,
     /// Its children that stay before the paragraphs, and after them.
     before: Vec<Range<usize>>,
     after: Vec<Range<usize>>,
+}
+
+impl Touched {
+    /// Whether it has a Value or a Formula.
+    fn filled(&self) -> bool {
+        self.result || !self.kept.is_empty()
+    }
 }
 
 /// Where a child of a changed Cell goes: the paragraphs are its old text.
@@ -226,11 +241,12 @@ impl Child {
 }
 
 /// The columns whose Cells may change in the rows being read.
-struct Wanted {
+struct Wanted<'c> {
     /// Those with a new content.
     columns: BTreeSet<u16>,
     /// The first and the last that a Style edit of the Sheet touches.
     styled: Option<(u64, u64)>,
+    changes: &'c Changes,
 }
 
 /// What a run of columns of a row takes.
@@ -340,16 +356,18 @@ impl Row {
     }
 
     /// The Cell of `element`, which starts at the column `first`, of a row
-    /// whose Cells in `wanted` may change.
+    /// whose Cells in `wanted` may change, in the table `table`, which takes
+    /// its merge and its array.
     fn cell(
         &mut self,
         element: &Element<'_>,
         first: u64,
-        wanted: &Wanted,
+        wanted: &Wanted<'_>,
         styles: &CellStyles,
-        at: impl Fn() -> Location,
+        table: &mut Table,
         budget: &mut MemoryBudget,
     ) -> Result<Piece> {
+        let at = || place(&table.sheet, table.next_row, Some(first));
         let counter = "number-columns-repeated";
         let [found, style] =
             element.attributes([(Some(TABLE_NS), counter), (Some(TABLE_NS), "style-name")])?;
@@ -365,13 +383,28 @@ impl Row {
         let changed = next.is_some_and(|&column| u64::from(column) < end);
         let columns = wanted.styled;
         let restyles = columns.is_some_and(|(from, to)| first <= to && end > from);
-        if !changed && !restyles {
+        if !changed && !restyles && !table.recalculate {
+            return Ok(piece);
+        }
+        let values = element.attributes(VALUE_ATTRIBUTES.map(|(ns, name)| (Some(ns), name)))?;
+        let formula = values.get(FORMULA).is_some_and(Option::is_some);
+        let origin = (u32::try_from(table.next_row).ok(), next_column(first));
+        if let (Some(row), Some(column)) = origin {
+            table.take_ranges(element, (row, column), formula, wanted.changes, budget)?;
+        }
+        // Whether an array holds some of its Cells.
+        let held = origin.0.is_some_and(|row| {
+            let (held, other) = table
+                .arrays
+                .run(row, u32::try_from(first).unwrap_or(u32::MAX));
+            held || other < end
+        });
+        if !changed && !restyles && !formula && !held {
             return Ok(piece);
         }
         if repeat > 1 {
             piece.opening = self.opening(element, counter, repeat, budget)?;
         }
-        let values = element.attributes(VALUE_ATTRIBUTES.map(|(ns, name)| (Some(ns), name)))?;
         let keys = [&style, &found].into_iter().chain(&values).flatten();
         let keys: Vec<&str> = keys.map(|found| found.key.into_inner()).collect();
         // The attributes without those of `drop`.
@@ -381,10 +414,28 @@ impl Row {
             Ok(tag.split_off(1 + element.name().len()))
         };
         let own = usize::from(style.is_some()) + usize::from(found.is_some());
-        let named = style.as_ref().map(|style| {
-            let value = style.value.replace('"', "&quot;");
-            format!(" {}=\"{value}\"", style.key.into_inner())
-        });
+        // As the part has it, in the quotes that the new one takes.
+        let written = |key: &str, value: &str| {
+            let value = value.replace('"', "&quot;");
+            format!(" {key}=\"{value}\"")
+        };
+        let named = style
+            .as_ref()
+            .map(|style| written(style.key.into_inner(), &style.value));
+        let kept = values.iter().take(FORMULA_ATTRIBUTES).flatten();
+        let kept = kept
+            .map(|found| written(found.key.into_inner(), &found.value))
+            .collect();
+        let result = values.iter().skip(FORMULA_ATTRIBUTES).any(Option::is_some);
+        // The formula of a constant Error Value is how ods writes a Value,
+        // which stays (spec §9.3).
+        let constant = values
+            .get(FORMULA)
+            .and_then(Option::as_ref)
+            .is_some_and(|found| {
+                let text = found.value.strip_prefix("of:").unwrap_or(&found.value);
+                KNOWN_CODES.iter().any(|(_, code)| is_constant(text, code))
+            });
         let touched = Touched {
             name: element.name().to_owned(),
             named: named.unwrap_or_default(),
@@ -396,8 +447,9 @@ impl Row {
             },
             declarations: declarations(element),
             covered: element.is(TABLE_NS, "covered-table-cell"),
-            array: values.iter().take(2).any(Option::is_some),
-            filled: values.iter().any(Option::is_some),
+            kept,
+            formula: formula && !constant,
+            result,
             style: element
                 .value(style.as_ref())?
                 .map(|style| styles.id(&style)),
@@ -410,6 +462,7 @@ impl Row {
             &touched.stripped,
             &touched.unstyled,
             &touched.declarations,
+            &touched.kept,
         ];
         let bytes = texts.into_iter().map(String::len).sum();
         self.touched_charge.add(budget, bytes)?;
@@ -421,9 +474,9 @@ impl Row {
     fn read<B: BufRead>(
         &mut self,
         xml: &mut XmlReader<B, true>,
-        wanted: &Wanted,
+        wanted: &Wanted<'_>,
         styles: &CellStyles,
-        (sheet, row): (&str, u64),
+        table: &mut Table,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
         self.opening.whole = self.push(xml.raw(), budget)?;
@@ -440,11 +493,10 @@ impl Row {
                     let cell = element.is(TABLE_NS, "table-cell")
                         || element.is(TABLE_NS, "covered-table-cell");
                     if depth == 1 && cell {
-                        let at = || place(sheet, row, Some(column));
-                        opened = Some(
-                            self.cell(&element, column, wanted, styles, at, budget)
-                                .map_err(|error| error.with_location(at()))?,
-                        );
+                        let cell = self.cell(&element, column, wanted, styles, table, budget);
+                        opened = Some(cell.map_err(|error| {
+                            error.with_location(place(&table.sheet, table.next_row, Some(column)))
+                        })?);
                     } else if depth == 1 {
                         self.between(column, budget)?;
                     } else if depth == 2 {
@@ -486,7 +538,7 @@ impl Row {
             if let Some(((child, start), touched)) = closed.zip(piece.touched.as_mut()) {
                 let list = match child {
                     Child::Text => {
-                        touched.filled = true;
+                        touched.result = true;
                         continue;
                     }
                     Child::Before => &mut touched.before,
@@ -552,13 +604,13 @@ impl Row {
         out.write(end, budget)
     }
 
-    /// Writes `count` repetitions of the row, with `puts` over the Cells it
-    /// has, or after them.
+    /// Writes `count` repetitions of the row from `table.next_row` on, with
+    /// `puts` over the Cells it has, or after them.
     fn write(
         &self,
         count: u64,
         puts: &[Put<'_>],
-        table: &Table,
+        table: &mut Table,
         out: &mut Chunks<'_, '_>,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
@@ -570,18 +622,27 @@ impl Row {
             column = piece.first;
             while let Some(put) = puts.next_if(|put| put.first < piece.end()) {
                 if put.first > column {
-                    self.copy(piece, put.first - column, out, budget)?;
+                    self.keep(piece, column..put.first, table, out, budget)?;
                 }
                 if let Some(touched) = &piece.touched {
                     match put.content.ready() {
-                        Some(cell) => self.changed(touched, cell, &put.look, out, budget)?,
+                        Some(cell) => {
+                            self.rebuilt(piece, Some(cell), &put.look, 1, out, budget)?;
+                        }
+                        None if table.stale(touched, put.first).0 => {
+                            let count = put.end - put.first;
+                            let (times, count) = if put.apart { (count, 1) } else { (1, count) };
+                            for _ in 0..times {
+                                self.rebuilt(piece, None, &put.look, count, out, budget)?;
+                            }
+                        }
                         None => self.restyled(piece, touched, put, out, budget)?,
                     }
                 }
                 column = put.end;
             }
             if column < piece.end() || piece.opening.repeat == 0 {
-                self.copy(piece, piece.end() - column, out, budget)?;
+                self.keep(piece, column..piece.end(), table, out, budget)?;
             }
             column = piece.end();
         }
@@ -590,6 +651,34 @@ impl Row {
             return Ok(());
         }
         out.write(self.bytes.get(self.end.clone()).unwrap_or_default(), budget)
+    }
+
+    /// Writes the Cells of `piece` in `columns` that no change touches,
+    /// without their Cached Results if the Workbook computes again.
+    fn keep(
+        &self,
+        piece: &Piece,
+        columns: Range<u64>,
+        table: &mut Table,
+        out: &mut Chunks<'_, '_>,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        let Some(touched) = piece.touched.as_ref().filter(|_| table.recalculate) else {
+            return self.copy(piece, columns.end - columns.start, out, budget);
+        };
+        let mut column = columns.start;
+        while column < columns.end {
+            let (stale, other) = table.stale(touched, column);
+            let next = other.min(columns.end);
+            if stale {
+                let count = next - column;
+                self.rebuilt(piece, None, &Look::Kept, count, out, budget)?;
+            } else {
+                self.copy(piece, next - column, out, budget)?;
+            }
+            column = next;
+        }
+        Ok(())
     }
 
     /// Writes `count` repetitions of `piece`.
@@ -637,34 +726,49 @@ impl Row {
             }
             return Ok(());
         }
-        if count > 1 {
-            let counter = self.bytes.get(piece.opening.counter.clone());
-            let counter = String::from_utf8_lossy(counter.unwrap_or_default());
-            let _ = write!(xml, " {counter}=\"{count}\"");
-        }
+        self.counter(&mut xml, piece, count);
         xml.push_str(if piece.opening.empty { "/>" } else { ">" });
         out.write(xml.as_bytes(), budget)?;
         self.inside(piece, out, budget)
     }
 
-    /// Writes the Cell `touched` with the content `cell` and the Style `look`.
-    fn changed(
+    /// Appends the repetition of `piece` for `count` Cells.
+    fn counter(&self, xml: &mut String, piece: &Piece, count: u64) {
+        if count > 1 {
+            let counter = self.bytes.get(piece.opening.counter.clone());
+            let counter = String::from_utf8_lossy(counter.unwrap_or_default());
+            let _ = write!(xml, " {counter}=\"{count}\"");
+        }
+    }
+
+    /// Writes `count` of the Cells of `piece`, one that may change, with the
+    /// Style `look` and the content `cell`, or without one its Formula and no
+    /// Cached Result.
+    fn rebuilt(
         &self,
-        touched: &Touched,
-        cell: &Ready,
+        piece: &Piece,
+        cell: Option<&Ready>,
         look: &Look,
+        count: u64,
         out: &mut Chunks<'_, '_>,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
+        let Some(touched) = &piece.touched else {
+            return Ok(());
+        };
         let mut xml = format!("<{}", touched.name);
         xml.push_str(&style_attribute(look, &touched.named));
         xml.push_str(&touched.stripped);
-        if !cell.is_empty() || matches!(look, Look::Named(_)) {
+        if cell.is_some_and(|cell| !cell.is_empty()) || matches!(look, Look::Named(_)) {
             xml.push_str(&touched.declarations);
         }
-        push_value(&mut xml, cell);
-        let kept = touched.before.len() + touched.after.len();
-        if kept == 0 && cell.is_empty() {
+        match cell {
+            Some(cell) => push_value(&mut xml, cell),
+            None => xml.push_str(&touched.kept),
+        }
+        self.counter(&mut xml, piece, count);
+        let children = touched.before.len() + touched.after.len();
+        if children == 0 && cell.is_none_or(Ready::is_empty) {
             xml.push_str("/>");
             return out.write(xml.as_bytes(), budget);
         }
@@ -673,9 +777,11 @@ impl Row {
         for child in &touched.before {
             out.write(self.bytes.get(child.clone()).unwrap_or_default(), budget)?;
         }
-        xml.clear();
-        push_paragraphs(&mut xml, cell);
-        out.write(xml.as_bytes(), budget)?;
+        if let Some(cell) = cell {
+            xml.clear();
+            push_paragraphs(&mut xml, cell);
+            out.write(xml.as_bytes(), budget)?;
+        }
         for child in &touched.after {
             out.write(self.bytes.get(child.clone()).unwrap_or_default(), budget)?;
         }
@@ -708,6 +814,17 @@ struct Table {
     styles: RowStyles,
     /// The first and the last column that they touch.
     styled: Option<(u64, u64)>,
+    /// A Value changes somewhere, so the Cached Results go.
+    recalculate: bool,
+    /// The array Formulas and the merges met.
+    arrays: Arrays,
+    merges: Arrays,
+    ranges_charge: Charge,
+}
+
+/// The column `first`, if it is one of the grid.
+fn next_column(first: u64) -> Option<u16> {
+    u16::try_from(first).ok().filter(|&c| c <= MAX_COLUMN)
 }
 
 /// The first and the last column that the Style edits of the Sheet `sheet`
@@ -727,9 +844,15 @@ type RowChanges<'c> = Vec<(u16, &'c Change)>;
 
 impl Table {
     /// The table `element` of the Sheet `sheet`, whose index is `index`.
-    fn new(element: &Element<'_>, index: usize, sheet: String, edits: &[StyleEdit]) -> Self {
+    fn new(element: &Element<'_>, index: usize, sheet: String, edits: &Edits<'_>) -> Self {
         let empty = element.is_self_closing();
+        let recalculate = !edits.changes.is_empty();
+        let edits = edits.restyled;
         Self {
+            recalculate,
+            arrays: Arrays::default(),
+            merges: Arrays::default(),
+            ranges_charge: Charge::default(),
             index,
             sheet,
             declarations: declarations(element),
@@ -769,12 +892,25 @@ impl Table {
             .collect()
     }
 
+    /// The table of `element`, that of the Sheet `sheet` if a change goes to
+    /// it. With a changed Value the others are wanted too, as their Formulas
+    /// lose their results.
+    fn of(
+        element: &Element<'_>,
+        sheet: Option<(usize, String)>,
+        edits: &Edits<'_>,
+    ) -> Option<Self> {
+        let other = || (!edits.changes.is_empty()).then(|| (usize::MAX, String::new()));
+        let (index, sheet) = sheet.or_else(other)?;
+        Some(Self::new(element, index, sheet, edits))
+    }
+
     /// The columns that may change in the rows before `end`, `None` if none
     /// does.
-    fn wanted(&mut self, changes: &Changes, end: u64) -> Option<Wanted> {
+    fn wanted<'c>(&mut self, changes: &'c Changes, end: u64) -> Option<Wanted<'c>> {
         let styled = self.styled;
         let styled = styled.filter(|_| self.styles.touches(self.seen, end));
-        if styled.is_none() && self.next(changes, end).is_none() {
+        if !self.recalculate && styled.is_none() && self.next(changes, end).is_none() {
             return None;
         }
         let from = u32::try_from(self.seen).unwrap_or(u32::MAX);
@@ -784,7 +920,11 @@ impl Table {
             .take_while(|key| key.0 == self.index && u64::from(key.1) < end)
             .map(|key| key.2)
             .collect();
-        Some(Wanted { columns, styled })
+        Some(Wanted {
+            columns,
+            styled,
+            changes,
+        })
     }
 
     /// The end of the run of columns with one default cell style that
@@ -794,11 +934,102 @@ impl Table {
         self.columns.get(run).copied().unwrap_or((u64::MAX, None))
     }
 
-    /// The error of a change that waits for its box of phase 12.
-    fn not_yet(&self, row: u32, column: u16, what: &str) -> Error {
-        let why = format!("changing {what} is not supported yet");
+    /// Takes the merge and the array that the Cell `element` at `row` and
+    /// `column` starts, if it does.
+    // shortcut: those of a repeated row are of its first copy alone; no
+    // program writes a merge or an array in one.
+    fn take_ranges(
+        &mut self,
+        element: &Element<'_>,
+        (row, column): (u32, u16),
+        formula: bool,
+        changes: &Changes,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        let range = |columns: &str, rows: &str| -> Result<Option<CellRange>> {
+            let [columns, rows] =
+                element.attributes([(Some(TABLE_NS), columns), (Some(TABLE_NS), rows)])?;
+            if columns.is_none() && rows.is_none() {
+                return Ok(None);
+            }
+            // As the Reader, a span that cannot be read is of the Cell.
+            let span = |found: Option<_>| -> Result<u32> {
+                let value = element.value(found.as_ref())?;
+                let value = value.and_then(|value| value.trim().parse::<u32>().ok());
+                Ok(value.unwrap_or(1).max(1) - 1)
+            };
+            let columns = u32::from(column).saturating_add(span(columns)?);
+            let last = u16::try_from(columns).map_or(MAX_COLUMN, |c| c.min(MAX_COLUMN));
+            let rows = row.saturating_add(span(rows)?).min(MAX_ROW);
+            Ok(CellRange::new(row, column, rows, last))
+        };
+        if let Some(range) = range("number-columns-spanned", "number-rows-spanned")? {
+            let merge = Array {
+                range,
+                replaced: false,
+            };
+            self.merges.insert(merge, &mut self.ranges_charge, budget)?;
+        }
+        if formula
+            && let Some(range) = range(
+                "number-matrix-columns-spanned",
+                "number-matrix-rows-spanned",
+            )?
+        {
+            let array = Array {
+                range,
+                replaced: changes.contains_key(&(self.index, row, column)),
+            };
+            self.arrays.insert(array, &mut self.ranges_charge, budget)?;
+        }
+        Ok(())
+    }
+
+    /// Whether the Cell `touched` at `column` of the row `next_row` has a
+    /// Cached Result to take away, and the first column after it in which the
+    /// arrays change.
+    fn stale(&mut self, touched: &Touched, column: u64) -> (bool, u64) {
+        let row = u32::try_from(self.next_row).unwrap_or(u32::MAX);
+        let column = u32::try_from(column).unwrap_or(u32::MAX);
+        let (held, other) = self.arrays.run(row, column);
+        let stale = self.recalculate && touched.result && (touched.formula || held);
+        // A Formula alone is the same in all its columns.
+        let other = if touched.formula { u64::MAX } else { other };
+        (stale, other)
+    }
+
+    /// Refuses a change of the Cell at `row` and `column`, the Cell `cell` if
+    /// the table has it, that a merge covers or that an array gives its Value.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::EditRefused`].
+    fn check_change(&mut self, row: u32, column: u16, cell: Option<&Touched>) -> Result<()> {
+        let visible = |range: CellRange| (range.first_row(), range.first_column()) == (row, column);
+        let merge = self.merges.at(row, column.into()).map(|merge| merge.range);
+        let covered = cell.is_some_and(|cell| cell.covered);
+        let why = match merge.filter(|&range| !visible(range)) {
+            Some(range) => {
+                let first = reference(range.first_row(), range.first_column().into());
+                format!("the Cell is covered by the merge of {range}: change {first}")
+            }
+            None if covered => "the Cell is covered by a merge".to_owned(),
+            None => {
+                let array = self.arrays.at(row, column.into());
+                let Some(array) = array.filter(|array| !array.replaced && !visible(array.range))
+                else {
+                    return Ok(());
+                };
+                let range = array.range;
+                let first = reference(range.first_row(), range.first_column().into());
+                format!(
+                    "the Cell is of the array Formula in {range}: change {first}, which \
+                     replaces it whole"
+                )
+            }
+        };
         let at = place(&self.sheet, row.into(), Some(column.into()));
-        Error::new(ErrorKind::UnsupportedFormat, why).with_location(at)
+        Err(Error::new(ErrorKind::EditRefused, why).with_location(at))
     }
 
     /// What `at`, a row that `row` stands for if the table has it, takes, and
@@ -807,8 +1038,7 @@ impl Table {
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::UnsupportedFormat`] for a change that a Cell does not take
-    /// yet.
+    /// [`ErrorKind::EditRefused`] for a change that a Cell does not take.
     fn puts<'c>(
         &mut self,
         row: Option<&Row>,
@@ -847,6 +1077,8 @@ impl Table {
                 let row_style = row.and_then(|row| row.style);
                 let (run, column_style) = self.column(first);
                 last = last.min(run);
+                // A run is wholly in an array or wholly out of one.
+                last = last.min(self.arrays.run(at, column.into()).1);
                 let origin = Origin {
                     own: cell.and_then(|cell| cell.style),
                     inherited: row_style.or(column_style),
@@ -860,7 +1092,7 @@ impl Table {
                     end: last,
                     look,
                     content,
-                    apart: creates && !cell.is_some_and(|cell| cell.filled),
+                    apart: creates && !cell.is_some_and(Touched::filled),
                 }));
             }
             column = u16::try_from(last).unwrap_or(u16::MAX);
@@ -871,7 +1103,7 @@ impl Table {
     /// What the Cell `cell` at `row` and `column`, or a missing one, takes,
     /// `None` if nothing changes.
     fn put<'c>(
-        &self,
+        &mut self,
         (row, column): (u32, u16),
         change: Option<&'c Change>,
         cell: Option<&Touched>,
@@ -879,14 +1111,11 @@ impl Table {
         edits: &mut Edits<'c>,
         budget: &mut MemoryBudget,
     ) -> Result<Option<(Look, Content<'c>)>> {
-        if change.is_some() && cell.is_some_and(|cell| cell.covered) {
-            return Err(self.not_yet(row, column, "a Cell that a merge covers"));
-        }
-        if change.is_some() && cell.is_some_and(|cell| cell.array) {
-            return Err(self.not_yet(row, column, "an array Formula"));
+        if change.is_some() {
+            self.check_change(row, column, cell)?;
         }
         let mut content = match change {
-            Some(change) if !change.cell.is_empty() || cell.is_some_and(|cell| cell.filled) => {
+            Some(change) if !change.cell.is_empty() || cell.is_some_and(Touched::filled) => {
                 Content::Given(&change.cell)
             }
             _ => Content::Kept,
@@ -932,9 +1161,13 @@ impl Table {
             let Some(at) = u32::try_from(self.seen).ok().filter(|&at| at <= MAX_ROW) else {
                 break;
             };
-            let (puts, last) = self.puts(Some(row), at, end, edits, budget)?;
+            let (puts, mut last) = self.puts(Some(row), at, end, edits, budget)?;
+            // An array that the rows are in, whose results go: they are
+            // written in blocks that are all in the same ones.
+            let held = self.arrays.end_after(at).filter(|_| self.recalculate);
+            last = last.min(held.unwrap_or(u64::MAX));
             self.seen = last;
-            if puts.is_empty() {
+            if puts.is_empty() && held.is_none() {
                 continue;
             }
             let at = u64::from(at);
@@ -1028,6 +1261,49 @@ impl Table {
     }
 }
 
+/// Refuses the changes of the Cells of the pivot table `element`, whose next
+/// refresh rewrites them (spec §9.6, ODF 1.4 Part 3 §9.6.3).
+///
+/// # Errors
+///
+/// [`ErrorKind::EditRefused`].
+fn check_pivot(element: &Element<'_>, edits: &Edits<'_>) -> Result<()> {
+    let target = element.attribute(Some(TABLE_NS), "target-range-address")?;
+    let Some((from, to)) = target.as_deref().and_then(|target| target.split_once(':')) else {
+        return Ok(());
+    };
+    // `$'A sheet'.$A$3`; a name may have a dot, a reference has none.
+    let split = |end: &str| {
+        let (sheet, cell) = end.rsplit_once('.')?;
+        Some((sheet.to_owned(), cell.replace('$', "")))
+    };
+    let Some(((sheet, from), (_, to))) = split(from).zip(split(to)) else {
+        return Ok(());
+    };
+    let sheet = sheet.strip_prefix('$').unwrap_or(&sheet);
+    let sheet = sheet
+        .strip_prefix('\'')
+        .and_then(|sheet| sheet.strip_suffix('\''))
+        .map_or_else(|| sheet.to_owned(), |quoted| quoted.replace("''", "'"));
+    let range = format!("{from}:{to}").parse::<CellRange>();
+    let own = edits.sheets.values().find(|(_, name)| *name == sheet);
+    let (Ok(range), Some(&(index, _))) = (range, own) else {
+        return Ok(());
+    };
+    let rows = (index, range.first_row(), 0)..=(index, range.last_row(), u16::MAX);
+    let columns = range.first_column()..=range.last_column();
+    let changed = edits.changes.range(rows);
+    let changed = changed
+        .map(|(key, _)| *key)
+        .find(|key| columns.contains(&key.2));
+    let Some((_, row, column)) = changed else {
+        return Ok(());
+    };
+    let why = format!("the Cell is of the pivot table in {range}, which its next refresh rewrites");
+    let at = place(&sheet, row.into(), Some(column.into()));
+    Err(Error::new(ErrorKind::EditRefused, why).with_location(at))
+}
+
 /// The lists of styles before the rows, in their order (ODF 1.4 Part 3
 /// §3.1.3.2).
 const LISTS: [&str; 2] = ["font-face-decls", "automatic-styles"];
@@ -1097,9 +1373,9 @@ impl Lists {
 /// # Errors
 ///
 /// [`ErrorKind::Corrupt`] for a part that cannot be read,
-/// [`ErrorKind::UnsupportedFormat`] for a change that a Cell does not take
-/// yet, [`ErrorKind::MemoryBudgetExceeded`] if a changed row does not fit,
-/// and those of `out`.
+/// [`ErrorKind::EditRefused`] for a change that a Cell does not take,
+/// [`ErrorKind::MemoryBudgetExceeded`] if a row does not fit, and those of
+/// `out`.
 pub(super) fn content<B: BufRead>(
     mut xml: XmlReader<B, true>,
     out: &mut Out<'_>,
@@ -1136,14 +1412,11 @@ pub(super) fn content<B: BufRead>(
                 } else if depth == TABLE_DEPTH && in_spreadsheet && element.is(TABLE_NS, "table") {
                     let sheet = sheets.remove(&position);
                     position += 1;
-                    if let Some((index, sheet)) = sheet {
-                        let empty = element.is_self_closing();
-                        table = Some(Table::new(&element, index, sheet, edits.restyled));
-                        if empty {
-                            let tag = element.start_tag(&[], &[])?;
-                            out.write(tag.as_bytes(), budget)?;
-                            continue;
-                        }
+                    table = Table::of(&element, sheet, edits);
+                    if table.is_some() && element.is_self_closing() {
+                        let tag = element.start_tag(&[], &[])?;
+                        out.write(tag.as_bytes(), budget)?;
+                        continue;
                     }
                 } else if let Some(table) = table.as_mut().filter(|_| whole.is_none()) {
                     let at = || place(&table.sheet, table.next_row, None);
@@ -1153,8 +1426,7 @@ pub(super) fn content<B: BufRead>(
                         let end = table.next_row.saturating_add(start.repeat);
                         if let Some(wanted) = table.wanted(edits.changes, end) {
                             row.open(&element, &start, budget)?;
-                            let at = (table.sheet.as_str(), table.next_row);
-                            row.read(&mut xml, &wanted, styles, at, budget)?;
+                            row.read(&mut xml, &wanted, styles, table, budget)?;
                             table.divide(&row, edits, &mut out, budget)?;
                             // Its end is read too.
                             depth -= 1;
@@ -1175,6 +1447,8 @@ pub(super) fn content<B: BufRead>(
                     } else if depth == TABLE_DEPTH + 1 && table.ends_at(&element) {
                         table.new_rows(edits, &mut out, budget)?;
                     }
+                } else if in_spreadsheet && element.is(TABLE_NS, "data-pilot-table") {
+                    check_pivot(&element, edits)?;
                 }
             }
             XmlEvent::End => {
@@ -1186,6 +1460,7 @@ pub(super) fn content<B: BufRead>(
                 {
                     table.new_rows(edits, &mut out, budget)?;
                     table.columns_charge.clear(budget);
+                    table.ranges_charge.clear(budget);
                     out.write(table.end.unwrap_or_default().as_bytes(), budget)?;
                 } else if depth == 2 {
                     lists.end(&mut out, budget)?;

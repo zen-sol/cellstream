@@ -295,17 +295,46 @@ impl Shared {
 /// An array Formula or a data table of the part being read, whose first Cell
 /// is changed (`replaced`) or not.
 #[derive(Clone, Copy)]
-pub(super) struct Array {
-    pub(super) range: CellRange,
-    pub(super) replaced: bool,
+pub(crate) struct Array {
+    pub(crate) range: CellRange,
+    pub(crate) replaced: bool,
 }
 
 /// Those met that may hold the Cells still to come, by first column: they do
 /// not overlap ([ECMA-376-1] §18.3.1.40).
 #[derive(Default)]
-pub(super) struct Arrays(BTreeMap<u32, Array>);
+pub(crate) struct Arrays(BTreeMap<u32, Array>);
 
 impl Arrays {
+    /// Adds `array`, whose bytes are counted in `charge`.
+    pub(crate) fn insert(
+        &mut self,
+        array: Array,
+        charge: &mut Charge,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        charge.add(budget, size_of::<(u32, Array)>() * 2)?;
+        self.0.insert(u32::from(array.range.first_column()), array);
+        Ok(())
+    }
+
+    /// The first row after `row` in which one of them no longer is.
+    pub(crate) fn end_after(&self, row: u32) -> Option<u64> {
+        let ends = self.0.values().map(|array| array.range.last_row());
+        let ends = ends.filter(|&last| last >= row);
+        ends.map(|last| u64::from(last) + 1).min()
+    }
+
+    /// Whether one holds the Cell at `row` and `column`, and the first column
+    /// after it in which that changes.
+    pub(crate) fn run(&mut self, row: u32, column: u32) -> (bool, u64) {
+        if let Some(array) = self.at(row, column) {
+            return (true, u64::from(array.range.last_column()) + 1);
+        }
+        let mut after = self.0.range(column..);
+        let next = after.find(|(_, array)| array.range.last_row() >= row);
+        (false, next.map_or(u64::MAX, |(&first, _)| u64::from(first)))
+    }
     /// Takes the `<f>` `element` of a Cell, `changed` or not, and returns its
     /// array, if it has one.
     pub(super) fn start(
@@ -324,18 +353,17 @@ impl Arrays {
         let Some(range) = range.and_then(|range| range.trim().parse::<CellRange>().ok()) else {
             return Ok(None);
         };
-        charge.add(budget, size_of::<(u32, Array)>() * 2)?;
         let array = Array {
             range,
             replaced: changed,
         };
-        self.0.insert(u32::from(range.first_column()), array);
+        self.insert(array, charge, budget)?;
         Ok(Some(array))
     }
 
     /// The array of the Cell at `row` and `column`, met in the order of the
     /// part.
-    pub(super) fn at(&mut self, row: u32, column: u32) -> Option<Array> {
+    pub(crate) fn at(&mut self, row: u32, column: u32) -> Option<Array> {
         loop {
             let (&first, &array) = self.0.range(..=column).next_back()?;
             if array.range.last_row() < row {
@@ -1297,7 +1325,7 @@ pub(super) fn location(sheet: &str, row: u32, column: u32) -> Location {
 }
 
 /// The reference of a Cell, such as `B3`.
-pub(super) fn reference(row: u32, column: u32) -> String {
+pub(crate) fn reference(row: u32, column: u32) -> String {
     let column = u16::try_from(column).map_or_else(|_| String::new(), column_name);
     format!("{column}{}", u64::from(row) + 1)
 }
