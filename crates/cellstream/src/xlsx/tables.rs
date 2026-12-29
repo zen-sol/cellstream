@@ -5,7 +5,7 @@
 use std::io::{BufRead, BufReader, Read, Seek, Write};
 
 use super::package::{MAIN_NS, TABLE_REL};
-use super::rewrite::{Change, Written, location};
+use super::rewrite::{Change, Written, first_cell, location};
 use super::unread::each_relationship;
 use super::xstring::decode_xstring;
 use super::{broken, corrupt};
@@ -70,19 +70,8 @@ impl Table {
         (row, column): (u32, u32),
         change: &Change,
     ) -> Result<()> {
-        if let Some((_, range)) = change.array
-            && let Some(table) = tables.iter().find(|table| {
-                table.sheet == index
-                    && intersects(range, table.longer(table.area).unwrap_or(table.area))
-            })
-        {
-            let why = format!(
-                "the new array Formula in {range} shares a Cell with the table {}, which cannot \
-                 hold one",
-                table.name
-            );
-            let at = location(sheet, row, column);
-            return Err(Error::new(ErrorKind::EditRefused, why).with_location(at));
+        if let Some((_, range)) = change.array {
+            Self::check_array(tables, (index, sheet), range)?;
         }
         let holds = |table: &&Self| table.sheet == index && table.holds(row, column);
         let Some(table) = tables.iter().find(holds) else {
@@ -131,6 +120,31 @@ impl Table {
         };
         let why = format!("the Cell of the table {} {why}", table.name);
         Err(Error::new(ErrorKind::EditRefused, why).with_location(location(sheet, row, column)))
+    }
+
+    /// Refuses a new array Formula of `sheet` whose `range` shares a Cell
+    /// with one of the `tables` of the Sheet `index`, also grown.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::EditRefused`], at the first Cell of `range`.
+    pub(crate) fn check_array(
+        tables: &[Self],
+        (index, sheet): (usize, &str),
+        range: CellRange,
+    ) -> Result<()> {
+        let Some(table) = tables.iter().find(|table| {
+            table.sheet == index
+                && intersects(range, table.longer(table.area).unwrap_or(table.area))
+        }) else {
+            return Ok(());
+        };
+        let why = format!(
+            "the new array Formula in {range} shares a Cell with the table {}, which cannot hold \
+             one",
+            table.name
+        );
+        Err(Error::new(ErrorKind::EditRefused, why).with_location(first_cell(range, sheet)))
     }
 
     fn holds(&self, row: u32, column: u32) -> bool {

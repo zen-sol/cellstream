@@ -146,6 +146,10 @@ impl Added {
             if change.creates() {
                 Table::grow(tables, (index, sheet), (row, column.into()))?;
             }
+            // Its array is the Cell alone, which no table holds, also grown.
+            if let Some(range) = change.cell.array(row, column) {
+                Table::check_array(tables, (index, sheet), range)?;
+            }
             let pivot = pivots
                 .iter()
                 .find(|(of, range)| *of == index && holds(*range, row, column));
@@ -456,7 +460,13 @@ impl Placed {
             Some(table) => {
                 let of_sheet = changes.range((index, 0, 0)..(index + 1, 0, 0));
                 let given = of_sheet.filter(|(_, change)| !change.cell.is_empty());
-                let lowest = given.map(|(key, _)| key.1).max();
+                // A new array takes its rows to the end.
+                let lowest = given
+                    .map(|(&(_, row, column), change)| {
+                        let array = change.cell.array(row, column);
+                        array.map_or(row, CellRange::last_row)
+                    })
+                    .max();
                 (table.last.max(lowest), table.merges)
             }
             None => (None, Vec::new()),
