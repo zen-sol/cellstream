@@ -399,6 +399,8 @@ pub(super) struct Tables {
     pub(super) sheets: Vec<SheetInfo>,
     /// The place of each Sheet among the tables of the spreadsheet.
     pub(super) positions: Vec<usize>,
+    /// The tables of the spreadsheet, Sheets or not.
+    count: usize,
     /// The master page of each Sheet, empty without one.
     masters: Vec<String>,
     /// The Sheets in the Memory Budget: the names, and the capacity of
@@ -426,6 +428,7 @@ impl Tables {
         let mut tables = Self {
             sheets: Vec::new(),
             positions: Vec::new(),
+            count: 0,
             masters: Vec::new(),
             charges: Default::default(),
         };
@@ -559,6 +562,7 @@ impl Tables {
                                         .map_err(at_part)?;
                                 }
                                 position += 1;
+                                self.count = position;
                             }
                         }
                         _ => {}
@@ -569,6 +573,22 @@ impl Tables {
                 XmlEvent::Text(_) | XmlEvent::Other => {}
             }
         }
+    }
+
+    /// Adds the Sheet `name` after the tables, as an Editor does.
+    pub(super) fn append(
+        &mut self,
+        name: String,
+        hidden: bool,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        let style = TableStyle {
+            hides: hidden,
+            master: String::new(),
+        };
+        self.add_sheet(name, style, self.count, budget)?;
+        self.count += 1;
+        Ok(())
     }
 
     /// Adds the Sheet `name` at `position` among the tables, its strings and

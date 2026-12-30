@@ -33,6 +33,7 @@ mod editor_ods_formulas;
 mod editor_ods_merges;
 mod editor_ods_properties;
 mod editor_ods_rows;
+mod editor_ods_sheets;
 mod editor_ods_styles;
 mod editor_properties;
 mod editor_ranges;

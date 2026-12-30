@@ -15,6 +15,7 @@ use flate2::read::DeflateDecoder;
 
 use crate::le::{u16_at, u32_at, u64_at};
 use crate::memory::{Charge, MemoryBudget};
+use crate::temp::TempFile;
 use crate::zip_archive::{DEFLATED, FULL_32, STORED, ZIP64_EXTRA, part, signature};
 use crate::zip_cipher::{Deciphered, EntryCipher};
 use crate::{Error, ErrorKind, Result};
@@ -29,6 +30,9 @@ pub(crate) struct ZipSource<R> {
     /// The entries encrypted by themselves, by [`part_key`], with how they
     /// decrypt and their size in clear: the parts of an ods, a few.
     encrypted: Vec<(Vec<u8>, EntryCipher, u64)>,
+    /// The parts that [`Self::replace`] gave, by [`part_key`], with their
+    /// size.
+    replaced: Vec<(Vec<u8>, SharedSource<TempFile>, u64)>,
 }
 
 /// An entry of the central directory (APPNOTE 4.3.12).
@@ -79,6 +83,7 @@ impl<R: Read + Seek> ZipSource<R> {
                         charge,
                         source,
                         encrypted: Vec::new(),
+                        replaced: Vec::new(),
                     });
                 }
                 Ok(None) => {}
@@ -127,6 +132,22 @@ impl<R: Read + Seek> ZipSource<R> {
         self.encrypted.iter().any(|(part, ..)| *part == key)
     }
 
+    /// Makes [`Self::entry`] give the `size` bytes of `file` for the part
+    /// `name`, also one that the archive does not have.
+    pub(crate) fn replace(&mut self, name: &str, file: TempFile, size: u64) {
+        let file = SharedSource {
+            inner: Arc::new(Mutex::new(file)),
+            position: 0,
+        };
+        self.replaced.push((part_key(name), file, size));
+    }
+
+    /// Whether [`Self::replace`] was given the part `name`.
+    pub(crate) fn is_replaced(&self, name: &str) -> bool {
+        let key = part_key(name);
+        self.replaced.iter().any(|(part, ..)| *part == key)
+    }
+
     /// The entry at `index` of [`Self::names`] as the archive stores it, to
     /// copy it without decompressing it: an encrypted or broken one included.
     ///
@@ -167,6 +188,16 @@ impl<R: Read + Seek> ZipSource<R> {
     /// read, [`ErrorKind::Io`] if reading fails.
     pub(crate) fn entry(&mut self, name: &str) -> Result<Option<ZipEntry<R>>> {
         let key = part_key(name);
+        if let Some((_, file, size)) = self.replaced.iter().find(|(part, ..)| *part == key) {
+            return Ok(Some(ZipEntry {
+                body: Body::Replaced(file.clone()),
+                name: name.to_owned(),
+                crc: Crc::new(),
+                len: 0,
+                expected_crc: None,
+                expected_len: *size,
+            }));
+        }
         let mut matching = self
             .entries
             .iter()
@@ -677,12 +708,15 @@ enum Body<R> {
     Deflated(DeflateDecoder<io::Take<SharedSource<R>>>),
     /// Over the entry with the encrypted bytes, which checks their CRC-32.
     Encrypted(Box<DeflateDecoder<Deciphered<ZipEntry<R>>>>),
+    /// In clear, from the file that took the place of the entry.
+    Replaced(SharedSource<TempFile>),
 }
 
 impl<R: Read + Seek> Read for ZipEntry<R> {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         let read = match &mut self.body {
             Body::Stored(body) => body.read(buf),
+            Body::Replaced(file) => file.read(buf),
             Body::Deflated(body) => body.read(buf),
             // The inflation can end before the encrypted bytes.
             Body::Encrypted(body) => match body.read(buf) {

@@ -24,6 +24,21 @@ pub(super) fn master_page(orientation: PageOrientation) -> &'static str {
     }
 }
 
+/// The page layout `name` on A4 in `orientation`; `declared` is what declares
+/// its prefixes, if what is around it may not.
+pub(super) fn layout(name: &str, orientation: PageOrientation, declared: &str) -> String {
+    let (width, height) = match orientation {
+        PageOrientation::Portrait => ("21cm", "29.7cm"),
+        PageOrientation::Landscape => ("29.7cm", "21cm"),
+    };
+    format!(
+        "<style:page-layout{declared} style:name=\"{name}\"><style:page-layout-properties \
+         fo:page-width=\"{width}\" fo:page-height=\"{height}\" \
+         style:print-orientation=\"{}\"/></style:page-layout>",
+        orientation.name()
+    )
+}
+
 /// The end of `styles.xml` after `office:styles`: a master page on A4 for each
 /// of [`ORIENTATIONS`] that is `used`, nothing without any. `LibreOffice` prints
 /// in portrait a landscape page without its size (spec §9.3).
@@ -32,17 +47,7 @@ pub(super) fn xml(used: impl Fn(PageOrientation) -> bool) -> String {
     let mut masters = String::new();
     for orientation in ORIENTATIONS.into_iter().filter(|&one| used(one)) {
         let master = master_page(orientation);
-        let (width, height) = match orientation {
-            PageOrientation::Portrait => ("21cm", "29.7cm"),
-            PageOrientation::Landscape => ("29.7cm", "21cm"),
-        };
-        let _ = write!(
-            layouts,
-            "<style:page-layout style:name=\"p{master}\"><style:page-layout-properties \
-             fo:page-width=\"{width}\" fo:page-height=\"{height}\" \
-             style:print-orientation=\"{}\"/></style:page-layout>",
-            orientation.name()
-        );
+        layouts.push_str(&layout(&format!("p{master}"), orientation, ""));
         let _ = write!(
             masters,
             "<style:master-page style:name=\"{master}\" style:page-layout-name=\"p{master}\"/>"

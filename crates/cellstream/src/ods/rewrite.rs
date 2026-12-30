@@ -112,6 +112,8 @@ pub(super) struct Edits<'a> {
     pub(super) widths: &'a BTreeMap<usize, ColumnEdit>,
     /// The changed merges of each Sheet, by its index.
     pub(super) merges: &'a BTreeMap<usize, MergePlan>,
+    /// Sheets are added.
+    pub(super) added_sheets: bool,
 }
 
 impl Edits<'_> {
@@ -126,9 +128,9 @@ impl Edits<'_> {
         new.find(|(_, new)| intersects(*new, range))
     }
 
-    /// Whether a Value changes, so that the Cached Results go.
+    /// Whether a Value or the Sheets change, so that the Cached Results go.
     fn recalculate(&self) -> bool {
-        !self.changes.is_empty() || !self.placed.added.is_empty()
+        self.added_sheets || !self.changes.is_empty() || !self.placed.added.is_empty()
     }
 
     /// The next added row of the Sheet `index`.
