@@ -6,7 +6,7 @@ use std::cell::Cell;
 use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
-use std::io::{BufRead, BufReader, BufWriter, Read, Seek, Write};
+use std::io::{self, BufRead, BufReader, BufWriter, Chain, Read, Seek, Write};
 use std::marker::PhantomData;
 use std::path::Path;
 
@@ -15,23 +15,25 @@ use super::columns::ColumnStyles;
 use super::decrypt::{self, MANIFEST, Package};
 use super::edit_merges::MergePlan;
 use super::edit_properties;
+use super::edit_sheets::{self, NewSheet};
 use super::edit_styles::NewStyles;
 use super::edit_widths::ColumnEdit;
 use super::meta::{LAYOUT, META};
 use super::package::{Out, StartKey, add_encrypted, deflate_waiting};
 use super::reader::Tables;
 use super::rewrite::{self, CHANGE_ESTIMATE, Change, Changes, Edits};
+use super::settings::{self, SETTINGS};
 use super::sheet::SheetReader;
-use super::styles::{CellStyles, StyleSheet};
-use super::writer::{check_font_name, prepare};
-use super::{CONTENT, MANIFEST_NS, MEDIA_TYPE, corrupt};
-use crate::columns::check_default_width;
+use super::styles::{CellStyles, STYLES, StyleSheet};
+use super::writer::{check_font_name, check_name, prepare};
+use super::{CONTENT, MANIFEST_NS, MEDIA_TYPE, OFFICE_NS, corrupt};
+use crate::columns::{DigitWidth, FrozenPanes, check_default_width};
 use crate::editor::OpenedPath;
 use crate::error::Poison;
 use crate::grid::{GRID, MAX_COLUMN, MAX_ROW};
 use crate::memory::{Charge, MemoryBudget};
 use crate::number_format::ods::approximate_style;
-use crate::options::Password;
+use crate::options::{ActiveSheet, Password};
 use crate::output::SiblingFile;
 use crate::reader::find_sheet;
 use crate::serial::{DateKind, date_serial_and_format, duration_serial};
@@ -49,8 +51,8 @@ use crate::zip_archive::ZipArchive;
 use crate::zip_source::{ZipSource, entry_error, part_key};
 use crate::{
     CellInput, CellRange, DocumentProperties, EditOptions, Error, ErrorKind, Font, Format,
-    Location, Result, SaveOptions, SheetInfo, SheetSelector, SheetVisibility, Style, StyleId,
-    Value, WriteOptions,
+    Location, Result, SaveOptions, SheetInfo, SheetOptions, SheetSelector, SheetVisibility, Style,
+    StyleId, Value, WriteOptions,
 };
 
 /// The signature of the document (ODF 1.4 Part 2 §5).
@@ -59,10 +61,9 @@ const SIGNATURES: &str = "META-INF/documentsignatures.xml";
 /// Editing of an existing ods Workbook: what no change touches is saved as
 /// it was.
 ///
-/// Its Cells take new Values, Formulas and Styles, rows are added at the end
-/// of its Sheets, their column widths, its merged Cells and its Document
-/// Properties change, and it is saved also with another password or without
-/// one.
+/// Its Cells take new Values, Formulas and Styles, Sheets and rows are added
+/// at its end, the column widths, the merged Cells and the Document Properties
+/// change, and it is saved also with another password or without one.
 ///
 /// # Examples
 ///
@@ -87,6 +88,10 @@ pub struct Editor<R> {
     tables: Tables,
     /// The Sheet that the changes go to, `None` without one.
     current: Option<usize>,
+    /// The Sheets added, the last ones of `tables`.
+    new_sheets: Vec<NewSheet>,
+    /// Which of them the Workbook opens on, if one.
+    active: ActiveSheet,
     /// The new content of the changed Cells.
     changes: Changes,
     /// The bytes of `changes` in the budget.
@@ -172,11 +177,14 @@ impl<R: Read + Seek> Editor<R> {
         let visible = |sheet: &SheetInfo| sheet.visibility() == SheetVisibility::Visible;
         let current = tables.sheets.iter().position(visible);
         let current = current.or((!tables.sheets.is_empty()).then_some(0));
+        let active = ActiveSheet::after(tables.sheets.len());
         Ok(Self {
             zip,
             budget,
             tables,
             current,
+            new_sheets: Vec::new(),
+            active,
             changes: Changes::new(),
             changes_charge: Charge::default(),
             registry: None,
@@ -216,6 +224,74 @@ impl<R: Read + Seek> Editor<R> {
         let index = find_sheet(&self.tables.sheets, sheet.into())?;
         self.current = Some(index);
         Ok(index)
+    }
+
+    /// Adds the Sheet `name` at the end, with the options of a Sheet of
+    /// [`ods::Writer`](crate::ods::Writer), and returns its index among
+    /// [`sheets`](Self::sheets). It is the current one at once, and takes
+    /// every change of one of the file. With
+    /// [`active`](SheetOptions::active) the Workbook opens on it, else where
+    /// it did. The Formulas of the file lose their Cached Results, as with
+    /// [`set_cell`](Self::set_cell).
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Writer::start_sheet`](crate::ods::Writer::start_sheet) for
+    /// the name, also one that a Sheet of the Workbook has, and for the
+    /// options, and [`ErrorKind::MemoryBudgetExceeded`] if the Sheet does not
+    /// fit; then none is added.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use std::io::Cursor;
+    ///
+    /// use cellstream::{CellInput, EditOptions, SaveOptions, SheetOptions, WriteOptions};
+    ///
+    /// let mut writer = cellstream::ods::Writer::create(Vec::new(), WriteOptions::default())?;
+    /// writer.start_sheet("Data", &[])?;
+    /// let file = Cursor::new(writer.finish()?);
+    ///
+    /// let mut editor = cellstream::ods::Editor::open(file, EditOptions::default())?;
+    /// let options = SheetOptions::default().active(true);
+    /// assert_eq!(editor.add_sheet("Summary", options)?, 1);
+    /// editor.append_row([(0, CellInput::new("Total"))])?;
+    /// editor.save(Vec::new(), SaveOptions::default())?;
+    /// # Ok::<(), cellstream::Error>(())
+    /// ```
+    pub fn add_sheet(&mut self, name: &str, options: SheetOptions<'_>) -> Result<usize> {
+        self.poisoned.check()?;
+        check_xml_text("Sheet name", name)?;
+        check_name(name, self.tables.sheets.iter().map(SheetInfo::name))?;
+        // The digits of the file, which `save` knows, change no check.
+        DigitWidth::default().check_options(options, GRID)?;
+        let mut active = self.active;
+        active.add(options)?;
+        let widths = options.column_widths;
+        let bytes = size_of::<NewSheet>() + name.len() + size_of_val(widths);
+        self.changes_charge.add(&mut self.budget, bytes)?;
+        let sheet = self.tables.sheets.len();
+        // ods has no very hidden Sheet (spec §9.3).
+        let hidden = options.visibility != SheetVisibility::Visible;
+        self.tables
+            .append(name.to_owned(), hidden, &mut self.budget)?;
+        if !widths.is_empty() || options.default_column_width.is_some() {
+            let given = self.widths.entry(sheet).or_default();
+            let widths = widths.iter().map(|&(column, width)| (column, Some(width)));
+            given.columns.extend(widths);
+            if options.default_column_width.is_some() {
+                given.set_default(options.default_column_width);
+            }
+        }
+        self.new_sheets.push(NewSheet {
+            name: name.to_owned(),
+            hidden,
+            orientation: options.page_orientation,
+            panes: options.frozen_panes,
+        });
+        self.active = active;
+        self.current = Some(sheet);
+        Ok(sheet)
     }
 
     /// Changes the Value of the Cell at `row` and `column`, 0-based, of the
@@ -787,6 +863,10 @@ impl<R: Read + Seek> Editor<R> {
             decrypt::decrypt_rest(&mut self.zip, password, &mut self.budget)?;
         }
         let key = password.map(|Password(password)| StartKey::of(&password));
+        // The new Sheets come first: the rest then meets them as those of the
+        // file.
+        let mut new_parts = self.add_new_sheets()?;
+        let new_sheets = self.tables.sheets.len() - self.new_sheets.len()..self.tables.sheets.len();
         let changes = std::mem::take(&mut self.changes);
         let style_edits = std::mem::take(&mut self.style_edits);
         let mut registry = self.registry.take();
@@ -799,7 +879,8 @@ impl<R: Read + Seek> Editor<R> {
         let restyled = style_edits.iter().map(|edit| edit.sheet);
         let given = changes.keys().map(|&(sheet, ..)| sheet);
         let others = added.keys().chain(widths.keys()).chain(merges.keys());
-        let sheets = self.changed_tables(given.chain(restyled).chain(others.copied()));
+        let others = others.copied().chain(new_sheets.clone());
+        let sheets = self.changed_tables(given.chain(restyled).chain(others));
         let mut placed = if added.is_empty() {
             Placed::default()
         } else {
@@ -814,6 +895,7 @@ impl<R: Read + Seek> Editor<R> {
             placed: &mut placed,
             widths: &widths,
             merges: &merges,
+            added_sheets: !new_sheets.is_empty(),
         });
         // The new styles come before the rows, which say what they are.
         if let Some(edits) = pending.as_mut().filter(|edits| edits.styles.is_some()) {
@@ -825,8 +907,11 @@ impl<R: Read + Seek> Editor<R> {
         let properties = std::mem::take(&mut self.properties);
         let meta = properties.clear || edit_properties::adds(&properties);
         // A `meta.xml` that the package does not have goes at its end.
-        let new_meta = edit_properties::adds(&properties) && !self.zip.has(META);
-        let new_manifest = opened.is_some() || key.is_some() || new_meta && self.zip.has(MANIFEST);
+        if edit_properties::adds(&properties) && !self.zip.has(META) {
+            new_parts.push(META);
+        }
+        let new_manifest =
+            opened.is_some() || key.is_some() || !new_parts.is_empty() && self.zip.has(MANIFEST);
         // Spec §6: the parts written anew have the default level.
         let level = WriteOptions::default().deflate_level()?;
         let mut copy = ZipArchive::with_level(BufWriter::new(sink), level);
@@ -858,29 +943,134 @@ impl<R: Read + Seek> Editor<R> {
             let seal = key
                 .as_ref()
                 .filter(|_| name != "mimetype" && !name.ends_with('/'));
-            if seal.is_none() && !decrypted && edits.is_none() {
+            if seal.is_none() && !decrypted && edits.is_none() && !self.zip.is_replaced(&name) {
                 copy.add_raw_entry(self.zip.raw_entry(at)?, &mut self.budget)?;
                 continue;
             }
             let data = self.add_part(&mut copy, seal, &name, edits)?;
-            let bytes = 2 * name.len() + data.as_ref().map_or(0, |(_, data)| data.len());
-            charge.add(&mut self.budget, bytes)?;
-            written.insert(part_key(&name), (name, data));
+            self.list_written(name, data, &mut written, &mut charge)?;
         }
-        if new_meta {
-            let edits = Some(PartEdit::Meta(&properties));
-            let data = self.add_part(&mut copy, key.as_ref(), META, edits)?;
-            let bytes = 2 * META.len() + data.as_ref().map_or(0, |(_, data)| data.len());
-            charge.add(&mut self.budget, bytes)?;
-            written.insert(part_key(META), (META.to_owned(), data));
+        for &name in &new_parts {
+            let edits = (name == META).then_some(PartEdit::Meta(&properties));
+            let data = self.add_part(&mut copy, key.as_ref(), name, edits)?;
+            self.list_written(name.to_owned(), data, &mut written, &mut charge)?;
         }
         if new_manifest {
-            self.write_manifest(&mut copy, manifest.as_deref(), &written, &mut charge)?;
+            let parts = (&written, &new_parts[..]);
+            self.write_manifest(&mut copy, manifest.as_deref(), parts, &mut charge)?;
         }
         charge.clear(&mut self.budget);
         copy.finish()?
             .into_inner()
             .map_err(|error| Error::io("cannot write the output", error.into_error()))
+    }
+
+    /// Keeps what the manifest says of the part `name`, counted in `charge`.
+    fn list_written(
+        &mut self,
+        name: String,
+        data: Option<(u64, String)>,
+        written: &mut FileEntries,
+        charge: &mut Charge,
+    ) -> Result<()> {
+        let bytes = 2 * name.len() + data.as_ref().map_or(0, |(_, data)| data.len());
+        charge.add(&mut self.budget, bytes)?;
+        written.insert(part_key(&name), (name, data));
+        Ok(())
+    }
+
+    /// Puts the new Sheets in the parts that hold something of them, and
+    /// returns those that the package does not have.
+    fn add_new_sheets(&mut self) -> Result<Vec<&'static str>> {
+        let mut new_parts = Vec::new();
+        if self.new_sheets.is_empty() {
+            return Ok(new_parts);
+        }
+        let sheets = std::mem::take(&mut self.new_sheets);
+        let mut masters = Vec::new();
+        if sheets.iter().any(|sheet| sheet.orientation.is_some()) {
+            let empty = empty_root("document-styles");
+            masters = self.splice_part(STYLES, &empty, &mut new_parts, |xml, out, budget| {
+                edit_sheets::styles(xml, out, &sheets, budget)
+            })?;
+        }
+        self.splice_part(CONTENT, "", &mut new_parts, |xml, out, budget| {
+            edit_sheets::content(xml, out, &sheets, &masters, budget)
+        })?;
+        self.add_new_views(&sheets, &mut new_parts)?;
+        self.new_sheets = sheets;
+        Ok(new_parts)
+    }
+
+    /// Puts in `settings.xml` what the options of the new `sheets` ask of the
+    /// view, and takes away what it says of others with their names.
+    fn add_new_views(
+        &mut self,
+        sheets: &[NewSheet],
+        new_parts: &mut Vec<&'static str>,
+    ) -> Result<()> {
+        let (zip, budget) = (&mut self.zip, &mut self.budget);
+        let old = self.tables.sheets.len() - sheets.len();
+        let chosen = self.active.chosen();
+        let active = match chosen {
+            Some(chosen) => Some(chosen),
+            // A name left over in the settings does not move the view to a
+            // new Sheet: the Workbook opened on the first.
+            None => (old > 0 && settings::active_sheet(zip, &self.tables.sheets, budget)? >= old)
+                .then_some(0),
+        };
+        let mut needed = chosen.is_some() || active.is_some();
+        for sheet in sheets {
+            needed = needed
+                || sheet.panes != FrozenPanes::default()
+                || settings::frozen_panes(zip, &sheet.name, budget)? != FrozenPanes::default();
+        }
+        if !needed {
+            return Ok(());
+        }
+        // Without the part the Workbook opened on the first Sheet.
+        let active = active.or((!zip.has(SETTINGS)).then_some(0));
+        let active = active.and_then(|at| self.tables.sheets.get(at));
+        let active = active.map(|sheet| sheet.name().to_owned());
+        let empty = empty_root("document-settings");
+        self.splice_part(SETTINGS, &empty, new_parts, |xml, out, budget| {
+            edit_sheets::settings(xml, out, sheets, active.as_deref(), budget)
+        })
+    }
+
+    /// Makes of the part `name`, or of `empty` if the package does not have
+    /// it, what `splice` writes; the other passes then read that.
+    fn splice_part<T>(
+        &mut self,
+        name: &'static str,
+        empty: &str,
+        new_parts: &mut Vec<&'static str>,
+        splice: impl FnOnce(
+            XmlReader<Chain<io::Cursor<Vec<u8>>, &mut dyn BufRead>, true>,
+            &mut BufWriter<TempFile>,
+            &mut MemoryBudget,
+        ) -> Result<T>,
+    ) -> Result<T> {
+        let failed = |error| Error::io("cannot write a temporary file", error);
+        let mut out = BufWriter::new(self.temp.file()?);
+        let spliced = if self.zip.has(name) {
+            let entry = self.zip.entry(name)?;
+            let entry = entry.ok_or_else(|| corrupt(Location::in_part(name), "missing"))?;
+            let mut entry = BufReader::new(entry);
+            let xml = XmlReader::keeping_raw(&mut entry as &mut dyn BufRead, name)?;
+            splice(xml, &mut out, &mut self.budget)?
+        } else {
+            new_parts.push(name);
+            let mut empty = empty.as_bytes();
+            let xml = XmlReader::keeping_raw(&mut empty as &mut dyn BufRead, name)?;
+            splice(xml, &mut out, &mut self.budget)?
+        };
+        let mut file = out
+            .into_inner()
+            .map_err(|error| failed(error.into_error()))?;
+        let size = file.stream_position().map_err(failed)?;
+        self.zip.replace(name, file, size);
+        Ok(spliced)
     }
 
     /// The index and the name of each of the Sheets `changed` by the place of
@@ -1046,7 +1236,7 @@ impl<R: Read + Seek> Editor<R> {
         &mut self,
         copy: &mut ZipArchive<W>,
         name: Option<&str>,
-        changed: &FileEntries,
+        (changed, new_parts): (&FileEntries, &[&str]),
         charge: &mut Charge,
     ) -> Result<()> {
         let empty = format!(
@@ -1055,20 +1245,22 @@ impl<R: Read + Seek> Editor<R> {
              manifest:media-type=\"{MEDIA_TYPE}\"/></manifest:manifest>",
             super::writer::DECLARATION,
         );
-        // Those that the manifest misses go at its end; `meta.xml` also in
-        // clear, as it may be new.
-        let meta = part_key(META);
+        // Those that the manifest misses go at its end; the new ones also in
+        // clear.
+        let new: BTreeSet<Vec<u8>> = new_parts.iter().map(|name| part_key(name)).collect();
         let listed = match name {
             Some(name) => self.listed(name, charge)?,
             None => BTreeSet::new(),
         };
         let added: Vec<String> = changed
             .iter()
-            .filter(|(key, (_, data))| (data.is_some() || **key == meta) && !listed.contains(*key))
+            .filter(|(key, (_, data))| {
+                (data.is_some() || new.contains(*key)) && !listed.contains(*key)
+            })
             .map(|(key, (path, data))| {
                 let mut escaped = String::new();
                 push_attribute(&mut escaped, path);
-                let media_type = if *key == meta { "text/xml" } else { "" };
+                let media_type = if new.contains(key) { "text/xml" } else { "" };
                 let attributes = format!(
                     "xmlns:manifest=\"{MANIFEST_NS}\" manifest:full-path=\"{escaped}\" \
                      manifest:media-type=\"{media_type}\""
@@ -1281,6 +1473,14 @@ fn change(row: u32, column: u16, cell: &CellInput<'_>, sheets: &[SheetInfo]) -> 
 fn check_font(font: &Font) -> Result<()> {
     validate_font(font)?;
     font.name.as_deref().map_or(Ok(()), check_font_name)
+}
+
+/// The part with the root `name` and nothing in it.
+fn empty_root(name: &str) -> String {
+    format!(
+        "{}<office:{name} xmlns:office=\"{OFFICE_NS}\" office:version=\"1.4\"/>",
+        super::writer::DECLARATION
+    )
 }
 
 /// What changes in a part that is written anew.

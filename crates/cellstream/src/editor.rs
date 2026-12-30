@@ -175,12 +175,12 @@ impl<R: Read + Seek> Editor<R> {
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::UnsupportedFormat`] for ods and xls, for now, and those of
-    /// [`xlsx::Editor::add_sheet`].
+    /// [`ErrorKind::UnsupportedFormat`] for xls, for now, and those of
+    /// [`xlsx::Editor::add_sheet`] and [`ods::Editor::add_sheet`].
     pub fn add_sheet(&mut self, name: &str, options: SheetOptions<'_>) -> Result<usize> {
         match self {
             Self::Xlsx(editor) => editor.add_sheet(name, options),
-            Self::Ods(_) => Err(no_sheets("ods")),
+            Self::Ods(editor) => editor.add_sheet(name, options),
             Self::Xls(_) => Err(no_sheets("xls")),
             Self::Csv(_) => Err(no_sheets("csv")),
         }

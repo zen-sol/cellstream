@@ -373,7 +373,7 @@ pub(crate) fn check_edited(
         .map_err(|error| fail("open", &error))?;
     // The Sheets with a column of its own past the middle of the grid, which
     // can leave an ods without a default width (§9.3).
-    let far: Vec<bool> = expected
+    let mut far: Vec<bool> = expected
         .sheets
         .iter()
         .enumerate()
@@ -408,17 +408,18 @@ pub(crate) fn check_edited(
                 .map_err(|error| fail("widths", &error))?;
         }
     }
-    // The other File Formats do not add them yet (#889 12.8l, 12.8s).
-    if format == Format::Xlsx
+    // xls does not add them yet (#889 12.8s).
+    if format != Format::Xls
         && let Some(source) = edits.sheets.last()
     {
         let visible = source.visibility == SheetVisibility::Visible;
         let active = visible && edits.active == Some(edits.sheets.len() - 1);
         let sheet =
             add_sheet(&mut editor, source, active).map_err(|error| fail("add_sheet", &error))?;
-        new.truncate(expected.sheets.len());
         new.resize(expected.sheets.len(), HashSet::new());
         new.push(sheet.cells.keys().copied().collect());
+        far.resize(expected.sheets.len(), false);
+        far.push(sheet.widths.keys().any(|&column| column > 8190));
         if active {
             expected.active = Some(expected.sheets.len());
         }

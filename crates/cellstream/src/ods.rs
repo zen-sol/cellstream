@@ -14,6 +14,7 @@ mod columns;
 mod decrypt;
 mod edit_merges;
 mod edit_properties;
+mod edit_sheets;
 mod edit_styles;
 mod edit_widths;
 mod editor;
@@ -55,6 +56,8 @@ pub(crate) const NUMBER_NS: &str = "urn:oasis:names:tc:opendocument:xmlns:datast
 pub(crate) const FO_NS: &str = "urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0";
 /// The properties that ODF takes from SVG.
 pub(crate) const SVG_NS: &str = "urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0";
+/// The namespace of the settings (ODF 1.4 Part 3 §3.1.3, Table 1).
+const CONFIG_NS: &str = "urn:oasis:names:tc:opendocument:xmlns:config:1.0";
 /// The namespace of OpenFormula (ODF 1.4 Part 3 §19.646).
 const OF_NS: &str = "urn:oasis:names:tc:opendocument:xmlns:of:1.2";
 /// The namespace of the manifest (ODF 1.4 Part 2 §4).

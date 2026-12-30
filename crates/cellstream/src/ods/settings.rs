@@ -5,7 +5,7 @@
 use std::fmt::Write as _;
 use std::io::{BufRead, BufReader, Read, Seek};
 
-use super::OFFICE_NS;
+use super::{CONFIG_NS, OFFICE_NS};
 use crate::columns::FrozenPanes;
 use crate::grid::{MAX_COLUMN, MAX_ROW};
 use crate::memory::{Charge, MemoryBudget};
@@ -18,8 +18,6 @@ use crate::{ErrorKind, Result};
 
 /// The part with the settings (ODF 1.4 Part 3 §3.1.3.5).
 pub(super) const SETTINGS: &str = "settings.xml";
-/// The namespace of the settings (ODF 1.4 Part 3 §3.1.3, Table 1).
-const CONFIG_NS: &str = "urn:oasis:names:tc:opendocument:xmlns:config:1.0";
 /// The mode of a split that is frozen, in `LibreOffice`; 1 only splits.
 const FROZEN: &str = "2";
 
@@ -47,20 +45,8 @@ pub(super) fn write_xml<'a>(
         .peekable();
     if frozen.peek().is_some() {
         xml.push_str("<config:config-item-map-named config:name=\"Tables\">");
-        for (name, FrozenPanes { rows, columns }) in frozen {
-            xml.push_str("<config:config-item-map-entry config:name=\"");
-            push_attribute(&mut xml, name);
-            xml.push_str("\">");
-            for (split, count) in [("Horizontal", u32::from(columns)), ("Vertical", rows)] {
-                if count > 0 {
-                    let _ = write!(
-                        xml,
-                        "<config:config-item config:name=\"{split}SplitMode\" config:type=\"short\">{FROZEN}</config:config-item>\
-                         <config:config-item config:name=\"{split}SplitPosition\" config:type=\"int\">{count}</config:config-item>"
-                    );
-                }
-            }
-            xml.push_str("</config:config-item-map-entry>");
+        for (name, panes) in frozen {
+            push_panes(&mut xml, "", name, panes);
             write(xml.as_bytes())?;
             xml.clear();
         }
@@ -73,6 +59,33 @@ pub(super) fn write_xml<'a>(
          </config:config-item-set></office:settings></office:document-settings>",
     );
     write(xml.as_bytes())
+}
+
+/// Appends the entry of the Sheet `name` in the map `Tables` of a view, with
+/// its frozen rows and columns; `declared` is what declares the prefix, if
+/// what is around the entry may not.
+pub(super) fn push_panes(
+    xml: &mut String,
+    declared: &str,
+    name: &str,
+    FrozenPanes { rows, columns }: FrozenPanes,
+) {
+    let _ = write!(
+        xml,
+        "<config:config-item-map-entry{declared} config:name=\""
+    );
+    push_attribute(xml, name);
+    xml.push_str("\">");
+    for (split, count) in [("Horizontal", u32::from(columns)), ("Vertical", rows)] {
+        if count > 0 {
+            let _ = write!(
+                xml,
+                "<config:config-item config:name=\"{split}SplitMode\" config:type=\"short\">{FROZEN}</config:config-item>\
+                 <config:config-item config:name=\"{split}SplitPosition\" config:type=\"int\">{count}</config:config-item>"
+            );
+        }
+    }
+    xml.push_str("</config:config-item-map-entry>");
 }
 
 /// The index among `sheets` of the one that the first view with an active

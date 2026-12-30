@@ -511,7 +511,7 @@ impl<W: Write> Writer<W> {
         let options = options.into();
         self.guard(|this| {
             check_xml_text("Sheet name", name)?;
-            check_name(name, &this.sheets)?;
+            check_name(name, this.sheets.iter().map(String::as_str))?;
             let default = this.digit.check_options(options, GRID)?;
             this.active.add(options)?;
             let runs = this.digit.runs(options.column_widths, default);
@@ -1274,14 +1274,15 @@ fn automatic_styles(
 
 /// Checks a Sheet name of ods: not empty and unique regardless of case,
 /// without the limits of Excel (spec §9.3, #356).
-fn check_name(name: &str, others: &[String]) -> Result<()> {
+pub(super) fn check_name<'a>(name: &str, others: impl IntoIterator<Item = &'a str>) -> Result<()> {
     if name.is_empty() {
         return Err(Error::new(
             ErrorKind::InvalidValue,
             "a Sheet name cannot be empty",
         ));
     }
-    if let Some(other) = others.iter().find(|other| same_caseless(name, other)) {
+    let taken = |other: &&str| same_caseless(name, other);
+    if let Some(other) = others.into_iter().find(taken) {
         return Err(Error::new(
             ErrorKind::InvalidValue,
             format!("Sheet name {name:?} is already used by Sheet {other:?}"),

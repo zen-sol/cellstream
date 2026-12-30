@@ -549,18 +549,16 @@ fn the_rest_of_every_workbook_stays() {
 
 // Spec §9.6, "Operazioni": the other File Formats do not have it yet.
 #[test]
-fn ods_and_xls_are_unsupported() {
-    for format in [Format::Ods, Format::Xls] {
-        let options = WriteOptions::default();
-        let mut writer = Writer::create(Vec::new(), format, options).unwrap();
-        writer.start_sheet("Data", &[]).unwrap();
-        let mut editor = edit(writer.finish().unwrap());
-        let error = editor
-            .add_sheet("New", SheetOptions::default())
-            .unwrap_err();
-        assert_eq!(error.kind(), ErrorKind::UnsupportedFormat);
-        assert_eq!(editor.sheets().len(), 1);
-    }
+fn xls_is_unsupported() {
+    let options = WriteOptions::default();
+    let mut writer = Writer::create(Vec::new(), Format::Xls, options).unwrap();
+    writer.start_sheet("Data", &[]).unwrap();
+    let mut editor = edit(writer.finish().unwrap());
+    let error = editor
+        .add_sheet("New", SheetOptions::default())
+        .unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::UnsupportedFormat);
+    assert_eq!(editor.sheets().len(), 1);
 }
 
 // Spec §10.1: the new Sheets count in the Memory Budget.
