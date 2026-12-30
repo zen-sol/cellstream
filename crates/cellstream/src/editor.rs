@@ -39,7 +39,16 @@ impl OpenedPath {
 
 /// The error of `format`, whose column widths cannot be changed yet.
 fn no_widths(format: &str) -> Error {
-    let why = format!("changing the column widths of an existing {format} is not supported yet");
+    not_yet("column widths", format)
+}
+
+/// The error of `format`, whose merged Cells cannot be changed yet.
+fn no_merges(format: &str) -> Error {
+    not_yet("merged Cells", format)
+}
+
+fn not_yet(what: &str, format: &str) -> Error {
+    let why = format!("changing the {what} of an existing {format} is not supported yet");
     Error::new(ErrorKind::UnsupportedFormat, why)
 }
 
@@ -68,6 +77,10 @@ fn no_widths(format: &str) -> Error {
 /// assert!(!saved.is_empty());
 /// # Ok::<(), cellstream::Error>(())
 /// ```
+#[expect(
+    clippy::large_enum_variant,
+    reason = "one Editor for each Workbook, moved a few times"
+)]
 #[non_exhaustive]
 #[derive(Debug)]
 pub enum Editor<R> {
@@ -276,6 +289,40 @@ impl<R: Read + Seek> Editor<R> {
             Self::Ods(_) => Err(no_widths("ods")),
             Self::Xls(_) => Err(no_widths("xls")),
             Self::Csv(_) => Err(no_widths("csv")),
+        }
+    }
+
+    /// Merges the Cells of `range` in the current Sheet, which then shows only
+    /// the first one. A Value in another one is refused by
+    /// [`save`](Self::save), unless [`set_cell`](Self::set_cell) empties that
+    /// Cell, before or after this call.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::UnsupportedFormat`] for ods and xls, for now, and those of
+    /// [`xlsx::Editor::merge_cells`].
+    pub fn merge_cells(&mut self, range: CellRange) -> Result<()> {
+        match self {
+            Self::Xlsx(editor) => editor.merge_cells(range),
+            Self::Ods(_) => Err(no_merges("ods")),
+            Self::Xls(_) => Err(no_merges("xls")),
+            Self::Csv(_) => Err(no_merges("csv")),
+        }
+    }
+
+    /// Splits every merge of the current Sheet that shares a Cell with
+    /// `range`, also one that is not all in it.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::UnsupportedFormat`] for ods and xls, for now, and those of
+    /// [`xlsx::Editor::unmerge_cells`].
+    pub fn unmerge_cells(&mut self, range: CellRange) -> Result<()> {
+        match self {
+            Self::Xlsx(editor) => editor.unmerge_cells(range),
+            Self::Ods(_) => Err(no_merges("ods")),
+            Self::Xls(_) => Err(no_merges("xls")),
+            Self::Csv(_) => Err(no_merges("csv")),
         }
     }
 

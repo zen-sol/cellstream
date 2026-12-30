@@ -11,6 +11,7 @@ mod cell_metadata;
 mod core;
 mod custom;
 mod decrypt;
+mod edit_merges;
 mod edit_metadata;
 pub(crate) mod edit_strings;
 pub(crate) mod edit_styles;
@@ -391,7 +392,7 @@ impl<W: Write> Writer<W> {
         if !ranges.is_empty() {
             let _ = write!(xml, "<mergeCells count=\"{}\">", ranges.len());
             for &range in ranges {
-                package::push_merge_cell(&mut xml, range);
+                package::push_merge_cell(&mut xml, "", range);
                 if xml.len() >= CHUNK {
                     self.zip.write(xml.as_bytes())?;
                     xml.clear();

@@ -5,12 +5,13 @@
 use std::collections::VecDeque;
 use std::io::{self, BufRead, BufReader, BufWriter, Read, Seek, SeekFrom, Write};
 
+use super::edit_merges::MergeEdit;
 use super::edit_strings::Text;
 use super::error_code;
 use super::package::MAIN_NS;
 use super::pivot::Pivot;
 use super::rewrite::{
-    Arrays, CHANGE_ESTIMATE, Change, Changes, Needs, Written, cell_column, check_covered,
+    Arrays, CHANGE_ESTIMATE, Change, Changes, Content, Needs, Written, cell_column, check_covered,
     check_merged, merge_range, row_number, union,
 };
 use super::tables::Table;
@@ -200,8 +201,8 @@ impl PlacedRows {
     }
 }
 
-/// Where the rows added to a Sheet start, and the merges that may cover their
-/// Cells.
+/// Where the rows added to a Sheet start, and the merges of the part that may
+/// cover their Cells.
 pub(super) struct End {
     pub(super) first: u32,
     pub(super) merges: Vec<CellRange>,
@@ -209,20 +210,21 @@ pub(super) struct End {
 
 /// Reads with `xml` the Worksheet part `name` of the Sheet `sheet` at `index`
 /// to find the row after the last one with a Value or a Formula, as if its
-/// `changes` were made. A merge, an array Formula, a data table or one of the
-/// `pivots` that starts no lower than that row takes its rows too (spec
-/// §9.6).
+/// `changes` were made, and those of `edit` to its merges. A merge, an array
+/// Formula, a data table or one of the `pivots` that starts no lower than that
+/// row takes its rows too (spec §9.6).
 ///
 /// # Errors
 ///
-/// [`ErrorKind::Corrupt`] for a part that cannot be read, and
+/// [`ErrorKind::Corrupt`] for a part that cannot be read,
+/// [`ErrorKind::EditRefused`] for a new merge over one of the part, and
 /// [`ErrorKind::MemoryBudgetExceeded`]; the merges stay in `charge`.
 pub(super) fn end<B: BufRead>(
     mut xml: XmlReader<B>,
     name: &str,
     (index, sheet): (usize, &str),
     changes: &Changes,
-    pivots: &[Pivot],
+    (edit, pivots): (Option<&MergeEdit>, &[Pivot]),
     charge: &mut Charge,
     budget: &mut MemoryBudget,
 ) -> Result<End> {
@@ -238,10 +240,9 @@ pub(super) fn end<B: BufRead>(
     let mut depth = 0_usize;
     let (mut in_data, mut in_merges, mut in_row) = (false, false, false);
     let (mut last_row, mut last_column) = (None, None);
-    // The Cell being read: its kind, and whether it is one that the changes
-    // leave as it is.
-    let (mut kind, mut stays) = (None::<String>, false);
-    let mut in_text = false;
+    // The Cell being read, and whether it is one that the changes leave as it
+    // is.
+    let (mut content, mut stays) = (Content::default(), false);
     loop {
         match xml.next(budget)? {
             XmlEvent::Start(element) => {
@@ -260,6 +261,7 @@ pub(super) fn end<B: BufRead>(
                     }
                     3 if in_merges && element.is(MAIN_NS, "mergeCell") => {
                         if let Some(range) = merge_range(&element, sheet)?
+                            && edit.map_or(Ok(true), |edit| edit.keeps(range, sheet))?
                             && Some(range.last_row()) > last
                         {
                             merges_charge.push(&mut merges, range, budget)?;
@@ -274,11 +276,13 @@ pub(super) fn end<B: BufRead>(
                             let array = arrays.at(row, column);
                             stays = !changes.contains_key(&(index, row, column))
                                 && !array.is_some_and(|array| array.replaced);
-                            kind = element.attribute(None, "t")?.map(String::from);
+                            content = Content::of(&element)?;
                         }
                     }
                     5 if in_data && in_row => {
-                        in_text = element.is(MAIN_NS, "v");
+                        if content.start(&element, true) && stays {
+                            last = last.max(last_row);
+                        }
                         if element.is(MAIN_NS, "f") {
                             let array = arrays.start(
                                 &element,
@@ -287,29 +291,23 @@ pub(super) fn end<B: BufRead>(
                                 budget,
                             )?;
                             if stays {
-                                let end = array.map(|array| array.range.last_row());
-                                last = last.max(last_row).max(end);
+                                last = last.max(array.map(|array| array.range.last_row()));
                             }
                         }
-                        // As the Reader: only there `<v></v>` is a Value.
-                        if in_text && stays && kind.as_deref() == Some("str") {
-                            last = last.max(last_row);
-                        }
                     }
-                    _ if in_data && kind.as_deref() == Some("inlineStr") => {
-                        in_text = element.is(MAIN_NS, "t");
+                    _ if in_data => {
+                        content.start(&element, false);
                     }
                     _ => {}
                 }
             }
             XmlEvent::Text(piece) => {
-                let inline = kind.as_deref() == Some("inlineStr");
-                if in_text && stays && (inline || !piece.trim().is_empty()) && !piece.is_empty() {
+                if stays && content.text(&piece) {
                     last = last.max(last_row);
                 }
             }
             XmlEvent::End => {
-                in_text = false;
+                content.end();
                 depth = depth.saturating_sub(1);
             }
             XmlEvent::Eof => break,
@@ -319,7 +317,9 @@ pub(super) fn end<B: BufRead>(
     xml.release(budget);
     arrays_charge.clear(budget);
     charge.absorb(&mut merges_charge);
-    let ranges = merges.iter().map(|r| (r.first_row(), r.last_row()));
+    let new = edit.map_or(&[][..], MergeEdit::new_ranges);
+    let ranges = merges.iter().chain(new);
+    let ranges = ranges.map(|r| (r.first_row(), r.last_row()));
     let last = last_taken(last, ranges.chain(pivots.iter().map(Pivot::rows)));
     Ok(End {
         first: last.map_or(0, |last| last.saturating_add(1)),

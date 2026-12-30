@@ -181,10 +181,58 @@ fn edit_widths(
     Ok(())
 }
 
+/// Takes from `read`, of the Normal font `font`, the widths as wide as the
+/// usual default: one that no change touches stays in the file, also under a
+/// new default of that width, and `normalize_for` drops it.
+fn drop_default_widths(read: &mut Workbook, font: Option<(&str, f64)>) {
+    let usual = if font == Some(("Verdana", 10.0)) {
+        characters(72, 8.0)
+    } else {
+        characters(64, 7.0)
+    };
+    for sheet in &mut read.sheets {
+        let default = Some(sheet.default_width.unwrap_or(usual));
+        sheet.widths.retain(|_, width| Some(*width) != default);
+    }
+}
+
+/// Splits the first merge of the current Sheet of `editor`, and of `sheet`, and
+/// makes those of `source` that touch no other merge nor an array, emptying the
+/// Cells that they cover; says whether there were any.
+fn edit_merges(
+    editor: &mut Editor<Cursor<Vec<u8>>>,
+    sheet: &mut Sheet,
+    source: &Sheet,
+) -> cellstream::Result<bool> {
+    if !sheet.merges.is_empty() {
+        editor.unmerge_cells(sheet.merges.remove(0))?;
+    }
+    let arrays = array_cells(sheet);
+    let mut emptied = false;
+    for &range in &source.merges {
+        let taken: BTreeSet<_> = sheet.merges.iter().copied().flat_map(positions).collect();
+        if positions(range).any(|at| arrays.contains(&at) || taken.contains(&at)) {
+            continue;
+        }
+        editor.merge_cells(range)?;
+        sheet.merges.push(range);
+        for at in positions(range).skip(1) {
+            if let Some(cell) = sheet.cells.get_mut(&at) {
+                editor.set_cell(at.0, at.1, CellInput::new(Value::Empty))?;
+                emptied = true;
+                cell.value = Owned::Empty;
+                cell.rich_text = None;
+                cell.formula = None;
+            }
+        }
+    }
+    Ok(emptied)
+}
+
 /// Writes `workbook` in `format`, changes its Cells and those of `edits` with
-/// an Editor, taking the Values of `edits` and in xlsx its column widths, and
-/// reads it back: the same as `workbook` with those, without any Cached Result
-/// but in xls (§9.6).
+/// an Editor, taking the Values of `edits` and in xlsx its column widths and
+/// merges, and reads it back: the same as `workbook` with those, without any
+/// Cached Result but in xls (§9.6).
 pub(crate) fn check_edited(
     format: Format,
     workbook: &Workbook,
@@ -206,12 +254,18 @@ pub(crate) fn check_edited(
         editor
             .select_sheet(at)
             .map_err(|error| fail("select", &error))?;
+        // The other File Formats do not change them yet (#889 12.8j, 12.8q).
+        if format == Format::Xlsx {
+            changed |=
+                edit_merges(&mut editor, sheet, source).map_err(|error| fail("merges", &error))?;
+        }
         // A covered Cell and one of an array are refused or empty the others.
         let mut fixed = array_cells(sheet);
-        for &range in &sheet.merges {
-            let first = (range.first_row(), range.first_column());
-            fixed.extend(positions(range).filter(|&at| at != first));
-        }
+        let covered = sheet
+            .merges
+            .iter()
+            .flat_map(|&range| positions(range).skip(1));
+        fixed.extend(covered);
         // The Cells of the file take the first Values, the new ones the rest.
         let targets: Vec<_> = sheet.cells.keys().chain(source.cells.keys()).collect();
         let targets: Vec<(u32, u16)> = targets.into_iter().copied().collect();
@@ -259,15 +313,8 @@ pub(crate) fn check_edited(
         .save(Vec::new(), SaveOptions::default())
         .map_err(|error| fail("save", &error))?;
     // With no change at all, the Cached Results stay, and in xls always.
-    let dropped = changed && format != Format::Xls;
-    for sheet in expected.sheets.iter_mut().filter(|_| dropped) {
-        let in_arrays = array_cells(sheet);
-        for (at, cell) in &mut sheet.cells {
-            if cell.formula.is_some() || in_arrays.contains(at) {
-                cell.value = Owned::Empty;
-                cell.rich_text = None;
-            }
-        }
+    if changed && format != Format::Xls {
+        expected.sheets.iter_mut().for_each(drop_cached_results);
     }
     let read =
         read(format, saved).map_err(|error| TestCaseError::fail(format!("read: {error}")))?;
@@ -289,6 +336,9 @@ pub(crate) fn check_edited(
         }
     }
     let (mut wanted, mut read) = (comparable(&wanted), comparable(&read));
+    if format == Format::Xlsx {
+        drop_default_widths(&mut read, workbook.normal_font);
+    }
     // The palette of an xls never changes: a new run has its nearest colour
     // (§9.6, D24).
     if format == Format::Xls {
@@ -799,6 +849,17 @@ fn without_run_colors(source: &Workbook, formats: &[Format], workbook: &Workbook
         sheet.cells.values_mut().for_each(drop_run_colors);
     }
     workbook
+}
+
+/// Empties the Cells of `sheet` that a Formula gives a Value.
+fn drop_cached_results(sheet: &mut Sheet) {
+    let in_arrays = array_cells(sheet);
+    for (at, cell) in &mut sheet.cells {
+        if cell.formula.is_some() || in_arrays.contains(at) {
+            cell.value = Owned::Empty;
+            cell.rich_text = None;
+        }
+    }
 }
 
 /// `cell` without the colours of its runs.
