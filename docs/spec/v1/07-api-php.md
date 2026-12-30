@@ -79,6 +79,8 @@ final class Editor {
     public function clearStyle(string $range): void;
     /** @param array<int, mixed> $values come addRow */
     public function appendRow(array $values): void;
+    // blocco B, in arrivo (12.8h): addSheet, renameSheet, removeSheet, setColumnWidths, setDefaultColumnWidth,
+    // mergeCells, unmergeCells, setProperties, clearProperties (§7.2)
     /** null = lo stesso file; chiude l'Editor anche se fallisce */
     public function save(?string $path = null, #[\SensitiveParameter] ?string $password = null, bool $removePassword = false): void;
 }
@@ -292,6 +294,7 @@ Document Properties: in lettura le date sono `DateTimeImmutable` in UTC; in scri
   - `setCell` legge la Cell come `mergeCells` e ne vuole una sola: un intervallo di più Cell è `\ValueError`, mentre uno di una Cell sola, come `A1:A1`, vale quella Cell, come in `setStyle` (**decisione dell'utente**, 12.4f). In `setCellAt` un numero sotto 1 e in `setCellAtIndex` un indice negativo sono `\ValueError`; oltre la griglia è `LimitExceeded`.
   - `save` chiude l'`Editor` anche quando fallisce, pure per un argomento sbagliato: dopo, ogni metodo, anche un secondo `save`, dà `InvalidUsage`, con l'errore della scrittura in `getPrevious()`. Come nel Writer, l'`Editor` chiuso o avvelenato si controlla prima degli argomenti. `password` e `removePassword: true` insieme sono `\ValueError`, come una password vuota.
   - Un `Editor` distrutto con modifiche non salvate le scarta ed emette `E_WARNING`, come il Writer, quindi in silenzio nel figlio di un `fork`; senza modifiche non dice niente. È una modifica ogni chiamata riuscita dei metodi che cambiano il file, non `selectSheet`.
+  - **Sheet, larghezze, unioni e Document Properties** (**decisione dell'utente**, 12.8, E2, 2026-12-29): i metodi hanno i nomi di §6 in camelCase: `addSheet`, `renameSheet`, `removeSheet`, `setColumnWidths`, `setDefaultColumnWidth`, `mergeCells`, `unmergeCells`, `setProperties` e `clearProperties`. `addSheet` ha gli argomenti di `Writer::addSheet`, e `setColumnWidths` i suoi indici di colonna, da 0; `null` riporta una colonna alla larghezza di default dello Sheet.
 - **Osservabilità**: `memory_usage()` e `memory_peak_usage()` riportano la memoria nativa di cellstream in tutto il processo (contatore globale, §10.1): tutto ciò che alloca l'estensione, cioè Core, Binding ed ext-php-rs (Q11).
 
 ### 7.3 Requisiti del Binding
