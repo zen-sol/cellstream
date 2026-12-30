@@ -1,0 +1,5 @@
+---
+source: crates/cellstream/tests/corpus.rs
+expression: refused.concat()
+---
+formulas.ods: remove EditRefused: it cites a removed Sheet, or a defined name, a table or a pivot table that goes with it (sheet 'main', cell C3, part 'content.xml')
