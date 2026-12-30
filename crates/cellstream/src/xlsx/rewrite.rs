@@ -661,6 +661,10 @@ impl Content {
 /// What the rewriting of the Sheets gathers for the parts written after them,
 /// and what it takes from the file.
 #[derive(Default)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "independent facts on the parts"
+)]
 pub(super) struct Writing {
     pub(super) formats: CellFormats,
     pub(super) strings: Strings,
@@ -671,6 +675,8 @@ pub(super) struct Writing {
     pub(super) styles: Vec<StyleEdit>,
     /// A Value or a Formula changes: every Cached Result goes (spec §9.6).
     pub(super) recalculate: bool,
+    /// The Workbook opens on a new Sheet, and the tab of no other is selected.
+    pub(super) deselect: bool,
     /// The saved Workbook has a Formula, new or met in a part.
     pub(super) formulas: bool,
     /// A new Formula has a `LET` or a `LAMBDA`.
@@ -694,20 +700,76 @@ struct Held {
     stale: Vec<u8>,
 }
 
-/// Whether the Worksheet part read by `xml` has a Formula.
-pub(super) fn has_formula<B: BufRead>(
+/// Whether the part of a Sheet read by `xml` has a Formula, if they count, or
+/// its tab is selected, if that has to change.
+pub(super) fn has_any<B: BufRead>(
     mut xml: XmlReader<B>,
+    formulas: bool,
+    selected: bool,
     budget: &mut MemoryBudget,
 ) -> Result<bool> {
     let found = loop {
         match xml.next(budget)? {
-            XmlEvent::Start(element) if element.is(MAIN_NS, "f") => break true,
+            XmlEvent::Start(element)
+                if formulas && element.is(MAIN_NS, "f")
+                    || selected && unselected(&element)?.is_some() =>
+            {
+                break true;
+            }
             XmlEvent::Eof => break false,
             _ => {}
         }
     };
     xml.release(budget);
     Ok(found)
+}
+
+/// The start tag of `element` without `tabSelected`, if it is the
+/// `<sheetView>` ([ECMA-376-1] §18.3.1.87) of a tab selected in the first
+/// window. Excel opens the Sheets selected in it, besides the active one, as a
+/// group, and what the user types goes to all of them.
+fn unselected(element: &Element<'_>) -> Result<Option<String>> {
+    if !element.is(MAIN_NS, "sheetView") {
+        return Ok(None);
+    }
+    let window = element.attribute(None, "workbookViewId")?;
+    let selected = element.attribute(None, "tabSelected")?;
+    // One that cannot be read counts as true, and goes.
+    let selected = selected.is_some_and(|text| xsd_boolean(&text) != Some(false));
+    if !selected || window.is_some_and(|window| window.trim().parse() != Ok(0)) {
+        return Ok(None);
+    }
+    let mut tag = element.start_tag(&["tabSelected"], &[])?;
+    if element.is_self_closing() {
+        tag.insert(tag.len() - 1, '/');
+    }
+    Ok(Some(tag))
+}
+
+/// Writes to the entry `name` of `zip` the part read by `xml`, of a Sheet that
+/// is not a worksheet, whose tab is no more selected.
+pub(super) fn deselect<B: BufRead, W: Write>(
+    mut xml: XmlReader<B, true>,
+    zip: &mut ZipArchive<W>,
+    name: &str,
+    budget: &mut MemoryBudget,
+) -> Result<()> {
+    let mut out = Part::start(zip, name)?;
+    loop {
+        let (tag, end) = match xml.next(budget)? {
+            XmlEvent::Start(element) => (unselected(&element)?, false),
+            event => (None, matches!(event, XmlEvent::Eof)),
+        };
+        match tag {
+            Some(tag) => out.write(tag.as_bytes())?,
+            None => out.write(xml.raw())?,
+        }
+        if end {
+            break;
+        }
+    }
+    xml.release(budget);
+    out.finish()
 }
 
 impl Writing {
@@ -1187,6 +1249,8 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                     if let Some(merges) = &mut new.merges {
                         merges.open(&mut out)?;
                     }
+                } else if depth == 3 && new.writing.deselect && element.is(MAIN_NS, "sheetView") {
+                    new_tag = unselected(&element)?;
                 } else if depth == 3 && in_cols && element.is(MAIN_NS, "col") {
                     let at = || Location::default().with_sheet(sheet);
                     new.writing.formats.note(&element, "style", at)?;

@@ -3,14 +3,14 @@
 
 use std::cell::Cell;
 use std::collections::btree_map::Entry;
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fmt;
-use std::io::{BufReader, BufWriter, Read, Seek, Write};
+use std::io::{BufReader, BufWriter, Cursor, Read, Seek, Write};
 use std::marker::PhantomData;
 use std::path::Path;
 
 use super::append::{self, End, NewRows, PlacedRows};
-use super::calc;
+use super::calc::{self, WorkbookEdit};
 use super::cell_metadata::dynamic_cm;
 use super::core::{APP, CORE};
 use super::decrypt::Package;
@@ -19,18 +19,21 @@ use super::edit_metadata;
 use super::edit_properties::{PropertyEdit, PropertyPart, custom_ids};
 use super::edit_strings::{self, Added, RichFonts, Root, Strings, Text, edit_root};
 use super::edit_styles::{CellFormats, EDIT_ESTIMATE, StyleEdit, empty_part};
+use super::edit_titles::{self, Titles};
 use super::edit_widths::{NewWidths, WIDTH_ESTIMATE, WidthEdit};
 use super::encrypt::Sink;
 use super::package::{
-    CONTENT_TYPES, CONTENT_TYPES_NS, DECLARATION, MAIN_NS, METADATA_REL, PACKAGE_RELATIONSHIPS,
-    PACKAGE_RELATIONSHIPS_NS, SHARED_STRINGS_REL, STYLES_REL,
+    self, CONTENT_TYPES, CONTENT_TYPES_NS, DECLARATION, MAIN_NS, METADATA_REL,
+    PACKAGE_RELATIONSHIPS, PACKAGE_RELATIONSHIPS_NS, RELATIONSHIPS_NS, SHARED_STRINGS_REL,
+    STYLES_REL, WORKSHEET_REL,
 };
 use super::pivot::{self, Pivot};
-use super::reader::{Opened, relationships_part};
+use super::reader::{Opened, Relationships, relationships_part};
 use super::rewrite::{self, CHANGE_ESTIMATE, Change, Changes, NEW_ARRAY, Needs, Writing, Written};
 use super::sst::rich_si;
 use super::strict::{
-    STRICT_MAIN_NS, STRICT_METADATA_REL, STRICT_SHARED_STRINGS_REL, STRICT_STYLES_REL, property_uri,
+    STRICT_MAIN_NS, STRICT_METADATA_REL, STRICT_RELATIONSHIPS_NS, STRICT_SHARED_STRINGS_REL,
+    STRICT_STYLES_REL, STRICT_WORKSHEET_REL, property_uri,
 };
 use super::styles::Styles;
 use super::stylesheet::{ThemeColors, read_stylesheet, read_theme};
@@ -41,22 +44,22 @@ use crate::editor::OpenedPath;
 use crate::error::Poison;
 use crate::grid::{GRID, MAX_COLUMN, MAX_ROW};
 use crate::memory::{Charge, MemoryBudget};
-use crate::options::Password;
+use crate::options::{ActiveSheet, Password};
 use crate::output::SiblingFile;
 use crate::reader::find_sheet;
 use crate::serial::{DateSystem, date_serial_and_format_in};
-use crate::sheet_name::same_caseless;
+use crate::sheet_name::{check_sheet_name, same_caseless};
 use crate::style::StyleRegistry;
 use crate::temp::{TempDir, TempFile};
 use crate::value::{check_finite, check_normal, check_string_units};
-use crate::xml::push_attribute;
+use crate::xml::{check_xml_text, push_attribute};
 use crate::xml_reader::{XmlEvent, XmlReader};
 use crate::zip_archive::ZipArchive;
 use crate::zip_source::{ZipSource, part_key};
 use crate::{
     CellInput, CellRange, DocumentProperties, EditOptions, Error, ErrorKind, Font, Format,
-    Location, Result, SaveOptions, SheetInfo, SheetKind, SheetSelector, SheetVisibility, Style,
-    StyleId, Value, WriteOptions,
+    Location, Result, SaveOptions, SheetInfo, SheetKind, SheetOptions, SheetSelector,
+    SheetVisibility, Style, StyleId, Value, WriteOptions,
 };
 
 /// The content types of the parts that the Workbook part may take.
@@ -68,12 +71,17 @@ macro_rules! spreadsheet_type {
         )
     };
 }
+const WORKSHEET_TYPE: &str = spreadsheet_type!("worksheet+xml");
 const SHARED_STRINGS_TYPE: &str = spreadsheet_type!("sharedStrings+xml");
 const STYLES_TYPE: &str = spreadsheet_type!("styles+xml");
 const METADATA_TYPE: &str = spreadsheet_type!("sheetMetadata+xml");
 
 /// How an error names a new merge, before its range.
 const NEW_MERGE: &str = "the new merge";
+
+/// Estimated bytes of a new Sheet besides its name: its empty part, its name
+/// in the package and its place in the lists.
+const NEW_SHEET_ESTIMATE: usize = 1024;
 
 /// Editing of an existing xlsx Workbook: what no change touches is saved as
 /// it was.
@@ -103,6 +111,13 @@ pub struct Editor<R> {
     workbook: String,
     /// The part of each Sheet, `None` for a broken relationship.
     parts: Vec<Option<String>>,
+    /// The empty Worksheet part of each new Sheet, by its index, which its
+    /// changes are written over as if the file had it.
+    new_sheets: BTreeMap<usize, String>,
+    /// The new Sheet that the Workbook opens on, if any.
+    active: ActiveSheet,
+    /// How many `<sheet>` the Workbook part has.
+    tabs: usize,
     /// The part of the Styles, maybe missing.
     styles: Option<String>,
     /// The part of the Theme, maybe missing.
@@ -240,6 +255,32 @@ fn new_documents(writes: &[PropertyWrite], strict: bool) -> Vec<NewPart<'_>> {
         .collect()
 }
 
+/// A new Sheet as the Workbook part names it.
+struct SheetLink {
+    /// Its index.
+    sheet: usize,
+    part: String,
+    /// The id of its relationship.
+    id: String,
+}
+
+/// The XML of the Sheet `sheet`, whose part is `name`: that of the file, or
+/// the empty part of a `new` one.
+fn sheet_xml<'a, R: Read + Seek + 'a>(
+    zip: &mut ZipSource<R>,
+    new: &BTreeMap<usize, String>,
+    sheet: usize,
+    name: &str,
+) -> Result<BufReader<Box<dyn Read + 'a>>> {
+    let xml: Box<dyn Read + 'a> = if let Some(xml) = new.get(&sheet) {
+        Box::new(Cursor::new(xml.clone()))
+    } else {
+        let entry = zip.entry(name)?;
+        Box::new(entry.ok_or_else(|| corrupt(name, "the part is missing"))?)
+    };
+    Ok(BufReader::new(xml))
+}
+
 /// A part with Document Properties to write.
 struct PropertyWrite {
     part: PropertyPart,
@@ -290,6 +331,7 @@ impl<R: Read + Seek> Editor<R> {
         let mut names = opened.property_parts.into_iter();
         let property_parts = ids.map(|id| (names.next().unwrap_or_default(), id));
         let system = opened.book.date_system();
+        let tabs = opened.book.tabs;
         let sheets = opened.book.sheets;
         // Spec §9.6: the first visible worksheet, or the first of all.
         let worksheet = |s: &SheetInfo| s.kind() == SheetKind::Worksheet;
@@ -303,6 +345,9 @@ impl<R: Read + Seek> Editor<R> {
             sheets,
             workbook: opened.workbook,
             parts: opened.book.parts,
+            new_sheets: BTreeMap::new(),
+            active: ActiveSheet::after(tabs),
+            tabs,
             styles,
             theme,
             strings,
@@ -354,6 +399,115 @@ impl<R: Read + Seek> Editor<R> {
         }
         self.current = Some(index);
         Ok(index)
+    }
+
+    /// Adds a Sheet named `name` after the others, with the `options` of
+    /// [`Writer::start_sheet`](crate::xlsx::Writer::start_sheet), and returns
+    /// its index. It becomes the current one, and [`sheets`](Self::sheets) has
+    /// it at once: a new Formula can cite it. Its Cells come in any order with
+    /// [`set_cell`](Self::set_cell), and its rows with
+    /// [`append_row`](Self::append_row), from the first one.
+    ///
+    /// The Workbook opens on it only if `options` make it
+    /// [`active`](SheetOptions::active), else where it opened before.
+    ///
+    /// A call takes the Cached Results of every Formula of the Workbook away,
+    /// as [`set_cell`](Self::set_cell): `INDIRECT` or `SHEETS` can give
+    /// another one.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Writer::start_sheet`](crate::xlsx::Writer::start_sheet) but
+    /// [`ErrorKind::Io`], and then no Sheet is added:
+    ///
+    /// - [`ErrorKind::InvalidValue`] for a name that xlsx does not accept, or
+    ///   that another Sheet has regardless of case, and for a width that is not
+    ///   a number from 0 to 255;
+    /// - [`ErrorKind::LimitExceeded`] for a name longer than 31 characters, a
+    ///   column past the grid or frozen panes that leave nothing to scroll;
+    /// - [`ErrorKind::Usage`] for a column given twice, a second new Sheet that
+    ///   is active, or one that is not visible;
+    /// - [`ErrorKind::MemoryBudgetExceeded`] if the Sheet does not fit.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use std::io::Cursor;
+    ///
+    /// use cellstream::{CellInput, EditOptions, SaveOptions, SheetOptions, WriteOptions};
+    ///
+    /// let mut writer = cellstream::xlsx::Writer::create(Vec::new(), WriteOptions::default())?;
+    /// writer.start_sheet("Data", &[])?;
+    /// let file = Cursor::new(writer.finish()?);
+    ///
+    /// let mut editor = cellstream::xlsx::Editor::open(file, EditOptions::default())?;
+    /// let options = SheetOptions::default().column_widths(&[(0, 30.0)]).active(true);
+    /// assert_eq!(editor.add_sheet("Summary", options)?, 1);
+    /// editor.append_row([(0, CellInput::new("Total"))])?;
+    /// editor.save(Vec::new(), SaveOptions::default())?;
+    /// # Ok::<(), cellstream::Error>(())
+    /// ```
+    pub fn add_sheet(&mut self, name: &str, options: SheetOptions<'_>) -> Result<usize> {
+        self.poisoned.check()?;
+        check_xml_text("Sheet name", name)?;
+        check_sheet_name(name, self.sheets.iter().map(SheetInfo::name))?;
+        // The digits of the file, which `save` knows, change no check.
+        let digit = DigitWidth::default();
+        digit.check_options(options, GRID)?;
+        let mut active = self.active;
+        active.add(options)?;
+        let widths = options.column_widths;
+        let bytes = NEW_SHEET_ESTIMATE + 2 * name.len() + widths.len() * WIDTH_ESTIMATE;
+        self.changes_charge.add(&mut self.budget, bytes)?;
+
+        // The widths are planned in `save`, as those of a Sheet of the file.
+        let default = digit.default_pixels();
+        let mut xml = package::sheet_head(options.frozen_panes, &[], default, digit, true);
+        if self.strict {
+            xml = xml.replacen(MAIN_NS, STRICT_MAIN_NS, 1);
+        }
+        xml.push_str(package::SHEET_DATA_END);
+        xml.push_str(package::page_setup(options.page_orientation));
+        xml.push_str(package::SHEET_END);
+        let sheet = self.sheets.len();
+        if !widths.is_empty() || options.default_column_width.is_some() {
+            let given = self.widths.entry(sheet).or_default();
+            let widths = widths.iter().map(|&(column, width)| (column, Some(width)));
+            given.columns.extend(widths);
+            if options.default_column_width.is_some() {
+                given.set_default(options.default_column_width);
+            }
+        }
+        self.parts.push(Some(self.new_sheet_part()));
+        self.new_sheets.insert(sheet, xml);
+        self.sheets
+            .push(SheetInfo::new(name.to_owned(), options.visibility));
+        self.active = active;
+        self.current = Some(sheet);
+        Ok(sheet)
+    }
+
+    /// The name of a Worksheet part that neither the file nor a new Sheet
+    /// has, nor its Relationships part.
+    fn new_sheet_part(&self) -> String {
+        let folder = self.folder();
+        let taken = |name: &String| {
+            let is_it = |part: &Option<String>| {
+                part.as_ref()
+                    .is_some_and(|part| part.eq_ignore_ascii_case(name))
+            };
+            self.zip.has(name)
+                || self.zip.has(&relationships_part(name))
+                || self.parts.iter().any(is_it)
+        };
+        let mut n = self.parts.len();
+        loop {
+            n += 1;
+            let name = format!("{folder}worksheets/sheet{n}.xml");
+            if !taken(&name) {
+                return name;
+            }
+        }
     }
 
     /// Changes the Cell at `row` and `column`, 0-based, of the current Sheet,
@@ -875,8 +1029,30 @@ impl<R: Read + Seek> Editor<R> {
         Ok(())
     }
 
-    /// The parts of the Document Properties that the save writes anew.
-    fn property_writes(&self) -> Vec<PropertyWrite> {
+    /// The list of the Sheets in the Extended File Properties part, which the
+    /// save writes anew if there are new ones and the file has it.
+    fn titles(&mut self) -> Result<Option<Titles>> {
+        let [_, (name, _), _] = &self.property_parts;
+        if self.new_sheets.is_empty() || !self.zip.has(name) {
+            return Ok(None);
+        }
+        let entry = self.zip.entry(name)?;
+        let entry = entry.ok_or_else(|| corrupt(name, "the part is missing"))?;
+        let xml = XmlReader::keeping_raw(BufReader::new(entry), name)?;
+        let (mut old, mut new) = (HashSet::new(), Vec::new());
+        for (at, sheet) in self.sheets.iter().enumerate() {
+            if self.new_sheets.contains_key(&at) {
+                new.push(sheet.name());
+            } else if sheet.kind() == SheetKind::Worksheet {
+                old.insert(sheet.name());
+            }
+        }
+        edit_titles::with_sheets(xml, &old, &new, &mut self.changes_charge, &mut self.budget)
+    }
+
+    /// The parts of the Document Properties that the save writes anew, that of
+    /// the `titles` too if they change.
+    fn property_writes(&self, titles: Option<&Titles>) -> Vec<PropertyWrite> {
         PropertyPart::ALL
             .into_iter()
             .zip(&self.property_parts)
@@ -886,7 +1062,7 @@ impl<R: Read + Seek> Editor<R> {
                 let written = if new {
                     adds
                 } else {
-                    self.properties.changes(part)
+                    self.properties.changes(part) || part == PropertyPart::App && titles.is_some()
                 };
                 written.then(|| PropertyWrite {
                     part,
@@ -898,11 +1074,13 @@ impl<R: Read + Seek> Editor<R> {
             .collect()
     }
 
-    /// Writes to `copy` the part of the Document Properties `write`.
+    /// Writes to `copy` the part of the Document Properties `write`, with
+    /// `titles` in the one that has them.
     fn write_properties<W: Write>(
         &mut self,
         copy: &mut ZipArchive<W>,
         write: &PropertyWrite,
+        titles: Option<&Titles>,
     ) -> Result<()> {
         let &PropertyWrite {
             part,
@@ -918,7 +1096,7 @@ impl<R: Read + Seek> Editor<R> {
             let xml = XmlReader::new(BufReader::new(entry), name);
             ids = custom_ids(xml, name, &mut charge, &mut self.budget)?;
         }
-        let file = (self.strict, &ids);
+        let file = (self.strict, &ids, titles);
         if new {
             let empty = part.empty(self.strict);
             let xml = XmlReader::keeping_raw(empty.as_bytes(), name)?;
@@ -1029,6 +1207,7 @@ impl<R: Read + Seek> Editor<R> {
     /// Writes to `copy` the entries of the package in order, those that the
     /// changes touch written anew; the Styles come last, as the Sheets say
     /// which cell formats they add.
+    #[expect(clippy::too_many_lines, reason = "one branch per kind of part")]
     fn write_entries<W: Write>(&mut self, copy: &mut ZipArchive<W>) -> Result<()> {
         let Plan {
             mut writing,
@@ -1055,8 +1234,21 @@ impl<R: Read + Seek> Editor<R> {
         let new_block = new_metadata.as_ref().map(|part| part.name.clone());
         let names = [&new_table, &new_styles, &new_block];
         let mut new_parts = new_workbook_parts(names, unrelated, &free_ids, self.strict);
+        let sheets = self.new_sheet_links()?;
+        let kind = if self.strict {
+            STRICT_WORKSHEET_REL
+        } else {
+            WORKSHEET_REL
+        };
+        new_parts.extend(sheets.iter().map(|link| NewPart {
+            name: &link.part,
+            content_type: WORKSHEET_TYPE,
+            relationship: Some((&link.id, kind)),
+        }));
         let linked = new_parts.iter().any(|part| part.relationship.is_some());
-        let properties = self.property_writes();
+        let titles = self.titles()?;
+        let titles = titles.as_ref();
+        let properties = self.property_writes(titles);
         let documents = new_documents(&properties, self.strict);
         let related = documents.iter().any(|part| part.relationship.is_some());
         let workbook_parts = new_parts.len();
@@ -1082,7 +1274,7 @@ impl<R: Read + Seek> Editor<R> {
                 .find(|write| !write.new && part_key(&write.name) == key);
             if gone_key.as_ref() == Some(&key) {
             } else if let Some(write) = property {
-                self.write_properties(copy, write)?;
+                self.write_properties(copy, write, titles)?;
             } else if related && key == part_key(PACKAGE_RELATIONSHIPS) {
                 let (_, documents) = new_parts.split_at(workbook_parts);
                 self.edit_relationships(copy, &name, documents, false)?;
@@ -1099,11 +1291,20 @@ impl<R: Read + Seek> Editor<R> {
             } else if let Some(&(_, sheet)) = changed.iter().find(|(part, _)| *part == key) {
                 self.rewrite_sheet(copy, &name, sheet, &mut writing)?;
             } else if let Some(&(_, sheet)) = other
-                && self.has_formula(&name)?
+                && self.has_any(&name, true, writing.deselect)?
             {
                 self.rewrite_sheet(copy, &name, sheet, &mut writing)?;
                 // Read whole already.
                 changed.push((key, sheet));
+            } else if writing.deselect
+                && other.is_none()
+                && self.is_sheet(&key)
+                && self.has_any(&name, false, true)?
+            {
+                let entry = self.zip.entry(&name)?;
+                let entry = entry.ok_or_else(|| corrupt(&name, "the part is missing"))?;
+                let xml = XmlReader::keeping_raw(BufReader::new(entry), &name)?;
+                rewrite::deselect(xml, copy, &name, &mut self.budget)?;
             } else if (!new_parts.is_empty() || gone.is_some()) && key == part_key(CONTENT_TYPES) {
                 self.edit_content_types(copy, &name, &new_parts, gone.as_deref())?;
             } else if (linked || gone.is_some()) && key == rels_key {
@@ -1113,12 +1314,15 @@ impl<R: Read + Seek> Editor<R> {
                 copy.add_raw_entry(self.zip.raw_entry(index)?, &mut self.budget)?;
             }
         }
+        for link in &sheets {
+            self.rewrite_sheet(copy, &link.part, link.sheet, &mut writing)?;
+        }
         if let Some(entry) = workbook_entry {
-            self.write_workbook(copy, entry, &writing)?;
+            self.write_workbook(copy, entry, &writing, &sheets)?;
         }
         self.write_tables(copy, grown_entries, &writing.tables)?;
         for write in properties.iter().filter(|write| write.new) {
-            self.write_properties(copy, write)?;
+            self.write_properties(copy, write, titles)?;
         }
         if let Some(part) = &new_metadata {
             self.write_metadata(copy, &part.name, part)?;
@@ -1244,22 +1448,65 @@ impl<R: Read + Seek> Editor<R> {
         Ok(())
     }
 
+    /// The new Sheets with their parts and the ids of their relationships.
+    fn new_sheet_links(&mut self) -> Result<Vec<SheetLink>> {
+        if self.new_sheets.is_empty() {
+            return Ok(Vec::new());
+        }
+        let part = relationships_part(&self.workbook);
+        let found = Relationships::read(&mut self.zip, &part, &self.workbook, &mut self.budget)?;
+        // The first ones are `free_ids`.
+        let ids = found.free_ids().skip(self.free_ids.len());
+        let links = self.new_sheets.keys().zip(ids).map(|(&sheet, id)| {
+            let part = self.parts.get(sheet).cloned().flatten();
+            let part = part.unwrap_or_default();
+            SheetLink { sheet, part, id }
+        });
+        let links = links.collect();
+        found.release(&mut self.budget);
+        Ok(links)
+    }
+
     /// Writes to `copy` the Workbook part, the entry `name` at `index`, of a
-    /// Workbook whose Cached Results go: it computes again when it opens,
-    /// unless it has no Formula, and then it stays as it is.
+    /// Workbook whose Cached Results go: it takes the new Sheets of `links`,
+    /// and computes again when it opens, unless it has no Formula. Without
+    /// either it stays as it is.
     fn write_workbook<W: Write>(
         &mut self,
         copy: &mut ZipArchive<W>,
         (index, name): (usize, String),
         writing: &Writing,
+        links: &[SheetLink],
     ) -> Result<()> {
-        if !writing.formulas {
+        if !writing.formulas && links.is_empty() {
             return copy.add_raw_entry(self.zip.raw_entry(index)?, &mut self.budget);
         }
+        let sheet = |link: &'_ SheetLink| self.sheets.get(link.sheet);
+        let edit = WorkbookEdit {
+            calculate: writing.formulas,
+            features: writing.calc_features,
+            sheets: links
+                .iter()
+                .filter_map(|link| Some((sheet(link)?, link.id.as_str())))
+                .collect(),
+            relationships: if self.strict {
+                STRICT_RELATIONSHIPS_NS
+            } else {
+                RELATIONSHIPS_NS
+            },
+            active: self.active.chosen(),
+            tabs: self.tabs,
+        };
         let entry = self.zip.entry(&name)?;
         let entry = entry.ok_or_else(|| corrupt(&name, "the part is missing"))?;
         let xml = XmlReader::keeping_raw(BufReader::new(entry), &name)?;
-        calc::workbook(xml, copy, &name, writing.calc_features, &mut self.budget)
+        calc::workbook(xml, copy, &name, &edit, &mut self.budget)
+    }
+
+    /// Whether the part of the key `key` is of a Sheet, of any kind.
+    fn is_sheet(&self, key: &[u8]) -> bool {
+        let mut parts = self.parts.iter().flatten();
+        parts.any(|part| part_key(part) == key)
     }
 
     /// The worksheets besides the `changed` ones, by the part each is in.
@@ -1281,7 +1528,10 @@ impl<R: Read + Seek> Editor<R> {
         let mut writing = Writing {
             registry: self.registry.take(),
             styles: std::mem::take(&mut self.style_edits),
-            recalculate: !self.changes.is_empty() || !self.added.is_empty(),
+            recalculate: !self.changes.is_empty()
+                || !self.added.is_empty()
+                || !self.new_sheets.is_empty(),
+            deselect: self.active.chosen().is_some(),
             formulas: needs.formulas,
             calc_features: needs.parameters,
             ..Writing::default()
@@ -1351,6 +1601,7 @@ impl<R: Read + Seek> Editor<R> {
         sheets.extend(self.added.keys());
         sheets.extend(self.widths.keys());
         sheets.extend(self.merges.keys());
+        sheets.extend(self.new_sheets.keys());
         for sheet in sheets {
             let part = self.sheet_part(sheet)?;
             self.plan_sheet(&part, sheet, digit, &mut writing)?;
@@ -1404,7 +1655,7 @@ impl<R: Read + Seek> Editor<R> {
     /// The part of the Sheet `sheet`, to change.
     fn sheet_part(&self, sheet: usize) -> Result<String> {
         let part = self.parts.get(sheet).and_then(Option::as_ref);
-        let part = part.filter(|part| self.zip.has(part));
+        let part = part.filter(|part| self.new_sheets.contains_key(&sheet) || self.zip.has(part));
         part.cloned().ok_or_else(|| {
             let name = self.sheets.get(sheet).map_or("", SheetInfo::name);
             Error::new(ErrorKind::Corrupt, "the part of the Sheet is missing")
@@ -1421,9 +1672,8 @@ impl<R: Read + Seek> Editor<R> {
         sheet: usize,
         digit: DigitWidth,
     ) -> Result<WidthEdit> {
-        let entry = self.zip.entry(name)?;
-        let entry = entry.ok_or_else(|| corrupt(name, "the part is missing"))?;
-        let xml = XmlReader::new(BufReader::new(entry), name);
+        let xml = sheet_xml(&mut self.zip, &self.new_sheets, sheet, name)?;
+        let xml = XmlReader::new(xml, name);
         let title = self.sheets.get(sheet).map_or("", SheetInfo::name);
         let at = Location::default().with_sheet(title).with_part(name);
         // Held until the Editor closes.
@@ -1474,9 +1724,8 @@ impl<R: Read + Seek> Editor<R> {
         let mut charge = Charge::default();
         let pivots = pivot::pivots(&mut self.zip, name, &mut charge, &mut self.budget)?;
         self.changes_charge.absorb(&mut charge);
-        let entry = self.zip.entry(name)?;
-        let entry = entry.ok_or_else(|| corrupt(name, "the part is missing"))?;
-        let xml = XmlReader::new(BufReader::new(entry), name);
+        let xml = sheet_xml(&mut self.zip, &self.new_sheets, sheet, name)?;
+        let xml = XmlReader::new(xml, name);
         let title = self.sheets.get(sheet).map_or("", SheetInfo::name);
         let End { first, merges } = append::end(
             xml,
@@ -1498,12 +1747,13 @@ impl<R: Read + Seek> Editor<R> {
             .map_err(|error| error.with_location(Location::default().with_sheet(title)))
     }
 
-    /// Whether the Worksheet part `name` has a Formula.
-    fn has_formula(&mut self, name: &str) -> Result<bool> {
+    /// Whether the part `name` of a Sheet has a Formula, if they count, or its
+    /// tab is selected, if that has to change.
+    fn has_any(&mut self, name: &str, formulas: bool, selected: bool) -> Result<bool> {
         let entry = self.zip.entry(name)?;
         let entry = entry.ok_or_else(|| corrupt(name, "the part is missing"))?;
         let xml = XmlReader::new(BufReader::new(entry), name);
-        rewrite::has_formula(xml, &mut self.budget)
+        rewrite::has_any(xml, formulas, selected, &mut self.budget)
     }
 
     /// Marks the entries of the table, and the cell formats past the end of
@@ -1530,13 +1780,16 @@ impl<R: Read + Seek> Editor<R> {
         Ok(())
     }
 
+    /// The folder of the Workbook part, with its `/`.
+    fn folder(&self) -> &str {
+        let end = self.workbook.rfind('/').map_or(0, |at| at + 1);
+        self.workbook.get(..end).unwrap_or_default()
+    }
+
     /// The name of a part next to the Workbook part that no entry has, `base`
     /// with a number if it is taken.
     fn new_part(&self, base: &str) -> String {
-        let folder = self
-            .workbook
-            .rsplit_once('/')
-            .map_or(String::new(), |(folder, _)| format!("{folder}/"));
+        let folder = self.folder();
         let mut name = format!("{folder}{base}.xml");
         let mut n = 0_usize;
         while self.zip.has(&name) {
@@ -1643,9 +1896,8 @@ impl<R: Read + Seek> Editor<R> {
     ) -> Result<()> {
         let merges = writing.merges.get(&sheet);
         self.check_pivots(name, sheet, merges.map_or(&[], MergeEdit::new_ranges))?;
-        let entry = self.zip.entry(name)?;
-        let entry = entry.ok_or_else(|| corrupt(name, "the part is missing"))?;
-        let xml = XmlReader::keeping_raw(BufReader::new(entry), name)?;
+        let xml = sheet_xml(&mut self.zip, &self.new_sheets, sheet, name)?;
+        let xml = XmlReader::keeping_raw(xml, name)?;
         let title = self.sheets.get(sheet).map_or("", SheetInfo::name);
         rewrite::sheet(
             xml,

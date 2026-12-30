@@ -270,6 +270,27 @@ pub(super) fn push_calc_features_ext(xml: &mut String, prefix: &str) {
     let _ = write!(xml, "</{prefix}ext>");
 }
 
+/// Appends the `<sheet>` ([ECMA-376-1] §18.2.19) of a Sheet with that name,
+/// that `sheetId` and the relationship `relationship`, without its `/>`; `p`
+/// is the prefix of the element.
+pub(super) fn push_sheet(
+    xml: &mut String,
+    p: &str,
+    (name, visibility): (&str, SheetVisibility),
+    id: usize,
+    relationship: &str,
+) {
+    xml.extend(["<", p, "sheet name=\""]);
+    push_attribute(xml, name);
+    // [ECMA-376-1] §18.18.68 ST_SheetState.
+    let state = match visibility {
+        SheetVisibility::Visible => "",
+        SheetVisibility::Hidden => " state=\"hidden\"",
+        SheetVisibility::VeryHidden => " state=\"veryHidden\"",
+    };
+    let _ = write!(xml, "\" sheetId=\"{id}\"{state} r:id=\"{relationship}\"");
+}
+
 /// `xl/workbook.xml`: only `<sheets>` (spec §9.1, minimal package), after
 /// `<bookViews>` if the Sheet at `active` is not the first, and
 /// the `extLst` of the calculation features with `calc_features`. The Sheet at index `i` has
@@ -290,16 +311,9 @@ pub(super) fn workbook(
     }
     xml.push_str("<sheets>");
     for (i, &(name, visibility)) in sheets.iter().enumerate() {
-        xml.push_str("<sheet name=\"");
-        push_attribute(&mut xml, name);
         let id = i + 1;
-        // [ECMA-376-1] §18.18.68 ST_SheetState.
-        let state = match visibility {
-            SheetVisibility::Visible => "",
-            SheetVisibility::Hidden => " state=\"hidden\"",
-            SheetVisibility::VeryHidden => " state=\"veryHidden\"",
-        };
-        let _ = write!(xml, "\" sheetId=\"{id}\"{state} r:id=\"rId{id}\"/>");
+        push_sheet(&mut xml, "", (name, visibility), id, &format!("rId{id}"));
+        xml.push_str("/>");
     }
     xml.push_str("</sheets>");
     if calc_features {

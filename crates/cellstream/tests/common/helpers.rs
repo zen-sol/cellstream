@@ -7,6 +7,8 @@ use cellstream::{CellRange, Error, ReadOptions, Reader};
 #[path = "package.rs"]
 mod package;
 
+pub(crate) use package::parts;
+
 /// Where `error` is: its Sheet, row and column.
 pub(crate) fn place(error: &Error) -> (Option<&str>, Option<u32>, Option<u16>) {
     let location = error.location();
