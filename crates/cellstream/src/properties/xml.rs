@@ -120,41 +120,61 @@ impl Layout {
         for &(field, name) in self.properties {
             self.push_property(&mut xml, (field, name), properties, "");
         }
-        if let Some(element) = self.custom {
-            let prefix = prefix(element);
-            // The type of a text is the default, as Excel leaves it.
-            let named = self
-                .named
-                .iter()
-                .filter_map(|&(field, name)| match field.of(properties) {
-                    FieldValue::Text(Some(text)) => Some((name, None, Cow::Borrowed(text))),
-                    _ => None,
-                });
-            let custom = properties.custom.iter().map(|(name, value)| {
-                let (kind, text) = match value {
-                    PropertyValue::String(text) => (None, Cow::Borrowed(text.as_str())),
-                    PropertyValue::Number(value) => (Some("float"), number_text(*value).into()),
-                    PropertyValue::Bool(value) => (Some("boolean"), value.to_string().into()),
-                    PropertyValue::Timestamp(value) => (Some("date"), value.w3cdtf().into()),
-                };
-                (name.as_str(), kind, text)
-            });
-            for (name, kind, text) in named.chain(custom) {
-                let _ = write!(xml, "<{element} {prefix}:name=\"");
-                push_attribute(&mut xml, name);
-                xml.push('"');
-                if let Some(kind) = kind {
-                    let _ = write!(xml, " {prefix}:value-type=\"{kind}\"");
-                }
-                xml.push('>');
-                push_text(&mut xml, &text);
-                let _ = write!(xml, "</{element}>");
-            }
+        self.push_named(&mut xml, properties, "");
+        for (name, value) in &properties.custom {
+            self.push_custom(&mut xml, name, value, "");
         }
         for element in self.path.iter().rev() {
             let _ = write!(xml, "</{element}>");
         }
         xml
+    }
+
+    /// Appends the custom properties of the [`named`](Self::named) texts that
+    /// `properties` have, with `declarations` in each start tag.
+    pub(crate) fn push_named(
+        &self,
+        xml: &mut String,
+        properties: &DocumentProperties,
+        declarations: &str,
+    ) {
+        for &(field, name) in self.named {
+            if let FieldValue::Text(Some(text)) = field.of(properties) {
+                let value = PropertyValue::String(text.to_owned());
+                self.push_custom(xml, name, &value, declarations);
+            }
+        }
+    }
+
+    /// Appends the element of the custom property `name`, if the part holds
+    /// them, with `declarations` in its start tag.
+    pub(crate) fn push_custom(
+        &self,
+        xml: &mut String,
+        name: &str,
+        value: &PropertyValue,
+        declarations: &str,
+    ) {
+        let Some(element) = self.custom else {
+            return;
+        };
+        let prefix = prefix(element);
+        // The type of a text is the default, as Excel leaves it.
+        let (kind, text) = match value {
+            PropertyValue::String(text) => (None, Cow::Borrowed(text.as_str())),
+            PropertyValue::Number(value) => (Some("float"), number_text(*value).into()),
+            PropertyValue::Bool(value) => (Some("boolean"), value.to_string().into()),
+            PropertyValue::Timestamp(value) => (Some("date"), value.w3cdtf().into()),
+        };
+        let _ = write!(xml, "<{element}{declarations} {prefix}:name=\"");
+        push_attribute(xml, name);
+        xml.push('"');
+        if let Some(kind) = kind {
+            let _ = write!(xml, " {prefix}:value-type=\"{kind}\"");
+        }
+        xml.push('>');
+        push_text(xml, &text);
+        let _ = write!(xml, "</{element}>");
     }
 
     /// Appends the element `name` of the property `field`, with `declarations`

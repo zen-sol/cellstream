@@ -13,6 +13,7 @@ use super::strict::property_uri;
 use super::{core, corrupt};
 use crate::memory::{Charge, MemoryBudget};
 use crate::properties::xml::Layout;
+use crate::properties::{Field, FieldSlot};
 use crate::sheet_name::caseless_key;
 use crate::xml_reader::{Element, XmlEvent, XmlReader};
 use crate::zip_archive::ZipArchive;
@@ -59,32 +60,48 @@ impl PropertyPart {
     }
 }
 
-/// What `set_properties` and `clear_properties` have asked for.
+/// What `set_properties` and `clear_properties` have asked for, in xlsx and
+/// ods.
 #[derive(Debug, Default)]
-pub(super) struct PropertyEdit {
+pub(crate) struct PropertyEdit {
     /// The properties of the file go.
-    clear: bool,
+    pub(crate) clear: bool,
     /// Those given since, each once.
-    set: DocumentProperties,
+    pub(crate) set: DocumentProperties,
     /// The texts of `set` in the budget.
     charge: Charge,
 }
 
 impl PropertyEdit {
-    /// Adds `properties`, checked already, over those given before.
-    pub(super) fn set(
+    /// Adds `properties`, checked already, over those given before. `named`
+    /// has the properties that the File Format keeps as custom ones with a
+    /// name: of one and of a custom one with that name the last given counts.
+    pub(crate) fn set(
         &mut self,
         properties: DocumentProperties,
+        named: &[(Field, &str)],
         budget: &mut MemoryBudget,
     ) -> Result<()> {
         let held = bytes(&self.set) + bytes(&properties);
         self.charge.add(budget, bytes(&properties))?;
         let mut before = std::mem::take(&mut self.set);
-        let given: Vec<String> = properties
+        let mut given: Vec<String> = properties
             .custom
             .iter()
             .map(|(name, _)| caseless_key(name))
             .collect();
+        for &(field, name) in named {
+            let key = caseless_key(name);
+            if given.contains(&key) {
+                match field.slot(&mut before) {
+                    FieldSlot::Text(slot) => *slot = None,
+                    FieldSlot::Date(slot) => *slot = None,
+                }
+            }
+            if field.is_set(&properties) {
+                given.push(key);
+            }
+        }
         before
             .custom
             .retain(|(name, _)| !given.contains(&caseless_key(name)));
@@ -100,7 +117,7 @@ impl PropertyEdit {
     }
 
     /// Takes every property away, also those given before.
-    pub(super) fn clear(&mut self, budget: &mut MemoryBudget) {
+    pub(crate) fn clear(&mut self, budget: &mut MemoryBudget) {
         self.charge.clear(budget);
         self.set = DocumentProperties::default();
         self.clear = true;

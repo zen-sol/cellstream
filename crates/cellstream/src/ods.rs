@@ -13,6 +13,7 @@ mod append;
 mod columns;
 mod decrypt;
 mod edit_merges;
+mod edit_properties;
 mod edit_styles;
 mod edit_widths;
 mod editor;
