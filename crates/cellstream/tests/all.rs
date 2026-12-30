@@ -51,6 +51,7 @@ mod editor_xls_formulas;
 mod editor_xls_merges;
 mod editor_xls_properties;
 mod editor_xls_rows;
+mod editor_xls_sheets;
 mod editor_xls_styles;
 mod export;
 mod formula_errors;

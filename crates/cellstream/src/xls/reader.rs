@@ -77,7 +77,7 @@ pub struct Reader<R> {
     /// The Fonts of the runs of the Rich Texts.
     pub(super) run_fonts: RunFonts,
     /// The digits of the Normal font, for the column widths (spec §5.4).
-    digit: DigitWidth,
+    pub(super) digit: DigitWidth,
     /// Numbers stay Numbers whatever their Number Format (spec §6).
     raw_dates: bool,
     pub(super) sheets: Vec<SheetInfo>,

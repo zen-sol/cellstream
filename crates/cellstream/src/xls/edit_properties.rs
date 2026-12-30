@@ -51,6 +51,21 @@ const VT_BLOB: u16 = 0x0041;
 const VT_VECTOR_LPSTR: u16 = 0x101E;
 const VT_VECTOR_VARIANT: u16 = 0x100C;
 
+/// [MS-OSHARED] 2.3.3.2.1.1: the list of the parts of the document, and how
+/// many titles each kind of them has, one kind after the other.
+const PIDDSI_HEADINGPAIR: u32 = 0x0000_000C;
+const PIDDSI_DOCPARTS: u32 = 0x0000_000D;
+/// The vector of the titles in UTF-16.
+const VT_VECTOR_LPWSTR: u16 = 0x101F;
+
+/// The Sheets that an Editor adds, for their titles in the Document Summary
+/// Information Property Set.
+pub(super) struct NewTitles<'a> {
+    /// The names of the worksheets of the file.
+    pub(super) worksheets: Vec<&'a str>,
+    pub(super) new: Vec<&'a str>,
+}
+
 /// The properties that go from a stream: those of `fields` that are given, or
 /// all of them.
 fn drop_fields(values: &mut Values, fields: &[(u32, Field)], edit: &PropertyEdit) {
@@ -72,7 +87,7 @@ fn drop_fields(values: &mut Values, fields: &[(u32, Field)], edit: &PropertyEdit
 pub(super) fn changed(
     name: &str,
     old: Option<&[u8]>,
-    edit: &PropertyEdit,
+    (edit, titles): (&PropertyEdit, &NewTitles<'_>),
     charge: &mut Charge,
     budget: &mut MemoryBudget,
 ) -> Result<Option<Vec<u8>>> {
@@ -81,7 +96,10 @@ pub(super) fn changed(
     let fields: &[(u32, Field)] = if document { &OFFICE } else { &SUMMARY };
     let custom = document && !given.custom.is_empty();
     let adds = custom || fields.iter().any(|&(_, field)| field.is_set(&given));
-    if !(adds || edit.clear && old.is_some()) {
+    let changes = adds || edit.clear && old.is_some();
+    // A stream that is not there gets no list of titles.
+    let lists = document && !titles.new.is_empty() && old.is_some();
+    if !(changes || lists) {
         return Ok(None);
     }
     let mut stream = match old {
@@ -97,6 +115,14 @@ pub(super) fn changed(
     let at = stream.set_at(&first, adds, 0);
     if let Some(set) = at.and_then(|at| stream.sets.get_mut(at)) {
         set.edit(fields, edit, &mut given, name)?;
+    }
+    let listed = match at.and_then(|at| stream.sets.get_mut(at)) {
+        Some(set) if lists => set.add_titles(titles, name, charge, budget)?,
+        _ => false,
+    };
+    // Without a list of the worksheets the stream stays as it was.
+    if !(changes || listed) {
+        return Ok(None);
     }
     if document && (custom || edit.clear) {
         let at = stream.set_at(&FMTID_USER_DEFINED_PROPERTIES, custom, 1);
@@ -319,6 +345,138 @@ impl Set {
         Ok(())
     }
 
+    /// Puts the new Sheets of `titles` among the titles of the parts, after
+    /// those of the worksheets, and counts them (spec §9.6, as `app.xml`). The
+    /// names of the kinds are in the language of the program, so only the
+    /// titles tell which one is that of the worksheets: without one, or in a
+    /// list that is not of the kinds it says, nothing changes and `false`.
+    fn add_titles(
+        &mut self,
+        titles: &NewTitles<'_>,
+        stream: &str,
+        charge: &mut Charge,
+        budget: &mut MemoryBudget,
+    ) -> Result<bool> {
+        if self.title_list(titles).is_none() {
+            return Ok(false);
+        }
+        // Moving the set to UTF-8 moves the list, which is read again.
+        let page = self.code_page_for(titles.new.iter().copied(), &mut [], stream)?;
+        let Some(list) = self.title_list(titles) else {
+            return Ok(false);
+        };
+        let unicode = list.unicode;
+        let mut new = Vec::new();
+        for name in &titles.new {
+            if unicode {
+                let units: Vec<u16> = name.encode_utf16().chain([0]).collect();
+                put_u32(&mut new, units.len())?;
+                new.extend(units.iter().flat_map(|unit| unit.to_le_bytes()));
+                new.resize(new.len().div_ceil(4) * 4, 0);
+            } else {
+                // A `VT_LPSTR` without its type and its padding.
+                let value = lpstr_in(name, page)?;
+                let len = get_u32(&value, 4).unwrap_or(0) as usize;
+                new.extend(value.get(4..8 + len).unwrap_or_default());
+            }
+        }
+        charge.add(budget, new.len())?;
+        for (id, value) in &mut self.values {
+            if *id == PIDDSI_DOCPARTS {
+                let count = list.count.saturating_add(titles.new.len());
+                let count = u32::try_from(count).unwrap_or(u32::MAX);
+                value[4..8].copy_from_slice(&count.to_le_bytes());
+                value.truncate(list.end);
+                value.splice(list.at..list.at, new.iter().copied());
+                value.resize(value.len().div_ceil(4) * 4, 0);
+            } else if *id == PIDDSI_HEADINGPAIR {
+                let grown = list.worksheets.saturating_add(titles.new.len());
+                let grown = u32::try_from(grown).unwrap_or(u32::MAX);
+                value[list.number..list.number + 4].copy_from_slice(&grown.to_le_bytes());
+            }
+        }
+        Ok(true)
+    }
+
+    /// Where the list of the titles takes the new worksheets; `None` if it
+    /// has no place for them.
+    fn title_list(&self, titles: &NewTitles<'_>) -> Option<TitleList> {
+        let page = self.code_page();
+        let parts = self.value(PIDDSI_DOCPARTS)?;
+        let unicode = match get_u16(parts, 0)? {
+            VT_VECTOR_LPSTR => false,
+            VT_VECTOR_LPWSTR => true,
+            _ => return None,
+        };
+        let count = get_u32(parts, 4)? as usize;
+        // Where each title ends, and whether it names a worksheet.
+        let mut found = Vec::new();
+        let mut at = 8;
+        for _ in 0..count {
+            let len = get_u32(parts, at)? as usize;
+            let len = len.checked_mul(if unicode { 2 } else { 1 })?;
+            let bytes = parts.get(at + 4..(at + 4).checked_add(len)?)?;
+            let title = if unicode {
+                let units: Vec<u16> = bytes
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
+                    .map(|&unit| u16::from_le_bytes(unit))
+                    .take_while(|&unit| unit != 0)
+                    .collect();
+                String::from_utf16(&units).ok()
+            } else {
+                text(bytes, page)
+            };
+            at += 4 + len;
+            if unicode {
+                at = at.div_ceil(4) * 4;
+            }
+            let worksheet = title.is_some_and(|title| titles.worksheets.contains(&title.as_str()));
+            found.push((at, worksheet));
+        }
+        let end = at.min(parts.len());
+
+        // Pairs of the name of a kind, a `VT_LPSTR` or `VT_LPWSTR`, and of
+        // its number of titles, a `VT_I4`.
+        let pairs = self.value(PIDDSI_HEADINGPAIR)?;
+        if get_u16(pairs, 0)? != VT_VECTOR_VARIANT {
+            return None;
+        }
+        let kinds = get_u32(pairs, 4)? / 2;
+        let (mut at, mut first) = (8, 0_usize);
+        let mut place = None;
+        for _ in 0..kinds {
+            let width = match get_u16(pairs, at)? {
+                VT_LPSTR => 1,
+                VT_LPWSTR => 2,
+                _ => return None,
+            };
+            let len = (get_u32(pairs, at + 4)? as usize).checked_mul(width)?;
+            at = (at + 8).checked_add(len)?;
+            if get_u16(pairs, at)? != VT_I4 {
+                return None;
+            }
+            let number = get_u32(pairs, at + 4)? as usize;
+            let next = first.checked_add(number)?;
+            let of_kind = found.get(first..next)?;
+            if place.is_none() && !of_kind.is_empty() && of_kind.iter().all(|title| title.1) {
+                place = Some((of_kind.last()?.0, number, at + 4));
+            }
+            first = next;
+            at += 8;
+        }
+        let (at, worksheets, number) = place?;
+        (first == count && at <= end).then_some(TitleList {
+            unicode,
+            count,
+            at,
+            end,
+            worksheets,
+            number,
+        })
+    }
+
     /// Changes the custom properties, in the User Defined one, as `edit` says;
     /// `false` if no property is left.
     fn edit_custom(
@@ -427,6 +585,20 @@ impl Set {
         }
         Ok(names)
     }
+}
+
+/// What [`Set::add_titles`] takes from the two values of the list.
+struct TitleList {
+    /// The titles are `VT_LPWSTR`.
+    unicode: bool,
+    /// How many they are.
+    count: usize,
+    /// Where, in their value, the new ones go, and where it ends.
+    at: usize,
+    end: usize,
+    /// The number of the worksheets, and where it is in the headings.
+    worksheets: usize,
+    number: usize,
 }
 
 /// The Dictionary with `names`, in the code page `page`.

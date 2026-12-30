@@ -449,7 +449,7 @@ pub(crate) fn check_removed(format: Format, workbook: &Workbook) -> Result<(), T
 
 /// Writes `workbook` in `format`, changes its Cells and those of `edits` with
 /// an Editor, taking the Values of `edits`, its column widths, its merges,
-/// and in xlsx and ods its last Sheet as a new one, and reads it back: the same as
+/// and its last Sheet as a new one, and reads it back: the same as
 /// `workbook` with those, without any Cached Result but in xls (§9.6).
 pub(crate) fn check_edited(
     format: Format,
@@ -496,10 +496,7 @@ pub(crate) fn check_edited(
         edit_widths(&mut editor, sheet, source, workbook.normal_font)
             .map_err(|error| fail("widths", &error))?;
     }
-    // xls does not add them yet (#889 12.8s).
-    if format != Format::Xls
-        && let Some(source) = edits.sheets.last()
-    {
+    if let Some(source) = edits.sheets.last() {
         let visible = source.visibility == SheetVisibility::Visible;
         let active = visible && edits.active == Some(edits.sheets.len() - 1);
         let sheet =

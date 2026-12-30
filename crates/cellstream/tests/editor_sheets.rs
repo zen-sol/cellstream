@@ -547,20 +547,6 @@ fn the_rest_of_every_workbook_stays() {
     assert!(saved_files > 100, "{saved_files}");
 }
 
-// Spec §9.6, "Operazioni": the other File Formats do not have it yet.
-#[test]
-fn xls_is_unsupported() {
-    let options = WriteOptions::default();
-    let mut writer = Writer::create(Vec::new(), Format::Xls, options).unwrap();
-    writer.start_sheet("Data", &[]).unwrap();
-    let mut editor = edit(writer.finish().unwrap());
-    let error = editor
-        .add_sheet("New", SheetOptions::default())
-        .unwrap_err();
-    assert_eq!(error.kind(), ErrorKind::UnsupportedFormat);
-    assert_eq!(editor.sheets().len(), 1);
-}
-
 // Spec §10.1: the new Sheets count in the Memory Budget.
 #[test]
 fn the_new_sheets_count_in_the_memory_budget() {

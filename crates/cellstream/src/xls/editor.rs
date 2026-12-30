@@ -7,16 +7,20 @@ use std::io::{self, BufReader, BufWriter, Read, Seek, Write};
 use std::marker::PhantomData;
 use std::path::Path;
 
+use super::MAX_SHEETS;
 use super::Reader;
 use super::append::{Appended, NewRows, Placed};
 use super::cell::{error_code, number};
 use super::container::STREAM_NAMES;
 use super::decrypt::{ENCRYPTION_STREAM, Rc4Key, encrypted_entries};
-use super::edit_cells::{Cells, Written, survey};
+use super::edit_cells::{Cells, SheetEdit, Written, survey};
 use super::edit_formulas::{NewFormula, link_records, links_of};
+use super::edit_properties::NewTitles;
+use super::edit_sheets::{AddedSheets, NewSheet};
 use super::edit_strings::{NewStrings, StringsEdit, read_globals, scan};
 use super::edit_styles::NewStyles;
 use super::links::Links;
+use super::records::Records;
 use super::records::broken;
 use super::rewrite::{Changes, Edits, Moves};
 use super::sheet::{GRID, MAX_COLUMN, MAX_ROW};
@@ -30,9 +34,12 @@ use crate::cfb::{
 use crate::columns::{DigitWidth, check_default_width};
 use crate::editor::OpenedPath;
 use crate::error::Poison;
+use crate::options::ActiveSheet;
+use crate::sheet_name::check_sheet_name;
 use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use crate::memory::{Charge, MemoryBudget};
 use crate::output::SiblingFile;
@@ -50,7 +57,7 @@ use crate::xlsx::edit_widths::{NewWidths, give_widths};
 use crate::zip_archive::CHUNK;
 use crate::{
     CellInput, CellRange, DocumentProperties, EditOptions, Error, ErrorKind, Font, Format,
-    Location, ReadOptions, Result, SaveOptions, SheetInfo, SheetKind, SheetSelector,
+    Location, ReadOptions, Result, SaveOptions, SheetInfo, SheetKind, SheetOptions, SheetSelector,
     SheetVisibility, Style, StyleId, Value,
 };
 
@@ -98,6 +105,11 @@ pub struct Editor<R> {
     reader: Box<Reader<R>>,
     /// The Sheet that the changes go to, `None` without a worksheet.
     current: Option<usize>,
+    /// The new Sheets in their order, the last ones of `reader.sheets`; which
+    /// one is active, and their bytes in the Memory Budget.
+    new_sheets: Vec<NewSheet>,
+    active: ActiveSheet,
+    new_charge: Charge,
     /// The new content of the changed Cells of each Sheet, by its index.
     changes: BTreeMap<usize, Cells>,
     /// The rows added to each Sheet, by its index, and their buffers in the
@@ -302,9 +314,14 @@ impl<R: Read + Seek> Editor<R> {
             .iter()
             .position(|s| worksheet(s) && s.visibility() == SheetVisibility::Visible)
             .or_else(|| sheets.iter().position(worksheet));
+        // Every `BoundSheet8`, also those of a kind that `sheets` leaves out.
+        let active = ActiveSheet::after(reader.formulas.links().0.len());
         Ok(Self {
             reader,
             current,
+            new_sheets: Vec::new(),
+            active,
+            new_charge: Charge::default(),
             changes: BTreeMap::new(),
             added: BTreeMap::new(),
             added_charge: Charge::default(),
@@ -348,6 +365,91 @@ impl<R: Read + Seek> Editor<R> {
         }
         self.current = Some(index);
         Ok(index)
+    }
+
+    /// Adds a Sheet named `name` after the others, with the `options` of
+    /// [`Writer::start_sheet`](crate::xls::Writer::start_sheet), and returns
+    /// its index. It becomes the current one, and [`sheets`](Self::sheets) has
+    /// it at once: a new Formula can cite it. Its Cells come in any order with
+    /// [`set_cell`](Self::set_cell), and its rows with
+    /// [`append_row`](Self::append_row), from the first one.
+    ///
+    /// The Workbook opens on it only if `options` make it
+    /// [`active`](SheetOptions::active), else where it opened before.
+    ///
+    /// The program that opens the file saved recalculates it, as after a
+    /// change of a Value: `INDIRECT` or `SHEETS` can give another result.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Writer::start_sheet`](crate::xls::Writer::start_sheet) but
+    /// [`ErrorKind::Io`], and then no Sheet is added:
+    ///
+    /// - [`ErrorKind::InvalidValue`] for a name that xls does not accept, or
+    ///   that another Sheet has regardless of case, and for a width that is not
+    ///   a number from 0 to 255;
+    /// - [`ErrorKind::LimitExceeded`] for a name longer than 31 characters,
+    ///   beyond 32,767 Sheets, for a column past the 256 or for frozen panes
+    ///   that leave nothing to scroll;
+    /// - [`ErrorKind::Usage`] for a column given twice, a second new Sheet that
+    ///   is active, or one that is not visible;
+    /// - [`ErrorKind::MemoryBudgetExceeded`] if the Sheet does not fit.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use std::io::Cursor;
+    ///
+    /// use cellstream::{CellInput, EditOptions, SaveOptions, SheetOptions, WriteOptions};
+    ///
+    /// let mut writer = cellstream::xls::Writer::create(Vec::new(), WriteOptions::default())?;
+    /// writer.start_sheet("Data", &[])?;
+    /// let file = Cursor::new(writer.finish()?);
+    ///
+    /// let mut editor = cellstream::xls::Editor::open(file, EditOptions::default())?;
+    /// let options = SheetOptions::default().column_widths(&[(0, 30.0)]).active(true);
+    /// assert_eq!(editor.add_sheet("Summary", options)?, 1);
+    /// editor.append_row([(0, CellInput::new("Total"))])?;
+    /// editor.save(Vec::new(), SaveOptions::default())?;
+    /// # Ok::<(), cellstream::Error>(())
+    /// ```
+    pub fn add_sheet(&mut self, name: &str, options: SheetOptions<'_>) -> Result<usize> {
+        self.poisoned.check()?;
+        let reader = &mut *self.reader;
+        let (names, _) = reader.formulas.links();
+        if names.len() >= MAX_SHEETS {
+            let why = "a Workbook holds at most 32,767 Sheets in xls";
+            return Err(Error::new(ErrorKind::LimitExceeded, why));
+        }
+        check_sheet_name(name, names.iter().map(String::as_str))?;
+        let digit = reader.digit;
+        let default = digit.check_options(options, GRID)?;
+        let mut active = self.active;
+        active.add(options)?;
+        // After the file, and after what a broken one says its Sheets are at.
+        let position = if let Some(last) = self.new_sheets.last() {
+            last.end()
+        } else {
+            let of_file = reader.positions.iter().max().map_or(0, |&at| at + 1);
+            reader.stream.records.stream_len()?.max(of_file)
+        };
+        let budget = &mut reader.budget;
+        // Its name, here and for the Formulas, and what is kept of it.
+        let bytes = size_of::<NewSheet>() + size_of::<SheetInfo>() + 2 * name.len();
+        self.new_charge.add(budget, bytes)?;
+        let new = NewSheet::new(name, options, (default, digit), position, budget)?;
+        let formulas = Arc::get_mut(&mut reader.formulas)
+            .ok_or_else(|| broken("the Formulas of the file are being read"))?;
+        formulas.add_sheet(name.to_owned());
+        let sheet = reader.sheets.len();
+        reader
+            .sheets
+            .push(SheetInfo::new(name.to_owned(), options.visibility));
+        reader.positions.push(position);
+        self.new_sheets.push(new);
+        self.active = active;
+        self.current = Some(sheet);
+        Ok(sheet)
     }
 
     /// Changes the Cell at `row` and `column`, 0-based, of the current Sheet,
@@ -850,8 +952,17 @@ impl<R: Read + Seek> Editor<R> {
         Ok(())
     }
 
-    /// Puts in `streams` the two property streams as the changes leave them.
+    /// Puts in `streams` the two property streams as the changes leave them,
+    /// with the new Sheets among their titles.
     fn change_properties(&mut self, streams: &mut Parts, charge: &mut Charge) -> Result<()> {
+        // Those of the file are its worksheets that are not new.
+        let sheets = &self.reader.sheets;
+        let (of_file, new) = sheets.split_at(sheets.len() - self.new_sheets.len());
+        let worksheets = of_file.iter().filter(|s| s.kind() == SheetKind::Worksheet);
+        let titles = NewTitles {
+            worksheets: worksheets.map(SheetInfo::name).collect(),
+            new: new.iter().map(SheetInfo::name).collect(),
+        };
         let budget = &mut self.reader.budget;
         let file = self.reader.stream.compound_file_mut();
         for name in edit_properties::STREAMS {
@@ -866,7 +977,8 @@ impl<R: Read + Seek> Editor<R> {
             };
             let new = old.transpose().and_then(|old| {
                 let old = old.as_deref();
-                edit_properties::changed(name, old, &self.properties, charge, budget)
+                let edit = (&self.properties, &titles);
+                edit_properties::changed(name, old, edit, charge, budget)
             });
             read.clear(budget);
             let Some(new) = new? else { continue };
@@ -1003,8 +1115,10 @@ impl<R: Read + Seek> Editor<R> {
         let (records, budget) = (&mut reader.stream.records, &mut reader.budget);
         let mut changes = std::mem::take(&mut self.changes);
         let mut added = std::mem::take(&mut self.added);
+        let new_sheets = std::mem::take(&mut self.new_sheets);
         let of_edits = self.style_edits.iter().map(|edit| edit.sheet);
         for sheet in of_edits
+            .chain(reader.sheets.len() - new_sheets.len()..reader.sheets.len())
             .chain(added.keys().copied())
             .chain(self.widths.keys().copied())
             .chain(self.merges.keys().copied())
@@ -1016,7 +1130,10 @@ impl<R: Read + Seek> Editor<R> {
         }
         // Spec §9.6: a change of a Value or a Formula, not of a Style alone,
         // and every added row.
-        let recalculate = !added.is_empty() || changes.values().any(|cells| !cells.is_empty());
+        // A new Sheet counts too (E6).
+        let recalculate = !added.is_empty()
+            || !new_sheets.is_empty()
+            || changes.values().any(|cells| !cells.is_empty());
         let links = self.links.as_ref().filter(|links| links.adds());
         let links = links
             .map(|links| link_records(links, &reader.formulas))
@@ -1045,16 +1162,18 @@ impl<R: Read + Seek> Editor<R> {
             let merges = self.merges.remove(&sheet);
             let merges = merges.map(|(given, _)| MergeEdit::plan(given, name, budget));
             let merges = merges.transpose().map_err(|error| of_sheet(error, name))?;
-            let edit = survey(records, place, cells, merges, &mut styles, charge, budget);
-            let mut edit = edit.map_err(|error| of_sheet(error, name))?;
-            if let Some(given) = self.widths.remove(&sheet) {
-                let digit = DigitWidth::of_font(&reader.normal_font);
-                let position = position.unwrap_or(u64::MAX);
-                let at = Location::default().with_sheet(name);
-                let widths =
-                    edit_widths::plan(records, position, given, digit, &at, charge, budget);
-                edit.widths = widths.map_err(|error| of_sheet(error, name))?;
-            }
+            let widths = self.widths.remove(&sheet);
+            let widths = widths.map(|given| (given, DigitWidth::of_font(&reader.normal_font)));
+            let cells = (cells, merges, widths);
+            let new = position.and_then(|at| new_sheets.iter().find(|new| new.position == at));
+            let edit = match new {
+                Some(new) => {
+                    let records = &mut new.records()?;
+                    plan_sheet(records, place, cells, &mut styles, charge, budget)
+                }
+                None => plan_sheet(records, place, cells, &mut styles, charge, budget),
+            };
+            let edit = edit.map_err(|error| of_sheet(error, name))?;
             replaced = replaced.saturating_add(edit.labels);
             edits.insert(position.unwrap_or_default(), edit);
         }
@@ -1118,6 +1237,11 @@ impl<R: Read + Seek> Editor<R> {
             styles: Some(RefCell::new(styles)),
             recalculate,
             links,
+            sheets: AddedSheets {
+                of_file: reader.formulas.links().0.len() - new_sheets.len(),
+                active: self.active.chosen(),
+                new: new_sheets,
+            },
         })
     }
 
@@ -1181,6 +1305,33 @@ impl<R: Read + Seek> Editor<R> {
         };
         Ok(self.reader.sheets.get(sheet).map_or("", SheetInfo::name))
     }
+}
+
+/// The changed Cells of a Sheet and whether rows are added, its merges and
+/// its column widths.
+type SheetChanges = (
+    (Cells, bool),
+    Option<MergeEdit>,
+    Option<(NewWidths, DigitWidth)>,
+);
+
+/// Finds what the changes of the Cells, `merges` and `widths` of the Sheet at
+/// `place` take from its `records`: [`survey`], then the column widths.
+fn plan_sheet<R: Read + Seek>(
+    records: &mut Records<R>,
+    place: (usize, u64, &str),
+    (cells, merges, widths): SheetChanges,
+    styles: &mut NewStyles,
+    charge: &mut Charge,
+    budget: &mut MemoryBudget,
+) -> Result<SheetEdit> {
+    let mut edit = survey(records, place, cells, merges, styles, charge, budget)?;
+    if let Some((given, digit)) = widths {
+        let (_, position, name) = place;
+        let at = Location::default().with_sheet(name);
+        edit.widths = edit_widths::plan(records, position, given, digit, &at, charge, budget)?;
+    }
+    Ok(edit)
 }
 
 /// What `cell` puts at `row` and `column` of a Workbook with the Date System

@@ -38,6 +38,11 @@ impl FormulaContext {
         Self { sheets, links }
     }
 
+    /// Takes the Sheet `name` that an Editor adds, after the others.
+    pub(in crate::xls) fn add_sheet(&mut self, name: String) {
+        self.sheets.push(name);
+    }
+
     /// The names of the Sheets of every `BoundSheet8`, and the links.
     pub(in crate::xls) fn links(&self) -> (&[String], &LinkTable) {
         (&self.sheets, &self.links)

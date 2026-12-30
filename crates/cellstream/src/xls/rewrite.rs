@@ -12,6 +12,7 @@ use std::collections::BTreeMap;
 use std::io::{self, Read, Seek, Write};
 
 use super::edit_cells::{Output, SheetEdit, SheetPass, check_formats};
+use super::edit_sheets::AddedSheets;
 use super::edit_strings::StringsEdit;
 use super::edit_styles::NewStyles;
 use super::record::{Record, kind};
@@ -40,6 +41,29 @@ pub(super) struct Changes {
     /// position in the Globals Substream where it goes, in place of the one
     /// of the file.
     pub(super) links: Option<(u64, Vec<Record>)>,
+    /// The new Sheets, which go after those of the file.
+    pub(super) sheets: AddedSheets,
+}
+
+/// Where the writing of the stream is, across the file and the new Sheets.
+#[derive(Default)]
+struct At {
+    old: u64,
+    new: u64,
+    /// The position of the BOF of the substream open at the top, and whether
+    /// it is a macro sheet, which is copied as it is (spec §9.6).
+    top: u64,
+    macros: bool,
+    /// The record data, at most the 64 KiB of one.
+    data: Vec<u8>,
+    db_cells: BTreeMap<u64, Vec<u32>>,
+    /// The `ib` of the new `ExtSST`.
+    infos: Vec<(u32, u16)>,
+    /// The `BoundSheet8` and `Window1` records of the file seen so far, and
+    /// whether the substream has had its `Window2`.
+    bounds: usize,
+    windows: usize,
+    window_seen: bool,
 }
 
 /// Spec §9.6: `RecalcId` ([MS-XLS] 2.4.215) with `dwBuild` 0, and `CalcMode`
@@ -147,10 +171,6 @@ impl Moves {
     /// positions, gives the old and the new position of each that stays to
     /// `each`, and returns the length of the new stream and the positions of
     /// the `DBCell` records of each changed Sheet.
-    #[expect(
-        clippy::too_many_lines,
-        reason = "one loop over the records, with what each takes"
-    )]
     fn pass<R: Read + Seek>(
         &self,
         records: &mut Records<R>,
@@ -159,33 +179,71 @@ impl Moves {
         mut each: impl FnMut(u64, u64, &mut MemoryBudget) -> Result<()>,
     ) -> Result<(u64, BTreeMap<u64, Vec<u32>>)> {
         let failed = |source| Error::io("cannot write the output", source);
+        let mut at = At::default();
+        records.seek(0)?;
+        self.substreams(records, &mut at, budget, out, &mut each)?;
+        let end_of_file = at.old;
+        for sheet in &self.changes.sheets.new {
+            at.old = sheet.position;
+            let mut records = sheet.records()?;
+            self.substreams(&mut records, &mut at, budget, out, &mut each)?;
+        }
+        // A position that is not of a Sheet would lose its changes.
+        if at.db_cells.len() != self.changes.edits.len() {
+            return Err(broken("a Sheet is inside another substream"));
+        }
+        let At {
+            old,
+            mut new,
+            mut data,
+            db_cells,
+            ..
+        } = at;
+        each(old, new, budget)?;
+        records.seek(end_of_file)?;
+        data.resize(8 * 1024, 0);
+        loop {
+            let read = records.read_ahead(&mut data)?;
+            if read == 0 {
+                return Ok((new, db_cells));
+            }
+            out.write_all(&data[..read]).map_err(failed)?;
+            new += read as u64;
+        }
+    }
+
+    /// Copies the substreams of `records` from `at` on, as [`pass`](Self::pass)
+    /// does: those of the file, or that of a new Sheet.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one loop over the records, with what each takes"
+    )]
+    fn substreams<R: Read + Seek>(
+        &self,
+        records: &mut Records<R>,
+        at: &mut At,
+        budget: &mut MemoryBudget,
+        out: &mut dyn Write,
+        each: &mut dyn FnMut(u64, u64, &mut MemoryBudget) -> Result<()>,
+    ) -> Result<()> {
+        let failed = |source| Error::io("cannot write the output", source);
         let Changes {
             edits,
             strings,
             styles,
             recalculate: recalculates,
             links,
+            sheets,
         } = &self.changes;
         let mut styles = styles.as_ref().map(RefCell::borrow_mut);
-        records.seek(0)?;
-        // At most the 64 KiB of a record.
-        let mut data = Vec::new();
-        let (mut old, mut new) = (0_u64, 0_u64);
         // The substreams open now.
         let mut depth = 0_usize;
         // The changed Sheet being read, and the position of its BOF.
         let mut sheet: Option<(u64, SheetPass<'_>)> = None;
-        let mut db_cells = BTreeMap::new();
-        // The position of the BOF of the substream open at the top, and
-        // whether it is a macro sheet, which is copied as it is (spec §9.6).
-        let mut top = 0;
-        let mut macros = false;
-        // The `ib` of the new `ExtSST`.
-        let mut infos = Vec::new();
         loop {
             let record = match records.next() {
                 Ok(Some(record))
-                    if depth > 0 || (record == kind::BOF && records.record_start() == old) =>
+                    if depth > 0 || (record == kind::BOF && records.record_start() == at.old) =>
                 {
                     record
                 }
@@ -202,32 +260,33 @@ impl Moves {
                 _ => {}
             }
             if outer == 0
-                && let Some(edit) = edits.get(&old)
+                && let Some(edit) = edits.get(&at.old)
             {
-                let index = self.db_cells.get(&old).map_or(&[][..], Vec::as_slice);
-                sheet = Some((old, SheetPass::new(edit, index)));
+                let index = self.db_cells.get(&at.old).map_or(&[][..], Vec::as_slice);
+                sheet = Some((at.old, SheetPass::new(edit, index)));
             }
             if outer == 0 {
-                top = old;
+                at.top = at.old;
+                at.window_seen = false;
             }
             // The Globals Substream is the first one.
             let strings = strings.as_ref().filter(|_| outer > 0);
-            let in_globals = top == 0 && outer == 1;
+            let in_globals = at.top == 0 && outer == 1;
             let globals = strings.filter(|_| in_globals);
             if in_globals && let Some(styles) = &styles {
-                new += styles.before(old, out)?;
+                at.new += styles.before(at.old, out)?;
             }
             let links = links.as_ref().filter(|_| in_globals && outer > 0);
-            if let Some((at, records)) = links
-                && *at == old
+            if let Some((here, records)) = links
+                && *here == at.old
             {
                 for record in records {
                     record.write_to(out).map_err(failed)?;
-                    new += record.len();
+                    at.new += record.len();
                 }
             }
             if let Some(strings) = globals {
-                new += strings.before(old, new, &mut infos, out)?;
+                at.new += strings.before(at.old, at.new, &mut at.infos, out)?;
             }
             // [MS-XLS] 2.4.117: a stream in clear has no FilePass. An `ExtSST`
             // is written again after new Strings, an `ExternSheet` with new
@@ -235,39 +294,53 @@ impl Moves {
             let mut kept = record != kind::FILE_PASS
                 && (record != kind::EXT_SST || globals.is_none())
                 && (record != kind::EXTERN_SHEET || links.is_none());
+            // The first of each Sheet of the file, in the first window.
+            let window = record == kind::WINDOW2 && outer == 1 && at.top > 0;
+            let first_window2 = window && !std::mem::replace(&mut at.window_seen, true);
             let mut fragment = record;
             loop {
-                data.resize(records.left(), 0);
-                records.read(&mut data)?;
-                let len = 4 + data.len() as u64;
+                at.data.resize(records.left(), 0);
+                records.read(&mut at.data)?;
+                let len = 4 + at.data.len() as u64;
                 let mut replaced = None;
                 if let Some(strings) = globals
                     && record == kind::SST
                 {
-                    replaced = strings.fragment(&mut data, (old, new), &mut infos, out)?;
+                    let place = (at.old, at.new);
+                    replaced = strings.fragment(&mut at.data, place, &mut at.infos, out)?;
                 }
                 if fragment == record {
                     if kept {
-                        self.relocate(record, &mut data);
+                        self.relocate(record, &mut at.data);
                     }
                     // [MS-XLS] 2.4.21 BOF `dt`: 0x0040 for a macro sheet.
                     if outer == 0 {
-                        macros = data.get(2..4) == Some(&[0x40, 0]);
+                        at.macros = at.data.get(2..4) == Some(&[0x40, 0]);
                     }
-                    if *recalculates && outer > 0 && !macros {
-                        recalculate(record, &mut data);
+                    if *recalculates && outer > 0 && !at.macros {
+                        recalculate(record, &mut at.data);
+                    }
+                    if in_globals {
+                        let first = record == kind::WINDOW1 && at.windows == 0;
+                        kept = kept && sheets.globals(record, first, &mut at.data)?;
+                        at.windows += usize::from(record == kind::WINDOW1);
+                    }
+                    // A new Sheet is written selected or not.
+                    let of_file = sheets.new.first().is_none_or(|new| at.top < new.position);
+                    if first_window2 && of_file {
+                        sheets.deselect(&mut at.data);
                     }
                     if let Some(styles) = &mut styles
                         && outer > 0
                     {
                         if in_globals {
-                            kept = kept && styles.change(record, old, &mut data);
-                        } else if top > 0 && kept {
-                            styles.move_chart_fonts(record, &mut data);
+                            kept = kept && styles.change(record, at.old, &mut at.data);
+                        } else if at.top > 0 && kept {
+                            styles.move_chart_fonts(record, &mut at.data);
                         }
-                        if top > 0 && outer == 1 {
+                        if at.top > 0 && outer == 1 {
                             let cells = sheet.is_none();
-                            check_formats((record, &data), cells, styles, top)?;
+                            check_formats((record, &at.data), cells, styles, at.top)?;
                         }
                         if outer == 1
                             && let Some((_, sheet)) = &mut sheet
@@ -277,31 +350,31 @@ impl Moves {
                                 budget: &mut *budget,
                                 out: &mut *out,
                             };
-                            let at = (old, new);
+                            let place = (at.old, at.new);
                             let (before, stays) =
-                                sheet.record(record, &mut data, at, &mut output)?;
-                            new += before;
+                                sheet.record(record, &mut at.data, place, &mut output)?;
+                            at.new += before;
                             kept = stays;
                         }
                     }
                     if kept {
-                        each(old, new, budget)?;
+                        each(at.old, at.new, budget)?;
                     }
                     if let Some(strings) = strings
                         && record == kind::LABEL_SST
                     {
-                        strings.label(&data, kept, top)?;
+                        strings.label(&at.data, kept, at.top)?;
                     }
                 }
-                old += len;
+                at.old += len;
                 if let Some(written) = replaced {
-                    new += written;
+                    at.new += written;
                 } else if kept {
-                    let size: u16 = fit(data.len(), "the size of a record")?;
+                    let size: u16 = fit(at.data.len(), "the size of a record")?;
                     let head = [fragment.to_le_bytes(), size.to_le_bytes()];
                     out.write_all(head.as_flattened()).map_err(failed)?;
-                    out.write_all(&data).map_err(failed)?;
-                    new += 4 + data.len() as u64;
+                    out.write_all(&at.data).map_err(failed)?;
+                    at.new += 4 + at.data.len() as u64;
                 }
                 // What follows the last EOF may not be a record.
                 if depth == 0 || !records.next_fragment()? {
@@ -309,27 +382,20 @@ impl Moves {
                 }
                 fragment = kind::CONTINUE;
             }
+            if in_globals && record == kind::BOUND_SHEET8 {
+                at.bounds += 1;
+                if at.bounds == sheets.of_file {
+                    let relocate = |data: &mut [u8]| self.relocate(kind::BOUND_SHEET8, data);
+                    at.new += sheets.bounds(relocate, out)?;
+                }
+            }
             if depth == 0
-                && let Some((at, sheet)) = sheet.take()
+                && let Some((position, sheet)) = sheet.take()
             {
-                db_cells.insert(at, sheet.db_cells);
+                at.db_cells.insert(position, sheet.db_cells);
             }
         }
-        // A position that is not of a Sheet would lose its changes.
-        if db_cells.len() != edits.len() {
-            return Err(broken("a Sheet is inside another substream"));
-        }
-        each(old, new, budget)?;
-        records.seek(old)?;
-        data.resize(8 * 1024, 0);
-        loop {
-            let read = records.read_ahead(&mut data)?;
-            if read == 0 {
-                return Ok((new, db_cells));
-            }
-            out.write_all(&data[..read]).map_err(failed)?;
-            new += read as u64;
-        }
+        Ok(())
     }
 
     /// Moves the stream positions in the `data` of a `record`, the only ones
