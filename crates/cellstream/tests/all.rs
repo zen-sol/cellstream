@@ -35,6 +35,7 @@ mod editor_ods_styles;
 mod editor_properties;
 mod editor_ranges;
 mod editor_rows;
+mod editor_sheets;
 mod editor_strings;
 mod editor_styles;
 mod editor_widths;

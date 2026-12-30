@@ -16,6 +16,12 @@ const RELATIONSHIPS: &str = "officeDocument/relationships/";
 
 /// The main namespace of Strict, for a part that the Editor adds.
 pub(super) const STRICT_MAIN_NS: &str = "http://purl.oclc.org/ooxml/spreadsheetml/main";
+/// The namespace of relationship ids in markup in Strict.
+pub(super) const STRICT_RELATIONSHIPS_NS: &str =
+    "http://purl.oclc.org/ooxml/officeDocument/relationships";
+/// The relationship to a Worksheet part in Strict.
+pub(super) const STRICT_WORKSHEET_REL: &str =
+    "http://purl.oclc.org/ooxml/officeDocument/relationships/worksheet";
 /// The relationship to the Shared Strings Table part in Strict.
 pub(super) const STRICT_SHARED_STRINGS_REL: &str =
     "http://purl.oclc.org/ooxml/officeDocument/relationships/sharedStrings";

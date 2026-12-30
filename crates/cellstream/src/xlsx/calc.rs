@@ -1,18 +1,53 @@
 //! The Workbook part of an edited xlsx whose Cached Results are taken away:
-//! it computes again when it opens (spec §9.6).
+//! it computes again when it opens, and lists the new Sheets (spec §9.6).
 
+use std::collections::BTreeSet;
 use std::io::{BufRead, Write};
 
 use super::corrupt;
 use super::package::{
     CALC_FEATURE_NAMES, CALC_FEATURES_NS, CALC_FEATURES_URI, MAIN_NS, push_calc_features,
-    push_calc_features_ext, push_feature,
+    push_calc_features_ext, push_feature, push_sheet,
 };
 use super::rewrite::Part;
-use crate::Result;
 use crate::memory::MemoryBudget;
 use crate::xml_reader::{Element, XmlEvent, XmlReader};
 use crate::zip_archive::ZipArchive;
+use crate::{Result, SheetInfo};
+
+/// What changes in the Workbook part.
+pub(super) struct WorkbookEdit<'a> {
+    /// It has a Formula, so it computes again when it opens.
+    pub(super) calculate: bool,
+    /// It takes the calculation features of `LET` and `LAMBDA`.
+    pub(super) features: bool,
+    /// The new Sheets, each with the id of its relationship.
+    pub(super) sheets: Vec<(&'a SheetInfo, &'a str)>,
+    /// The namespace of those ids.
+    pub(super) relationships: &'static str,
+    /// The `activeTab`, if it changes.
+    pub(super) active: Option<usize>,
+    /// How many `<sheet>` the part has.
+    pub(super) tabs: usize,
+}
+
+impl WorkbookEdit<'_> {
+    /// The `activeTab` that takes the place of that of `view`, the first
+    /// `workbookView`: one past the end, which opens the first Sheet (spec
+    /// §9.1), does not come to mean a new one.
+    fn active_tab(&self, view: &Element<'_>) -> Result<Option<usize>> {
+        if self.active.is_some() {
+            return Ok(self.active);
+        }
+        let old = view.attribute(None, "activeTab")?;
+        let old = old.and_then(|old| old.trim().parse::<usize>().ok());
+        let new = self.tabs..self.tabs.saturating_add(self.sheets.len());
+        Ok(old.filter(|old| new.contains(old)).map(|_| 0))
+    }
+}
+
+/// The last `sheetId` that Excel takes ([MS-OI29500] 2.1.578).
+const MAX_SHEET_ID: usize = 65_534;
 
 /// The children of `workbook` that come after `calcPr` ([ECMA-376-1]
 /// §18.2.27).
@@ -38,9 +73,44 @@ struct Has {
     /// calculation features (3) and the `calcFeatures` in it (4).
     features: usize,
     names: [bool; CALC_FEATURE_NAMES.len()],
+    /// A `workbookView` that says the active Sheet, the first.
+    view: bool,
+    /// The `sheetId` of the Sheets.
+    ids: BTreeSet<usize>,
+    /// The new Sheets are written.
+    sheets: bool,
 }
 
 impl Has {
+    /// The `<sheet>` of the new Sheets of `edit`, each with a `sheetId` past
+    /// those met, as in Excel, or the first free one if there is none.
+    fn new_sheets(&mut self, edit: &WorkbookEdit<'_>) -> String {
+        self.sheets = true;
+        let mut xml = String::new();
+        for &(sheet, relationship) in &edit.sheets {
+            let next = self.ids.last().map_or(1, |last| last.saturating_add(1));
+            let next = Some(next).filter(|next| *next <= MAX_SHEET_ID);
+            let id = next.or_else(|| (1..=MAX_SHEET_ID).find(|id| !self.ids.contains(id)));
+            let id = id.unwrap_or(MAX_SHEET_ID);
+            self.ids.insert(id);
+            let info = (sheet.name(), sheet.visibility());
+            push_sheet(&mut xml, &self.prefix, info, id, relationship);
+            // The root may bind another prefix, or none.
+            xml.extend([" xmlns:r=\"", edit.relationships, "\"/>"]);
+        }
+        xml
+    }
+
+    /// `bookViews`, if the part has passed its place without one and the
+    /// Workbook opens on the Sheet `active`.
+    fn views(&mut self, active: Option<usize>) -> String {
+        let active = active.filter(|_| !std::mem::replace(&mut self.view, true));
+        let p = &self.prefix;
+        active.map_or(String::new(), |active| {
+            format!("<{p}bookViews><{p}workbookView activeTab=\"{active}\"/></{p}bookViews>")
+        })
+    }
+
     /// `calcPr`, if the part has passed its place without one. Without
     /// `calcMode` the calculation is automatic ([ECMA-376-1] §18.2.2).
     fn calc_pr(&mut self) -> String {
@@ -52,8 +122,9 @@ impl Has {
 }
 
 /// Writes to the entry `name` of `zip` the Workbook part read by `xml`, with
-/// `fullCalcOnLoad` in automatic mode and, with `features`, the calculation
-/// features of `LET` and `LAMBDA` that it does not have.
+/// the changes of `edit`: `fullCalcOnLoad` in automatic mode, the calculation
+/// features that it does not have, the new Sheets after the others and the
+/// Sheet it opens on, that of its first window (spec §9.1).
 #[expect(
     clippy::too_many_lines,
     reason = "one loop over the elements of the part reads best whole"
@@ -62,12 +133,18 @@ pub(super) fn workbook<B: BufRead, W: Write>(
     mut xml: XmlReader<B, true>,
     zip: &mut ZipArchive<W>,
     name: &str,
-    features: bool,
+    edit: &WorkbookEdit<'_>,
     budget: &mut MemoryBudget,
 ) -> Result<()> {
+    let features = edit.features;
     let mut out = Part::start(zip, name)?;
-    let mut has = Has::default();
+    let mut has = Has {
+        // Not needed is as there already.
+        calc_pr: !edit.calculate,
+        ..Has::default()
+    };
     let mut depth = 0_usize;
+    let (mut in_views, mut in_sheets) = (false, false);
     // Which of the three elements of the features is open.
     let (mut in_list, mut in_ext) = (false, false);
     // The prefix of the open `calcFeatures`.
@@ -87,7 +164,12 @@ pub(super) fn workbook<B: BufRead, W: Write>(
                     let prefix = element.name().strip_suffix("workbook");
                     prefix.unwrap_or_default().clone_into(&mut has.prefix);
                 } else if depth == 2 {
-                    if element.is(MAIN_NS, "calcPr") {
+                    in_views = element.is(MAIN_NS, "bookViews");
+                    in_sheets = element.is(MAIN_NS, "sheets");
+                    if in_sheets {
+                        before = has.views(edit.active);
+                        new_tag = open(&element, !edit.sheets.is_empty(), &mut end)?;
+                    } else if edit.calculate && element.is(MAIN_NS, "calcPr") {
                         has.calc_pr = true;
                         let set = [("fullCalcOnLoad", "1")];
                         let mut tag = element.start_tag(&["calcMode"], &set)?;
@@ -102,6 +184,21 @@ pub(super) fn workbook<B: BufRead, W: Write>(
                         (has.features, in_list) = (depth, true);
                         new_tag = open(&element, features, &mut end)?;
                     }
+                } else if depth == 3 && in_views && element.is(MAIN_NS, "workbookView") {
+                    if !std::mem::replace(&mut has.view, true)
+                        && let Some(active) = edit.active_tab(&element)?
+                    {
+                        let active = active.to_string();
+                        let mut tag = element.start_tag(&[], &[("activeTab", &active)])?;
+                        if element.is_self_closing() {
+                            tag.insert(tag.len() - 1, '/');
+                        }
+                        new_tag = Some(tag);
+                    }
+                } else if depth == 3 && in_sheets && element.is(MAIN_NS, "sheet") {
+                    let id = element.attribute(None, "sheetId")?;
+                    has.ids
+                        .extend(id.and_then(|id| id.trim().parse::<usize>().ok()));
                 } else if depth == 3 && in_list && element.is(MAIN_NS, "ext") {
                     let uri = element.attribute(None, "uri")?;
                     if uri.is_some_and(|uri| uri.eq_ignore_ascii_case(CALC_FEATURES_URI)) {
@@ -149,6 +246,9 @@ pub(super) fn workbook<B: BufRead, W: Write>(
                             push_calc_features(&mut new, true);
                         }
                     }
+                    2 if std::mem::take(&mut in_sheets) && !has.sheets => {
+                        new = has.new_sheets(edit);
+                    }
                     2 if std::mem::take(&mut in_list) => {
                         if features && has.features < 3 {
                             push_calc_features_ext(&mut new, &has.prefix);
@@ -177,6 +277,9 @@ pub(super) fn workbook<B: BufRead, W: Write>(
             }
             XmlEvent::Text(_) | XmlEvent::Other => out.write(xml.raw())?,
         }
+    }
+    if !edit.sheets.is_empty() && !has.sheets {
+        return Err(corrupt(name, "the part has no sheets"));
     }
     xml.release(budget);
     out.finish()

@@ -195,6 +195,7 @@ impl<R: Read + Seek> Reader<R> {
             parts,
             date1904,
             strict,
+            tabs: _,
         } = book;
         // Spec §9.1: missing Theme and styles.xml are tolerated.
         let theme = read_theme(&mut zip, theme_part.as_deref(), &mut budget)?;
@@ -553,9 +554,10 @@ impl<R> Opened<R> {
         self.relationships.target_of(METADATA_REL)
     }
 
-    /// Three ids that no relationship of the Workbook part has.
+    /// The first three ids that no relationship of the Workbook part has.
     pub(super) fn free_relationship_ids(&self) -> [String; 3] {
-        self.relationships.free_ids()
+        let mut ids = self.relationships.free_ids();
+        std::array::from_fn(|_| ids.next().unwrap_or_default())
     }
 }
 
@@ -580,13 +582,13 @@ impl<R: Read + Seek> Opened<R> {
         let signed = package.list.iter().any(|r| r.kind == SIGNATURE_ORIGIN_REL);
         let workbook = package.office_document()?;
         // Spec §9.6: the Editor gives one to each property part without.
-        let unlinked = package.free_ids();
-        let linked = [&CORE_PROPERTIES, &EXTENDED_PROPERTIES, &CUSTOM_PROPERTIES]
-            .map(|part| package.target_of(part.relationship).is_some());
-        let property_ids = std::array::from_fn(|at| {
-            let id: &String = &unlinked[at];
-            (!linked[at]).then(|| id.clone())
-        });
+        let property_ids = {
+            let mut unlinked = package.free_ids();
+            [&CORE_PROPERTIES, &EXTENDED_PROPERTIES, &CUSTOM_PROPERTIES].map(|part| {
+                let linked = package.target_of(part.relationship).is_some();
+                unlinked.next().filter(|_| !linked)
+            })
+        };
         // Spec §5.6: without the relationship, where Excel writes the part.
         let property_parts =
             [&CORE_PROPERTIES, &EXTENDED_PROPERTIES, &CUSTOM_PROPERTIES].map(|part| {
@@ -764,18 +766,11 @@ impl Relationships {
             .and_then(|relationship| relationship.target.clone())
     }
 
-    /// Three ids that no relationship has.
-    fn free_ids(&self) -> [String; 3] {
-        let mut n = self.list.len();
-        std::array::from_fn(|_| {
-            loop {
-                n += 1;
-                let id = format!("rId{n}");
-                if self.get(&id).is_none() {
-                    return id;
-                }
-            }
-        })
+    /// Ids that no relationship has, always the same.
+    pub(super) fn free_ids(&self) -> impl Iterator<Item = String> {
+        (self.list.len().saturating_add(1)..)
+            .map(|n| format!("rId{n}"))
+            .filter(|id| self.get(id).is_none())
     }
 
     /// The first relationship in the file with the id `id`.
@@ -825,6 +820,9 @@ pub(super) struct WorkbookPart {
     pub(super) parts: Vec<Option<String>>,
     date1904: bool,
     pub(super) strict: bool,
+    /// How many `<sheet>` it has, also of the kinds that are skipped: what
+    /// `activeTab` counts.
+    pub(super) tabs: usize,
 }
 
 impl WorkbookPart {
@@ -857,6 +855,7 @@ fn read_workbook<R: Read + Seek>(
         parts: Vec::new(),
         date1904: false,
         strict: false,
+        tabs: 0,
     };
     // The Sheets stay with the Reader: the charges, of the strings and of
     // the capacity of the two lists, are given back only if reading fails.
@@ -893,7 +892,6 @@ fn parse_workbook<B: std::io::BufRead>(
     // [ECMA-376-1] §18.2.30 workbookView: the `activeTab` of the first one,
     // among every `<sheet>`; `bookViews` comes before `sheets` (§18.2.27).
     let mut active_tab = None;
-    let mut tab = 0_u32;
     loop {
         let sheet = match xml.next(budget)? {
             XmlEvent::Start(element) => {
@@ -936,8 +934,8 @@ fn parse_workbook<B: std::io::BufRead>(
                         None
                     }
                     3 if in_sheets && element.is(MAIN_NS, "sheet") => {
-                        let is_active = active_tab == Some(tab);
-                        tab = tab.saturating_add(1);
+                        let is_active = active_tab == u32::try_from(workbook.tabs).ok();
+                        workbook.tabs = workbook.tabs.saturating_add(1);
                         // [ECMA-376-1] §18.2.19 sheet, §18.18.68 ST_SheetState.
                         let relationship = element
                             .attribute(Some(RELATIONSHIPS_NS), "id")?

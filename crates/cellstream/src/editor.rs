@@ -8,7 +8,7 @@ use crate::memory::MemoryBudget;
 use crate::reader::{detect_format, open_file};
 use crate::{
     CellInput, CellRange, DocumentProperties, EditOptions, Error, ErrorKind, Format, Result,
-    SaveOptions, SheetInfo, SheetSelector, Style, StyleId, csv, ods, xls, xlsx,
+    SaveOptions, SheetInfo, SheetOptions, SheetSelector, Style, StyleId, csv, ods, xls, xlsx,
 };
 
 /// The path of an opened Workbook, fixed at the opening (spec §9.6).
@@ -35,6 +35,11 @@ impl OpenedPath {
     pub(crate) fn file_for(self, to: &Path) -> Option<PathBuf> {
         (std::path::absolute(to).ok() == Some(self.path)).then_some(self.file)
     }
+}
+
+/// The error of `format`, whose Sheets cannot be changed yet.
+fn no_sheets(format: &str) -> Error {
+    not_yet("Sheets", format)
 }
 
 /// The error of `format`, whose column widths cannot be changed yet.
@@ -158,6 +163,26 @@ impl<R: Read + Seek> Editor<R> {
             Self::Ods(editor) => editor.select_sheet(sheet),
             Self::Xls(editor) => editor.select_sheet(sheet),
             Self::Csv(editor) => editor.select_sheet(sheet),
+        }
+    }
+
+    /// Adds a Sheet named `name` after the others, with the `options` of a
+    /// Writer, and returns its index. It becomes the current one, and
+    /// [`sheets`](Self::sheets) has it at once: its Cells come with
+    /// [`set_cell`](Self::set_cell) and [`append_row`](Self::append_row). The
+    /// Workbook opens on it only if `options` make it
+    /// [`active`](SheetOptions::active), else where it opened before.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::UnsupportedFormat`] for ods and xls, for now, and those of
+    /// [`xlsx::Editor::add_sheet`].
+    pub fn add_sheet(&mut self, name: &str, options: SheetOptions<'_>) -> Result<usize> {
+        match self {
+            Self::Xlsx(editor) => editor.add_sheet(name, options),
+            Self::Ods(_) => Err(no_sheets("ods")),
+            Self::Xls(_) => Err(no_sheets("xls")),
+            Self::Csv(_) => Err(no_sheets("csv")),
         }
     }
 

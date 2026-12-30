@@ -7,6 +7,7 @@ use std::io::{BufRead, Write};
 
 use super::custom::{self, CUSTOM_NS, VT_NS};
 use super::edit_strings::{Added, Root, edit_root};
+use super::edit_titles::Titles;
 use super::package::{CORE_PROPERTIES, CUSTOM_PROPERTIES, DECLARATION, EXTENDED_PROPERTIES, Part};
 use super::strict::property_uri;
 use super::{core, corrupt};
@@ -119,14 +120,15 @@ impl PropertyEdit {
 
     /// Writes to the entry `name` of `zip` the part `part` read by `xml`,
     /// changed; `before` has the `pid` of each custom property of the file,
-    /// by the key of its name.
+    /// by the key of its name, and `titles` the list of the Sheets, if it
+    /// changes too.
     pub(super) fn write<B: BufRead, W: Write>(
         &self,
         part: PropertyPart,
         xml: XmlReader<B, true>,
         zip: &mut ZipArchive<W>,
         name: &str,
-        (strict, before): (bool, &HashMap<String, u64>),
+        (strict, before, titles): (bool, &HashMap<String, u64>, Option<&Titles>),
         budget: &mut MemoryBudget,
     ) -> Result<()> {
         let Some(layout) = part.layout() else {
@@ -157,6 +159,14 @@ impl PropertyEdit {
             add: Added::Verbatim(&added),
         };
         edit_root(xml, zip, name, &root, budget, |child| {
+            if let Some(titles) = titles {
+                if child.is(core::EXTENDED_NS, "HeadingPairs") {
+                    return Ok(Some(titles.headings.clone()));
+                }
+                if child.is(core::EXTENDED_NS, "TitlesOfParts") {
+                    return Ok(Some(titles.titles.clone()));
+                }
+            }
             let gone = layout
                 .property_of(child)
                 .is_some_and(|field| self.clear || field.is_set(&self.set));

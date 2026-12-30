@@ -229,10 +229,108 @@ fn edit_merges(
     Ok(emptied)
 }
 
+/// Adds a Sheet like `source` with `editor`, active or not, with its Values
+/// and merges but no Formula and no Style, and returns what it holds.
+fn add_sheet(
+    editor: &mut Editor<Cursor<Vec<u8>>>,
+    source: &Sheet,
+    active: bool,
+) -> cellstream::Result<Sheet> {
+    let mut sheet = Sheet {
+        name: "Added by the Editor".into(),
+        cells: BTreeMap::new(),
+        row_styles: BTreeMap::new(),
+        merges: Vec::new(),
+        ..source.clone()
+    };
+    let widths: Vec<_> = sheet.widths.iter().map(|(&c, &w)| (c, w)).collect();
+    editor.add_sheet(&sheet.name, options_of(&sheet, &widths).active(active))?;
+    for (&at, cell) in &source.cells {
+        let input = match &cell.rich_text {
+            Some(rich_text) => CellInput::new(rich_text),
+            None => CellInput::new(cell.value.as_value()),
+        };
+        editor.set_cell(at.0, at.1, input)?;
+        let cell = Cell {
+            style: None,
+            formula: None,
+            ..cell.clone()
+        };
+        sheet.cells.insert(at, cell);
+    }
+    edit_merges(editor, &mut sheet, source)?;
+    Ok(sheet)
+}
+
+/// The options of `sheet`, whose column widths are `widths`.
+fn options_of<'a>(sheet: &Sheet, widths: &'a [(u16, f64)]) -> SheetOptions<'a> {
+    let mut options = SheetOptions::from(widths)
+        .visibility(sheet.visibility)
+        .frozen_panes(sheet.frozen_panes.0, sheet.frozen_panes.1);
+    if let Some(width) = sheet.default_width {
+        options = options.default_column_width(width);
+    }
+    if let Some(orientation) = sheet.page_orientation {
+        options = options.page_orientation(orientation);
+    }
+    options
+}
+
+/// Gives the Cells of `sheet`, the current one of `editor`, the Values of
+/// `source`, and returns the Cells that took one.
+fn edit_cells(
+    editor: &mut Editor<Cursor<Vec<u8>>>,
+    sheet: &mut Sheet,
+    source: &Sheet,
+) -> cellstream::Result<HashSet<(u32, u16)>> {
+    // A covered Cell and one of an array are refused or empty the others.
+    let mut fixed = array_cells(sheet);
+    let covered = sheet
+        .merges
+        .iter()
+        .flat_map(|&range| positions(range).skip(1));
+    fixed.extend(covered);
+    let mut new = HashSet::new();
+    // The Cells of the file take the first Values, the new ones the rest.
+    let targets: Vec<_> = sheet.cells.keys().chain(source.cells.keys()).collect();
+    let targets: Vec<(u32, u16)> = targets.into_iter().copied().collect();
+    for (&to, from) in targets.iter().zip(source.cells.values()) {
+        if fixed.contains(&to) {
+            continue;
+        }
+        let style = sheet.cells.get(&to).and_then(|cell| cell.style.as_ref());
+        // The Editor replaces a Number Format that does not show a date,
+        // the Writer keeps the one it is given (D8).
+        let is_date = matches!(
+            from.value,
+            Owned::Date(_) | Owned::DateTime(_) | Owned::Duration(_)
+        );
+        if is_date && style.is_some_and(|style| style.number_format.is_some()) {
+            continue;
+        }
+        let input = match &from.rich_text {
+            Some(rich_text) => CellInput::new(rich_text),
+            None => CellInput::new(from.value.as_value()),
+        };
+        editor.set_cell(to.0, to.1, input)?;
+        new.insert(to);
+        let cell = sheet.cells.entry(to).or_insert(Cell {
+            value: Owned::Empty,
+            rich_text: None,
+            style: None,
+            formula: None,
+        });
+        cell.value = from.value.clone();
+        cell.rich_text.clone_from(&from.rich_text);
+        cell.formula = None;
+    }
+    Ok(new)
+}
+
 /// Writes `workbook` in `format`, changes its Cells and those of `edits` with
 /// an Editor, taking the Values of `edits` and in xlsx its column widths and
-/// merges, and reads it back: the same as `workbook` with those, without any
-/// Cached Result but in xls (§9.6).
+/// merges, and its last Sheet as a new one, and reads it back: the same as
+/// `workbook` with those, without any Cached Result but in xls (§9.6).
 pub(crate) fn check_edited(
     format: Format,
     workbook: &Workbook,
@@ -259,55 +357,33 @@ pub(crate) fn check_edited(
             changed |=
                 edit_merges(&mut editor, sheet, source).map_err(|error| fail("merges", &error))?;
         }
-        // A covered Cell and one of an array are refused or empty the others.
-        let mut fixed = array_cells(sheet);
-        let covered = sheet
-            .merges
-            .iter()
-            .flat_map(|&range| positions(range).skip(1));
-        fixed.extend(covered);
-        // The Cells of the file take the first Values, the new ones the rest.
-        let targets: Vec<_> = sheet.cells.keys().chain(source.cells.keys()).collect();
-        let targets: Vec<(u32, u16)> = targets.into_iter().copied().collect();
-        for (&to, from) in targets.iter().zip(source.cells.values()) {
-            if fixed.contains(&to) {
-                continue;
-            }
-            let style = sheet.cells.get(&to).and_then(|cell| cell.style.as_ref());
-            // The Editor replaces a Number Format that does not show a date,
-            // the Writer keeps the one it is given (D8).
-            let is_date = matches!(
-                from.value,
-                Owned::Date(_) | Owned::DateTime(_) | Owned::Duration(_)
-            );
-            if is_date && style.is_some_and(|style| style.number_format.is_some()) {
-                continue;
-            }
-            let input = match &from.rich_text {
-                Some(rich_text) => CellInput::new(rich_text),
-                None => CellInput::new(from.value.as_value()),
-            };
-            editor
-                .set_cell(to.0, to.1, input)
-                .map_err(|error| fail("set_cell", &error))?;
-            changed = true;
-            if let Some(new) = new.get_mut(at) {
-                new.insert(to);
-            }
-            let cell = sheet.cells.entry(to).or_insert(Cell {
-                value: Owned::Empty,
-                rich_text: None,
-                style: None,
-                formula: None,
-            });
-            cell.value = from.value.clone();
-            cell.rich_text.clone_from(&from.rich_text);
-            cell.formula = None;
+        let cells =
+            edit_cells(&mut editor, sheet, source).map_err(|error| fail("set_cell", &error))?;
+        changed |= !cells.is_empty();
+        if let Some(new) = new.get_mut(at) {
+            *new = cells;
         }
         // The other File Formats do not change them yet (#889 12.8i, 12.8p).
         if format == Format::Xlsx {
             edit_widths(&mut editor, sheet, source).map_err(|error| fail("widths", &error))?;
         }
+    }
+    // The other File Formats do not add them yet (#889 12.8l, 12.8s).
+    if format == Format::Xlsx
+        && let Some(source) = edits.sheets.last()
+    {
+        let visible = source.visibility == SheetVisibility::Visible;
+        let active = visible && edits.active == Some(edits.sheets.len() - 1);
+        let sheet =
+            add_sheet(&mut editor, source, active).map_err(|error| fail("add_sheet", &error))?;
+        new.truncate(expected.sheets.len());
+        new.resize(expected.sheets.len(), HashSet::new());
+        new.push(sheet.cells.keys().copied().collect());
+        if active {
+            expected.active = Some(expected.sheets.len());
+        }
+        expected.sheets.push(sheet);
+        changed = true;
     }
     let saved = editor
         .save(Vec::new(), SaveOptions::default())
@@ -400,16 +476,7 @@ fn write(format: Format, workbook: &Workbook) -> cellstream::Result<Vec<u8>> {
     let mut writer = Writer::create(Vec::new(), format, options)?;
     for (at, sheet) in workbook.sheets.iter().enumerate() {
         let widths: Vec<(u16, f64)> = sheet.widths.iter().map(|(&c, &w)| (c, w)).collect();
-        let mut options = SheetOptions::from(&widths)
-            .visibility(sheet.visibility)
-            .frozen_panes(sheet.frozen_panes.0, sheet.frozen_panes.1)
-            .active(workbook.active == Some(at));
-        if let Some(width) = sheet.default_width {
-            options = options.default_column_width(width);
-        }
-        if let Some(orientation) = sheet.page_orientation {
-            options = options.page_orientation(orientation);
-        }
+        let options = options_of(sheet, &widths).active(workbook.active == Some(at));
         writer.start_sheet(&sheet.name, options)?;
         for &range in &sheet.merges {
             writer.merge_cells(range)?;

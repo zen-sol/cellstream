@@ -555,7 +555,9 @@ impl<'a> SheetOptions<'a> {
     /// Workbook; ignored in a csv. By default it is the first visible one. A
     /// second active Sheet, or one that is not visible, is an
     /// [`ErrorKind::Usage`] of
-    /// [`Writer::start_sheet`](crate::Writer::start_sheet). Excel ignores the
+    /// [`Writer::start_sheet`](crate::Writer::start_sheet). A Sheet of
+    /// [`Editor::add_sheet`](crate::Editor::add_sheet) takes the place of the
+    /// active one of the file. Excel ignores the
     /// active Sheet of an ods, and shows the first one; `LibreOffice` does not.
     #[must_use]
     pub fn active(mut self, active: bool) -> Self {
@@ -648,7 +650,7 @@ impl FirstPageSetup {
 /// The active Sheet of a Workbook being written (spec §9.0): the one of
 /// [`SheetOptions::active`], or the first visible. Excel shows the active
 /// Sheet of an xlsx even if it is hidden.
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct ActiveSheet {
     sheets: usize,
     chosen: Option<usize>,
@@ -656,6 +658,20 @@ pub(crate) struct ActiveSheet {
 }
 
 impl ActiveSheet {
+    /// None chosen yet, among the Sheets that come after the `sheets` that an
+    /// existing Workbook has.
+    pub(crate) fn after(sheets: usize) -> Self {
+        Self {
+            sheets,
+            ..Self::default()
+        }
+    }
+
+    /// The index of the Sheet given as active, if any.
+    pub(crate) fn chosen(&self) -> Option<usize> {
+        self.chosen
+    }
+
     /// Counts the next Sheet, with its `options`: called after its other
     /// checks, since an error leaves it out.
     ///
