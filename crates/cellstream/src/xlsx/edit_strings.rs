@@ -388,6 +388,9 @@ pub(crate) struct Root<'a> {
 #[derive(Clone, Copy)]
 pub(crate) enum Added<'a> {
     Elements(&'a [&'a str]),
+    /// Elements written as they are, prefixes and namespaces included; what
+    /// `replace` gives in such a part is not prefixed either.
+    Verbatim(&'a str),
     /// The entries of a Shared Strings Table, flushed.
     Strings(&'a SharedStrings),
 }
@@ -403,6 +406,10 @@ impl Added<'_> {
         match self {
             Self::Elements(elements) => {
                 push_prefixed(out, elements, prefix);
+                Ok(())
+            }
+            Self::Verbatim(elements) => {
+                out.extend_from_slice(elements.as_bytes());
                 Ok(())
             }
             Self::Strings(strings) => {
@@ -459,7 +466,9 @@ pub(crate) fn edit_root<B: BufRead, W: Write>(
                         added = true;
                     }
                     if let Some(new) = replace(&element)? {
-                        push_prefixed(&mut out, &[&new], &prefix);
+                        let verbatim = matches!(root.add, Added::Verbatim(_));
+                        let prefix = if verbatim { "" } else { &prefix };
+                        push_prefixed(&mut out, &[&new], prefix);
                         skipping = true;
                     }
                 }

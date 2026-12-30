@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 use crate::memory::MemoryBudget;
 use crate::reader::{detect_format, open_file};
 use crate::{
-    CellInput, CellRange, EditOptions, Error, ErrorKind, Format, Result, SaveOptions, SheetInfo,
-    SheetSelector, Style, StyleId, csv, ods, xls, xlsx,
+    CellInput, CellRange, DocumentProperties, EditOptions, Error, ErrorKind, Format, Result,
+    SaveOptions, SheetInfo, SheetSelector, Style, StyleId, csv, ods, xls, xlsx,
 };
 
 /// The path of an opened Workbook, fixed at the opening (spec §9.6).
@@ -45,6 +45,11 @@ fn no_widths(format: &str) -> Error {
 /// The error of `format`, whose merged Cells cannot be changed yet.
 fn no_merges(format: &str) -> Error {
     not_yet("merged Cells", format)
+}
+
+/// The error of `format`, whose Document Properties cannot be changed yet.
+fn no_properties(format: &str) -> Error {
+    not_yet("Document Properties", format)
 }
 
 fn not_yet(what: &str, format: &str) -> Error {
@@ -323,6 +328,38 @@ impl<R: Read + Seek> Editor<R> {
             Self::Ods(_) => Err(no_merges("ods")),
             Self::Xls(_) => Err(no_merges("xls")),
             Self::Csv(_) => Err(no_merges("csv")),
+        }
+    }
+
+    /// Changes the Document Properties of the Workbook that `properties` has,
+    /// the custom ones one by one, by name; the others stay as they are.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::UnsupportedFormat`] for ods and xls, for now, and those of
+    /// [`xlsx::Editor::set_properties`].
+    pub fn set_properties(&mut self, properties: DocumentProperties) -> Result<()> {
+        match self {
+            Self::Xlsx(editor) => editor.set_properties(properties),
+            Self::Ods(_) => Err(no_properties("ods")),
+            Self::Xls(_) => Err(no_properties("xls")),
+            Self::Csv(_) => Err(no_properties("csv")),
+        }
+    }
+
+    /// Takes away every Document Property of the Workbook, dates and custom
+    /// ones included.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::UnsupportedFormat`] for ods and xls, for now, and those of
+    /// [`xlsx::Editor::clear_properties`].
+    pub fn clear_properties(&mut self) -> Result<()> {
+        match self {
+            Self::Xlsx(editor) => editor.clear_properties(),
+            Self::Ods(_) => Err(no_properties("ods")),
+            Self::Xls(_) => Err(no_properties("xls")),
+            Self::Csv(_) => Err(no_properties("csv")),
         }
     }
 

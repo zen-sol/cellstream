@@ -8,7 +8,8 @@ use crate::properties::Field;
 use crate::properties::xml::{DC_NS, Keywords, Layout};
 
 /// The namespaces of the Core Properties part ([ECMA-376-2] Annex E).
-const CORE_NS: &str = "http://schemas.openxmlformats.org/package/2006/metadata/core-properties";
+pub(super) const CORE_NS: &str =
+    "http://schemas.openxmlformats.org/package/2006/metadata/core-properties";
 const DCTERMS_NS: &str = "http://purl.org/dc/terms/";
 /// The namespace of `docProps/app.xml` ([ECMA-376-1] §22.2), Transitional.
 pub(super) const EXTENDED_NS: &str =
