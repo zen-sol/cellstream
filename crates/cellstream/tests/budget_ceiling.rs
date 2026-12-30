@@ -204,14 +204,14 @@ const SHORT: u32 = 10_000;
 /// the appended rows.
 const SLACK: usize = 16 * 1024;
 
-/// Spec §10.1 (#889 12.4d, 12.5f, 12.6h): an edit of an xlsx, of an ods or of
-/// an xls holds no more for a file four times as long, nor for four times as
-/// many appended rows. Every String is its own, so the Shared Strings Table of
+/// Spec §10.1 (#889 12.4d, 12.5f, 12.6h, 12.7b): an edit of an xlsx, of an
+/// ods, of an xls or of a csv holds no more for a file four times as long, nor
+/// for four times as many appended rows. Every String is its own, so the Shared Strings Table of
 /// the xlsx and of the xls grows with the rows.
 fn an_edit_does_not_grow_with_the_file() {
-    for format in [Format::Xlsx, Format::Ods, Format::Xls] {
+    for format in [Format::Xlsx, Format::Ods, Format::Xls, Format::Csv] {
         let (short, long) = (editable(format, SHORT), editable(format, 4 * SHORT));
-        let base = edit_peak(&short, SHORT);
+        let base = edit_peak(format, &short, SHORT);
         // An xls also keeps where each block of 32 rows is, and its `DBCell`:
         // 2,048 of them at most in the whole grid; and of each added row where
         // it waits, 65,536 at most (spec §9.6).
@@ -224,7 +224,7 @@ fn an_edit_does_not_grow_with_the_file() {
             (&long, SHORT, "the file"),
             (&short, 4 * SHORT, "the appended rows"),
         ] {
-            let peak = edit_peak(file, appended);
+            let peak = edit_peak(format, file, appended);
             let index = blocks + per_row * (appended - SHORT) as usize;
             assert!(
                 peak <= base + SLACK + index,
@@ -257,10 +257,11 @@ fn editable(format: Format, rows: u32) -> File {
 
 /// The peak of an edit of `file`: a String that nothing else uses is
 /// replaced, `appended` rows are added, and the Workbook is saved.
-fn edit_peak(mut file: &File, appended: u32) -> usize {
+fn edit_peak(format: Format, mut file: &File, appended: u32) -> usize {
     file.rewind().unwrap();
     peak(|| {
-        let mut editor = Editor::open(file, EditOptions::default()).unwrap();
+        let options = EditOptions::default().format(format);
+        let mut editor = Editor::open(file, options).unwrap();
         editor.set_cell(0, 0, CellInput::new("changed")).unwrap();
         for row in 0..appended {
             // A few Strings repeated: distinct ones would fill the
@@ -323,6 +324,42 @@ fn many_entries_stop_within_the_budget() {
         writer.add_row(0, [(0, CellInput::new(Value::RichText(&rich)))], None)?;
         writer.finish().map(drop)
     });
+    // The changed fields of a csv (#889 12.7b).
+    stops_within_the_budget("changes of a csv", budget, || {
+        let options = EditOptions::default()
+            .format(Format::Csv)
+            .memory_budget(budget);
+        let mut editor = Editor::open(Cursor::new(Vec::new()), options)?;
+        (0..100_000).try_for_each(|row| editor.set_cell(row, 0, CellInput::new("changed")))
+    });
+    // The record of a csv that the Editor writes again, as long as its file
+    // and its changes make it, in UTF-32.
+    let long: Vec<u8> = format!("\u{FEFF}a,{}\r\n", "x".repeat(100_000))
+        .chars()
+        .flat_map(|character| u32::from(character).to_le_bytes())
+        .collect();
+    let new = "y".repeat(400_000);
+    let mut error = None;
+    let peak_of_record = peak(|| {
+        let options = EditOptions::default()
+            .format(Format::Csv)
+            .memory_budget(budget);
+        error = Editor::open(Cursor::new(long.as_slice()), options)
+            .and_then(|mut editor| {
+                editor.set_cell(0, 0, CellInput::new(new.as_str()))?;
+                editor.save(std::io::sink(), SaveOptions::default())
+            })
+            .err()
+            .map(|error| error.kind());
+    });
+    assert!(
+        matches!(error, None | Some(ErrorKind::MemoryBudgetExceeded)),
+        "{error:?}"
+    );
+    assert!(
+        peak_of_record <= budget + FIXED,
+        "a record of a csv: {peak_of_record} bytes, {error:?}"
+    );
     // A `meta:value-type` as long as what is left of the budget: it is not
     // copied, and the property of a type unknown is not there.
     let mut properties = DocumentProperties::default();

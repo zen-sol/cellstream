@@ -608,6 +608,24 @@ final class EditorTest extends TestCase
         }
     }
 
+    public function testACsvKeepsItsBytesButForTheChangedFields(): void
+    {
+        // Spec §9.6 (D27): csv is declared, and only what changes is written.
+        $path = self::temporary('csv');
+        file_put_contents($path, "\"a\";b\r\n1;\"2\"\r\n");
+        $editor = Editor::open($path, format: Format::Csv, csv: new CsvOptions(delimiter: ';'));
+        self::assertSame(['Sheet1'], $editor->sheetNames());
+        $editor->setStyle('A1', new Style(font: new Font(bold: true)));
+        $editor->setCell('B2', 3.5);
+        $editor->appendRow(['c;d', null, new \DateTimeImmutable('2026-12-30')]);
+        $editor->save();
+
+        self::assertSame("\"a\";b\r\n1;3.5\r\n\"c;d\";;2026-12-30 00:00:00\r\n", file_get_contents($path));
+
+        $this->expectException(\ValueError::class);
+        Editor::open($path, format: Format::Csv)->save(password: 'secret');
+    }
+
     public function testSaveStaysInOpenBasedir(): void
     {
         // Spec §7.2 (Q5), also for a file opened before the limit.

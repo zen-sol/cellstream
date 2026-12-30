@@ -995,6 +995,10 @@ final class SheetWriter
  * Formulas without a value. An xls keeps them, old until a program computes
  * and saves it again.
  *
+ * A csv, opened with `format: Format::Csv`, has the one Sheet `Sheet1` and no
+ * Styles. Only the changed fields are written again, as a `Writer` writes
+ * them, in the encoding of the file: all other bytes stay as they were.
+ *
  * Nothing checks whether another program changed the file in the meantime: the
  * last one that saves wins.
  */

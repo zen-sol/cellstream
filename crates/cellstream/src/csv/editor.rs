@@ -29,10 +29,14 @@ use crate::{
 };
 
 /// The bytes of one changed field in the Memory Budget, besides its text.
-const CHANGE_ESTIMATE: usize = 64;
+const CHANGE_ESTIMATE: usize = 2 * size_of::<((u32, u16), String)>();
 
 /// The changed fields of a row, by column: the text of each, without quoting.
 type Fields = BTreeMap<u16, String>;
+
+/// The changed fields of the file, by row and column: one map, as a map for
+/// each row would hold a node of hundreds of bytes for one field.
+type Changes = BTreeMap<(u32, u16), String>;
 
 /// The rows added at the end, which wait in a temporary file as a csv of
 /// their own, after a BOM so that none of theirs is taken for it.
@@ -79,7 +83,7 @@ pub struct Editor<R> {
     /// The bytes of the BOM of the file, 0 without one.
     bom_len: usize,
     sheets: [SheetInfo; 1],
-    changes: BTreeMap<u32, Fields>,
+    changes: Changes,
     charge: Charge,
     added: Option<NewRows>,
     temp: TempDir,
@@ -129,13 +133,44 @@ struct Output<W> {
     no_bom: bool,
     /// The output ends with a CR, which an LF would join.
     after_cr: bool,
+    /// The output ends in another character set of ISO-2022-JP than ASCII.
+    shifted: bool,
     /// The record being written, and the text of one of its fields, reused.
     record: Vec<u8>,
     field: String,
+    field_charge: Charge,
     record_charge: Charge,
 }
 
 impl<W: Write> Output<W> {
+    /// The output of the fields of a file with a BOM, in `encoding`.
+    fn new(out: W, options: &CsvOptions, ending: LineEnding, encoding: Encoding) -> Result<Self> {
+        let mut encoder = Encoder::new(encoding, false);
+        let mut bytes_of = |text: &str| -> Result<Vec<u8>> {
+            let mut bytes = Vec::new();
+            encoder.encode(text, &mut bytes)?;
+            Ok(bytes)
+        };
+        Ok(Self {
+            out,
+            text: Text::new(options),
+            delimiter: options.delimiter_or_comma(),
+            ending: bytes_of(ending.as_str())?,
+            lf: bytes_of(LineEnding::Lf.as_str())?,
+            cr: bytes_of(LineEnding::Cr.as_str())?,
+            unit: bytes_of("\n")?.len(),
+            empty: bytes_of(&String::from_iter([options.enclosure; 2]))?,
+            encoder: past_start(encoding)?,
+            no_bom: false,
+            after_cr: false,
+            shifted: false,
+            record: Vec::new(),
+            field: String::new(),
+            field_charge: Charge::default(),
+            record_charge: Charge::default(),
+        })
+    }
+
     fn write(&mut self, bytes: &[u8]) -> Result<()> {
         if !bytes.is_empty() {
             self.after_cr = bytes.ends_with(&self.cr);
@@ -148,15 +183,40 @@ impl<W: Write> Output<W> {
     fn push_field(&mut self, text: &str, first: bool, budget: &mut MemoryBudget) -> Result<()> {
         self.field.clear();
         let field = &mut self.field;
-        let mut push = self.record_charge.pusher(field, budget);
+        let mut push = self.field_charge.pusher(field, budget);
         self.text.field("", text, first, &mut push)?;
         drop(push);
-        self.encoder.encode(&self.field, &mut self.record)
+        // The bytes, and the text that the encoding reads back, are counted
+        // before they are written (spec §10.1).
+        let need = self.encoder.max_len(&self.field);
+        self.record_charge.reserve(&mut self.record, need, budget)?;
+        let mut reread = Charge::default();
+        reread.add(budget, self.encoder.reread_len(&self.field))?;
+        let encoded = self.encoder.encode(&self.field, &mut self.record);
+        reread.clear(budget);
+        encoded
     }
 
     /// Appends to the record `text` as it is, without quoting.
-    fn push_raw(&mut self, text: &str) -> Result<()> {
+    fn push_raw(&mut self, text: &str, budget: &mut MemoryBudget) -> Result<()> {
+        let need = self.encoder.max_len(text);
+        self.record_charge.reserve(&mut self.record, need, budget)?;
         self.encoder.encode(text, &mut self.record)
+    }
+
+    /// Appends to the record `bytes` of the file.
+    fn copy(&mut self, bytes: &[u8], budget: &mut MemoryBudget) -> Result<()> {
+        self.record_charge
+            .reserve(&mut self.record, bytes.len(), budget)?;
+        self.record.extend_from_slice(bytes);
+        Ok(())
+    }
+
+    /// Goes back to ASCII, before anything is added to a shifted output.
+    fn unshift(&mut self) {
+        if std::mem::take(&mut self.shifted) {
+            self.record.extend_from_slice(b"\x1B(B");
+        }
     }
 
     /// Writes the record and `end`, its line end; an empty record that an
@@ -260,8 +320,7 @@ impl<R: Read + Seek> Editor<R> {
         self.charge
             .add(&mut self.budget, CHANGE_ESTIMATE + text.len())
             .map_err(|error| error.with_location(at))?;
-        let fields = self.changes.entry(row).or_default();
-        if let Some(old) = fields.insert(column, text) {
+        if let Some(old) = self.changes.insert((row, column), text) {
             self.charge
                 .give_back(&mut self.budget, CHANGE_ESTIMATE + old.len());
         }
@@ -438,29 +497,8 @@ impl<R: Read + Seek> Editor<R> {
         };
         let ending = ending.unwrap_or(options.line_ending);
         let (mut added, count) = self.spooled()?;
-        let delimiter = options.delimiter_or_comma();
-        let mut encoder = Encoder::new(self.encoding, false);
-        let mut bytes_of = |text: &str| -> Result<Vec<u8>> {
-            let mut bytes = Vec::new();
-            encoder.encode(text, &mut bytes)?;
-            Ok(bytes)
-        };
-        let mut output = Output {
-            out,
-            text: Text::new(&options),
-            delimiter,
-            ending: bytes_of(ending.as_str())?,
-            lf: bytes_of(LineEnding::Lf.as_str())?,
-            cr: bytes_of(LineEnding::Cr.as_str())?,
-            unit: bytes_of("\n")?.len(),
-            empty: bytes_of(&String::from_iter([options.enclosure; 2]))?,
-            encoder: past_start(self.encoding)?,
-            no_bom: self.bom_len == 0,
-            after_cr: false,
-            record: Vec::new(),
-            field: String::new(),
-            record_charge: Charge::default(),
-        };
+        let mut output = Output::new(out, &options, ending, self.encoding)?;
+        output.no_bom = self.bom_len == 0;
 
         // The BOM of the file, as it is.
         self.rewind(0)?;
@@ -484,9 +522,21 @@ impl<R: Read + Seek> Editor<R> {
             let Some(record) = tokenizer.next_record(&mut self.budget)? else {
                 break;
             };
+            // The bytes of the record are held while it is written again.
+            let held = record.bytes.len().saturating_sub(kept.bytes());
+            kept.add(&mut self.budget, held)?;
             let edits = edits_of(&mut self.changes, &mut added, first_added, row)?;
             // Sets only the fields that are there or not empty.
             let fields = record.stops.len();
+            // Only a last record with no line end can leave a shift open.
+            let last_kept = fields
+                .checked_sub(1)
+                .and_then(|at| u16::try_from(at).ok())
+                .is_none_or(|at| !edits.contains_key(&at));
+            output.shifted = record.line_end.is_none()
+                && self.encoding.name() == "ISO-2022-JP"
+                && last_kept
+                && shifted(record.bytes);
             if edits
                 .iter()
                 .all(|(&column, text)| usize::from(column) >= fields && text.is_empty())
@@ -522,6 +572,7 @@ impl<R: Read + Seek> Editor<R> {
         };
         if !ended {
             let end = output.ending.clone();
+            output.unshift();
             output.end_record(&end)?;
         }
         let rows = (row..=last, added, first_added);
@@ -545,7 +596,7 @@ impl<R: Read + Seek> Editor<R> {
                 if column > 0 {
                     let mut bytes = [0; 4];
                     let delimiter = output.delimiter.encode_utf8(&mut bytes);
-                    output.push_raw(delimiter)?;
+                    output.push_raw(delimiter, &mut self.budget)?;
                 }
                 let text = u16::try_from(column).ok().and_then(|c| edits.get(&c));
                 let text = text.map_or("", String::as_str);
@@ -570,10 +621,10 @@ impl<R: Read + Seek> Editor<R> {
         }
         let mut row = 0_u64;
         while let Some(record) = tokenizer.next_record(&mut self.budget)? {
-            let changes = u32::try_from(row).ok().and_then(|r| self.changes.get(&r));
+            let of_row = u32::try_from(row).ok();
             let is_set = |column| {
-                let column = u16::try_from(column).ok();
-                column.is_some_and(|c| changes.is_some_and(|fields| fields.contains_key(&c)))
+                let at = of_row.zip(u16::try_from(column).ok());
+                at.is_some_and(|at| self.changes.contains_key(&at))
             };
             let left = record
                 .fields()
@@ -669,13 +720,19 @@ struct Spooled {
 /// The fields to set in `row`: those of the changes, which go, and over them
 /// those of the added row that lands there, from `first` on.
 fn edits_of(
-    changes: &mut BTreeMap<u32, Fields>,
+    changes: &mut Changes,
     added: &mut Option<Spooled>,
     first: Option<u64>,
     row: u64,
 ) -> Result<Fields> {
-    let of_row = u32::try_from(row).ok().and_then(|row| changes.remove(&row));
-    let mut fields = of_row.unwrap_or_default();
+    let mut fields = Fields::new();
+    // The rows come in order, so those of `row` are the first ones left.
+    while let Some(change) = changes.first_entry()
+        && u64::from(change.key().0) == row
+    {
+        let ((_, column), text) = change.remove_entry();
+        fields.insert(column, text);
+    }
     if let (Some(added), Some(first)) = (added, first)
         && row >= first
         && let Some(record) = added.tokenizer.next_record(&mut added.budget)?
@@ -692,9 +749,17 @@ fn edits_of(
 }
 
 /// The last row with a change that is not empty.
-fn last_set(changes: &BTreeMap<u32, Fields>) -> Option<u64> {
-    let set = |(_, fields): &(&u32, &Fields)| fields.values().any(|text| !text.is_empty());
-    changes.iter().rev().find(set).map(|(&row, _)| row.into())
+fn last_set(changes: &Changes) -> Option<u64> {
+    let set = changes.iter().rev().find(|(_, text)| !text.is_empty());
+    set.map(|(&(row, _), _)| row.into())
+}
+
+/// Whether the last escape of `bytes`, in ISO-2022-JP, leaves ASCII.
+// shortcut: a JIS Roman set left open across lines is not seen: a new `\` or
+// `~` would read as `¥` or `‾`. Track it over the whole file if one turns up.
+fn shifted(bytes: &[u8]) -> bool {
+    let escape = bytes.iter().rposition(|&byte| byte == 0x1B);
+    escape.is_some_and(|at| !bytes[at..].starts_with(b"\x1B(B"))
 }
 
 /// An encoder of pieces that do not start the file.
@@ -758,14 +823,13 @@ fn rewrite<W: Write>(
         if column > 0 {
             match column.checked_sub(1).and_then(|c| record.stops.get(c)) {
                 Some(&stop) if column < fields => {
-                    output
-                        .record
-                        .extend_from_slice(&bytes[stop - output.unit..stop]);
+                    output.copy(&bytes[stop - output.unit..stop], budget)?;
                 }
                 _ => {
                     let mut buffer = [0; 4];
                     let delimiter = output.delimiter.encode_utf8(&mut buffer);
-                    output.push_raw(delimiter)?;
+                    output.unshift();
+                    output.push_raw(delimiter, budget)?;
                 }
             }
         }
@@ -777,7 +841,7 @@ fn rewrite<W: Write>(
                 output.push_field(text, row == 0 && column == 0, budget)?;
             }
         } else if let Some(end) = end {
-            output.record.extend_from_slice(&bytes[start..end]);
+            output.copy(&bytes[start..end], budget)?;
         }
         start = stop.unwrap_or(start);
     }
