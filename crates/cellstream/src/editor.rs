@@ -415,7 +415,8 @@ impl<R: Read + Seek> Editor<R> {
     }
 
     /// Takes away every Document Property of the Workbook, dates and custom
-    /// ones included.
+    /// ones included. In ods the name of who printed the file
+    /// (`meta:printed-by`) and the date of that (`meta:print-date`) stay.
     ///
     /// # Errors
     ///

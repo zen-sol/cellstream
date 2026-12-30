@@ -166,36 +166,17 @@ impl Writer {
         let sheet = guarded(&mut **self_, |writer| {
             // A closed or poisoned Writer comes before the arguments (§8.5).
             let sink = writer.sink()?;
-            let mut widths = Vec::new();
-            for (key, width) in columnWidths.into_iter().flatten() {
-                let column = column(&key, "$columnWidths")?;
-                #[expect(
-                    clippy::cast_precision_loss,
-                    reason = "an int that loses precision is beyond 0..=255 either way, an InvalidValue"
-                )]
-                let width = width.double().or_else(|| width.long().map(|w| w as f64));
-                let width = width.ok_or_else(|| {
-                    type_error(format!(
-                        "the value of the key {column} of $columnWidths is not an int or a float"
-                    ))
-                })?;
-                widths.push((column, width));
-            }
+            let widths = sheet_widths(columnWidths)?;
             let Coerced(Bytes(name)) = name;
             let name = utf8(&name, "the name of a Sheet")?;
-            let mut options = SheetOptions::from(&widths)
-                .visibility(visibility.into())
-                .active(active.0)
-                .frozen_panes(
-                    frozen(frozenRows.0, u32::MAX, "$frozenRows")?,
-                    frozen(frozenColumns.0, u16::MAX, "$frozenColumns")?,
-                );
-            if let Some(width) = defaultColumnWidth.0 {
-                options = options.default_column_width(width);
-            }
-            if let Some(orientation) = pageOrientation {
-                options = options.page_orientation(orientation.into());
-            }
+            let options = sheet_options(
+                &widths,
+                defaultColumnWidth.0,
+                visibility,
+                active.0,
+                (frozenRows.0, frozenColumns.0),
+                pageOrientation,
+            )?;
             each!(sink, sink => sink.start_sheet(name, options)).or_throw()?;
             writer.next_row = 0;
             writer.sheets += 1;
@@ -453,7 +434,7 @@ impl SheetWriter {
 }
 
 /// The 0-based column of `key`, a key of the array `array` (§7.2, Q6).
-fn column(key: &ArrayKey<'_>, array: &str) -> PhpResult<u16> {
+pub fn column(key: &ArrayKey<'_>, array: &str) -> PhpResult<u16> {
     let &ArrayKey::Long(key) = key else {
         return Err(type_error(format!(
             "the key \"{key}\" of {array} is not an int"
@@ -467,6 +448,64 @@ fn column(key: &ArrayKey<'_>, array: &str) -> PhpResult<u16> {
             "the key {key} of {array} is past column 65,536, the last of the API"
         ))
     })
+}
+
+/// The width in characters that `value` of `$columnWidths` says, `None` if it
+/// is not a number.
+pub fn width(value: &Zval) -> Option<f64> {
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "an int that loses precision is beyond 0..=255 either way, an InvalidValue"
+    )]
+    value.double().or_else(|| value.long().map(|w| w as f64))
+}
+
+/// The widths of the `$columnWidths` of `addSheet()`.
+///
+/// # Errors
+///
+/// Those of [`column`], and `\TypeError` for a width that is not a number.
+pub fn sheet_widths(widths: Option<&ZendHashTable>) -> PhpResult<Vec<(u16, f64)>> {
+    let widths = widths.into_iter().flatten();
+    let widths = widths.map(|(key, value)| {
+        let column = column(&key, "$columnWidths")?;
+        let width = width(value).ok_or_else(|| {
+            type_error(format!(
+                "the value of the key {column} of $columnWidths is not an int or a float"
+            ))
+        })?;
+        Ok((column, width))
+    });
+    widths.collect()
+}
+
+/// The options of the Core for the arguments of `addSheet()` after the name.
+///
+/// # Errors
+///
+/// Those of [`frozen`] for `$frozenRows` and `$frozenColumns`, here `frozen_panes`.
+pub fn sheet_options(
+    widths: &[(u16, f64)],
+    default_width: Option<f64>,
+    visibility: SheetVisibility,
+    active: bool,
+    frozen_panes: (i64, i64),
+    orientation: Option<PageOrientation>,
+) -> PhpResult<SheetOptions<'_>> {
+    let mut options = SheetOptions::from(widths)
+        .visibility(visibility.into())
+        .active(active)
+        .frozen_panes(
+            frozen(frozen_panes.0, u32::MAX, "$frozenRows")?,
+            frozen(frozen_panes.1, u16::MAX, "$frozenColumns")?,
+        );
+    if let Some(width) = default_width {
+        options = options.default_column_width(width);
+    }
+    if let Some(orientation) = orientation {
+        options = options.page_orientation(orientation.into());
+    }
+    Ok(options)
 }
 
 /// The Cell of the PHP `value`, a `Cell` or a value of §7.1, and its Style

@@ -1044,10 +1044,124 @@ final class Editor
      * order.
      *
      * @param string|int $nameOrIndex the name, in any case if none is equal, or the 0-based index
+     * @return int the 0-based index of the Sheet
      * @throws Exception an `InvalidUsage` for no such Sheet, one that is not a worksheet, or after
      *     `save()`
      */
-    public function selectSheet(mixed $nameOrIndex): void {}
+    public function selectSheet(mixed $nameOrIndex): int {}
+
+    /**
+     * Adds a Sheet after the others, with the arguments of `Writer::addSheet()`,
+     * and makes it the current one: its Cells come with `setCell()` and
+     * `appendRow()`. The Workbook opens on it only with `$active`. In xlsx and
+     * ods only, for now.
+     *
+     * @param ?array<int, float> $columnWidths the widths in characters, keyed by 0-based column
+     * @return int the 0-based index of the new Sheet
+     * @throws \TypeError for a string key of `$columnWidths`, or a width that is not a number
+     * @throws \ValueError for a negative key, `$frozenRows` or `$frozenColumns`
+     * @throws Exception an `InvalidValue` for a name or a width that cannot be written, a
+     *     `LimitExceeded` past a limit of the File Format, an `UnsupportedFormat` for xls, an
+     *     `InvalidUsage` after `save()`
+     */
+    public function addSheet(
+        string $name,
+        ?array $columnWidths = null,
+        ?float $defaultColumnWidth = null,
+        SheetVisibility $visibility = SheetVisibility::Visible,
+        bool $active = false,
+        int $frozenRows = 0,
+        int $frozenColumns = 0,
+        ?PageOrientation $pageOrientation = null,
+    ): int {}
+
+    /**
+     * Gives a Sheet of any kind the name `$newName`, which changes wherever the
+     * Workbook cites the Sheet, but not in texts and macros. The Cached Results
+     * go. In xlsx only, for now.
+     *
+     * @param string|int $nameOrIndex as in `selectSheet()`
+     * @throws Exception an `InvalidValue` for a name that the File Format does not take, an
+     *     `UnsupportedFormat` for ods and xls, an `InvalidUsage` for no such Sheet or after
+     *     `save()`
+     */
+    public function renameSheet(mixed $nameOrIndex, string $newName): void {}
+
+    /**
+     * Removes a Sheet of any kind with all that is in it; those after it go
+     * down by one index. `save()` refuses it if something else in the Workbook
+     * cites the Sheet. The Cached Results go. In xlsx only, for now.
+     *
+     * @param string|int $nameOrIndex as in `selectSheet()`
+     * @throws Exception an `InvalidUsage` for no such Sheet, the last visible one, or after
+     *     `save()`, an `UnsupportedFormat` for ods and xls
+     */
+    public function removeSheet(mixed $nameOrIndex): void {}
+
+    /**
+     * Changes the widths of the columns given, in the current Sheet: in
+     * characters, where 0 hides the column, another width shows it again and
+     * `null` takes it back to the default width of the Sheet. The other columns
+     * stay as they are. In xlsx and ods only, for now.
+     *
+     * @param array<int, ?float> $columnWidths keyed by 0-based column
+     * @throws \TypeError for a string key, or a width that is not a number or `null`
+     * @throws \ValueError for a negative key
+     * @throws Exception an `InvalidValue` or a `LimitExceeded` for a width or a column that the
+     *     File Format cannot hold, an `UnsupportedFormat` for xls, an `InvalidUsage` after `save()`
+     */
+    public function setColumnWidths(array $columnWidths): void {}
+
+    /**
+     * Changes the width of the columns of the current Sheet without one of
+     * their own; `null` is the standard one, and 0 hides them. In xlsx and ods
+     * only, for now.
+     *
+     * @throws Exception an `InvalidValue` for a width out of range, an `UnsupportedFormat` for
+     *     xls, an `InvalidUsage` after `save()`
+     */
+    public function setDefaultColumnWidth(?float $defaultColumnWidth): void {}
+
+    /**
+     * Merges the Cells of `$range` in the current Sheet, which then shows only
+     * the first one. `save()` refuses a value in another one, unless
+     * `setCell()` empties that Cell. In xlsx and ods only, for now.
+     *
+     * @param string $range in A1 notation, such as `A1:C2`
+     * @throws \ValueError for a range not in A1 notation, or whose first Cell is after the last
+     * @throws Exception a `LimitExceeded` for one Cell or a range past the grid, an
+     *     `UnsupportedFormat` for xls, an `InvalidUsage` after `save()`
+     */
+    public function mergeCells(string $range): void {}
+
+    /**
+     * Splits every merge of the current Sheet that shares a Cell with `$range`,
+     * also one that is not all in it. In xlsx and ods only, for now.
+     *
+     * @param string $range in A1 notation, such as `A1:C2` or `A1`
+     * @throws \ValueError for a range not in A1 notation, or whose first Cell is after the last
+     * @throws Exception a `LimitExceeded` for a range past the grid, an `UnsupportedFormat` for
+     *     xls, an `InvalidUsage` after `save()`
+     */
+    public function unmergeCells(string $range): void {}
+
+    /**
+     * Changes the Document Properties that `$properties` has, the custom ones
+     * one by one, by name; the others stay. In xlsx and ods only, for now.
+     *
+     * @throws Exception an `InvalidValue` for a property that the File Format cannot hold, an
+     *     `UnsupportedFormat` for xls, an `InvalidUsage` after `save()`
+     */
+    public function setProperties(DocumentProperties $properties): void {}
+
+    /**
+     * Takes away every Document Property, dates and custom ones included. In
+     * ods the name of who printed the file (`meta:printed-by`) and the date of
+     * that (`meta:print-date`) stay. In xlsx and ods only, for now.
+     *
+     * @throws Exception an `UnsupportedFormat` for xls, an `InvalidUsage` after `save()`
+     */
+    public function clearProperties(): void {}
 
     /**
      * Changes the value or the Formula of a Cell, which keeps its Style; one

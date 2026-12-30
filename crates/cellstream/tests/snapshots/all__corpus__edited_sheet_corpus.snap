@@ -1,0 +1,200 @@
+---
+source: crates/cellstream/tests/corpus.rs
+expression: refused.concat()
+---
+calamine/tests/invalid_relationship_errors.xlsx: add Corrupt: the ZIP entry is broken: its bytes do not match the size and the CRC-32 of the central directory (part 'xl/_rels/workbook.xml.rels')
+calamine/tests/invalid_relationship_errors.xlsx: rename Corrupt: the ZIP entry is broken: its bytes do not match the size and the CRC-32 of the central directory (part 'xl/_rels/workbook.xml.rels')
+calamine/tests/invalid_relationship_errors.xlsx: remove Corrupt: the ZIP entry is broken: its bytes do not match the size and the CRC-32 of the central directory (part 'xl/_rels/workbook.xml.rels')
+calamine/tests/invalid_relationship_errors.xlsx: layout Corrupt: the ZIP entry is broken: its bytes do not match the size and the CRC-32 of the central directory (part 'xl/_rels/workbook.xml.rels')
+calamine/tests/oversized_sparse_range.xlsx: layout EditRefused: the Cell has a Value, which the new merge of XFC1048575:XFD1048576 would hide: empty the Cell to lose it (sheet 'Sheet1', cell XFD1048576)
+calamine/tests/pivots.xlsx: remove EditRefused: it cites a removed Sheet, or a defined name, a table or a pivot table that goes with it (part 'xl/pivotCache/pivotCacheDefinition2.xml')
+calamine/tests/vba.xlsm: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet (part 'xl/workbook.xml')
+calamine/tests/vba_shift_jis.xlsm: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet (part 'xl/workbook.xml')
+ironcalc/xlsx/tests/calc_tests/LOOKUP_AND_REFERENCE/ROW_COLUM.xlsx: remove EditRefused: it cites a removed Sheet, or a defined name, a table or a pivot table that goes with it (sheet 'Ranges', cell A18)
+ironcalc/xlsx/tests/calc_tests/MATH_AND_TRIGONOMETRY/PRODUCT.xlsx: remove EditRefused: it cites a removed Sheet, or a defined name, a table or a pivot table that goes with it (sheet 'PRODUCT', cell A11)
+ironcalc/xlsx/tests/calc_tests/SHEET_REFERENCE_DELETED.xlsx: remove EditRefused: it cites a removed Sheet, or a defined name, a table or a pivot table that goes with it (sheet 'Sheet1', cell B8)
+ironcalc/xlsx/tests/calc_tests/quotes.xlsx: remove EditRefused: it cites a removed Sheet, or a defined name, a table or a pivot table that goes with it (sheet 'Sheet1', cell C8)
+ironcalc/xlsx/tests/crossword_ranges.xlsx: remove EditRefused: it cites a removed Sheet, or a defined name, a table or a pivot table that goes with it (sheet 'Crossword', cell M22)
+ironcalc/xlsx/tests/link_test.xlsx: remove EditRefused: it cites a removed Sheet, or a defined name, a table or a pivot table that goes with it (sheet 'Sheet1', cell B19)
+ironcalc/xlsx/tests/templates/crossword.xlsx: remove EditRefused: it cites a removed Sheet, or a defined name, a table or a pivot table that goes with it (sheet 'Crossword', cell M20)
+ironcalc/xlsx/tests/templates/travel_expenses_tracker.xlsx: remove EditRefused: it cites a removed Sheet, or a defined name, a table or a pivot table that goes with it (sheet 'Overview', cell E8)
+ironcalc/xlsx/tests/templates/wordle.xlsx: remove EditRefused: it cites a removed Sheet, or a defined name, a table or a pivot table that goes with it (sheet 'Wordle', cell R4)
+openspout/tests/resources/xlsx/attack_billion_laughs.xlsx: add Corrupt: the XML is not well formed: the entity &lol9; is not defined (part 'xl/sharedStrings.xml', offset 957)
+openspout/tests/resources/xlsx/attack_quadratic_blowup.xlsx: add Corrupt: the XML is not well formed: the entity &x; is not defined (part 'xl/sharedStrings.xml', offset 8232)
+openspout/tests/resources/xlsx/encrypted_standard_libreoffice_unicode_password.xlsx: add Encrypted: the xlsx is encrypted: reading it needs the password
+openspout/tests/resources/xlsx/encrypted_standard_libreoffice_unicode_password.xlsx: rename Encrypted: the xlsx is encrypted: reading it needs the password
+openspout/tests/resources/xlsx/encrypted_standard_libreoffice_unicode_password.xlsx: remove Encrypted: the xlsx is encrypted: reading it needs the password
+openspout/tests/resources/xlsx/encrypted_standard_libreoffice_unicode_password.xlsx: layout Encrypted: the xlsx is encrypted: reading it needs the password
+openspout/tests/resources/xlsx/file_corrupted.xlsx: add UnsupportedFormat: the content is not xls, xlsx or ods; csv must be declared
+openspout/tests/resources/xlsx/file_corrupted.xlsx: rename UnsupportedFormat: the content is not xls, xlsx or ods; csv must be declared
+openspout/tests/resources/xlsx/file_corrupted.xlsx: remove UnsupportedFormat: the content is not xls, xlsx or ods; csv must be declared
+openspout/tests/resources/xlsx/file_corrupted.xlsx: layout UnsupportedFormat: the content is not xls, xlsx or ods; csv must be declared
+openspout/tests/resources/xlsx/file_with_no_sheets_in_workbook_xml.xlsx: rename Usage: the Workbook has no Sheet at index 0 among its 0 Sheets
+openspout/tests/resources/xlsx/file_with_no_sheets_in_workbook_xml.xlsx: layout Usage: the Workbook has no worksheet to change
+openspout/tests/resources/xlsx/file_with_sheet_xml_not_matching_content_types.xlsx: layout Corrupt: the part of the Sheet is missing (sheet 'Sheet1')
+openspout/tests/resources/xlsx/one_sheet_with_invalid_xml_characters.xlsx: add Corrupt: the XML is not well formed: ill-formed document: entity or character reference not closed: `;` not found before end of input (part 'xl/worksheets/sheet1.xml', offset 309)
+openspout/tests/resources/xlsx/one_sheet_with_invalid_xml_characters.xlsx: rename Corrupt: the XML is not well formed: ill-formed document: entity or character reference not closed: `;` not found before end of input (part 'xl/worksheets/sheet1.xml', offset 309)
+openspout/tests/resources/xlsx/one_sheet_with_invalid_xml_characters.xlsx: layout Corrupt: the XML is not well formed: ill-formed document: entity or character reference not closed: `;` not found before end of input (part 'xl/worksheets/sheet1.xml', offset 309)
+openspout/tests/resources/xlsx/sheet_with_malformed_shared_strings.xlsx: add Corrupt: the XML is not well formed: ill-formed document: expected `</t>`, but `</si>` was found (part 'xl/sharedStrings.xml', offset 869)
+phpspreadsheet/samples/Reader/sampleData/formscomments.xlsx: rename EditRefused: the controls of a Sheet, which may cite a renamed or removed one, cannot be read (part 'xl/drawings/vmlDrawing3.vml')
+phpspreadsheet/samples/Reader/sampleData/formscomments.xlsx: remove EditRefused: the controls of a Sheet, which may cite a renamed or removed one, cannot be read (part 'xl/drawings/vmlDrawing3.vml')
+phpspreadsheet/samples/templates/32readwriteComboChart1.xlsx: remove EditRefused: it cites a removed Sheet, or a defined name, a table or a pivot table that goes with it (sheet '25 Year Non-Renewal Plan', part 'xl/worksheets/sheet1.xml')
+phpspreadsheet/tests/data/Reader/XLSX/agile-encrypted-excel.xlsx: add Encrypted: the xlsx is encrypted: reading it needs the password
+phpspreadsheet/tests/data/Reader/XLSX/agile-encrypted-excel.xlsx: rename Encrypted: the xlsx is encrypted: reading it needs the password
+phpspreadsheet/tests/data/Reader/XLSX/agile-encrypted-excel.xlsx: remove Encrypted: the xlsx is encrypted: reading it needs the password
+phpspreadsheet/tests/data/Reader/XLSX/agile-encrypted-excel.xlsx: layout Encrypted: the xlsx is encrypted: reading it needs the password
+phpspreadsheet/tests/data/Reader/XLSX/bug1686b.xlsx: remove EditRefused: it cites a removed Sheet, or a defined name, a table or a pivot table that goes with it (sheet 'Sheet1', cell A1)
+phpspreadsheet/tests/data/Reader/XLSX/colortabs.xlsx: remove EditRefused: it cites a removed Sheet, or a defined name, a table or a pivot table that goes with it (sheet 'Load Sheet', cell D3)
+phpspreadsheet/tests/data/Reader/XLSX/dataValidation2Test.xlsx: remove EditRefused: it cites a removed Sheet, or a defined name, a table or a pivot table that goes with it (sheet 'Feuil1', cell E6)
+phpspreadsheet/tests/data/Reader/XLSX/issue.1432b.xlsx: remove EditRefused: it cites a removed Sheet, or a defined name, a table or a pivot table that goes with it (sheet 'Sheet1', part 'xl/worksheets/sheet1.xml')
+phpspreadsheet/tests/data/Reader/XLSX/issue.2677.namespace.xlsx: remove EditRefused: it cites a removed Sheet, or a defined name, a table or a pivot table that goes with it (sheet 'Feuil1', cell E6)
+phpspreadsheet/tests/data/Reader/XLSX/issue.2677.removeformula1.xlsx: remove EditRefused: it cites a removed Sheet, or a defined name, a table or a pivot table that goes with it (sheet 'Feuil1', cell E6)
+phpspreadsheet/tests/data/Reader/XLSX/issue.2965.xlsx: remove EditRefused: it cites a removed Sheet, or a defined name, a table or a pivot table that goes with it (part 'xl/charts/chart1.xml')
+phpspreadsheet/tests/data/Reader/XLSX/issue.3145.xlsx: remove EditRefused: it cites a removed Sheet, or a defined name, a table or a pivot table that goes with it (sheet 'Import Template', part 'xl/worksheets/sheet1.xml')
+phpspreadsheet/tests/data/Reader/XLSX/issue.4312c.xlsx: remove EditRefused: it cites a removed Sheet, or a defined name, a table or a pivot table that goes with it (sheet 'IDENTIFICATION ET ELIGIBILITE', part 'xl/worksheets/sheet1.xml')
+phpspreadsheet/tests/data/Reader/XLSX/issue.4629.xlsx: remove EditRefused: it cites a removed Sheet, or a defined name, a table or a pivot table that goes with it (sheet 'top', part 'xl/worksheets/sheet1.xml')
+phpspreadsheet/tests/data/Reader/XLSX/issue.5087.xlsx: remove EditRefused: it cites a removed Sheet, or a defined name, a table or a pivot table that goes with it (sheet 'Sheet1', cell A5)
+phpspreadsheet/tests/data/Reader/XLSX/sec36jj.bomb-rels.xlsx: add MemoryBudgetExceeded: an XML event does not fit in the memory budget (part '_rels/.rels', offset 38)
+phpspreadsheet/tests/data/Reader/XLSX/sec36jj.bomb-rels.xlsx: rename MemoryBudgetExceeded: an XML event does not fit in the memory budget (part '_rels/.rels', offset 38)
+phpspreadsheet/tests/data/Reader/XLSX/sec36jj.bomb-rels.xlsx: remove MemoryBudgetExceeded: an XML event does not fit in the memory budget (part '_rels/.rels', offset 38)
+phpspreadsheet/tests/data/Reader/XLSX/sec36jj.bomb-rels.xlsx: layout MemoryBudgetExceeded: an XML event does not fit in the memory budget (part '_rels/.rels', offset 38)
+phpspreadsheet/tests/data/Reader/XLSX/sec937c.xlsx: add Corrupt: the XML is not well formed: the encoding "ISO-2022-JP" is neither UTF-8 nor UTF-16 (part 'xl/sharedStrings.xml', offset 44)
+phpspreadsheet/tests/data/Style/ConditionalFormatting/CellMatcher.xlsx: remove EditRefused: it cites a removed Sheet, or a defined name, a table or a pivot table that goes with it (sheet 'CrossSheet References', part 'xl/worksheets/sheet9.xml')
+phpspreadsheet/tests/data/Writer/XLSX/form_pass_print.xlsm: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet (part 'xl/workbook.xml')
+poi/test-data/integration/stress002.xlsx: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet (part 'xl/workbook.xml')
+poi/test-data/openxml4j/invalid.xlsx: add UnsupportedFormat: the content is not xls, xlsx or ods; csv must be declared
+poi/test-data/openxml4j/invalid.xlsx: rename UnsupportedFormat: the content is not xls, xlsx or ods; csv must be declared
+poi/test-data/openxml4j/invalid.xlsx: remove UnsupportedFormat: the content is not xls, xlsx or ods; csv must be declared
+poi/test-data/openxml4j/invalid.xlsx: layout UnsupportedFormat: the content is not xls, xlsx or ods; csv must be declared
+poi/test-data/poifs/60320-protected.xlsx: add Encrypted: the xlsx is encrypted: reading it needs the password
+poi/test-data/poifs/60320-protected.xlsx: rename Encrypted: the xlsx is encrypted: reading it needs the password
+poi/test-data/poifs/60320-protected.xlsx: remove Encrypted: the xlsx is encrypted: reading it needs the password
+poi/test-data/poifs/60320-protected.xlsx: layout Encrypted: the xlsx is encrypted: reading it needs the password
+poi/test-data/poifs/protected_sha512.xlsx: add Encrypted: the xlsx is encrypted: reading it needs the password
+poi/test-data/poifs/protected_sha512.xlsx: rename Encrypted: the xlsx is encrypted: reading it needs the password
+poi/test-data/poifs/protected_sha512.xlsx: remove Encrypted: the xlsx is encrypted: reading it needs the password
+poi/test-data/poifs/protected_sha512.xlsx: layout Encrypted: the xlsx is encrypted: reading it needs the password
+poi/test-data/spreadsheet/0-www-crossref-org.lib.rivier.edu_education-files_suffix-generator.xlsm: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet (part 'xl/workbook.xml')
+poi/test-data/spreadsheet/123233_charts.xlsx: remove EditRefused: it cites a removed Sheet, or a defined name, a table or a pivot table that goes with it (part 'xl/charts/chart4.xml')
+poi/test-data/spreadsheet/45431.xlsm: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet (part 'xl/workbook.xml')
+poi/test-data/spreadsheet/48703.xlsx: remove EditRefused: it cites a removed Sheet, or a defined name, a table or a pivot table that goes with it (sheet 'Sheet1', cell B1)
+poi/test-data/spreadsheet/52575_main.xlsx: rename EditRefused: a Formula that seems to cite a renamed or removed Sheet cannot be read (sheet 'cellstream's renamed', cell A1)
+poi/test-data/spreadsheet/54764-2.xlsx: add Corrupt: the XML is not well formed: the entity &lol9; is not defined (part 'xl/sharedStrings.xml', offset 938)
+poi/test-data/spreadsheet/54764-2.xlsx: remove Corrupt: the XML is not well formed: at 2..6: unrecognized entity `lol5` (part '[Content_Types].xml')
+poi/test-data/spreadsheet/54764-2.xlsx: layout Corrupt: the XML is not well formed: the entity &lol9; is not defined (part 'docProps/core.xml', offset 1284)
+poi/test-data/spreadsheet/54764.xlsx: add Corrupt: the XML is not well formed: the entity &lol9; is not defined (part 'xl/sharedStrings.xml', offset 938)
+poi/test-data/spreadsheet/54764.xlsx: layout Corrupt: the XML is not well formed: the entity &lol9; is not defined (part 'docProps/core.xml', offset 1284)
+poi/test-data/spreadsheet/56644.xlsx: remove EditRefused: it cites a removed Sheet, or a defined name, a table or a pivot table that goes with it (sheet 'samplelist', part 'xl/worksheets/sheet1.xml')
+poi/test-data/spreadsheet/56737.xlsx: remove EditRefused: it cites a removed Sheet, or a defined name, a table or a pivot table that goes with it (sheet 'Uses', cell C2)
+poi/test-data/spreadsheet/57181.xlsm: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet (part 'xl/workbook.xml')
+poi/test-data/spreadsheet/61652.xlsx: remove EditRefused: it cites a removed Sheet, or a defined name, a table or a pivot table that goes with it (sheet 'IRPPCalc', cell A1)
+poi/test-data/spreadsheet/62629_target.xlsm: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet (part 'xl/workbook.xml')
+poi/test-data/spreadsheet/63934.xlsx: remove EditRefused: it cites a removed Sheet, or a defined name, a table or a pivot table that goes with it (sheet 'Sheet1', cell B2)
+poi/test-data/spreadsheet/64750.xlsx: remove EditRefused: it cites a removed Sheet, or a defined name, a table or a pivot table that goes with it (sheet 'Sheet1', part 'xl/worksheets/sheet1.xml')
+poi/test-data/spreadsheet/BrNotClosed.xlsx: rename EditRefused: the controls of a Sheet, which may cite a renamed or removed one, cannot be read (part 'xl/drawings/vmlDrawing1.vml')
+poi/test-data/spreadsheet/BrNotClosed.xlsx: remove EditRefused: the controls of a Sheet, which may cite a renamed or removed one, cannot be read (part 'xl/drawings/vmlDrawing1.vml')
+poi/test-data/spreadsheet/ExcelWithAttachments.xlsm: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet (part 'xl/workbook.xml')
+poi/test-data/spreadsheet/FormulaEvalTestData_Copy.xlsx: remove EditRefused: it cites a removed Sheet, or a defined name, a table or a pivot table that goes with it (sheet 'EverythingTests', cell R1436)
+poi/test-data/spreadsheet/SimpleMacro.xlsm: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet (part 'xl/workbook.xml')
+poi/test-data/spreadsheet/StructuredReferences.xlsx: remove EditRefused: it cites a removed Sheet, or a defined name, a table or a pivot table that goes with it (sheet 'Formulas', cell A1)
+poi/test-data/spreadsheet/StructuredRefs-lots-with-lookups.xlsx: remove EditRefused: it cites a removed Sheet, or a defined name, a table or a pivot table that goes with it (sheet 'Profile', cell C8)
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIFuzzer-5040805309710336.xlsx: add Corrupt: the ZIP entry is broken: its local header is missing (part '_rels/.rels')
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIFuzzer-5040805309710336.xlsx: rename Corrupt: the ZIP entry is broken: its local header is missing (part '_rels/.rels')
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIFuzzer-5040805309710336.xlsx: remove Corrupt: the ZIP entry is broken: its local header is missing (part '_rels/.rels')
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIFuzzer-5040805309710336.xlsx: layout Corrupt: the ZIP entry is broken: its local header is missing (part '_rels/.rels')
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-4828727001088000.xlsx: add Corrupt: the ZIP central directory is broken: an entry has no signature
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-4828727001088000.xlsx: rename Corrupt: the ZIP central directory is broken: an entry has no signature
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-4828727001088000.xlsx: remove Corrupt: the ZIP central directory is broken: an entry has no signature
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-4828727001088000.xlsx: layout Corrupt: the ZIP central directory is broken: an entry has no signature
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-5089447305609216.xlsx: add Corrupt: the end of the ZIP central directory is broken: it is missing
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-5089447305609216.xlsx: rename Corrupt: the end of the ZIP central directory is broken: it is missing
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-5089447305609216.xlsx: remove Corrupt: the end of the ZIP central directory is broken: it is missing
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-5089447305609216.xlsx: layout Corrupt: the end of the ZIP central directory is broken: it is missing
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-5185049589579776.xlsx: add Corrupt: the ZIP central directory is broken: an entry has no signature
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-5185049589579776.xlsx: rename Corrupt: the ZIP central directory is broken: an entry has no signature
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-5185049589579776.xlsx: remove Corrupt: the ZIP central directory is broken: an entry has no signature
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-5185049589579776.xlsx: layout Corrupt: the ZIP central directory is broken: an entry has no signature
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-5265527465181184.xlsx: add Corrupt: the ZIP entry is broken: its bytes do not match the size and the CRC-32 of the central directory (part '_rels/.rels')
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-5265527465181184.xlsx: rename Corrupt: the ZIP entry is broken: its bytes do not match the size and the CRC-32 of the central directory (part '_rels/.rels')
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-5265527465181184.xlsx: remove Corrupt: the ZIP entry is broken: its bytes do not match the size and the CRC-32 of the central directory (part '_rels/.rels')
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-5265527465181184.xlsx: layout Corrupt: the ZIP entry is broken: its bytes do not match the size and the CRC-32 of the central directory (part '_rels/.rels')
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-5937385319563264.xlsx: add Corrupt: the ZIP entry is broken: its bytes do not match the size and the CRC-32 of the central directory (part 'xl/worksheets/sheet8.xml')
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-5937385319563264.xlsx: rename Corrupt: the ZIP entry is broken: its bytes do not match the size and the CRC-32 of the central directory (part 'xl/worksheets/sheet8.xml')
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-5937385319563264.xlsx: remove Corrupt: the ZIP entry is broken: its bytes do not match the size and the CRC-32 of the central directory (part 'xl/worksheets/sheet8.xml')
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-6123461607817216.xlsx: add Corrupt: the end of the ZIP central directory is broken: it is missing
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-6123461607817216.xlsx: rename Corrupt: the end of the ZIP central directory is broken: it is missing
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-6123461607817216.xlsx: remove Corrupt: the end of the ZIP central directory is broken: it is missing
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-6123461607817216.xlsx: layout Corrupt: the end of the ZIP central directory is broken: it is missing
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-6419366255919104.xlsx: add Corrupt: the end of the ZIP central directory is broken: it is missing
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-6419366255919104.xlsx: rename Corrupt: the end of the ZIP central directory is broken: it is missing
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-6419366255919104.xlsx: remove Corrupt: the end of the ZIP central directory is broken: it is missing
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-6419366255919104.xlsx: layout Corrupt: the end of the ZIP central directory is broken: it is missing
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-6448258963341312.xlsx: add Corrupt: the ZIP central directory is broken: an entry has no signature
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-6448258963341312.xlsx: rename Corrupt: the ZIP central directory is broken: an entry has no signature
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-6448258963341312.xlsx: remove Corrupt: the ZIP central directory is broken: an entry has no signature
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIXSSFFuzzer-6448258963341312.xlsx: layout Corrupt: the ZIP central directory is broken: an entry has no signature
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-XLSX2CSVFuzzer-5025401116950528.xlsx: add Corrupt: the ZIP central directory is broken: an entry has no signature
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-XLSX2CSVFuzzer-5025401116950528.xlsx: rename Corrupt: the ZIP central directory is broken: an entry has no signature
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-XLSX2CSVFuzzer-5025401116950528.xlsx: remove Corrupt: the ZIP central directory is broken: an entry has no signature
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-XLSX2CSVFuzzer-5025401116950528.xlsx: layout Corrupt: the ZIP central directory is broken: an entry has no signature
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-XLSX2CSVFuzzer-5542865479270400.xlsx: add Corrupt: the end of the ZIP central directory is broken: it is missing
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-XLSX2CSVFuzzer-5542865479270400.xlsx: rename Corrupt: the end of the ZIP central directory is broken: it is missing
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-XLSX2CSVFuzzer-5542865479270400.xlsx: remove Corrupt: the end of the ZIP central directory is broken: it is missing
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-XLSX2CSVFuzzer-5542865479270400.xlsx: layout Corrupt: the end of the ZIP central directory is broken: it is missing
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-XLSX2CSVFuzzer-5636439151607808.xlsx: add Corrupt: the end of the ZIP central directory is broken: it is missing
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-XLSX2CSVFuzzer-5636439151607808.xlsx: rename Corrupt: the end of the ZIP central directory is broken: it is missing
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-XLSX2CSVFuzzer-5636439151607808.xlsx: remove Corrupt: the end of the ZIP central directory is broken: it is missing
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-XLSX2CSVFuzzer-5636439151607808.xlsx: layout Corrupt: the end of the ZIP central directory is broken: it is missing
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-XLSX2CSVFuzzer-6504225896792064.xlsx: add Corrupt: the ZIP central directory is broken: an entry has no signature
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-XLSX2CSVFuzzer-6504225896792064.xlsx: rename Corrupt: the ZIP central directory is broken: an entry has no signature
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-XLSX2CSVFuzzer-6504225896792064.xlsx: remove Corrupt: the ZIP central directory is broken: an entry has no signature
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-XLSX2CSVFuzzer-6504225896792064.xlsx: layout Corrupt: the ZIP central directory is broken: an entry has no signature
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-XLSX2CSVFuzzer-6594557414080512.xlsx: add Corrupt: the end of the ZIP central directory is broken: it is missing
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-XLSX2CSVFuzzer-6594557414080512.xlsx: rename Corrupt: the end of the ZIP central directory is broken: it is missing
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-XLSX2CSVFuzzer-6594557414080512.xlsx: remove Corrupt: the end of the ZIP central directory is broken: it is missing
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-XLSX2CSVFuzzer-6594557414080512.xlsx: layout Corrupt: the end of the ZIP central directory is broken: it is missing
+poi/test-data/spreadsheet/crash-274d6342e4842d61be0fb48eaadad6208ae767ae.xlsx: add Corrupt: the ZIP central directory is broken: an entry has no signature
+poi/test-data/spreadsheet/crash-274d6342e4842d61be0fb48eaadad6208ae767ae.xlsx: rename Corrupt: the ZIP central directory is broken: an entry has no signature
+poi/test-data/spreadsheet/crash-274d6342e4842d61be0fb48eaadad6208ae767ae.xlsx: remove Corrupt: the ZIP central directory is broken: an entry has no signature
+poi/test-data/spreadsheet/crash-274d6342e4842d61be0fb48eaadad6208ae767ae.xlsx: layout Corrupt: the ZIP central directory is broken: an entry has no signature
+poi/test-data/spreadsheet/crash-9bf3cd4bd6f50a8a9339d363c2c7af14b536865c.xlsx: add Encrypted: the xlsx is encrypted: reading it needs the password
+poi/test-data/spreadsheet/crash-9bf3cd4bd6f50a8a9339d363c2c7af14b536865c.xlsx: rename Encrypted: the xlsx is encrypted: reading it needs the password
+poi/test-data/spreadsheet/crash-9bf3cd4bd6f50a8a9339d363c2c7af14b536865c.xlsx: remove Encrypted: the xlsx is encrypted: reading it needs the password
+poi/test-data/spreadsheet/crash-9bf3cd4bd6f50a8a9339d363c2c7af14b536865c.xlsx: layout Encrypted: the xlsx is encrypted: reading it needs the password
+poi/test-data/spreadsheet/dataValidationTableRange.xlsx: remove EditRefused: the defined name "counties" cites a removed Sheet and something else, or a name or a table that goes with it (part 'xl/workbook.xml')
+poi/test-data/spreadsheet/deep-data.xlsx: add Corrupt: the end of the ZIP central directory is broken: it is missing
+poi/test-data/spreadsheet/deep-data.xlsx: rename Corrupt: the end of the ZIP central directory is broken: it is missing
+poi/test-data/spreadsheet/deep-data.xlsx: remove Corrupt: the end of the ZIP central directory is broken: it is missing
+poi/test-data/spreadsheet/deep-data.xlsx: layout Corrupt: the end of the ZIP central directory is broken: it is missing
+poi/test-data/spreadsheet/duplicate-filename-case-insensitive.xlsx: add Corrupt: the ZIP entry is broken: two entries have the name of the part (part 'xl/worksheets/sheet1.xml')
+poi/test-data/spreadsheet/duplicate-filename-case-insensitive.xlsx: rename Corrupt: the ZIP entry is broken: two entries have the name of the part (part 'xl/worksheets/sheet1.xml')
+poi/test-data/spreadsheet/duplicate-filename-case-insensitive.xlsx: layout Corrupt: the ZIP entry is broken: two entries have the name of the part (part 'xl/worksheets/sheet1.xml')
+poi/test-data/spreadsheet/duplicate-filename.xlsx: add Corrupt: the ZIP entry is broken: two entries have the name of the part (part 'xl/worksheets/sheet1.xml')
+poi/test-data/spreadsheet/duplicate-filename.xlsx: rename Corrupt: the ZIP entry is broken: two entries have the name of the part (part 'xl/worksheets/sheet1.xml')
+poi/test-data/spreadsheet/duplicate-filename.xlsx: layout Corrupt: the ZIP entry is broken: two entries have the name of the part (part 'xl/worksheets/sheet1.xml')
+poi/test-data/spreadsheet/invalid_cell_reference.xlsx: add Corrupt: the xlsx is broken: the Cell "B" is not of its row (part 'xl/worksheets/sheet1.xml')
+poi/test-data/spreadsheet/invalid_cell_reference.xlsx: layout Corrupt: the xlsx is broken: the Cell "B" is not of its row (part 'xl/worksheets/sheet1.xml')
+poi/test-data/spreadsheet/mv-calculator-final-2-20-2013.xlsm: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet (part 'xl/workbook.xml')
+poi/test-data/spreadsheet/poc-shared-strings.xlsx: add Corrupt: the xlsx is broken: the row number "0" cannot be read (part 'xl/worksheets/sheet1.xml')
+poi/test-data/spreadsheet/poc-shared-strings.xlsx: layout Corrupt: the xlsx is broken: the row number "0" cannot be read (part 'xl/worksheets/sheet1.xml')
+poi/test-data/spreadsheet/poc-xmlbomb-empty.xlsx: add Corrupt: the XML is not well formed: the entity &a5; is not defined (part 'xl/sharedStrings.xml', offset 366)
+poi/test-data/spreadsheet/poc-xmlbomb.xlsx: add Corrupt: the XML is not well formed: the entity &a5; is not defined (part 'xl/sharedStrings.xml', offset 375)
+poi/test-data/spreadsheet/ref-56737.xlsx: remove EditRefused: it cites a removed Sheet, or a defined name, a table or a pivot table that goes with it (sheet 'Refs', cell G1)
+poi/test-data/spreadsheet/ref2-56737.xlsx: remove EditRefused: it cites a removed Sheet, or a defined name, a table or a pivot table that goes with it (sheet 'Refs', cell G1)
+poi/test-data/spreadsheet/sample-beta.xlsx: add Corrupt: the xlsx is broken: the root is not a Transitional or Strict workbook (part 'xl/workbook.xml')
+poi/test-data/spreadsheet/sample-beta.xlsx: rename Corrupt: the xlsx is broken: the root is not a Transitional or Strict workbook (part 'xl/workbook.xml')
+poi/test-data/spreadsheet/sample-beta.xlsx: remove Corrupt: the xlsx is broken: the root is not a Transitional or Strict workbook (part 'xl/workbook.xml')
+poi/test-data/spreadsheet/sample-beta.xlsx: layout Corrupt: the xlsx is broken: the root is not a Transitional or Strict workbook (part 'xl/workbook.xml')
+poi/test-data/spreadsheet/workbookProtection_workbook_revision_protected.xlsx: remove EditRefused: no Sheet can be removed: the Workbook is shared, and the history of its changes cites the Sheets (part 'xl/workbook.xml')
+poi/test-data/spreadsheet/xlsx-corrupted.xlsx: add Corrupt: the XML is not well formed: text outside the root element (part '_rels/.rels', offset 48)
+poi/test-data/spreadsheet/xlsx-corrupted.xlsx: rename Corrupt: the XML is not well formed: text outside the root element (part '_rels/.rels', offset 48)
+poi/test-data/spreadsheet/xlsx-corrupted.xlsx: remove Corrupt: the XML is not well formed: text outside the root element (part '_rels/.rels', offset 48)
+poi/test-data/spreadsheet/xlsx-corrupted.xlsx: layout Corrupt: the XML is not well formed: text outside the root element (part '_rels/.rels', offset 48)
+poi/test-data/xmldsign/hello-world-signed.xlsx: add EditRefused: the xlsx has a digital signature, which any change makes invalid: save it without one before editing it
+poi/test-data/xmldsign/hello-world-signed.xlsx: rename EditRefused: the xlsx has a digital signature, which any change makes invalid: save it without one before editing it
+poi/test-data/xmldsign/hello-world-signed.xlsx: remove EditRefused: the xlsx has a digital signature, which any change makes invalid: save it without one before editing it
+poi/test-data/xmldsign/hello-world-signed.xlsx: layout EditRefused: the xlsx has a digital signature, which any change makes invalid: save it without one before editing it
+poi/test-data/xmldsign/ms-office-2010-signed.xlsx: add EditRefused: the xlsx has a digital signature, which any change makes invalid: save it without one before editing it
+poi/test-data/xmldsign/ms-office-2010-signed.xlsx: rename EditRefused: the xlsx has a digital signature, which any change makes invalid: save it without one before editing it
+poi/test-data/xmldsign/ms-office-2010-signed.xlsx: remove EditRefused: the xlsx has a digital signature, which any change makes invalid: save it without one before editing it
+poi/test-data/xmldsign/ms-office-2010-signed.xlsx: layout EditRefused: the xlsx has a digital signature, which any change makes invalid: save it without one before editing it

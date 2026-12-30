@@ -71,7 +71,7 @@ final class Editor {
         ?string $tempDir = null, ?CsvOptions $csv = null, #[\SensitiveParameter] ?string $password = null): self;
     /** @return list<string> */
     public function sheetNames(): array;
-    public function selectSheet(string|int $nameOrIndex): void;   // prima: il primo foglio di lavoro visibile
+    public function selectSheet(string|int $nameOrIndex): int;   // l'indice; prima: il primo foglio di lavoro visibile
     public function setCell(string $cell, mixed $value): void;                     // 'B5'; un valore o una Cell; null svuota, lo Style resta
     public function setCellAt(int $row, int $column, mixed $value): void;          // da 1
     public function setCellAtIndex(int $rowIndex, int $columnIndex, mixed $value): void;   // da 0
@@ -79,8 +79,19 @@ final class Editor {
     public function clearStyle(string $range): void;
     /** @param array<int, mixed> $values come addRow */
     public function appendRow(array $values): void;
-    // blocco B, in arrivo (12.8h): addSheet, renameSheet, removeSheet, setColumnWidths, setDefaultColumnWidth,
-    // mergeCells, unmergeCells, setProperties, clearProperties (§7.2)
+    /** @param array<int, float>|null $columnWidths come Writer::addSheet */
+    public function addSheet(string $name, ?array $columnWidths = null, ?float $defaultColumnWidth = null,
+        SheetVisibility $visibility = SheetVisibility::Visible, bool $active = false,
+        int $frozenRows = 0, int $frozenColumns = 0, ?PageOrientation $pageOrientation = null): int;   // l'indice
+    public function renameSheet(string|int $nameOrIndex, string $newName): void;
+    public function removeSheet(string|int $nameOrIndex): void;
+    /** @param array<int, float|null> $columnWidths chiave = colonna da 0 */
+    public function setColumnWidths(array $columnWidths): void;
+    public function setDefaultColumnWidth(?float $defaultColumnWidth): void;
+    public function mergeCells(string $range): void;
+    public function unmergeCells(string $range): void;
+    public function setProperties(DocumentProperties $properties): void;
+    public function clearProperties(): void;   // in ods restano meta:printed-by e meta:print-date
     /** null = lo stesso file; chiude l'Editor anche se fallisce */
     public function save(?string $path = null, #[\SensitiveParameter] ?string $password = null, bool $removePassword = false): void;
 }
@@ -294,7 +305,7 @@ Document Properties: in lettura le date sono `DateTimeImmutable` in UTC; in scri
   - `setCell` legge la Cell come `mergeCells` e ne vuole una sola: un intervallo di più Cell è `\ValueError`, mentre uno di una Cell sola, come `A1:A1`, vale quella Cell, come in `setStyle` (**decisione dell'utente**, 12.4f). In `setCellAt` un numero sotto 1 e in `setCellAtIndex` un indice negativo sono `\ValueError`; oltre la griglia è `LimitExceeded`.
   - `save` chiude l'`Editor` anche quando fallisce, pure per un argomento sbagliato: dopo, ogni metodo, anche un secondo `save`, dà `InvalidUsage`, con l'errore della scrittura in `getPrevious()`. Come nel Writer, l'`Editor` chiuso o avvelenato si controlla prima degli argomenti. `password` e `removePassword: true` insieme sono `\ValueError`, come una password vuota.
   - Un `Editor` distrutto con modifiche non salvate le scarta ed emette `E_WARNING`, come il Writer, quindi in silenzio nel figlio di un `fork`; senza modifiche non dice niente. È una modifica ogni chiamata riuscita dei metodi che cambiano il file, non `selectSheet`.
-  - **Sheet, larghezze, unioni e Document Properties** (**decisione dell'utente**, 12.8, E2, 2026-12-29): i metodi hanno i nomi di §6 in camelCase: `addSheet`, `renameSheet`, `removeSheet`, `setColumnWidths`, `setDefaultColumnWidth`, `mergeCells`, `unmergeCells`, `setProperties` e `clearProperties`. `addSheet` ha gli argomenti di `Writer::addSheet`, e `setColumnWidths` i suoi indici di colonna, da 0; `null` riporta una colonna alla larghezza di default dello Sheet.
+  - **Sheet, larghezze, unioni e Document Properties** (**decisione dell'utente**, 12.8, E2, 2026-12-29): i metodi hanno i nomi di §6 in camelCase: `addSheet`, `renameSheet`, `removeSheet`, `setColumnWidths`, `setDefaultColumnWidth`, `mergeCells`, `unmergeCells`, `setProperties` e `clearProperties`. `addSheet` ha gli argomenti di `Writer::addSheet`, e `setColumnWidths` i suoi indici di colonna, da 0; `null` riporta una colonna alla larghezza di default dello Sheet. `addSheet` e `selectSheet` restituiscono l'indice dello Sheet, come in Rust (**decisione dell'utente**, 12.8h, 2026-12-30).
 - **Osservabilità**: `memory_usage()` e `memory_peak_usage()` riportano la memoria nativa di cellstream in tutto il processo (contatore globale, §10.1): tutto ciò che alloca l'estensione, cioè Core, Binding ed ext-php-rs (Q11).
 
 ### 7.3 Requisiti del Binding

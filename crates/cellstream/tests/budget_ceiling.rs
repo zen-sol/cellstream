@@ -195,6 +195,7 @@ fn the_writer_holds_what_the_budget_accounts() {
     }
     many_entries_stop_within_the_budget();
     an_edit_does_not_grow_with_the_file();
+    the_changes_of_the_sheets_do_not_grow_with_the_file();
 }
 
 /// The rows of the short Workbook of the edits.
@@ -232,6 +233,57 @@ fn an_edit_does_not_grow_with_the_file() {
             );
         }
     }
+}
+
+/// Spec §10.1 (#889 12.8h): the changes of the Sheets, the widths, the merged
+/// Cells and the properties of an xlsx hold no more for a Sheet four times as
+/// long. A rename and a removal read every part, and each row has a Formula
+/// that the rename changes.
+fn the_changes_of_the_sheets_do_not_grow_with_the_file() {
+    let base = sheets_peak(&citing(SHORT));
+    let peak = sheets_peak(&citing(4 * SHORT));
+    assert!(peak <= base + SLACK, "{peak} bytes, {base} before");
+}
+
+/// An xlsx of a Sheet of `rows` rows, each with a String of its own and a
+/// Formula that cites it, and a second Sheet.
+fn citing(rows: u32) -> File {
+    let file = tempfile::tempfile().unwrap();
+    let mut writer = Writer::create(&file, Format::Xlsx, WriteOptions::default()).unwrap();
+    writer.start_sheet("Data", &[]).unwrap();
+    for row in 0..rows {
+        let text = format!("row {row}");
+        let formula = CellInput::new(1.0).with_formula("=Data!B1+1");
+        let [first, second] = edit_cells(&text);
+        writer
+            .add_row(row, [first, second, (2, formula)], None)
+            .unwrap();
+    }
+    writer.start_sheet("Gone", &[]).unwrap();
+    writer.finish().unwrap();
+    file
+}
+
+fn sheets_peak(mut file: &File) -> usize {
+    file.rewind().unwrap();
+    peak(|| {
+        let mut editor = Editor::open(file, EditOptions::default()).unwrap();
+        editor.set_column_widths(&[(0, Some(30.0))]).unwrap();
+        editor.set_default_column_width(Some(12.0)).unwrap();
+        editor.merge_cells("E1:F2".parse().unwrap()).unwrap();
+        editor.unmerge_cells("H1".parse().unwrap()).unwrap();
+        editor
+            .add_sheet("New", cellstream::SheetOptions::default())
+            .unwrap();
+        editor.rename_sheet("Data", "Renamed data").unwrap();
+        editor.remove_sheet("Gone").unwrap();
+        editor.clear_properties().unwrap();
+        let mut properties = DocumentProperties::default();
+        properties.title = Some("title".to_owned());
+        editor.set_properties(properties).unwrap();
+        let saved = tempfile::tempfile().unwrap();
+        editor.save(saved, SaveOptions::default()).unwrap();
+    })
 }
 
 /// A row of the Workbooks of the edits.
