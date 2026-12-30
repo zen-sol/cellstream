@@ -15,6 +15,7 @@ pub(crate) mod edit_merges;
 mod edit_metadata;
 mod edit_names;
 pub(crate) mod edit_properties;
+mod edit_removed;
 pub(crate) mod edit_strings;
 pub(crate) mod edit_styles;
 mod edit_titles;

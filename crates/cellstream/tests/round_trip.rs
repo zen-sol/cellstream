@@ -209,6 +209,12 @@ proptest! {
         round_trip::check_renamed(Format::Xlsx, &workbook)?;
     }
 
+    // Spec §9.6: the Sheets left are as they were.
+    #[test]
+    fn xlsx_loses_a_sheet_and_nothing_else(workbook in round_trip::workbook(Format::Xlsx)) {
+        round_trip::check_removed(Format::Xlsx, &workbook)?;
+    }
+
     // The same for ods.
     #[test]
     fn ods_reads_back_what_the_editor_changed(

@@ -1,11 +1,12 @@
-//! The Sheets that the Editor renames, in every part of an xlsx that cites
-//! them (spec §9.6): all the rest of a part comes out as it was.
+//! The Sheets that the Editor renames or removes, in every part of an xlsx
+//! that cites them (spec §9.6): all the rest of a part comes out as it was.
+//! The list in `docProps/app.xml` is in [`edit_titles`](super::edit_titles).
 
 use std::borrow::Cow;
+use std::collections::BTreeSet;
 use std::io::{self, BufRead, Write};
 
-use super::core::EXTENDED_NS;
-use super::custom::VT_NS;
+use super::edit_removed::Removal;
 use super::package::{
     CHART_NS, MAIN_NS, PACKAGE_RELATIONSHIPS_NS, RELATIONSHIPS_NS, SPREADSHEET_DRAWING_NS,
 };
@@ -13,9 +14,9 @@ use super::rewrite::location;
 use super::sheet::parse_reference;
 use super::unread::{CHARTEX_NS, X14_NS};
 use super::xstring::{decode_xstring, push_xstring};
-use crate::formula::{MAX_FORMULA_UNITS, Unreadable, rename_place, rename_sheets};
+use crate::formula::{MAX_FORMULA_UNITS, Unreadable, rename_place, rename_sheets, uses_gone_name};
 use crate::memory::{Charge, MemoryBudget};
-use crate::sheet_name::Renames;
+use crate::sheet_name::{Cited, Now, Renames};
 use crate::xml::push_text;
 use crate::xml_reader::{Element, XmlEvent, XmlReader};
 use crate::{Error, ErrorKind, Location, Result};
@@ -33,9 +34,12 @@ const CHART_DRAWING_NS: &str = "http://schemas.openxmlformats.org/drawingml/2006
 const A14_NS: &str = "http://schemas.microsoft.com/office/drawing/2010/main";
 /// The namespace of the controls in a VML Drawing part ([ECMA-376-4] §19.4).
 const VML_NS: &str = "urn:schemas-microsoft-com:office:excel";
+/// The namespace of the timelines, and of the slicers of a table ([MS-XLSX]
+/// 2.4.48, 2.4.58).
+const X15_NS: &str = "http://schemas.microsoft.com/office/spreadsheetml/2010/11/main";
 
-/// The roots of the parts that can cite a Sheet.
-const ROOTS: [(&str, &str); 14] = [
+/// The roots of the parts that can cite a Sheet, or what is in it.
+const ROOTS: [(&str, &str); 16] = [
     (MAIN_NS, "workbook"),
     (MAIN_NS, "worksheet"),
     (MAIN_NS, "chartsheet"),
@@ -48,7 +52,9 @@ const ROOTS: [(&str, &str); 14] = [
     (CHART_NS, "userShapes"),
     (SPREADSHEET_DRAWING_NS, "wsDr"),
     (X14_NS, "formControlPr"),
-    (EXTENDED_NS, "Properties"),
+    (X14_NS, "slicerCacheDefinition"),
+    (X15_NS, "timelineCacheDefinition"),
+    (MAIN_NS, "connections"),
     (PACKAGE_RELATIONSHIPS_NS, "Relationships"),
 ];
 
@@ -63,12 +69,11 @@ enum Cite {
     Target,
     /// The name alone.
     Name,
+    /// The name that the Sheet itself has.
+    Own,
     /// The pivot table of a chart: `[Book.xlsx]Sheet!Pivot`, where Excel
     /// writes the name without apostrophes.
     Pivot,
-    /// One of the `TitlesOfParts`: the name of a Sheet, or a defined name
-    /// after the Sheet that it is of.
-    Title,
 }
 
 /// What a part cites, as [`Cite`] says.
@@ -109,7 +114,6 @@ fn text_of(element: &Element<'_>, within: Within) -> Option<Citation> {
         "name" if within == Within::PivotSource && element.is(CHART_NS, "name") => {
             (Cite::Pivot, false)
         }
-        "lpstr" if within == Within::Titles && element.is(VT_NS, "lpstr") => (Cite::Title, true),
         _ => return None,
     };
     Some(Citation { cite, xstring })
@@ -117,22 +121,19 @@ fn text_of(element: &Element<'_>, within: Within) -> Option<Citation> {
 
 /// The attributes of `element` that cite a Sheet.
 fn attributes_of(element: &Element<'_>) -> Result<(&'static [&'static str], Citation)> {
-    // One with an id cites another Workbook, or a link outside this one.
-    let external = || {
-        let id = element.attribute(Some(RELATIONSHIPS_NS), "id")?;
-        Ok::<_, Error>(id.is_some_and(|id| !id.is_empty()))
-    };
     let (names, cite, xstring): (&[_], _, _) = match local(element) {
-        "sheet" if element.is(MAIN_NS, "sheet") => (&["name"], Cite::Name, true),
+        "sheet" if element.is(MAIN_NS, "sheet") => (&["name"], Cite::Own, true),
         name @ ("worksheetSource" | "rangeSet" | "dataRef")
-            if element.is(MAIN_NS, name) && !external()? =>
+            if element.is(MAIN_NS, name) && !is_external(element)? =>
         {
             (&["sheet"], Cite::Name, true)
         }
-        "hyperlink" if element.is(MAIN_NS, "hyperlink") && !external()? => {
+        "hyperlink" if element.is(MAIN_NS, "hyperlink") && !is_external(element)? => {
             (&["location"], Cite::Place, true)
         }
         "cfvo" if element.is(MAIN_NS, "cfvo") => (&["val"], Cite::Formula, true),
+        // The Cell that a query takes a value from.
+        "parameter" if element.is(MAIN_NS, "parameter") => (&["cell"], Cite::Formula, true),
         "controlPr" if element.is(MAIN_NS, "controlPr") => {
             (&["linkedCell", "listFillRange"], Cite::Formula, true)
         }
@@ -153,6 +154,13 @@ fn attributes_of(element: &Element<'_>) -> Result<(&'static [&'static str], Cita
     Ok((names, Citation { cite, xstring }))
 }
 
+/// Whether `element` has the id of a relationship: it cites another Workbook,
+/// or is a link outside this one.
+fn is_external(element: &Element<'_>) -> Result<bool> {
+    let id = element.attribute(Some(RELATIONSHIPS_NS), "id")?;
+    Ok(id.is_some_and(|id| !id.is_empty()))
+}
+
 fn local<'a>(element: &'a Element<'_>) -> &'a str {
     let name = element.name();
     name.rsplit_once(':').map_or(name, |(_, local)| local)
@@ -162,12 +170,22 @@ fn local<'a>(element: &'a Element<'_>) -> &'a str {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Within {
     PivotSource,
-    Titles,
     Other,
 }
 
-/// The text of `<f>` of `text`, given when the first `known` of `renames` were
-/// made, after the others; `None` if they do not change it.
+/// A part to read, and what becomes of it.
+pub(super) struct Source<'a> {
+    pub(super) name: &'a str,
+    /// The title and the number of the Sheet that it is of, if it is of one.
+    pub(super) sheet: Option<(&'a str, usize)>,
+    pub(super) renames: &'a Renames,
+    pub(super) gone: &'a Removal,
+    /// Whether the changes write anew the Cell at a row and a column.
+    pub(super) changed: &'a dyn Fn(u32, u32) -> bool,
+}
+
+/// The text of `<f>` of `text`, of the Sheet numbered `sheet` if it is known,
+/// given when the first `known` of `renames` were made, after the others.
 ///
 /// # Errors
 ///
@@ -177,52 +195,67 @@ pub(super) fn rename_formula(
     text: &str,
     renames: &Renames,
     known: usize,
-) -> Result<Option<String>> {
-    let new = match rename_sheets(text, |name| renames.now(name, known)) {
-        Ok(new) => new,
-        Err(Unreadable) if renames.is_mentioned(text) => {
-            return Err(refused(
-                "a Formula that seems to cite a renamed Sheet cannot be read",
-            ));
+    sheet: Option<usize>,
+) -> Result<Cited<String>> {
+    let new = uses_gone_name(text, renames, known, sheet).and_then(|gone| {
+        if gone {
+            return Ok(Cited::Gone);
         }
-        Err(Unreadable) => None,
-    };
-    if let Some(new) = &new
-        && new.encode_utf16().count() > MAX_FORMULA_UNITS
-    {
-        return Err(refused(
+        rename_sheets(text, renames, known)
+    });
+    match new {
+        Ok(Cited::New(new)) if new.encode_utf16().count() > MAX_FORMULA_UNITS => Err(refused(
             "a Formula that cites a renamed Sheet is longer than the 8,192 characters of Excel \
              with the new name",
-        ));
+        )),
+        Ok(new) => Ok(new),
+        Err(Unreadable) if renames.is_mentioned(text) => Err(refused(
+            "a Formula that seems to cite a renamed or removed Sheet cannot be read",
+        )),
+        Err(Unreadable) => Ok(Cited::Same),
     }
-    Ok(new)
 }
 
 fn refused(why: &str) -> Error {
     Error::new(ErrorKind::EditRefused, why)
 }
 
-/// The new names for the texts of a part.
+/// The error of what cites a removed Sheet, without the place.
+pub(super) fn cites_gone() -> Error {
+    refused(
+        "it cites a removed Sheet, or a defined name, a table or a pivot table that goes with it",
+    )
+}
+
+/// The new names for the texts of the part `of`.
 struct Names<'a> {
-    renames: &'a Renames,
-    /// The Sheets whose title has come: a later one is of something else, as
-    /// the titles of the Sheets come first.
-    titles: Vec<String>,
+    of: &'a Source<'a>,
 }
 
 impl Names<'_> {
-    /// `text` with the new names, as the XML has it; `None` if it stays as it
-    /// is.
-    fn renamed(&mut self, citation: &Citation, text: &str) -> Result<Option<String>> {
+    /// `text` with the new names, as the XML has it. It is of the Sheet
+    /// numbered `sheet`, if that is known.
+    fn renamed(
+        &self,
+        citation: &Citation,
+        text: &str,
+        sheet: Option<usize>,
+    ) -> Result<Cited<String>> {
         let text = if citation.xstring {
             decode_xstring(text)
         } else {
             Cow::Borrowed(text)
         };
-        let renames = self.renames;
-        let now = |name: &str| renames.now(name, 0);
+        let renames = self.of.renames;
+        // A link to a removed Sheet stays, and leads nowhere.
+        let now = |name: &str| renames.new_name(name);
+        let is_gone = |name: &str| matches!(renames.now(name, 0), Some(Now::Gone(_)));
         let new = match citation.cite {
-            Cite::Formula => rename_formula(&text, renames, 0)?,
+            Cite::Formula => match rename_formula(&text, renames, 0, sheet)? {
+                Cited::New(new) => Some(new),
+                Cited::Same => None,
+                Cited::Gone => return Ok(Cited::Gone),
+            },
             Cite::Place => rename_place(&text, now),
             Cite::Target => {
                 let place = text.strip_prefix('#');
@@ -232,46 +265,82 @@ impl Names<'_> {
                 });
                 new.map(|new| format!("#{new}"))
             }
-            Cite::Name => now(&text).map(str::to_owned),
+            Cite::Name if is_gone(&text) => return Ok(Cited::Gone),
+            Cite::Own | Cite::Name => now(&text).map(str::to_owned),
             Cite::Pivot => {
                 let sheet = text.find(']').map_or(0, |end| end + 1);
                 let (book, rest) = text.split_at(sheet);
                 // The name of the Sheet can have a `!` too.
-                let mut ends = rest.match_indices('!');
-                ends.find_map(|(end, _)| {
-                    let (name, pivot) = rest.split_at(end);
-                    Some(format!("{book}{}{pivot}", now(name)?))
-                })
-            }
-            Cite::Title => match now(&text) {
-                Some(new) if !self.titles.iter().any(|title| **title == *text) => {
-                    self.titles.push(text.clone().into_owned());
-                    Some(new.to_owned())
+                let ends = rest.match_indices('!').map(|(end, _)| rest.split_at(end));
+                if ends.clone().any(|(name, _)| is_gone(name)) {
+                    return Ok(Cited::Gone);
                 }
-                _ => rename_place(&text, now),
-            },
-        };
-        let new = new.filter(|new| **new != *text);
-        Ok(new.map(|new| {
-            let mut escaped = String::new();
-            if citation.xstring {
-                push_xstring(&mut escaped, &new);
-            } else {
-                push_text(&mut escaped, &new);
+                let mut ends = ends;
+                ends.find_map(|(name, pivot)| Some(format!("{book}{}{pivot}", now(name)?)))
             }
-            escaped
-        }))
+        };
+        let Some(new) = new.filter(|new| **new != *text) else {
+            return Ok(Cited::Same);
+        };
+        let mut escaped = String::new();
+        if citation.xstring {
+            push_xstring(&mut escaped, &new);
+        } else {
+            push_text(&mut escaped, &new);
+        }
+        Ok(Cited::New(escaped))
+    }
+
+    /// Whether `element` is about something that goes with a removed Sheet,
+    /// besides what [`attributes_of`] says: the name of the source of a pivot
+    /// table, or the table or the pivot table of a slicer.
+    fn is_about_gone(&self, element: &Element<'_>) -> Result<bool> {
+        let gone = self.of.gone;
+        let has = |ids: &BTreeSet<u32>, name| {
+            let id = element.attribute(None, name)?;
+            let id = id.and_then(|id| id.trim().parse().ok());
+            Ok::<_, Error>(id.is_some_and(|id| ids.contains(&id)))
+        };
+        match local(element) {
+            name @ ("worksheetSource" | "rangeSet" | "dataRef")
+                if element.is(MAIN_NS, name) && !is_external(element)? =>
+            {
+                let renames = self.of.renames;
+                let sheet = element.attribute(None, "sheet")?;
+                let sheet = sheet.and_then(|sheet| renames.number(&decode_xstring(&sheet), 0));
+                let name = element.attribute(None, "name")?;
+                Ok(name.is_some_and(|name| renames.gone_names.has(&decode_xstring(&name), sheet)))
+            }
+            "pivotTable"
+                if element.is(X14_NS, "pivotTable") || element.is(X15_NS, "pivotTable") =>
+            {
+                has(&gone.sheet_ids, "tabId")
+            }
+            "tableSlicerCache" if element.is(X15_NS, "tableSlicerCache") => {
+                has(&gone.table_ids, "tableId")
+            }
+            _ => Ok(false),
+        }
     }
 
     /// The start tag of `element` with the new names in its attributes, if
     /// one changes.
-    fn tag(&mut self, element: &Element<'_>) -> Result<Option<String>> {
+    fn tag(&self, element: &Element<'_>) -> Result<Option<String>> {
         let (names, citation) = attributes_of(element)?;
         let mut set = Vec::new();
+        if self.is_about_gone(element)? {
+            return Err(cites_gone());
+        }
         for name in names {
-            if let Some(value) = element.attribute(None, name)?
-                && let Some(new) = self.renamed(&citation, &value)?
-            {
+            let Some(value) = element.attribute(None, name)? else {
+                continue;
+            };
+            let sheet = self.of.sheet.map(|(_, number)| number);
+            let new = self.renamed(&citation, &value, sheet)?;
+            if matches!(new, Cited::Gone) {
+                return Err(cites_gone());
+            }
+            if let Cited::New(new) = new {
                 // `&`, `<` and `>` are escaped already.
                 let new = new.replace('"', "&quot;");
                 let new = new.replace('\t', "&#9;").replace('\n', "&#10;");
@@ -324,54 +393,95 @@ struct Held {
     citation: Citation,
     text: String,
     raw: Vec<u8>,
+    /// The number of the Sheet that it is of, if it is known.
+    sheet: Option<usize>,
+    /// The `si` of a shared Formula.
+    shared: Option<u32>,
+    /// The name of a defined name.
+    name: Option<String>,
+    /// The defined name goes.
+    goes: bool,
 }
 
-/// Writes to `out` the part `name` read by `xml` with the new names of
-/// `renames`, and says whether something changes; without `out` it stops at
-/// the first change. `sheet` is the title of the Sheet that the part is of, if
-/// it is one. A part that cannot cite a Sheet is left at its root.
+/// Writes to `out` the part `of` read by `xml` with the new names of the
+/// Sheets, and says whether something changes; without `out` it stops at the
+/// first change. A part that cannot cite a Sheet is left at its root.
 ///
 /// # Errors
 ///
-/// [`ErrorKind::EditRefused`] for a Formula that cannot be written again,
+/// [`ErrorKind::EditRefused`] for a Formula that cannot be written again and
+/// for what cites a removed Sheet, but in a Cell that the changes write anew,
 /// [`ErrorKind::Corrupt`] for a part that cannot be read after its root, and
 /// [`ErrorKind::MemoryBudgetExceeded`]; [`ErrorKind::Io`] as writing.
 pub(super) fn rename<B: BufRead>(
     mut xml: XmlReader<B, true>,
-    name: &str,
-    sheet: Option<&str>,
-    renames: &Renames,
+    of: &Source<'_>,
     out: Option<&mut dyn Write>,
     budget: &mut MemoryBudget,
 ) -> Result<bool> {
-    let mut charge = Charge::default();
-    let changes = pass(&mut xml, name, sheet, renames, out, &mut charge, budget);
-    charge.clear(budget);
+    let mut held = [Charge::default(), Charge::default()];
+    let changes = pass(&mut xml, of, out, &mut held, budget);
+    for charge in &mut held {
+        charge.clear(budget);
+    }
     xml.release(budget);
     changes
 }
 
-/// `error` with its place: the Cell `at`, or else the part `name`, in the
-/// Sheet `sheet` if it is of one.
-fn placed(error: Error, name: &str, sheet: Option<&str>, at: Option<(u32, u32)>) -> Error {
-    match (sheet, at) {
-        (Some(sheet), Some((row, column))) => error.with_location(location(sheet, row, column)),
-        (Some(sheet), None) => {
-            error.with_location(Location::default().with_sheet(sheet).with_part(name))
+impl Source<'_> {
+    /// `error` with its place: the Cell `at`, or else the part, in its Sheet
+    /// if it is of one.
+    fn placed(&self, error: Error, at: Option<(u32, u32)>) -> Error {
+        match (self.sheet, at) {
+            (Some((sheet, _)), Some((row, column))) => {
+                error.with_location(location(sheet, row, column))
+            }
+            (Some((sheet, _)), None) => {
+                error.with_location(Location::default().with_sheet(sheet).with_part(self.name))
+            }
+            _ => error.at_part(self.name),
         }
-        _ => error.at_part(name),
     }
 }
 
+/// The Cell being read, or the last one, and the row it is in.
+#[derive(Default)]
+struct At {
+    row: Option<u32>,
+    cell: Option<(u32, u32)>,
+}
+
+impl At {
+    /// Takes `element`, if it is a row or a Cell; one that does not say its
+    /// place comes after the last ([ECMA-376-1] §18.3.1.4, §18.3.1.73).
+    fn start(&mut self, element: &Element<'_>) -> Result<()> {
+        if element.is(MAIN_NS, "row") {
+            let row = element.attribute(None, "r")?;
+            let row = row.and_then(|row| row.trim().parse::<u32>().ok()?.checked_sub(1));
+            let next = || self.row.map_or(0, |row| row.saturating_add(1));
+            (self.row, self.cell) = (Some(row.unwrap_or_else(next)), None);
+        } else if element.is(MAIN_NS, "c") {
+            let cell = element.attribute(None, "r")?;
+            let next = self.cell.map_or(0, |(_, column)| column.saturating_add(1));
+            let cell = cell.and_then(|cell| parse_reference(cell.trim()));
+            self.cell = cell.or_else(|| Some((self.row?, next)));
+        }
+        Ok(())
+    }
+}
+
+#[expect(
+    clippy::too_many_lines,
+    reason = "one loop over the elements of the part reads best whole"
+)]
 fn pass<B: BufRead>(
     xml: &mut XmlReader<B, true>,
-    name: &str,
-    sheet: Option<&str>,
-    renames: &Renames,
+    of: &Source<'_>,
     mut out: Option<&mut dyn Write>,
-    charge: &mut Charge,
+    [charge, masters_charge]: &mut [Charge; 2],
     budget: &mut MemoryBudget,
 ) -> Result<bool> {
+    let own_sheet = of.sheet.map(|(_, number)| number);
     let looking = out.is_none();
     let mut write = |bytes: &[u8]| match &mut out {
         Some(out) => out
@@ -379,15 +489,15 @@ fn pass<B: BufRead>(
             .map_err(|error| Error::io("cannot write a temporary file", error)),
         None => Ok(()),
     };
-    let mut names = Names {
-        renames,
-        titles: Vec::new(),
-    };
+    let names = Names { of };
     let mut depth = 0_usize;
     let mut within = (Within::Other, 0);
     let mut held = None::<Held>;
-    // The `r` of the last Cell.
-    let mut cell = String::new();
+    let mut at = At::default();
+    // The `si` of the shared Formulas that cite a removed Sheet, and whose
+    // master is written anew.
+    let mut masters = BTreeSet::new();
+    let mut defined_names = 0_usize;
     let mut changes = false;
     loop {
         let event = match xml.next(budget) {
@@ -412,20 +522,34 @@ fn pass<B: BufRead>(
                 }
                 if element.is(CHART_NS, "pivotSource") {
                     within = (Within::PivotSource, depth);
-                } else if element.is(EXTENDED_NS, "TitlesOfParts") {
-                    within = (Within::Titles, depth);
-                } else if element.is(MAIN_NS, "c") {
-                    cell.clear();
-                    cell.push_str(&element.attribute(None, "r")?.unwrap_or_default());
                 }
+                at.start(&element)?;
                 let citation = text_of(&element, within.0);
-                new = names.tag(&element).map_err(|e| e.at_part(name))?;
+                new = names.tag(&element).map_err(|e| of.placed(e, None))?;
                 if let Some(citation) = citation {
-                    held = Some(Held {
+                    let number = |name| {
+                        let text = element.attribute(None, name)?;
+                        Ok::<_, Error>(text.and_then(|text| text.trim().parse::<u32>().ok()))
+                    };
+                    let shared = element.is(MAIN_NS, "f")
+                        && element.attribute(None, "t")?.as_deref() == Some("shared");
+                    let mut now = Held {
                         citation,
                         text: String::new(),
                         raw: Vec::new(),
-                    });
+                        sheet: own_sheet,
+                        shared: if shared { number("si")? } else { None },
+                        name: None,
+                        goes: false,
+                    };
+                    if element.is(MAIN_NS, "definedName") {
+                        // [ECMA-376-1] §18.2.5: the place of the Sheet.
+                        now.sheet = number("localSheetId")?.and_then(|id| usize::try_from(id).ok());
+                        now.name = element.attribute(None, "name")?.map(Cow::into_owned);
+                        now.goes = of.gone.names.contains(&defined_names);
+                        defined_names += 1;
+                    }
+                    held = Some(now);
                     write(new.as_deref().map_or(xml.raw(), str::as_bytes))?;
                     changes |= new.is_some();
                     continue;
@@ -442,14 +566,44 @@ fn pass<B: BufRead>(
                 }
                 depth = depth.saturating_sub(1);
                 if let Some(held) = held.take() {
-                    let new = names.renamed(&held.citation, &held.text);
-                    let new = new.map_err(|error| {
-                        // Those of a Cell come before the others of the Sheet.
-                        let at = parse_reference(cell.trim()).filter(|_| depth == 4);
-                        placed(error, name, sheet, at)
-                    })?;
-                    changes |= new.is_some();
-                    write(new.as_deref().map_or(&held.raw, str::as_bytes))?;
+                    // Those of a Cell come before the others of the Sheet.
+                    let cell = at.cell.filter(|_| depth == 4);
+                    let mut cited = if held.goes {
+                        Cited::Same
+                    } else {
+                        names
+                            .renamed(&held.citation, &held.text, held.sheet)
+                            .map_err(|error| of.placed(error, cell))?
+                    };
+                    // The other Cells of a shared Formula have no text.
+                    let master = held.shared.filter(|_| cell.is_some());
+                    if held.text.trim().is_empty() && master.is_some_and(|si| masters.contains(&si))
+                    {
+                        cited = Cited::Gone;
+                    }
+                    if matches!(cited, Cited::Gone) {
+                        if !cell.is_some_and(|(row, column)| (of.changed)(row, column)) {
+                            let error = match &held.name {
+                                Some(name) => refused(&format!(
+                                    "the defined name {name:?} cites a removed Sheet and \
+                                     something else, or a name or a table that goes with it"
+                                )),
+                                None => cites_gone(),
+                            };
+                            return Err(of.placed(error, cell));
+                        }
+                        if let Some(si) = master
+                            && masters.insert(si)
+                        {
+                            masters_charge.add(budget, 4 * size_of::<u32>())?;
+                        }
+                    }
+                    let new = match &cited {
+                        Cited::New(new) => new.as_bytes(),
+                        Cited::Same | Cited::Gone => &held.raw,
+                    };
+                    write(new)?;
+                    changes |= matches!(cited, Cited::New(_));
                     charge.clear(budget);
                 }
             }

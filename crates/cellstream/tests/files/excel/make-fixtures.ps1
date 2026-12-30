@@ -3625,6 +3625,50 @@ function Build-RenameSheets {
     $log['renameSheets'] = $shown
 }
 
+# --- remove-sheets (#889 12.8g) ---------------------------------------------
+# A Sheet that others cite only in ways that Excel mends, before and after it
+# is removed by hand; the custom view that opens on it, too.
+function Build-RemoveSheets {
+    $wb = New-Book; $wb.CheckCompatibility = $false
+    $sheets = @{}
+    $last = $wb.Worksheets.Item(1); $last.Name = 'uno'; $sheets['uno'] = $last
+    foreach ($name in 'due', 'tre', 'quattro', 'cinque') {
+        $last = $wb.Worksheets.Add($Missing, $last); $last.Name = $name; $sheets[$name] = $last
+    }
+    $n = 1.0
+    foreach ($name in 'uno', 'due', 'tre', 'quattro') {
+        Set-Value $sheets[$name].Range('A1') ($n); Set-Value $sheets[$name].Range('B1') ("text of $name"); $n *= 10
+    }
+    $tre = $sheets['tre']; $use = $sheets['cinque']
+    $formulas = '=SUM(uno:tre!A1)', '=SUM(due:tre!A1)', '=SUM(tre:quattro!A1)', '=SUM(uno:quattro!A1)', '=INDIRECT("tre!A1")', '=globale+quattro!locale', '=SHEETS()'
+    [void]$wb.Names.Add('globale', '=due!$A$1'); [void]$wb.Names.Add('solo', '=tre!$A$1'); [void]$wb.Names.Add('tutti', '=uno:tre!$A$1')
+    [void]$tre.Names.Add('locale', '=tre!$A$1'); [void]$sheets['quattro'].Names.Add('locale', '=quattro!$A$1')
+    $tre.PageSetup.PrintArea = '$A$1:$B$2'; $sheets['quattro'].PageSetup.PrintArea = '$A$1:$B$3'
+    foreach ($i in 0..($formulas.Count - 1)) { $use.Cells.Item($i + 1, 1).Formula = $formulas[$i] }
+    [void]$use.Hyperlinks.Add($use.Range('B1'), '', 'tre!A1', '', 'go')
+    # What only `tre` has: a chart, a pivot table with its cache, a comment.
+    Set-Value $tre.Range('D1') ('key'); Set-Value $tre.Range('E1') ('value')
+    foreach ($r in 2..4) { Set-Value $tre.Cells.Item($r, 4) ("k$r"); Set-Value $tre.Cells.Item($r, 5) ([double]$r) }
+    [void]$tre.Shapes.AddChart2(-1, 51, 300, 50, 200, 120).Chart.SetSourceData($tre.Range('D1:E4'))
+    $pivot = $wb.PivotCaches().Create(1, 'tre!R1C4:R4C5').CreatePivotTable('tre!R12C1', 'pivot')
+    $pivot.PivotFields('key').Orientation = 1; [void]$pivot.AddDataField($pivot.PivotFields('value'))
+    [void]$tre.Range('A1').AddComment('of tre')
+    # A chart that is a Sheet, after the others.
+    $graph = $wb.Charts.Add($Missing, $use); $graph.Name = 'grafico'; $graph.SetSourceData($sheets['due'].Range('A1:B1'))
+    $tre.Activate(); [void]$wb.CustomViews.Add('vista')
+    Save-As $wb 'remove-sheets.xlsx' $xlOpenXMLWorkbook
+    [void]$tre.Delete()
+    $xl.CalculateFull()
+    $shown = [ordered]@{}
+    foreach ($r in 1..$formulas.Count) { $c = $use.Cells.Item($r, 1); $shown["A$r"] = "$($c.Formula) -> $($c.Text)" }
+    foreach ($name in $wb.Names) { $shown["name $($name.Name)"] = $name.RefersTo }
+    $shown['active'] = $wb.ActiveSheet.Name
+    $shown['link'] = $use.Range('B1').Hyperlinks.Item(1).SubAddress
+    Save-As $wb 'remove-sheets-excel.xlsx' $xlOpenXMLWorkbook
+    $wb.Close($false)
+    $log['removeSheets'] = $shown
+}
+
 # --- column-elements (#889 12.8b) -------------------------------------------
 # What Excel shows of each form of `<cols>`, and which columns take another
 # default width (`StandardWidth`); the forms that it refuses, in the log only.
@@ -4507,6 +4551,7 @@ $builders = [ordered]@{
     'column-elements' = ${function:Build-ColumnElements}
     'merge-values' = ${function:Build-MergeValues}
     'rename-sheets' = ${function:Build-RenameSheets}
+    'remove-sheets' = ${function:Build-RemoveSheets}
     'normal-font' = ${function:Build-NormalFont}
     'custom-properties' = ${function:Build-CustomProperties}
     'office-properties' = ${function:Build-OfficeProperties}

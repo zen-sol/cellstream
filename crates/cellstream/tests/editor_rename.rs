@@ -17,18 +17,18 @@ use crate::editor::changed_part;
 use crate::editor::files::{files, fixture};
 use crate::helpers::{open, place};
 
-type Edited = Editor<Cursor<Vec<u8>>>;
+pub(crate) type Edited = Editor<Cursor<Vec<u8>>>;
 
-fn read(name: &str) -> Vec<u8> {
+pub(crate) fn read(name: &str) -> Vec<u8> {
     fs::read(fixture(name)).unwrap()
 }
 
-fn edit(file: Vec<u8>) -> Edited {
+pub(crate) fn edit(file: Vec<u8>) -> Edited {
     Editor::open(Cursor::new(file), EditOptions::default()).unwrap()
 }
 
 /// `file` after `change`.
-fn save(file: Vec<u8>, change: impl FnOnce(&mut Edited) -> Result<()>) -> Vec<u8> {
+pub(crate) fn save(file: Vec<u8>, change: impl FnOnce(&mut Edited) -> Result<()>) -> Vec<u8> {
     let mut editor = edit(file);
     change(&mut editor).unwrap();
     editor.save(Vec::new(), SaveOptions::default()).unwrap()
@@ -40,14 +40,14 @@ fn renamed(file: Vec<u8>, old: &str, new: &str) -> Vec<u8> {
 }
 
 /// The error of saving `file` after `change`.
-fn refused(file: Vec<u8>, change: impl FnOnce(&mut Edited) -> Result<()>) -> Error {
+pub(crate) fn refused(file: Vec<u8>, change: impl FnOnce(&mut Edited) -> Result<()>) -> Error {
     let mut editor = edit(file);
     change(&mut editor).unwrap();
     editor.save(Vec::new(), SaveOptions::default()).unwrap_err()
 }
 
 /// The parts of `file` that are texts, in the order of the archive.
-fn texts(file: &[u8]) -> Vec<(String, String)> {
+pub(crate) fn texts(file: &[u8]) -> Vec<(String, String)> {
     let mut zip = zip::ZipArchive::new(Cursor::new(file)).unwrap();
     let mut texts = Vec::new();
     for at in 0..zip.len() {
@@ -62,13 +62,13 @@ fn texts(file: &[u8]) -> Vec<(String, String)> {
 }
 
 /// The text of the part `name` of `file`.
-fn text(file: &[u8], name: &str) -> String {
+pub(crate) fn text(file: &[u8], name: &str) -> String {
     let mut texts = texts(file).into_iter();
     texts.find(|(part, _)| part == name).unwrap().1
 }
 
 /// The names of the Sheets of `file`, for the Reader.
-fn names(file: &[u8]) -> Vec<String> {
+pub(crate) fn names(file: &[u8]) -> Vec<String> {
     let mut reader = open(file.to_vec());
     let sheets = reader.sheets().unwrap();
     sheets.iter().map(|sheet| sheet.name().into()).collect()
@@ -76,7 +76,7 @@ fn names(file: &[u8]) -> Vec<String> {
 
 /// The Formulas of the Sheet `sheet` of `file`, without `=`, each with its
 /// Value.
-fn formulas(file: &[u8], sheet: &str) -> Vec<String> {
+pub(crate) fn formulas(file: &[u8], sheet: &str) -> Vec<String> {
     let mut reader = open(file.to_vec());
     reader.select_sheet(sheet).unwrap();
     let mut formulas = Vec::new();
@@ -92,13 +92,13 @@ fn formulas(file: &[u8], sheet: &str) -> Vec<String> {
 }
 
 /// The Formula `text`, given without `=`, whose Cached Result is 1.
-fn formula(text: &str) -> CellInput<'static> {
+pub(crate) fn formula(text: &str) -> CellInput<'static> {
     CellInput::new(1.0).with_formula(format!("={text}").leak())
 }
 
 /// An xlsx of cellstream with a Sheet for each of `names`, and the Formulas
 /// `cited` in the first column of the last one.
-fn xlsx(names: &[&str], cited: &[&str]) -> Vec<u8> {
+pub(crate) fn xlsx(names: &[&str], cited: &[&str]) -> Vec<u8> {
     let mut writer = Writer::create(Vec::new(), Format::Xlsx, WriteOptions::default()).unwrap();
     for name in names {
         writer.start_sheet(name, &[]).unwrap();
@@ -283,7 +283,7 @@ fn a_new_name_takes_the_cached_results_away() {
 }
 
 /// `file` with `xml` before the end of the root of its part `part`.
-fn with_xml(file: Vec<u8>, part: &str, xml: &str) -> Vec<u8> {
+pub(crate) fn with_xml(file: Vec<u8>, part: &str, xml: &str) -> Vec<u8> {
     changed_part(file, part, |text| {
         let end = text.rfind("</").unwrap();
         format!("{}{xml}{}", &text[..end], &text[end..])

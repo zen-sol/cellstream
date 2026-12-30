@@ -298,7 +298,7 @@ fn app_xml_lists_the_new_sheets() {
         .replacen("<vt:i4>2</vt:i4>", "<vt:i4>4</vt:i4>", 1)
         .replace(
             "size=\"5\" baseType=\"lpstr\"",
-            "baseType=\"lpstr\" size=\"7\"",
+            "size=\"7\" baseType=\"lpstr\"",
         )
         .replace(
             "<vt:lpstr>work2</vt:lpstr>",

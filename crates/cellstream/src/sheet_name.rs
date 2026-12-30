@@ -1,7 +1,7 @@
 //! The rule of Sheet names shared by xls and xlsx, and the Sheets that the
-//! Editor renames.
+//! Editor renames or removes.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use crate::{Error, ErrorKind, Result};
 
@@ -71,14 +71,101 @@ pub(crate) fn caseless_key(name: &str) -> String {
         .collect()
 }
 
-/// The Sheets that the Editor has renamed, in order: the file cites them by
-/// the names they had before all of them, and a Formula given to the Editor by
-/// those they had then (spec §9.6).
+/// What became of the Sheets that a text cites.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Cited<T> {
+    /// The text stays as it is.
+    Same,
+    /// The text that takes its place.
+    New(T),
+    /// It cites a removed Sheet, or a name that goes with one.
+    Gone,
+}
+
+impl Cited<String> {
+    /// The bytes of the new text.
+    pub(crate) fn bytes(&self) -> usize {
+        match self {
+            Self::New(text) => text.len(),
+            Self::Same | Self::Gone => 0,
+        }
+    }
+}
+
+/// The Sheets that the Editor has renamed or removed, in order: the file cites
+/// them by the names they had before all of them, and a Formula given to the
+/// Editor by those they had then (spec §9.6).
 #[derive(Debug, Default)]
 pub(crate) struct Renames {
-    new: Vec<String>,
+    new: Vec<Now<String>>,
     /// Where in `new` each old name is, by its [`caseless_key`].
     old: HashMap<String, Vec<usize>>,
+    /// The Sheets that are there in the end, in order, each with its number:
+    /// they grow with the place of the Sheet, removed ones included. Known
+    /// once `save` starts.
+    pub(crate) sheets: Vec<(usize, String)>,
+    pub(crate) gone_names: GoneNames,
+}
+
+/// What the Sheet of a name is now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Now<T> {
+    Named(T),
+    /// Removed, with the number that it had.
+    Gone(usize),
+}
+
+/// The defined names and the tables that go with the removed Sheets.
+#[derive(Debug, Default)]
+pub(crate) struct GoneNames {
+    /// Those of the whole Workbook, by [`caseless_key`].
+    global: HashSet<String>,
+    /// Whether each name that a Sheet has for itself goes, by its key and the
+    /// number of the Sheet: there it hides the one of the Workbook.
+    local: BTreeMap<(String, usize), bool>,
+}
+
+impl GoneNames {
+    /// The estimated bytes of one.
+    pub(crate) fn estimate(name: &str) -> usize {
+        name.len() + 128
+    }
+
+    /// Adds `name`, of the Sheet numbered `sheet` or of the Workbook, which
+    /// `goes` or not.
+    pub(crate) fn push(&mut self, name: &str, sheet: Option<usize>, goes: bool) {
+        let key = caseless_key(name);
+        match sheet {
+            Some(sheet) => drop(self.local.insert((key, sheet), goes)),
+            None if goes => drop(self.global.insert(key)),
+            None => {}
+        }
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.global.is_empty() && !self.local.values().any(|goes| *goes)
+    }
+
+    /// Whether `name` is that of one of the Workbook that goes.
+    pub(crate) fn has_global(&self, name: &str) -> bool {
+        self.global.contains(&caseless_key(name))
+    }
+
+    /// Whether `name` is that of one that goes, for a text of the Sheet
+    /// numbered `sheet`; without it, whether it can be.
+    pub(crate) fn has(&self, name: &str, sheet: Option<usize>) -> bool {
+        let key = caseless_key(name);
+        let global = self.global.contains(&key);
+        let range = match sheet {
+            Some(sheet) => (key.clone(), sheet)..=(key, sheet),
+            None => (key.clone(), 0)..=(key, usize::MAX),
+        };
+        let mut local = self.local.range(range).map(|(_, goes)| *goes);
+        match sheet {
+            Some(_) => local.next().unwrap_or(global),
+            None => global || local.any(|goes| goes),
+        }
+    }
 }
 
 impl Renames {
@@ -88,9 +175,18 @@ impl Renames {
     }
 
     pub(crate) fn push(&mut self, old: &str, new: &str) {
+        self.add(old, Now::Named(new.to_owned()));
+    }
+
+    /// Removes the Sheet `old`, numbered `sheet`.
+    pub(crate) fn remove(&mut self, old: &str, sheet: usize) {
+        self.add(old, Now::Gone(sheet));
+    }
+
+    fn add(&mut self, old: &str, new: Now<String>) {
         let places = self.old.entry(caseless_key(old)).or_default();
         places.push(self.new.len());
-        self.new.push(new.to_owned());
+        self.new.push(new);
     }
 
     pub(crate) fn is_empty(&self) -> bool {
@@ -102,9 +198,9 @@ impl Renames {
         self.new.len()
     }
 
-    /// The name now of the Sheet that was `name` after the first `known`
-    /// ones; `None` if no later one changed it.
-    pub(crate) fn now(&self, name: &str, known: usize) -> Option<&str> {
+    /// What the Sheet that was `name` after the first `known` ones is now;
+    /// `None` if no later one changed it.
+    pub(crate) fn now(&self, name: &str, known: usize) -> Option<Now<&str>> {
         let mut found = None;
         let mut known = known;
         let mut key = caseless_key(name);
@@ -112,17 +208,90 @@ impl Renames {
             && let Some(&at) = places.iter().find(|&&at| at >= known)
             && let Some(new) = self.new.get(at)
         {
-            found = Some(new.as_str());
+            let new = match new {
+                Now::Named(new) => new.as_str(),
+                Now::Gone(sheet) => return Some(Now::Gone(*sheet)),
+            };
+            found = Some(Now::Named(new));
             key = caseless_key(new);
             known = at + 1;
         }
         found
     }
 
-    /// Whether `text` has an old name anywhere, also as a part of a word.
+    /// The new name of the Sheet that was `name` in the file, if it is there
+    /// under another one.
+    pub(crate) fn new_name(&self, name: &str) -> Option<&str> {
+        match self.now(name, 0)? {
+            Now::Named(new) => Some(new),
+            Now::Gone(_) => None,
+        }
+    }
+
+    /// The number of the Sheet that was `name` after the first `known` ones,
+    /// also a removed one; `None` if there is none.
+    pub(crate) fn number(&self, name: &str, known: usize) -> Option<usize> {
+        let name = match self.now(name, known) {
+            Some(Now::Gone(sheet)) => return Some(sheet),
+            Some(Now::Named(new)) => new,
+            None => name,
+        };
+        let mut sheets = self.sheets.iter();
+        let (number, _) = sheets.find(|(_, sheet)| same_caseless(sheet, name))?;
+        Some(*number)
+    }
+
+    /// What becomes of the Sheets from `first` to `last`, or of `first` alone,
+    /// cited after the first `known` ones. As in Excel, a range that starts or
+    /// ends at a removed Sheet has those left between them, also one alone
+    /// (`remove-sheets.xlsx`).
+    pub(crate) fn cited(
+        &self,
+        first: &str,
+        last: Option<&str>,
+        known: usize,
+    ) -> Cited<(String, Option<String>)> {
+        let new_first = self.now(first, known);
+        let new_last = last.and_then(|last| self.now(last, known));
+        let ends = match (new_first, new_last) {
+            (None, None) => return Cited::Same,
+            (Some(Now::Gone(_)), _) | (_, Some(Now::Gone(_))) => {
+                let last = last.and_then(|last| self.number(last, known));
+                self.number(first, known).zip(last)
+            }
+            _ => {
+                let name = |new, old: &str| match new {
+                    Some(Now::Named(new)) => str::to_owned(new),
+                    _ => old.to_owned(),
+                };
+                let last = last.map(|last| name(new_last, last));
+                return Cited::New((name(new_first, first), last));
+            }
+        };
+        let Some((from, to)) = ends else {
+            return Cited::Gone;
+        };
+        let between = from.min(to)..=from.max(to);
+        let mut left = self.sheets.iter().filter(|(at, _)| between.contains(at));
+        let Some((_, low)) = left.next() else {
+            return Cited::Gone;
+        };
+        let (first, last) = match left.next_back() {
+            None => (low, None),
+            Some((_, high)) if from <= to => (low, Some(high)),
+            Some((_, high)) => (high, Some(low)),
+        };
+        Cited::New((first.clone(), last.cloned()))
+    }
+
+    /// Whether `text` has an old name, or one that goes, anywhere, also as a
+    /// part of a word.
     pub(crate) fn is_mentioned(&self, text: &str) -> bool {
         let text = caseless_key(&text.replace("''", "'"));
-        self.old.keys().any(|old| text.contains(old.as_str()))
+        let local = self.gone_names.local.iter();
+        let local = local.filter(|(_, goes)| **goes).map(|((name, _), _)| name);
+        let mut names = self.old.keys().chain(&self.gone_names.global).chain(local);
+        names.any(|name| text.contains(name.as_str()))
     }
 }
 
@@ -137,14 +306,65 @@ mod tests {
         renames.push("C", "a");
         renames.push("b", "D");
         // As the file has them.
-        assert_eq!(renames.now("a", 0), Some("D"));
-        assert_eq!(renames.now("C", 0), Some("a"));
+        assert_eq!(renames.now("a", 0), Some(Now::Named("D")));
+        assert_eq!(renames.now("C", 0), Some(Now::Named("a")));
         assert_eq!(renames.now("E", 0), None);
         // Given between them.
-        assert_eq!(renames.now("B", 1), Some("D"));
+        assert_eq!(renames.now("B", 1), Some(Now::Named("D")));
         assert_eq!(renames.now("A", 2), None);
         assert_eq!(renames.now("B", 3), None);
         assert!(renames.is_mentioned("'xC'!A1"));
         assert!(!renames.is_mentioned("E1"));
+    }
+
+    #[test]
+    fn a_range_of_sheets_keeps_those_left() {
+        let mut renames = Renames::default();
+        // One, Two, Three, Four, Five.
+        renames.push("two", "Deux");
+        renames.remove("One", 0);
+        renames.remove("Five", 4);
+        renames.push("Four", "One");
+        renames.sheets = [(1, "Deux"), (2, "Three"), (3, "One"), (5, "Five")]
+            .map(|(at, name)| (at, name.to_owned()))
+            .into();
+        let new = |first: &str, last: Option<&str>| {
+            Cited::New((first.to_owned(), last.map(str::to_owned)))
+        };
+        assert_eq!(
+            renames.cited("One", Some("Five"), 0),
+            new("Deux", Some("One"))
+        );
+        assert_eq!(
+            renames.cited("Five", Some("Three"), 0),
+            new("One", Some("Three"))
+        );
+        assert_eq!(renames.cited("ONE", Some("Two"), 0), new("Deux", None));
+        assert_eq!(renames.cited("One", Some("One"), 0), Cited::Gone);
+        assert_eq!(renames.cited("One", None, 0), Cited::Gone);
+        assert_eq!(renames.cited("One", Some("None"), 0), Cited::Gone);
+        assert_eq!(renames.cited("Three", Some("Three"), 0), Cited::Same);
+        // Given after the changes, they are the new ones.
+        assert_eq!(renames.cited("One", Some("Five"), 4), Cited::Same);
+    }
+
+    #[test]
+    fn a_name_of_a_sheet_hides_that_of_the_workbook() {
+        let mut names = GoneNames::default();
+        names.push("Total", None, true);
+        names.push("total", Some(1), false);
+        names.push("Own", Some(1), true);
+        names.push("Kept", None, false);
+        for (name, sheet, gone) in [
+            ("TOTAL", Some(0), true),
+            ("total", Some(1), false),
+            ("total", None, true),
+            ("own", Some(1), true),
+            ("own", Some(0), false),
+            ("own", None, true),
+            ("kept", None, false),
+        ] {
+            assert_eq!(names.has(name, sheet), gone, "{name} {sheet:?}");
+        }
     }
 }

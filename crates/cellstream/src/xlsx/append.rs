@@ -177,7 +177,7 @@ impl PlacedRows {
             let (column, mut change) = read_cell(&mut self.file, row).map_err(read_failed)?;
             let column = u32::from(column);
             change
-                .rename(renames)
+                .rename(renames, index)
                 .map_err(|error| error.with_location(location(sheet, row, column)))?;
             self.charge.add(budget, CHANGE_ESTIMATE + change.bytes())?;
             // An array is checked against the table that it grows too.

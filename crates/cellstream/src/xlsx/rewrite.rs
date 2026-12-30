@@ -6,7 +6,7 @@ use std::io::{BufRead, Write};
 
 use super::append::PlacedRows;
 use super::edit_merges::{MergeEdit, hidden};
-use super::edit_names::rename_formula;
+use super::edit_names::{cites_gone, rename_formula};
 use super::edit_strings::{RichFonts, SharedCell, Strings, Text};
 use super::edit_styles::{self, CellFormats, Patch, RowStyles, StyleEdit};
 use super::edit_widths::WidthEdit;
@@ -21,7 +21,7 @@ use crate::memory::{Charge, MemoryBudget};
 use crate::merges::intersects;
 use crate::number_text::number_text;
 use crate::row::Shift;
-use crate::sheet_name::Renames;
+use crate::sheet_name::{Cited, Renames};
 use crate::style::StyleRegistry;
 use crate::xml_reader::{Element, XmlEvent, XmlReader, xsd_boolean};
 use crate::zip_archive::ZipArchive;
@@ -86,18 +86,25 @@ impl Change {
         value + self.formula.as_ref().map_or(0, String::len)
     }
 
-    /// Makes its Formula cite the Sheets by the names that `renames` gave them
-    /// after it.
+    /// Makes its Formula, in the Sheet at the index `sheet`, cite the Sheets by
+    /// the names that `renames` gave them after it.
     ///
     /// # Errors
     ///
-    /// As [`rename_formula`].
-    pub(super) fn rename(&mut self, renames: &Renames) -> Result<()> {
-        if let Some(formula) = &self.formula
-            && self.renames < renames.len()
-            && let Some(new) = rename_formula(formula, renames, self.renames)?
-        {
-            self.formula = Some(new);
+    /// As [`rename_formula`], and [`ErrorKind::EditRefused`](crate::ErrorKind)
+    /// for one that cites a Sheet removed after it, or a name that goes.
+    pub(super) fn rename(&mut self, renames: &Renames, sheet: usize) -> Result<()> {
+        let Some(formula) = &self.formula else {
+            return Ok(());
+        };
+        if self.renames == renames.len() && renames.gone_names.is_empty() {
+            return Ok(());
+        }
+        let sheet = renames.sheets.get(sheet).map(|(number, _)| *number);
+        match rename_formula(formula, renames, self.renames, sheet)? {
+            Cited::Same => {}
+            Cited::New(new) => self.formula = Some(new),
+            Cited::Gone => return Err(cites_gone()),
         }
         Ok(())
     }

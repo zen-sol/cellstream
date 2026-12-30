@@ -672,6 +672,17 @@ impl ActiveSheet {
         self.chosen
     }
 
+    /// The index that the next Sheet takes.
+    pub(crate) fn next(&self) -> usize {
+        self.sheets
+    }
+
+    /// Forgets that the Sheet `index`, which an Editor removes, is the active
+    /// one.
+    pub(crate) fn remove(&mut self, index: usize) {
+        self.chosen.take_if(|chosen| *chosen == index);
+    }
+
     /// Counts the next Sheet, with its `options`: called after its other
     /// checks, since an error leaves it out.
     ///
