@@ -140,6 +140,16 @@ impl<R: Read + Seek> Editor<R> {   // enum per File Format, come Reader
     pub fn set_style(&mut self, range: CellRange, style: &Style) -> Result<()>;            // solo le proprietà date
     pub fn clear_style(&mut self, range: CellRange) -> Result<()>;
     pub fn append_row<'a>(&mut self, cells: impl IntoIterator<Item = (u16, CellInput<'a>)>) -> Result<()>;
+    // blocco B
+    pub fn add_sheet(&mut self, name: &str, options: SheetOptions<'_>) -> Result<usize>;   // in fondo, e corrente
+    pub fn rename_sheet<'a>(&mut self, sheet: impl Into<SheetSelector<'a>>, new_name: &str) -> Result<()>;
+    pub fn remove_sheet<'a>(&mut self, sheet: impl Into<SheetSelector<'a>>) -> Result<()>;
+    pub fn set_column_widths(&mut self, widths: &[(u16, Option<f64>)]) -> Result<()>;      // None = default dello Sheet
+    pub fn set_default_column_width(&mut self, width: Option<f64>) -> Result<()>;
+    pub fn merge_cells(&mut self, range: CellRange) -> Result<()>;
+    pub fn unmerge_cells(&mut self, range: CellRange) -> Result<()>;
+    pub fn set_properties(&mut self, properties: DocumentProperties) -> Result<()>;        // solo quelle date
+    pub fn clear_properties(&mut self) -> Result<()>;
     pub fn save<W: Write>(self, sink: W, options: SaveOptions) -> Result<W>;
     pub fn save_path(self, path: impl AsRef<Path>, options: SaveOptions) -> Result<()>;    // anche quello del file aperto
 }
@@ -191,6 +201,7 @@ Regole di comportamento:
 - **Opzioni e nomi** (decisione dell'utente, [Fase 12, 12.1c](https://github.com/zen-sol/cellstream/issues/889), 2026-12-28): quelli del blocco qui sopra. Non c'è `style_fidelity`: vale sempre `Approximate`. Non c'è `compression`: le parti riscritte usano il livello 5, quelle copiate restano com'erano. Il csv si dichiara con `EditOptions::format(Format::Csv)`, senza un `open_csv`. Come per Reader e Writer, `xlsx::Editor` ha gli stessi metodi della facciata e apre senza riconoscere il formato.
 - **Sheet corrente** (stessa decisione): `select_sheet` di un foglio che non è `Worksheet` è `Usage`; un Workbook senza fogli di lavoro si apre, e la prima modifica è `Usage`.
 - **Style di una `CellInput`** (stessa decisione): è uno `StyleId` di `Editor::add_style`, e cambia solo le proprietà date, come `set_style`; vale anche in `append_row`.
+- **Sheet, larghezze, unioni e Document Properties** (decisione dell'utente, [Fase 12, 12.8](https://github.com/zen-sol/cellstream/issues/889), E2, 2026-12-29): i nomi del blocco qui sopra. `add_sheet` dà l'indice del nuovo Sheet, che diventa quello corrente; larghezze e unioni vanno allo Sheet corrente, come le modifiche alle Cell.
 
 **Export** (decisioni dell'utente, [Fase 11, 11.10](https://github.com/zen-sol/cellstream/issues/827), pre-volo, 2026-12-26, [#645](https://github.com/zen-sol/cellstream/issues/645)):
 

@@ -134,11 +134,12 @@ La preparazione con l'utente (2026-12-23 e 2026-12-24) ha stabilito:
 
 Il grilling (2026-12-28) ha stabilito:
 - **Prima del motore di calcolo** ([#31](https://github.com/zen-sol/cellstream/issues/31)), che viene dopo, in una mappa sua: gli serve l'Editing per rimettere i risultati in un file esistente.
-- **Tre blocchi**, uno alla volta su tutti i formati, nell'ordine xlsx, ods, xls, csv: A (Value, Formula e Style di qualsiasi Cell, righe in fondo), B (Sheet, larghezze, celle unite, Document Properties), C (inserire e cancellare righe e colonne).
-- **Pre-volo**: uno per il blocco A, dopo le fixture; B e C si dividono in caselle nel loro, quando il blocco prima è finito.
+- **Quattro blocchi**, uno alla volta su tutti i formati, nell'ordine xlsx, ods, xls, csv: A (Value, Formula e Style di qualsiasi Cell, righe in fondo), B (Sheet, larghezze, celle unite, Document Properties), C (inserire e cancellare righe e colonne), D (spostare, nascondere, mostrare e duplicare uno Sheet; altezze delle righe, riquadri bloccati e orientamento di uno Sheet che c'è già). Il blocco D si è aggiunto nel pre-volo della 12.8 (**decisione dell'utente**, E1, 2026-12-29) e viene dopo C, prima della code review.
+- **Pre-volo**: uno per il blocco A, dopo le fixture; B, C e D si dividono in caselle nel loro, quando il blocco prima è finito.
 - **Nessuna riscrittura** del codice esistente come obiettivo a sé ([ADR 0006](../../adr/0006-editing-beside-reader-and-writer.md)).
 - **Rilasci**: li decide l'utente; il primo sensato è una 0.4.0 con il blocco A di xlsx.
 - **Fuori**: intestazioni e colonne calcolate delle tabelle ([#887](https://github.com/zen-sol/cellstream/issues/887)), leggere un Value dall'`Editor` ([#888](https://github.com/zen-sol/cellstream/issues/888)).
-- **Divisione**: gruppi 12.0–12.11 nell'[issue di tracciamento](https://github.com/zen-sol/cellstream/issues/889).
+- **Divisione del blocco B** (**decisione dell'utente**, 12.8, E12): una casella per dato e per File Format, in tre gruppi: xlsx, ods, xls con csv.
+- **Divisione**: gruppi 12.0–12.12 nell'[issue di tracciamento](https://github.com/zen-sol/cellstream/issues/889).
 
 Il Binding può partire prima (per esempio subito dopo la fase 4) se serve provare l'API con casi reali: l'ordine delle fasi 4–8 non è vincolante, quello delle fasi 1–3 sì.
