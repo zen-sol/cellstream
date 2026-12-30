@@ -7,7 +7,7 @@ use std::io::Write;
 
 use super::package::push_merge_cell;
 use super::rewrite::{Array, Arrays, Change, Part, Written, first_cell, location};
-use crate::grid::GRID;
+use crate::grid::Grid;
 use crate::memory::{Charge, MemoryBudget};
 use crate::merges::{MergedRanges, intersects};
 use crate::xml_reader::Element;
@@ -29,9 +29,9 @@ impl MergeChange {
     /// # Errors
     ///
     /// [`ErrorKind::LimitExceeded`] for one Cell or a range past the grid.
-    pub(crate) fn merge(range: CellRange) -> Result<Self> {
+    pub(crate) fn merge(range: CellRange, grid: Grid) -> Result<Self> {
         // The others count only in `save`, as the part has some too.
-        MergedRanges::default().check(range, None, GRID)?;
+        MergedRanges::default().check(range, None, grid)?;
         Ok(Self {
             range,
             merges: true,
@@ -145,8 +145,25 @@ impl MergeEdit {
     pub(super) fn keeps_cell(&self, element: &Element<'_>) -> Result<bool> {
         let cell = element.attribute(None, "ref")?;
         let cell = cell.and_then(|cell| cell.trim().parse::<CellRange>().ok());
-        let touched = |cell| self.changes.iter().any(|c| intersects(c.range, cell));
-        Ok(!cell.is_some_and(touched))
+        Ok(!cell.is_some_and(|cell| self.touches(cell)))
+    }
+
+    /// Whether one of the changes shares a Cell with `range`.
+    pub(crate) fn touches(&self, range: CellRange) -> bool {
+        self.changes.iter().any(|c| intersects(c.range, range))
+    }
+
+    /// The new merge that hides the Cell at `row` and `column`, in any order
+    /// of the calls.
+    // shortcut: a scan for each Cell inside a column with a new merge; index
+    // the rows too if Sheets with thousands of merges show up.
+    pub(crate) fn hides(&self, row: u32, column: u16) -> Option<CellRange> {
+        let cell = CellRange::new(row, column, row, column)?;
+        if !self.new.overlaps(cell) {
+            return None;
+        }
+        let range = self.new.ranges().iter().find(|r| intersects(**r, cell))?;
+        ((range.first_row(), range.first_column()) != (row, column)).then_some(*range)
     }
 
     /// Goes to the row `row`.

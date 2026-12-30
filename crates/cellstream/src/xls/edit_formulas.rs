@@ -11,11 +11,14 @@ use super::editor::CHANGE_ESTIMATE;
 use super::formula::{Compiled, FormulaContext, Holder, PTG_EXP, PTG_TBL, compile, unshare};
 use super::links::{Links, extern_sheet, sup_book};
 use super::record::{MAX_DATA, Record, kind};
+use super::records::broken;
+use super::sheet::MAX_COLUMN;
 use crate::error::fit;
 use crate::le::u16_at;
 use crate::memory::{Charge, MemoryBudget};
 use crate::merges::{holds, intersects};
 use crate::sheet_name::same_caseless;
+use crate::xlsx::edit_merges::{MergeEdit, NEW_MERGE};
 use crate::xlsx::edit_strings::Text;
 use crate::xlsx::pivot::Pivot;
 use crate::xlsx::rewrite::{
@@ -96,6 +99,8 @@ pub(super) struct Rules<'a> {
     pivots: Vec<Pivot>,
     /// The merges and the tables, kept if rows are added.
     below: Option<(Vec<CellRange>, Vec<CellRange>)>,
+    /// The merges that the Editor makes and splits.
+    merges: Option<&'a MergeEdit>,
 }
 
 /// What of a Sheet the added rows may meet.
@@ -129,21 +134,19 @@ impl Below {
             Pivot::check(&self.pivots, sheet, row, fit(column, "col")?)?;
         }
         for &table in &self.tables {
-            check_table(arrays, table, sheet)?;
+            check_table(arrays, table, sheet, NEW_ARRAY)?;
         }
         Ok(())
     }
 }
 
-/// Checks that no new array Formula shares a Cell with `table`.
-fn check_table(new: &[CellRange], table: CellRange, sheet: &str) -> Result<()> {
+/// Checks that none of `new`, each a `what`, shares a Cell with `table`.
+fn check_table(new: &[CellRange], table: CellRange, sheet: &str, what: &str) -> Result<()> {
     let Some(&new) = new.iter().find(|new| intersects(**new, table)) else {
         return Ok(());
     };
-    let why = format!(
-        "the new array Formula in {new} shares a Cell with the table in {table}, which cannot \
-         hold one"
-    );
+    let why =
+        format!("{what} in {new} shares a Cell with the table in {table}, which cannot hold one");
     let at = first_cell(new, sheet);
     Err(Error::new(ErrorKind::EditRefused, why).with_location(at))
 }
@@ -154,8 +157,10 @@ impl<'a> Rules<'a> {
         changed: impl Iterator<Item = (u16, u16)>,
         new: Vec<CellRange>,
         appending: bool,
+        merges: Option<&'a MergeEdit>,
     ) -> Self {
         Self {
+            merges,
             below: appending.then(Default::default),
             sheet,
             changed: changed.map(|(r, c)| (r.into(), c.into())).collect(),
@@ -227,11 +232,20 @@ impl<'a> Rules<'a> {
             }
             kind::MERGE_CELLS if data.len() >= 2 => {
                 let (ranges, _) = data[2..].as_chunks::<8>();
-                for range in ranges.iter().take(word(0).into()) {
-                    let [first, last, left, right] = [0, 2, 4, 6].map(|at| u16_at(range, at));
-                    let range = CellRange::new(first.into(), left, last.into(), right);
-                    // One of a single Cell merges nothing.
-                    if let Some(range) = range.filter(|_| (first, left) != (last, right)) {
+                for range in ranges {
+                    let Some(range) = merged_range(*range) else {
+                        continue;
+                    };
+                    if let Some(merges) = self.merges {
+                        if range.last_column() > MAX_COLUMN {
+                            return Err(broken("a merged range is past the grid"));
+                        }
+                        // One that is split no longer counts.
+                        if is_merge(range) && !merges.keeps(range, self.sheet)? {
+                            continue;
+                        }
+                    }
+                    if is_merge(range) {
                         check_merged(&self.new, range, self.sheet)?;
                         check_covered(&self.changed, range, self.sheet)?;
                         if let Some((merges, _)) = &mut self.below {
@@ -245,7 +259,9 @@ impl<'a> Rules<'a> {
             kind::FEATURE11 | kind::FEATURE12 if data.len() >= 12 => {
                 let table = CellRange::new(word(4).into(), word(8), word(6).into(), word(10));
                 if let Some(table) = table {
-                    check_table(&self.new, table, self.sheet)?;
+                    check_table(&self.new, table, self.sheet, NEW_ARRAY)?;
+                    let new = self.merges.map_or(&[][..], MergeEdit::new_ranges);
+                    check_table(new, table, self.sheet, NEW_MERGE)?;
                     if let Some((_, tables)) = &mut self.below {
                         charge.push(tables, table, budget)?;
                     }
@@ -308,6 +324,20 @@ impl<'a> Rules<'a> {
     pub(super) fn end(mut self) -> Result<(Masters, Below)> {
         for &range in &self.new {
             Pivot::check_over(&self.pivots, self.sheet, range, NEW_ARRAY)?;
+            if let Some(merges) = self.merges {
+                merges.check_array(range, self.sheet)?;
+            }
+        }
+        if let Some(merges) = self.merges {
+            for &range in merges.new_ranges() {
+                Pivot::check_over(&self.pivots, self.sheet, range, NEW_MERGE)?;
+            }
+            // One that a change of its first Cell replaces does not count.
+            for (&master, &range) in &self.arrays {
+                if !self.changes(master) {
+                    merges.check_array(range, self.sheet)?;
+                }
+            }
         }
         for (&master, &range) in &self.arrays {
             self.check_taken(master, range)?;
@@ -367,6 +397,18 @@ impl<'a> Rules<'a> {
         };
         part.map_or(Ok(()), |&new| Err(overlap(new, range, self.sheet)))
     }
+}
+
+/// The range of a [MS-XLS] 2.5.208 `Ref8` of a `MergeCells`, backward or not,
+/// as the Reader reads it (spec §9.2).
+pub(super) fn merged_range(data: [u8; 8]) -> Option<CellRange> {
+    let [a, b, c, d] = [0, 2, 4, 6].map(|at| u16_at(&data, at));
+    CellRange::new(a.min(b).into(), c.min(d), a.max(b).into(), c.max(d))
+}
+
+/// Whether `range` merges anything: one of a single Cell does not.
+pub(super) fn is_merge(range: CellRange) -> bool {
+    (range.first_row(), range.first_column()) != (range.last_row(), range.last_column())
 }
 
 /// Adds to `cells`, those changed in `sheet`, the other Cells of the ranges of
@@ -601,7 +643,7 @@ mod tests {
             .flat_map(u16::to_le_bytes)
             .collect();
         let (mut charge, mut budget) = (Charge::default(), budget());
-        let mut rules = Rules::new("Data", [at].into_iter(), Vec::new(), false);
+        let mut rules = Rules::new("Data", [at].into_iter(), Vec::new(), false, None);
         rules
             .read(kind::SX_VIEW, &view, &mut charge, &mut budget)
             .unwrap();

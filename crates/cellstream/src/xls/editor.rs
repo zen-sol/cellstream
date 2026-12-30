@@ -42,6 +42,7 @@ use crate::style::StyleRegistry;
 use crate::temp::{TempDir, TempFile};
 use crate::value::check_string_units;
 use crate::xlsx::append::BUFFER;
+use crate::xlsx::edit_merges::{MergeChange, MergeEdit};
 use crate::xlsx::edit_strings::Text;
 use crate::xlsx::edit_styles::{EDIT_ESTIMATE, Patch, StyleEdit};
 use crate::xlsx::edit_widths::{NewWidths, give_widths};
@@ -112,6 +113,9 @@ pub struct Editor<R> {
     /// in the Memory Budget.
     widths: BTreeMap<usize, NewWidths>,
     widths_charge: Charge,
+    /// The ranges given to merge and to unmerge for each Sheet, by its index,
+    /// and their bytes in the Memory Budget.
+    merges: BTreeMap<usize, (Vec<MergeChange>, Charge)>,
     /// The Sheets that the new Formulas cite, once there is one.
     links: Option<Links>,
     /// For a Workbook to copy to a URL of the Binding.
@@ -306,6 +310,7 @@ impl<R: Read + Seek> Editor<R> {
             registry: None,
             widths: BTreeMap::new(),
             widths_charge: Charge::default(),
+            merges: BTreeMap::new(),
             links: None,
             temp,
             opened: None,
@@ -718,6 +723,70 @@ impl<R: Read + Seek> Editor<R> {
         Ok(())
     }
 
+    /// Merges `range` in the current Sheet, as
+    /// [`xlsx::Editor::merge_cells`](crate::xlsx::Editor::merge_cells) does.
+    /// No Cell that it covers can have a Value: empty them first, to lose
+    /// them.
+    ///
+    /// This and [`unmerge_cells`](Self::unmerge_cells) count in the order of
+    /// the calls. The Cached Results stay as they are.
+    ///
+    /// # Errors
+    ///
+    /// - [`ErrorKind::LimitExceeded`] for a range of one Cell or past the
+    ///   65,536 rows or the 256 columns;
+    /// - [`ErrorKind::Usage`] for a Workbook without a worksheet;
+    /// - [`ErrorKind::MemoryBudgetExceeded`] if the merges do not fit.
+    ///
+    /// [`save`](Self::save) gives [`ErrorKind::EditRefused`] for a covered
+    /// Cell with a Value, and for a merge that shares a Cell with another one,
+    /// a table, a pivot table, an array Formula or a data table, and
+    /// [`ErrorKind::Corrupt`] for a Sheet with a merge past the columns.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use std::io::Cursor;
+    ///
+    /// use cellstream::{EditOptions, SaveOptions, WriteOptions};
+    ///
+    /// let mut writer = cellstream::xls::Writer::create(Vec::new(), WriteOptions::default())?;
+    /// writer.start_sheet("Data", &[])?;
+    /// let file = Cursor::new(writer.finish()?);
+    ///
+    /// let mut editor = cellstream::xls::Editor::open(file, EditOptions::default())?;
+    /// editor.merge_cells("A1:B1".parse()?)?;
+    /// editor.unmerge_cells("B1".parse()?)?;
+    /// editor.merge_cells("A1:A2".parse()?)?;
+    /// editor.save(Vec::new(), SaveOptions::default())?;
+    /// # Ok::<(), cellstream::Error>(())
+    /// ```
+    pub fn merge_cells(&mut self, range: CellRange) -> Result<()> {
+        let (_, at) = self.current_sheet()?;
+        let change = MergeChange::merge(range, GRID).map_err(|error| error.with_location(at))?;
+        self.change_merges(change)
+    }
+
+    /// Splits every merge of the current Sheet that shares a Cell with
+    /// `range`, also one that is not all in it; without any, nothing changes.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::LimitExceeded`] for a range past the grid,
+    /// [`ErrorKind::Usage`] for a Workbook without a worksheet and
+    /// [`ErrorKind::MemoryBudgetExceeded`] if the change does not fit.
+    pub fn unmerge_cells(&mut self, range: CellRange) -> Result<()> {
+        self.check_range(range)?;
+        self.change_merges(MergeChange::unmerge(range))
+    }
+
+    fn change_merges(&mut self, change: MergeChange) -> Result<()> {
+        let (sheet, at) = self.current_sheet()?;
+        let (given, held) = self.merges.entry(sheet).or_default();
+        held.push(given, change, &mut self.reader.budget)
+            .map_err(|error| error.with_location(at))
+    }
+
     /// The index of the current Sheet, and the place of its errors.
     fn current_sheet(&self) -> Result<(usize, Location)> {
         let at = Location::default().with_sheet(self.current_name()?);
@@ -846,6 +915,7 @@ impl<R: Read + Seek> Editor<R> {
         for sheet in of_edits
             .chain(added.keys().copied())
             .chain(self.widths.keys().copied())
+            .chain(self.merges.keys().copied())
         {
             changes.entry(sheet).or_default();
         }
@@ -880,7 +950,10 @@ impl<R: Read + Seek> Editor<R> {
             let name = reader.sheets.get(sheet).map_or("", SheetInfo::name);
             let place = (sheet, position.unwrap_or(u64::MAX), name);
             let cells = (cells, added.contains_key(&sheet));
-            let edit = survey(records, place, cells, &mut styles, charge, budget);
+            let merges = self.merges.remove(&sheet);
+            let merges = merges.map(|(given, _)| MergeEdit::plan(given, name, budget));
+            let merges = merges.transpose().map_err(|error| of_sheet(error, name))?;
+            let edit = survey(records, place, cells, merges, &mut styles, charge, budget);
             let mut edit = edit.map_err(|error| of_sheet(error, name))?;
             if let Some(given) = self.widths.remove(&sheet) {
                 let digit = DigitWidth::of_font(&reader.normal_font);

@@ -14,22 +14,24 @@ use super::append::{
     Appended, Content, NewRows, Placed, PlacedRows, Row, no_room, read_failed, read_row,
 };
 use super::edit_formulas::{
-    Below, Gone, NewFormula, Rules, expand, fill_arrays, in_array_records, master_of,
+    Below, Gone, NewFormula, Rules, expand, fill_arrays, in_array_records, is_merge, master_of,
+    merged_range,
 };
 use super::edit_styles::NewStyles;
-use super::edit_widths::WidthEdit;
+use super::edit_widths::{AFTER_DX_GCOL, WidthEdit};
 use super::record::{Record, kind};
 use super::records::{Records, broken};
 use super::rows::{RK_REC, is_table_record};
 use super::sheet::{
     BLOCK_ROWS, CellRecord, DEFAULT_COLUMN_WIDTH, MAX_COLUMN, MAX_ROW, ROW_HEIGHT, ROW_RESERVED3,
-    push_blank, push_entry, push_number,
+    merge_records, push_blank, push_entry, push_number,
 };
 use super::stylesheet::DEFAULT_XF;
 use crate::error::fit;
 use crate::le::{get_u32, u16_at};
 use crate::memory::{Charge, MemoryBudget};
 use crate::xlsx::append::last_taken;
+use crate::xlsx::edit_merges::{MergeEdit, hidden};
 use crate::xlsx::edit_strings::Text;
 use crate::xlsx::edit_styles::Patch;
 use crate::xlsx::pivot::Pivot;
@@ -118,6 +120,10 @@ impl Block {
 pub(super) struct SheetEdit {
     /// The changes to the column widths.
     pub(super) widths: WidthEdit,
+    /// The merges to make and split, and the position of the first record
+    /// after those of the merges, before which the new ones go.
+    merges: Option<MergeEdit>,
+    merges_at: Option<u64>,
     /// The index of the Sheet and the position of its BOF.
     sheet: usize,
     position: u64,
@@ -252,10 +258,15 @@ fn cells_of(record: u16, data: &[u8]) -> Option<(u16, impl Iterator<Item = (u16,
 /// a Sheet without EOF; [`ErrorKind::LimitExceeded`] for more XF
 /// records than xls holds; [`ErrorKind::MemoryBudgetExceeded`] if the blocks do
 /// not fit; [`ErrorKind::Io`] if reading fails.
+#[expect(
+    clippy::too_many_lines,
+    reason = "one pass on the Sheet, then what it found"
+)]
 pub(super) fn survey<R: Read + Seek>(
     records: &mut Records<R>,
     (sheet, position, name): (usize, u64, &str),
     (mut cells, appending): (Cells, bool),
+    merges: Option<MergeEdit>,
     styles: &mut NewStyles,
     charge: &mut Charge,
     budget: &mut MemoryBudget,
@@ -266,9 +277,12 @@ pub(super) fn survey<R: Read + Seek>(
         return Err(broken("a Sheet does not start with a BOF record"));
     }
     let rows: BTreeSet<u16> = cells.keys().map(|&(row, _)| row).collect();
-    let mut rules = Rules::new(name, cells.keys().copied(), arrays, appending);
+    let changed = cells.keys().copied();
+    let mut rules = Rules::new(name, changed, arrays, appending, merges.as_ref());
     let edit = SheetEdit {
         widths: WidthEdit::default(),
+        merges: None,
+        merges_at: None,
         sheet,
         position,
         cells,
@@ -305,6 +319,8 @@ pub(super) fn survey<R: Read + Seek>(
         filled: BTreeSet::new(),
         block: None,
         has_cells: false,
+        merges: merges.as_ref(),
+        hidden: None,
     };
     let (mut depth, mut in_table, mut table_end) = (1_usize, false, None);
     let mut data = Vec::new();
@@ -327,6 +343,10 @@ pub(super) fn survey<R: Read + Seek>(
             table_end = Some(at);
         }
         in_table = in_table_now;
+        // The first of them is `MergeCells`.
+        if AFTER_DX_GCOL[1..].contains(&record) {
+            found.edit.merges_at.get_or_insert(at);
+        }
         if depth == 0 {
             table_end.get_or_insert(at);
         }
@@ -347,6 +367,7 @@ pub(super) fn survey<R: Read + Seek>(
         block,
         has_cells,
         last,
+        hidden: covered,
         ..
     } = found;
     if let Some(block) = block {
@@ -354,6 +375,10 @@ pub(super) fn survey<R: Read + Seek>(
     }
     edit.table_end = table_end.unwrap_or_default();
     (edit.gone, edit.below) = rules.end()?;
+    if let Some(merges) = &merges {
+        check_hidden(covered, merges, &edit.cells, name)?;
+    }
+    edit.merges = merges;
     // Some producers write no Row record at all: then none is added.
     edit.with_rows = !edit.blocks.is_empty() || !has_cells;
     if appending {
@@ -382,6 +407,38 @@ struct Survey<'a> {
     /// The row block open.
     block: Option<Block>,
     has_cells: bool,
+    merges: Option<&'a MergeEdit>,
+    /// The first Cell with a Value that a new merge hides.
+    hidden: Option<Covered>,
+}
+
+/// A Cell and the new merge that hides it.
+type Covered = ((u16, u16), CellRange);
+
+/// Keeps in `first` the first Cell in the order of the rows, of it and of the
+/// one at `at`, that a new merge of `merges` hides.
+fn hide(first: &mut Option<Covered>, merges: &MergeEdit, at: (u16, u16)) {
+    if first.is_none_or(|(other, _)| at < other)
+        && let Some(range) = merges.hides(at.0.into(), at.1)
+    {
+        *first = Some((at, range));
+    }
+}
+
+/// Spec §9.6 (E7): refuses the first Cell with a Value, in the order of the
+/// rows, that a new merge of `merges` hides: `first` among those of the file
+/// that stay, or one of the changed `cells` of `sheet`.
+fn check_hidden(
+    mut first: Option<Covered>,
+    merges: &MergeEdit,
+    cells: &Cells,
+    sheet: &str,
+) -> Result<()> {
+    let changed = cells.iter().filter(|(_, v)| **v != Written::Empty);
+    changed.for_each(|(&at, _)| hide(&mut first, merges, at));
+    first.map_or(Ok(()), |(at, range)| {
+        Err(hidden(range, sheet, (at.0.into(), at.1.into())))
+    })
 }
 
 impl Survey<'_> {
@@ -457,6 +514,17 @@ impl Survey<'_> {
         };
         self.has_cells = true;
         let blank = matches!(record, kind::BLANK | kind::MUL_BLANK);
+        if let Some(merges) = self.merges
+            && !blank
+            && !replaced
+            && let Some((_, cells)) = cells_of(record, data)
+        {
+            for (column, _) in cells {
+                if !self.edit.cells.contains_key(&(row, column)) {
+                    hide(&mut self.hidden, merges, (row, column));
+                }
+            }
+        }
         styles.go(self.edit.sheet, row.into(), budget)?;
         // Whether the row may take new Cells.
         let takes = (self.appending && Some(u32::from(row)) > self.last)
@@ -556,7 +624,8 @@ impl SheetEdit {
         let given = self.cells.iter().filter(|(_, v)| **v != Written::Empty);
         let given = given.map(|(&(row, _), _)| u32::from(row)).max();
         let last = last.max(given).max(self.below.arrays_end);
-        let merges = self.below.merges.iter();
+        let new = self.merges.as_ref().map_or(&[][..], MergeEdit::new_ranges);
+        let merges = self.below.merges.iter().chain(new);
         let ranges = merges.map(|range| (range.first_row(), range.last_row()));
         let pivots = self.below.pivots.iter().map(Pivot::rows);
         let last = last_taken(last, ranges.chain(pivots));
@@ -605,6 +674,18 @@ impl SheetEdit {
             let arrays = cells.iter().filter(|cell| cell.array);
             let arrays: Vec<_> = arrays.filter_map(|cell| alone(cell.column)).collect();
             self.below.check(&given, &arrays, name)?;
+            if let Some(merges) = &self.merges {
+                let value = |cell: &&Appended| cell.value != Written::Empty;
+                let valued = cells.iter().filter(|c| value(c) || c.formula.is_some());
+                for cell in valued {
+                    if let Some(range) = merges.hides(row.into(), cell.column) {
+                        return Err(hidden(range, name, (row.into(), cell.column.into())));
+                    }
+                }
+                for &array in &arrays {
+                    merges.check_array(array, name)?;
+                }
+            }
             styles.go(self.sheet, row.into(), budget)?;
             let mut out = Row::new();
             for cell in cells {
@@ -941,6 +1022,7 @@ impl<'a> SheetPass<'a> {
         self.position = new;
         self.insert(record, data, old, out)?;
         let stays = self.widths(record, data, old, out)?;
+        self.new_merges(old, out)?;
         self.dropped &= matches!(
             record,
             kind::STRING | kind::SHR_FMLA | kind::ARRAY | kind::TABLE
@@ -976,6 +1058,44 @@ impl<'a> SheetPass<'a> {
             self.position += record.len();
         }
         Ok(*stays)
+    }
+
+    /// Writes the new merges if they go before the record at `old`.
+    fn new_merges(&mut self, old: u64, out: &mut Output<'_>) -> Result<()> {
+        let Some(merges) = &self.edit.merges else {
+            return Ok(());
+        };
+        if self.edit.merges_at != Some(old) {
+            return Ok(());
+        }
+        for record in merge_records(merges.new_ranges())? {
+            record
+                .write_to(out.out)
+                .map_err(|source| Error::io("cannot write the output", source))?;
+            self.position += record.len();
+        }
+        Ok(())
+    }
+
+    /// Takes the merges that a change splits away from the `data` of a
+    /// `MergeCells`: `false` if nothing is left. A range of one Cell merges
+    /// nothing, and Excel opens an xls with one inside a merge: it stays.
+    fn split_merges(&self, data: &mut Vec<u8>) -> bool {
+        let Some(merges) = &self.edit.merges else {
+            return true;
+        };
+        let (ranges, _) = data.get(2..).unwrap_or_default().as_chunks::<8>();
+        let split = |range| is_merge(range) && merges.touches(range);
+        let stays = |r: &&[u8; 8]| !merged_range(**r).is_some_and(split);
+        let kept: Vec<u8> = ranges.iter().filter(stays).flatten().copied().collect();
+        if kept.len() == ranges.len() * 8 {
+            return true;
+        }
+        let count = u16::try_from(kept.len() / 8).unwrap_or_default();
+        data.clear();
+        data.extend(count.to_le_bytes());
+        data.extend(kept);
+        count > 0
     }
 
     /// Writes what goes before the record at `old`.
@@ -1166,6 +1286,7 @@ impl<'a> SheetPass<'a> {
                         .push(fit(self.position, "the offset of a DBCell")?);
                 }
             }
+            kind::MERGE_CELLS => return Ok(self.split_merges(data)),
             _ => return self.change_cells(record, data, out),
         }
         Ok(true)

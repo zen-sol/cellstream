@@ -144,6 +144,21 @@ final class EditorTest extends TestCase
         self::assertSame(20.0, $sheet->defaultColumnWidth());
     }
 
+    public function testTheMergesOfAnXlsChange(): void
+    {
+        // Spec §9.6 (E8).
+        $path = self::workbook(extension: 'xls');
+        $editor = Editor::open($path);
+        $editor->mergeCells('D1:E2');
+        $editor->mergeCells('F1:G1');
+        $editor->unmergeCells('G1');
+        $editor->save();
+
+        $sheet = Reader::open($path)->firstSheet();
+        iterator_to_array($sheet->rows());
+        self::assertSame(['D1:E2'], $sheet->mergedRanges());
+    }
+
     public function testARenamedSheetOfAnOdsIsSaved(): void
     {
         $path = self::workbook(extension: 'ods');
@@ -164,8 +179,6 @@ final class EditorTest extends TestCase
         yield 'add in xls' => ['xls', static fn(Editor $e) => $e->addSheet('x')];
         yield 'rename in xls' => ['xls', static fn(Editor $e) => $e->renameSheet(0, 'x')];
         yield 'remove in xls' => ['xls', static fn(Editor $e) => $e->removeSheet(0)];
-        yield 'merge in xls' => ['xls', static fn(Editor $e) => $e->mergeCells('A1:B1')];
-        yield 'unmerge in xls' => ['xls', static fn(Editor $e) => $e->unmergeCells('A1')];
         yield 'properties in xls' => ['xls', static fn(Editor $e) => $e->setProperties(new DocumentProperties())];
         yield 'no properties in xls' => ['xls', static fn(Editor $e) => $e->clearProperties()];
     }

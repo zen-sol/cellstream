@@ -42,11 +42,6 @@ fn no_sheets(format: &str) -> Error {
     not_yet("Sheets", format)
 }
 
-/// The error of `format`, whose merged Cells cannot be changed yet.
-fn no_merges(format: &str) -> Error {
-    not_yet("merged Cells", format)
-}
-
 /// The error of `format`, whose Document Properties cannot be changed yet.
 fn no_properties(format: &str) -> Error {
     not_yet("Document Properties", format)
@@ -364,14 +359,14 @@ impl<R: Read + Seek> Editor<R> {
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::UnsupportedFormat`] for xls, for now, and those of
-    /// [`xlsx::Editor::merge_cells`] and [`ods::Editor::merge_cells`].
+    /// Those of [`xlsx::Editor::merge_cells`], [`ods::Editor::merge_cells`]
+    /// and [`xls::Editor::merge_cells`].
     pub fn merge_cells(&mut self, range: CellRange) -> Result<()> {
         match self {
             Self::Xlsx(editor) => editor.merge_cells(range),
             Self::Ods(editor) => editor.merge_cells(range),
-            Self::Xls(_) => Err(no_merges("xls")),
-            Self::Csv(_) => Err(no_merges("csv")),
+            Self::Xls(editor) => editor.merge_cells(range),
+            Self::Csv(_) => Err(not_yet("merged Cells", "csv")),
         }
     }
 
@@ -380,14 +375,14 @@ impl<R: Read + Seek> Editor<R> {
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::UnsupportedFormat`] for xls, for now, and those of
-    /// [`xlsx::Editor::unmerge_cells`] and [`ods::Editor::unmerge_cells`].
+    /// Those of [`xlsx::Editor::unmerge_cells`],
+    /// [`ods::Editor::unmerge_cells`] and [`xls::Editor::unmerge_cells`].
     pub fn unmerge_cells(&mut self, range: CellRange) -> Result<()> {
         match self {
             Self::Xlsx(editor) => editor.unmerge_cells(range),
             Self::Ods(editor) => editor.unmerge_cells(range),
-            Self::Xls(_) => Err(no_merges("xls")),
-            Self::Csv(_) => Err(no_merges("csv")),
+            Self::Xls(editor) => editor.unmerge_cells(range),
+            Self::Csv(_) => Err(not_yet("merged Cells", "csv")),
         }
     }
 
