@@ -1053,15 +1053,14 @@ final class Editor
     /**
      * Adds a Sheet after the others, with the arguments of `Writer::addSheet()`,
      * and makes it the current one: its Cells come with `setCell()` and
-     * `appendRow()`. The Workbook opens on it only with `$active`. In xlsx and
-     * ods only, for now.
+     * `appendRow()`. The Workbook opens on it only with `$active`.
      *
      * @param ?array<int, float> $columnWidths the widths in characters, keyed by 0-based column
      * @return int the 0-based index of the new Sheet
      * @throws \TypeError for a string key of `$columnWidths`, or a width that is not a number
      * @throws \ValueError for a negative key, `$frozenRows` or `$frozenColumns`
      * @throws Exception an `InvalidValue` for a name or a width that cannot be written, a
-     *     `LimitExceeded` past a limit of the File Format, an `UnsupportedFormat` for xls, an
+     *     `LimitExceeded` past a limit of the File Format, an
      *     `InvalidUsage` after `save()`
      */
     public function addSheet(
