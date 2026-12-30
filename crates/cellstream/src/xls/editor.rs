@@ -358,13 +358,13 @@ impl<R: Read + Seek> Editor<R> {
     /// - [`ErrorKind::Usage`] for a Workbook without a worksheet, a
     ///   [`StyleId`] of another object, an array kind without a Formula or an
     ///   array range without a kind;
-    /// - [`ErrorKind::InvalidFormula`] for a Formula that does not parse;
     /// - [`ErrorKind::LimitExceeded`] for a Cell or an array range past the
     ///   65,536 rows or the 256 columns, a text over 32,767 characters, or a
     ///   Formula or a Font of a run that xls cannot hold;
     /// - [`ErrorKind::InvalidValue`] for a Value or a Formula that xls cannot
-    ///   hold, a Formula that cites a Sheet that the Workbook does not have, or
-    ///   an array range that does not start at the Cell;
+    ///   hold, a Formula that does not parse or that cites a Sheet that the
+    ///   Workbook does not have, or an array range that does not start at the
+    ///   Cell;
     /// - [`ErrorKind::MemoryBudgetExceeded`] if the changes do not fit.
     ///
     /// [`save`](Self::save) gives [`ErrorKind::EditRefused`] for a Cell that a
