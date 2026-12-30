@@ -13,6 +13,7 @@ mod custom;
 mod decrypt;
 mod edit_merges;
 mod edit_metadata;
+mod edit_properties;
 pub(crate) mod edit_strings;
 pub(crate) mod edit_styles;
 mod edit_widths;

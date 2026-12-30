@@ -3,7 +3,7 @@
 
 use std::cell::Cell;
 use std::collections::btree_map::Entry;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt;
 use std::io::{BufReader, BufWriter, Read, Seek, Write};
 use std::marker::PhantomData;
@@ -12,23 +12,25 @@ use std::path::Path;
 use super::append::{self, End, NewRows, PlacedRows};
 use super::calc;
 use super::cell_metadata::dynamic_cm;
+use super::core::{APP, CORE};
 use super::decrypt::Package;
 use super::edit_merges::{MergeChange, MergeEdit};
 use super::edit_metadata;
+use super::edit_properties::{PropertyEdit, PropertyPart, custom_ids};
 use super::edit_strings::{self, Added, RichFonts, Root, Strings, Text, edit_root};
 use super::edit_styles::{CellFormats, EDIT_ESTIMATE, StyleEdit, empty_part};
 use super::edit_widths::{NewWidths, WIDTH_ESTIMATE, WidthEdit};
 use super::encrypt::Sink;
 use super::package::{
-    CONTENT_TYPES, CONTENT_TYPES_NS, DECLARATION, MAIN_NS, METADATA_REL, PACKAGE_RELATIONSHIPS_NS,
-    SHARED_STRINGS_REL, STYLES_REL,
+    CONTENT_TYPES, CONTENT_TYPES_NS, DECLARATION, MAIN_NS, METADATA_REL, PACKAGE_RELATIONSHIPS,
+    PACKAGE_RELATIONSHIPS_NS, SHARED_STRINGS_REL, STYLES_REL,
 };
 use super::pivot::{self, Pivot};
 use super::reader::{Opened, relationships_part};
 use super::rewrite::{self, CHANGE_ESTIMATE, Change, Changes, NEW_ARRAY, Needs, Writing, Written};
 use super::sst::rich_si;
 use super::strict::{
-    STRICT_MAIN_NS, STRICT_METADATA_REL, STRICT_SHARED_STRINGS_REL, STRICT_STYLES_REL,
+    STRICT_MAIN_NS, STRICT_METADATA_REL, STRICT_SHARED_STRINGS_REL, STRICT_STYLES_REL, property_uri,
 };
 use super::styles::Styles;
 use super::stylesheet::{ThemeColors, read_stylesheet, read_theme};
@@ -52,10 +54,23 @@ use crate::xml_reader::{XmlEvent, XmlReader};
 use crate::zip_archive::ZipArchive;
 use crate::zip_source::{ZipSource, part_key};
 use crate::{
-    CellInput, CellRange, EditOptions, Error, ErrorKind, Font, Format, Location, Result,
-    SaveOptions, SheetInfo, SheetKind, SheetSelector, SheetVisibility, Style, StyleId, Value,
-    WriteOptions,
+    CellInput, CellRange, DocumentProperties, EditOptions, Error, ErrorKind, Font, Format,
+    Location, Result, SaveOptions, SheetInfo, SheetKind, SheetSelector, SheetVisibility, Style,
+    StyleId, Value, WriteOptions,
 };
+
+/// The content types of the parts that the Workbook part may take.
+macro_rules! spreadsheet_type {
+    ($end:literal) => {
+        concat!(
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.",
+            $end
+        )
+    };
+}
+const SHARED_STRINGS_TYPE: &str = spreadsheet_type!("sharedStrings+xml");
+const STYLES_TYPE: &str = spreadsheet_type!("styles+xml");
+const METADATA_TYPE: &str = spreadsheet_type!("sheetMetadata+xml");
 
 /// How an error names a new merge, before its range.
 const NEW_MERGE: &str = "the new merge";
@@ -123,6 +138,11 @@ pub struct Editor<R> {
     /// The ranges given to merge or unmerge in each Sheet, by its index, and
     /// their bytes in the budget, held until the Editor closes.
     merges: BTreeMap<usize, (Vec<MergeChange>, Charge)>,
+    /// The part of each [`PropertyPart`], maybe missing, with the id of the
+    /// relationship that it takes if the package has none for it.
+    property_parts: [(String, Option<String>); 3],
+    /// What happens to the Document Properties.
+    properties: PropertyEdit,
     /// The path the Workbook was opened from, `None` for a source.
     opened: Option<OpenedPath>,
     /// The password that opened the Workbook, `None` for one in clear.
@@ -161,14 +181,73 @@ struct BlockPart {
     has_type: bool,
 }
 
-/// A part that the file does not have and takes.
+/// A part that the file does not have, or does not relate, and takes.
 struct NewPart<'a> {
     name: &'a str,
-    /// The end of its content type.
-    media: &'static str,
-    /// The id and the type of its relationship, none if the Workbook part has
-    /// it already.
+    content_type: &'static str,
+    /// The id and the type of its relationship, none if its source has it
+    /// already.
     relationship: Option<(&'a str, &'static str)>,
+}
+
+/// The Shared Strings Table, the Styles and the Metadata part that the
+/// Workbook takes, of those `names` given; `unrelated` says which of them the
+/// Workbook part has no relationship for, and takes one with its `ids`.
+fn new_workbook_parts<'a>(
+    names: [&'a Option<String>; 3],
+    unrelated: [bool; 3],
+    ids: &'a [String; 3],
+    strict: bool,
+) -> Vec<NewPart<'a>> {
+    let types = [SHARED_STRINGS_TYPE, STYLES_TYPE, METADATA_TYPE];
+    let relationships = [
+        (STRICT_SHARED_STRINGS_REL, SHARED_STRINGS_REL),
+        (STRICT_STYLES_REL, STYLES_REL),
+        (STRICT_METADATA_REL, METADATA_REL),
+    ];
+    names
+        .into_iter()
+        .zip(types)
+        .zip(unrelated)
+        .zip(ids.iter().zip(relationships))
+        .filter_map(
+            |(((name, content_type), unrelated), (id, (strict_kind, kind)))| {
+                let kind = if strict { strict_kind } else { kind };
+                Some(NewPart {
+                    name: name.as_deref()?,
+                    content_type,
+                    relationship: unrelated.then_some((id.as_str(), kind)),
+                })
+            },
+        )
+        .collect()
+}
+
+/// Those of `writes` that the package relates, or declares, from now on.
+fn new_documents(writes: &[PropertyWrite], strict: bool) -> Vec<NewPart<'_>> {
+    writes
+        .iter()
+        .filter(|write| write.new || write.id.is_some())
+        .map(|write| {
+            let package = write.part.package();
+            let kind = property_uri(package.relationship, strict);
+            NewPart {
+                name: &write.name,
+                content_type: package.content_type,
+                relationship: write.id.as_deref().map(|id| (id, kind)),
+            }
+        })
+        .collect()
+}
+
+/// A part with Document Properties to write.
+struct PropertyWrite {
+    part: PropertyPart,
+    name: String,
+    /// The file does not have it.
+    new: bool,
+    /// The id of the relationship that it takes.
+    id: Option<String>,
 }
 
 impl<R> fmt::Debug for Editor<R> {
@@ -207,6 +286,9 @@ impl<R: Read + Seek> Editor<R> {
         let free_ids = opened.free_relationship_ids();
         let (chain, metadata) = (opened.chain_part(), opened.metadata_part());
         let strict = opened.book.strict;
+        let ids = opened.property_ids;
+        let mut names = opened.property_parts.into_iter();
+        let property_parts = ids.map(|id| (names.next().unwrap_or_default(), id));
         let system = opened.book.date_system();
         let sheets = opened.book.sheets;
         // Spec §9.6: the first visible worksheet, or the first of all.
@@ -238,6 +320,8 @@ impl<R: Read + Seek> Editor<R> {
             style_edits: Vec::new(),
             widths: BTreeMap::new(),
             merges: BTreeMap::new(),
+            property_parts,
+            properties: PropertyEdit::default(),
             opened: None,
             password: opened.password,
             temp: options.common.temp_dir(true),
@@ -735,6 +819,122 @@ impl<R: Read + Seek> Editor<R> {
             .map_err(|error| error.with_location(at))
     }
 
+    /// Changes the Document Properties of the Workbook that `properties` has,
+    /// the custom ones one by one, by name regardless of case; an empty string
+    /// is written empty. The others stay as they are, and `modified` changes
+    /// only if given. Of a property given in more calls the last one counts.
+    ///
+    /// The Cached Results stay as they are.
+    ///
+    /// # Errors
+    ///
+    /// Those of creating a Writer with these
+    /// [`properties`](crate::WriteOptions::properties), and then none changes:
+    /// [`ErrorKind::LimitExceeded`], [`ErrorKind::InvalidValue`] and
+    /// [`ErrorKind::MemoryBudgetExceeded`].
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use std::io::Cursor;
+    ///
+    /// use cellstream::{DocumentProperties, EditOptions, SaveOptions, WriteOptions};
+    ///
+    /// let mut writer = cellstream::xlsx::Writer::create(Vec::new(), WriteOptions::default())?;
+    /// writer.start_sheet("Data", &[])?;
+    /// let file = Cursor::new(writer.finish()?);
+    ///
+    /// let mut editor = cellstream::xlsx::Editor::open(file, EditOptions::default())?;
+    /// let mut properties = DocumentProperties::default();
+    /// properties.title = Some("Report".into());
+    /// // Nobody's name and company go with the file.
+    /// editor.clear_properties()?;
+    /// editor.set_properties(properties)?;
+    /// editor.save(Vec::new(), SaveOptions::default())?;
+    /// # Ok::<(), cellstream::Error>(())
+    /// ```
+    pub fn set_properties(&mut self, properties: DocumentProperties) -> Result<()> {
+        self.poisoned.check()?;
+        properties.validate()?;
+        CORE.check(&properties)?;
+        APP.check(&properties)?;
+        self.properties.set(properties, &mut self.budget)
+    }
+
+    /// Takes away every Document Property of the Workbook, dates and custom
+    /// ones included, also those given before;
+    /// [`set_properties`](Self::set_properties) can then give new ones. What
+    /// else their parts hold, such as the name of the application, stays.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] if an earlier error poisoned the Editor.
+    pub fn clear_properties(&mut self) -> Result<()> {
+        self.poisoned.check()?;
+        self.properties.clear(&mut self.budget);
+        Ok(())
+    }
+
+    /// The parts of the Document Properties that the save writes anew.
+    fn property_writes(&self) -> Vec<PropertyWrite> {
+        PropertyPart::ALL
+            .into_iter()
+            .zip(&self.property_parts)
+            .filter_map(|(part, (name, id))| {
+                let new = !self.zip.has(name);
+                let adds = self.properties.adds(part);
+                let written = if new {
+                    adds
+                } else {
+                    self.properties.changes(part)
+                };
+                written.then(|| PropertyWrite {
+                    part,
+                    name: name.clone(),
+                    new,
+                    id: id.clone().filter(|_| adds),
+                })
+            })
+            .collect()
+    }
+
+    /// Writes to `copy` the part of the Document Properties `write`.
+    fn write_properties<W: Write>(
+        &mut self,
+        copy: &mut ZipArchive<W>,
+        write: &PropertyWrite,
+    ) -> Result<()> {
+        let &PropertyWrite {
+            part,
+            ref name,
+            new,
+            ..
+        } = write;
+        let mut charge = Charge::default();
+        let mut ids = HashMap::new();
+        if part == PropertyPart::Custom && !new {
+            let entry = self.zip.entry(name)?;
+            let entry = entry.ok_or_else(|| corrupt(name, "the part is missing"))?;
+            let xml = XmlReader::new(BufReader::new(entry), name);
+            ids = custom_ids(xml, name, &mut charge, &mut self.budget)?;
+        }
+        let file = (self.strict, &ids);
+        if new {
+            let empty = part.empty(self.strict);
+            let xml = XmlReader::keeping_raw(empty.as_bytes(), name)?;
+            self.properties
+                .write(part, xml, copy, name, file, &mut self.budget)?;
+        } else {
+            let entry = self.zip.entry(name)?;
+            let entry = entry.ok_or_else(|| corrupt(name, "the part is missing"))?;
+            let xml = XmlReader::keeping_raw(BufReader::new(entry), name)?;
+            self.properties
+                .write(part, xml, copy, name, file, &mut self.budget)?;
+        }
+        charge.clear(&mut self.budget);
+        Ok(())
+    }
+
     /// Checks that `range` is in the grid of the current Sheet.
     fn check_range(&self, range: CellRange) -> Result<()> {
         let (_, at) = self.current_sheet()?;
@@ -846,40 +1046,21 @@ impl<R: Read + Seek> Editor<R> {
         let gone_key = gone.as_deref().map(part_key);
         let workbook_key = part_key(&self.workbook);
         let rels_key = part_key(&relationships_part(&self.workbook));
-        let [strings_id, styles_id, metadata_id] = self.free_ids.clone();
-        let strict = self.strict;
-        // The relationship that a part without one takes.
-        let link = |has: &Option<String>, strict_kind, kind| {
-            has.is_none()
-                .then_some(if strict { strict_kind } else { kind })
-        };
-        let strings = link(&self.strings, STRICT_SHARED_STRINGS_REL, SHARED_STRINGS_REL);
-        let strings = strings.map(|kind| (&*strings_id, kind));
-        let formats = link(&self.styles, STRICT_STYLES_REL, STYLES_REL);
-        let formats = formats.map(|kind| (&*styles_id, kind));
-        let blocks = link(&self.metadata, STRICT_METADATA_REL, METADATA_REL);
-        let blocks = blocks.map(|kind| (&*metadata_id, kind));
+        let free_ids = self.free_ids.clone();
+        let unrelated = [&self.strings, &self.styles, &self.metadata].map(Option::is_none);
         let (new_metadata, metadata): (Option<_>, Option<_>) = match metadata {
             Some(part) if part.new => (Some(part), None),
             part => (None, part.map(|part| (part_key(&part.name), part))),
         };
         let new_block = new_metadata.as_ref().map(|part| part.name.clone());
-        let new_parts: Vec<_> = [
-            (&new_table, "sharedStrings+xml", strings),
-            (&new_styles, "styles+xml", formats),
-            (&new_block, "sheetMetadata+xml", blocks),
-        ]
-        .into_iter()
-        .filter_map(|(name, media, relationship)| {
-            let name = name.as_deref()?;
-            Some(NewPart {
-                name,
-                media,
-                relationship,
-            })
-        })
-        .collect();
+        let names = [&new_table, &new_styles, &new_block];
+        let mut new_parts = new_workbook_parts(names, unrelated, &free_ids, self.strict);
         let linked = new_parts.iter().any(|part| part.relationship.is_some());
+        let properties = self.property_writes();
+        let documents = new_documents(&properties, self.strict);
+        let related = documents.iter().any(|part| part.relationship.is_some());
+        let workbook_parts = new_parts.len();
+        new_parts.extend(documents);
         // Written after the Sheets, which say what they take and whether there
         // is a Formula.
         let (mut styles_entry, mut table_entry, mut workbook_entry) = (None, None, None);
@@ -896,7 +1077,15 @@ impl<R: Read + Seek> Editor<R> {
             let name = self.zip.name(index).unwrap_or_default().to_owned();
             let key = part_key(&name);
             let other = unchanged.iter().find(|(part, _)| *part == key);
+            let property = properties
+                .iter()
+                .find(|write| !write.new && part_key(&write.name) == key);
             if gone_key.as_ref() == Some(&key) {
+            } else if let Some(write) = property {
+                self.write_properties(copy, write)?;
+            } else if related && key == part_key(PACKAGE_RELATIONSHIPS) {
+                let (_, documents) = new_parts.split_at(workbook_parts);
+                self.edit_relationships(copy, &name, documents, false)?;
             } else if let Some(&(_, at)) = growing.iter().find(|(part, _)| *part == key) {
                 grown_entries.push((index, name, at));
             } else if styles.as_ref() == Some(&key) {
@@ -918,7 +1107,8 @@ impl<R: Read + Seek> Editor<R> {
             } else if (!new_parts.is_empty() || gone.is_some()) && key == part_key(CONTENT_TYPES) {
                 self.edit_content_types(copy, &name, &new_parts, gone.as_deref())?;
             } else if (linked || gone.is_some()) && key == rels_key {
-                self.edit_relationships(copy, &name, &new_parts, gone.is_some())?;
+                let (workbook, _) = new_parts.split_at(workbook_parts);
+                self.edit_relationships(copy, &name, workbook, gone.is_some())?;
             } else {
                 copy.add_raw_entry(self.zip.raw_entry(index)?, &mut self.budget)?;
             }
@@ -927,6 +1117,9 @@ impl<R: Read + Seek> Editor<R> {
             self.write_workbook(copy, entry, &writing)?;
         }
         self.write_tables(copy, grown_entries, &writing.tables)?;
+        for write in properties.iter().filter(|write| write.new) {
+            self.write_properties(copy, write)?;
+        }
         if let Some(part) = &new_metadata {
             self.write_metadata(copy, &part.name, part)?;
         }
@@ -1364,14 +1557,15 @@ impl<R: Read + Seek> Editor<R> {
     ) -> Result<()> {
         let elements: Vec<String> = new
             .iter()
-            .map(|NewPart { name, media, .. }| {
-                let mut part = String::from("/");
-                push_attribute(&mut part, name);
-                format!(
-                    "<Override PartName=\"{part}\" ContentType=\"application/\
-                     vnd.openxmlformats-officedocument.spreadsheetml.{media}\"/>"
-                )
-            })
+            .map(
+                |NewPart {
+                     name, content_type, ..
+                 }| {
+                    let mut part = String::from("/");
+                    push_attribute(&mut part, name);
+                    format!("<Override PartName=\"{part}\" ContentType=\"{content_type}\"/>")
+                },
+            )
             .collect();
         let elements: Vec<&str> = elements.iter().map(String::as_str).collect();
         let root = Root {

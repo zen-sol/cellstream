@@ -118,22 +118,7 @@ impl Layout {
             xml.push('>');
         }
         for &(field, name) in self.properties {
-            match field.of(properties) {
-                FieldValue::Text(Some(value)) => {
-                    let _ = write!(xml, "<{name}>");
-                    push_text(&mut xml, value);
-                    let _ = write!(xml, "</{name}>");
-                }
-                FieldValue::Date(Some(value)) => {
-                    let _ = write!(
-                        xml,
-                        "<{name}{}>{}</{name}>",
-                        self.date_attributes,
-                        value.w3cdtf()
-                    );
-                }
-                FieldValue::Text(None) | FieldValue::Date(None) => {}
-            }
+            self.push_property(&mut xml, (field, name), properties, "");
         }
         if let Some(element) = self.custom {
             let prefix = prefix(element);
@@ -170,6 +155,38 @@ impl Layout {
             let _ = write!(xml, "</{element}>");
         }
         xml
+    }
+
+    /// Appends the element `name` of the property `field`, with `declarations`
+    /// in its start tag; nothing if `properties` do not have it.
+    pub(crate) fn push_property(
+        &self,
+        xml: &mut String,
+        (field, name): (Field, &str),
+        properties: &DocumentProperties,
+        declarations: &str,
+    ) {
+        match field.of(properties) {
+            FieldValue::Text(Some(value)) => {
+                let _ = write!(xml, "<{name}{declarations}>");
+                push_text(xml, value);
+                let _ = write!(xml, "</{name}>");
+            }
+            FieldValue::Date(Some(value)) => {
+                let attributes = self.date_attributes;
+                let value = value.w3cdtf();
+                let _ = write!(xml, "<{name}{declarations}{attributes}>{value}</{name}>");
+            }
+            FieldValue::Text(None) | FieldValue::Date(None) => {}
+        }
+    }
+
+    /// The property whose element is `element`, if any.
+    pub(crate) fn property_of(&self, element: &Element<'_>) -> Option<Field> {
+        self.properties
+            .iter()
+            .find(|&&(_, name)| self.is(element, name))
+            .map(|&(field, _)| field)
     }
 
     /// Reads the Document Properties of the part `part`; a missing part

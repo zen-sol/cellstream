@@ -319,7 +319,7 @@ pub(super) struct Part {
     /// The relationship type.
     pub(super) relationship: &'static str,
     /// The content type; from the Workbook part, its last segment.
-    content_type: &'static str,
+    pub(super) content_type: &'static str,
 }
 
 /// [ECMA-376-1] §12.3.15 Shared String Table Part.

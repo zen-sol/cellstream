@@ -31,29 +31,42 @@ pub(super) fn xml(properties: &[(String, PropertyValue)]) -> String {
     let mut xml = format!("{DECLARATION}<Properties xmlns=\"{CUSTOM_NS}\" xmlns:vt=\"{VT_NS}\">");
     // [ECMA-376-1] §22.3.2.2: `pid` starts from 2.
     for (pid, (name, value)) in (2_u64..).zip(properties) {
-        let _ = write!(
-            xml,
-            "<property fmtid=\"{{D5CDD505-2E9C-101B-9397-08002B2CF9AE}}\" pid=\"{pid}\" name=\""
-        );
-        push_attribute(&mut xml, name);
-        xml.push_str("\">");
-        let _ = match value {
-            PropertyValue::String(text) => {
-                xml.push_str("<vt:lpwstr>");
-                push_xstring(&mut xml, text);
-                xml.push_str("</vt:lpwstr>");
-                Ok(())
-            }
-            PropertyValue::Number(value) => write!(xml, "<vt:r8>{}</vt:r8>", number_text(*value)),
-            PropertyValue::Bool(value) => write!(xml, "<vt:bool>{value}</vt:bool>"),
-            PropertyValue::Timestamp(value) => {
-                write!(xml, "<vt:filetime>{}</vt:filetime>", value.w3cdtf())
-            }
-        };
-        xml.push_str("</property>");
+        push_property(&mut xml, pid, name, value, "");
     }
     xml.push_str("</Properties>");
     xml
+}
+
+/// Appends the `property` element of `name`, with `declarations` in its start
+/// tag.
+pub(super) fn push_property(
+    xml: &mut String,
+    pid: u64,
+    name: &str,
+    value: &PropertyValue,
+    declarations: &str,
+) {
+    let _ = write!(
+        xml,
+        "<property{declarations} fmtid=\"{{D5CDD505-2E9C-101B-9397-08002B2CF9AE}}\" \
+         pid=\"{pid}\" name=\""
+    );
+    push_attribute(xml, name);
+    xml.push_str("\">");
+    let _ = match value {
+        PropertyValue::String(text) => {
+            xml.push_str("<vt:lpwstr>");
+            push_xstring(xml, text);
+            xml.push_str("</vt:lpwstr>");
+            Ok(())
+        }
+        PropertyValue::Number(value) => write!(xml, "<vt:r8>{}</vt:r8>", number_text(*value)),
+        PropertyValue::Bool(value) => write!(xml, "<vt:bool>{value}</vt:bool>"),
+        PropertyValue::Timestamp(value) => {
+            write!(xml, "<vt:filetime>{}</vt:filetime>", value.w3cdtf())
+        }
+    };
+    xml.push_str("</property>");
 }
 
 /// Reads the custom properties of the part `part`; a missing part gives
