@@ -12,6 +12,7 @@ macro_rules! media_type {
 mod append;
 mod columns;
 mod decrypt;
+mod edit_merges;
 mod edit_styles;
 mod edit_widths;
 mod editor;

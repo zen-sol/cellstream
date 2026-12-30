@@ -405,18 +405,16 @@ fn a_wrong_range_is_refused_at_once() {
     assert!(same(&saved, &file));
 }
 
-// Spec §9.6, "Operazioni": the other File Formats do not have them yet.
+// Spec §9.6, "Operazioni": xls does not have them yet.
 #[test]
-fn ods_and_xls_are_unsupported() {
-    for format in [Format::Ods, Format::Xls] {
-        let options = WriteOptions::default();
-        let mut writer = Writer::create(Cursor::new(Vec::new()), format, options).unwrap();
-        writer.start_sheet("Data", &[]).unwrap();
-        let mut editor = edit(writer.finish().unwrap().into_inner());
-        for change in ["A1:B1", "-A1:B1"] {
-            let error = apply(&mut editor, &[change]).unwrap_err();
-            assert_eq!(error.kind(), ErrorKind::UnsupportedFormat);
-        }
+fn xls_is_unsupported() {
+    let options = WriteOptions::default();
+    let mut writer = Writer::create(Cursor::new(Vec::new()), Format::Xls, options).unwrap();
+    writer.start_sheet("Data", &[]).unwrap();
+    let mut editor = edit(writer.finish().unwrap().into_inner());
+    for change in ["A1:B1", "-A1:B1"] {
+        let error = apply(&mut editor, &[change]).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::UnsupportedFormat);
     }
 }
 

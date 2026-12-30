@@ -355,8 +355,8 @@ fn edit_cells(
 }
 
 /// Writes `workbook` in `format`, changes its Cells and those of `edits` with
-/// an Editor, taking the Values of `edits` and in xlsx its column widths and
-/// merges, and its last Sheet as a new one, and reads it back: the same as
+/// an Editor, taking the Values of `edits`, but in xls its column widths and
+/// merges, and in xlsx its last Sheet as a new one, and reads it back: the same as
 /// `workbook` with those, without any Cached Result but in xls (§9.6).
 pub(crate) fn check_edited(
     format: Format,
@@ -391,8 +391,8 @@ pub(crate) fn check_edited(
         editor
             .select_sheet(at)
             .map_err(|error| fail("select", &error))?;
-        // The other File Formats do not change them yet (#889 12.8j, 12.8q).
-        if format == Format::Xlsx {
+        // xls does not change them yet (#889 12.8q).
+        if format != Format::Xls {
             changed |=
                 edit_merges(&mut editor, sheet, source).map_err(|error| fail("merges", &error))?;
         }

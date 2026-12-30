@@ -1,5 +1,6 @@
 //! The merges that an Editor makes and splits in a Worksheet part (spec §5.5,
-//! §9.6), while the part is written: `<mergeCells>` comes after the rows.
+//! §9.6), while the part is written: `<mergeCells>` comes after the rows. What
+//! the changes do to the merges of a Sheet is the same in ods.
 
 use std::collections::VecDeque;
 use std::io::Write;
@@ -12,9 +13,12 @@ use crate::merges::{MergedRanges, intersects};
 use crate::xml_reader::Element;
 use crate::{CellRange, Error, ErrorKind, Result};
 
+/// How an error names a new merge, before its range.
+pub(crate) const NEW_MERGE: &str = "the new merge";
+
 /// A range given to merge or, if not `merges`, to unmerge.
 #[derive(Debug, Clone, Copy)]
-pub(super) struct MergeChange {
+pub(crate) struct MergeChange {
     range: CellRange,
     merges: bool,
 }
@@ -25,7 +29,7 @@ impl MergeChange {
     /// # Errors
     ///
     /// [`ErrorKind::LimitExceeded`] for one Cell or a range past the grid.
-    pub(super) fn merge(range: CellRange) -> Result<Self> {
+    pub(crate) fn merge(range: CellRange) -> Result<Self> {
         // The others count only in `save`, as the part has some too.
         MergedRanges::default().check(range, None, GRID)?;
         Ok(Self {
@@ -35,7 +39,7 @@ impl MergeChange {
     }
 
     /// The end of every merge that shares a Cell with `range`.
-    pub(super) fn unmerge(range: CellRange) -> Self {
+    pub(crate) fn unmerge(range: CellRange) -> Self {
         Self {
             range,
             merges: false,
@@ -43,8 +47,9 @@ impl MergeChange {
     }
 }
 
-/// What the changes do to the merges of a Worksheet part.
-pub(super) struct MergeEdit {
+/// What the changes do to the merges of a Worksheet part, or of the table of a
+/// Sheet in ods.
+pub(crate) struct MergeEdit {
     /// In the order given.
     changes: Vec<MergeChange>,
     /// The new merges, without those split later.
@@ -71,7 +76,7 @@ impl MergeEdit {
     ///
     /// [`ErrorKind::EditRefused`] for a merge that shares a Cell with another
     /// new one, and [`ErrorKind::MemoryBudgetExceeded`].
-    pub(super) fn plan(
+    pub(crate) fn plan(
         changes: Vec<MergeChange>,
         sheet: &str,
         budget: &mut MemoryBudget,
@@ -112,7 +117,7 @@ impl MergeEdit {
     }
 
     /// The new merges, in the order given.
-    pub(super) fn new_ranges(&self) -> &[CellRange] {
+    pub(crate) fn new_ranges(&self) -> &[CellRange] {
         self.new.ranges()
     }
 
@@ -125,7 +130,7 @@ impl MergeEdit {
     /// before one of the changes splits it.
     // shortcut: a scan for each merge of the part; index the changes if Sheets
     // with thousands of both show up.
-    pub(super) fn keeps(&self, range: CellRange, sheet: &str) -> Result<bool> {
+    pub(crate) fn keeps(&self, range: CellRange, sheet: &str) -> Result<bool> {
         let first = self.changes.iter().find(|c| intersects(c.range, range));
         match first {
             None => Ok(true),
@@ -145,7 +150,7 @@ impl MergeEdit {
     }
 
     /// Goes to the row `row`.
-    pub(super) fn start_row(&mut self, row: u32, budget: &mut MemoryBudget) -> Result<()> {
+    pub(crate) fn start_row(&mut self, row: u32, budget: &mut MemoryBudget) -> Result<()> {
         while let Some(range) = self.waiting.front().filter(|r| r.first_row() <= row) {
             if range.last_row() >= row {
                 let array = Array {
@@ -161,7 +166,7 @@ impl MergeEdit {
 
     /// The new merge that hides the Cell at `row`, the current one, and
     /// `column`.
-    pub(super) fn cover(&mut self, row: u32, column: u32) -> Option<CellRange> {
+    pub(crate) fn cover(&mut self, row: u32, column: u32) -> Option<CellRange> {
         let range = self.met.at(row, column)?.range;
         ((range.first_row(), u32::from(range.first_column())) != (row, column)).then_some(range)
     }
@@ -195,7 +200,7 @@ impl MergeEdit {
     /// # Errors
     ///
     /// [`ErrorKind::EditRefused`].
-    pub(super) fn check_array(&self, array: CellRange, sheet: &str) -> Result<()> {
+    pub(crate) fn check_array(&self, array: CellRange, sheet: &str) -> Result<()> {
         if !self.new.overlaps(array) {
             return Ok(());
         }
@@ -203,10 +208,7 @@ impl MergeEdit {
         let Some(&range) = new.find(|range| intersects(**range, array)) else {
             return Ok(());
         };
-        let why = format!(
-            "the new merge of {range} shares a Cell with the array Formula or data table in {array}"
-        );
-        Err(Error::new(ErrorKind::EditRefused, why).with_location(first_cell(range, sheet)))
+        Err(over_array(range, array, sheet))
     }
 
     /// Goes into `element`, a `<mergeCells>` ([ECMA-376-1] §18.3.1.55), whose
@@ -267,9 +269,18 @@ impl MergeEdit {
     }
 }
 
+/// The error of the new merge of `range`, which shares a Cell with the array
+/// Formula or the data table over `array`.
+pub(crate) fn over_array(range: CellRange, array: CellRange, sheet: &str) -> Error {
+    let why = format!(
+        "the new merge of {range} shares a Cell with the array Formula or data table in {array}"
+    );
+    Error::new(ErrorKind::EditRefused, why).with_location(first_cell(range, sheet))
+}
+
 /// The error of the Cell at `row` and `column` of `sheet`, whose Value the new
 /// merge of `range` hides.
-pub(super) fn hidden(range: CellRange, sheet: &str, (row, column): (u32, u32)) -> Error {
+pub(crate) fn hidden(range: CellRange, sheet: &str, (row, column): (u32, u32)) -> Error {
     let why = format!(
         "the Cell has a Value, which the new merge of {range} would hide: empty the Cell to lose it"
     );

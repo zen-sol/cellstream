@@ -139,6 +139,13 @@ impl RowBuffer {
         id.owned_by(self.owner)
     }
 
+    /// Gives its bytes back to `budget`, for a buffer that no Reader has.
+    pub(crate) fn release(mut self, budget: &mut MemoryBudget) {
+        for charge in &mut self.charges {
+            charge.clear(budget);
+        }
+    }
+
     /// Starts row `index` (0-based) with no Cells, keeping the capacity.
     pub(crate) fn start(&mut self, index: u32) {
         self.index = index;
