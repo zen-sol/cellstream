@@ -1,6 +1,7 @@
 //! The csv File Format (spec §9.4).
 
 mod decoder;
+mod editor;
 mod encoder;
 mod infer;
 mod reader;
@@ -12,6 +13,7 @@ mod writer;
 pub(crate) use text::{Text, looks_like_formula};
 pub(crate) use value::value_text;
 
+pub use editor::Editor;
 pub use reader::Reader;
 pub use writer::Writer;
 
