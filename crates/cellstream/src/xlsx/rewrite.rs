@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::io::{BufRead, Write};
 
 use super::append::PlacedRows;
+use super::edit_merges::{MergeEdit, hidden};
 use super::edit_strings::{RichFonts, SharedCell, Strings, Text};
 use super::edit_styles::{self, CellFormats, Patch, RowStyles, StyleEdit};
 use super::edit_widths::WidthEdit;
@@ -470,6 +471,9 @@ pub(crate) fn check_merged(arrays: &[CellRange], merge: CellRange, sheet: &str) 
     Err(Error::new(ErrorKind::EditRefused, why).with_location(first_cell(range, sheet)))
 }
 
+/// How an error names a new array Formula, before its range.
+pub(crate) const NEW_ARRAY: &str = "the new array Formula";
+
 /// The first Cell of `range`, for an error.
 pub(crate) fn first_cell(range: CellRange, sheet: &str) -> Location {
     location(sheet, range.first_row(), range.first_column().into())
@@ -608,6 +612,52 @@ pub(super) fn cell_column(
     Ok(column)
 }
 
+/// Finds whether the Cell being read has a Value or a Formula, as the Reader
+/// counts them.
+#[derive(Default)]
+pub(super) struct Content {
+    /// Its `t`.
+    kind: Option<String>,
+    in_text: bool,
+}
+
+impl Content {
+    /// That of `element`, a `<c>`.
+    pub(super) fn of(element: &Element<'_>) -> Result<Self> {
+        Ok(Self {
+            kind: element.attribute(None, "t")?.map(String::from),
+            in_text: false,
+        })
+    }
+
+    fn is(&self, kind: &str) -> bool {
+        self.kind.as_deref() == Some(kind)
+    }
+
+    /// Goes into `element`, a `child` of the Cell or inside one, and says
+    /// whether it is enough to tell that there is something.
+    pub(super) fn start(&mut self, element: &Element<'_>, child: bool) -> bool {
+        if child {
+            self.in_text = element.is(MAIN_NS, "v");
+            // As the Reader: only there `<v></v>` is a Value.
+            return element.is(MAIN_NS, "f") || self.in_text && self.is("str");
+        }
+        if self.is("inlineStr") {
+            self.in_text = element.is(MAIN_NS, "t");
+        }
+        false
+    }
+
+    /// Whether `piece`, a text inside the Cell, is of its Value.
+    pub(super) fn text(&self, piece: &str) -> bool {
+        self.in_text && !piece.is_empty() && (self.is("inlineStr") || !piece.trim().is_empty())
+    }
+
+    pub(super) fn end(&mut self) {
+        self.in_text = false;
+    }
+}
+
 /// What the rewriting of the Sheets gathers for the parts written after them,
 /// and what it takes from the file.
 #[derive(Default)]
@@ -633,6 +683,8 @@ pub(super) struct Writing {
     pub(super) tables: Vec<Table>,
     /// The new column widths of each Sheet, by its index.
     pub(super) widths: BTreeMap<usize, WidthEdit>,
+    /// What changes in the merges of each Sheet, by its index.
+    pub(super) merges: BTreeMap<usize, MergeEdit>,
 }
 
 /// The start tag of a Cell with a type or value metadata, as it stays and
@@ -706,6 +758,7 @@ struct SheetChanges<'a> {
     row_style: Option<usize>,
     arrays: Arrays,
     new_arrays: NewArrays,
+    merges: Option<MergeEdit>,
 }
 
 impl<'a> SheetChanges<'a> {
@@ -723,6 +776,7 @@ impl<'a> SheetChanges<'a> {
                 .reduce(union),
             added,
             styles: RowStyles::new(&writing.styles, index),
+            merges: writing.merges.remove(&index),
             changes,
             writing,
             next: (0, 0),
@@ -739,8 +793,8 @@ impl<'a> SheetChanges<'a> {
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::EditRefused`] for a change of such a Cell, or an array
-    /// that shares a Cell with another.
+    /// [`ErrorKind::EditRefused`] for a change of such a Cell, an array that
+    /// shares a Cell with another, or a new merge that cannot be over them.
     fn new_array(
         &mut self,
         sheet: &str,
@@ -752,6 +806,9 @@ impl<'a> SheetChanges<'a> {
             return Err(in_new_array(range, sheet, row, column));
         }
         self.new_arrays.take(change, &self.arrays, sheet)?;
+        if let (Some(merges), Some(change)) = (&mut self.merges, change) {
+            merges.check(change, sheet, (row, column))?;
+        }
         Ok(range.is_some())
     }
 
@@ -891,6 +948,9 @@ impl<'a> SheetChanges<'a> {
             let tables = &mut self.writing.tables;
             added.take(row, (self.index, sheet), self.changes, tables, budget)?;
         }
+        if let Some(merges) = &mut self.merges {
+            merges.start_row(row, budget)?;
+        }
         self.styles.advance(row, &mut self.writing.registry, budget)
     }
 }
@@ -963,6 +1023,19 @@ impl<'z, W: Write> Part<'z, W> {
     }
 }
 
+/// The elements that may be between `sheetData` and `mergeCells`
+/// ([ECMA-376-1] §18.3.1.99).
+const BEFORE_MERGES: [&str; 8] = [
+    "sheetCalcPr",
+    "sheetProtection",
+    "protectedRanges",
+    "scenarios",
+    "autoFilter",
+    "sortState",
+    "dataConsolidate",
+    "customSheetViews",
+];
+
 /// Writes to the entry `name` of `zip` the Worksheet part read by `xml`, of
 /// the Sheet `sheet` at `index`, with its Cells among `changes`, which it
 /// takes out, making the rows and Cells that the part does not have.
@@ -970,8 +1043,9 @@ impl<'z, W: Write> Part<'z, W> {
 /// # Errors
 ///
 /// [`ErrorKind::Corrupt`] for a part that cannot be read or has no
-/// `sheetData` for a new Cell or width, [`ErrorKind::EditRefused`] for a change that a
-/// range of the Sheet cannot take, [`ErrorKind::LimitExceeded`],
+/// `sheetData` for a new Cell, width or merge, [`ErrorKind::EditRefused`] for a
+/// change that a range of the Sheet cannot take, or a new merge that the Sheet
+/// cannot, [`ErrorKind::LimitExceeded`],
 /// [`ErrorKind::MemoryBudgetExceeded`] and [`ErrorKind::Io`] as writing.
 #[expect(
     clippy::too_many_lines,
@@ -1017,8 +1091,10 @@ pub(super) fn sheet<B: BufRead, W: Write>(
     // The Cached Result of the Cell being read goes.
     let mut outdated = false;
     let mut widths = new.writing.widths.remove(&index);
-    // The depth of the `<cols>` or `<col>` being read that goes, with all it
-    // has.
+    // The Cell being read, if no change reaches it and a new merge hides it.
+    let mut covered: Option<(CellRange, Content)> = None;
+    // The depth of the `<cols>`, `<col>` or `<mergeCell>` being read that
+    // goes, with all it has.
     let mut skipped = None::<usize>;
     loop {
         let event = xml.next(budget)?;
@@ -1060,6 +1136,16 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                             new_tag = widths.format(&element)?;
                         }
                     }
+                    if let Some(merges) = &mut new.merges {
+                        if in_merges {
+                            merges.start(&element)?;
+                            continue;
+                        }
+                        let before = || BEFORE_MERGES.iter().any(|name| element.is(MAIN_NS, name));
+                        if has_data && !before() {
+                            merges.insert(&mut out, &new.prefix)?;
+                        }
+                    }
                     if element.is(MAIN_NS, "dimension") {
                         let old = element.attribute(None, "ref")?;
                         let wider = new.bounds.zip(old).and_then(|(b, old)| wider(&old, b));
@@ -1079,12 +1165,27 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                             new_tag = Some(element.start_tag(&[], &[])?);
                         }
                     }
-                } else if depth == 3 && in_merges && element.is(MAIN_NS, "mergeCell") {
-                    if !written.is_empty()
-                        && let Some(range) = merge_range(&element, sheet)?
+                } else if depth == 3 && in_merges {
+                    if element.is(MAIN_NS, "mergeCell")
+                        && (new.merges.is_some() || !written.is_empty())
                     {
-                        check_covered(&written, range, sheet)?;
-                        check_merged(&arrays, range, sheet)?;
+                        let range = merge_range(&element, sheet)?;
+                        let kept = match (&new.merges, range) {
+                            (Some(merges), Some(range)) => merges.keeps(range, sheet)?,
+                            (Some(merges), None) => merges.keeps_cell(&element)?,
+                            (None, _) => true,
+                        };
+                        if !kept {
+                            skipped = Some(depth);
+                            continue;
+                        }
+                        if let Some(range) = range {
+                            check_covered(&written, range, sheet)?;
+                            check_merged(&arrays, range, sheet)?;
+                        }
+                    }
+                    if let Some(merges) = &mut new.merges {
+                        merges.open(&mut out)?;
                     }
                 } else if depth == 3 && in_cols && element.is(MAIN_NS, "col") {
                     let at = || Location::default().with_sheet(sheet);
@@ -1154,6 +1255,12 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                         } else if edit.is_some() {
                             return Err(array.refused(sheet, row, column));
                         }
+                    }
+                    if edit.is_none()
+                        && let Some(merges) = &mut new.merges
+                        && let Some(range) = merges.cover(row, column)
+                    {
+                        covered = Some((range, Content::of(&element)?));
                     }
                     let at = |error: Error| error.with_location(location(sheet, row, column));
                     let patch = new.patch(column, edit.as_ref(), budget).map_err(at)?;
@@ -1251,11 +1358,23 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                         if let Some(array) = array {
                             new.new_arrays.check(array, sheet)?;
                         }
+                        if let Some(array) = array.filter(|array| !array.replaced)
+                            && let Some(merges) = &new.merges
+                        {
+                            merges.check_array(array.range, sheet)?;
+                        }
                         new_tag = groups.start(&element, at, cell.is_some(), sheet)?;
                     }
                     let own = formula && new_tag.is_some();
                     let result = element.is(MAIN_NS, "v") || element.is(MAIN_NS, "is");
                     dropped = own || cell.is_some() && (formula || result) || outdated && result;
+                }
+                if depth > 4
+                    && let Some((range, content)) = &mut covered
+                    && content.start(&element, depth == 5)
+                {
+                    let at = (last_row.unwrap_or(0), last_column.unwrap_or(0));
+                    return Err(hidden(*range, sheet, at));
                 }
                 match new_tag {
                     Some(tag) => out.write(tag.as_bytes())?,
@@ -1275,6 +1394,11 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                         .end(at, budget)
                         .map_err(|error| error.with_location(location(sheet, at.0, at.1)))?;
                 }
+                if closed == 4 {
+                    covered = None;
+                } else if let Some((_, content)) = &mut covered {
+                    content.end();
+                }
                 // A Cell without children.
                 if closed == 4
                     && let Some(held) = held.take()
@@ -1288,7 +1412,18 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                     shared.end(&mut new.writing.strings, at, budget)?;
                 }
                 match closed {
+                    1 if has_data => {
+                        if let Some(merges) = &mut new.merges {
+                            merges.insert(&mut out, &new.prefix)?;
+                        }
+                    }
                     2 => {
+                        if std::mem::take(&mut in_merges)
+                            && let Some(merges) = &mut new.merges
+                        {
+                            merges.end(&mut out)?;
+                            continue;
+                        }
                         if std::mem::take(&mut in_cols)
                             && let Some(widths) = &mut widths
                         {
@@ -1334,8 +1469,16 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                     shared.text(&piece, budget)?;
                 }
                 groups.text(&piece, budget)?;
+                if let Some((range, content)) = &covered
+                    && content.text(&piece)
+                {
+                    let at = (last_row.unwrap_or(0), last_column.unwrap_or(0));
+                    return Err(hidden(*range, sheet, at));
+                }
                 drop(piece);
-                if let Some(held) = &mut held {
+                if new.merges.as_ref().is_some_and(MergeEdit::holds_tag) {
+                    // Only space, before the first merge that stays.
+                } else if let Some(held) = &mut held {
                     held.kept.extend_from_slice(xml.raw());
                     held.stale.extend_from_slice(xml.raw());
                 } else if !(dropped || depth == 4 && cell.is_some()) {
@@ -1343,7 +1486,9 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                 }
             }
             XmlEvent::Other => {
-                if let Some(held) = &mut held {
+                if new.merges.as_ref().is_some_and(MergeEdit::holds_tag) {
+                    // A comment before the first merge that stays.
+                } else if let Some(held) = &mut held {
                     held.kept.extend_from_slice(xml.raw());
                     held.stale.extend_from_slice(xml.raw());
                 } else if !(dropped || depth == 4 && cell.is_some()) {
@@ -1352,7 +1497,7 @@ pub(super) fn sheet<B: BufRead, W: Write>(
             }
         }
     }
-    if (new.bounds.is_some() || widths.is_some()) && !has_data {
+    if (new.bounds.is_some() || widths.is_some() || new.merges.is_some()) && !has_data {
         return Err(corrupt(name, "the part has no sheetData"));
     }
     if let Some(added) = &mut new.added {

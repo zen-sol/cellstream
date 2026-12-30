@@ -3518,6 +3518,41 @@ function Build-DefaultWidth {
     Remove-Item $temp -Recurse -Force
 }
 
+# --- merge-values (#889 12.8c) ----------------------------------------------
+# What Excel does with the Value that a merge covers: merged by hand, and left
+# in the file; which merges a range splits; the forms of `<mergeCells>` that
+# it refuses, in the log only.
+function Build-MergeValues {
+    $temp = Join-Path $env:TEMP 'cellstream-merge-values'
+    if (Test-Path $temp) { Remove-Item $temp -Recurse -Force }
+    [void](New-Item -ItemType Directory -Path $temp)
+    & python -I (Join-Path $PSScriptRoot '..\..\..\..\..\scripts\merge_probes.py') $temp
+    if ($LASTEXITCODE -ne 0) { throw "scripts/merge_probes.py failed ($LASTEXITCODE)" }
+    $source = Join-Path $temp 'merge-values.xlsx'
+    $wb = $xl.Workbooks.Open($source)
+    $wb.RemovePersonalInformation = $true
+    $shown = [ordered]@{}
+    $wb.Worksheets.Item('by hand').Range('D1:D2').Merge()
+    $xl.CalculateFull()
+    foreach ($name in 'by hand', 'kept') {
+        $ws = $wb.Worksheets.Item($name)
+        $area = $ws.Range('D1').MergeArea.Address($false, $false)
+        $shown[$name] = "merged $area, SUM(D1:D2) = $($ws.Range('A1').Value2), D2 = [$($ws.Range('D2').Value2)]"
+    }
+    $ws = $wb.Worksheets.Item('unmerge')
+    $ws.Range('B2:C2').UnMerge()
+    $shown['unmerge'] = "B2:C2 unmerged: " + (@(foreach ($a in 'A1', 'C1', 'F1') { $ws.Range($a).MergeArea.Address($false, $false) }) -join ', ')
+    Save-As $wb 'merge-values-excel.xlsx' $xlOpenXMLWorkbook
+    $wb.Close($false)
+    foreach ($f in Get-ChildItem (Join-Path $temp 'alone') -File) {
+        try { $wb = $xl.Workbooks.Open($f.FullName, 0, $true); $wb.Close($false); $shown[$f.BaseName] = 'opened' }
+        catch { $shown[$f.BaseName] = 'refused' }
+    }
+    Copy-Item $source (Join-Path $Out 'merge-values.xlsx') -Force
+    $log['mergeValues'] = $shown
+    Remove-Item $temp -Recurse -Force
+}
+
 # --- column-elements (#889 12.8b) -------------------------------------------
 # What Excel shows of each form of `<cols>`, and which columns take another
 # default width (`StandardWidth`); the forms that it refuses, in the log only.
@@ -4398,6 +4433,7 @@ $builders = [ordered]@{
     'compact-records' = ${function:Build-CompactRecords}; 'wildcards' = ${function:Build-Wildcards}
     'indent' = ${function:Build-Indent}; 'default-width' = ${function:Build-DefaultWidth}
     'column-elements' = ${function:Build-ColumnElements}
+    'merge-values' = ${function:Build-MergeValues}
     'normal-font' = ${function:Build-NormalFont}
     'custom-properties' = ${function:Build-CustomProperties}
     'office-properties' = ${function:Build-OfficeProperties}

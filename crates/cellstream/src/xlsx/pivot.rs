@@ -64,13 +64,18 @@ impl Pivot {
         (first.saturating_sub(above), self.body.last_row())
     }
 
-    /// Refuses a new array Formula of `sheet` whose `range` holds a Cell of
-    /// one of `pivots`.
+    /// Refuses `what`, a new array Formula or merge of `sheet`, whose `range`
+    /// holds a Cell of one of `pivots`.
     ///
     /// # Errors
     ///
     /// [`ErrorKind::EditRefused`].
-    pub(crate) fn check_array(pivots: &[Self], sheet: &str, range: CellRange) -> Result<()> {
+    pub(crate) fn check_over(
+        pivots: &[Self],
+        sheet: &str,
+        range: CellRange,
+        what: &str,
+    ) -> Result<()> {
         let rows = range.first_row()..=range.last_row();
         // The first row that it shares with the filters or with the body is
         // its own first or theirs.
@@ -87,8 +92,8 @@ impl Pivot {
             return Ok(());
         };
         let why = format!(
-            "the new array Formula in {range} shares a Cell with the pivot table in {}, whose \
-             next refresh would write over it",
+            "{what} in {range} shares a Cell with the pivot table in {}, whose next refresh would \
+             write over it",
             pivot.body
         );
         Err(Error::new(ErrorKind::EditRefused, why).with_location(first_cell(range, sheet)))

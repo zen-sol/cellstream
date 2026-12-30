@@ -212,9 +212,10 @@ pub(super) const MERGE_CELL_MAX: usize = 40;
 /// The most bytes of `<mergeCells count="N">` and `</mergeCells>`.
 pub(super) const MERGE_CELLS_MAX: usize = 43;
 
-/// [ECMA-376-1] §18.3.1.54 mergeCell: `<mergeCell ref="A1:B2"/>`.
-pub(super) fn push_merge_cell(xml: &mut String, range: CellRange) {
-    let _ = write!(xml, "<mergeCell ref=\"{range}\"/>");
+/// [ECMA-376-1] §18.3.1.54 mergeCell: `<mergeCell ref="A1:B2"/>`, in the
+/// namespace of `prefix`.
+pub(super) fn push_merge_cell(xml: &mut String, prefix: &str, range: CellRange) {
+    let _ = write!(xml, "<{prefix}mergeCell ref=\"{range}\"/>");
 }
 
 /// [ECMA-376-1] §18.3.1.63 pageSetup, only with an `orientation`: on A4,

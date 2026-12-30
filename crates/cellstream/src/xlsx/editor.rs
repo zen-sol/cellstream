@@ -13,6 +13,7 @@ use super::append::{self, End, NewRows, PlacedRows};
 use super::calc;
 use super::cell_metadata::dynamic_cm;
 use super::decrypt::Package;
+use super::edit_merges::{MergeChange, MergeEdit};
 use super::edit_metadata;
 use super::edit_strings::{self, Added, RichFonts, Root, Strings, Text, edit_root};
 use super::edit_styles::{CellFormats, EDIT_ESTIMATE, StyleEdit, empty_part};
@@ -24,7 +25,7 @@ use super::package::{
 };
 use super::pivot::{self, Pivot};
 use super::reader::{Opened, relationships_part};
-use super::rewrite::{self, CHANGE_ESTIMATE, Change, Changes, Needs, Writing, Written};
+use super::rewrite::{self, CHANGE_ESTIMATE, Change, Changes, NEW_ARRAY, Needs, Writing, Written};
 use super::sst::rich_si;
 use super::strict::{
     STRICT_MAIN_NS, STRICT_METADATA_REL, STRICT_SHARED_STRINGS_REL, STRICT_STYLES_REL,
@@ -55,6 +56,9 @@ use crate::{
     SaveOptions, SheetInfo, SheetKind, SheetSelector, SheetVisibility, Style, StyleId, Value,
     WriteOptions,
 };
+
+/// How an error names a new merge, before its range.
+const NEW_MERGE: &str = "the new merge";
 
 /// Editing of an existing xlsx Workbook: what no change touches is saved as
 /// it was.
@@ -116,6 +120,9 @@ pub struct Editor<R> {
     style_edits: Vec<StyleEdit>,
     /// The column widths given for each Sheet, by its index.
     widths: BTreeMap<usize, NewWidths>,
+    /// The ranges given to merge or unmerge in each Sheet, by its index, and
+    /// their bytes in the budget, held until the Editor closes.
+    merges: BTreeMap<usize, (Vec<MergeChange>, Charge)>,
     /// The path the Workbook was opened from, `None` for a source.
     opened: Option<OpenedPath>,
     /// The password that opened the Workbook, `None` for one in clear.
@@ -230,6 +237,7 @@ impl<R: Read + Seek> Editor<R> {
             registry: None,
             style_edits: Vec::new(),
             widths: BTreeMap::new(),
+            merges: BTreeMap::new(),
             opened: None,
             password: opened.password,
             temp: options.common.temp_dir(true),
@@ -663,6 +671,70 @@ impl<R: Read + Seek> Editor<R> {
         Ok(())
     }
 
+    /// Merges the Cells of `range` in the current Sheet, which then shows only
+    /// the first one; the Styles stay as they are.
+    ///
+    /// No Value is lost or hidden: [`save`](Self::save) refuses a merge over a
+    /// Value or a Formula in another Cell than the first. To lose it, empty
+    /// the Cell with [`set_cell`](Self::set_cell), before or after this call.
+    /// It also refuses a merge that shares a Cell with another one, an array
+    /// Formula, a data table, a table or a pivot table.
+    ///
+    /// This and [`unmerge_cells`](Self::unmerge_cells) count in the order of
+    /// the calls. The Cached Results stay as they are.
+    ///
+    /// # Errors
+    ///
+    /// - [`ErrorKind::LimitExceeded`] for a range of one Cell or past the grid;
+    /// - [`ErrorKind::Usage`] for a Workbook without a worksheet;
+    /// - [`ErrorKind::MemoryBudgetExceeded`] if the merges do not fit.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use std::io::Cursor;
+    ///
+    /// use cellstream::{CellInput, EditOptions, SaveOptions, Value, WriteOptions};
+    ///
+    /// let mut writer = cellstream::xlsx::Writer::create(Vec::new(), WriteOptions::default())?;
+    /// writer.start_sheet("Data", &[])?;
+    /// writer.add_row(0, [(0, CellInput::new("Total")), (1, CellInput::new("old"))], None)?;
+    /// let file = Cursor::new(writer.finish()?);
+    ///
+    /// let mut editor = cellstream::xlsx::Editor::open(file, EditOptions::default())?;
+    /// editor.merge_cells("A1:B1".parse()?)?;
+    /// editor.set_cell(0, 1, CellInput::new(Value::Empty))?;
+    /// editor.save(Vec::new(), SaveOptions::default())?;
+    /// # Ok::<(), cellstream::Error>(())
+    /// ```
+    pub fn merge_cells(&mut self, range: CellRange) -> Result<()> {
+        let (_, at) = self.current_sheet()?;
+        let change = MergeChange::merge(range).map_err(|error| error.with_location(at))?;
+        self.change_merges(change)
+    }
+
+    /// Splits every merge of the current Sheet that shares a Cell with
+    /// `range`, as Excel does, also one that is not all in it; without any,
+    /// nothing changes. The Cells it covered can then take a Value, also one
+    /// given before this call, and the Styles stay as they are.
+    ///
+    /// # Errors
+    ///
+    /// - [`ErrorKind::LimitExceeded`] for a range past the grid;
+    /// - [`ErrorKind::Usage`] for a Workbook without a worksheet;
+    /// - [`ErrorKind::MemoryBudgetExceeded`] if the changes do not fit.
+    pub fn unmerge_cells(&mut self, range: CellRange) -> Result<()> {
+        self.check_range(range)?;
+        self.change_merges(MergeChange::unmerge(range))
+    }
+
+    fn change_merges(&mut self, change: MergeChange) -> Result<()> {
+        let (sheet, at) = self.current_sheet()?;
+        let (given, held) = self.merges.entry(sheet).or_default();
+        held.push(given, change, &mut self.budget)
+            .map_err(|error| error.with_location(at))
+    }
+
     /// Checks that `range` is in the grid of the current Sheet.
     fn check_range(&self, range: CellRange) -> Result<()> {
         let (_, at) = self.current_sheet()?;
@@ -1085,18 +1157,11 @@ impl<R: Read + Seek> Editor<R> {
         sheets.extend(self.changes.keys().map(|key| key.0));
         sheets.extend(self.added.keys());
         sheets.extend(self.widths.keys());
+        sheets.extend(self.merges.keys());
         for sheet in sheets {
             let part = self.sheet_part(sheet)?;
+            self.plan_sheet(&part, sheet, digit, &mut writing)?;
             changed.push((part_key(&part), sheet));
-            if let Some(given) = self.widths.remove(&sheet) {
-                let edit = self.plan_widths(given, &part, sheet, digit)?;
-                writing.widths.insert(sheet, edit);
-            }
-            self.check_tables(&part, sheet, &mut writing.tables)?;
-            if let Some(rows) = self.added.remove(&sheet) {
-                let placed = self.place(rows, &part, sheet, &mut writing.tables)?;
-                writing.added.insert(sheet, placed);
-            }
         }
         let unchanged = if writing.recalculate {
             self.other_worksheets(&changed)
@@ -1113,6 +1178,34 @@ impl<R: Read + Seek> Editor<R> {
             changed,
             unchanged,
         })
+    }
+
+    /// Moves to `writing` what changes in the Sheet `sheet`, whose part is
+    /// `name`, but its Cells and Styles, in digits of `digit`.
+    fn plan_sheet(
+        &mut self,
+        name: &str,
+        sheet: usize,
+        digit: DigitWidth,
+        writing: &mut Writing,
+    ) -> Result<()> {
+        if let Some(given) = self.widths.remove(&sheet) {
+            let edit = self.plan_widths(given, name, sheet, digit)?;
+            writing.widths.insert(sheet, edit);
+        }
+        if let Some((given, _)) = self.merges.remove(&sheet) {
+            let title = self.sheets.get(sheet).map_or("", SheetInfo::name);
+            let edit = MergeEdit::plan(given, title, &mut self.budget)?;
+            writing.merges.insert(sheet, edit);
+        }
+        let merges = writing.merges.get(&sheet);
+        let new_merges = merges.map_or(&[][..], MergeEdit::new_ranges);
+        self.check_tables(name, sheet, new_merges, &mut writing.tables)?;
+        if let Some(rows) = self.added.remove(&sheet) {
+            let placed = self.place(rows, name, sheet, merges, &mut writing.tables)?;
+            writing.added.insert(sheet, placed);
+        }
+        Ok(())
     }
 
     /// The part of the Sheet `sheet`, to change.
@@ -1146,11 +1239,17 @@ impl<R: Read + Seek> Editor<R> {
     }
 
     /// Adds to `tables` those of the Sheet `sheet`, whose part is `name`, if
-    /// Values or Formulas of it change, and refuses the changes that they
-    /// cannot take.
-    fn check_tables(&mut self, name: &str, sheet: usize, tables: &mut Vec<Table>) -> Result<()> {
+    /// Values or Formulas of it change or it takes new `merges`, and refuses
+    /// those that they cannot take.
+    fn check_tables(
+        &mut self,
+        name: &str,
+        sheet: usize,
+        merges: &[CellRange],
+        tables: &mut Vec<Table>,
+    ) -> Result<()> {
         let cells = (sheet, 0, 0)..(sheet + 1, 0, 0);
-        let changed = self.changes.range(cells.clone()).next().is_some();
+        let changed = self.changes.range(cells.clone()).next().is_some() || !merges.is_empty();
         if !changed && !self.added.contains_key(&sheet) {
             return Ok(());
         }
@@ -1161,16 +1260,21 @@ impl<R: Read + Seek> Editor<R> {
         for (&(_, row, column), change) in self.changes.range(cells) {
             Table::check(tables, (sheet, title), (row, column), change)?;
         }
+        for &range in merges {
+            Table::check_over(tables, (sheet, title), range, NEW_MERGE)?;
+        }
         Ok(())
     }
 
     /// Puts `rows` after the last row of the Sheet `sheet`, whose part is
-    /// `name` (spec §9.6), and says which of its `tables` they may grow.
+    /// `name` and whose merges change as in `edit` (spec §9.6), and says which
+    /// of its `tables` they may grow.
     fn place(
         &mut self,
         rows: NewRows,
         name: &str,
         sheet: usize,
+        edit: Option<&MergeEdit>,
         tables: &mut [Table],
     ) -> Result<PlacedRows> {
         // Held, with the merges, until the Editor closes.
@@ -1186,12 +1290,13 @@ impl<R: Read + Seek> Editor<R> {
             name,
             (sheet, title),
             &self.changes,
-            &pivots,
+            (edit, &pivots),
             &mut self.changes_charge,
             &mut self.budget,
         )?;
         let others: Vec<_> = merges
             .iter()
+            .chain(edit.map_or(&[][..], MergeEdit::new_ranges))
             .copied()
             .chain(pivots.iter().map(|pivot| pivot.body))
             .collect();
@@ -1342,7 +1447,8 @@ impl<R: Read + Seek> Editor<R> {
         sheet: usize,
         writing: &mut Writing,
     ) -> Result<()> {
-        self.check_pivots(name, sheet)?;
+        let merges = writing.merges.get(&sheet);
+        self.check_pivots(name, sheet, merges.map_or(&[], MergeEdit::new_ranges))?;
         let entry = self.zip.entry(name)?;
         let entry = entry.ok_or_else(|| corrupt(name, "the part is missing"))?;
         let xml = XmlReader::keeping_raw(BufReader::new(entry), name)?;
@@ -1359,10 +1465,11 @@ impl<R: Read + Seek> Editor<R> {
     }
 
     /// Refuses a changed Cell of a pivot table of the Sheet `sheet`, whose
-    /// part is `name`: the next refresh would write over it.
-    fn check_pivots(&mut self, name: &str, sheet: usize) -> Result<()> {
+    /// part is `name`, and one of its new `merges` over such a table: the next
+    /// refresh would write over it.
+    fn check_pivots(&mut self, name: &str, sheet: usize, merges: &[CellRange]) -> Result<()> {
         let cells = (sheet, 0, 0)..(sheet + 1, 0, 0);
-        if self.changes.range(cells.clone()).next().is_none() {
+        if self.changes.range(cells.clone()).next().is_none() && merges.is_empty() {
             return Ok(());
         }
         let mut charge = Charge::default();
@@ -1371,8 +1478,11 @@ impl<R: Read + Seek> Editor<R> {
         for (&(_, row, column), change) in self.changes.range(cells) {
             Pivot::check(&pivots, title, row, column)?;
             if let Some((_, range)) = change.array {
-                Pivot::check_array(&pivots, title, range)?;
+                Pivot::check_over(&pivots, title, range, NEW_ARRAY)?;
             }
+        }
+        for &range in merges {
+            Pivot::check_over(&pivots, title, range, NEW_MERGE)?;
         }
         charge.clear(&mut self.budget);
         Ok(())
@@ -1398,10 +1508,10 @@ impl<R: Read + Seek> Editor<R> {
     ///   Cell that a merge covers, of a pivot table, or of an array Formula or
     ///   data table whose first Cell is not changed; for a new array Formula
     ///   that shares a Cell with a merge, a table, a pivot table or a part of
-    ///   another array, and a change of another Cell of its range; and for a
-    ///   shared Formula
-    ///   whose master is changed and that cannot be given to another of its
-    ///   Cells;
+    ///   another array, and a change of another Cell of its range; for a new
+    ///   merge that hides a Value or shares a Cell with another merge, an
+    ///   array, a table or a pivot table; and for a shared Formula whose
+    ///   master is changed and that cannot be given to another of its Cells;
     /// - [`ErrorKind::MemoryBudgetExceeded`] if the index of the new package
     ///   does not fit;
     /// - [`ErrorKind::Io`] if reading the source or writing `sink` fails, or

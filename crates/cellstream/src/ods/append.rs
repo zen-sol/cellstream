@@ -20,7 +20,7 @@ use crate::process::Owned;
 use crate::serial::DateKind;
 use crate::temp::TempFile;
 use crate::xlsx::append::{BUFFER, last_taken, read, read_rich, read_u32, write_len, write_rich};
-use crate::xlsx::rewrite::{Array, Arrays};
+use crate::xlsx::rewrite::{Array, Arrays, NEW_ARRAY};
 use crate::xlsx::tables::Table;
 use crate::xml_reader::{Element, XmlEvent, XmlReader};
 use crate::{CellRange, Error, ErrorKind, Location, Result, StyleId};
@@ -148,7 +148,7 @@ impl Added {
             }
             // Its array is the Cell alone, which no table holds, also grown.
             if let Some(range) = change.cell.array(row, column) {
-                Table::check_array(tables, (index, sheet), range)?;
+                Table::check_over(tables, (index, sheet), range, NEW_ARRAY)?;
             }
             let pivot = pivots
                 .iter()

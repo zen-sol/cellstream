@@ -19,7 +19,7 @@ use crate::sheet_name::same_caseless;
 use crate::xlsx::edit_strings::Text;
 use crate::xlsx::pivot::Pivot;
 use crate::xlsx::rewrite::{
-    check_covered, check_merged, first_cell, in_new_array, overlap, reference,
+    NEW_ARRAY, check_covered, check_merged, first_cell, in_new_array, overlap, reference,
 };
 use crate::{CellRange, Error, ErrorKind, Location, Result, SheetInfo};
 
@@ -307,7 +307,7 @@ impl<'a> Rules<'a> {
     /// array Formula over a pivot table or a part of another array.
     pub(super) fn end(mut self) -> Result<(Masters, Below)> {
         for &range in &self.new {
-            Pivot::check_array(&self.pivots, self.sheet, range)?;
+            Pivot::check_over(&self.pivots, self.sheet, range, NEW_ARRAY)?;
         }
         for (&master, &range) in &self.arrays {
             self.check_taken(master, range)?;

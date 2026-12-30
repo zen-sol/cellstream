@@ -5,7 +5,7 @@
 use std::io::{BufRead, BufReader, Read, Seek, Write};
 
 use super::package::{MAIN_NS, TABLE_REL};
-use super::rewrite::{Change, Written, first_cell, location};
+use super::rewrite::{Change, NEW_ARRAY, Written, first_cell, location};
 use super::unread::each_relationship;
 use super::xstring::decode_xstring;
 use super::{broken, corrupt};
@@ -71,7 +71,7 @@ impl Table {
         change: &Change,
     ) -> Result<()> {
         if let Some((_, range)) = change.array {
-            Self::check_array(tables, (index, sheet), range)?;
+            Self::check_over(tables, (index, sheet), range, NEW_ARRAY)?;
         }
         let holds = |table: &&Self| table.sheet == index && table.holds(row, column);
         let Some(table) = tables.iter().find(holds) else {
@@ -122,16 +122,18 @@ impl Table {
         Err(Error::new(ErrorKind::EditRefused, why).with_location(location(sheet, row, column)))
     }
 
-    /// Refuses a new array Formula of `sheet` whose `range` shares a Cell
-    /// with one of the `tables` of the Sheet `index`, also grown.
+    /// Refuses `what`, a new array Formula or merge of `sheet`, whose `range`
+    /// shares a Cell with one of the `tables` of the Sheet `index`, also
+    /// grown.
     ///
     /// # Errors
     ///
     /// [`ErrorKind::EditRefused`], at the first Cell of `range`.
-    pub(crate) fn check_array(
+    pub(crate) fn check_over(
         tables: &[Self],
         (index, sheet): (usize, &str),
         range: CellRange,
+        what: &str,
     ) -> Result<()> {
         let Some(table) = tables.iter().find(|table| {
             table.sheet == index
@@ -140,8 +142,7 @@ impl Table {
             return Ok(());
         };
         let why = format!(
-            "the new array Formula in {range} shares a Cell with the table {}, which cannot hold \
-             one",
+            "{what} in {range} shares a Cell with the table {}, which cannot hold one",
             table.name
         );
         Err(Error::new(ErrorKind::EditRefused, why).with_location(first_cell(range, sheet)))
