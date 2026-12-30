@@ -35,6 +35,7 @@ mod editor_ranges;
 mod editor_rows;
 mod editor_strings;
 mod editor_styles;
+mod editor_widths;
 mod editor_xls;
 mod editor_xls_formulas;
 mod editor_xls_rows;

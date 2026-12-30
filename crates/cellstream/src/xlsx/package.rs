@@ -134,43 +134,46 @@ pub(super) fn sheet_head(
     let mut xml = format!("{DECLARATION}<worksheet xmlns=\"{MAIN_NS}\">");
     push_frozen_panes(&mut xml, frozen);
     if default != digit.default_pixels() {
-        let width = f64::from(digit.width_256ths(default)) / 256.0;
-        let _ = write!(
-            xml,
-            "<sheetFormatPr defaultColWidth=\"{}\" defaultRowHeight=\"15\"/>",
-            number_text(width)
-        );
+        push_sheet_format(&mut xml, "", default, digit);
     } else if normal_chosen {
         xml.push_str("<sheetFormatPr defaultRowHeight=\"15\"/>");
     }
     if !runs.is_empty() {
         xml.push_str("<cols>");
-        for &WidthRange {
-            first,
-            last,
-            pixels: px,
-        } in runs
-        {
-            let (min, max) = (u32::from(first) + 1, u32::from(last) + 1);
-            if px == 0 {
-                let _ = write!(
-                    xml,
-                    "<col min=\"{min}\" max=\"{max}\" width=\"0\" hidden=\"1\" customWidth=\"1\"/>"
-                );
-            } else {
-                // Exact in an f64.
-                let width = f64::from(digit.width_256ths(px)) / 256.0;
-                let _ = write!(
-                    xml,
-                    "<col min=\"{min}\" max=\"{max}\" width=\"{}\" customWidth=\"1\"/>",
-                    number_text(width)
-                );
-            }
+        for &run in runs {
+            push_col(&mut xml, "", run, digit);
         }
         xml.push_str("</cols>");
     }
     xml.push_str("<sheetData>");
     xml
+}
+
+/// A width of `pixels` as the attributes of xlsx have it (spec §5.4).
+pub(super) fn width_text(pixels: u16, digit: DigitWidth) -> String {
+    // Exact in an f64.
+    number_text(f64::from(digit.width_256ths(pixels)) / 256.0)
+}
+
+/// Appends the `<sheetFormatPr>` of a Sheet with a default width of `pixels`,
+/// in the namespace of `prefix`.
+pub(super) fn push_sheet_format(xml: &mut String, prefix: &str, pixels: u16, digit: DigitWidth) {
+    let width = width_text(pixels, digit);
+    let _ = write!(
+        xml,
+        "<{prefix}sheetFormatPr defaultColWidth=\"{width}\" defaultRowHeight=\"15\"/>"
+    );
+}
+
+/// Appends the `<col>` of `run`, in the namespace of `prefix`.
+pub(super) fn push_col(xml: &mut String, prefix: &str, run: WidthRange, digit: DigitWidth) {
+    let (min, max) = (u32::from(run.first) + 1, u32::from(run.last) + 1);
+    let width = width_text(run.pixels, digit);
+    let hidden = if run.pixels == 0 { " hidden=\"1\"" } else { "" };
+    let _ = write!(
+        xml,
+        "<{prefix}col min=\"{min}\" max=\"{max}\" width=\"{width}\"{hidden} customWidth=\"1\"/>"
+    );
 }
 
 /// Appends the `<sheetViews>` that freezes the first `rows` and `columns`,

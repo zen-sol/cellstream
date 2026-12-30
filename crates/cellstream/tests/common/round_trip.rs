@@ -160,10 +160,31 @@ pub(crate) fn check(format: Format, workbook: &Workbook) -> Result<(), TestCaseE
     )
 }
 
+/// Gives the current Sheet of `editor`, and `sheet`, the widths of `source`,
+/// and its first column with a width of its own the default one.
+fn edit_widths(
+    editor: &mut Editor<Cursor<Vec<u8>>>,
+    sheet: &mut Sheet,
+    source: &Sheet,
+) -> cellstream::Result<()> {
+    let back = sheet.widths.keys().next().copied();
+    let back = back.filter(|column| !source.widths.contains_key(column));
+    let widths = source.widths.iter().map(|(&at, &width)| (at, Some(width)));
+    let widths: Vec<_> = widths.chain(back.map(|column| (column, None))).collect();
+    editor.set_column_widths(&widths)?;
+    sheet.widths.extend(&source.widths);
+    sheet.widths.retain(|&column, _| Some(column) != back);
+    if source.default_width.is_some() {
+        editor.set_default_column_width(source.default_width)?;
+        sheet.default_width = source.default_width;
+    }
+    Ok(())
+}
+
 /// Writes `workbook` in `format`, changes its Cells and those of `edits` with
-/// an Editor, taking the Values of `edits`, and reads it back: the same as
-/// `workbook` with those Values, without any Cached Result but in xls
-/// (§9.6).
+/// an Editor, taking the Values of `edits` and in xlsx its column widths, and
+/// reads it back: the same as `workbook` with those, without any Cached Result
+/// but in xls (§9.6).
 pub(crate) fn check_edited(
     format: Format,
     workbook: &Workbook,
@@ -229,6 +250,10 @@ pub(crate) fn check_edited(
             cell.rich_text.clone_from(&from.rich_text);
             cell.formula = None;
         }
+        // The other File Formats do not change them yet (#889 12.8i, 12.8p).
+        if format == Format::Xlsx {
+            edit_widths(&mut editor, sheet, source).map_err(|error| fail("widths", &error))?;
+        }
     }
     let saved = editor
         .save(Vec::new(), SaveOptions::default())
@@ -252,8 +277,10 @@ pub(crate) fn check_edited(
     // What no change touches is as it was read from the file: in ods
     // normalizing it again is not the same.
     for (at, (wanted, sheet)) in wanted.sheets.iter_mut().zip(&expected.sheets).enumerate() {
-        wanted.widths.clone_from(&sheet.widths);
-        wanted.default_width = sheet.default_width;
+        if format != Format::Xlsx {
+            wanted.widths.clone_from(&sheet.widths);
+            wanted.default_width = sheet.default_width;
+        }
         for (to, cell) in &mut wanted.cells {
             let kept = new.get(at).is_none_or(|new| !new.contains(to));
             if let Some(read) = sheet.cells.get(to).filter(|_| kept) {

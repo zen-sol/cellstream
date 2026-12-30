@@ -18,21 +18,32 @@ impl From<FrozenPanes> for (u32, u16) {
     }
 }
 
+/// [`check_new_widths`] of a new Sheet, where every column given has one.
+fn check_widths(widths: &[(u16, f64)], grid: Grid) -> Result<()> {
+    check_new_widths(
+        widths.iter().map(|&(column, width)| (column, Some(width))),
+        grid,
+    )
+}
+
 /// Spec §5.4: widths from 0 to 255 characters, columns inside `grid` and
-/// given once.
+/// given once; `None` is the default width of the Sheet (spec §9.6).
 ///
 /// # Errors
 ///
 /// [`ErrorKind::LimitExceeded`] for a column beyond the grid;
 /// [`ErrorKind::InvalidValue`] for a width that is not a number from 0 to
 /// 255; [`ErrorKind::Usage`] for a column given twice.
-fn check_widths(widths: &[(u16, f64)], grid: Grid) -> Result<()> {
+pub(crate) fn check_new_widths(
+    widths: impl Iterator<Item = (u16, Option<f64>)> + Clone,
+    grid: Grid,
+) -> Result<()> {
     // The first index that repeats an earlier column, by sorting (column,
     // index) pairs: O(n log n) on the 16,384 columns of a grid.
     let mut sorted: Vec<(u16, usize)> = widths
-        .iter()
+        .clone()
         .enumerate()
-        .map(|(i, &(column, _))| (column, i))
+        .map(|(i, (column, _))| (column, i))
         .collect();
     sorted.sort_unstable();
     let repeat = sorted
@@ -40,7 +51,7 @@ fn check_widths(widths: &[(u16, f64)], grid: Grid) -> Result<()> {
         .filter(|pair| pair[0].0 == pair[1].0)
         .map(|pair| pair[1].1)
         .min();
-    for (i, &(column, width)) in widths.iter().enumerate() {
+    for (i, (column, width)) in widths.enumerate() {
         let at = Location::default().with_column(column);
         if column > grid.last_column {
             return Err(Error::new(
@@ -49,7 +60,7 @@ fn check_widths(widths: &[(u16, f64)], grid: Grid) -> Result<()> {
             )
             .with_location(at));
         }
-        if !(0.0..=255.0).contains(&width) {
+        if let Some(width) = width.filter(|width| !(0.0..=255.0).contains(width)) {
             return Err(Error::new(
                 ErrorKind::InvalidValue,
                 format!("column width {width} is not a number of characters from 0 to 255"),
@@ -61,6 +72,21 @@ fn check_widths(widths: &[(u16, f64)], grid: Grid) -> Result<()> {
         }
     }
     Ok(())
+}
+
+/// Checks the default width of a Sheet, if it has one (spec §5.4).
+///
+/// # Errors
+///
+/// [`ErrorKind::InvalidValue`] for one that is not a number from 0 to 255.
+pub(crate) fn check_default_width(width: Option<f64>) -> Result<()> {
+    match width.filter(|width| !(0.0..=255.0).contains(width)) {
+        None => Ok(()),
+        Some(width) => Err(Error::new(
+            ErrorKind::InvalidValue,
+            format!("default column width {width} is not a number of characters from 0 to 255"),
+        )),
+    }
 }
 
 /// The fonts whose digits are 8 px wide at 96 DPI, among the most common ones
@@ -207,14 +233,9 @@ impl DigitWidth {
                 ),
             ));
         }
-        match options.default_column_width {
-            None => Ok(self.default_pixels()),
-            Some(width) if (0.0..=255.0).contains(&width) => Ok(self.pixels(width)),
-            Some(width) => Err(Error::new(
-                ErrorKind::InvalidValue,
-                format!("default column width {width} is not a number of characters from 0 to 255"),
-            )),
-        }
+        check_default_width(options.default_column_width)?;
+        let default = options.default_column_width;
+        Ok(default.map_or_else(|| self.default_pixels(), |width| self.pixels(width)))
     }
 
     /// The columns of `widths` that differ from `default`, the pixels of the
