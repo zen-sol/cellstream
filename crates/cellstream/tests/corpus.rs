@@ -193,6 +193,7 @@ fn the_fixtures_are_edited_in_one_cell() {
         (XLSX, "fixtures"),
         (ODS, "ods_fixtures"),
         (XLS, "xls_fixtures"),
+        (CSV, "csv_fixtures"),
     ] {
         edit_every_file(&dir, extensions, snapshot, |path, saved, _| {
             let name = path.strip_prefix(&dir).unwrap_or(path);
@@ -211,13 +212,19 @@ fn the_fixtures_are_edited_in_one_cell() {
 const XLSX: &[&str] = &["xlsx", "xlsm"];
 const ODS: &[&str] = &["ods", "ots"];
 const XLS: &[&str] = &["xls", "xlt"];
+const CSV: &[&str] = &["csv"];
 
 // The same over the corpus; `LibreOffice` opens a sample of what is saved.
 #[test]
 fn the_corpus_is_edited_in_one_cell() {
     let soffice = crate::soffice::Soffice::from_env();
     let sample = tempfile::tempdir().expect("a folder for the sample");
-    for (extensions, snapshot) in [(XLSX, "corpus"), (ODS, "ods_corpus"), (XLS, "xls_corpus")] {
+    for (extensions, snapshot) in [
+        (XLSX, "corpus"),
+        (ODS, "ods_corpus"),
+        (XLS, "xls_corpus"),
+        (CSV, "csv_corpus"),
+    ] {
         edit_every_file(
             &corpus_dir(),
             extensions,
@@ -291,6 +298,10 @@ fn edit_one_cell(path: &Path, saved: &impl Fn(&Path, &[u8], At)) -> (Vec<String>
         let mut options = EditOptions::default();
         if let Some(password) = options::password(path) {
             options = options.password(password);
+        }
+        // A csv is not recognised by its content.
+        if is_csv(path) {
+            options = options.format(Format::Csv);
         }
         edit_path(path, options)
     };
@@ -370,9 +381,13 @@ fn check_edited(path: &Path, bytes: &[u8], sheet: usize, target: At) -> Vec<Stri
         failed.extend(changed_parts(&original, bytes));
         tables = data_tables(&original);
     }
-    // An xls comes out as a Compound File, and keeps its Cached Results.
-    let xls = !bytes.starts_with(b"PK");
-    if xls && options::password(path).is_none() {
+    // An xls comes out as a Compound File, and keeps its Cached Results, as
+    // a csv does.
+    let csv = is_csv(path);
+    let keeps = csv || !bytes.starts_with(b"PK");
+    if csv && target != NEW {
+        failed.extend(changed_bytes(&original, bytes));
+    } else if !csv && keeps && options::password(path).is_none() {
         failed.extend(changed_streams(&original, bytes));
     }
     let before = Compared::of(
@@ -382,9 +397,17 @@ fn check_edited(path: &Path, bytes: &[u8], sheet: usize, target: At) -> Vec<Stri
         target,
         &tables,
         false,
-        xls,
+        keeps,
     );
-    let after = Compared::of(Cursor::new(bytes), path, sheet, target, &tables, true, xls);
+    let after = Compared::of(
+        Cursor::new(bytes),
+        path,
+        sheet,
+        target,
+        &tables,
+        true,
+        keeps,
+    );
     // A Reader that stops at a bad Cell may not get to the changed one.
     let unread = after.target.is_none() && after.error.is_some();
     let edited = format!("{:?}", Value::String(EDITED));
@@ -421,6 +444,24 @@ fn check_edited(path: &Path, bytes: &[u8], sheet: usize, target: At) -> Vec<Stri
     failed
 }
 
+fn is_csv(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("csv"))
+}
+
+/// The bytes of a csv that a change of one field has no reason to touch: all
+/// but those of the field (§9.6), at most 32 characters of 4 bytes.
+fn changed_bytes(original: &[u8], saved: &[u8]) -> Option<String> {
+    let same = |a: &u8, b: &u8| a == b;
+    let prefix = original.iter().zip(saved).take_while(|(a, b)| same(a, b));
+    let prefix = prefix.count();
+    let suffix = original[prefix..].iter().rev();
+    let suffix = suffix.zip(saved[prefix..].iter().rev());
+    let suffix = suffix.take_while(|(a, b)| same(a, b)).count();
+    let new = saved.len() - prefix - suffix;
+    (new > 128).then(|| format!("{new} bytes changed from byte {prefix}"))
+}
+
 /// What the Reader gives of a Workbook but for the Cell that was changed and
 /// for what a change drops: the Cached Results, and with them the other
 /// Cells of the arrays (§9.6).
@@ -443,7 +484,7 @@ impl Compared {
         target: At,
         tables: &[CellRange],
         after: bool,
-        xls: bool,
+        keeps: bool,
     ) -> Self {
         let mut facts = Self {
             lines: Vec::new(),
@@ -453,7 +494,7 @@ impl Compared {
             kept: None,
         };
         // The saved file has no password any more.
-        let options = if after {
+        let options = if after && !is_csv(path) {
             ReadOptions::default()
         } else {
             options::read_options(path)
@@ -475,13 +516,13 @@ impl Compared {
                 }
                 arrays.1.extend(cell.array_range());
                 let member = within(&arrays.1, (row, column)) || within(tables, (row, column));
-                if !xls && !cell.has_formula() && member {
+                if !keeps && !cell.has_formula() && member {
                     if after && cell.value() != Value::Empty {
                         facts.kept = Some(format!("{at} {row} {column}"));
                     }
                     None
                 } else {
-                    Some(xls || after || kind != SheetKind::Worksheet || !cell.has_formula())
+                    Some(keeps || after || kind != SheetKind::Worksheet || !cell.has_formula())
                 }
             };
             let read = dump::dump_seeing(&mut reader, see, |line| {

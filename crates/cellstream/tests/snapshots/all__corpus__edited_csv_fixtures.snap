@@ -1,0 +1,10 @@
+---
+source: crates/cellstream/tests/corpus.rs
+expression: refused.concat()
+---
+csv-probes/unclosed-at-eof.csv: read Corrupt: the csv ends inside an enclosure that is never closed (sheet 'Sheet1', cell B2, line 2)
+csv-probes/unclosed-at-eof.csv: save Corrupt: the csv ends inside an enclosure that is never closed (cell B2, line 2)
+csv-probes/unclosed-quote.csv: read Corrupt: the csv ends inside an enclosure that is never closed (sheet 'Sheet1', cell B1, line 1)
+csv-probes/unclosed-quote.csv: save Corrupt: the csv ends inside an enclosure that is never closed (cell B1, line 1)
+values-local.csv: read Corrupt: the csv has bytes that are not valid UTF-8 (sheet 'Sheet1', cell A2, line 2)
+values-local.csv: save Corrupt: the csv has bytes that are not valid UTF-8 (cell A2, line 2)

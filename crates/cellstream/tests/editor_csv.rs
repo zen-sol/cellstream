@@ -254,6 +254,26 @@ fn an_emptied_record_is_still_a_record() {
     );
 }
 
+// ISO-2022-JP returns to ASCII before the end of the text (RFC 1468): what is
+// added after a last row that does not must still read as it was given.
+#[test]
+fn what_is_added_after_an_iso_2022_jp_shift_reads_as_given() {
+    let jis = CsvOptions::default().encoding("iso-2022-jp");
+    for file in [&b"\x1B$BI="[..], b"\x1B$BI=\x1B(B"] {
+        let mut editor = open_with(file, jis.clone());
+        set(&mut editor, 0, 1, "b");
+        append(&mut editor, [(0, "c")]);
+        assert_eq!(saved(editor), b"\x1B$BI=\x1B(B,b\r\nc\r\n");
+        let mut editor = open_with(file, jis.clone());
+        append(&mut editor, [(0, "c")]);
+        assert_eq!(saved(editor), b"\x1B$BI=\x1B(B\r\nc\r\n");
+    }
+    // With nothing added, the bytes of the file stay.
+    let mut editor = open_with(b"a,\x1B$BI=", jis);
+    set(&mut editor, 0, 0, "b");
+    assert_eq!(saved(editor), b"b,\x1B$BI=");
+}
+
 // §9.4: one Sheet; Styles are ignored.
 #[test]
 fn a_csv_has_one_sheet_and_no_styles() {

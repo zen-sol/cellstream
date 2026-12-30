@@ -24,6 +24,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "csv_editor"
+path = "fuzz_targets/csv_editor.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "xlsx"
 path = "fuzz_targets/xlsx.rs"
 test = false

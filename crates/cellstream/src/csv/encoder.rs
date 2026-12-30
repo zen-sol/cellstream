@@ -148,6 +148,10 @@ impl Encoder {
     /// [`ErrorKind::InvalidValue`] as [`encode`](Self::encode) gives it for
     /// a character.
     pub(crate) fn check(&self, text: &str) -> Result<()> {
+        // UTF-8, UTF-16 and UTF-32 have every character: nothing to encode.
+        if self.encoding.bom().is_some() {
+            return Ok(());
+        }
         let mut past_start = self.clone();
         past_start.head_len = past_start.head.len();
         past_start.encode(text, &mut Vec::new())

@@ -190,6 +190,7 @@ $editor->save(); // over log.xlsx
 - Every `save()` writes the whole file again, so add the rows in batches, not one call to `save()` for each.
 - There is no lock: if two processes change the same file at once, the rows of the one that saves first are lost. Let one process write, or take a lock with `flock()` on another file.
 - Rows just below a table of Excel without a totals row make it larger.
+- A csv works too: `Editor::open('log.csv', format: Format::Csv)`, with `csv: new CsvOptions(...)` for another delimiter or encoding. The rows that are there stay byte for byte.
 
 ## Files with a password
 
@@ -286,7 +287,7 @@ $reader->close();
 
 ## Come from PhpSpreadsheet or OpenSpout
 
-cellstream works like OpenSpout, one row after the other, and has the formats of PhpSpreadsheet. It does not load a file in memory: `Editor` changes an existing xlsx, ods or xls in one streaming pass, and does not give the values, which you read with a `Reader`. To change another format, read it and write another file.
+cellstream works like OpenSpout, one row after the other, and has the formats of PhpSpreadsheet. It does not load a file in memory: `Editor` changes an existing xlsx, ods, xls or csv in a streaming pass, and does not give the values, which you read with a `Reader`. To change another format, read it and write another file.
 
 | | PhpSpreadsheet | OpenSpout | cellstream |
 |---|---|---|---|

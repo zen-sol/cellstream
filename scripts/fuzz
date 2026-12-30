@@ -13,9 +13,9 @@
 # stay there, out of git. A run seeds with the fixtures and the files of
 # corpus/files/ whose extension is TARGET (xls for cfb), in fuzz/seeds/TARGET;
 # formula and rgce with the Formulas in them, encryption with the headers of
-# the encrypted ones (scripts/formula_seeds.py), xlsx_editor, ods_editor and
-# xls_editor
-# with the xlsx, ods and xls files under 128 KiB,
+# the encrypted ones (scripts/formula_seeds.py), xlsx_editor, ods_editor,
+# xls_editor and csv_editor
+# with the xlsx, ods, xls and csv files under 128 KiB,
 # and with the minimal files of the crashes in fuzz/regressions/TARGET.
 set -euo pipefail
 cd "$(dirname "$0")/.."

@@ -9,7 +9,7 @@
 
 [Quick start](#quick-start) · [Recipes](https://github.com/zen-sol/cellstream/blob/main/docs/recipes.md) · [Installation](#installation) · [Performance](https://github.com/zen-sol/cellstream/blob/main/docs/performance.md) · [Known limitations](https://github.com/zen-sol/cellstream/blob/main/docs/limitations.md) · [Changelog](https://github.com/zen-sol/cellstream/blob/main/CHANGELOG.md)
 
-cellstream reads and writes **xlsx, xls, ods and csv** one row at a time, and changes an existing xlsx. It is a native **PHP** extension and a **Rust** crate, with the same engine in both.
+cellstream reads and writes **xlsx, xls, ods and csv** one row at a time, and changes an existing one. It is a native **PHP** extension and a **Rust** crate, with the same engine in both.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/zen-sol/cellstream/main/assets/benchmark-dark.svg">
@@ -70,7 +70,7 @@ foreach ($report->unreadContents as [$kind, $count]) {
 
 ## Change a file
 
-`Editor` opens an existing xlsx, ods or xls, takes the changes and saves it, copying everything else as it is. Memory does not grow with the file.
+`Editor` opens an existing xlsx, ods, xls or csv, takes the changes and saves it, copying everything else as it is. Memory does not grow with the file.
 
 ```php
 use CellStream\Editor;
@@ -81,7 +81,7 @@ $editor->appendRow(['Linus', new DateTimeImmutable('2026-12-27'), 99.5]);
 $editor->save(); // or save('copy.xlsx')
 ```
 
-After a change of values or formulas the formulas of the file have **no result until Excel or LibreOffice calculates them again**: see the [limits of editing](https://github.com/zen-sol/cellstream/blob/main/docs/limitations.md#editing-with-editor), pivot tables and tables included. An xls keeps the old results until a program computes them. csv cannot be changed yet.
+After a change of values or formulas the formulas of the file have **no result until Excel or LibreOffice calculates them again**: see the [limits of editing](https://github.com/zen-sol/cellstream/blob/main/docs/limitations.md#editing-with-editor), pivot tables and tables included. An xls keeps the old results until a program computes them. In a csv, which you declare (`format: Format::Csv`), only the changed fields are written again, and every other byte stays.
 
 ## Installation
 

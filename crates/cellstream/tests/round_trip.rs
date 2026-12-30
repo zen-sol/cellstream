@@ -4,10 +4,38 @@
 #[path = "common/round_trip.rs"]
 mod round_trip;
 
-use cellstream::{CellInput, ErrorKind, Format, Value, WriteOptions, Writer};
+use std::collections::BTreeMap;
+use std::io::Cursor;
+
+use cellstream::{
+    CellInput, EditOptions, Editor, ErrorKind, Format, ReadOptions, Reader, SaveOptions, Value,
+    WriteOptions, Writer,
+};
 use proptest::prelude::*;
 
 const FORMATS: [Format; 3] = [Format::Xlsx, Format::Xls, Format::Ods];
+
+/// A piece of a csv, or the text of one of its fields.
+fn csv_piece() -> impl Strategy<Value = &'static str> {
+    prop::sample::select(vec![
+        "", "a", "b", ",", "\"", "\r", "\n", " ", ";", "sep=", "sep=;", "=1",
+    ])
+}
+
+/// The fields of `file` that are not empty, by row and column.
+fn csv_fields(file: &[u8]) -> cellstream::Result<BTreeMap<(u32, u16), String>> {
+    let options = ReadOptions::default().format(Format::Csv);
+    let mut reader = Reader::open(Cursor::new(file), options)?;
+    let mut fields = BTreeMap::new();
+    while let Some(row) = reader.next_row()? {
+        for (column, cell) in row.cells() {
+            if let cellstream::Value::String(text) = cell.value() {
+                fields.insert((row.index(), column), text.to_owned());
+            }
+        }
+    }
+    Ok(fields)
+}
 
 // Spec §5.1, precision: the last microsecond of 9999 still reads back as a
 // DateTime, at the precision of its serial, not as the Number of 10000-01-01.
@@ -191,6 +219,42 @@ proptest! {
         edits in round_trip::workbook(Format::Xls),
     ) {
         round_trip::check_edited(Format::Xls, &workbook, &edits)?;
+    }
+
+    // The same for csv, on any file of its delimiters, enclosures, line ends
+    // and `sep=` lines, well formed or not.
+    #[test]
+    fn csv_reads_back_what_the_editor_changed(
+        file in prop::collection::vec(csv_piece(), 0..30),
+        edits in prop::collection::vec(((0..6_u32, 0..4_u16), csv_piece()), 0..8),
+        rows in prop::collection::vec(prop::collection::btree_map(0..4_u16, csv_piece(), 0..3), 0..3),
+    ) {
+        let file = file.concat();
+        // A file the Reader refuses is not one to compare.
+        let Ok(mut expected) = csv_fields(file.as_bytes()) else {
+            return Ok(());
+        };
+        let options = EditOptions::default().format(Format::Csv);
+        let mut editor = Editor::open(Cursor::new(file.as_bytes()), options).unwrap();
+        for (at, text) in edits {
+            editor.set_cell(at.0, at.1, CellInput::new(text)).unwrap();
+            if text.is_empty() {
+                expected.remove(&at);
+            } else {
+                expected.insert(at, text.to_owned());
+            }
+        }
+        // D27: after the last row with a field that is not empty.
+        let next = expected.keys().next_back().map_or(0, |&(row, _)| row + 1);
+        for (row, fields) in (next..).zip(rows) {
+            let cells = fields.iter().map(|(&at, &text)| (at, CellInput::new(text)));
+            editor.append_row(cells).unwrap();
+            let fields = fields.into_iter().filter(|(_, text)| !text.is_empty());
+            expected.extend(fields.map(|(at, text)| ((row, at), text.to_owned())));
+        }
+        let saved = editor.save(Vec::new(), SaveOptions::default()).unwrap();
+        let read = csv_fields(&saved).unwrap();
+        prop_assert_eq!(read, expected, "saved {:?}", String::from_utf8_lossy(&saved));
     }
 
     // Spec §12, the cross-format matrix: an xls read back and written as
