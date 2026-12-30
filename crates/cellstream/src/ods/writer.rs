@@ -1069,7 +1069,7 @@ fn styles(normal: &Font, digit: DigitWidth, tables: &[TableStyle]) -> String {
 /// Spec §5.4, §9.3 (Q29): `px` at 96 DPI as a length in cm, with 15
 /// significant digits and no trailing zeros, as Excel writes it
 /// (`1.69333333333333cm` for 64 px).
-fn centimetres(px: u16) -> String {
+pub(super) fn centimetres(px: u16) -> String {
     let cm = f64::from(px) * 2.54 / 96.0;
     let scientific = format!("{cm:.14e}");
     let (mantissa, exponent) = scientific.split_once('e').unwrap_or((&scientific, "0"));

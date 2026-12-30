@@ -166,12 +166,21 @@ fn edit_widths(
     editor: &mut Editor<Cursor<Vec<u8>>>,
     sheet: &mut Sheet,
     source: &Sheet,
+    font: Option<(&str, f64)>,
 ) -> cellstream::Result<()> {
     let back = sheet.widths.keys().next().copied();
     let back = back.filter(|column| !source.widths.contains_key(column));
     let widths = source.widths.iter().map(|(&at, &width)| (at, Some(width)));
     let widths: Vec<_> = widths.chain(back.map(|column| (column, None))).collect();
     editor.set_column_widths(&widths)?;
+    // In ods a column of the file as wide as its default, the usual one if it
+    // has none, follows the new one (§9.6).
+    if source.default_width.is_some() {
+        let old = sheet.default_width.unwrap_or_else(|| usual_width(font));
+        sheet
+            .widths
+            .retain(|_, &mut width| Some(width) != Some(old));
+    }
     sheet.widths.extend(&source.widths);
     sheet.widths.retain(|&column, _| Some(column) != back);
     if source.default_width.is_some() {
@@ -181,15 +190,33 @@ fn edit_widths(
     Ok(())
 }
 
+/// The standard default width with the Normal font `font`, in characters.
+fn usual_width(font: Option<(&str, f64)>) -> f64 {
+    if font == Some(("Verdana", 10.0)) {
+        characters(72, 8.0)
+    } else {
+        characters(64, 7.0)
+    }
+}
+
+/// Gives every column of `sheet` its width, keeping those that are not the
+/// usual one with the Normal font `font`, and no default one.
+fn flatten(sheet: &mut Sheet, font: Option<(&str, f64)>) {
+    let usual = usual_width(font);
+    let default = sheet.default_width.take().unwrap_or(usual);
+    for column in 0..16_384 {
+        sheet.widths.entry(column).or_insert(default);
+    }
+    sheet
+        .widths
+        .retain(|_, &mut width| Some(width) != Some(usual));
+}
+
 /// Takes from `read`, of the Normal font `font`, the widths as wide as the
 /// usual default: one that no change touches stays in the file, also under a
 /// new default of that width, and `normalize_for` drops it.
 fn drop_default_widths(read: &mut Workbook, font: Option<(&str, f64)>) {
-    let usual = if font == Some(("Verdana", 10.0)) {
-        characters(72, 8.0)
-    } else {
-        characters(64, 7.0)
-    };
+    let usual = usual_width(font);
     for sheet in &mut read.sheets {
         let default = Some(sheet.default_width.unwrap_or(usual));
         sheet.widths.retain(|_, width| Some(*width) != default);
@@ -344,6 +371,18 @@ pub(crate) fn check_edited(
     expected.normal_font = workbook.normal_font;
     let mut editor = Editor::open(Cursor::new(bytes), EditOptions::default())
         .map_err(|error| fail("open", &error))?;
+    // The Sheets with a column of its own past the middle of the grid, which
+    // can leave an ods without a default width (§9.3).
+    let far: Vec<bool> = expected
+        .sheets
+        .iter()
+        .enumerate()
+        .map(|(at, sheet)| {
+            let given = edits.sheets.get(at).map(|sheet| &sheet.widths);
+            let widths = [Some(&sheet.widths), given].into_iter().flatten();
+            widths.flat_map(BTreeMap::keys).any(|&column| column > 8190)
+        })
+        .collect();
     let edited = expected.sheets.iter_mut().zip(&edits.sheets);
     let mut changed = false;
     // The Cells that a change gives a Value, of each Sheet.
@@ -363,9 +402,10 @@ pub(crate) fn check_edited(
         if let Some(new) = new.get_mut(at) {
             *new = cells;
         }
-        // The other File Formats do not change them yet (#889 12.8i, 12.8p).
-        if format == Format::Xlsx {
-            edit_widths(&mut editor, sheet, source).map_err(|error| fail("widths", &error))?;
+        // xls does not change them yet (#889 12.8p).
+        if format != Format::Xls {
+            edit_widths(&mut editor, sheet, source, workbook.normal_font)
+                .map_err(|error| fail("widths", &error))?;
         }
     }
     // The other File Formats do not add them yet (#889 12.8l, 12.8s).
@@ -400,7 +440,7 @@ pub(crate) fn check_edited(
     // What no change touches is as it was read from the file: in ods
     // normalizing it again is not the same.
     for (at, (wanted, sheet)) in wanted.sheets.iter_mut().zip(&expected.sheets).enumerate() {
-        if format != Format::Xlsx {
+        if format == Format::Xls {
             wanted.widths.clone_from(&sheet.widths);
             wanted.default_width = sheet.default_width;
         }
@@ -412,8 +452,19 @@ pub(crate) fn check_edited(
         }
     }
     let (mut wanted, mut read) = (comparable(&wanted), comparable(&read));
-    if format == Format::Xlsx {
+    if format != Format::Xls {
         drop_default_widths(&mut read, workbook.normal_font);
+    }
+    // A default width that ods cannot keep leaves every column with one of its
+    // own: those Sheets are compared column by column.
+    if format == Format::Ods {
+        let sheets = wanted.sheets.iter_mut().zip(&mut read.sheets);
+        for ((wanted, read), far) in sheets.zip(far) {
+            if far {
+                flatten(wanted, workbook.normal_font);
+                flatten(read, workbook.normal_font);
+            }
+        }
     }
     // The palette of an xls never changes: a new run has its nearest colour
     // (§9.6, D24).

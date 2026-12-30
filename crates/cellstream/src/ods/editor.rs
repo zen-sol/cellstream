@@ -11,14 +11,18 @@ use std::marker::PhantomData;
 use std::path::Path;
 
 use super::append::{self, NewRows, Placed};
+use super::columns::ColumnStyles;
 use super::decrypt::{self, MANIFEST, Package};
 use super::edit_styles::NewStyles;
+use super::edit_widths::ColumnEdit;
 use super::package::{Out, StartKey, add_encrypted, deflate_waiting};
 use super::reader::Tables;
 use super::rewrite::{self, CHANGE_ESTIMATE, Change, Changes, Edits};
+use super::sheet::SheetReader;
 use super::styles::{CellStyles, StyleSheet};
 use super::writer::{check_font_name, prepare};
 use super::{CONTENT, MANIFEST_NS, MEDIA_TYPE, corrupt};
+use crate::columns::check_default_width;
 use crate::editor::OpenedPath;
 use crate::error::Poison;
 use crate::grid::{GRID, MAX_COLUMN, MAX_ROW};
@@ -33,6 +37,7 @@ use crate::style::{StyleRegistry, validate_font};
 use crate::temp::{TempDir, TempFile};
 use crate::xlsx::edit_strings::{Added, Root, edit_root};
 use crate::xlsx::edit_styles::{EDIT_ESTIMATE, StyleEdit};
+use crate::xlsx::edit_widths::{NewWidths, give_widths};
 use crate::xml::{check_xml_text, push_attribute};
 use crate::xml_reader::{Element, XmlEvent, XmlReader};
 use crate::zip_archive::ZipArchive;
@@ -49,7 +54,8 @@ const SIGNATURES: &str = "META-INF/documentsignatures.xml";
 /// it was.
 ///
 /// Its Cells take new Values, Formulas and Styles, rows are added at the end
-/// of its Sheets, and it is saved also with another password or without one.
+/// of its Sheets, their column widths change, and it is saved also with
+/// another password or without one.
 ///
 /// # Examples
 ///
@@ -82,6 +88,8 @@ pub struct Editor<R> {
     registry: Option<StyleRegistry>,
     /// What changes in the Styles of the Cells, in order.
     style_edits: Vec<StyleEdit>,
+    /// The column widths given for each Sheet, by its index.
+    widths: BTreeMap<usize, NewWidths>,
     /// The rows added at the end of each Sheet, by its index.
     added: BTreeMap<usize, NewRows>,
     /// Where the added rows wait.
@@ -162,6 +170,7 @@ impl<R: Read + Seek> Editor<R> {
             changes_charge: Charge::default(),
             registry: None,
             style_edits: Vec::new(),
+            widths: BTreeMap::new(),
             added: BTreeMap::new(),
             temp: options.common.temp_dir(true),
             poisoned: Poison::default(),
@@ -513,6 +522,74 @@ impl<R: Read + Seek> Editor<R> {
         self.edit_style(range, None)
     }
 
+    /// Changes the widths of the columns given, by 0-based index, in the
+    /// current Sheet: in characters of the Normal font of the Workbook, as
+    /// [`Reader::column_widths`](crate::ods::Reader::column_widths) gives
+    /// them, where 0 hides the column, another width shows it again and `None`
+    /// takes it back to the default width of the Sheet. Of a column given in
+    /// more calls the last one counts. The other columns stay as they are, and
+    /// so do cell styles and groups.
+    ///
+    /// In ods the default width is that of the last columns of the grid: a
+    /// width of its own past the middle of the grid leaves the Sheet without a
+    /// default one, as with the Writer.
+    ///
+    /// The Cached Results stay as they are.
+    ///
+    /// # Errors
+    ///
+    /// Of the first wrong column, and then none changes:
+    ///
+    /// - [`ErrorKind::LimitExceeded`] for a column past the grid;
+    /// - [`ErrorKind::InvalidValue`] for a width that is not a number from 0 to
+    ///   255;
+    /// - [`ErrorKind::Usage`] for a column given twice in a call, and for a
+    ///   Workbook without a Sheet;
+    /// - [`ErrorKind::MemoryBudgetExceeded`] if the widths do not fit.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use std::io::Cursor;
+    ///
+    /// use cellstream::{EditOptions, ReadOptions, SaveOptions, WriteOptions};
+    ///
+    /// let mut writer = cellstream::ods::Writer::create(Vec::new(), WriteOptions::default())?;
+    /// writer.start_sheet("Data", &[(0, 20.0), (1, 5.0)])?;
+    /// let file = Cursor::new(writer.finish()?);
+    ///
+    /// let mut editor = cellstream::ods::Editor::open(file, EditOptions::default())?;
+    /// editor.set_column_widths(&[(1, Some(30.0)), (2, Some(0.0))])?;
+    /// let saved = Cursor::new(editor.save(Vec::new(), SaveOptions::default())?);
+    ///
+    /// let mut reader = cellstream::ods::Reader::open(saved, ReadOptions::default())?;
+    /// reader.select_sheet(0)?;
+    /// let widths = reader.column_widths()?;
+    /// assert_eq!([0, 1, 2].map(|column| widths.get(column)), [Some(20.0), Some(30.0), Some(0.0)]);
+    /// # Ok::<(), cellstream::Error>(())
+    /// ```
+    pub fn set_column_widths(&mut self, widths: &[(u16, Option<f64>)]) -> Result<()> {
+        let sheet = self.current_sheet()?;
+        let (charge, budget) = (&mut self.changes_charge, &mut self.budget);
+        give_widths(&mut self.widths, sheet, widths, charge, budget)
+    }
+
+    /// Changes the default column width of the current Sheet, in characters:
+    /// that of the columns without a width of their own, which are those
+    /// without one and those as wide as the default one that the Sheet had.
+    /// `None`, as 8.43, is the standard one, and 0 hides them.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::InvalidValue`] for a width that is not a number from 0 to
+    /// 255, and [`ErrorKind::Usage`] for a Workbook without a Sheet.
+    pub fn set_default_column_width(&mut self, width: Option<f64>) -> Result<()> {
+        let (sheet, at) = self.current_sheet()?;
+        check_default_width(width).map_err(|error| error.with_location(at))?;
+        self.widths.entry(sheet).or_default().set_default(width);
+        Ok(())
+    }
+
     fn edit_style(&mut self, range: CellRange, style: Option<StyleId>) -> Result<()> {
         let (sheet, at) = self.current_sheet()?;
         self.changes_charge
@@ -574,16 +651,15 @@ impl<R: Read + Seek> Editor<R> {
         let style_edits = std::mem::take(&mut self.style_edits);
         let mut registry = self.registry.take();
         let added = std::mem::take(&mut self.added);
-        let mut styles = None;
-        let in_rows = added.values().any(|rows| rows.styled);
-        if in_rows || !style_edits.is_empty() || changes.values().any(Change::needs_styles) {
-            let read = self.styles()?;
-            styles = Some(NewStyles::read(&mut self.zip, read, &mut self.budget)?);
-        }
+        let in_cells = added.values().any(|rows| rows.styled)
+            || !style_edits.is_empty()
+            || changes.values().any(Change::needs_styles);
+        let (mut styles, widths) = self.new_styles(in_cells)?;
         let mut sheets = BTreeMap::new();
         let restyled = style_edits.iter().map(|edit| edit.sheet);
         let given = changes.keys().map(|&(sheet, ..)| sheet);
-        for sheet in given.chain(restyled).chain(added.keys().copied()) {
+        let others = added.keys().chain(widths.keys()).copied();
+        for sheet in given.chain(restyled).chain(others) {
             let tables = &self.tables;
             if let Some((place, info)) = tables.positions.get(sheet).zip(tables.sheets.get(sheet)) {
                 sheets
@@ -603,6 +679,7 @@ impl<R: Read + Seek> Editor<R> {
             sheets,
             styles: styles.as_mut(),
             placed: &mut placed,
+            widths: &widths,
         });
         // The new styles come before the rows, which say what they are.
         if let Some(edits) = pending.as_mut().filter(|edits| edits.styles.is_some()) {
@@ -682,12 +759,57 @@ impl<R: Read + Seek> Editor<R> {
         )
     }
 
-    /// The Styles of the file, by the name of each.
-    fn styles(&mut self) -> Result<CellStyles> {
+    /// The styles of the file for the new ones, if `in_cells` or widths
+    /// change, and what the given widths make of the columns.
+    fn new_styles(
+        &mut self,
+        in_cells: bool,
+    ) -> Result<(Option<NewStyles>, BTreeMap<usize, ColumnEdit>)> {
+        let given = std::mem::take(&mut self.widths);
+        if !in_cells && given.is_empty() {
+            return Ok((None, BTreeMap::new()));
+        }
+        let (read, columns) = self.styles()?;
+        let widths = self.column_edits(&given, &read, &columns)?;
+        let styles = NewStyles::read(&mut self.zip, read, &mut self.budget)?;
+        Ok((Some(styles), widths))
+    }
+
+    /// The Styles of the file, by the name of each, and its column styles.
+    fn styles(&mut self) -> Result<(CellStyles, ColumnStyles)> {
         let (zip, budget) = (&mut self.zip, &mut self.budget);
         let mut sheet = StyleSheet::read(zip, budget)?;
         Tables::read(zip, &mut sheet, budget)?.release(budget);
-        sheet.finish(budget)
+        let columns = sheet.take_columns();
+        Ok((sheet.finish(budget)?, columns.finish(budget)?))
+    }
+
+    /// What the widths `given` make of the columns of each Sheet, which a pass
+    /// over `content.xml` for each reads first.
+    fn column_edits(
+        &mut self,
+        given: &BTreeMap<usize, NewWidths>,
+        styles: &CellStyles,
+        columns: &ColumnStyles,
+    ) -> Result<BTreeMap<usize, ColumnEdit>> {
+        let mut edits = BTreeMap::new();
+        for (&sheet, widths) in given {
+            let tables = &self.tables;
+            let Some((&place, info)) = tables.positions.get(sheet).zip(tables.sheets.get(sheet))
+            else {
+                continue;
+            };
+            let at = (place, info.name());
+            let mut read = SheetReader::open(&mut self.zip, at, styles, columns, &mut self.budget)?;
+            let (old, default) = read.width_pixels();
+            let edit = ColumnEdit::new(widths, old, default, styles.digit());
+            let bytes = size_of_val(old);
+            read.release(&mut self.budget);
+            // Held until the Editor closes.
+            self.changes_charge.add(&mut self.budget, bytes)?;
+            edits.insert(sheet, edit);
+        }
+        Ok(edits)
     }
 
     /// Adds the part `name` to `copy` encrypted with `key`, with the `edits`

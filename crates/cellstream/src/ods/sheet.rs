@@ -619,6 +619,11 @@ impl<R: Read + Seek> SheetReader<R> {
         ]
     }
 
+    /// The column widths read by `open` in pixels, and the default one.
+    pub(super) fn width_pixels(&self) -> (&[WidthRange], Option<u16>) {
+        (&self.widths, self.default_width)
+    }
+
     /// The column widths read by `open`, with the digits of the Normal font.
     pub(super) fn widths(&self, digit: DigitWidth) -> ColumnWidths {
         ColumnWidths::from_pixels(self.widths.clone(), self.default_width, digit)

@@ -17,7 +17,7 @@ mod edit_properties;
 pub(crate) mod edit_strings;
 pub(crate) mod edit_styles;
 mod edit_titles;
-mod edit_widths;
+pub(crate) mod edit_widths;
 mod editor;
 mod encrypt;
 pub(crate) mod package;

@@ -11,6 +11,7 @@ use std::rc::Rc;
 
 use super::styles::{CellStyles, STYLES};
 use super::text_styles::TextStyles;
+use super::writer::centimetres;
 use super::{
     CONTENT, CSS3T_NS, ENTRY_ESTIMATE, FO_NS, LOEXT_NS, NUMBER_NS, OFFICE_NS, STYLE_NS, SVG_NS,
 };
@@ -157,7 +158,9 @@ pub(super) struct NewStyles {
     pub(super) read: CellStyles,
     /// The automatic cell styles of `content.xml`, with an empty name.
     cells: BTreeMap<String, Entry>,
-    /// The name of a cell style by its text with an empty name.
+    /// The automatic column styles of `content.xml`, with an empty name.
+    columns: BTreeMap<String, Entry>,
+    /// The name of a cell or column style by its text with an empty name.
     ids: HashMap<String, Rc<str>>,
     /// The text of the automatic data styles of `content.xml` by name.
     data: BTreeMap<String, String>,
@@ -198,6 +201,7 @@ impl NewStyles {
         let mut styles = Self {
             read,
             cells: BTreeMap::new(),
+            columns: BTreeMap::new(),
             ids: HashMap::new(),
             data: BTreeMap::new(),
             has_default: false,
@@ -252,8 +256,9 @@ impl NewStyles {
                         let name = name.map_or_else(String::new, Cow::into_owned);
                         last = last.max(number_of(&name));
                         let family = element.attribute(Some(STYLE_NS), "family")?;
-                        let cell = element.is(STYLE_NS, "style")
-                            && family.as_deref() == Some("table-cell");
+                        let style = element.is(STYLE_NS, "style");
+                        let cell = style && family.as_deref() == Some("table-cell");
+                        let column = style && family.as_deref() == Some("table-column");
                         if let Some((name, font)) = font_face(&element)? {
                             budget.reserve(name.len() + font.len() + ENTRY_ESTIMATE)?;
                             let faces = if content {
@@ -264,7 +269,7 @@ impl NewStyles {
                             faces.entry(name).or_insert(font);
                         } else if content && automatic && !name.is_empty() {
                             let tag = tag(&element)?;
-                            if cell || tag.name.starts_with("number:") {
+                            if cell || column || tag.name.starts_with("number:") {
                                 let entry = Entry {
                                     tag,
                                     ..Entry::default()
@@ -306,23 +311,80 @@ impl NewStyles {
     /// Keeps the automatic style `name` of the file, unless one with its name
     /// came first (spec §9.3).
     fn keep(&mut self, name: String, mut entry: Entry, budget: &mut MemoryBudget) -> Result<()> {
-        if self.cells.contains_key(&name) || self.data.contains_key(&name) {
+        let style = entry.tag.name == "style:style";
+        let column = entry.tag.get("style:family") == Some("table-column");
+        // The names of one family are not those of another.
+        let there = if !style {
+            self.data.contains_key(&name)
+        } else if column {
+            self.columns.contains_key(&name)
+        } else {
+            self.cells.contains_key(&name)
+        };
+        if there {
             return Ok(());
         }
-        let cell = entry.tag.name == "style:style";
-        if cell {
+        if style {
             entry.tag.set("style:name", Some(""));
         }
         let text = entry.text();
         budget.reserve(3 * (name.len() + text.len()) + 2 * ENTRY_ESTIMATE)?;
-        if cell {
-            let written = escaped(&name).into();
-            self.ids.entry(text).or_insert(written);
-            self.cells.insert(name, entry);
-        } else {
+        if !style {
             self.data.insert(name, text);
+            return Ok(());
         }
+        self.ids
+            .entry(text)
+            .or_insert_with(|| escaped(&name).into());
+        let styles = if column {
+            &mut self.columns
+        } else {
+            &mut self.cells
+        };
+        styles.insert(name, entry);
         Ok(())
+    }
+
+    /// The column style that differs from that of a column named `from`, if it
+    /// has one, in its width of `pixels`, `None` without a width; `None` if a
+    /// column without a style is the same.
+    pub(super) fn column(
+        &mut self,
+        from: Option<&str>,
+        pixels: Option<u16>,
+        budget: &mut MemoryBudget,
+    ) -> Result<Option<Rc<str>>> {
+        const PROPERTIES: &str = "style:table-column-properties";
+        let own = from.and_then(|name| self.columns.get(name)).cloned();
+        let mut entry = own.unwrap_or_else(|| {
+            let mut tag = Tag {
+                name: "style:style".to_owned(),
+                local: "style:style".to_owned(),
+                ..Tag::default()
+            };
+            tag.set("style:name", Some(""));
+            tag.set("style:family", Some("table-column"));
+            tag.set("style:parent-style-name", from.map(escaped).as_deref());
+            Entry {
+                tag,
+                ..Entry::default()
+            }
+        });
+        let mut properties = entry.child(&[PROPERTIES]).cloned().unwrap_or_else(|| Tag {
+            name: PROPERTIES.to_owned(),
+            local: PROPERTIES.to_owned(),
+            ..Tag::default()
+        });
+        // A page break before the column is all that a style without a width
+        // still says.
+        if pixels.is_none() && properties.get("fo:break-before") != Some("page") {
+            return Ok(None);
+        }
+        properties.set("style:column-width", pixels.map(centimetres).as_deref());
+        properties.set("style:rel-column-width", None);
+        properties.set("style:use-optimal-column-width", None);
+        entry.put(&[PROPERTIES], Some(properties), &[PROPERTIES]);
+        self.named(entry, budget).map(Some)
     }
 
     /// The Style of a Cell of `origin`, whose new Value is a date of kind
