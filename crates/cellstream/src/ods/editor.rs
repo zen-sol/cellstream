@@ -785,8 +785,9 @@ impl<R: Read + Seek> Editor<R> {
     /// Takes away every Document Property of the Workbook, dates and custom
     /// ones included, also those given before;
     /// [`set_properties`](Self::set_properties) can then give new ones. The
-    /// rest of the metadata, such as the name of the program that saved the
-    /// file, stays.
+    /// rest of the metadata stays, such as the name of the program that saved
+    /// the file, and the name of who printed it (`meta:printed-by`) with the
+    /// date of that (`meta:print-date`).
     ///
     /// # Errors
     ///

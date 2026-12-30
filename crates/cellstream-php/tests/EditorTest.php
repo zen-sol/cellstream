@@ -7,6 +7,7 @@ namespace CellStream\Tests;
 use CellStream\ArrayKind;
 use CellStream\Cell;
 use CellStream\CsvOptions;
+use CellStream\DocumentProperties;
 use CellStream\Editor;
 use CellStream\EditRefused;
 use CellStream\Font;
@@ -68,6 +69,99 @@ final class EditorTest extends TestCase
             4 => [7, 'appended'],
         ], $first);
         self::assertSame([1 => ['by the name of the Sheet']], iterator_to_array($reader->sheet('Second')->rows()));
+    }
+
+    public function testTheSheetsOfAnXlsxAreAddedRenamedAndRemoved(): void
+    {
+        // Spec §7.2, §9.6 (12.8, E2): selectSheet() and addSheet() give the
+        // index, and the names and indexes are the new ones at once.
+        $path = self::workbook();
+        $editor = Editor::open($path);
+        self::assertSame(1, $editor->selectSheet('second'));
+        self::assertSame(0, $editor->selectSheet(0));
+        self::assertSame(2, $editor->addSheet('Third', [1 => 20], 12, active: true, frozenRows: 1));
+        $editor->setCell('A1', 'new');
+        $editor->renameSheet('first', 'One');
+        $editor->removeSheet(1);
+        self::assertSame(['One', 'Third'], $editor->sheetNames());
+        $editor->save();
+
+        $reader = Reader::open($path);
+        self::assertSame('Third', $reader->activeSheet()->name);
+        $third = $reader->sheet('Third');
+        self::assertSame([null, 20.0], $third->columnWidths());
+        self::assertSame(12.0, $third->defaultColumnWidth());
+        self::assertSame([1 => ['new']], iterator_to_array($third->rows()));
+        self::assertSame(1, $third->frozenRows());
+        self::assertSame(['a1', 'b1', 'c1'], $reader->sheet('One')->rows()->current());
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function zipped(): iterable
+    {
+        yield 'xlsx' => ['xlsx'];
+        yield 'ods' => ['ods'];
+    }
+
+    #[DataProvider('zipped')]
+    public function testTheWidthsTheMergesAndThePropertiesChange(string $extension): void
+    {
+        // Spec §7.2, §9.6 (12.8, E2, E8, E9, E10).
+        $path = self::workbook(extension: $extension);
+        $editor = Editor::open($path);
+        $editor->setColumnWidths([0 => 30, 2 => 15.5]);
+        $editor->setColumnWidths([2 => null]);
+        $editor->setDefaultColumnWidth(10);
+        $editor->mergeCells('D1:E2');
+        $editor->mergeCells('F1:G1');
+        $editor->unmergeCells('G1');
+        $editor->setProperties(new DocumentProperties(title: 'old', company: 'gone'));
+        $editor->clearProperties();
+        $editor->setProperties(new DocumentProperties(title: 'new', custom: ['k' => 1]));
+        $editor->save();
+
+        $reader = Reader::open($path);
+        $properties = $reader->properties();
+        self::assertSame(['new', null, ['k' => 1]], [$properties->title, $properties->company, $properties->custom]);
+        $sheet = $reader->firstSheet();
+        self::assertSame(30.0, $sheet->columnWidths()[0]);
+        iterator_to_array($sheet->rows());
+        self::assertSame(['D1:E2'], $sheet->mergedRanges());
+    }
+
+    public function testAnAddedSheetOfAnOdsIsSaved(): void
+    {
+        $path = self::workbook(extension: 'ods');
+        $editor = Editor::open($path);
+        self::assertSame(2, $editor->addSheet('Third'));
+        $editor->save();
+        self::assertSame([], iterator_to_array(Reader::open($path)->sheet('Third')->rows()));
+    }
+
+    /** @return iterable<string, array{string, \Closure(Editor): mixed}> */
+    public static function unsupported(): iterable
+    {
+        // Spec §9.6: what comes later for a File Format.
+        yield 'rename in ods' => ['ods', static fn(Editor $e) => $e->renameSheet(0, 'x')];
+        yield 'remove in ods' => ['ods', static fn(Editor $e) => $e->removeSheet(0)];
+        yield 'add in xls' => ['xls', static fn(Editor $e) => $e->addSheet('x')];
+        yield 'rename in xls' => ['xls', static fn(Editor $e) => $e->renameSheet(0, 'x')];
+        yield 'remove in xls' => ['xls', static fn(Editor $e) => $e->removeSheet(0)];
+        yield 'widths in xls' => ['xls', static fn(Editor $e) => $e->setColumnWidths([0 => 1])];
+        yield 'default width in xls' => ['xls', static fn(Editor $e) => $e->setDefaultColumnWidth(1)];
+        yield 'merge in xls' => ['xls', static fn(Editor $e) => $e->mergeCells('A1:B1')];
+        yield 'unmerge in xls' => ['xls', static fn(Editor $e) => $e->unmergeCells('A1')];
+        yield 'properties in xls' => ['xls', static fn(Editor $e) => $e->setProperties(new DocumentProperties())];
+        yield 'no properties in xls' => ['xls', static fn(Editor $e) => $e->clearProperties()];
+    }
+
+    /** @param \Closure(Editor): mixed $change */
+    #[DataProvider('unsupported')]
+    public function testAChangeThatAFileFormatDoesNotTakeYetIsUnsupported(string $extension, \Closure $change): void
+    {
+        $editor = Editor::open(self::workbook(extension: $extension));
+        $this->expectException(UnsupportedFormat::class);
+        $change($editor);
     }
 
     public function testSaveOnAnotherPathLeavesTheFileOpened(): void
@@ -174,6 +268,16 @@ final class EditorTest extends TestCase
         yield 'a string key' => [static fn(Editor $e) => $e->appendRow(['a' => 1]), \TypeError::class, 'the key "a" of $values is not an int'];
         yield 'a negative key' => [static fn(Editor $e) => $e->appendRow([-1 => 1]), \ValueError::class, 'the key -1 of $values is negative'];
         yield 'an array range of appendRow' => [static fn(Editor $e) => $e->appendRow([new Cell(1, '=1', arrayKind: ArrayKind::Classic, arrayRange: 'A1:A2')]), InvalidUsage::class, 'an added row takes an array Formula without a range'];
+        yield 'a name of addSheet that is not UTF-8' => [static fn(Editor $e) => $e->addSheet("\xff"), InvalidValue::class, 'the name of a Sheet is not UTF-8'];
+        yield 'a name taken' => [static fn(Editor $e) => $e->renameSheet(0, 'Second'), InvalidValue::class, ''];
+        yield 'a new name that is not UTF-8' => [static fn(Editor $e) => $e->renameSheet(0, "\xff"), InvalidValue::class, 'the name of a Sheet is not UTF-8'];
+        yield 'renaming no Sheet' => [static fn(Editor $e) => $e->renameSheet(-1, 'x'), InvalidUsage::class, 'the Workbook has no Sheet at index -1'];
+        yield 'removing no Sheet' => [static fn(Editor $e) => $e->removeSheet('Third'), InvalidUsage::class, ''];
+        yield 'a width of addSheet that is null' => [static fn(Editor $e) => $e->addSheet('x', [0 => null]), \TypeError::class, 'the value of the key 0 of $columnWidths is not an int or a float'];
+        yield 'a width that is a string' => [static fn(Editor $e) => $e->setColumnWidths([0 => 'x']), \TypeError::class, 'the value of the key 0 of $columnWidths is not an int, a float or null'];
+        yield 'a negative column of a width' => [static fn(Editor $e) => $e->setColumnWidths([-1 => 1]), \ValueError::class, 'the key -1 of $columnWidths is negative'];
+        yield 'a merge of one Cell' => [static fn(Editor $e) => $e->mergeCells('A1'), LimitExceeded::class, ''];
+        yield 'a range of unmergeCells' => [static fn(Editor $e) => $e->unmergeCells('A'), \ValueError::class, 'is not a range in A1 notation'];
         yield 'no such Sheet' => [static fn(Editor $e) => $e->selectSheet('Third'), InvalidUsage::class, ''];
         yield 'a negative Sheet' => [static fn(Editor $e) => $e->selectSheet(-1), InvalidUsage::class, 'the Workbook has no Sheet at index -1'];
     }
@@ -309,6 +413,15 @@ final class EditorTest extends TestCase
             static fn() => $editor->setStyle('not A1', new Style()),
             static fn() => $editor->clearStyle('A1'),
             static fn() => $editor->appendRow([-1 => 1]),
+            static fn() => $editor->addSheet("\xff", [-1 => null]),
+            static fn() => $editor->renameSheet(-1, "\xff"),
+            static fn() => $editor->removeSheet(-1),
+            static fn() => $editor->setColumnWidths([-1 => 'x']),
+            static fn() => $editor->setDefaultColumnWidth(null),
+            static fn() => $editor->mergeCells('not A1'),
+            static fn() => $editor->unmergeCells('not A1'),
+            static fn() => $editor->setProperties(new DocumentProperties(title: "\xff")),
+            static fn() => $editor->clearProperties(),
             static fn() => $editor->save(),
             static fn() => $editor->save(password: 'a', removePassword: true),
         ];

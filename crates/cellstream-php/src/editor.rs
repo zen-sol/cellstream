@@ -18,13 +18,16 @@ use ext_php_rs::prelude::*;
 use ext_php_rs::types::{ZendHashTable, Zval};
 
 use crate::coerce::Coerced;
-use crate::enums::Format;
-use crate::exception::{OrThrow, Poison, Poisonable, Refused, guarded, value_error};
+use crate::enums::{Format, PageOrientation, SheetVisibility};
+use crate::exception::{OrThrow, Poison, Poisonable, Refused, guarded, type_error, value_error};
 use crate::reader::SheetKey;
 use crate::stream::{self, Stream, Target};
 use crate::style::Style;
-use crate::values::{Bytes, CsvOptions, Object, with_password};
-use crate::writer::{LastStyle, a1_range, check_password, input_of, row_cells};
+use crate::values::{Bytes, CsvOptions, DocumentProperties, Object, utf8, with_password};
+use crate::writer::{
+    LastStyle, a1_range, check_password, column, input_of, row_cells, sheet_options, sheet_widths,
+    width,
+};
 use crate::{exception, ini};
 
 /// Adds the class of this module.
@@ -132,14 +135,142 @@ impl Editor {
         Ok(sheets.iter().map(|sheet| sheet.name().to_owned()).collect())
     }
 
-    /// Chooses the Sheet of the next changes, as `Reader::sheet()` does.
-    fn select_sheet(&mut self, nameOrIndex: Coerced<SheetKey>) -> PhpResult<()> {
+    /// Chooses the Sheet of the next changes, as `Reader::sheet()` does, and
+    /// returns its index.
+    fn select_sheet(&mut self, nameOrIndex: Coerced<SheetKey>) -> PhpResult<usize> {
         guarded(self, |editor| {
             let source = editor.source()?;
             let mut name = String::new();
             let sheet = nameOrIndex.0.selector(&mut name)?;
-            each!(source, editor => editor.select_sheet(sheet)).or_throw()?;
-            Ok(())
+            each!(source, editor => editor.select_sheet(sheet)).or_throw()
+        })
+    }
+
+    /// Adds a Sheet after the others with the arguments of
+    /// `Writer::addSheet()`, makes it the current one and returns its index.
+    #[php(optional = columnWidths)]
+    #[php(defaults(
+        visibility = SheetVisibility::Visible,
+        active = Coerced(false),
+        frozenRows = 0,
+        frozenColumns = 0
+    ))]
+    #[expect(clippy::too_many_arguments, reason = "the addSheet() of §7")]
+    fn add_sheet(
+        &mut self,
+        name: Coerced<Bytes>,
+        columnWidths: Option<&ZendHashTable>,
+        defaultColumnWidth: Coerced<Option<f64>>,
+        visibility: SheetVisibility,
+        active: Coerced<bool>,
+        frozenRows: Coerced<i64>,
+        frozenColumns: Coerced<i64>,
+        pageOrientation: Option<PageOrientation>,
+    ) -> PhpResult<usize> {
+        self.change(|editor| {
+            let widths = sheet_widths(columnWidths)?;
+            let Coerced(Bytes(name)) = name;
+            let name = utf8(&name, "the name of a Sheet")?;
+            let options = sheet_options(
+                &widths,
+                defaultColumnWidth.0,
+                visibility,
+                active.0,
+                (frozenRows.0, frozenColumns.0),
+                pageOrientation,
+            )?;
+            each!(editor.source()?, editor => editor.add_sheet(name, options)).or_throw()
+        })
+    }
+
+    /// Gives a Sheet another name, which changes wherever the Workbook cites
+    /// it.
+    fn rename_sheet(
+        &mut self,
+        nameOrIndex: Coerced<SheetKey>,
+        newName: Coerced<Bytes>,
+    ) -> PhpResult<()> {
+        self.change(|editor| {
+            let mut name = String::new();
+            let sheet = nameOrIndex.0.selector(&mut name)?;
+            let Coerced(Bytes(new_name)) = newName;
+            let new_name = utf8(&new_name, "the name of a Sheet")?;
+            each!(editor.source()?, editor => editor.rename_sheet(sheet, new_name)).or_throw()
+        })
+    }
+
+    /// Removes a Sheet with all that is in it.
+    fn remove_sheet(&mut self, nameOrIndex: Coerced<SheetKey>) -> PhpResult<()> {
+        self.change(|editor| {
+            let mut name = String::new();
+            let sheet = nameOrIndex.0.selector(&mut name)?;
+            each!(editor.source()?, editor => editor.remove_sheet(sheet)).or_throw()
+        })
+    }
+
+    /// Changes the widths of the columns given, by 0-based index; `null` is
+    /// the default width of the Sheet.
+    fn set_column_widths(&mut self, columnWidths: &ZendHashTable) -> PhpResult<()> {
+        self.edit(|editor| {
+            let widths = columnWidths.into_iter().map(|(key, value)| {
+                let column = column(&key, "$columnWidths")?;
+                if value.dereference().is_null() {
+                    return Ok((column, None));
+                }
+                let width = width(value).ok_or_else(|| {
+                    type_error(format!(
+                        "the value of the key {column} of $columnWidths is not an int, a float \
+                         or null"
+                    ))
+                })?;
+                Ok((column, Some(width)))
+            });
+            let widths = widths.collect::<PhpResult<Vec<_>>>()?;
+            each!(editor.source()?, editor => editor.set_column_widths(&widths)).or_throw()
+        })
+    }
+
+    /// Changes the default column width of the current Sheet.
+    fn set_default_column_width(
+        &mut self,
+        defaultColumnWidth: Coerced<Option<f64>>,
+    ) -> PhpResult<()> {
+        self.edit(|editor| {
+            let width = defaultColumnWidth.0;
+            each!(editor.source()?, editor => editor.set_default_column_width(width)).or_throw()
+        })
+    }
+
+    /// Merges the Cells of `$range`, in A1 notation.
+    fn merge_cells(&mut self, range: Coerced<Bytes>) -> PhpResult<()> {
+        self.edit(|editor| {
+            let Coerced(range) = range;
+            let range = a1_range(&range)?;
+            each!(editor.source()?, editor => editor.merge_cells(range)).or_throw()
+        })
+    }
+
+    /// Splits every merge that shares a Cell with `$range`.
+    fn unmerge_cells(&mut self, range: Coerced<Bytes>) -> PhpResult<()> {
+        self.edit(|editor| {
+            let Coerced(range) = range;
+            let range = a1_range(&range)?;
+            each!(editor.source()?, editor => editor.unmerge_cells(range)).or_throw()
+        })
+    }
+
+    /// Changes the Document Properties that `$properties` has.
+    fn set_properties(&mut self, properties: &DocumentProperties) -> PhpResult<()> {
+        self.change(|editor| {
+            let properties = properties.write()?;
+            each!(editor.source()?, editor => editor.set_properties(properties)).or_throw()
+        })
+    }
+
+    /// Takes away every Document Property.
+    fn clear_properties(&mut self) -> PhpResult<()> {
+        self.change(|editor| {
+            each!(editor.source()?, editor => editor.clear_properties()).or_throw()
         })
     }
 
@@ -320,12 +451,20 @@ impl Editor {
 
     /// `change` on an Editor that takes changes: one that does not comes
     /// before the arguments (§8.5).
-    fn edit(&mut self, change: impl FnOnce(&mut Self) -> PhpResult<()>) -> PhpResult<()> {
+    fn change<T>(&mut self, change: impl FnOnce(&mut Self) -> PhpResult<T>) -> PhpResult<T> {
         guarded(self, |editor| {
-            each!(editor.source()?, editor => editor.current_sheet_name().map(drop)).or_throw()?;
-            change(editor)?;
+            editor.source()?;
+            let done = change(editor)?;
             editor.changed = true;
-            Ok(())
+            Ok(done)
+        })
+    }
+
+    /// [`Self::change`] of the current Sheet, which must be there.
+    fn edit(&mut self, change: impl FnOnce(&mut Self) -> PhpResult<()>) -> PhpResult<()> {
+        self.change(|editor| {
+            each!(editor.source()?, editor => editor.current_sheet_name().map(drop)).or_throw()?;
+            change(editor)
         })
     }
 

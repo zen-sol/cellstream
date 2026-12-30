@@ -5,7 +5,8 @@
 
 use std::collections::{HashMap, VecDeque};
 use std::fmt::Write as _;
-use std::hash::{BuildHasher, BuildHasherDefault, DefaultHasher};
+use std::fs::File;
+use std::hash::{BuildHasher, BuildHasherDefault, DefaultHasher, Hash as _, Hasher as _};
 use std::io::{Cursor, Read as _, Seek};
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
@@ -13,9 +14,9 @@ use std::thread;
 
 use cellstream::export::{self, Database, ExportOptions};
 use cellstream::{
-    CellInput, CellRange, CellRef, ConversionReport, ConvertOptions, EditOptions, ErrorKind,
-    Format, ReadOptions, Reader, SaveOptions, SheetKind, SheetSelector, Value, convert_path,
-    edit_path, open_path,
+    CellInput, CellRange, CellRef, ConversionReport, ConvertOptions, DocumentProperties,
+    EditOptions, Editor, ErrorKind, Format, ReadOptions, Reader, SaveOptions, SheetKind,
+    SheetOptions, SheetSelector, Value, convert_path, edit_path, open_path,
 };
 use quick_xml::events::Event;
 use sha2::{Digest, Sha256};
@@ -206,6 +207,152 @@ fn the_fixtures_are_edited_in_one_cell() {
             }
         });
     }
+}
+
+/// A change of the Sheets of a Workbook, or of what §9.6 changes around them.
+type SheetChange = fn(&mut Editor<File>) -> cellstream::Result<()>;
+
+const SHEET_CHANGES: &[(&str, SheetChange)] = &[
+    ("add", |editor| {
+        let options = SheetOptions::from(&[(1, 20.0)]).active(true);
+        editor.add_sheet("cellstream added", options)?;
+        editor.set_cell(0, 0, CellInput::new(EDITED))
+    }),
+    ("rename", |editor| {
+        editor.rename_sheet(0, "cellstream's renamed")
+    }),
+    ("remove", |editor| {
+        let last = editor.sheets().len().saturating_sub(1);
+        editor.remove_sheet(last)
+    }),
+    ("layout", |editor| {
+        editor.set_column_widths(&[(0, Some(30.0)), (2, None)])?;
+        editor.set_default_column_width(Some(12.0))?;
+        // The far end of the grid, where no file has a table.
+        if let Some(range) = CellRange::new(1_048_574, 16_382, 1_048_575, 16_383) {
+            editor.merge_cells(range)?;
+            editor.unmerge_cells(range)?;
+            editor.merge_cells(range)?;
+        }
+        let mut properties = DocumentProperties::default();
+        properties.title = Some(EDITED.to_owned());
+        editor.set_properties(properties.clone())?;
+        editor.clear_properties()?;
+        editor.set_properties(properties)
+    }),
+];
+
+// Spec §9.6, §12 (#889 12.8h): each xlsx and xlsm of the fixtures and of the
+// corpus with its Sheets, widths, merged Cells and properties changed, each
+// change by an Editor of its own. What the Editor refuses is the snapshot.
+#[test]
+fn the_sheets_of_the_fixtures_and_of_the_corpus_are_changed() {
+    for (dir, snapshot) in [
+        (files::fixture(""), "sheet_fixtures"),
+        (corpus_dir(), "sheet_corpus"),
+    ] {
+        let paths = files::files(&dir, XLSX);
+        if paths.is_empty() {
+            continue;
+        }
+        let results = parallel::map(&paths, |path| {
+            let at = path.strip_prefix(&dir).unwrap_or(path);
+            let at = at.to_string_lossy().replace('\\', "/");
+            let (mut refused, mut failed) = (String::new(), String::new());
+            for (what, change) in SHEET_CHANGES {
+                match change_sheets(path, *change) {
+                    Ok(None) => {}
+                    // Most files have one Sheet: not a refusal worth a line.
+                    Err(error) if *what == "remove" && error.kind() == ErrorKind::Usage => {}
+                    Ok(Some(wrong)) => {
+                        let _ = writeln!(failed, "{at}: {what}: {wrong}");
+                    }
+                    Err(error) => {
+                        let _ = writeln!(refused, "{at}: {what} {:?}: {error}", error.kind());
+                    }
+                }
+            }
+            (refused, failed)
+        });
+        let (refused, failed): (Vec<_>, Vec<_>) = results.into_iter().unzip();
+        let failed = failed.concat();
+        assert!(failed.is_empty(), "{failed}");
+        insta::assert_snapshot!(format!("edited_{snapshot}"), refused.concat());
+    }
+}
+
+/// Makes `change` to the file at `path`, and says what reads wrong in what
+/// comes out.
+fn change_sheets(path: &Path, change: SheetChange) -> cellstream::Result<Option<String>> {
+    let mut options = EditOptions::default();
+    if let Some(password) = options::password(path) {
+        options = options.password(password);
+    }
+    let mut editor = edit_path(path, options)?;
+    change(&mut editor)?;
+    let names: Vec<String> = editor
+        .sheets()
+        .iter()
+        .map(|sheet| sheet.name().to_owned())
+        .collect();
+    let bytes = editor.save(Vec::new(), SaveOptions::default().remove_password(true))?;
+
+    let Ok(original) = std::fs::read(path) else {
+        return Ok(Some("unreadable file".to_owned()));
+    };
+    let mut tables = Vec::new();
+    if original.starts_with(b"PK") && options::password(path).is_none() {
+        tables = data_tables(&original);
+    }
+    let before = values(Cursor::new(original), options::read_options(path), &tables);
+    let after = values(Cursor::new(bytes), ReadOptions::default(), &tables);
+    let (before, after) = match (before, after) {
+        (Ok(before), Ok(after)) => (before, after),
+        (Err(_), _) => return Ok(None),
+        (Ok(_), Err(error)) => return Ok(Some(format!("it reads no more: {error}"))),
+    };
+    let now: Vec<&str> = after.iter().map(|(name, _)| name.as_str()).collect();
+    if now != names {
+        return Ok(Some(format!("the Sheets are {now:?}, not {names:?}")));
+    }
+    // A Sheet added or removed is the last one: the others keep their place.
+    let differs = before.iter().zip(&after).find(|(a, b)| a.1 != b.1);
+    Ok(differs.map(|(sheet, _)| format!("the Values of {:?} differ", sheet.0)))
+}
+
+/// The name of each Sheet and the hash of its Values, but for those of the
+/// Formulas, arrays and data tables, whose Cached Results a change drops.
+fn values(
+    source: impl std::io::Read + Seek,
+    options: ReadOptions,
+    tables: &[CellRange],
+) -> cellstream::Result<Vec<(String, u64)>> {
+    let mut reader = Reader::open(source, options)?;
+    let sheets: Vec<(String, SheetKind)> = reader
+        .sheets()?
+        .iter()
+        .map(|sheet| (sheet.name().to_owned(), sheet.kind()))
+        .collect();
+    let mut all = Vec::new();
+    for (at, (name, kind)) in sheets.into_iter().enumerate() {
+        let mut hasher = DefaultHasher::new();
+        if kind == SheetKind::Worksheet {
+            reader.select_sheet(at)?;
+            let mut arrays = Vec::new();
+            while let Some(row) = reader.next_row()? {
+                for (column, cell) in row.cells() {
+                    arrays.extend(cell.array_range());
+                    let at = (row.index(), column);
+                    let kept = !cell.has_formula() && !within(&arrays, at) && !within(tables, at);
+                    if kept && cell.value() != Value::Empty {
+                        format!("{at:?} {:?}", cell.value()).hash(&mut hasher);
+                    }
+                }
+            }
+        }
+        all.push((name, hasher.finish()));
+    }
+    Ok(all)
 }
 
 /// The files that each Editor changes.
