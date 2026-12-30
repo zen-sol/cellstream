@@ -20,6 +20,7 @@ use super::styles::CellStyles;
 use super::unread::ANONYMOUS;
 use super::writer::{Ready, push_paragraphs, push_repeated, push_spans, push_value};
 use super::{CALCEXT_NS, CONTENT, OF_NS, OFFICE_NS, TABLE_NS, TEXT_NS, corrupt};
+use crate::formula::Renamed;
 use crate::grid::{MAX_COLUMN, MAX_ROW};
 use crate::memory::{Charge, MemoryBudget};
 use crate::merges::{holds, intersects};
@@ -67,18 +68,23 @@ impl Change {
     }
 
     /// Makes its Formula cite the Sheets by the names that `renames` gave them
-    /// after it.
+    /// after it; it is of the one that is at `sheet` in the end.
     ///
     /// # Errors
     ///
     /// As [`rename_given`].
-    pub(super) fn rename(&mut self, renames: &Renames) -> Result<()> {
-        if self.renames == renames.len() {
+    pub(super) fn rename(&mut self, renames: &Renames, sheet: usize) -> Result<()> {
+        if self.renames == renames.len() && renames.gone_names.is_empty() {
             return Ok(());
         }
+        let of = Renamed {
+            renames,
+            known: self.renames,
+            sheet: renames.sheets.get(sheet).map(|(number, _)| *number),
+        };
         for ready in [Some(&mut self.cell), self.serial.as_mut()] {
             if let Some(formula) = ready.and_then(Ready::formula_mut)
-                && let Some(new) = rename_given(formula, renames, self.renames)?
+                && let Some(new) = rename_given(formula, of)?
             {
                 *formula = new;
             }
@@ -116,6 +122,16 @@ pub(super) type Changes = BTreeMap<(usize, u32, u16), Change>;
 fn new_arrays(changes: &Changes, sheet: usize) -> impl Iterator<Item = CellRange> {
     let of_sheet = changes.range((sheet, 0, 0)..=(sheet, u32::MAX, u16::MAX));
     of_sheet.filter_map(|(&(_, row, column), change)| change.cell.array(row, column))
+}
+
+/// Whether `changes` write anew the Cell at `row` and `column` of the Sheet
+/// `sheet`: itself, or with a new array over it.
+pub(super) fn is_changed(changes: &Changes, sheet: usize, row: u64, column: u64) -> bool {
+    let Some((row, column)) = u32::try_from(row).ok().zip(u16::try_from(column).ok()) else {
+        return false;
+    };
+    changes.contains_key(&(sheet, row, column))
+        || new_arrays(changes, sheet).any(|range| holds(range, row, column))
 }
 
 /// Estimated bytes of one changed Cell, in the map and in the lists of its

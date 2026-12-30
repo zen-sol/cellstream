@@ -274,7 +274,7 @@ fn first_worksheet(sheets: &[SheetInfo]) -> Option<usize> {
 
 /// `map`, by the index of a Sheet, without that of the Sheet `gone`: those of
 /// the ones after it go down by one.
-fn without_sheet<V>(map: &mut BTreeMap<usize, V>, gone: usize) -> Option<V> {
+pub(crate) fn without_sheet<V>(map: &mut BTreeMap<usize, V>, gone: usize) -> Option<V> {
     let mut after = map.split_off(&gone);
     let removed = after.remove(&gone);
     map.extend(after.into_iter().map(|(sheet, value)| (sheet - 1, value)));

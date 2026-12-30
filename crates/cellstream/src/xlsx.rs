@@ -47,6 +47,7 @@ pub(crate) use self::decrypt::INFO_STREAM;
 #[cfg(fuzzing)]
 pub(crate) use self::decrypt::{PACKAGE_STREAM, fuzz_info};
 pub use self::editor::Editor;
+pub(crate) use self::editor::without_sheet;
 use self::encrypt::Sink;
 use self::package::CHUNK;
 pub use self::reader::Reader;

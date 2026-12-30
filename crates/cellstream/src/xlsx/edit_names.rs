@@ -221,10 +221,18 @@ fn refused(why: &str) -> Error {
 }
 
 /// The error of what cites a removed Sheet, without the place.
-pub(super) fn cites_gone() -> Error {
+pub(crate) fn cites_gone() -> Error {
     refused(
         "it cites a removed Sheet, or a defined name, a table or a pivot table that goes with it",
     )
+}
+
+/// The same for the defined name `name`, which stays.
+pub(crate) fn name_cites_gone(name: &str) -> Error {
+    refused(&format!(
+        "the defined name {name:?} cites a removed Sheet and something else, or a name or a \
+         table that goes with it"
+    ))
 }
 
 /// The new names for the texts of the part `of`.
@@ -584,10 +592,7 @@ fn pass<B: BufRead>(
                     if matches!(cited, Cited::Gone) {
                         if !cell.is_some_and(|(row, column)| (of.changed)(row, column)) {
                             let error = match &held.name {
-                                Some(name) => refused(&format!(
-                                    "the defined name {name:?} cites a removed Sheet and \
-                                     something else, or a name or a table that goes with it"
-                                )),
+                                Some(name) => name_cites_gone(name),
                                 None => cites_gone(),
                             };
                             return Err(of.placed(error, cell));

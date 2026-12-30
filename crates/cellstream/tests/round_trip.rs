@@ -223,6 +223,11 @@ proptest! {
 
     // The same for ods.
     #[test]
+    fn ods_loses_a_sheet_and_nothing_else(workbook in round_trip::workbook(Format::Ods)) {
+        round_trip::check_removed(Format::Ods, &workbook)?;
+    }
+
+    #[test]
     fn ods_reads_back_what_the_editor_changed(
         workbook in round_trip::workbook(Format::Ods),
         edits in round_trip::workbook(Format::Ods),

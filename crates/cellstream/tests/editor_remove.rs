@@ -840,19 +840,17 @@ fn every_workbook_loses_a_sheet() {
     assert!(saved > 200 && refused > 10, "{saved} {refused}");
 }
 
-// Spec §9.6, "Operazioni": the other File Formats do not have it yet.
+// Spec §9.6, "Operazioni": xls does not have it yet.
 #[test]
-fn ods_and_xls_are_unsupported() {
-    for format in [Format::Ods, Format::Xls] {
-        let mut writer = Writer::create(Vec::new(), format, WriteOptions::default()).unwrap();
-        for name in ["A", "B"] {
-            writer.start_sheet(name, &[]).unwrap();
-        }
-        let mut editor = edit(writer.finish().unwrap());
-        let error = editor.remove_sheet("A").unwrap_err();
-        assert_eq!(error.kind(), ErrorKind::UnsupportedFormat);
-        assert_eq!(editor.sheets().len(), 2);
+fn xls_is_unsupported() {
+    let mut writer = Writer::create(Vec::new(), Format::Xls, WriteOptions::default()).unwrap();
+    for name in ["A", "B"] {
+        writer.start_sheet(name, &[]).unwrap();
     }
+    let mut editor = edit(writer.finish().unwrap());
+    let error = editor.remove_sheet("A").unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::UnsupportedFormat);
+    assert_eq!(editor.sheets().len(), 2);
 }
 
 // Spec §10.1: the removed Sheets count in the Memory Budget, and give back

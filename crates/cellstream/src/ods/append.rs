@@ -146,7 +146,7 @@ impl Added {
         self.charge.add(budget, CHANGE_ESTIMATE * own.len())?;
         for _ in 0..read_u32(&mut self.file).map_err(read_failed)? {
             let (column, mut change) = read_cell(&mut self.file).map_err(read_failed)?;
-            change.rename(renames).map_err(|error| {
+            change.rename(renames, index).map_err(|error| {
                 error.with_location(place(sheet, row.into(), Some(column.into())))
             })?;
             self.charge.add(budget, CHANGE_ESTIMATE + change.bytes())?;

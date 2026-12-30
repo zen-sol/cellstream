@@ -246,6 +246,16 @@ impl Renames {
         Some(*number)
     }
 
+    /// The Sheet in the place of the removed one that was `name` after the
+    /// first `known` ones: the next, or the last of all.
+    pub(crate) fn near(&self, name: &str, known: usize) -> Option<&str> {
+        let Some(Now::Gone(gone)) = self.now(name, known) else {
+            return None;
+        };
+        let next = self.sheets.iter().find(|(number, _)| *number > gone);
+        next.or(self.sheets.last()).map(|(_, name)| name.as_str())
+    }
+
     /// What becomes of the Sheets from `first` to `last`, or of `first` alone,
     /// cited after the first `known` ones. As in Excel, a range that starts or
     /// ends at a removed Sheet has those left between them, also one alone

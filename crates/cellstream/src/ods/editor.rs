@@ -8,14 +8,16 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::io::{self, BufRead, BufReader, BufWriter, Chain, Read, Seek, Write};
 use std::marker::PhantomData;
+use std::ops::Range;
 use std::path::Path;
 
 use super::append::{self, NewRows, Placed};
 use super::columns::ColumnStyles;
 use super::decrypt::{self, MANIFEST, Package};
 use super::edit_merges::MergePlan;
-use super::edit_names::{self, Kind, Names};
+use super::edit_names::{self, Content, Kind, Names};
 use super::edit_properties;
+use super::edit_removed::{GoneParts, Removal};
 use super::edit_sheets::{self, NewSheet};
 use super::edit_styles::NewStyles;
 use super::edit_widths::ColumnEdit;
@@ -46,6 +48,7 @@ use crate::xlsx::edit_properties::PropertyEdit;
 use crate::xlsx::edit_strings::{Added, Root, edit_root};
 use crate::xlsx::edit_styles::{EDIT_ESTIMATE, StyleEdit};
 use crate::xlsx::edit_widths::{NewWidths, give_widths};
+use crate::xlsx::without_sheet;
 use crate::xml::{check_xml_text, push_attribute};
 use crate::xml_reader::{Element, XmlEvent, XmlReader};
 use crate::zip_archive::ZipArchive;
@@ -63,8 +66,9 @@ const SIGNATURES: &str = "META-INF/documentsignatures.xml";
 /// it was.
 ///
 /// Its Cells take new Values, Formulas and Styles, Sheets and rows are added
-/// at its end, the names of the Sheets, the column widths, the merged Cells and the Document Properties
-/// change, and it is saved also with another password or without one.
+/// at its end, Sheets are renamed and removed, the column widths, the merged
+/// Cells and the Document Properties change, and it is saved also with another
+/// password or without one.
 ///
 /// # Examples
 ///
@@ -93,8 +97,11 @@ pub struct Editor<R> {
     new_sheets: Vec<NewSheet>,
     /// Which of them the Workbook opens on, if one.
     active: ActiveSheet,
-    /// The renamed Sheets, also those added.
+    /// The renamed and the removed Sheets, also those added. The number of one
+    /// is the place of its table, which stays when another goes.
     renames: Renames,
+    /// The numbers of the removed Sheets.
+    gone: BTreeSet<usize>,
     /// The new content of the changed Cells.
     changes: Changes,
     /// The bytes of `changes` in the budget.
@@ -176,11 +183,8 @@ impl<R: Read + Seek> Editor<R> {
                 .read_to_end(&mut mimetype)
                 .map_err(|error| entry_error("mimetype", &error))?;
         }
-        // Spec §9.6: the first visible Sheet, or the first of all.
-        let visible = |sheet: &SheetInfo| sheet.visibility() == SheetVisibility::Visible;
-        let current = tables.sheets.iter().position(visible);
-        let current = current.or((!tables.sheets.is_empty()).then_some(0));
-        let active = ActiveSheet::after(tables.sheets.len());
+        let current = first_sheet(&tables.sheets);
+        let active = ActiveSheet::after(tables.next_position());
         Ok(Self {
             zip,
             budget,
@@ -189,6 +193,7 @@ impl<R: Read + Seek> Editor<R> {
             new_sheets: Vec::new(),
             active,
             renames: Renames::default(),
+            gone: BTreeSet::new(),
             changes: Changes::new(),
             changes_charge: Charge::default(),
             registry: None,
@@ -371,6 +376,108 @@ impl<R: Read + Seek> Editor<R> {
         }
         if let Some(sheet) = self.tables.sheets.get_mut(index) {
             sheet.rename(new_name.to_owned());
+        }
+        Ok(())
+    }
+
+    /// Removes the Sheet `sheet`, also a new one, with all that is in it:
+    /// [`sheets`](Self::sheets) loses it at once, and those after it go down by
+    /// one index. If it was the current one, the first visible Sheet is from
+    /// now on. If the Workbook opened on it, it opens on the first visible one.
+    ///
+    /// What cites the Sheet elsewhere is never left broken:
+    /// [`save`](Self::save) refuses to remove a Sheet that a Formula of another
+    /// one cites, or a data validation, a conditional format, a sparkline, a
+    /// chart, a control or a pivot table, and any Sheet of a Workbook with
+    /// tracked changes. It looks at the Workbook with all its changes: a
+    /// Formula that [`set_cell`](Self::set_cell) replaces, before or after this
+    /// call, does not count. A defined name or a database range that cites only
+    /// the Sheet goes with it, unless something uses it; a range of Sheets that
+    /// starts or ends at it, as in `SUM(Data:End!A1)`, has those left. Links to
+    /// it, texts, as in `INDIRECT("Data!A1")`, and macros stay and lead
+    /// nowhere.
+    ///
+    /// A call takes the Cached Results of every Formula of the Workbook away,
+    /// as [`set_cell`](Self::set_cell).
+    ///
+    /// # Errors
+    ///
+    /// - [`ErrorKind::Usage`] for no such Sheet, and for the last one that is
+    ///   visible;
+    /// - [`ErrorKind::MemoryBudgetExceeded`] if the change does not fit.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use std::io::Cursor;
+    ///
+    /// use cellstream::{CellInput, EditOptions, ErrorKind, SaveOptions, WriteOptions};
+    ///
+    /// let mut writer = cellstream::ods::Writer::create(Vec::new(), WriteOptions::default())?;
+    /// writer.start_sheet("Data", &[])?;
+    /// writer.start_sheet("Summary", &[])?;
+    /// writer.add_row(0, [(0, CellInput::new(1.0).with_formula("=Data!A1"))], None)?;
+    /// let file = Cursor::new(writer.finish()?);
+    ///
+    /// let mut editor = cellstream::ods::Editor::open(file.clone(), EditOptions::default())?;
+    /// editor.remove_sheet("Data")?;
+    /// assert_eq!(editor.sheets()[0].name(), "Summary");
+    /// // Summary!A1 cites it.
+    /// let error = editor.save(Vec::new(), SaveOptions::default()).unwrap_err();
+    /// assert_eq!(error.kind(), ErrorKind::EditRefused);
+    ///
+    /// let mut editor = cellstream::ods::Editor::open(file, EditOptions::default())?;
+    /// editor.remove_sheet("Data")?;
+    /// editor.set_cell(0, 0, CellInput::new(1.0))?;
+    /// editor.save(Vec::new(), SaveOptions::default())?;
+    /// # Ok::<(), cellstream::Error>(())
+    /// ```
+    pub fn remove_sheet<'a>(&mut self, sheet: impl Into<SheetSelector<'a>>) -> Result<()> {
+        self.poisoned.check()?;
+        let sheets = &self.tables.sheets;
+        let index = find_sheet(sheets, sheet.into())?;
+        let visible = |sheet: &SheetInfo| sheet.visibility() == SheetVisibility::Visible;
+        let mut others = sheets.iter().enumerate();
+        if !others.any(|(at, sheet)| at != index && visible(sheet)) {
+            return Err(Error::new(
+                ErrorKind::Usage,
+                "the last visible Sheet of the Workbook cannot be removed",
+            ));
+        }
+        let name = sheets.get(index).map_or("", SheetInfo::name);
+        let bytes = Renames::estimate(name, "");
+        self.changes_charge.add(&mut self.budget, bytes)?;
+
+        let of_file = sheets.len() - self.new_sheets.len();
+        if let Some(new) = index.checked_sub(of_file) {
+            self.new_sheets.remove(new);
+        }
+        let (info, number) = self.tables.remove(index);
+        self.renames.remove(info.name(), number);
+        self.gone.insert(number);
+        self.active.remove(number);
+        self.current = match self.current {
+            Some(current) if current == index => first_sheet(&self.tables.sheets),
+            Some(current) if current > index => Some(current - 1),
+            current => current,
+        };
+
+        // Its changes go, and those of the Sheets after it take their index.
+        without_sheet(&mut self.added, index);
+        without_sheet(&mut self.widths, index);
+        without_sheet(&mut self.merges, index);
+        self.style_edits.retain_mut(|edit| {
+            let stays = edit.sheet != index;
+            edit.sheet -= usize::from(edit.sheet > index);
+            stays
+        });
+        for ((sheet, row, column), change) in self.changes.split_off(&(index, 0, 0)) {
+            if sheet == index {
+                let bytes = CHANGE_ESTIMATE + change.bytes();
+                self.changes_charge.give_back(&mut self.budget, bytes);
+            } else {
+                self.changes.insert((sheet - 1, row, column), change);
+            }
         }
         Ok(())
     }
@@ -940,9 +1047,11 @@ impl<R: Read + Seek> Editor<R> {
     ///   with a merge, a database range with a name, a pivot table or a part
     ///   of another array, and for a change of another Cell of its range; for
     ///   a new merge that hides a Value or shares a Cell with one of these;
-    ///   for a Formula or an address that cites a renamed Sheet and that
-    ///   cellstream cannot read, or a Formula that is longer than 8,191
-    ///   characters with the new name;
+    ///   for a Formula or an address that cites a renamed or removed Sheet and
+    ///   that cellstream cannot read, or a Formula that is longer than 8,191
+    ///   characters with the new name; for what cites a removed Sheet, or uses
+    ///   a name that goes with it, and for a Sheet removed from a Workbook with
+    ///   tracked changes;
     /// - [`ErrorKind::MemoryBudgetExceeded`] if a part to encrypt, which
     ///   waits compressed in memory, a row, held while it is written, or the
     ///   index of the package does not fit;
@@ -955,11 +1064,10 @@ impl<R: Read + Seek> Editor<R> {
             decrypt::decrypt_rest(&mut self.zip, password, &mut self.budget)?;
         }
         let key = password.map(|Password(password)| StartKey::of(&password));
-        // The renamed Sheets and the new ones come first: the rest then meets
-        // them as those of the file.
-        let renames = self.write_renames()?;
+        // The renamed and removed Sheets and the new ones come first: the rest
+        // then meets them as those of the file.
+        let (renames, gone_parts, mut new_parts) = self.write_sheets()?;
         let is_renamed = !renames.is_empty();
-        let mut new_parts = self.add_new_sheets()?;
         let new_sheets = self.tables.sheets.len() - self.new_sheets.len()..self.tables.sheets.len();
         let changes = std::mem::take(&mut self.changes);
         let style_edits = std::mem::take(&mut self.style_edits);
@@ -1002,8 +1110,9 @@ impl<R: Read + Seek> Editor<R> {
         if edit_properties::adds(&properties) && !self.zip.has(META) {
             new_parts.push(META);
         }
-        let new_manifest =
-            opened.is_some() || key.is_some() || !new_parts.is_empty() && self.zip.has(MANIFEST);
+        let new_manifest = opened.is_some()
+            || key.is_some()
+            || !(new_parts.is_empty() && gone_parts.is_empty()) && self.zip.has(MANIFEST);
         // Spec §6: the parts written anew have the default level.
         let level = WriteOptions::default().deflate_level()?;
         let mut copy = ZipArchive::with_level(BufWriter::new(sink), level);
@@ -1018,11 +1127,11 @@ impl<R: Read + Seek> Editor<R> {
                 manifest = Some(name);
                 continue;
             }
-            let decrypted = self.zip.is_decrypted(&name);
-            let mut content = None;
-            if part_key(&name) == part_key(CONTENT) {
-                content = pending.take();
+            if gone_parts.has(&name) {
+                continue;
             }
+            let decrypted = self.zip.is_decrypted(&name);
+            let mut content = pending.take_if(|_| part_key(&name) == part_key(CONTENT));
             let edits = match content.as_mut() {
                 Some(content) => Some(PartEdit::Content(content)),
                 None if meta && part_key(&name) == part_key(META) => {
@@ -1048,7 +1157,7 @@ impl<R: Read + Seek> Editor<R> {
             self.list_written(name.to_owned(), data, &mut written, &mut charge)?;
         }
         if new_manifest {
-            let parts = (&written, &new_parts[..]);
+            let parts = (&written, &new_parts[..], &gone_parts);
             self.write_manifest(&mut copy, manifest.as_deref(), parts, &mut charge)?;
         }
         charge.clear(&mut self.budget);
@@ -1072,30 +1181,96 @@ impl<R: Read + Seek> Editor<R> {
     }
 
     /// Gives the renamed Sheets their new names in the parts of the file and in
-    /// the changed Cells, and returns them for the rows added.
-    fn write_renames(&mut self) -> Result<Renames> {
-        let renames = std::mem::take(&mut self.renames);
-        if !renames.is_empty() {
-            self.rename_in_parts(&renames)?;
-            self.rename_in_changes(&renames)?;
+    /// the changed Cells, and takes the removed ones away; returns them for the
+    /// rows added, with the parts that go.
+    fn write_renames(&mut self) -> Result<(Renames, GoneParts)> {
+        let mut renames = std::mem::take(&mut self.renames);
+        if renames.is_empty() {
+            return Ok((renames, GoneParts::default()));
         }
-        Ok(renames)
+        let tables = &self.tables;
+        let names = tables.sheets.iter().map(|sheet| sheet.name().to_owned());
+        renames.sheets = tables.positions.iter().copied().zip(names).collect();
+        let parts = self.rename_in_parts(&mut renames)?;
+        self.rename_in_changes(&renames)?;
+        for position in &mut self.tables.positions {
+            *position -= self.gone.range(..*position).count();
+        }
+        Ok((renames, parts))
     }
 
-    /// Gives the renamed Sheets their new names in every part that cites them:
-    /// from now on `zip` gives those parts so.
-    fn rename_in_parts(&mut self, renames: &Renames) -> Result<()> {
+    /// Makes the parts say what the Sheets are now. Returns the renames, for
+    /// the rows added, the parts that go, and those that the package does not
+    /// have.
+    fn write_sheets(&mut self) -> Result<(Renames, GoneParts, Vec<&'static str>)> {
+        let positions = &self.tables.positions;
+        let mut chosen = self.active.chosen();
+        chosen = chosen.and_then(|at| positions.iter().position(|&position| position == at));
+        let first = self.gone.first().zip(positions.first());
+        let first_goes = first.is_some_and(|(gone, first)| gone < first);
+        let (renames, gone_parts) = self.write_renames()?;
+        if chosen.is_none() && first_goes {
+            chosen = self.visible_if_hidden()?;
+        }
+        let new_parts = self.add_new_sheets(chosen, !renames.is_empty())?;
+        Ok((renames, gone_parts, new_parts))
+    }
+
+    /// The index of the first visible Sheet, if the Workbook without its first
+    /// one opens on a hidden one: `settings.xml` need not say which it is.
+    fn visible_if_hidden(&mut self) -> Result<Option<usize>> {
+        let sheets = &self.tables.sheets;
+        let opens = settings::active_sheet(&mut self.zip, sheets, &mut self.budget)?;
+        let is_visible = |sheet: &SheetInfo| sheet.visibility() == SheetVisibility::Visible;
+        Ok(if sheets.get(opens).is_some_and(is_visible) {
+            None
+        } else {
+            sheets.iter().position(is_visible)
+        })
+    }
+
+    /// Gives the renamed Sheets their new names in every part that cites them,
+    /// and takes away what goes with the removed ones: from now on `zip` gives
+    /// those parts so. Returns the parts that go.
+    fn rename_in_parts(&mut self, renames: &mut Renames) -> Result<GoneParts> {
         let (zip, budget) = (&mut self.zip, &mut self.budget);
-        let mut names = Names::new(renames, (&self.tables.sheets, &self.tables.positions));
-        names.read(XmlReader::new(entry_of(zip, CONTENT)?, CONTENT), budget)?;
+        let mut content_charge = Charge::default();
+        let xml = XmlReader::new(entry_of(zip, CONTENT)?, CONTENT);
+        let content = Content::read(xml, renames, &mut content_charge, budget)?;
+        let xml = XmlReader::new(entry_of(zip, CONTENT)?, CONTENT);
+        // What goes is held until the Editor closes.
+        let (gone, charge) = (&self.gone, &mut self.changes_charge);
+        let (mut removal, gone_names) =
+            Removal::read(xml, &content, renames, gone, charge, budget)?;
+        if !removal.parts.is_empty() && zip.has(STYLES) {
+            let xml = XmlReader::new(entry_of(zip, STYLES)?, STYLES);
+            removal.parts.read_kept(xml, charge, budget)?;
+        }
+        renames.gone_names = gone_names;
+        let cells = &self.changes;
+        let is_changed = |sheet, mut rows: Range<u64>, columns: Range<u64>| {
+            rows.all(|row| {
+                let mut columns = columns.clone();
+                columns.all(|column| rewrite::is_changed(cells, sheet, row, column))
+            })
+        };
+        let names = Names {
+            renames,
+            sheets: &self.tables.sheets,
+            positions: &self.tables.positions,
+            content: &content,
+            removal: &removal,
+            changed: &is_changed,
+        };
         let mut parts = vec![
             (CONTENT.to_owned(), Kind::Content),
             (STYLES.to_owned(), Kind::Styles),
             (SETTINGS.to_owned(), Kind::Settings),
         ];
-        for folder in &names.objects {
+        for folder in &content.objects {
             let content = format!("{folder}/{CONTENT}");
             if zip.has(&content)
+                && !removal.parts.has(&content)
                 && edit_names::is_chart(XmlReader::new(entry_of(zip, &content)?, &content), budget)?
             {
                 parts.push((content, Kind::Chart));
@@ -1124,14 +1299,14 @@ impl<R: Read + Seek> Editor<R> {
             changed.push((name, end - start));
             start = end;
         }
-        names.release(budget);
         if let Some(out) = out {
             let file = out
                 .into_inner()
                 .map_err(|error| failed(error.into_error()))?;
             zip.replace_all(file, &changed);
         }
-        Ok(())
+        content_charge.clear(budget);
+        Ok(removal.parts)
     }
 
     /// Makes the Formulas of the changed Cells cite the renamed Sheets by
@@ -1139,7 +1314,7 @@ impl<R: Read + Seek> Editor<R> {
     fn rename_in_changes(&mut self, renames: &Renames) -> Result<()> {
         for (&(sheet, row, column), change) in &mut self.changes {
             let before = change.bytes();
-            let grown = change.rename(renames).and_then(|()| {
+            let grown = change.rename(renames, sheet).and_then(|()| {
                 let grown = change.bytes().saturating_sub(before);
                 self.changes_charge.add(&mut self.budget, grown)
             });
@@ -1152,10 +1327,19 @@ impl<R: Read + Seek> Editor<R> {
     }
 
     /// Puts the new Sheets in the parts that hold something of them, and
-    /// returns those that the package does not have.
-    fn add_new_sheets(&mut self) -> Result<Vec<&'static str>> {
+    /// returns those that the package does not have. The Workbook opens on the
+    /// one at `chosen`, if there is one; `settled` as in
+    /// [`add_new_views`](Self::add_new_views).
+    fn add_new_sheets(
+        &mut self,
+        chosen: Option<usize>,
+        settled: bool,
+    ) -> Result<Vec<&'static str>> {
         let mut new_parts = Vec::new();
         if self.new_sheets.is_empty() {
+            if chosen.is_some() {
+                self.add_new_views(&[], (chosen, settled), &mut new_parts)?;
+            }
             return Ok(new_parts);
         }
         let sheets = std::mem::take(&mut self.new_sheets);
@@ -1169,23 +1353,26 @@ impl<R: Read + Seek> Editor<R> {
         self.splice_part(CONTENT, "", &mut new_parts, |xml, out, budget| {
             edit_sheets::content(xml, out, &sheets, &masters, budget)
         })?;
-        self.add_new_views(&sheets, &mut new_parts)?;
+        self.add_new_views(&sheets, (chosen, settled), &mut new_parts)?;
         self.new_sheets = sheets;
         Ok(new_parts)
     }
 
     /// Puts in `settings.xml` what the options of the new `sheets` ask of the
-    /// view, and takes away what it says of others with their names.
+    /// view, and takes away what it says of others with their names, unless the
+    /// renames have `settled` that. The Workbook opens on the Sheet at
+    /// `chosen`, if there is one.
     fn add_new_views(
         &mut self,
         sheets: &[NewSheet],
+        (chosen, settled): (Option<usize>, bool),
         new_parts: &mut Vec<&'static str>,
     ) -> Result<()> {
         let (zip, budget) = (&mut self.zip, &mut self.budget);
         let old = self.tables.sheets.len() - sheets.len();
-        let chosen = self.active.chosen();
         let active = match chosen {
             Some(chosen) => Some(chosen),
+            None if settled => None,
             // A name left over in the settings does not move the view to a
             // new Sheet: the Workbook opened on the first.
             None => (old > 0 && settings::active_sheet(zip, &self.tables.sheets, budget)? >= old)
@@ -1404,12 +1591,12 @@ impl<R: Read + Seek> Editor<R> {
     }
 
     /// Writes the manifest, that of the entry `name` of the source if it has
-    /// one, with the file entries of `changed`.
+    /// one, with the file entries of `changed` and without those of `gone`.
     fn write_manifest<W: Write>(
         &mut self,
         copy: &mut ZipArchive<W>,
         name: Option<&str>,
-        (changed, new_parts): (&FileEntries, &[&str]),
+        (changed, new_parts, gone): (&FileEntries, &[&str], &GoneParts),
         charge: &mut Charge,
     ) -> Result<()> {
         let empty = format!(
@@ -1455,6 +1642,9 @@ impl<R: Read + Seek> Editor<R> {
             let Some(path) = child.attribute(Some(MANIFEST_NS), "full-path")? else {
                 return Ok(None);
             };
+            if gone.has(&path) {
+                return Ok(Some(String::new()));
+            }
             let Some((_, data)) = changed.get(&part_key(&path)) else {
                 return Ok(None);
             };
@@ -1583,6 +1773,14 @@ impl<R: Read + Seek> Editor<R> {
             ),
         ))
     }
+}
+
+/// The index of the Sheet that is the current one until another is chosen (spec
+/// §9.6): the first visible one, or the first of all.
+fn first_sheet(sheets: &[SheetInfo]) -> Option<usize> {
+    let visible = |sheet: &SheetInfo| sheet.visibility() == SheetVisibility::Visible;
+    let first = sheets.iter().position(visible);
+    first.or((!sheets.is_empty()).then_some(0))
 }
 
 /// What `cell` puts at `row` and `column` of a Workbook with `sheets`, checked
