@@ -42,11 +42,6 @@ fn no_sheets(format: &str) -> Error {
     not_yet("Sheets", format)
 }
 
-/// The error of `format`, whose Document Properties cannot be changed yet.
-fn no_properties(format: &str) -> Error {
-    not_yet("Document Properties", format)
-}
-
 fn not_yet(what: &str, format: &str) -> Error {
     let why = format!("changing the {what} of an existing {format} is not supported yet");
     Error::new(ErrorKind::UnsupportedFormat, why)
@@ -391,14 +386,14 @@ impl<R: Read + Seek> Editor<R> {
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::UnsupportedFormat`] for xls, for now, and those of
-    /// [`xlsx::Editor::set_properties`] and [`ods::Editor::set_properties`].
+    /// Those of [`xlsx::Editor::set_properties`],
+    /// [`ods::Editor::set_properties`] and [`xls::Editor::set_properties`].
     pub fn set_properties(&mut self, properties: DocumentProperties) -> Result<()> {
         match self {
             Self::Xlsx(editor) => editor.set_properties(properties),
             Self::Ods(editor) => editor.set_properties(properties),
-            Self::Xls(_) => Err(no_properties("xls")),
-            Self::Csv(_) => Err(no_properties("csv")),
+            Self::Xls(editor) => editor.set_properties(properties),
+            Self::Csv(_) => Err(not_yet("Document Properties", "csv")),
         }
     }
 
@@ -408,15 +403,15 @@ impl<R: Read + Seek> Editor<R> {
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::UnsupportedFormat`] for xls, for now, and those of
-    /// [`xlsx::Editor::clear_properties`] and
-    /// [`ods::Editor::clear_properties`].
+    /// Those of [`xlsx::Editor::clear_properties`],
+    /// [`ods::Editor::clear_properties`] and
+    /// [`xls::Editor::clear_properties`].
     pub fn clear_properties(&mut self) -> Result<()> {
         match self {
             Self::Xlsx(editor) => editor.clear_properties(),
             Self::Ods(editor) => editor.clear_properties(),
-            Self::Xls(_) => Err(no_properties("xls")),
-            Self::Csv(_) => Err(no_properties("csv")),
+            Self::Xls(editor) => editor.clear_properties(),
+            Self::Csv(_) => Err(not_yet("Document Properties", "csv")),
         }
     }
 

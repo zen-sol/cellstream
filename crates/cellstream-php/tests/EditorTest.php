@@ -130,6 +130,20 @@ final class EditorTest extends TestCase
         self::assertSame(['D1:E2'], $sheet->mergedRanges());
     }
 
+    public function testThePropertiesOfAnXlsChange(): void
+    {
+        // Spec §9.6 (E10).
+        $path = self::workbook(extension: 'xls');
+        $editor = Editor::open($path);
+        $editor->setProperties(new DocumentProperties(title: 'old', company: 'gone'));
+        $editor->clearProperties();
+        $editor->setProperties(new DocumentProperties(title: '標題', custom: ['k' => 1]));
+        $editor->save();
+
+        $properties = Reader::open($path)->properties();
+        self::assertSame(['標題', null, ['k' => 1]], [$properties->title, $properties->company, $properties->custom]);
+    }
+
     public function testTheWidthsOfAnXlsChange(): void
     {
         // Spec §9.6 (E9).
@@ -179,8 +193,6 @@ final class EditorTest extends TestCase
         yield 'add in xls' => ['xls', static fn(Editor $e) => $e->addSheet('x')];
         yield 'rename in xls' => ['xls', static fn(Editor $e) => $e->renameSheet(0, 'x')];
         yield 'remove in xls' => ['xls', static fn(Editor $e) => $e->removeSheet(0)];
-        yield 'properties in xls' => ['xls', static fn(Editor $e) => $e->setProperties(new DocumentProperties())];
-        yield 'no properties in xls' => ['xls', static fn(Editor $e) => $e->clearProperties()];
     }
 
     /** @param \Closure(Editor): mixed $change */

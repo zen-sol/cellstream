@@ -16,13 +16,13 @@ use super::edit_cells::{Cells, Written, survey};
 use super::edit_formulas::{NewFormula, link_records, links_of};
 use super::edit_strings::{NewStrings, StringsEdit, read_globals, scan};
 use super::edit_styles::NewStyles;
-use super::edit_widths;
 use super::links::Links;
 use super::records::broken;
 use super::rewrite::{Changes, Edits, Moves};
 use super::sheet::{GRID, MAX_COLUMN, MAX_ROW};
 use super::styles::Styles;
 use super::stylesheet::RunFonts;
+use super::{edit_properties, edit_widths};
 use crate::cfb::{
     CompoundFile, Storage, Stream, StreamEntry, StreamReader, check_names, compare_names,
     write_container_with,
@@ -43,14 +43,15 @@ use crate::temp::{TempDir, TempFile};
 use crate::value::check_string_units;
 use crate::xlsx::append::BUFFER;
 use crate::xlsx::edit_merges::{MergeChange, MergeEdit};
+use crate::xlsx::edit_properties::PropertyEdit;
 use crate::xlsx::edit_strings::Text;
 use crate::xlsx::edit_styles::{EDIT_ESTIMATE, Patch, StyleEdit};
 use crate::xlsx::edit_widths::{NewWidths, give_widths};
 use crate::zip_archive::CHUNK;
 use crate::{
-    CellInput, CellRange, EditOptions, Error, ErrorKind, Font, Format, Location, ReadOptions,
-    Result, SaveOptions, SheetInfo, SheetKind, SheetSelector, SheetVisibility, Style, StyleId,
-    Value,
+    CellInput, CellRange, DocumentProperties, EditOptions, Error, ErrorKind, Font, Format,
+    Location, ReadOptions, Result, SaveOptions, SheetInfo, SheetKind, SheetSelector,
+    SheetVisibility, Style, StyleId, Value,
 };
 
 /// The bytes of one changed Cell in the Memory Budget: its place and Value,
@@ -116,6 +117,8 @@ pub struct Editor<R> {
     /// The ranges given to merge and to unmerge for each Sheet, by its index,
     /// and their bytes in the Memory Budget.
     merges: BTreeMap<usize, (Vec<MergeChange>, Charge)>,
+    /// What the calls about the Document Properties have asked for.
+    properties: PropertyEdit,
     /// The Sheets that the new Formulas cite, once there is one.
     links: Option<Links>,
     /// For a Workbook to copy to a URL of the Binding.
@@ -311,6 +314,7 @@ impl<R: Read + Seek> Editor<R> {
             widths: BTreeMap::new(),
             widths_charge: Charge::default(),
             merges: BTreeMap::new(),
+            properties: PropertyEdit::default(),
             links: None,
             temp,
             opened: None,
@@ -787,6 +791,93 @@ impl<R: Read + Seek> Editor<R> {
             .map_err(|error| error.with_location(at))
     }
 
+    /// Changes the Document Properties of the Workbook that `properties` has,
+    /// the custom ones one by one, by name regardless of case; an empty string
+    /// is written empty. The others stay as they are, and `modified` changes
+    /// only if given. Of a property given in more calls the last one counts.
+    ///
+    /// The Cached Results stay as they are.
+    ///
+    /// # Errors
+    ///
+    /// Those of creating a Writer with these
+    /// [`properties`](crate::WriteOptions::properties), and then none changes:
+    /// [`ErrorKind::LimitExceeded`], [`ErrorKind::InvalidValue`] and
+    /// [`ErrorKind::MemoryBudgetExceeded`]. [`save`](Self::save) gives
+    /// [`ErrorKind::Corrupt`] for a property stream to change that cannot be
+    /// read, and [`ErrorKind::EditRefused`] for a new text that needs another
+    /// code page when one that stays cannot be moved to it.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use std::io::Cursor;
+    ///
+    /// use cellstream::{DocumentProperties, EditOptions, SaveOptions, WriteOptions};
+    ///
+    /// let mut writer = cellstream::xls::Writer::create(Vec::new(), WriteOptions::default())?;
+    /// writer.start_sheet("Data", &[])?;
+    /// let file = Cursor::new(writer.finish()?);
+    ///
+    /// let mut editor = cellstream::xls::Editor::open(file, EditOptions::default())?;
+    /// let mut properties = DocumentProperties::default();
+    /// properties.title = Some("Report".into());
+    /// // Nobody's name and company go with the file.
+    /// editor.clear_properties()?;
+    /// editor.set_properties(properties)?;
+    /// editor.save(Vec::new(), SaveOptions::default())?;
+    /// # Ok::<(), cellstream::Error>(())
+    /// ```
+    pub fn set_properties(&mut self, properties: DocumentProperties) -> Result<()> {
+        self.poisoned.check()?;
+        properties.validate()?;
+        self.properties
+            .set(properties, &[], &mut self.reader.budget)
+    }
+
+    /// Takes away every Document Property of the Workbook, dates and custom
+    /// ones included, also those given before;
+    /// [`set_properties`](Self::set_properties) can then give new ones. What
+    /// else their streams hold stays, such as the name of the application and
+    /// the hyperlinks of the document.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] if an earlier error poisoned the Editor.
+    pub fn clear_properties(&mut self) -> Result<()> {
+        self.poisoned.check()?;
+        self.properties.clear(&mut self.reader.budget);
+        Ok(())
+    }
+
+    /// Puts in `streams` the two property streams as the changes leave them.
+    fn change_properties(&mut self, streams: &mut Parts, charge: &mut Charge) -> Result<()> {
+        let budget = &mut self.reader.budget;
+        let file = self.reader.stream.compound_file_mut();
+        for name in edit_properties::STREAMS {
+            let at = streams
+                .iter()
+                .position(|(path, _)| compare_names(path, name).is_eq());
+            let mut read = Charge::default();
+            let old = match at.and_then(|at| streams.get(at)) {
+                Some((_, Part::Entry(entry))) => Some(whole(file, *entry, &mut read, budget)),
+                Some((_, Part::Bytes(bytes))) => Some(Ok(bytes.clone())),
+                None => None,
+            };
+            let new = old.transpose().and_then(|old| {
+                let old = old.as_deref();
+                edit_properties::changed(name, old, &self.properties, charge, budget)
+            });
+            read.clear(budget);
+            let Some(new) = new? else { continue };
+            match at.and_then(|at| streams.get_mut(at)) {
+                Some((_, part)) => *part = Part::Bytes(new),
+                None => streams.push((name.to_owned(), Part::Bytes(new))),
+            }
+        }
+        Ok(())
+    }
+
     /// The index of the current Sheet, and the place of its errors.
     fn current_sheet(&self) -> Result<(usize, Location)> {
         let at = Location::default().with_sheet(self.current_name()?);
@@ -848,6 +939,7 @@ impl<R: Read + Seek> Editor<R> {
             let tree = (&mut storages, &mut streams);
             unpack(stream.compound_file_mut(), &key, tree, &mut charge, budget)?;
         }
+        self.change_properties(&mut streams, &mut charge)?;
         let changes = self.changed_sheets(&mut charge)?;
         let stream = &mut self.reader.stream;
         let budget = &mut self.reader.budget;

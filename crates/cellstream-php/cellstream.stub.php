@@ -1145,19 +1145,21 @@ final class Editor
 
     /**
      * Changes the Document Properties that `$properties` has, the custom ones
-     * one by one, by name; the others stay. In xlsx and ods only, for now.
+     * one by one, by name; the others stay.
      *
      * @throws Exception an `InvalidValue` for a property that the File Format cannot hold, an
-     *     `UnsupportedFormat` for xls, an `InvalidUsage` after `save()`
+     *     `InvalidUsage` after `save()`; `save()` throws a `CorruptWorkbook` for properties of the
+     *     file that cannot be read, and in xls an `EditRefused` for a new text that needs another
+     *     code page when one that stays cannot be moved to it
      */
     public function setProperties(DocumentProperties $properties): void {}
 
     /**
      * Takes away every Document Property, dates and custom ones included. In
      * ods the name of who printed the file (`meta:printed-by`) and the date of
-     * that (`meta:print-date`) stay. In xlsx and ods only, for now.
+     * that (`meta:print-date`) stay.
      *
-     * @throws Exception an `UnsupportedFormat` for xls, an `InvalidUsage` after `save()`
+     * @throws Exception an `InvalidUsage` after `save()`
      */
     public function clearProperties(): void {}
 
