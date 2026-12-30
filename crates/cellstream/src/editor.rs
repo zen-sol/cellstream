@@ -215,12 +215,12 @@ impl<R: Read + Seek> Editor<R> {
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::UnsupportedFormat`] for ods and xls, for now, and those of
-    /// [`xlsx::Editor::remove_sheet`].
+    /// [`ErrorKind::UnsupportedFormat`] for xls, for now, and those of
+    /// [`xlsx::Editor::remove_sheet`] and [`ods::Editor::remove_sheet`].
     pub fn remove_sheet<'a>(&mut self, sheet: impl Into<SheetSelector<'a>>) -> Result<()> {
         match self {
             Self::Xlsx(editor) => editor.remove_sheet(sheet),
-            Self::Ods(_) => Err(no_sheets("ods")),
+            Self::Ods(editor) => editor.remove_sheet(sheet),
             Self::Xls(_) => Err(no_sheets("xls")),
             Self::Csv(_) => Err(no_sheets("csv")),
         }

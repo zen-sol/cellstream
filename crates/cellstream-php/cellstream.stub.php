@@ -1090,11 +1090,11 @@ final class Editor
     /**
      * Removes a Sheet of any kind with all that is in it; those after it go
      * down by one index. `save()` refuses it if something else in the Workbook
-     * cites the Sheet. The Cached Results go. In xlsx only, for now.
+     * cites the Sheet. The Cached Results go. In xlsx and ods only, for now.
      *
      * @param string|int $nameOrIndex as in `selectSheet()`
      * @throws Exception an `InvalidUsage` for no such Sheet, the last visible one, or after
-     *     `save()`, an `UnsupportedFormat` for ods and xls
+     *     `save()`, an `UnsupportedFormat` for xls
      */
     public function removeSheet(mixed $nameOrIndex): void {}
 

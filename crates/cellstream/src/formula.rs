@@ -19,7 +19,10 @@ pub(crate) use parser::{MAX_NESTING, can_call, is_name};
 pub(crate) use rename::{
     Unreadable, cites_only_gone, rename_place, rename_sheets, split_place, uses_gone_name,
 };
-pub(crate) use rename_ods::{rename_addresses, rename_ods_place, rename_open_formula};
+pub(crate) use rename_ods::{
+    Renamed, addresses_cite_only_gone, formula_cites_only_gone, rename_addresses,
+    rename_base_address, rename_ods_place, rename_open_formula,
+};
 
 use self::ast::{
     Area, Argument, At, Call, Constant, Expr, Formula, Name, OperandKind, Reference, Scope, Sheets,

@@ -27,7 +27,7 @@ fn renamed(file: Vec<u8>, old: &str, new: &str) -> Vec<u8> {
 
 /// An ods of cellstream with a Sheet for each of `names`, and the Formulas
 /// `cited` in the first column of the last one.
-fn ods(names: &[&str], cited: &[&str]) -> Vec<u8> {
+pub(crate) fn ods(names: &[&str], cited: &[&str]) -> Vec<u8> {
     let mut writer = Writer::create(Vec::new(), Format::Ods, WriteOptions::default()).unwrap();
     for name in names {
         writer.start_sheet(name, &[]).unwrap();
@@ -39,18 +39,18 @@ fn ods(names: &[&str], cited: &[&str]) -> Vec<u8> {
 }
 
 /// `file` with `xml` before the first `mark` of its `content.xml`.
-fn with_content(file: Vec<u8>, mark: &str, xml: &str) -> Vec<u8> {
+pub(crate) fn with_content(file: Vec<u8>, mark: &str, xml: &str) -> Vec<u8> {
     changed_part(file, CONTENT, |text| {
         assert!(text.contains(mark), "{text}");
         text.replacen(mark, &format!("{xml}{mark}"), 1)
     })
 }
 
-const CONTENT: &str = "content.xml";
+pub(crate) const CONTENT: &str = "content.xml";
 
 /// The attributes, with their names, and the texts of `text`, a part, with one
 /// of `names`, sorted.
-fn citations(text: &str, names: &[&str]) -> Vec<String> {
+pub(crate) fn citations(text: &str, names: &[&str]) -> Vec<String> {
     let mut found = Vec::new();
     for tag in text.split('<') {
         let (tag, text) = tag.split_once('>').unwrap_or((tag, ""));
@@ -335,13 +335,13 @@ fn a_citation_that_cannot_change_is_refused() {
     assert_eq!(error.location().part(), Some(CONTENT));
 }
 
-fn text_of(file: &[u8]) -> String {
+pub(crate) fn text_of(file: &[u8]) -> String {
     text(file, CONTENT)
 }
 
 /// An ods with the Sheets `Data` and `Use`, and `xml` as the row 0 of `Use`,
 /// before `end`, which goes after the tables.
-fn with_row(xml: &str, end: &str) -> Vec<u8> {
+pub(crate) fn with_row(xml: &str, end: &str) -> Vec<u8> {
     let file = ods(&["Data", "Use"], &[]);
     let row = "<table:table-row><table:table-cell>";
     let row = format!(
@@ -402,11 +402,11 @@ fn the_field_with_the_name_follows() {
     assert!(saved.contains(&expected), "{saved}");
 }
 
-const OBJECT: &str = "Object 1/content.xml";
+pub(crate) const OBJECT: &str = "Object 1/content.xml";
 
 /// An ods with the Sheets `Data` and `Use`, and an object in a Cell of `Use`
 /// whose body is `body`.
-fn with_object(body: &str) -> Vec<u8> {
+pub(crate) fn with_object(body: &str) -> Vec<u8> {
     let link = "<text:p><draw:frame \
                 xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\">\
                 <draw:object xmlns:xlink=\"http://www.w3.org/1999/xlink\" \

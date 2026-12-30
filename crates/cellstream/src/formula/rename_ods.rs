@@ -7,14 +7,42 @@ use std::ops::Range;
 use super::emit;
 use super::open_formula::{bracket_end, identifier_end, quoted_end, split_range};
 use super::rename::Unreadable;
+use crate::sheet_name::{Cited, Renames};
 
-/// A text while its Sheets take the names that `now` gives.
-struct Rewriter<'t, F> {
+/// What a text is read with.
+#[derive(Clone, Copy)]
+pub(crate) struct Renamed<'r> {
+    pub(crate) renames: &'r Renames,
+    /// How many of them it knows.
+    pub(crate) known: usize,
+    /// The number of the Sheet that it is of, if that is known.
+    pub(crate) sheet: Option<usize>,
+}
+
+/// A text while its Sheets take the names that they have now.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "what a text cites, one thing apart from the other"
+)]
+struct Rewriter<'t, 'r> {
     text: &'t str,
     out: String,
     /// What is in `out` of the text.
     copied: usize,
-    now: F,
+    of: Renamed<'r>,
+    /// It cites a removed Sheet, or one that is there.
+    gone: bool,
+    others: bool,
+    /// It uses a name that goes with a removed Sheet.
+    gone_name: bool,
+    /// The one that took the place of a removed Sheet will do.
+    near: bool,
+}
+
+/// A Sheet where a text cites it.
+struct Mention {
+    at: Range<usize>,
+    name: String,
 }
 
 /// The text of the Sheet `name` in a reference.
@@ -30,13 +58,17 @@ fn owner_name(name: &str) -> String {
     format!("'{}'", name.replace('\'', "''"))
 }
 
-impl<'t, 'n, F: Fn(&str) -> Option<&'n str>> Rewriter<'t, F> {
-    fn new(text: &'t str, now: F) -> Self {
+impl<'t, 'r> Rewriter<'t, 'r> {
+    fn new(text: &'t str, of: Renamed<'r>) -> Self {
         Self {
             text,
             out: String::new(),
             copied: 0,
-            now,
+            of,
+            gone: false,
+            others: false,
+            gone_name: false,
+            near: false,
         }
     }
 
@@ -45,21 +77,74 @@ impl<'t, 'n, F: Fn(&str) -> Option<&'n str>> Rewriter<'t, F> {
         self.text.get(at..).unwrap_or_default()
     }
 
-    /// Meets the Sheet `name`, which is written at `at`; `write` gives the
-    /// text of another name.
-    fn sheet(&mut self, at: Range<usize>, name: &str, write: fn(&str) -> String) {
-        if let Some(new) = (self.now)(name).filter(|new| *new != name) {
-            let kept = self.text.get(self.copied..at.start);
-            self.out.push_str(kept.unwrap_or_default());
-            self.out.push_str(&write(new));
-            self.copied = at.end;
+    /// Meets the Sheet `first`, or those from `first` to `last`; `write` gives
+    /// the text of another name.
+    fn sheets(&mut self, first: &Mention, last: Option<&Mention>, write: fn(&str) -> String) {
+        let last_name = last.map(|last| last.name.as_str());
+        let Renamed { renames, known, .. } = self.of;
+        let near = || renames.near(&first.name, known).filter(|_| self.near);
+        let (new, new_last) = match renames.cited(&first.name, last_name, known) {
+            Cited::Gone if let Some(near) = near() => (near.to_owned(), None),
+            Cited::Gone => {
+                self.gone = true;
+                return;
+            }
+            Cited::Same => {
+                self.others = true;
+                return;
+            }
+            Cited::New(new) => new,
+        };
+        self.others = true;
+        self.put(first, &new, write);
+        if let Some(last) = last {
+            // One Sheet alone is at both ends, as LibreOffice writes it.
+            self.put(last, new_last.as_ref().unwrap_or(&new), write);
         }
     }
 
-    /// The new text, if a Sheet has another name.
-    fn finish(mut self) -> Option<String> {
+    /// Writes the name `new` over `old`.
+    fn put(&mut self, old: &Mention, new: &str, write: fn(&str) -> String) {
+        if new != old.name {
+            let kept = self.text.get(self.copied..old.at.start);
+            self.out.push_str(kept.unwrap_or_default());
+            self.out.push_str(&write(new));
+            self.copied = old.at.end;
+        }
+    }
+
+    /// Meets the defined name `text`, with its `$` and apostrophes, of the
+    /// Sheet numbered `sheet`, if that is known.
+    fn defined_name(&mut self, text: &str, sheet: Option<usize>) {
+        let names = &self.of.renames.gone_names;
+        if names.is_empty() {
+            return;
+        }
+        let name = text.trim_start_matches('$');
+        let quoted = Some(name).filter(|name| name.starts_with('\''));
+        self.gone_name |= match quoted.and_then(|name| named(name).ok()) {
+            Some((_, name)) => names.has(&name, sheet),
+            None => names.has(name, sheet),
+        };
+    }
+
+    /// Meets the name `local`, which the Sheet `owner` has for itself.
+    fn local_name(&mut self, owner: &Mention, local: &str) {
+        self.sheets(owner, None, owner_name);
+        let sheet = self.of.renames.number(&owner.name, self.of.known);
+        self.defined_name(local, sheet);
+    }
+
+    /// What becomes of the text.
+    fn finish(mut self) -> Cited<String> {
+        if self.gone || self.gone_name {
+            return Cited::Gone;
+        }
+        if self.copied == 0 {
+            return Cited::Same;
+        }
         self.out.push_str(self.rest(self.copied));
-        (self.copied > 0).then_some(self.out)
+        Cited::New(self.out)
     }
 
     /// Meets the Sheets of the addresses in `within`, separated by spaces.
@@ -67,6 +152,8 @@ impl<'t, 'n, F: Fn(&str) -> Option<&'n str>> Rewriter<'t, F> {
         let mut pos = within.start;
         // A Sheet can be here, and it is of another document.
         let (mut starts, mut external) = (true, false);
+        // The Sheet of the open address, and whether its `:` is met.
+        let (mut first, mut in_range) = (None::<Mention>, false);
         while let Some(here) = self.text.get(pos..within.end)
             && let Some(c) = here.chars().next()
         {
@@ -86,18 +173,33 @@ impl<'t, 'n, F: Fn(&str) -> Option<&'n str>> Rewriter<'t, F> {
                     continue;
                 }
                 if starts && !external && after == Some('.') {
-                    self.sheet(pos..pos + len, &name, sheet_name);
+                    let at = pos..pos + len;
+                    let mention = Mention { at, name };
+                    if let Some(first) = first.take_if(|_| in_range) {
+                        self.sheets(&first, Some(&mention), sheet_name);
+                    } else {
+                        first = Some(mention);
+                    }
                 }
                 pos += len;
                 starts = false;
                 continue;
             }
             if c.is_whitespace() {
-                (starts, external) = (true, false);
+                if let Some(first) = first.take() {
+                    self.sheets(&first, None, sheet_name);
+                }
+                (starts, external, in_range) = (true, false, false);
             } else {
+                // The Sheet that the text is of.
+                self.others |= c == '.' && starts && !in_range && !external;
+                in_range |= c == ':';
                 starts = c == ':' || starts && c == '$';
             }
             pos += c.len_utf8();
+        }
+        if let Some(first) = first {
+            self.sheets(&first, None, sheet_name);
         }
         Ok(())
     }
@@ -121,23 +223,33 @@ impl<'t, 'n, F: Fn(&str) -> Option<&'n str>> Rewriter<'t, F> {
                     if let Some(place) = after.strip_prefix('#') {
                         len + 1 + name_length(place)?
                     } else if let Some(local) = after.strip_prefix('.') {
-                        self.sheet(pos..pos + len, &name, owner_name);
-                        len + 1 + name_length(local)?
+                        let at = pos..pos + len;
+                        let local_len = name_length(local)?;
+                        let local = local.get(..local_len).unwrap_or_default();
+                        self.local_name(&Mention { at, name }, local);
+                        len + 1 + local_len
                     } else {
                         len
                     }
                 }
-                '$' if here.starts_with("$$") => name_length(here)?,
+                '$' if here.starts_with("$$") => {
+                    let len = name_length(here)?;
+                    self.defined_name(here.get(..len).unwrap_or_default(), self.of.sheet);
+                    len
+                }
                 _ if c.is_alphanumeric() || c == '_' || c == '.' => {
                     let len = identifier_end(here);
                     let word = here.get(..len).unwrap_or_default();
-                    // LibreOffice writes `Data.name` too.
-                    if let Some((sheet, _)) = word.split_once('.')
-                        && !c.is_numeric()
-                        && !self.rest(pos + len).starts_with('(')
-                        && !is_name(word)
-                    {
-                        self.sheet(pos..pos + sheet.len(), sheet, owner_name);
+                    if !c.is_numeric() && !self.rest(pos + len).starts_with('(') {
+                        self.defined_name(word, self.of.sheet);
+                        // LibreOffice writes `Data.name` too.
+                        if let Some((sheet, local)) = word.split_once('.')
+                            && !is_name(word)
+                        {
+                            let at = pos..pos + sheet.len();
+                            let name = sheet.to_owned();
+                            self.local_name(&Mention { at, name }, local);
+                        }
                     }
                     len
                 }
@@ -173,45 +285,86 @@ fn name_length(text: &str) -> Result<usize, Unreadable> {
     }
 }
 
-/// `text`, an OpenFormula expression, also a condition of ODF, whose Sheets
-/// have the names that `now` gives; `None` if it stays as it is. `is_name`
-/// tells the defined names, which can look as one of a Sheet: `Data.x`.
-pub(crate) fn rename_open_formula<'n>(
+/// `text`, an OpenFormula expression, also a condition of ODF, with the Sheets
+/// it cites as they are now. `is_name` tells the defined names, which can look
+/// as one of a Sheet: `Data.x`.
+pub(crate) fn rename_open_formula(
     text: &str,
-    now: impl Fn(&str) -> Option<&'n str>,
+    of: Renamed<'_>,
     is_name: impl Fn(&str) -> bool,
-) -> Result<Option<String>, Unreadable> {
-    let mut rewriter = Rewriter::new(text, now);
+) -> Result<Cited<String>, Unreadable> {
+    let mut rewriter = Rewriter::new(text, of);
     rewriter.formula(is_name)?;
     Ok(rewriter.finish())
 }
 
 /// The same for `text`, a list of cell addresses separated by spaces (ODF 1.4
 /// Part 3 §18.3).
-pub(crate) fn rename_addresses<'n>(
-    text: &str,
-    now: impl Fn(&str) -> Option<&'n str>,
-) -> Result<Option<String>, Unreadable> {
-    let mut rewriter = Rewriter::new(text, now);
+pub(crate) fn rename_addresses(text: &str, of: Renamed<'_>) -> Result<Cited<String>, Unreadable> {
+    let mut rewriter = Rewriter::new(text, of);
     rewriter.addresses(0..text.len())?;
     Ok(rewriter.finish())
 }
 
-/// The same for `text`, a place that a link names: a Sheet, a defined name,
-/// which hides a Sheet, or an address, also with the `!` of Excel and with a
-/// Sheet without the apostrophes that it would want, as `LibreOffice` follows
-/// them (#889 12.8m).
-pub(crate) fn rename_ods_place<'n>(
+/// The same for `text`, the address that the relative ones of an expression
+/// start from: that of a removed Sheet goes to the one in its place, as in
+/// `LibreOffice` (`remove-sheets/after.ods`).
+pub(crate) fn rename_base_address(
     text: &str,
-    now: impl Fn(&str) -> Option<&'n str>,
+    of: Renamed<'_>,
+) -> Result<Cited<String>, Unreadable> {
+    let mut rewriter = Rewriter::new(text, of);
+    rewriter.near = true;
+    rewriter.addresses(0..text.len())?;
+    Ok(rewriter.finish())
+}
+
+/// Whether `text`, an OpenFormula expression, cites Sheets that are all
+/// removed; `is_name` as in [`rename_open_formula`].
+pub(crate) fn formula_cites_only_gone(
+    text: &str,
+    of: Renamed<'_>,
+    is_name: impl Fn(&str) -> bool,
+) -> Result<bool, Unreadable> {
+    let mut rewriter = Rewriter::new(text, of);
+    rewriter.formula(is_name)?;
+    Ok(rewriter.gone && !rewriter.others)
+}
+
+/// The same for `text`, a list of cell addresses.
+pub(crate) fn addresses_cite_only_gone(text: &str, of: Renamed<'_>) -> Result<bool, Unreadable> {
+    let mut rewriter = Rewriter::new(text, of);
+    rewriter.addresses(0..text.len())?;
+    Ok(rewriter.gone && !rewriter.others)
+}
+
+/// `text`, a place that a link names, with the new name of its Sheet: a Sheet,
+/// a defined name, which hides a Sheet, or an address, also with the `!` of
+/// Excel and with a Sheet without the apostrophes that it would want, as
+/// `LibreOffice` follows them (#889 12.8m). `None` if it stays, as one to a
+/// removed Sheet, which leads nowhere.
+pub(crate) fn rename_ods_place(
+    text: &str,
+    renames: &Renames,
     is_name: impl Fn(&str) -> bool,
 ) -> Option<String> {
     if is_name(text) {
         return None;
     }
-    let mut rewriter = Rewriter::new(text, now);
-    rewriter.sheet(0..text.len(), text, str::to_owned);
-    if rewriter.copied == 0 {
+    let of = Renamed {
+        renames,
+        known: 0,
+        sheet: None,
+    };
+    let mut rewriter = Rewriter::new(text, of);
+    let mut rename = |at: Range<usize>, name: &str, write| {
+        if let Some(new) = renames.new_name(name) {
+            let name = name.to_owned();
+            rewriter.put(&Mention { at, name }, new, write);
+        }
+    };
+    rename(0..text.len(), text, str::to_owned);
+    if renames.new_name(text).is_none() {
         let (first, last) = split_range(text)?;
         for (start, part) in [(0, Some(first)), (first.len() + 1, last)] {
             let part = part.unwrap_or_default();
@@ -224,25 +377,48 @@ pub(crate) fn rename_ods_place<'n>(
             } else {
                 continue;
             };
-            rewriter.sheet(start..start + len, &name, sheet_name);
+            rename(start..start + len, &name, sheet_name);
         }
     }
-    rewriter.finish()
+    match rewriter.finish() {
+        Cited::New(new) => Some(new),
+        Cited::Same | Cited::Gone => None,
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn now(name: &str) -> Option<&'static str> {
-        match name.to_lowercase().as_str() {
-            "data" => Some("Dati 2027"),
-            "it's" => Some("Its"),
-            "one" => Some("Uno"),
-            "v1.2" => Some("v2"),
-            "1" => Some("x"),
-            _ => None,
+    fn renames() -> Renames {
+        let mut renames = Renames::default();
+        for (old, new) in [
+            ("data", "Dati 2027"),
+            ("it's", "Its"),
+            ("one", "Uno"),
+            ("v1.2", "v2"),
+            ("1", "x"),
+        ] {
+            renames.push(old, new);
         }
+        renames
+    }
+
+    /// A text of the file, of the Sheet numbered `sheet`.
+    fn of(renames: &Renames, sheet: Option<usize>) -> Renamed<'_> {
+        Renamed {
+            renames,
+            known: 0,
+            sheet,
+        }
+    }
+
+    fn rename(text: &str) -> Result<Cited<String>, Unreadable> {
+        rename_open_formula(text, of(&renames(), None), is_name)
+    }
+
+    fn new(text: &str) -> Cited<String> {
+        Cited::New(text.to_owned())
     }
 
     fn is_name(name: &str) -> bool {
@@ -272,8 +448,7 @@ mod tests {
                 "is-true-formula([$Uno.A1]=\"\")",
             ),
         ] {
-            let new = rename_open_formula(text, now, is_name).unwrap();
-            assert_eq!(new.as_deref().unwrap_or(text), expected, "{text}");
+            assert_eq!(rename(text), Ok(new(expected)), "{text}");
         }
     }
 
@@ -290,17 +465,107 @@ mod tests {
             "='file:///C:/x.ods'#$$one.own+'file:///C:/x.ods'#'data'.own",
             "='data'",
         ] {
-            assert_eq!(rename_open_formula(text, now, is_name), Ok(None), "{text}");
+            assert_eq!(rename(text), Ok(Cited::Same), "{text}");
         }
     }
 
     #[test]
     fn what_does_not_close_is_unreadable() {
         for text in ["=\"data", "='data", "=[data.A1", "=['data.A1]", "=$$'a"] {
-            let new = rename_open_formula(text, now, is_name);
-            assert_eq!(new, Err(Unreadable), "{text}");
+            assert_eq!(rename(text), Err(Unreadable), "{text}");
         }
-        assert_eq!(rename_addresses("'data.A1", now), Err(Unreadable));
+        let addresses = rename_addresses("'data.A1", of(&renames(), None));
+        assert_eq!(addresses, Err(Unreadable));
+    }
+
+    /// `data` renamed, `gone` removed from between `one` and `two`, with the
+    /// name `total`.
+    fn removed() -> Renames {
+        let mut renames = Renames::default();
+        renames.push("data", "Dati 2027");
+        renames.remove("gone", 2);
+        renames.sheets = [(0, "Dati 2027"), (1, "one"), (3, "two")]
+            .map(|(number, name)| (number, name.to_owned()))
+            .into();
+        renames.gone_names.push("total", None, true);
+        renames.gone_names.push("total", Some(3), false);
+        renames
+    }
+
+    // Spec §9.6, "Togliere uno Sheet"; a range as in `remove-sheets/after.ods`.
+    #[test]
+    fn a_removed_sheet_is_cited_or_shortens_a_range() {
+        let renames = removed();
+        let cited = |text| rename_open_formula(text, of(&renames, Some(1)), |_| false);
+        for text in [
+            "=[$gone.A1]",
+            "=[.A1]+[Gone.A1]",
+            "=SUM([$gone.A1:.A4])",
+            "=SUM([$gone.A1:$gone.A4])",
+            "=$$'total'+1",
+            "=SUM(Total)",
+            "='one'.total",
+            "=gone.own",
+            "=$'gone'.own",
+        ] {
+            assert_eq!(cited(text), Ok(Cited::Gone), "{text}");
+        }
+        for (text, expected) in [
+            ("=SUM([$one.A1:$gone.A2])", "=SUM([$one.A1:$one.A2])"),
+            ("=SUM([$gone.A1:$two.A1])", "=SUM([$two.A1:$two.A1])"),
+            (
+                "=SUM([$data.A1:$gone.A1])",
+                "=SUM([$'Dati 2027'.A1:$one.A1])",
+            ),
+        ] {
+            assert_eq!(cited(text), Ok(new(expected)), "{text}");
+        }
+        for text in [
+            "=[$one.A1:$two.A1]",
+            "=\"gone.A1\"",
+            "=['file:///x.ods'#$gone.A1]",
+            "='two'.total",
+            "=total(1)",
+            "=gone",
+            "=subtotal",
+        ] {
+            assert_eq!(cited(text), Ok(Cited::Same), "{text}");
+        }
+        // Where another name hides it.
+        let of_two = rename_open_formula("=total", of(&renames, Some(3)), |_| false);
+        assert_eq!(of_two, Ok(Cited::Same));
+
+        let addresses = |text| rename_addresses(text, of(&renames, None));
+        assert_eq!(addresses("one.A1:one.A2 gone.A1"), Ok(Cited::Gone));
+        assert_eq!(addresses("$gone.$A$1:.$B$2"), Ok(Cited::Gone));
+        assert_eq!(addresses("$one.A1:$gone.A1"), Ok(new("$one.A1:$one.A1")));
+        let base = |text| rename_base_address(text, of(&renames, None));
+        assert_eq!(base("$gone.$A$1"), Ok(new("$two.$A$1")));
+        assert_eq!(base("one.A1"), Ok(Cited::Same));
+    }
+
+    #[test]
+    fn a_text_can_cite_only_removed_sheets() {
+        let renames = removed();
+        let of = of(&renames, None);
+        for (text, only) in [
+            ("[$gone.A1]+[$gone.B1]", true),
+            ("[$gone.A1]+[$one.B1]", false),
+            ("[$gone.A1]+[.B1]", false),
+            ("SUM([$one.A1:$gone.A1])", false),
+            ("total", false),
+            ("1", false),
+        ] {
+            let found = formula_cites_only_gone(text, of, |_| false);
+            assert_eq!(found, Ok(only), "{text}");
+        }
+        for (text, only) in [
+            ("$gone.$A$1:.$B$2", true),
+            ("gone.A1:gone.B2 one.A1", false),
+            ("#REF!", false),
+        ] {
+            assert_eq!(addresses_cite_only_gone(text, of), Ok(only), "{text}");
+        }
     }
 
     // ODF 1.4 Part 3 §18.3.
@@ -320,8 +585,13 @@ mod tests {
             (".A1 data A1", ".A1 data A1"),
             ("'one two'.A1", "'one two'.A1"),
         ] {
-            let new = rename_addresses(text, now).unwrap();
-            assert_eq!(new.as_deref().unwrap_or(text), expected, "{text}");
+            let expected = if text == expected {
+                Cited::Same
+            } else {
+                new(expected)
+            };
+            let found = rename_addresses(text, of(&renames(), None));
+            assert_eq!(found, Ok(expected), "{text}");
         }
     }
 
@@ -341,7 +611,7 @@ mod tests {
             ("it's 100%", "it's 100%"),
             ("two.B2", "two.B2"),
         ] {
-            let new = rename_ods_place(text, now, is_name);
+            let new = rename_ods_place(text, &renames(), is_name);
             assert_eq!(new.as_deref().unwrap_or(text), expected, "{text}");
         }
     }

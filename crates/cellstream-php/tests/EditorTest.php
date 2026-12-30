@@ -71,11 +71,19 @@ final class EditorTest extends TestCase
         self::assertSame([1 => ['by the name of the Sheet']], iterator_to_array($reader->sheet('Second')->rows()));
     }
 
-    public function testTheSheetsOfAnXlsxAreAddedRenamedAndRemoved(): void
+    /** @return iterable<string, array{string}> */
+    public static function zipped(): iterable
+    {
+        yield 'xlsx' => ['xlsx'];
+        yield 'ods' => ['ods'];
+    }
+
+    #[DataProvider('zipped')]
+    public function testTheSheetsAreAddedRenamedAndRemoved(string $extension): void
     {
         // Spec §7.2, §9.6 (12.8, E2): selectSheet() and addSheet() give the
         // index, and the names and indexes are the new ones at once.
-        $path = self::workbook();
+        $path = self::workbook(extension: $extension);
         $editor = Editor::open($path);
         self::assertSame(1, $editor->selectSheet('second'));
         self::assertSame(0, $editor->selectSheet(0));
@@ -89,18 +97,11 @@ final class EditorTest extends TestCase
         $reader = Reader::open($path);
         self::assertSame('Third', $reader->activeSheet()->name);
         $third = $reader->sheet('Third');
-        self::assertSame([null, 20.0], $third->columnWidths());
+        self::assertSame(20.0, $third->columnWidths()[1]);
         self::assertSame(12.0, $third->defaultColumnWidth());
         self::assertSame([1 => ['new']], iterator_to_array($third->rows()));
         self::assertSame(1, $third->frozenRows());
         self::assertSame(['a1', 'b1', 'c1'], $reader->sheet('One')->rows()->current());
-    }
-
-    /** @return iterable<string, array{string}> */
-    public static function zipped(): iterable
-    {
-        yield 'xlsx' => ['xlsx'];
-        yield 'ods' => ['ods'];
     }
 
     #[DataProvider('zipped')]
@@ -129,15 +130,6 @@ final class EditorTest extends TestCase
         self::assertSame(['D1:E2'], $sheet->mergedRanges());
     }
 
-    public function testAnAddedSheetOfAnOdsIsSaved(): void
-    {
-        $path = self::workbook(extension: 'ods');
-        $editor = Editor::open($path);
-        self::assertSame(2, $editor->addSheet('Third'));
-        $editor->save();
-        self::assertSame([], iterator_to_array(Reader::open($path)->sheet('Third')->rows()));
-    }
-
     public function testARenamedSheetOfAnOdsIsSaved(): void
     {
         $path = self::workbook(extension: 'ods');
@@ -155,7 +147,6 @@ final class EditorTest extends TestCase
     public static function unsupported(): iterable
     {
         // Spec §9.6: what comes later for a File Format.
-        yield 'remove in ods' => ['ods', static fn(Editor $e) => $e->removeSheet(0)];
         yield 'add in xls' => ['xls', static fn(Editor $e) => $e->addSheet('x')];
         yield 'rename in xls' => ['xls', static fn(Editor $e) => $e->renameSheet(0, 'x')];
         yield 'remove in xls' => ['xls', static fn(Editor $e) => $e->removeSheet(0)];

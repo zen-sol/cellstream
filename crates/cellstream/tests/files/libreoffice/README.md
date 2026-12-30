@@ -40,6 +40,12 @@ In [`rename-sheets/`](rename-sheets/), rifatti da `scripts/rename_sheets_probes.
 
 Il file scritto dall'`Editor` con le stesse rinomine, aperto in LibreOffice (2026-12-30, senza fixture), dà gli stessi Value, grafici, nomi e pivot di `after.ods`, e i suoi link portano allo Sheet giusto. LibreOffice segue un link allo Sheet da solo (`#Dati 2027`) senza apostrofi; se un nome definito si chiama così, va al nome.
 
+## Sheet tolti ([Fase 12, 12.8n](https://github.com/zen-sol/cellstream/issues/889))
+
+In [`remove-sheets/`](remove-sheets/), rifatti da `scripts/remove_sheets_probes.py` via UNO (LibreOffice 26.8.3.1): `before.ods`, la `remove-sheets.xlsx` di Excel convertita, più due convalide con l'indirizzo di base su `uno`; `after.ods`, lo stesso senza `tre` e `uno`. LibreOffice toglie i nomi locali, gli oggetti, le voci di `settings.xml` e le convalide che nessuna Cell usa più; riduce gli intervalli 3D ripetendo il nome (`[$due.A1:$due.A1]`); porta `table:base-cell-address` allo Sheet che prende il posto di quello tolto; lascia gli stili di pagina. Scrive `#REF!` nel nome `solo`, che citava solo `tre`, e Excel dichiara danneggiato quel file; quello dell'`Editor`, che toglie il nome, si apre. I test sono in `tests/editor_ods_remove.rs`.
+
+Confrontati in LibreOffice (2026-12-30, senza fixture) i file dell'`Editor` con ciò che ha LibreOffice dopo aver tolto lo stesso Sheet, per ogni Sheet di 10 ods: stessi Value ricalcolati, Formule, grafici, pivot, convalide e filtri, salvo lo Sheet su cui si apre il file e i nomi `#REF!`. I filtri senza nome (`__Anonymous_Sheet_DB__2`) tengono il numero di prima, e LibreOffice li ritrova dal loro intervallo.
+
 ## Colore della finestra ([Fase 11, 11.11 R35](https://github.com/zen-sol/cellstream/issues/827))
 
 In [`window-color/`](window-color/), rifatti da `scripts/window_color_probes.py`: `source.ods`, scritto a mano, con tre Cell rosse `abcd` e `cd` in uno span, e l'xlsx che LibreOffice 26.8.3.1 ne fa. A1: `fo:color` verde e genitore con `style:use-window-font-color="true"` → verde. B1: i due nello stesso stile → automatico. C1: solo il genitore → LibreOffice tiene il rosso della Cell; cellstream legge l'automatico, come eredita ODF. Il test è in `tests/ods_reader.rs`.

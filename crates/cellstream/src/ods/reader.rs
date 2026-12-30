@@ -591,6 +591,18 @@ impl Tables {
         Ok(())
     }
 
+    /// The place that the table of the next Sheet takes.
+    pub(super) fn next_position(&self) -> usize {
+        self.count
+    }
+
+    /// Takes the Sheet at `index` away, as an Editor does, and gives the place
+    /// of its table; those of the others stay as they are.
+    pub(super) fn remove(&mut self, index: usize) -> (SheetInfo, usize) {
+        self.masters.remove(index);
+        (self.sheets.remove(index), self.positions.remove(index))
+    }
+
     /// Adds the Sheet `name` at `position` among the tables, its strings and
     /// the capacity of the lists in the Memory Budget (spec §10).
     fn add_sheet(
