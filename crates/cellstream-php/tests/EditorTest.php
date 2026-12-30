@@ -18,7 +18,6 @@ use CellStream\IoFailure;
 use CellStream\LimitExceeded;
 use CellStream\Reader;
 use CellStream\Style;
-use CellStream\UnsupportedFormat;
 use CellStream\Writer;
 use CellStream\WrongPassword;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -591,13 +590,12 @@ final class EditorTest extends TestCase
 
     public function testTheOptionsOfOpenAreChecked(): void
     {
-        // Spec §7.2: as those of Reader::open; csv comes later (§9.6).
+        // Spec §7.2: as those of Reader::open.
         $path = self::workbook();
         foreach ([
             [static fn() => Editor::open($path, memoryBudget: 1), \ValueError::class],
             [static fn() => Editor::open($path, csv: new CsvOptions(delimiter: 'ab')), \ValueError::class],
             [static fn() => Editor::open($path, format: Format::Ods), InvalidUsage::class],
-            [static fn() => Editor::open($path, format: Format::Csv), UnsupportedFormat::class],
             [static fn() => Editor::open("$path\0"), \ValueError::class],
             [static fn() => Editor::open("$path.missing"), IoFailure::class],
         ] as [$open, $class]) {

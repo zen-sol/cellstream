@@ -32,6 +32,8 @@ pub(crate) struct Decoder<R> {
     line: u64,
     /// The last character given is a CR, so an LF does not end a line.
     after_cr: bool,
+    /// For Editing: the bytes read, from the last [`Decoder::forget`].
+    kept: Option<Vec<u8>>,
 }
 
 impl<R: Read> Decoder<R> {
@@ -48,6 +50,41 @@ impl<R: Read> Decoder<R> {
             error: None,
             line: 0,
             after_cr: false,
+            kept: None,
+        }
+    }
+
+    /// A decoder of `source`, past its BOM, that keeps the bytes it reads,
+    /// so that the place of each character in them is known (spec §9.6).
+    // shortcut: it decodes one byte at a time, decode in blocks if Editing a
+    // large csv is too slow.
+    pub(crate) fn tracking(source: R, encoding: Encoding) -> Self {
+        let mut decoder = Self::new(source, encoding);
+        decoder.inner = Some(Inner::of(encoding));
+        decoder.raw = vec![0].into_boxed_slice();
+        decoder.kept = Some(Vec::new());
+        decoder
+    }
+
+    /// The bytes kept: they end with the last character given.
+    pub(crate) fn kept(&self) -> &[u8] {
+        self.kept.as_deref().unwrap_or_default()
+    }
+
+    /// The bytes that the kept ones hold in memory.
+    pub(crate) fn kept_capacity(&self) -> usize {
+        self.kept.as_ref().map_or(0, Vec::capacity)
+    }
+
+    /// Whether the bytes are kept.
+    pub(crate) fn is_tracking(&self) -> bool {
+        self.kept.is_some()
+    }
+
+    /// Drops the bytes kept so far.
+    pub(crate) fn forget(&mut self) {
+        if let Some(kept) = &mut self.kept {
+            kept.clear();
         }
     }
 
@@ -98,6 +135,9 @@ impl<R: Read> Decoder<R> {
         let (start, end, last) = match self.inner {
             Some(_) => {
                 let read = self.read(0)?;
+                if let Some(kept) = &mut self.kept {
+                    kept.extend_from_slice(&self.raw[..read]);
+                }
                 (0, read, read == 0)
             }
             None => self.start()?,
@@ -143,16 +183,7 @@ impl<R: Read> Decoder<R> {
             self.encoding = bom;
             start = length;
         }
-        self.inner = Some(match self.encoding {
-            Encoding::Whatwg(encoding) => {
-                Inner::Whatwg(encoding.new_decoder_without_bom_handling())
-            }
-            Encoding::Utf32 { big_endian } => Inner::Utf32(Utf32 {
-                big_endian,
-                pending: [0; 4],
-                pending_len: 0,
-            }),
-        });
+        self.inner = Some(Inner::of(self.encoding));
         Ok((start, end, last))
     }
 
@@ -175,6 +206,19 @@ impl<R: Read> Decoder<R> {
 enum Inner {
     Whatwg(encoding_rs::Decoder),
     Utf32(Utf32),
+}
+
+impl Inner {
+    fn of(encoding: Encoding) -> Self {
+        match encoding {
+            Encoding::Whatwg(encoding) => Self::Whatwg(encoding.new_decoder_without_bom_handling()),
+            Encoding::Utf32 { big_endian } => Self::Utf32(Utf32 {
+                big_endian,
+                pending: [0; 4],
+                pending_len: 0,
+            }),
+        }
+    }
 }
 
 /// Decodes `input` into `text`, without replacement; `false` at the first

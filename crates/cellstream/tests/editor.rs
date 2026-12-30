@@ -359,12 +359,9 @@ fn a_sink_that_fails_is_io() {
     assert_eq!(error.kind(), ErrorKind::Io);
 }
 
-// Spec §9.6: a File Format whose box is open is `UnsupportedFormat`.
+// Spec §9.6: csv is never recognised from the content.
 #[test]
-fn a_csv_is_unsupported() {
-    let csv = EditOptions::default().format(Format::Csv);
-    let error = open(b"a,b\r\n".to_vec(), csv).unwrap_err();
-    assert_eq!(error.kind(), ErrorKind::UnsupportedFormat);
+fn a_csv_that_is_not_declared_is_unsupported() {
     let error = open(b"a,b\r\n".to_vec(), EditOptions::default()).unwrap_err();
     assert_eq!(error.kind(), ErrorKind::UnsupportedFormat);
 }

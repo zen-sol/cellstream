@@ -3,10 +3,11 @@
 
 use std::io::Read;
 
+use super::Encoding;
 use super::decoder::Decoder;
 use crate::error::{Error, ErrorKind, Location, Result};
 use crate::memory::{Charge, MemoryBudget};
-use crate::options::CsvOptions;
+use crate::options::{CsvOptions, LineEnding};
 
 /// The records of a csv input, one at a time.
 pub(crate) struct Tokenizer<R> {
@@ -29,6 +30,13 @@ pub(crate) struct Tokenizer<R> {
     sep_line_pending: bool,
     /// The characters of a first line that is not a `sep=` line.
     replay: Replay,
+    /// For Editing: where the current record and each of its delimiters or
+    /// its line end stop in the bytes that the decoder keeps.
+    start: usize,
+    stops: Vec<usize>,
+    stops_charge: Charge,
+    /// The CR or LF that ended the last line, `None` at the end of the input.
+    line_end: Option<char>,
 }
 
 /// The characters of a first line read as a possible `sep=` line and not
@@ -83,6 +91,12 @@ pub(crate) struct Record<'a> {
     index: u64,
     text: &'a str,
     ends: &'a [(usize, u64)],
+    /// For Editing, as in the [`Tokenizer`].
+    pub(crate) start: usize,
+    pub(crate) stops: &'a [usize],
+    pub(crate) line_end: Option<char>,
+    /// The bytes kept, up to the end of the record.
+    pub(crate) bytes: &'a [u8],
 }
 
 impl Record<'_> {
@@ -117,8 +131,13 @@ impl<R: Read> Tokenizer<R> {
     ///
     /// [`ErrorKind::Usage`](crate::ErrorKind::Usage) for invalid options.
     pub(crate) fn new(source: R, options: &CsvOptions) -> Result<Self> {
-        Ok(Self {
-            decoder: Decoder::new(source, options.read_encoding()?),
+        let decoder = Decoder::new(source, options.read_encoding()?);
+        Ok(Self::of(decoder, options))
+    }
+
+    fn of(decoder: Decoder<R>, options: &CsvOptions) -> Self {
+        Self {
+            decoder,
             text: String::new(),
             ends: Vec::new(),
             text_charge: Charge::default(),
@@ -130,7 +149,77 @@ impl<R: Read> Tokenizer<R> {
             // Spec §9.4: only with a null delimiter.
             sep_line_pending: options.delimiter.is_none(),
             replay: Replay::default(),
-        })
+            start: 0,
+            stops: Vec::new(),
+            stops_charge: Charge::default(),
+            line_end: None,
+        }
+    }
+
+    /// A tokenizer for Editing of `source`, past its BOM and in its
+    /// `encoding`, with the options already checked. It looks for no `sep=`
+    /// line: [`first_line`](Self::first_line) found it, and
+    /// [`skip_line`](Self::skip_line) passes it.
+    pub(crate) fn tracking(source: R, options: &CsvOptions, encoding: Encoding) -> Self {
+        let mut tokenizer = Self::of(Decoder::tracking(source, encoding), options);
+        tokenizer.sep_line_pending = false;
+        tokenizer
+    }
+
+    /// Reads the first line, for Editing: the delimiter of a `sep=` line, if
+    /// it is one, and the CR, LF or both that end it (spec §9.6).
+    pub(crate) fn first_line(
+        mut self,
+        budget: &mut MemoryBudget,
+    ) -> Result<(Option<char>, Option<LineEnding>)> {
+        let mut delimiter = None;
+        if self.sep_line_pending {
+            self.sep_line_pending = false;
+            if self.read_sep_line()? {
+                delimiter = Some(self.delimiter);
+            }
+        }
+        if delimiter.is_none() {
+            self.next_record(budget)?;
+        }
+        let ending = match self.line_end {
+            Some('\r') if self.decoder.next_char()? == Some('\n') => Some(LineEnding::CrLf),
+            Some('\r') => Some(LineEnding::Cr),
+            Some(_) => Some(LineEnding::Lf),
+            None => None,
+        };
+        self.text_charge.clear(budget);
+        self.ends_charge.clear(budget);
+        Ok((delimiter, ending))
+    }
+
+    /// Passes a line, the `sep=` one, and gives whether it has a line end.
+    pub(crate) fn skip_line(&mut self) -> Result<bool> {
+        loop {
+            match self.decoder.next_char()? {
+                Some(end @ ('\r' | '\n')) => {
+                    self.line_end = Some(end);
+                    return Ok(true);
+                }
+                Some(_) => {}
+                None => return Ok(false),
+            }
+        }
+    }
+
+    /// The bytes kept and not forgotten.
+    pub(crate) fn kept(&self) -> &[u8] {
+        self.decoder.kept()
+    }
+
+    /// The bytes that the kept ones hold in memory.
+    pub(crate) fn kept_capacity(&self) -> usize {
+        self.decoder.kept_capacity()
+    }
+
+    /// Drops the bytes kept so far.
+    pub(crate) fn forget(&mut self) {
+        self.decoder.forget();
     }
 
     /// Gives the next record the index `index`: the limits of the indices
@@ -152,6 +241,8 @@ impl<R: Read> Tokenizer<R> {
     pub(crate) fn next_record(&mut self, budget: &mut MemoryBudget) -> Result<Option<Record<'_>>> {
         self.text.clear();
         self.ends.clear();
+        self.stops.clear();
+        self.line_end = None;
         let mut started = false;
         let mut field_start = true;
         let mut state = State::Plain;
@@ -216,7 +307,10 @@ impl<R: Read> Tokenizer<R> {
             }
             match character {
                 // Spec §9.4: CRLF, LF and CR end a record, also mixed.
-                '\r' | '\n' => break,
+                '\r' | '\n' => {
+                    self.line_end = Some(character);
+                    break;
+                }
                 _ if field_start && character == self.enclosure => {
                     state = State::Enclosed;
                     opened = self.decoder.line();
@@ -232,6 +326,10 @@ impl<R: Read> Tokenizer<R> {
             index,
             text: &self.text,
             ends: &self.ends,
+            start: self.start,
+            stops: &self.stops,
+            line_end: self.line_end,
+            bytes: self.decoder.kept(),
         }))
     }
 
@@ -264,7 +362,13 @@ impl<R: Read> Tokenizer<R> {
     fn end_field(&mut self, line: u64, budget: &mut MemoryBudget) -> Result<()> {
         let end = (self.text.len(), line);
         let pushed = self.ends_charge.push(&mut self.ends, end, budget);
-        pushed.map_err(|error| self.at_field(error))
+        pushed.map_err(|error| self.at_field(error))?;
+        if self.decoder.is_tracking() {
+            let stop = self.decoder.kept().len();
+            let pushed = self.stops_charge.push(&mut self.stops, stop, budget);
+            pushed.map_err(|error| self.at_field(error))?;
+        }
+        Ok(())
     }
 
     /// The [`ErrorKind::Corrupt`] of an enclosure opened at the physical
@@ -301,8 +405,12 @@ impl<R: Read> Tokenizer<R> {
             return Ok(Some(character));
         }
         let after_cr = self.decoder.after_cr();
+        if record_start {
+            self.start = self.decoder.kept().len();
+        }
         let mut character = self.decoder.next_char()?;
         if record_start && after_cr && character == Some('\n') {
+            self.start = self.decoder.kept().len();
             character = self.decoder.next_char()?;
         }
         Ok(character)
@@ -312,7 +420,8 @@ impl<R: Read> Tokenizer<R> {
     /// case, `=`, the delimiter X, ASCII spaces and a line end or the end
     /// of the input (spec §9.4 Q14). A line that matches is consumed and
     /// gives the delimiter; otherwise its characters are given again.
-    fn read_sep_line(&mut self) -> Result<()> {
+    /// Whether the line is one, consumed.
+    fn read_sep_line(&mut self) -> Result<bool> {
         let mut replay = Replay::default();
         let mut character = self.decoder.next_char()?;
         while character == Some(' ') {
@@ -328,7 +437,7 @@ impl<R: Read> Tokenizer<R> {
                 _ => {
                     replay.last = character;
                     self.replay = replay;
-                    return Ok(());
+                    return Ok(false);
                 }
             }
         }
@@ -338,7 +447,7 @@ impl<R: Read> Tokenizer<R> {
             _ => {
                 replay.last = character;
                 self.replay = replay;
-                return Ok(());
+                return Ok(false);
             }
         };
         replay.middle.push(delimiter);
@@ -351,13 +460,15 @@ impl<R: Read> Tokenizer<R> {
         // enclosure and the escape.
         let valid =
             delimiter.is_ascii() && delimiter != self.enclosure && Some(delimiter) != self.escape;
-        if valid && matches!(character, None | Some('\r' | '\n')) {
+        let found = valid && matches!(character, None | Some('\r' | '\n'));
+        if found {
             self.delimiter = delimiter;
+            self.line_end = character;
         } else {
             replay.last = character;
             self.replay = replay;
         }
-        Ok(())
+        Ok(found)
     }
 }
 
