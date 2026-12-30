@@ -14,7 +14,7 @@ use crate::xml_reader::Element;
 use crate::zip_source::ZipSource;
 
 /// The media type of a chart (ODF 1.4 Part 3 Appendix C).
-const CHART: &str = "application/vnd.oasis.opendocument.chart";
+pub(super) const CHART: &str = "application/vnd.oasis.opendocument.chart";
 /// The rules of `LibreOffice` that ODF has no `style:map` for.
 const OTHER_RULES: [&str; 4] = ["color-scale", "data-bar", "icon-set", "date-is"];
 /// The start of the names that `LibreOffice` gives to the filters without
@@ -146,7 +146,7 @@ fn is_macro(name: &str) -> bool {
 
 /// The folder that `path` names, of the manifest or of an object: `Object 1`
 /// for `Object 1/` and `./Object 1`.
-fn folder(path: &str) -> &str {
+pub(super) fn folder(path: &str) -> &str {
     let path = path.strip_prefix("./").unwrap_or(path);
     path.strip_suffix('/').unwrap_or(path)
 }

@@ -222,7 +222,12 @@ impl Renames {
     /// The new name of the Sheet that was `name` in the file, if it is there
     /// under another one.
     pub(crate) fn new_name(&self, name: &str) -> Option<&str> {
-        match self.now(name, 0)? {
+        self.name_after(name, 0)
+    }
+
+    /// The same for the Sheet that was `name` after the first `known` ones.
+    pub(crate) fn name_after(&self, name: &str, known: usize) -> Option<&str> {
+        match self.now(name, known)? {
             Now::Named(new) => Some(new),
             Now::Gone(_) => None,
         }

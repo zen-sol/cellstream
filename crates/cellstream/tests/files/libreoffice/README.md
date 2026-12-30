@@ -34,6 +34,12 @@ In [`written-encrypted/`](written-encrypted/), rifatti da `scripts/encrypted_fix
 
 In [`active-sheet/`](active-sheet/), scritti da `scripts/active_sheet_probes.py` via UNO (la conversione headless non salva la vista): `active.ods` col secondo di tre Sheet attivo; `hidden-2.ods` e `hidden-3.ods`, copie cambiate a mano con lo Sheet attivo nascosto (LibreOffice non le sa salvare), ciascuna con l'xlsx che LibreOffice ne salva: apre il primo visibile dopo di lui o, se non ce n'è, quello prima. I test sono in `tests/active_sheet.rs`.
 
+## Sheet rinominati ([Fase 12, 12.8m](https://github.com/zen-sol/cellstream/issues/889))
+
+In [`rename-sheets/`](rename-sheets/), rifatti da `scripts/rename_sheets_probes.py` via UNO (LibreOffice 26.8.3.1): `before.ods`, la `rename-sheets.xlsx` di Excel convertita, più cinque link e il campo col nome dello Sheet; `after.ods`, lo stesso dopo aver rinominato `data` in `Dati 2027`, `end` in `Fine`, `pivots` in `it's` e `graph` in `Graph 1`. LibreOffice cambia ogni citazione, anche nei grafici, nelle pivot, nei controlli e in `settings.xml`, ma lascia i link al nome vecchio; risalvando perde i dati del grafico di `graph` e la seconda formattazione condizionale, e aggiunge `ScriptConfiguration`. I test sono in `tests/editor_ods_rename.rs`.
+
+Il file scritto dall'`Editor` con le stesse rinomine, aperto in LibreOffice (2026-12-30, senza fixture), dà gli stessi Value, grafici, nomi e pivot di `after.ods`, e i suoi link portano allo Sheet giusto. LibreOffice segue un link allo Sheet da solo (`#Dati 2027`) senza apostrofi; se un nome definito si chiama così, va al nome.
+
 ## Colore della finestra ([Fase 11, 11.11 R35](https://github.com/zen-sol/cellstream/issues/827))
 
 In [`window-color/`](window-color/), rifatti da `scripts/window_color_probes.py`: `source.ods`, scritto a mano, con tre Cell rosse `abcd` e `cd` in uno span, e l'xlsx che LibreOffice 26.8.3.1 ne fa. A1: `fo:color` verde e genitore con `style:use-window-font-color="true"` → verde. B1: i due nello stesso stile → automatico. C1: solo il genitore → LibreOffice tiene il rosso della Cell; cellstream legge l'automatico, come eredita ODF. Il test è in `tests/ods_reader.rs`.

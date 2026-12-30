@@ -10,6 +10,7 @@ mod ods_functions;
 mod open_formula;
 mod parser;
 mod rename;
+mod rename_ods;
 mod scope;
 #[cfg(test)]
 mod tests;
@@ -18,6 +19,7 @@ pub(crate) use parser::{MAX_NESTING, can_call, is_name};
 pub(crate) use rename::{
     Unreadable, cites_only_gone, rename_place, rename_sheets, split_place, uses_gone_name,
 };
+pub(crate) use rename_ods::{rename_addresses, rename_ods_place, rename_open_formula};
 
 use self::ast::{
     Area, Argument, At, Call, Constant, Expr, Formula, Name, OperandKind, Reference, Scope, Sheets,
@@ -523,6 +525,17 @@ pub(crate) fn from_ods(text: &str) -> Option<String> {
         Some(())
     });
     finish_reading(formula)
+}
+
+/// Whether Excel drops `new`, an OpenFormula expression, for its length, but
+/// not `old` (spec §5.2, #807).
+pub(crate) fn outgrows_ods(old: &str, new: &str) -> bool {
+    let units = |text: &str| text.encode_utf16().count();
+    let is_long = |text: &str| {
+        units(text) > MAX_ODS_FORMULA_UNITS
+            && from_ods(text).is_some_and(|text| units(&text) - 1 > MAX_ODS_FORMULA_UNITS)
+    };
+    is_long(new) && !is_long(old)
 }
 
 /// The text of a Formula read from a binary file, with its `=`, as Excel

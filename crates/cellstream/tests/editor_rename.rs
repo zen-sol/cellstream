@@ -488,7 +488,7 @@ fn every_workbook_takes_its_names_back() {
 
 /// Whether two texts have the same words in another order, as a changed
 /// attribute goes after the others.
-fn same_words(one: &str, other: &str) -> bool {
+pub(crate) fn same_words(one: &str, other: &str) -> bool {
     let words = |text: &str| {
         let mut words: Vec<String> = text
             .split([' ', '<', '>', '/'])
@@ -500,17 +500,15 @@ fn same_words(one: &str, other: &str) -> bool {
     words(one) == words(other)
 }
 
-// Spec §9.6, "Operazioni": the other File Formats do not have it yet.
+// Spec §9.6, "Operazioni": xls does not have it yet.
 #[test]
-fn ods_and_xls_are_unsupported() {
-    for format in [Format::Ods, Format::Xls] {
-        let mut writer = Writer::create(Vec::new(), format, WriteOptions::default()).unwrap();
-        writer.start_sheet("Data", &[]).unwrap();
-        let mut editor = edit(writer.finish().unwrap());
-        let error = editor.rename_sheet("Data", "New").unwrap_err();
-        assert_eq!(error.kind(), ErrorKind::UnsupportedFormat);
-        assert_eq!(editor.sheets()[0].name(), "Data");
-    }
+fn xls_is_unsupported() {
+    let mut writer = Writer::create(Vec::new(), Format::Xls, WriteOptions::default()).unwrap();
+    writer.start_sheet("Data", &[]).unwrap();
+    let mut editor = edit(writer.finish().unwrap());
+    let error = editor.rename_sheet("Data", "New").unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::UnsupportedFormat);
+    assert_eq!(editor.sheets()[0].name(), "Data");
 }
 
 // Spec §10.1: the new names count in the Memory Budget.

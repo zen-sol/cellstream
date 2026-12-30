@@ -193,8 +193,8 @@ impl<R: Read + Seek> Editor<R> {
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::UnsupportedFormat`] for ods and xls, for now, and those of
-    /// [`xlsx::Editor::rename_sheet`].
+    /// [`ErrorKind::UnsupportedFormat`] for xls, for now, and those of
+    /// [`xlsx::Editor::rename_sheet`] and [`ods::Editor::rename_sheet`].
     pub fn rename_sheet<'a>(
         &mut self,
         sheet: impl Into<SheetSelector<'a>>,
@@ -202,7 +202,7 @@ impl<R: Read + Seek> Editor<R> {
     ) -> Result<()> {
         match self {
             Self::Xlsx(editor) => editor.rename_sheet(sheet, new_name),
-            Self::Ods(_) => Err(no_sheets("ods")),
+            Self::Ods(editor) => editor.rename_sheet(sheet, new_name),
             Self::Xls(_) => Err(no_sheets("xls")),
             Self::Csv(_) => Err(no_sheets("csv")),
         }
