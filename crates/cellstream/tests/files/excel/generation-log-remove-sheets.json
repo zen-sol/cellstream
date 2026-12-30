@@ -1,0 +1,38 @@
+﻿{
+    "generatedAt":  "2026-12-30T13:23:13Z",
+    "excelVersion":  "16.0",
+    "excelBuild":  20625,
+    "uiLanguage":  1040,
+    "decimalSep":  ",",
+    "listSep":  ";",
+    "standardFont":  "Aptos Narrow 11",
+    "dpi":  96,
+    "columnWidths":  [
+
+                     ],
+    "notes":  [
+
+              ],
+    "removeSheets":  {
+                         "A1":  "=SUM(uno:due!A1) -\u003e 11",
+                         "A2":  "=SUM(due!A1) -\u003e 10",
+                         "A3":  "=SUM(quattro!A1) -\u003e 1000",
+                         "A4":  "=SUM(uno:quattro!A1) -\u003e 1011",
+                         "A5":  "=INDIRECT(\"tre!A1\") -\u003e #RIF!",
+                         "A6":  "=globale+quattro!locale -\u003e 1010",
+                         "A7":  "=SHEETS() -\u003e 5",
+                         "name _xlfn.SHEETS":  "=#NAME?",
+                         "name _xlfn.SINGLE":  "=#NAME?",
+                         "name quattro!Print_Area":  "=quattro!$A$1:$B$3",
+                         "name globale":  "=due!$A$1",
+                         "name quattro!locale":  "=quattro!$A$1",
+                         "name solo":  "=#REF!$A$1",
+                         "name tutti":  "=uno:due!$A$1",
+                         "name quattro!Z_B8F777EE_5B4A_45C5_9B93_4BF601F6ECE9_.wvu.PrintArea":  "=quattro!$A$1:$B$3",
+                         "active":  "quattro",
+                         "link":  "tre!A1"
+                     },
+    "failed":  [
+
+               ]
+}

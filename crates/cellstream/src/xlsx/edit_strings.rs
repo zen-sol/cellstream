@@ -291,14 +291,20 @@ impl SharedCell {
 
 /// Marks in `strings` the entries that the Sheet part read by `xml` uses, of a
 /// Sheet `sheet` without changes, and in `formats` a cell format that it does
-/// not have.
+/// not have. Without `formats` the Sheet is a removed one, whose entries go if
+/// no other one uses them.
 pub(super) fn mark_used<B: BufRead>(
     mut xml: XmlReader<B>,
     sheet: &str,
     strings: &mut Strings,
-    formats: &mut CellFormats,
+    mut formats: Option<&mut CellFormats>,
     budget: &mut MemoryBudget,
 ) -> Result<()> {
+    let goes = formats.is_none();
+    let mut note = |element: &Element<'_>, name, at: &dyn Fn() -> Location| match &mut formats {
+        Some(formats) => formats.note(element, name, at),
+        None => Ok(()),
+    };
     let location = |at: Option<(u32, u32)>| {
         let location = Location::default().with_sheet(sheet);
         match at {
@@ -325,17 +331,17 @@ pub(super) fn mark_used<B: BufRead>(
                     3 => {
                         in_row = in_data && element.is(MAIN_NS, "row");
                         if in_row {
-                            formats.note(&element, "s", || location(None))?;
+                            note(&element, "s", &|| location(None))?;
                         } else if element.is(MAIN_NS, "col") {
-                            formats.note(&element, "style", || location(None))?;
+                            note(&element, "style", &|| location(None))?;
                         }
                     }
                     4 if in_row && element.is(MAIN_NS, "c") => {
-                        cell = SharedCell::of(&element, false)?;
+                        cell = SharedCell::of(&element, goes)?;
                         at = element
                             .attribute(None, "r")?
                             .and_then(|r| parse_reference(r.trim()));
-                        formats.note(&element, "s", || location(at))?;
+                        note(&element, "s", &|| location(at))?;
                     }
                     5 => {
                         if let Some(cell) = &mut cell {

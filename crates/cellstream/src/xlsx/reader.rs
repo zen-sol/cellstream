@@ -195,6 +195,7 @@ impl<R: Read + Seek> Reader<R> {
             parts,
             date1904,
             strict,
+            places: _,
             tabs: _,
         } = book;
         // Spec §9.1: missing Theme and styles.xml are tolerated.
@@ -758,6 +759,13 @@ impl Relationships {
             .map(|relationship| (relationship.kind.as_str(), relationship.target.as_deref()))
     }
 
+    /// The id and the target of each relationship.
+    pub(super) fn ids(&self) -> impl Iterator<Item = (&str, Option<&str>)> {
+        self.list
+            .iter()
+            .map(|relationship| (relationship.id.as_str(), relationship.target.as_deref()))
+    }
+
     /// The target of the first relationship of type `kind`.
     fn target_of(&self, kind: &str) -> Option<String> {
         self.list
@@ -818,6 +826,8 @@ pub(super) struct WorkbookPart {
     /// The index of the active one among `sheets`, 0 if it is not there.
     active: usize,
     pub(super) parts: Vec<Option<String>>,
+    /// The place of each of `sheets` among the `<sheet>`.
+    pub(super) places: Vec<usize>,
     date1904: bool,
     pub(super) strict: bool,
     /// How many `<sheet>` it has, also of the kinds that are skipped: what
@@ -853,13 +863,14 @@ fn read_workbook<R: Read + Seek>(
         sheets: Vec::new(),
         active: 0,
         parts: Vec::new(),
+        places: Vec::new(),
         date1904: false,
         strict: false,
         tabs: 0,
     };
     // The Sheets stay with the Reader: the charges, of the strings and of
-    // the capacity of the two lists, are given back only if reading fails.
-    let mut charges = [Charge::default(), Charge::default(), Charge::default()];
+    // the capacity of the three lists, are given back only if reading fails.
+    let mut charges = <[Charge; 4]>::default();
     let read = parse_workbook(
         &mut xml,
         part,
@@ -884,7 +895,7 @@ fn parse_workbook<B: std::io::BufRead>(
     relationships: &Relationships,
     budget: &mut MemoryBudget,
     workbook: &mut WorkbookPart,
-    charges: &mut [Charge; 3],
+    charges: &mut [Charge; 4],
 ) -> Result<()> {
     let mut depth = 0_usize;
     let mut in_sheets = false;
@@ -982,7 +993,8 @@ fn parse_workbook<B: std::io::BufRead>(
         };
         if let Some((name, visibility, kind, target)) = sheet {
             let len = name.len() + target.as_ref().map_or(0, String::len);
-            let [strings, sheets, parts] = &mut *charges;
+            let place = workbook.tabs.saturating_sub(1);
+            let [strings, sheets, parts, places] = &mut *charges;
             strings
                 .add(budget, len)
                 .and_then(|()| {
@@ -993,6 +1005,7 @@ fn parse_workbook<B: std::io::BufRead>(
                     )
                 })
                 .and_then(|()| parts.push(&mut workbook.parts, target, budget))
+                .and_then(|()| places.push(&mut workbook.places, place, budget))
                 .map_err(|error| error.at_part(part))?;
         }
     }

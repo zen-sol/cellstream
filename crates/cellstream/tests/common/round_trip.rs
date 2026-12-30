@@ -24,9 +24,9 @@ use std::io::Cursor;
 
 use cellstream::{
     ArrayKind, CellInput, CellRange, CsvOptions, Date, DateTime, DocumentProperties, Duration,
-    EditOptions, Editor, ErrorValue, Font, Format, HAlign, PageOrientation, ReadOptions, Reader,
-    RichText, SaveOptions, Script, SheetOptions, SheetVisibility, Style, TextRun, Underline,
-    VAlign, Value, WriteOptions, Writer,
+    EditOptions, Editor, ErrorKind, ErrorValue, Font, Format, HAlign, PageOrientation, ReadOptions,
+    Reader, RichText, SaveOptions, Script, SheetOptions, SheetVisibility, Style, TextRun,
+    Underline, VAlign, Value, WriteOptions, Writer,
 };
 use proptest::prelude::*;
 use proptest::test_runner::TestCaseError;
@@ -386,6 +386,65 @@ pub(crate) fn check_renamed(format: Format, workbook: &Workbook) -> Result<(), T
     );
     prop_assert_eq!(cited(back)?, cited(bytes)?);
     Ok(())
+}
+
+/// Removes the first Sheet of `workbook`, written in `format`, with an Editor:
+/// the others read back as they were, without any Cached Result, unless a
+/// Formula of theirs cites it (§9.6).
+pub(crate) fn check_removed(format: Format, workbook: &Workbook) -> Result<(), TestCaseError> {
+    let bytes = write(format, workbook).map_err(|error| fail("write", &error))?;
+    let mut expected = read(format, bytes.clone()).map_err(TestCaseError::fail)?;
+    let gone = expected.sheets.remove(0);
+    let visible = |sheet: &Sheet| sheet.visibility == SheetVisibility::Visible;
+    let first_visible = expected.sheets.iter().position(visible);
+    let mut editor = Editor::open(Cursor::new(bytes), EditOptions::default())
+        .map_err(|error| fail("open", &error))?;
+    if let Err(error) = editor.remove_sheet(0) {
+        prop_assert_eq!(error.kind(), ErrorKind::Usage, "{}", error);
+        prop_assert_eq!(first_visible, None);
+        return Ok(());
+    }
+    let name = gone.name.to_lowercase();
+    let mentions = |cell: &Cell| {
+        let text = cell.formula.as_ref().map(|formula| &formula.text);
+        text.is_some_and(|text| text.replace("''", "'").to_lowercase().contains(&name))
+    };
+    let saved = match editor.save(Vec::new(), SaveOptions::default()) {
+        Ok(saved) => saved,
+        Err(error) => {
+            prop_assert_eq!(error.kind(), ErrorKind::EditRefused, "{}", error);
+            let mut cells = expected
+                .sheets
+                .iter()
+                .flat_map(|sheet| sheet.cells.values());
+            prop_assert!(cells.any(mentions), "{}", error);
+            return Ok(());
+        }
+    };
+    expected.active = match expected.active {
+        Some(0) => first_visible,
+        active => active.map(|active| active - 1),
+    };
+    expected.sheets.iter_mut().for_each(drop_cached_results);
+    let read = read(format, saved).map_err(TestCaseError::fail)?;
+    for (expected, read) in expected.sheets.iter_mut().zip(&read.sheets) {
+        // Nothing is left of a Cell of an array that had only its result.
+        expected.cells.retain(|_, cell| {
+            let styled = cell.style != Some(Style::default());
+            cell.formula.is_some() || styled || cell.value != Owned::Empty
+        });
+        // A range of Sheets that started or ended at it is shorter.
+        for (at, cell) in expected.cells.iter_mut().filter(|(_, cell)| mentions(cell)) {
+            let read = read.cells.get(at).and_then(|cell| cell.formula.as_ref());
+            if let (Some(formula), Some(read)) = (&mut cell.formula, read) {
+                formula.text.clone_from(&read.text);
+                formula.canonical.clone_from(&read.canonical);
+            }
+        }
+    }
+    let formats = [format];
+    let comparable = |read| without_run_colors(workbook, &formats, read);
+    same(&comparable(&expected), &comparable(&read), &formats)
 }
 
 /// Writes `workbook` in `format`, changes its Cells and those of `edits` with

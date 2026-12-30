@@ -3,7 +3,7 @@
 
 use std::cell::Cell;
 use std::collections::btree_map::Entry;
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt;
 use std::io::{self, BufRead, BufReader, BufWriter, Cursor, Read, Seek, Write};
 use std::marker::PhantomData;
@@ -18,9 +18,10 @@ use super::edit_merges::{MergeChange, MergeEdit, NEW_MERGE};
 use super::edit_metadata;
 use super::edit_names;
 use super::edit_properties::{PropertyEdit, PropertyPart, custom_ids};
+use super::edit_removed::{self, GoneSheet, GoneSheets, Removal};
 use super::edit_strings::{self, Added, RichFonts, Root, Strings, Text, edit_root};
 use super::edit_styles::{CellFormats, EDIT_ESTIMATE, StyleEdit, empty_part};
-use super::edit_titles::{self, Titles};
+use super::edit_titles::{self, TitledSheets, Titles};
 use super::edit_widths::{NewWidths, WIDTH_ESTIMATE, WidthEdit, give_widths};
 use super::encrypt::Sink;
 use super::package::{
@@ -112,9 +113,13 @@ pub struct Editor<R> {
     /// The empty Worksheet part of each new Sheet, by its index, which its
     /// changes are written over as if the file had it.
     new_sheets: BTreeMap<usize, String>,
-    /// The new names of the Sheets, which `sheets` has already.
+    /// The new names of the Sheets, which `sheets` has already, and the
+    /// removed ones, which it has no more.
     renames: Renames,
-    /// The new Sheet that the Workbook opens on, if any.
+    /// The number of each Sheet, as [`GoneSheets`] counts them.
+    numbers: Vec<usize>,
+    gone: GoneSheets,
+    /// The new Sheet that the Workbook opens on, if any, by its number.
     active: ActiveSheet,
     /// How many `<sheet>` the Workbook part has.
     tabs: usize,
@@ -259,6 +264,23 @@ fn write_failed(error: io::Error) -> Error {
     Error::io("cannot write a temporary file", error)
 }
 
+/// The first visible worksheet of `sheets`, or the first of all (spec §9.6).
+fn first_worksheet(sheets: &[SheetInfo]) -> Option<usize> {
+    let worksheet = |s: &SheetInfo| s.kind() == SheetKind::Worksheet;
+    let visible = |s: &SheetInfo| worksheet(s) && s.visibility() == SheetVisibility::Visible;
+    let first = sheets.iter().position(visible);
+    first.or_else(|| sheets.iter().position(worksheet))
+}
+
+/// `map`, by the index of a Sheet, without that of the Sheet `gone`: those of
+/// the ones after it go down by one.
+fn without_sheet<V>(map: &mut BTreeMap<usize, V>, gone: usize) -> Option<V> {
+    let mut after = map.split_off(&gone);
+    let removed = after.remove(&gone);
+    map.extend(after.into_iter().map(|(sheet, value)| (sheet - 1, value)));
+    removed
+}
+
 /// A new Sheet as the Workbook part names it.
 struct SheetLink {
     /// Its index.
@@ -337,12 +359,7 @@ impl<R: Read + Seek> Editor<R> {
         let system = opened.book.date_system();
         let tabs = opened.book.tabs;
         let sheets = opened.book.sheets;
-        // Spec §9.6: the first visible worksheet, or the first of all.
-        let worksheet = |s: &SheetInfo| s.kind() == SheetKind::Worksheet;
-        let current = sheets
-            .iter()
-            .position(|s| worksheet(s) && s.visibility() == SheetVisibility::Visible)
-            .or_else(|| sheets.iter().position(worksheet));
+        let current = first_worksheet(&sheets);
         Ok(Self {
             zip: opened.zip,
             budget,
@@ -351,6 +368,8 @@ impl<R: Read + Seek> Editor<R> {
             parts: opened.book.parts,
             new_sheets: BTreeMap::new(),
             renames: Renames::default(),
+            numbers: opened.book.places,
+            gone: GoneSheets::default(),
             active: ActiveSheet::after(tabs),
             tabs,
             styles,
@@ -484,6 +503,7 @@ impl<R: Read + Seek> Editor<R> {
             }
         }
         self.parts.push(Some(self.new_sheet_part()));
+        self.numbers.push(self.active.next());
         self.new_sheets.insert(sheet, xml);
         self.sheets
             .push(SheetInfo::new(name.to_owned(), options.visibility));
@@ -558,6 +578,113 @@ impl<R: Read + Seek> Editor<R> {
         self.renames.push(old, new_name);
         if let Some(sheet) = self.sheets.get_mut(index) {
             sheet.rename(new_name.to_owned());
+        }
+        Ok(())
+    }
+
+    /// Removes the Sheet `sheet`, of any kind and also a new one, with all that
+    /// is in it: [`sheets`](Self::sheets) loses it at once, and those after it
+    /// go down by one index. If it was the current one, the first visible
+    /// worksheet is from now on, or the first worksheet if all are hidden. If
+    /// the Workbook opened on it, it opens on the first visible Sheet.
+    ///
+    /// What cites the Sheet elsewhere is never left broken:
+    /// [`save`](Self::save) refuses to remove a Sheet that a Formula of another
+    /// one cites, or a data validation, a conditional format, a sparkline, a
+    /// chart, a control or a pivot table, or that has slicers. It looks at the
+    /// Workbook with all its changes: a Formula that
+    /// [`set_cell`](Self::set_cell) replaces, before or after this call, does
+    /// not count. A defined name that cites only the Sheet goes with it, unless
+    /// something uses it; a range of Sheets that starts or ends at it, as in
+    /// `SUM(Data:End!A1)`, has those left. Links to it and texts, as in
+    /// `INDIRECT("Data!A1")`, stay and lead nowhere.
+    ///
+    /// A call takes the Cached Results of every Formula of the Workbook away,
+    /// as [`set_cell`](Self::set_cell).
+    ///
+    /// # Errors
+    ///
+    /// - [`ErrorKind::Usage`] for no such Sheet, and for the last one that is
+    ///   visible;
+    /// - [`ErrorKind::MemoryBudgetExceeded`] if the change does not fit.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use std::io::Cursor;
+    ///
+    /// use cellstream::{CellInput, EditOptions, ErrorKind, SaveOptions, WriteOptions};
+    ///
+    /// let mut writer = cellstream::xlsx::Writer::create(Vec::new(), WriteOptions::default())?;
+    /// writer.start_sheet("Data", &[])?;
+    /// writer.start_sheet("Summary", &[])?;
+    /// writer.add_row(0, [(0, CellInput::new(1.0).with_formula("=Data!A1"))], None)?;
+    /// let file = Cursor::new(writer.finish()?);
+    ///
+    /// let mut editor = cellstream::xlsx::Editor::open(file.clone(), EditOptions::default())?;
+    /// editor.remove_sheet("Data")?;
+    /// assert_eq!(editor.sheets()[0].name(), "Summary");
+    /// // Summary!A1 cites it.
+    /// let error = editor.save(Vec::new(), SaveOptions::default()).unwrap_err();
+    /// assert_eq!(error.kind(), ErrorKind::EditRefused);
+    ///
+    /// let mut editor = cellstream::xlsx::Editor::open(file, EditOptions::default())?;
+    /// editor.remove_sheet("Data")?;
+    /// editor.set_cell(0, 0, CellInput::new(1.0))?;
+    /// editor.save(Vec::new(), SaveOptions::default())?;
+    /// # Ok::<(), cellstream::Error>(())
+    /// ```
+    pub fn remove_sheet<'a>(&mut self, sheet: impl Into<SheetSelector<'a>>) -> Result<()> {
+        self.poisoned.check()?;
+        let index = find_sheet(&self.sheets, sheet.into())?;
+        let visible = |sheet: &SheetInfo| sheet.visibility() == SheetVisibility::Visible;
+        let mut others = self.sheets.iter().enumerate();
+        if !others.any(|(at, sheet)| at != index && visible(sheet)) {
+            return Err(Error::new(
+                ErrorKind::Usage,
+                "the last visible Sheet of the Workbook cannot be removed",
+            ));
+        }
+        let name = self.sheets.get(index).map_or("", SheetInfo::name);
+        let part = self.parts.get(index).cloned().flatten();
+        let bytes = Renames::estimate(name, "") + part.as_ref().map_or(0, String::len);
+        self.changes_charge.add(&mut self.budget, bytes)?;
+
+        let number = self.numbers.remove(index);
+        let info = self.sheets.remove(index);
+        self.parts.remove(index);
+        self.renames.remove(info.name(), number);
+        self.gone.numbers.insert(number);
+        if number < self.tabs {
+            let kind = info.kind();
+            self.gone.of_file.insert(number, GoneSheet { part, kind });
+        }
+        self.active.remove(number);
+        self.current = match self.current {
+            Some(current) if current == index => first_worksheet(&self.sheets),
+            Some(current) if current > index => Some(current - 1),
+            current => current,
+        };
+
+        // Its changes go, and those of the Sheets after it take their index.
+        without_sheet(&mut self.new_sheets, index);
+        without_sheet(&mut self.added, index);
+        without_sheet(&mut self.widths, index);
+        if let Some((_, mut charge)) = without_sheet(&mut self.merges, index) {
+            charge.clear(&mut self.budget);
+        }
+        self.style_edits.retain_mut(|edit| {
+            let stays = edit.sheet != index;
+            edit.sheet -= usize::from(edit.sheet > index);
+            stays
+        });
+        for ((sheet, row, column), change) in self.changes.split_off(&(index, 0, 0)) {
+            if sheet == index {
+                let bytes = CHANGE_ESTIMATE + change.bytes();
+                self.changes_charge.give_back(&mut self.budget, bytes);
+            } else {
+                self.changes.insert((sheet - 1, row, column), change);
+            }
         }
         Ok(())
     }
@@ -1091,24 +1218,34 @@ impl<R: Read + Seek> Editor<R> {
     }
 
     /// The list of the Sheets in the Extended File Properties part, which the
-    /// save writes anew if there are new ones and the file has it.
-    fn titles(&mut self) -> Result<Option<Titles>> {
+    /// save writes anew if the file has it and the Sheets change, as in
+    /// `renames`.
+    fn titles(&mut self, renames: &Renames) -> Result<Option<Titles>> {
         let [_, (name, _), _] = &self.property_parts;
-        if self.new_sheets.is_empty() || !self.zip.has(name) {
+        if self.new_sheets.is_empty() && renames.is_empty() || !self.zip.has(name) {
             return Ok(None);
         }
         let entry = self.zip.entry(name)?;
         let entry = entry.ok_or_else(|| corrupt(name, "the part is missing"))?;
         let xml = XmlReader::keeping_raw(BufReader::new(entry), name)?;
-        let (mut old, mut new) = (HashSet::new(), Vec::new());
+        let worksheet = |kind| kind == SheetKind::Worksheet;
+        let (mut old, mut new) = (HashMap::new(), Vec::new());
         for (at, sheet) in self.sheets.iter().enumerate() {
             if self.new_sheets.contains_key(&at) {
                 new.push(sheet.name());
-            } else if sheet.kind() == SheetKind::Worksheet {
-                old.insert(sheet.name());
+            } else {
+                old.insert(sheet.name(), worksheet(sheet.kind()));
             }
         }
-        edit_titles::with_sheets(xml, &old, &new, &mut self.changes_charge, &mut self.budget)
+        let gone = self.gone.of_file.iter();
+        let gone = gone.filter(|(_, sheet)| worksheet(sheet.kind));
+        let sheets = TitledSheets {
+            old,
+            gone: gone.map(|(number, _)| *number).collect(),
+            new,
+            renames,
+        };
+        edit_titles::with_sheets(xml, &sheets, &mut self.changes_charge, &mut self.budget)
     }
 
     /// The parts of the Document Properties that the save writes anew, that of
@@ -1271,8 +1408,19 @@ impl<R: Read + Seek> Editor<R> {
     /// which cell formats they add.
     #[expect(clippy::too_many_lines, reason = "one branch per kind of part")]
     fn write_entries<W: Write>(&mut self, copy: &mut ZipArchive<W>) -> Result<()> {
+        let mut removal = Removal::default();
         if !self.renames.is_empty() {
-            self.rename_in_parts()?;
+            let names = self.sheets.iter().map(|sheet| sheet.name().to_owned());
+            self.renames.sheets = self.numbers.iter().copied().zip(names).collect();
+            let mut package = edit_removed::Package {
+                zip: &mut self.zip,
+                workbook: &self.workbook,
+                kept: &self.parts,
+            };
+            // Held until the Editor closes.
+            let (charge, budget) = (&mut self.changes_charge, &mut self.budget);
+            removal = Removal::read(&mut package, &self.gone, &mut self.renames, charge, budget)?;
+            self.rename_in_parts(&removal)?;
             self.rename_in_changes()?;
         }
         let Plan {
@@ -1285,6 +1433,8 @@ impl<R: Read + Seek> Editor<R> {
             mut changed,
             unchanged,
         } = self.plan()?;
+        writing.deselect |= removal.active;
+        self.drop_strings(&mut writing)?;
         // Spec §9.6: a chain with a Cell that has no Formula any more makes
         // Excel refuse the file.
         let gone = self.chain.clone().filter(|_| writing.recalculate);
@@ -1312,7 +1462,7 @@ impl<R: Read + Seek> Editor<R> {
             relationship: Some((&link.id, kind)),
         }));
         let linked = new_parts.iter().any(|part| part.relationship.is_some());
-        let titles = self.titles()?;
+        let titles = self.titles(&writing.renames)?;
         let titles = titles.as_ref();
         let properties = self.property_writes(titles);
         let documents = new_documents(&properties, self.strict);
@@ -1338,12 +1488,12 @@ impl<R: Read + Seek> Editor<R> {
             let property = properties
                 .iter()
                 .find(|write| !write.new && part_key(&write.name) == key);
-            if gone_key.as_ref() == Some(&key) {
+            if gone_key.as_ref() == Some(&key) || removal.has(&key) {
             } else if let Some(write) = property {
                 self.write_properties(copy, write, titles)?;
             } else if related && key == part_key(PACKAGE_RELATIONSHIPS) {
                 let (_, documents) = new_parts.split_at(workbook_parts);
-                self.edit_relationships(copy, &name, documents, false)?;
+                self.edit_relationships(copy, &name, documents, None)?;
             } else if let Some(&(_, at)) = growing.iter().find(|(part, _)| *part == key) {
                 grown_entries.push((index, name, at));
             } else if styles.as_ref() == Some(&key) {
@@ -1371,11 +1521,16 @@ impl<R: Read + Seek> Editor<R> {
                 let entry = entry.ok_or_else(|| corrupt(&name, "the part is missing"))?;
                 let xml = XmlReader::keeping_raw(BufReader::new(entry), &name)?;
                 rewrite::deselect(xml, copy, &name, &mut self.budget)?;
-            } else if (!new_parts.is_empty() || gone.is_some()) && key == part_key(CONTENT_TYPES) {
-                self.edit_content_types(copy, &name, &new_parts, gone.as_deref())?;
-            } else if (linked || gone.is_some()) && key == rels_key {
+            } else if (!new_parts.is_empty() || gone.is_some() || !self.gone.of_file.is_empty())
+                && key == part_key(CONTENT_TYPES)
+            {
+                self.edit_content_types(copy, &name, &new_parts, (gone.as_deref(), &removal))?;
+            } else if (linked || gone.is_some() || !removal.relationships.is_empty())
+                && key == rels_key
+            {
                 let (workbook, _) = new_parts.split_at(workbook_parts);
-                self.edit_relationships(copy, &name, workbook, gone.is_some())?;
+                let gone = (gone.is_some(), &removal);
+                self.edit_relationships(copy, &name, workbook, Some(gone))?;
             } else {
                 self.copy_entry(copy, index)?;
             }
@@ -1384,7 +1539,7 @@ impl<R: Read + Seek> Editor<R> {
             self.rewrite_sheet(copy, &link.part, link.sheet, &mut writing)?;
         }
         if let Some(entry) = workbook_entry {
-            self.write_workbook(copy, entry, &writing, &sheets)?;
+            self.write_workbook(copy, entry, &writing, (&sheets, &removal))?;
         }
         self.write_tables(copy, grown_entries, &writing.tables)?;
         for write in properties.iter().filter(|write| write.new) {
@@ -1431,9 +1586,27 @@ impl<R: Read + Seek> Editor<R> {
         Ok(BufReader::new(entry))
     }
 
-    /// Gives the renamed Sheets their new names in every part that cites them:
-    /// from now on `zip` gives those parts so.
-    fn rename_in_parts(&mut self) -> Result<()> {
+    /// Marks the texts of the removed Sheets, which go from the table with
+    /// them if no other one uses them (spec §9.6).
+    fn drop_strings(&mut self, writing: &mut Writing) -> Result<()> {
+        for sheet in self.gone.of_file.values() {
+            let Some(part) = sheet.part.as_deref() else {
+                continue;
+            };
+            // Another Sheet may be in the same part, and then it is read too.
+            if let Some(entry) = self.zip.entry(part)? {
+                let xml = XmlReader::new(BufReader::new(entry), part);
+                let strings = &mut writing.strings;
+                edit_strings::mark_used(xml, "", strings, None, &mut self.budget)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Gives the renamed Sheets their new names in every part that cites them,
+    /// but those of `removal`, and refuses what cites a removed one: from now
+    /// on `zip` gives those parts so.
+    fn rename_in_parts(&mut self, removal: &Removal) -> Result<()> {
         let mut out = None::<BufWriter<TempFile>>;
         let (mut parts, mut start) = (Vec::new(), 0);
         for index in 0..self.zip.names().count() {
@@ -1447,18 +1620,19 @@ impl<R: Read + Seek> Editor<R> {
                 let xml = ["xml", "rels", "vml"];
                 xml.iter().any(|xml| extension.eq_ignore_ascii_case(xml))
             });
-            if !is_xml && sheet.is_none() && key != part_key(&self.workbook) {
+            let known = is_xml || sheet.is_some() || key == part_key(&self.workbook);
+            if !known || removal.has(&key) {
                 continue;
             }
             // Most parts cite no renamed Sheet: they are only read.
-            if !self.rename_in_part(&name, sheet, None)? {
+            if !self.rename_in_part(&name, sheet, removal, None)? {
                 continue;
             }
             let out = match &mut out {
                 Some(out) => out,
                 none => none.insert(BufWriter::new(self.temp.file()?)),
             };
-            self.rename_in_part(&name, sheet, Some(out))?;
+            self.rename_in_part(&name, sheet, removal, Some(out))?;
             let end = out.stream_position().map_err(write_failed)?;
             parts.push((name, end - start));
             start = end;
@@ -1478,12 +1652,37 @@ impl<R: Read + Seek> Editor<R> {
         &mut self,
         name: &str,
         sheet: Option<usize>,
+        removal: &Removal,
         out: Option<&mut dyn Write>,
     ) -> Result<bool> {
         let xml = XmlReader::keeping_raw(self.part_xml(name)?, name)?;
-        let title = sheet.and_then(|sheet| Some(self.sheets.get(sheet)?.name()));
-        let renamed = edit_names::rename(xml, name, title, &self.renames, out, &mut self.budget);
-        match renamed {
+        let changes = &self.changes;
+        let is_changed = |row, column| {
+            let Some(sheet) = sheet else {
+                return false;
+            };
+            // Itself, or with a new array over it.
+            let mut of_sheet = changes.range((sheet, 0, 0)..(sheet + 1, 0, 0));
+            changes.contains_key(&(sheet, row, column))
+                || of_sheet.any(|(_, change)| {
+                    let range = change.array.map(|(_, range)| range);
+                    range.is_some_and(|range| {
+                        (range.first_row()..=range.last_row()).contains(&row)
+                            && (range.first_column()..=range.last_column())
+                                .any(|c| u32::from(c) == column)
+                    })
+                })
+        };
+        let title =
+            |sheet: usize| Some((self.sheets.get(sheet)?.name(), *self.numbers.get(sheet)?));
+        let source = edit_names::Source {
+            name,
+            sheet: sheet.and_then(title),
+            renames: &self.renames,
+            gone: removal,
+            changed: &is_changed,
+        };
+        match edit_names::rename(xml, &source, out, &mut self.budget) {
             // Excel reads the HTML of old notes, such as a `<br>` alone, where
             // only a control cites a Sheet.
             Err(error)
@@ -1494,8 +1693,8 @@ impl<R: Read + Seek> Editor<R> {
                 if edit_names::has_controls(&mut bytes)
                     .map_err(|error| entry_error(name, &error))?
                 {
-                    let why = "the controls of a Sheet, which may cite a renamed one, cannot be \
-                               read";
+                    let why = "the controls of a Sheet, which may cite a renamed or removed one, \
+                               cannot be read";
                     return Err(Error::new(ErrorKind::EditRefused, why).at_part(name));
                 }
                 Ok(false)
@@ -1509,7 +1708,7 @@ impl<R: Read + Seek> Editor<R> {
     fn rename_in_changes(&mut self) -> Result<()> {
         for (&(sheet, row, column), change) in &mut self.changes {
             let before = change.bytes();
-            let grown = change.rename(&self.renames).and_then(|()| {
+            let grown = change.rename(&self.renames, sheet).and_then(|()| {
                 let grown = change.bytes().saturating_sub(before);
                 self.changes_charge.add(&mut self.budget, grown)
             });
@@ -1654,26 +1853,30 @@ impl<R: Read + Seek> Editor<R> {
 
     /// Writes to `copy` the Workbook part, the entry `name` at `index`, of a
     /// Workbook whose Cached Results go: it takes the new Sheets of `links`,
-    /// and computes again when it opens, unless it has no Formula. Without
-    /// either it stays as it is.
+    /// loses the removed ones with what goes with them, and computes again when
+    /// it opens, unless it has no Formula. Without any of them it stays as it
+    /// is.
     fn write_workbook<W: Write>(
         &mut self,
         copy: &mut ZipArchive<W>,
         (index, name): (usize, String),
         writing: &Writing,
-        links: &[SheetLink],
+        (links, removal): (&[SheetLink], &Removal),
     ) -> Result<()> {
-        if !writing.formulas && links.is_empty() {
-            return self.copy_entry(copy, index);
-        }
-        let sheet = |link: &'_ SheetLink| self.sheets.get(link.sheet);
+        let sheets = links.iter().filter_map(|link| {
+            let number = *self.numbers.get(link.sheet)?;
+            Some((number, self.sheets.get(link.sheet)?, link.id.as_str()))
+        });
+        let visible = |sheet: &SheetInfo| sheet.visibility() == SheetVisibility::Visible;
+        let first_visible = self.sheets.iter().position(visible);
+        let first_visible = first_visible.and_then(|at| self.numbers.get(at));
         let edit = WorkbookEdit {
             calculate: writing.formulas,
             features: writing.calc_features,
-            sheets: links
-                .iter()
-                .filter_map(|link| Some((sheet(link)?, link.id.as_str())))
-                .collect(),
+            sheets: sheets.collect(),
+            gone: &self.gone,
+            removal,
+            first_visible: first_visible.copied().unwrap_or(0),
             relationships: if self.strict {
                 STRICT_RELATIONSHIPS_NS
             } else {
@@ -1682,6 +1885,9 @@ impl<R: Read + Seek> Editor<R> {
             active: self.active.chosen(),
             tabs: self.tabs,
         };
+        if edit.is_empty() {
+            return self.copy_entry(copy, index);
+        }
         let entry = self.zip.entry(&name)?;
         let entry = entry.ok_or_else(|| corrupt(&name, "the part is missing"))?;
         let xml = XmlReader::keeping_raw(BufReader::new(entry), &name)?;
@@ -1961,7 +2167,7 @@ impl<R: Read + Seek> Editor<R> {
             };
             let xml = XmlReader::new(BufReader::new(entry), part);
             let title = self.sheets.get(sheet).map_or("", SheetInfo::name);
-            let (strings, formats) = (&mut writing.strings, &mut writing.formats);
+            let (strings, formats) = (&mut writing.strings, Some(&mut writing.formats));
             edit_strings::mark_used(xml, title, strings, formats, &mut self.budget)?;
         }
         Ok(())
@@ -1987,13 +2193,13 @@ impl<R: Read + Seek> Editor<R> {
     }
 
     /// Writes to `copy` the content types part `name` with those of `new`
-    /// and without that of the part `gone`.
+    /// and without those of the part `gone` and of `removal`.
     fn edit_content_types<W: Write>(
         &mut self,
         copy: &mut ZipArchive<W>,
         name: &str,
         new: &[NewPart<'_>],
-        gone: Option<&str>,
+        (gone, removal): (Option<&str>, &Removal),
     ) -> Result<()> {
         let elements: Vec<String> = new
             .iter()
@@ -2026,20 +2232,21 @@ impl<R: Read + Seek> Editor<R> {
                             .map(|part| part.name)
                             .chain(gone)
                             .any(|part| found.eq_ignore_ascii_case(part))
-                    })
+                    }) || removal.has(&part_key(&found))
                 });
             Ok(left.then(String::new))
         })
     }
 
     /// Writes to `copy` the relationships part `name` of the Workbook with
-    /// those of `new`, and without that of the calculation chain if it goes.
+    /// those of `new`, and without that of the calculation chain if it goes,
+    /// as `gone` says, and those that go with the removed Sheets.
     fn edit_relationships<W: Write>(
         &mut self,
         copy: &mut ZipArchive<W>,
         name: &str,
         new: &[NewPart<'_>],
-        unchain: bool,
+        gone: Option<(bool, &Removal)>,
     ) -> Result<()> {
         let elements: Vec<String> = new
             .iter()
@@ -2063,12 +2270,17 @@ impl<R: Read + Seek> Editor<R> {
         let entry = entry.ok_or_else(|| corrupt(name, "the part is missing"))?;
         let xml = XmlReader::keeping_raw(BufReader::new(entry), name)?;
         edit_root(xml, copy, name, &root, &mut self.budget, |child| {
+            let Some((unchain, removal)) = gone else {
+                return Ok(None);
+            };
             // Transitional or Strict.
             let chain = unchain
                 && child
                     .attribute(None, "Type")?
                     .is_some_and(|kind| kind.ends_with("/relationships/calcChain"));
-            Ok(chain.then(String::new))
+            let id = child.attribute(None, "Id")?;
+            let goes = id.is_some_and(|id| removal.relationships.contains(&*id));
+            Ok((chain || goes).then(String::new))
         })
     }
 

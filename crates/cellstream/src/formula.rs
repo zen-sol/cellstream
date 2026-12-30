@@ -15,7 +15,9 @@ mod scope;
 mod tests;
 
 pub(crate) use parser::{MAX_NESTING, can_call, is_name};
-pub(crate) use rename::{Unreadable, rename_place, rename_sheets};
+pub(crate) use rename::{
+    Unreadable, cites_only_gone, rename_place, rename_sheets, split_place, uses_gone_name,
+};
 
 use self::ast::{
     Area, Argument, At, Call, Constant, Expr, Formula, Name, OperandKind, Reference, Scope, Sheets,
