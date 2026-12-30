@@ -294,12 +294,13 @@ impl<R: Read + Seek> Editor<R> {
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::UnsupportedFormat`] for ods and xls, for now, and those of
-    /// [`xlsx::Editor::set_column_widths`].
+    /// [`ErrorKind::UnsupportedFormat`] for xls, for now, and those of
+    /// [`xlsx::Editor::set_column_widths`] and
+    /// [`ods::Editor::set_column_widths`].
     pub fn set_column_widths(&mut self, widths: &[(u16, Option<f64>)]) -> Result<()> {
         match self {
             Self::Xlsx(editor) => editor.set_column_widths(widths),
-            Self::Ods(_) => Err(no_widths("ods")),
+            Self::Ods(editor) => editor.set_column_widths(widths),
             Self::Xls(_) => Err(no_widths("xls")),
             Self::Csv(_) => Err(no_widths("csv")),
         }
@@ -311,12 +312,13 @@ impl<R: Read + Seek> Editor<R> {
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::UnsupportedFormat`] for ods and xls, for now, and those of
-    /// [`xlsx::Editor::set_default_column_width`].
+    /// [`ErrorKind::UnsupportedFormat`] for xls, for now, and those of
+    /// [`xlsx::Editor::set_default_column_width`] and
+    /// [`ods::Editor::set_default_column_width`].
     pub fn set_default_column_width(&mut self, width: Option<f64>) -> Result<()> {
         match self {
             Self::Xlsx(editor) => editor.set_default_column_width(width),
-            Self::Ods(_) => Err(no_widths("ods")),
+            Self::Ods(editor) => editor.set_default_column_width(width),
             Self::Xls(_) => Err(no_widths("xls")),
             Self::Csv(_) => Err(no_widths("csv")),
         }

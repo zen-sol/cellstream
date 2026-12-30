@@ -11,6 +11,7 @@ use std::ops::Range;
 
 use super::append::{Added, Placed, refused_by_pivot};
 use super::edit_styles::{self, Look, NewStyles, Origin};
+use super::edit_widths::ColumnEdit;
 use super::package::Out;
 use super::sheet::{RowStart, TABLE_DEPTH, default_style, is_constant, place, repeated, row_start};
 use super::styles::CellStyles;
@@ -105,6 +106,8 @@ pub(super) struct Edits<'a> {
     pub(super) styles: Option<&'a mut NewStyles>,
     /// The added rows and what they may meet.
     pub(super) placed: &'a mut Placed,
+    /// The changed column widths of each Sheet, by its index.
+    pub(super) widths: &'a BTreeMap<usize, ColumnEdit>,
 }
 
 impl Edits<'_> {
@@ -195,7 +198,7 @@ const PREFIXES: [(&str, &str); 4] = [
 /// do not make.
 // shortcut: a part that gives one of them another namespace gets it twice or
 // changed on that Cell; choose other names if a program ever writes that.
-fn declarations(element: &Element<'_>) -> String {
+pub(super) fn declarations(element: &Element<'_>) -> String {
     let mut xml = String::new();
     for (prefix, namespace) in PREFIXES {
         if !element.prefix_is(&format!("{prefix}:x"), namespace) {
@@ -915,6 +918,8 @@ struct Table {
     // shortcut: a scan for each row and Cell that may change; index them if a
     // save with thousands of them shows up.
     new: Vec<CellRange>,
+    /// The changes of the column widths, until the rows.
+    widths: Option<ColumnEdit>,
 }
 
 /// The column `first`, if it is one of the grid.
@@ -966,6 +971,7 @@ impl Table {
     fn new(element: &Element<'_>, index: usize, sheet: String, edits: &Edits<'_>) -> Self {
         let empty = element.is_self_closing();
         let recalculate = edits.recalculate();
+        let widths = edits.widths.get(&index).cloned();
         let edits = edits.restyled;
         Self {
             recalculate,
@@ -973,6 +979,7 @@ impl Table {
             merges: Arrays::default(),
             ranges_charge: Charge::default(),
             new: Vec::new(),
+            widths,
             index,
             sheet,
             declarations: declarations(element),
@@ -1044,6 +1051,60 @@ impl Table {
         let row = rows.iter().any(|name| element.is(TABLE_NS, name))
             || element.is(TEXT_NS, "soft-page-break");
         self.has_rows && !row || element.is(TABLE_NS, "named-expressions")
+    }
+
+    /// Writes what goes before `element`, a child of the table: the columns
+    /// come before the rows (ODF 1.4 Part 3 §9.1.2).
+    fn before(
+        &mut self,
+        element: &Element<'_>,
+        styles: Option<&mut NewStyles>,
+        out: &mut Chunks<'_, '_>,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        let rows = [
+            "table-row",
+            "table-row-group",
+            "table-rows",
+            "table-header-rows",
+            "named-expressions",
+        ];
+        if rows.iter().any(|name| element.is(TABLE_NS, name)) {
+            self.end_columns(styles, out, budget)?;
+        }
+        Ok(())
+    }
+
+    /// Takes the `table:table-column` `element`, and returns what takes the
+    /// place of its start tag, `None` if it stays.
+    fn column_element(
+        &mut self,
+        element: &Element<'_>,
+        styles: Option<&mut NewStyles>,
+        budget: &mut MemoryBudget,
+    ) -> Result<Option<String>> {
+        let none = CellStyles::default();
+        let read = styles.as_ref().map_or(&none, |styles| &styles.read);
+        self.add_column(element, read, budget)?;
+        match self.widths.as_mut().zip(styles) {
+            Some((widths, styles)) => widths.element(element, styles, budget),
+            None => Ok(None),
+        }
+    }
+
+    /// Writes the columns that change past those of the table, once they are
+    /// over: at its first row, or at its end.
+    fn end_columns(
+        &mut self,
+        styles: Option<&mut NewStyles>,
+        out: &mut Chunks<'_, '_>,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        let Some((mut widths, styles)) = self.widths.take().zip(styles) else {
+            return Ok(());
+        };
+        let xml = widths.tail(&self.declarations, styles, budget)?;
+        out.write(xml.as_bytes(), budget)
     }
 
     /// The next row not looked at with a new content, if it is before `end`.
@@ -1617,6 +1678,19 @@ fn grown_range(element: &Element<'_>, placed: &Placed) -> Result<Option<String>>
     Ok(Some(tag))
 }
 
+/// Checks the changes against `element`, a child of the spreadsheet, if it is
+/// a pivot table or a database range, and returns the start tag that takes the
+/// place of that of one that the added rows have grown.
+fn range_element(element: &Element<'_>, edits: &Edits<'_>) -> Result<Option<String>> {
+    if element.is(TABLE_NS, "data-pilot-table") {
+        check_pivot(element, edits)?;
+    } else if element.is(TABLE_NS, "database-range") {
+        check_database_range(element, edits)?;
+        return grown_range(element, edits.placed);
+    }
+    Ok(None)
+}
+
 /// The lists of styles before the rows, in their order (ODF 1.4 Part 3
 /// §3.1.3.2).
 const LISTS: [&str; 2] = ["font-face-decls", "automatic-styles"];
@@ -1716,7 +1790,6 @@ pub(super) fn content<B: BufRead>(
         match xml.next(budget)? {
             XmlEvent::Start(element) => {
                 depth += 1;
-                let styles = edits.styles.as_ref().map_or(&none, |styles| &styles.read);
                 if depth == 2 {
                     if lists.start(&element, &mut out, budget)? {
                         continue;
@@ -1733,6 +1806,8 @@ pub(super) fn content<B: BufRead>(
                         continue;
                     }
                 } else if let Some(table) = table.as_mut().filter(|_| whole.is_none()) {
+                    table.before(&element, edits.styles.as_deref_mut(), &mut out, budget)?;
+                    let styles = edits.styles.as_ref().map_or(&none, |styles| &styles.read);
                     let at = || place(&table.sheet, table.next_row, None);
                     if element.is(TABLE_NS, "table-row") {
                         table.has_rows = true;
@@ -1751,18 +1826,17 @@ pub(super) fn content<B: BufRead>(
                     } else if element.is(TABLE_NS, "shapes") {
                         whole = Some(depth);
                     } else if element.is(TABLE_NS, "table-column") {
-                        table.add_column(&element, styles, budget)?;
+                        let new = edits.styles.as_deref_mut();
+                        if let Some(xml) = table.column_element(&element, new, budget)? {
+                            out.write(xml.as_bytes(), budget)?;
+                            continue;
+                        }
                     } else if depth == TABLE_DEPTH + 1 && table.ends_at(&element) {
                         table.new_rows(edits, &mut out, budget)?;
                     }
-                } else if in_spreadsheet && element.is(TABLE_NS, "data-pilot-table") {
-                    check_pivot(&element, edits)?;
-                } else if in_spreadsheet && element.is(TABLE_NS, "database-range") {
-                    check_database_range(&element, edits)?;
-                    if let Some(tag) = grown_range(&element, edits.placed)? {
-                        out.write(tag.as_bytes(), budget)?;
-                        continue;
-                    }
+                } else if in_spreadsheet && let Some(tag) = range_element(&element, edits)? {
+                    out.write(tag.as_bytes(), budget)?;
+                    continue;
                 }
             }
             XmlEvent::End => {
@@ -1772,6 +1846,7 @@ pub(super) fn content<B: BufRead>(
                 if depth == TABLE_DEPTH
                     && let Some(mut table) = table.take()
                 {
+                    table.end_columns(edits.styles.as_deref_mut(), &mut out, budget)?;
                     table.new_rows(edits, &mut out, budget)?;
                     table.columns_charge.clear(budget);
                     table.ranges_charge.clear(budget);

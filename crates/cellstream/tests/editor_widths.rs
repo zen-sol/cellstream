@@ -17,6 +17,7 @@ use cellstream::{
 
 use crate::editor::files::fixture;
 use crate::editor::{changed_part, raw, same, with_part};
+use crate::editor_ods_cells::{content, ods_table};
 use crate::helpers::{open, part, place};
 
 const SHEET: &str = "xl/worksheets/sheet1.xml";
@@ -327,21 +328,129 @@ fn a_wrong_width_is_refused_at_once() {
     assert!(same(&saved, &file));
 }
 
-// Spec §9.6, "Operazioni": the other File Formats do not have them yet.
+// Spec §9.6, "Operazioni": xls does not have them yet.
 #[test]
-fn ods_and_xls_are_unsupported() {
-    for format in [Format::Ods, Format::Xls] {
-        let options = WriteOptions::default();
-        let mut writer = Writer::create(Cursor::new(Vec::new()), format, options).unwrap();
-        writer.start_sheet("Data", &[]).unwrap();
-        let mut editor = edit(writer.finish().unwrap().into_inner());
-        for result in [
-            editor.set_column_widths(&[(0, None)]),
-            editor.set_default_column_width(None),
-        ] {
-            assert_eq!(result.unwrap_err().kind(), ErrorKind::UnsupportedFormat);
-        }
+fn xls_is_unsupported() {
+    let options = WriteOptions::default();
+    let mut writer = Writer::create(Cursor::new(Vec::new()), Format::Xls, options).unwrap();
+    writer.start_sheet("Data", &[]).unwrap();
+    let mut editor = edit(writer.finish().unwrap().into_inner());
+    for result in [
+        editor.set_column_widths(&[(0, None)]),
+        editor.set_default_column_width(None),
+    ] {
+        assert_eq!(result.unwrap_err().kind(), ErrorKind::UnsupportedFormat);
     }
+}
+
+/// An ods whose first Sheet has `columns` before one empty row, with the column
+/// styles `narrow`, 1in, and `page`, 2in after a page break.
+fn ods_columns(columns: &str) -> Vec<u8> {
+    let row = "<table:table-row><table:table-cell/></table:table-row>";
+    let file = ods_table(&format!("{columns}{row}"));
+    let styles = "<style:style style:name=\"narrow\" style:family=\"table-column\">\
+                  <style:table-column-properties style:column-width=\"1in\"/></style:style>\
+                  <style:style style:name=\"page\" style:family=\"table-column\">\
+                  <style:table-column-properties fo:break-before=\"page\" \
+                  style:column-width=\"2in\" style:use-optimal-column-width=\"true\"/>\
+                  </style:style></office:automatic-styles>";
+    changed_part(file, "content.xml", |xml| {
+        xml.replace("</office:automatic-styles>", styles)
+    })
+}
+
+/// The columns of the first Sheet after `change`, and the whole `content.xml`.
+fn ods_changed(columns: &str, change: impl FnOnce(&mut Edited) -> Result<()>) -> (String, String) {
+    let xml = content(&save(ods_columns(columns), change).unwrap());
+    let name = "<table:table table:name=\"Data\">";
+    let after = &xml[xml.find(name).unwrap() + name.len()..];
+    let columns = after[..after.find("<table:table-row").unwrap()].to_owned();
+    (columns, xml)
+}
+
+// Spec §9.6 (E9): an element of more columns is divided around the given ones;
+// cell style, group and the other properties of the column style stay.
+#[test]
+fn ods_columns_of_one_element_are_divided() {
+    let group =
+        |inner: &str| format!("<table:table-column-group>{inner}</table:table-column-group>");
+    let column =
+        |rest: &str| format!("<table:table-column table:default-cell-style-name=\"bold\"{rest}/>");
+    let old = column(" table:style-name=\"page\" table:number-columns-repeated=\"5\"");
+    let (columns, xml) = ods_changed(&group(&old), |editor| {
+        editor.set_column_widths(&[(1, Some(10.0)), (2, Some(10.0)), (3, Some(0.0))])
+    });
+    let new = column(" table:style-name=\"cs1-1\" table:number-columns-repeated=\"2\"");
+    let hidden = column(" table:style-name=\"page\" table:visibility=\"collapse\"");
+    let first = column(" table:style-name=\"page\"");
+    assert_eq!(columns, group(&[&*first, &new, &hidden, &first].concat()));
+    let style = "<style:style style:name=\"cs1-1\" style:family=\"table-column\">\
+                 <style:table-column-properties fo:break-before=\"page\" \
+                 style:column-width=\"1.984375cm\"/></style:style>";
+    assert!(xml.contains(style), "{xml}");
+}
+
+// Spec §9.6 (E9), on a file of Excel: 0 hides, another width shows again, and
+// the other columns are as they were.
+#[test]
+fn ods_columns_are_hidden_and_shown() {
+    let source = read("excel-05-widths.ods");
+    let count = 12;
+    let mut before = pixels(&mut open(source.clone()), 0, count);
+    assert_eq!(before[0], 0);
+    let file = save(source, |editor| {
+        editor.set_column_widths(&[(0, Some(10.0)), (2, Some(0.0)), (20, Some(20.0))])
+    });
+    let mut after = open(file.unwrap());
+    before[0] = 75;
+    before[2] = 0;
+    assert_eq!(pixels(&mut after, 0, count), before);
+    assert_eq!(pixels(&mut after, 0, 22)[19..], [64, 145, 64]);
+}
+
+// Spec §9.6: the columns without a width, and those as wide as the default,
+// take the new default width; those with another one and the hidden stay.
+#[test]
+fn ods_default_width_changes() {
+    let source = |default: &str| {
+        format!(
+            "<table:table-column/>\
+             <table:table-column table:style-name=\"narrow\"/>\
+             <table:table-column table:visibility=\"collapse\"/>{default}"
+        )
+    };
+    let rest = "<table:table-column table:number-columns-repeated=\"16381\"/>";
+    let change = |editor: &mut Edited| editor.set_default_column_width(Some(20.0));
+    let file = save(ods_columns(&source(rest)), change).unwrap();
+    let mut reader = open(file.clone());
+    assert_eq!(pixels(&mut reader, 0, 5), [145, 96, 0, 145, 145]);
+    assert_eq!(reader.column_widths().unwrap().default_width(), Some(20.0));
+    // And back to the standard one, which no column has to say.
+    let file = save(file, |editor| editor.set_default_column_width(None)).unwrap();
+    let mut reader = open(file);
+    assert_eq!(pixels(&mut reader, 0, 5), [64, 96, 0, 64, 64]);
+    assert_eq!(reader.column_widths().unwrap().default_width(), None);
+    // A part that declares few columns takes the others.
+    for declared in [
+        "",
+        "<table:table-column table:number-columns-repeated=\"2\"/>",
+    ] {
+        let file = save(ods_columns(&source(declared)), change).unwrap();
+        let mut reader = open(file);
+        assert_eq!(pixels(&mut reader, 0, 6), [145, 96, 0, 145, 145, 145]);
+        assert_eq!(reader.column_widths().unwrap().default_width(), Some(20.0));
+    }
+    // A given column past the declared ones takes an element too.
+    let file = save(ods_columns(&source("")), |editor| {
+        editor.set_column_widths(&[(6, Some(20.0))])
+    });
+    let mut reader = open(file.unwrap());
+    assert_eq!(pixels(&mut reader, 0, 8), [64, 96, 0, 64, 64, 64, 145, 64]);
+    // Without a change the part is as it was.
+    let (columns, _) = ods_changed(&source(rest), |editor| {
+        editor.set_column_widths(&[(4, None)])
+    });
+    assert_eq!(columns, source(rest));
 }
 
 // Spec §9.1, §9.6: a part whose columns cannot be told is `Corrupt` in `save`,

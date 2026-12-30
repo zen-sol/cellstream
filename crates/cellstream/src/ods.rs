@@ -13,6 +13,7 @@ mod append;
 mod columns;
 mod decrypt;
 mod edit_styles;
+mod edit_widths;
 mod editor;
 mod error_codes;
 pub(crate) mod length;

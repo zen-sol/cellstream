@@ -20,7 +20,7 @@ use super::edit_properties::{PropertyEdit, PropertyPart, custom_ids};
 use super::edit_strings::{self, Added, RichFonts, Root, Strings, Text, edit_root};
 use super::edit_styles::{CellFormats, EDIT_ESTIMATE, StyleEdit, empty_part};
 use super::edit_titles::{self, Titles};
-use super::edit_widths::{NewWidths, WIDTH_ESTIMATE, WidthEdit};
+use super::edit_widths::{NewWidths, WIDTH_ESTIMATE, WidthEdit, give_widths};
 use super::encrypt::Sink;
 use super::package::{
     self, CONTENT_TYPES, CONTENT_TYPES_NS, DECLARATION, MAIN_NS, METADATA_REL,
@@ -39,7 +39,7 @@ use super::styles::Styles;
 use super::stylesheet::{ThemeColors, read_stylesheet, read_theme};
 use super::tables::{self, Table};
 use super::{corrupt, error_code};
-use crate::columns::{DigitWidth, check_default_width, check_new_widths};
+use crate::columns::{DigitWidth, check_default_width};
 use crate::editor::OpenedPath;
 use crate::error::Poison;
 use crate::grid::{GRID, MAX_COLUMN, MAX_ROW};
@@ -871,23 +871,9 @@ impl<R: Read + Seek> Editor<R> {
     /// # Ok::<(), cellstream::Error>(())
     /// ```
     pub fn set_column_widths(&mut self, widths: &[(u16, Option<f64>)]) -> Result<()> {
-        let (sheet, at) = self.current_sheet()?;
-        check_new_widths(widths.iter().copied(), GRID).map_err(|error| {
-            let column = error.location().column();
-            error.with_location(column.map_or(at.clone(), |column| at.clone().with_column(column)))
-        })?;
-        if widths.is_empty() {
-            return Ok(());
-        }
-        let old = self.widths.get(&sheet);
-        let is_new = |column| !old.is_some_and(|old| old.columns.contains_key(column));
-        let new = widths.iter().filter(|(column, _)| is_new(column)).count();
-        self.changes_charge
-            .add(&mut self.budget, new * WIDTH_ESTIMATE)
-            .map_err(|error| error.with_location(at))?;
-        let given = self.widths.entry(sheet).or_default();
-        given.columns.extend(widths.iter().copied());
-        Ok(())
+        let sheet = self.current_sheet()?;
+        let (charge, budget) = (&mut self.changes_charge, &mut self.budget);
+        give_widths(&mut self.widths, sheet, widths, charge, budget)
     }
 
     /// Changes the default column width of the current Sheet, in characters:

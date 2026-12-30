@@ -10,32 +10,65 @@ use std::vec::IntoIter;
 use super::broken;
 use super::package::{MAIN_NS, push_col, push_sheet_format, width_text};
 use super::sheet::{col_span, default_width};
-use crate::columns::DigitWidth;
+use crate::columns::{DigitWidth, check_new_widths};
+use crate::grid::GRID;
 use crate::memory::{Charge, MemoryBudget};
 use crate::reader::WidthRange;
 use crate::xml_reader::{Element, XmlEvent, XmlReader, xsd_boolean};
 use crate::{Location, Result};
 
 /// Estimated bytes of one column in [`NewWidths`], also while it is planned.
-pub(super) const WIDTH_ESTIMATE: usize = 4 * size_of::<(u16, Option<f64>)>();
+pub(crate) const WIDTH_ESTIMATE: usize = 4 * size_of::<(u16, Option<f64>)>();
 
 /// The standard default width, in characters: as giving none (spec §5.4).
 const STANDARD: f64 = 8.43;
 
 /// The widths given for a Sheet, in characters.
 #[derive(Debug, Default)]
-pub(super) struct NewWidths {
+pub(crate) struct NewWidths {
     /// Those of the columns, `None` for the default one.
-    pub(super) columns: BTreeMap<u16, Option<f64>>,
+    pub(crate) columns: BTreeMap<u16, Option<f64>>,
     /// The default one, if it changes.
-    default: Option<f64>,
+    pub(crate) default: Option<f64>,
 }
 
 impl NewWidths {
     /// Changes the default width, `None` for the standard one.
-    pub(super) fn set_default(&mut self, width: Option<f64>) {
+    pub(crate) fn set_default(&mut self, width: Option<f64>) {
         self.default = Some(width.unwrap_or(STANDARD));
     }
+}
+
+/// Gives `widths` to the Sheet `sheet`, whose errors are at `at`, in `all`;
+/// with an error no column changes. `charge` counts them.
+///
+/// # Errors
+///
+/// Those of `check_new_widths`, and
+/// [`ErrorKind::MemoryBudgetExceeded`](crate::ErrorKind::MemoryBudgetExceeded).
+pub(crate) fn give_widths(
+    all: &mut BTreeMap<usize, NewWidths>,
+    (sheet, at): (usize, Location),
+    widths: &[(u16, Option<f64>)],
+    charge: &mut Charge,
+    budget: &mut MemoryBudget,
+) -> Result<()> {
+    check_new_widths(widths.iter().copied(), GRID).map_err(|error| {
+        let column = error.location().column();
+        error.with_location(column.map_or(at.clone(), |column| at.clone().with_column(column)))
+    })?;
+    if widths.is_empty() {
+        return Ok(());
+    }
+    let old = all.get(&sheet);
+    let is_new = |column| !old.is_some_and(|old| old.columns.contains_key(column));
+    let new = widths.iter().filter(|(column, _)| is_new(column)).count();
+    charge
+        .add(budget, new * WIDTH_ESTIMATE)
+        .map_err(|error| error.with_location(at))?;
+    let given = all.entry(sheet).or_default();
+    given.columns.extend(widths.iter().copied());
+    Ok(())
 }
 
 /// The width of a column of the part after the changes.
