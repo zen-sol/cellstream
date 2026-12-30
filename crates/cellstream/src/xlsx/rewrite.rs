@@ -7,6 +7,7 @@ use std::io::{BufRead, Write};
 use super::append::PlacedRows;
 use super::edit_strings::{RichFonts, SharedCell, Strings, Text};
 use super::edit_styles::{self, CellFormats, Patch, RowStyles, StyleEdit};
+use super::edit_widths::WidthEdit;
 use super::package::{CHUNK, MAIN_NS};
 use super::sheet::{Merge, parse_range, parse_reference};
 use super::tables::Table;
@@ -630,6 +631,8 @@ pub(super) struct Writing {
     pub(super) added: BTreeMap<usize, PlacedRows>,
     /// The tables of the changed Sheets, which the added rows grow.
     pub(super) tables: Vec<Table>,
+    /// The new column widths of each Sheet, by its index.
+    pub(super) widths: BTreeMap<usize, WidthEdit>,
 }
 
 /// The start tag of a Cell with a type or value metadata, as it stays and
@@ -967,7 +970,7 @@ impl<'z, W: Write> Part<'z, W> {
 /// # Errors
 ///
 /// [`ErrorKind::Corrupt`] for a part that cannot be read or has no
-/// `sheetData` for a new Cell, [`ErrorKind::EditRefused`] for a change that a
+/// `sheetData` for a new Cell or width, [`ErrorKind::EditRefused`] for a change that a
 /// range of the Sheet cannot take, [`ErrorKind::LimitExceeded`],
 /// [`ErrorKind::MemoryBudgetExceeded`] and [`ErrorKind::Io`] as writing.
 #[expect(
@@ -1013,8 +1016,24 @@ pub(super) fn sheet<B: BufRead, W: Write>(
     let mut held: Option<Held> = None;
     // The Cached Result of the Cell being read goes.
     let mut outdated = false;
+    let mut widths = new.writing.widths.remove(&index);
+    // The depth of the `<cols>` or `<col>` being read that goes, with all it
+    // has.
+    let mut skipped = None::<usize>;
     loop {
-        match xml.next(budget)? {
+        let event = xml.next(budget)?;
+        if skipped.is_some() && !matches!(event, XmlEvent::Eof) {
+            match event {
+                XmlEvent::Start(_) => depth += 1,
+                XmlEvent::End => {
+                    skipped = skipped.filter(|&skipped| skipped != depth);
+                    depth = depth.saturating_sub(1);
+                }
+                _ => {}
+            }
+            continue;
+        }
+        match event {
             XmlEvent::Start(element) => {
                 depth += 1;
                 let mut new_tag = None;
@@ -1023,6 +1042,24 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                     in_cols = element.is(MAIN_NS, "cols");
                     in_data = element.is(MAIN_NS, "sheetData");
                     in_merges = element.is(MAIN_NS, "mergeCells");
+                    if let Some(widths) = &mut widths {
+                        let prefix = |name| element.name().strip_suffix(name).unwrap_or_default();
+                        if in_cols && has_data {
+                            return Err(broken("the column widths come after the rows")
+                                .with_location(Location::default().with_sheet(sheet)));
+                        } else if in_cols {
+                            let (before, kept) = widths.start_cols(prefix("cols"));
+                            out.write(before.as_bytes())?;
+                            if !kept {
+                                skipped = Some(depth);
+                                continue;
+                            }
+                        } else if in_data {
+                            out.write(widths.before_data(prefix("sheetData")).as_bytes())?;
+                        } else if element.is(MAIN_NS, "sheetFormatPr") {
+                            new_tag = widths.format(&element)?;
+                        }
+                    }
                     if element.is(MAIN_NS, "dimension") {
                         let old = element.attribute(None, "ref")?;
                         let wider = new.bounds.zip(old).and_then(|(b, old)| wider(&old, b));
@@ -1063,6 +1100,14 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                     if let (Some(min @ 1..), Some(max), Some(style)) = (min, max, style) {
                         charge.add(budget, size_of::<(u32, u32, usize)>() * 2)?;
                         new.columns.entry(min - 1).or_insert((max - 1, style));
+                    }
+                    if let Some(widths) = &mut widths {
+                        let (cols, kept) = widths.col(&element)?;
+                        out.write(cols.as_bytes())?;
+                        if !kept {
+                            skipped = Some(depth);
+                            continue;
+                        }
                     }
                 } else if depth == 3 && in_data && element.is(MAIN_NS, "row") {
                     let row = row_number(&element, last_row, name)?;
@@ -1244,7 +1289,11 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                 }
                 match closed {
                     2 => {
-                        in_cols = false;
+                        if std::mem::take(&mut in_cols)
+                            && let Some(widths) = &mut widths
+                        {
+                            out.write(widths.end_cols().as_bytes())?;
+                        }
                         if std::mem::take(&mut in_data) {
                             new.rows(&mut out, sheet, u32::MAX, budget)?;
                             if let Some(end) = data_end.take() {
@@ -1303,7 +1352,7 @@ pub(super) fn sheet<B: BufRead, W: Write>(
             }
         }
     }
-    if new.bounds.is_some() && !has_data {
+    if (new.bounds.is_some() || widths.is_some()) && !has_data {
         return Err(corrupt(name, "the part has no sheetData"));
     }
     if let Some(added) = &mut new.added {

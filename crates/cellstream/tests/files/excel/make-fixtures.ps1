@@ -3518,6 +3518,37 @@ function Build-DefaultWidth {
     Remove-Item $temp -Recurse -Force
 }
 
+# --- column-elements (#889 12.8b) -------------------------------------------
+# What Excel shows of each form of `<cols>`, and which columns take another
+# default width (`StandardWidth`); the forms that it refuses, in the log only.
+function Build-ColumnElements {
+    $temp = Join-Path $env:TEMP 'cellstream-column-elements'
+    if (Test-Path $temp) { Remove-Item $temp -Recurse -Force }
+    [void](New-Item -ItemType Directory -Path $temp)
+    & python -I (Join-Path $PSScriptRoot '..\..\..\..\..\scripts\column_element_probes.py') $temp
+    if ($LASTEXITCODE -ne 0) { throw "scripts/column_element_probes.py failed ($LASTEXITCODE)" }
+    $source = Join-Path $temp 'column-elements.xlsx'
+    $wb = $xl.Workbooks.Open($source)
+    $wb.RemovePersonalInformation = $true
+    $shown = [ordered]@{}
+    foreach ($ws in $wb.Worksheets) {
+        $before, $after = foreach ($standard in $null, 30) {
+            if ($standard) { $ws.StandardWidth = $standard }
+            @(foreach ($c in 1..8) { [math]::Round($ws.Columns.Item($c).Width * 96 / 72, 2) }) -join ', '
+        }
+        $shown[$ws.Name] = "A to H: $before px; StandardWidth 30: $after px"
+    }
+    Save-As $wb 'column-elements-standard.xlsx' $xlOpenXMLWorkbook
+    $wb.Close($false)
+    foreach ($f in Get-ChildItem (Join-Path $temp 'alone') -File) {
+        try { $wb = $xl.Workbooks.Open($f.FullName, 0, $true); $wb.Close($false); $shown[$f.BaseName] = 'opened' }
+        catch { $shown[$f.BaseName] = 'refused' }
+    }
+    Copy-Item $source (Join-Path $Out 'column-elements.xlsx') -Force
+    $log['columnElements'] = $shown
+    Remove-Item $temp -Recurse -Force
+}
+
 # --- custom-properties (#827 11.4a, #47) ------------------------------------
 # A custom Document Property of each type Excel gives (msoPropertyType: number
 # 1, Boolean 2, date 3, string 4, float 5), saved in the three formats. The
@@ -4366,6 +4397,7 @@ $builders = [ordered]@{
     'written-arrays' = ${function:Build-WrittenArrays}; 'external-links' = ${function:Build-ExternalLinks}
     'compact-records' = ${function:Build-CompactRecords}; 'wildcards' = ${function:Build-Wildcards}
     'indent' = ${function:Build-Indent}; 'default-width' = ${function:Build-DefaultWidth}
+    'column-elements' = ${function:Build-ColumnElements}
     'normal-font' = ${function:Build-NormalFont}
     'custom-properties' = ${function:Build-CustomProperties}
     'office-properties' = ${function:Build-OfficeProperties}

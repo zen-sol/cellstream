@@ -79,7 +79,7 @@ ODS = {
 }
 
 
-def xlsx(path, forms):
+def xlsx_parts(forms):
     count = range(1, len(forms) + 1)
     relationship = '<Relationship Id="r{0}" Type="' + OFFICE + '/{1}" Target="{2}"/>'
     relationships = f'{HEAD}<Relationships xmlns="{PACKAGE}/relationships">{{}}</Relationships>'
@@ -109,7 +109,11 @@ def xlsx(path, forms):
             '<cols><col min="2" max="2" width="9.140625" customWidth="1"/></cols>'
             '<sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData></worksheet>'
         )
-    save(path, parts)
+    return parts
+
+
+def xlsx(path, forms):
+    save(path, xlsx_parts(forms))
 
 
 def xls(base, path):

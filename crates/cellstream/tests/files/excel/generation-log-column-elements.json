@@ -1,0 +1,30 @@
+﻿{
+    "generatedAt":  "2026-12-30T08:04:06Z",
+    "excelVersion":  "16.0",
+    "excelBuild":  20625,
+    "uiLanguage":  1040,
+    "decimalSep":  ",",
+    "listSep":  ";",
+    "standardFont":  "Aptos Narrow 11",
+    "dpi":  96,
+    "columnWidths":  [
+
+                     ],
+    "notes":  [
+
+              ],
+    "columnElements":  {
+                           "mixed":  "A to H: 64, 75, 75, 64, 0, 89, 89, 64 px; StandardWidth 30: 215, 215, 75, 64, 215, 215, 215, 215 px",
+                           "no width":  "A to H: 64, 0, 0, 0, 64, 64, 64, 64 px; StandardWidth 30: 215, 215, 215, 215, 215, 215, 215, 215 px",
+                           "group":  "A to H: 64, 75, 75, 75, 75, 75, 64, 64 px; StandardWidth 30: 215, 75, 75, 75, 75, 75, 215, 215 px",
+                           "hidden":  "A to H: 64, 0, 64, 64, 64, 64, 64, 64 px; StandardWidth 30: 215, 0, 215, 215, 215, 215, 215, 215 px",
+                           "out of order":  "A to H: 64, 40, 64, 75, 64, 64, 64, 64 px; StandardWidth 30: 215, 40, 215, 75, 215, 215, 215, 215 px",
+                           "two cols":  "A to H: 64, 75, 64, 75, 64, 64, 64, 64 px; StandardWidth 30: 215, 75, 215, 75, 215, 215, 215, 215 px",
+                           "empty":  "refused",
+                           "overlap without a width":  "opened",
+                           "overlap":  "opened"
+                       },
+    "failed":  [
+
+               ]
+}

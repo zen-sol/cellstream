@@ -4,12 +4,10 @@ use std::fs::File;
 use std::io::{Read, Seek, Write};
 use std::path::{Path, PathBuf};
 
-#[cfg(doc)]
-use crate::ErrorKind;
 use crate::memory::MemoryBudget;
 use crate::reader::{detect_format, open_file};
 use crate::{
-    CellInput, CellRange, EditOptions, Error, Format, Result, SaveOptions, SheetInfo,
+    CellInput, CellRange, EditOptions, Error, ErrorKind, Format, Result, SaveOptions, SheetInfo,
     SheetSelector, Style, StyleId, csv, ods, xls, xlsx,
 };
 
@@ -37,6 +35,12 @@ impl OpenedPath {
     pub(crate) fn file_for(self, to: &Path) -> Option<PathBuf> {
         (std::path::absolute(to).ok() == Some(self.path)).then_some(self.file)
     }
+}
+
+/// The error of `format`, whose column widths cannot be changed yet.
+fn no_widths(format: &str) -> Error {
+    let why = format!("changing the column widths of an existing {format} is not supported yet");
+    Error::new(ErrorKind::UnsupportedFormat, why)
 }
 
 /// An existing Workbook open for Editing: it is saved as a new file, or over
@@ -237,6 +241,41 @@ impl<R: Read + Seek> Editor<R> {
             Self::Ods(editor) => editor.clear_style(range),
             Self::Xls(editor) => editor.clear_style(range),
             Self::Csv(editor) => editor.clear_style(range),
+        }
+    }
+
+    /// Changes the widths of the columns given, by 0-based index, in the
+    /// current Sheet: in characters, where 0 hides the column, another width
+    /// shows it again and `None` takes it back to the default width of the
+    /// Sheet. The other columns stay as they are.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::UnsupportedFormat`] for ods and xls, for now, and those of
+    /// [`xlsx::Editor::set_column_widths`].
+    pub fn set_column_widths(&mut self, widths: &[(u16, Option<f64>)]) -> Result<()> {
+        match self {
+            Self::Xlsx(editor) => editor.set_column_widths(widths),
+            Self::Ods(_) => Err(no_widths("ods")),
+            Self::Xls(_) => Err(no_widths("xls")),
+            Self::Csv(_) => Err(no_widths("csv")),
+        }
+    }
+
+    /// Changes the default column width of the current Sheet, in characters,
+    /// which the columns without a width of their own have; `None` is the
+    /// standard one, and 0 hides those columns.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::UnsupportedFormat`] for ods and xls, for now, and those of
+    /// [`xlsx::Editor::set_default_column_width`].
+    pub fn set_default_column_width(&mut self, width: Option<f64>) -> Result<()> {
+        match self {
+            Self::Xlsx(editor) => editor.set_default_column_width(width),
+            Self::Ods(_) => Err(no_widths("ods")),
+            Self::Xls(_) => Err(no_widths("xls")),
+            Self::Csv(_) => Err(no_widths("csv")),
         }
     }
 

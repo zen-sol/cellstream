@@ -1,0 +1,406 @@
+//! The column widths that the Editor changes in an xlsx (spec §5.4, §9.6;
+//! #889 12.8b). `column-elements.xlsx` holds one form of `<cols>` per Sheet,
+//! `column-elements-standard.xlsx` what Excel makes of it with another default
+//! width, and their log what Excel shows.
+#![expect(
+    clippy::unwrap_used,
+    reason = "the helpers of a test crate: a failure is a failing test"
+)]
+
+use std::fs;
+use std::io::Cursor;
+
+use cellstream::{
+    CellInput, EditOptions, Editor, ErrorKind, Format, Reader, Result, SaveOptions, WriteOptions,
+    Writer,
+};
+
+use crate::editor::files::fixture;
+use crate::editor::{changed_part, raw, same, with_part};
+use crate::helpers::{open, part, place};
+
+const SHEET: &str = "xl/worksheets/sheet1.xml";
+const MAIN: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+
+type Edited = Editor<Cursor<Vec<u8>>>;
+type Widths<'a> = &'a [(u16, Option<f64>)];
+
+fn edit(file: Vec<u8>) -> Edited {
+    Editor::open(Cursor::new(file), EditOptions::default()).unwrap()
+}
+
+/// `file` after `change`.
+fn save(file: Vec<u8>, change: impl FnOnce(&mut Edited) -> Result<()>) -> Result<Vec<u8>> {
+    let mut editor = edit(file);
+    change(&mut editor)?;
+    editor.save(Vec::new(), SaveOptions::default())
+}
+
+/// The default xlsx with `body` as the children of its worksheet.
+fn sheet(body: &str) -> Vec<u8> {
+    with_part(SHEET, |_| {
+        format!("<worksheet xmlns=\"{MAIN}\">{body}</worksheet>")
+    })
+}
+
+/// What `change` makes of `head`, the elements before an empty `<sheetData/>`.
+fn changed(head: &str, change: impl FnOnce(&mut Edited) -> Result<()>) -> String {
+    let file = save(sheet(&format!("{head}<sheetData/>")), change).unwrap();
+    let text = part(&file, SHEET);
+    let text = text.strip_prefix(&format!("<worksheet xmlns=\"{MAIN}\">"));
+    let text = text.unwrap().strip_suffix("<sheetData/></worksheet>");
+    text.unwrap().into()
+}
+
+/// What `widths` make of `head`.
+fn cols(head: &str, widths: Widths<'_>) -> String {
+    changed(head, |editor| editor.set_column_widths(widths))
+}
+
+/// The pixels of the first `count` columns of the Sheet `sheet` of `reader`:
+/// their own width, else the default one.
+fn pixels(reader: &mut Reader<Cursor<Vec<u8>>>, sheet: usize, count: u16) -> Vec<u16> {
+    reader.select_sheet(sheet).unwrap();
+    let widths = reader.column_widths().unwrap();
+    let default = widths.default_width_pixels().unwrap_or(64);
+    (0..count)
+        .map(|column| widths.get_pixels(column).unwrap_or(default))
+        .collect()
+}
+
+fn read(name: &str) -> Vec<u8> {
+    fs::read(fixture(name)).unwrap()
+}
+
+// Spec §9.6 (E9): only the columns given change; Style and outline of a group
+// stay on every piece. The widths are those of §5.4.
+#[test]
+fn a_col_of_more_columns_is_split_around_the_one_given() {
+    let group = "<cols><col min=\"2\" max=\"6\" width=\"9.7109375\" style=\"0\" outlineLevel=\"1\" \
+                 customWidth=\"1\"/></cols>";
+    // The attributes of a piece that change come last.
+    let kept = "width=\"9.7109375\" style=\"0\" outlineLevel=\"1\" customWidth=\"1\"";
+    let new = "style=\"0\" outlineLevel=\"1\"";
+    let wide = "width=\"10.7109375\" customWidth=\"1\"";
+    assert_eq!(
+        cols(group, &[(3, Some(10.0))]),
+        format!(
+            "<cols><col {kept} min=\"2\" max=\"3\"/><col {new} min=\"4\" max=\"4\" {wide}/>\
+             <col {kept} min=\"5\" max=\"6\"/></cols>"
+        )
+    );
+    // Adjacent columns of the same width stay together, in any order given.
+    assert_eq!(
+        cols(group, &[(5, Some(10.0)), (4, Some(10.0))]),
+        format!(
+            "<cols><col {kept} min=\"2\" max=\"4\"/><col {new} min=\"5\" max=\"6\" {wide}/></cols>"
+        )
+    );
+}
+
+// Spec §9.6 (E9): 0 hides, another width shows again, `None` takes back the
+// default width. Excel hides a column whose `<col>` has no width ("no width" in
+// `generation-log-column-elements.json`), so one with a Style says the default.
+#[test]
+fn a_column_is_hidden_shown_and_taken_back() {
+    let one = |attributes: &str| format!("<cols><col min=\"2\" max=\"2\" {attributes}/></cols>");
+    let wide = "width=\"10.7109375\" customWidth=\"1\"";
+    let hidden = "width=\"0\" hidden=\"1\" customWidth=\"1\"";
+    for (from, width, to) in [
+        (wide, Some(0.0), one(hidden)),
+        (hidden, Some(10.0), one(wide)),
+        ("width=\"9.140625\" bestFit=\"1\"", Some(10.0), one(wide)),
+        ("hidden=\"1\"", Some(10.0), one(wide)),
+        // Nothing else to say: the element goes, and an empty `<cols>`, which
+        // Excel refuses, with it.
+        (hidden, None, String::new()),
+        // As wide as the default (§5.4).
+        (wide, Some(8.43), String::new()),
+    ] {
+        assert_eq!(cols(&one(from), &[(1, width)]), to, "{from}, {width:?}");
+    }
+    let styled = "<cols><col min=\"2\" max=\"2\" width=\"0\" hidden=\"1\" customWidth=\"1\" \
+                  outlineLevel=\"1\"/></cols>";
+    let back = "<cols><col outlineLevel=\"1\" min=\"2\" max=\"2\" width=\"9.140625\"/></cols>";
+    assert_eq!(cols(styled, &[(1, None)]), back);
+    // Only the last width of a column counts.
+    let last = changed(styled, |editor| {
+        editor.set_column_widths(&[(1, Some(50.0)), (3, Some(50.0))])?;
+        editor.set_column_widths(&[(3, None), (1, None)])
+    });
+    assert_eq!(last, back);
+}
+
+// Spec §9.6, [ECMA-376-1] §18.3.1.99: a new `<col>` goes among those of the
+// part, in their order, and a new `<cols>` before `sheetData`.
+#[test]
+fn a_column_without_an_element_takes_one() {
+    let col = |column: u32| {
+        format!("<col min=\"{column}\" max=\"{column}\" width=\"10.7109375\" customWidth=\"1\"/>")
+    };
+    let widths = [(6, Some(10.0)), (0, Some(10.0)), (3, Some(10.0))];
+    let old = "<col min=\"3\" max=\"3\" width=\"20.7109375\" customWidth=\"1\"/>";
+    assert_eq!(
+        cols(&format!("<cols>\n {old}\n</cols>"), &widths),
+        format!("<cols>\n {}{old}\n{}{}</cols>", col(1), col(4), col(7))
+    );
+    assert_eq!(
+        cols("<sheetViews/>", &widths),
+        format!("<sheetViews/><cols>{}{}{}</cols>", col(1), col(4), col(7))
+    );
+    // Without a width there is nothing to write.
+    assert_eq!(cols("<cols/>", &[(4, None)]), "");
+    assert_eq!(cols("", &[(4, None)]), "");
+    // In the namespace of the part.
+    let file = with_part(SHEET, |_| {
+        format!("<x:worksheet xmlns:x=\"{MAIN}\"><x:sheetData/></x:worksheet>")
+    });
+    let change = |editor: &mut Edited| {
+        editor.set_default_column_width(Some(20.0))?;
+        editor.set_column_widths(&[(0, Some(0.0))])
+    };
+    let text = part(&save(file, change).unwrap(), SHEET);
+    let head = "<x:sheetFormatPr defaultColWidth=\"20.7109375\" defaultRowHeight=\"15\"/><x:cols>\
+                <x:col min=\"1\" max=\"1\" width=\"0\" hidden=\"1\" customWidth=\"1\"/></x:cols>\
+                <x:sheetData/>";
+    assert!(text.contains(head), "{text}");
+}
+
+// Spec §5.4, §9.6, [ECMA-376-1] §18.3.1.81: the default width; `None`, as
+// 8.43, is the standard one, also of a part that gives it as `baseColWidth`.
+#[test]
+fn the_default_width_changes() {
+    let format = |attributes: &str| format!("<sheetFormatPr {attributes}/>");
+    let set = |head: &str, width| changed(head, |e| e.set_default_column_width(width));
+    let old = format("baseColWidth=\"10\" defaultColWidth=\"12\" defaultRowHeight=\"14\"");
+    let new = "baseColWidth=\"10\" defaultRowHeight=\"14\" defaultColWidth=\"20.7109375\"";
+    assert_eq!(set(&old, Some(20.0)), format(new));
+    for standard in [None, Some(8.43)] {
+        assert_eq!(set(&old, standard), format("defaultRowHeight=\"14\""));
+        assert_eq!(set("", standard), "");
+    }
+    // The columns with a width of their own keep it, and one as wide as the
+    // new default has none (§5.4).
+    let own = "<cols><col min=\"1\" max=\"2\" width=\"9.140625\" customWidth=\"1\"/></cols>";
+    let zero = format("defaultColWidth=\"0\" defaultRowHeight=\"15\"");
+    assert_eq!(set(own, Some(0.0)), format!("{zero}{own}"));
+    let both = changed(own, |editor| {
+        editor.set_column_widths(&[(0, Some(20.0)), (1, Some(8.43)), (2, Some(20.0))])?;
+        editor.set_default_column_width(Some(20.0))
+    });
+    let twenty = format("defaultColWidth=\"20.7109375\" defaultRowHeight=\"15\"");
+    let second = own.replace("min=\"1\" max=\"2\"", "min=\"2\" max=\"2\"");
+    assert_eq!(both, format!("{twenty}{second}"));
+}
+
+// Spec §9.6: the columns without `customWidth` take the new default width, as
+// when Excel changes it; but a hidden one stays hidden.
+#[test]
+fn another_default_width_reaches_the_columns_that_excel_changes() {
+    let source = read("column-elements.xlsx");
+    let sheets = edit(source.clone()).sheets().len();
+    assert_eq!(sheets, 6);
+    let file = save(source, |editor| {
+        for sheet in 0..sheets {
+            editor.select_sheet(sheet)?;
+            editor.set_default_column_width(Some(30.0))?;
+        }
+        Ok(())
+    });
+    let (mut ours, mut excel) = (
+        open(file.unwrap()),
+        open(read("column-elements-standard.xlsx")),
+    );
+    for sheet in 0..sheets {
+        let mut expected = pixels(&mut excel, sheet, 8);
+        if sheet == 0 {
+            assert_eq!(expected, [215, 215, 75, 64, 215, 215, 215, 215]);
+            // The hidden column E, which Excel shows.
+            expected[4] = 0;
+        }
+        assert_eq!(pixels(&mut ours, sheet, 8), expected, "{sheet}");
+    }
+}
+
+// Spec §9.6, on the forms of `<cols>` that Excel opens: out of order, in two
+// elements, without a width.
+#[test]
+fn every_form_of_cols_takes_the_widths() {
+    let source = read("column-elements.xlsx");
+    let given = [(1, Some(0.0)), (2, Some(20.0)), (3, None), (6, Some(20.0))];
+    let mut before = open(source.clone());
+    let file = save(source, |editor| {
+        for sheet in 0..6 {
+            editor.select_sheet(sheet)?;
+            editor.set_column_widths(&given)?;
+        }
+        Ok(())
+    });
+    let mut after = open(file.unwrap());
+    for sheet in 0..6 {
+        let mut expected = pixels(&mut before, sheet, 8);
+        for (column, pixels) in [(1, 0), (2, 145), (3, 64), (6, 145)] {
+            expected[column] = pixels;
+        }
+        assert_eq!(pixels(&mut after, sheet, 8), expected, "{sheet}");
+    }
+}
+
+// Spec §5.4: the digits of the Normal font of the file, 8 px in Arial 11: 10
+// characters are the 10.625 that Excel saved in column F.
+#[test]
+fn the_widths_are_in_digits_of_the_normal_font() {
+    let file = read("normal-font-arial11.xlsx");
+    let change = |editor: &mut Edited| editor.set_column_widths(&[(0, Some(10.0)), (5, None)]);
+    let text = part(&save(file, change).unwrap(), SHEET);
+    let first = "<cols><col min=\"1\" max=\"1\" width=\"10.625\" customWidth=\"1\"/>";
+    assert!(text.contains(first), "{text}");
+    assert!(!text.contains("min=\"6\""), "{text}");
+}
+
+// Spec §9.6, "Cached Result": the widths change only the part of the Sheet, and
+// in it only the columns.
+#[test]
+fn nothing_else_changes() {
+    let file = read("editing/recalc.xlsx");
+    let change = |editor: &mut Edited| editor.set_column_widths(&[(1, Some(20.0))]);
+    let saved = save(file.clone(), change).unwrap();
+    let names = |file: &[u8]| -> Vec<_> { raw(file).into_iter().map(|entry| entry.0).collect() };
+    assert_eq!(names(&saved), names(&file));
+    let pairs = raw(&file).into_iter().zip(raw(&saved));
+    let changed = pairs.filter(|(old, new)| old != new);
+    let changed: Vec<_> = changed.map(|(old, _)| old.0).collect();
+    assert_eq!(changed, [SHEET.as_bytes()]);
+    let col = "<cols><col min=\"2\" max=\"2\" width=\"20.7109375\" customWidth=\"1\"/></cols>";
+    assert_eq!(part(&saved, SHEET).replace(col, ""), part(&file, SHEET));
+    // No width at all is no change.
+    let saved = save(file.clone(), |editor| editor.set_column_widths(&[])).unwrap();
+    assert!(same(&saved, &file));
+}
+
+// Spec §9.6 (D9): a new Cell still takes the Style of its column.
+#[test]
+fn a_new_cell_takes_the_style_of_a_changed_column() {
+    let file = read("editing/columns.xlsx");
+    let change = |editor: &mut Edited| {
+        editor.set_column_widths(&[(1, Some(20.0))])?;
+        editor.set_cell(5, 1, CellInput::new(1.0))
+    };
+    let text = part(&save(file, change).unwrap(), SHEET);
+    assert!(
+        text.contains("<col style=\"1\" min=\"2\" max=\"2\""),
+        "{text}"
+    );
+    assert!(text.contains("<c r=\"B6\" s=\"1\">"), "{text}");
+}
+
+// Spec §5.4: the errors of the Writer, at once, with nothing changed.
+#[test]
+fn a_wrong_width_is_refused_at_once() {
+    let file = sheet("<sheetData/>");
+    let mut editor = edit(file.clone());
+    let wrong: [(Widths<'_>, _, _); 4] = [
+        (
+            &[(0, Some(9.0)), (16_384, None)],
+            ErrorKind::LimitExceeded,
+            16_384,
+        ),
+        (
+            &[(0, Some(9.0)), (2, Some(255.5))],
+            ErrorKind::InvalidValue,
+            2,
+        ),
+        (&[(3, Some(f64::NAN))], ErrorKind::InvalidValue, 3),
+        (&[(4, Some(9.0)), (4, None)], ErrorKind::Usage, 4),
+    ];
+    for (widths, kind, column) in wrong {
+        let error = editor.set_column_widths(widths).unwrap_err();
+        assert_eq!(error.kind(), kind);
+        assert_eq!(place(&error), (Some("Data"), None, Some(column)));
+    }
+    for width in [-1.0, 256.0, f64::INFINITY] {
+        let error = editor.set_default_column_width(Some(width)).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::InvalidValue);
+        assert_eq!(place(&error), (Some("Data"), None, None));
+    }
+    let saved = editor.save(Vec::new(), SaveOptions::default()).unwrap();
+    assert!(same(&saved, &file));
+}
+
+// Spec §9.6, "Operazioni": the other File Formats do not have them yet.
+#[test]
+fn ods_and_xls_are_unsupported() {
+    for format in [Format::Ods, Format::Xls] {
+        let options = WriteOptions::default();
+        let mut writer = Writer::create(Cursor::new(Vec::new()), format, options).unwrap();
+        writer.start_sheet("Data", &[]).unwrap();
+        let mut editor = edit(writer.finish().unwrap().into_inner());
+        for result in [
+            editor.set_column_widths(&[(0, None)]),
+            editor.set_default_column_width(None),
+        ] {
+            assert_eq!(result.unwrap_err().kind(), ErrorKind::UnsupportedFormat);
+        }
+    }
+}
+
+// Spec §9.1, §9.6: a part whose columns cannot be told is `Corrupt` in `save`,
+// not one that a program reads in another way.
+#[test]
+fn columns_that_cannot_be_read_are_corrupt() {
+    let col = |min: u32, max: u32| format!("<col min=\"{min}\" max=\"{max}\" style=\"0\"/>");
+    for body in [
+        format!("<cols>{}{}</cols><sheetData/>", col(1, 3), col(2, 2)),
+        "<cols><col max=\"3\"/></cols><sheetData/>".to_owned(),
+        format!("<sheetData/><cols>{}</cols>", col(1, 1)),
+        String::new(),
+    ] {
+        let change = |editor: &mut Edited| editor.set_column_widths(&[(0, Some(9.0))]);
+        let error = save(sheet(&body), change).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Corrupt, "{body}");
+    }
+    // One that the Readers ignore, and one past the grid, stay (§9.1).
+    let past = col(16_385, u32::MAX);
+    let ignored = format!("<cols>{}{past}{}</cols>", col(5, 4), col(6, 6));
+    let text = cols(&ignored, &[(0, None)]);
+    assert_eq!(text, ignored);
+}
+
+// Spec §10.1: the widths count in the Memory Budget.
+#[test]
+fn the_widths_count_in_the_memory_budget() {
+    let options = EditOptions::default().memory_budget(1024 * 1024);
+    let mut editor = Editor::open(Cursor::new(sheet("<sheetData/>")), options).unwrap();
+    let widths: Vec<_> = (0..16_384).map(|column| (column, Some(9.0))).collect();
+    let error = editor.set_column_widths(&widths).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::MemoryBudgetExceeded);
+    // Given again, a column does not count twice.
+    let few = &widths[..1000];
+    for _ in 0..100 {
+        editor.set_column_widths(few).unwrap();
+    }
+    editor.save(Vec::new(), SaveOptions::default()).unwrap();
+}
+
+// Spec §9.6: an xlsx Strict stays Strict, and takes the widths.
+#[test]
+fn a_strict_workbook_takes_the_widths() {
+    let file = read("editing/strict.xlsx");
+    let change = |editor: &mut Edited| editor.set_column_widths(&[(0, Some(20.0))]);
+    let saved = save(file, change).unwrap();
+    assert!(part(&saved, SHEET).contains("http://purl.oclc.org/ooxml/spreadsheetml/main"));
+    assert_eq!(pixels(&mut open(saved), 0, 2), [145, 64]);
+}
+
+// A `<col>` is empty in the schema; what one has inside goes with it.
+#[test]
+fn the_content_of_a_changed_col_goes() {
+    let body = "<cols><col min=\"1\" max=\"1\" width=\"9\"><a><b><c>x</c></b></a></col></cols>";
+    let file = changed_part(sheet("<sheetData/>"), SHEET, |text| {
+        text.replace("<sheetData/>", &format!("{body}<sheetData/>"))
+    });
+    let change = |editor: &mut Edited| editor.set_column_widths(&[(0, Some(10.0))]);
+    let text = part(&save(file, change).unwrap(), SHEET);
+    let col = "<cols><col min=\"1\" max=\"1\" width=\"10.7109375\" customWidth=\"1\"/></cols>";
+    assert!(text.contains(&format!("{col}<sheetData/>")), "{text}");
+}

@@ -757,7 +757,7 @@ impl<R: Read + Seek> SheetReader<R> {
 /// #827 11.3d; `default-width-written.xlsx`): `defaultColWidth`, else
 /// `baseColWidth` from 1 to 254 characters; an attribute that cannot be read
 /// counts as not given, so that no file stops opening for it.
-fn default_width(element: &Element<'_>, digit: DigitWidth) -> Option<u16> {
+pub(super) fn default_width(element: &Element<'_>, digit: DigitWidth) -> Option<u16> {
     let attribute = |name| element.attribute(None, name).ok().flatten();
     attribute("defaultColWidth")
         .and_then(|width| digit.stored_width_pixels(width.parse().ok()?))
@@ -1004,20 +1004,14 @@ struct Where<'a> {
     row: u32,
 }
 
-/// The width range of the `<col>` element `element` ([ECMA-376-1]
-/// §18.3.1.13); none for one that is ignored: `min` past `max` (spec §9.1,
-/// user decision), no width, or past the grid.
+/// The first and the last column of the `<col>` element `element`
+/// ([ECMA-376-1] §18.3.1.13), from 1; the first may be past the last.
 ///
 /// # Errors
 ///
 /// [`ErrorKind::Corrupt`] at `at` for a `min` or `max` missing, not a
-/// number or 0, a `hidden` that is not a boolean, a width that cannot be
-/// read.
-fn col_range(
-    element: &Element<'_>,
-    at: &Location,
-    digit: DigitWidth,
-) -> Result<Option<WidthRange>> {
+/// number or 0.
+pub(super) fn col_span(element: &Element<'_>, at: &Location) -> Result<(u32, u32)> {
     let fail = |why: &str| broken(why).with_location(at.clone());
     let number = |name: &str| -> Result<Option<u32>> {
         element.attribute(None, name)?.map_or(Ok(None), |text| {
@@ -1030,10 +1024,27 @@ fn col_range(
     let (Some(min), Some(max)) = (number("min")?, number("max")?) else {
         return Err(fail("a column has no min or max"));
     };
-    // Spec §9.1: from 1; one with min past max is ignored (user decision).
     if min == 0 {
         return Err(fail("a column starts at 0"));
     }
+    Ok((min, max))
+}
+
+/// The width range of the `<col>` element `element` ([ECMA-376-1]
+/// §18.3.1.13); none for one that is ignored: `min` past `max` (spec §9.1,
+/// user decision), no width, or past the grid.
+///
+/// # Errors
+///
+/// Those of [`col_span`], and [`ErrorKind::Corrupt`] at `at` for a `hidden`
+/// that is not a boolean or a width that cannot be read.
+fn col_range(
+    element: &Element<'_>,
+    at: &Location,
+    digit: DigitWidth,
+) -> Result<Option<WidthRange>> {
+    let fail = |why: &str| broken(why).with_location(at.clone());
+    let (min, max) = col_span(element, at)?;
     if min > max {
         return Ok(None);
     }

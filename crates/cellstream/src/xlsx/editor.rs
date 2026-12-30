@@ -16,6 +16,7 @@ use super::decrypt::Package;
 use super::edit_metadata;
 use super::edit_strings::{self, Added, RichFonts, Root, Strings, Text, edit_root};
 use super::edit_styles::{CellFormats, EDIT_ESTIMATE, StyleEdit, empty_part};
+use super::edit_widths::{NewWidths, WIDTH_ESTIMATE, WidthEdit};
 use super::encrypt::Sink;
 use super::package::{
     CONTENT_TYPES, CONTENT_TYPES_NS, DECLARATION, MAIN_NS, METADATA_REL, PACKAGE_RELATIONSHIPS_NS,
@@ -32,6 +33,7 @@ use super::styles::Styles;
 use super::stylesheet::{ThemeColors, read_stylesheet, read_theme};
 use super::tables::{self, Table};
 use super::{corrupt, error_code};
+use crate::columns::{DigitWidth, check_default_width, check_new_widths};
 use crate::editor::OpenedPath;
 use crate::error::Poison;
 use crate::grid::{GRID, MAX_COLUMN, MAX_ROW};
@@ -112,6 +114,8 @@ pub struct Editor<R> {
     registry: Option<StyleRegistry>,
     /// The ranges that take one of them or lose theirs, in order.
     style_edits: Vec<StyleEdit>,
+    /// The column widths given for each Sheet, by its index.
+    widths: BTreeMap<usize, NewWidths>,
     /// The path the Workbook was opened from, `None` for a source.
     opened: Option<OpenedPath>,
     /// The password that opened the Workbook, `None` for one in clear.
@@ -225,6 +229,7 @@ impl<R: Read + Seek> Editor<R> {
             changes_charge: Charge::default(),
             registry: None,
             style_edits: Vec::new(),
+            widths: BTreeMap::new(),
             opened: None,
             password: opened.password,
             temp: options.common.temp_dir(true),
@@ -569,6 +574,92 @@ impl<R: Read + Seek> Editor<R> {
             range,
             style,
         });
+        Ok(())
+    }
+
+    /// Changes the widths of the columns given, by 0-based index, in the
+    /// current Sheet: in characters of the Normal font of the Workbook, as
+    /// [`Reader::column_widths`](crate::xlsx::Reader::column_widths) gives
+    /// them, where 0 hides the column, another width shows it again and `None`
+    /// takes it back to the default width of the Sheet. Of a column given in
+    /// more calls the last one counts. The other columns stay as they are, and
+    /// Styles and outlines too.
+    ///
+    /// Excel rounds a width to whole pixels, and a column that is as wide as
+    /// the default has no width of its own. Until a program saves the Workbook
+    /// again, a column taken back that has a Style reads as wide as the default
+    /// width, not as one without a width: Excel would hide it.
+    ///
+    /// The Cached Results stay as they are.
+    ///
+    /// # Errors
+    ///
+    /// Of the first wrong column, and then none changes:
+    ///
+    /// - [`ErrorKind::LimitExceeded`] for a column past the grid;
+    /// - [`ErrorKind::InvalidValue`] for a width that is not a number from 0 to
+    ///   255;
+    /// - [`ErrorKind::Usage`] for a column given twice in a call, and for a
+    ///   Workbook without a worksheet;
+    /// - [`ErrorKind::MemoryBudgetExceeded`] if the widths do not fit.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use std::io::Cursor;
+    ///
+    /// use cellstream::{EditOptions, ReadOptions, SaveOptions, WriteOptions};
+    ///
+    /// let mut writer = cellstream::xlsx::Writer::create(Vec::new(), WriteOptions::default())?;
+    /// writer.start_sheet("Data", &[(0, 20.0), (1, 5.0)])?;
+    /// let file = Cursor::new(writer.finish()?);
+    ///
+    /// let mut editor = cellstream::xlsx::Editor::open(file, EditOptions::default())?;
+    /// editor.set_column_widths(&[(1, Some(30.0)), (2, Some(0.0))])?;
+    /// let saved = Cursor::new(editor.save(Vec::new(), SaveOptions::default())?);
+    ///
+    /// let mut reader = cellstream::xlsx::Reader::open(saved, ReadOptions::default())?;
+    /// reader.select_sheet(0)?;
+    /// let widths = reader.column_widths()?;
+    /// assert_eq!([0, 1, 2].map(|column| widths.get(column)), [Some(20.0), Some(30.0), Some(0.0)]);
+    /// # Ok::<(), cellstream::Error>(())
+    /// ```
+    pub fn set_column_widths(&mut self, widths: &[(u16, Option<f64>)]) -> Result<()> {
+        let (sheet, at) = self.current_sheet()?;
+        check_new_widths(widths.iter().copied(), GRID).map_err(|error| {
+            let column = error.location().column();
+            error.with_location(column.map_or(at.clone(), |column| at.clone().with_column(column)))
+        })?;
+        if widths.is_empty() {
+            return Ok(());
+        }
+        let old = self.widths.get(&sheet);
+        let is_new = |column| !old.is_some_and(|old| old.columns.contains_key(column));
+        let new = widths.iter().filter(|(column, _)| is_new(column)).count();
+        self.changes_charge
+            .add(&mut self.budget, new * WIDTH_ESTIMATE)
+            .map_err(|error| error.with_location(at))?;
+        let given = self.widths.entry(sheet).or_default();
+        given.columns.extend(widths.iter().copied());
+        Ok(())
+    }
+
+    /// Changes the default column width of the current Sheet, in characters:
+    /// that of the columns without a width of their own. `None`, as 8.43, is
+    /// the standard one, and 0 hides those columns.
+    ///
+    /// As in Excel, it is also that of a column that has a width in the file
+    /// but not one set by hand (no `customWidth`), such as one with only a
+    /// Style; a hidden column stays hidden.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::InvalidValue`] for a width that is not a number from 0 to
+    /// 255, and [`ErrorKind::Usage`] for a Workbook without a worksheet.
+    pub fn set_default_column_width(&mut self, width: Option<f64>) -> Result<()> {
+        let (sheet, at) = self.current_sheet()?;
+        check_default_width(width).map_err(|error| error.with_location(at))?;
+        self.widths.entry(sheet).or_default().set_default(width);
         Ok(())
     }
 
@@ -933,7 +1024,8 @@ impl<R: Read + Seek> Editor<R> {
         let adds_formats = needs.formats || writing.styles.iter().any(|edit| edit.style.is_some());
         let has_rich = needs.rich;
         let (mut styles, mut new_styles) = (None, None);
-        if adds_formats || has_rich {
+        let mut digit = DigitWidth::default();
+        if adds_formats || has_rich || !self.widths.is_empty() {
             let theme = if has_rich {
                 read_theme(&mut self.zip, self.theme.as_deref(), &mut self.budget)?
             } else {
@@ -941,6 +1033,7 @@ impl<R: Read + Seek> Editor<R> {
             };
             let part = self.styles.as_deref();
             let mut sheet = read_stylesheet(&mut self.zip, part, &theme, &mut self.budget)?;
+            digit = DigitWidth::of_font(&sheet.run_fonts.normal);
             if adds_formats {
                 let kinds = std::mem::take(&mut sheet.date_kinds);
                 let part = part.filter(|part| self.zip.has(part)).map(str::to_owned);
@@ -991,15 +1084,14 @@ impl<R: Read + Seek> Editor<R> {
         let mut sheets: BTreeSet<usize> = writing.styles.iter().map(|edit| edit.sheet).collect();
         sheets.extend(self.changes.keys().map(|key| key.0));
         sheets.extend(self.added.keys());
+        sheets.extend(self.widths.keys());
         for sheet in sheets {
-            let part = self.parts.get(sheet).and_then(Option::as_deref);
-            let part = part.filter(|part| self.zip.has(part)).ok_or_else(|| {
-                let name = self.sheets.get(sheet).map_or("", SheetInfo::name);
-                Error::new(ErrorKind::Corrupt, "the part of the Sheet is missing")
-                    .with_location(Location::default().with_sheet(name))
-            })?;
-            changed.push((part_key(part), sheet));
-            let part = part.to_owned();
+            let part = self.sheet_part(sheet)?;
+            changed.push((part_key(&part), sheet));
+            if let Some(given) = self.widths.remove(&sheet) {
+                let edit = self.plan_widths(given, &part, sheet, digit)?;
+                writing.widths.insert(sheet, edit);
+            }
             self.check_tables(&part, sheet, &mut writing.tables)?;
             if let Some(rows) = self.added.remove(&sheet) {
                 let placed = self.place(rows, &part, sheet, &mut writing.tables)?;
@@ -1021,6 +1113,36 @@ impl<R: Read + Seek> Editor<R> {
             changed,
             unchanged,
         })
+    }
+
+    /// The part of the Sheet `sheet`, to change.
+    fn sheet_part(&self, sheet: usize) -> Result<String> {
+        let part = self.parts.get(sheet).and_then(Option::as_ref);
+        let part = part.filter(|part| self.zip.has(part));
+        part.cloned().ok_or_else(|| {
+            let name = self.sheets.get(sheet).map_or("", SheetInfo::name);
+            Error::new(ErrorKind::Corrupt, "the part of the Sheet is missing")
+                .with_location(Location::default().with_sheet(name))
+        })
+    }
+
+    /// What the widths `given` do to the Sheet `sheet`, whose part is `name`,
+    /// in digits of `digit`.
+    fn plan_widths(
+        &mut self,
+        given: NewWidths,
+        name: &str,
+        sheet: usize,
+        digit: DigitWidth,
+    ) -> Result<WidthEdit> {
+        let entry = self.zip.entry(name)?;
+        let entry = entry.ok_or_else(|| corrupt(name, "the part is missing"))?;
+        let xml = XmlReader::new(BufReader::new(entry), name);
+        let title = self.sheets.get(sheet).map_or("", SheetInfo::name);
+        let at = Location::default().with_sheet(title).with_part(name);
+        // Held until the Editor closes.
+        let charge = &mut self.changes_charge;
+        WidthEdit::plan(xml, given, digit, &at, charge, &mut self.budget)
     }
 
     /// Adds to `tables` those of the Sheet `sheet`, whose part is `name`, if
