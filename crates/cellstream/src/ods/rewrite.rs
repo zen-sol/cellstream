@@ -11,6 +11,7 @@ use std::ops::Range;
 
 use super::append::{Added, Placed, refused_by_pivot};
 use super::edit_merges::{Cover, MergePlan, TableMerges};
+use super::edit_names::rename_given;
 use super::edit_styles::{self, Look, NewStyles, Origin};
 use super::edit_widths::ColumnEdit;
 use super::package::Out;
@@ -23,6 +24,7 @@ use crate::grid::{MAX_COLUMN, MAX_ROW};
 use crate::memory::{Charge, MemoryBudget};
 use crate::merges::{holds, intersects};
 use crate::serial::DateKind;
+use crate::sheet_name::Renames;
 use crate::style::StyleRegistry;
 use crate::value::KNOWN_CODES;
 use crate::xlsx::edit_merges::{NEW_MERGE, hidden, over_array};
@@ -43,6 +45,9 @@ pub(super) struct Change {
     pub(super) serial: Option<Ready>,
     /// The Rich Text that `cell` has the text of.
     pub(super) rich: Option<RichText>,
+    /// How many Sheets had been renamed when it was given: its Formula cites
+    /// them by the names they had then.
+    pub(super) renames: usize,
     /// The Style of a Cell of an added row, over those of the Sheet; that of
     /// one of `set_cell` is among the [`Edits::restyled`].
     pub(super) style: Option<StyleId>,
@@ -56,8 +61,29 @@ impl Change {
             date: None,
             serial: None,
             rich: None,
+            renames: 0,
             style: None,
         }
+    }
+
+    /// Makes its Formula cite the Sheets by the names that `renames` gave them
+    /// after it.
+    ///
+    /// # Errors
+    ///
+    /// As [`rename_given`].
+    pub(super) fn rename(&mut self, renames: &Renames) -> Result<()> {
+        if self.renames == renames.len() {
+            return Ok(());
+        }
+        for ready in [Some(&mut self.cell), self.serial.as_mut()] {
+            if let Some(formula) = ready.and_then(Ready::formula_mut)
+                && let Some(new) = rename_given(formula, renames, self.renames)?
+            {
+                *formula = new;
+            }
+        }
+        Ok(())
     }
 
     /// Whether it makes a Cell that is not there.
@@ -112,8 +138,8 @@ pub(super) struct Edits<'a> {
     pub(super) widths: &'a BTreeMap<usize, ColumnEdit>,
     /// The changed merges of each Sheet, by its index.
     pub(super) merges: &'a BTreeMap<usize, MergePlan>,
-    /// Sheets are added.
-    pub(super) added_sheets: bool,
+    /// Sheets are added or renamed.
+    pub(super) other_sheets: bool,
 }
 
 impl Edits<'_> {
@@ -130,7 +156,7 @@ impl Edits<'_> {
 
     /// Whether a Value or the Sheets change, so that the Cached Results go.
     fn recalculate(&self) -> bool {
-        self.added_sheets || !self.changes.is_empty() || !self.placed.added.is_empty()
+        self.other_sheets || !self.changes.is_empty() || !self.placed.added.is_empty()
     }
 
     /// The next added row of the Sheet `index`.
@@ -153,7 +179,7 @@ impl Edits<'_> {
         added.take(
             row,
             sheet,
-            self.changes,
+            (self.changes, &placed.renames),
             &mut placed.tables,
             &placed.pivots,
             budget,

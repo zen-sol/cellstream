@@ -1519,6 +1519,11 @@ impl Ready {
         self.formula.as_ref().map_or(&[], |formula| &formula.sheets)
     }
 
+    /// The `table:formula` of its Formula.
+    pub(super) fn formula_mut(&mut self) -> Option<&mut String> {
+        self.formula.as_mut().map(|formula| &mut formula.text)
+    }
+
     /// Whether it has neither a Formula nor a Value.
     pub(super) fn is_empty(&self) -> bool {
         self.formula.is_none() && matches!(self.value, Prepared::Empty)

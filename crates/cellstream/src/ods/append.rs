@@ -19,6 +19,7 @@ use crate::grid::{MAX_COLUMN, MAX_ROW};
 use crate::memory::{Charge, MemoryBudget};
 use crate::process::Owned;
 use crate::serial::DateKind;
+use crate::sheet_name::Renames;
 use crate::temp::TempFile;
 use crate::xlsx::append::{BUFFER, last_taken, read, read_rich, read_u32, write_len, write_rich};
 use crate::xlsx::rewrite::{Array, Arrays, NEW_ARRAY};
@@ -114,18 +115,20 @@ impl Added {
     }
 
     /// The changes of `row` if it is the next one: its added Cells, over
-    /// those of `changes` that empty the row of the Sheet `sheet` at `index`.
+    /// those of `changes` that empty the row of the Sheet `sheet` at `index`;
+    /// their Formulas cite the Sheets under the names of `renames`.
     ///
     /// # Errors
     ///
     /// [`ErrorKind::EditRefused`] for a Cell of a pivot table of `pivots`, or
-    /// that a database range of `tables` cannot grow to,
+    /// that a database range of `tables` cannot grow to, those of
+    /// [`Change::rename`],
     /// [`ErrorKind::MemoryBudgetExceeded`] and [`ErrorKind::Io`].
     pub(super) fn take(
         &mut self,
         row: u32,
         (index, sheet): (usize, &str),
-        changes: &Changes,
+        (changes, renames): (&Changes, &Renames),
         tables: &mut [Table],
         pivots: &[(usize, CellRange)],
         budget: &mut MemoryBudget,
@@ -142,7 +145,10 @@ impl Added {
             .collect();
         self.charge.add(budget, CHANGE_ESTIMATE * own.len())?;
         for _ in 0..read_u32(&mut self.file).map_err(read_failed)? {
-            let (column, change) = read_cell(&mut self.file).map_err(read_failed)?;
+            let (column, mut change) = read_cell(&mut self.file).map_err(read_failed)?;
+            change.rename(renames).map_err(|error| {
+                error.with_location(place(sheet, row.into(), Some(column.into())))
+            })?;
             self.charge.add(budget, CHANGE_ESTIMATE + change.bytes())?;
             if change.creates() {
                 Table::grow(tables, (index, sheet), (row, column.into()))?;
@@ -191,6 +197,8 @@ pub(super) struct Placed {
     pub(super) ranges: Vec<(String, String)>,
     /// The pivot tables, by the index of their Sheet.
     pub(super) pivots: Vec<(usize, CellRange)>,
+    /// The renamed Sheets.
+    pub(super) renames: Renames,
 }
 
 /// A table of a Sheet with added rows while it is looked at.
@@ -527,6 +535,7 @@ fn write_row(out: &mut impl Write, cells: &[(u16, Change)]) -> io::Result<()> {
         out.write_all(&column.to_le_bytes())?;
         let style = change.style.and_then(StyleId::index).map(|style| style + 1);
         write_len(out, style.unwrap_or(0))?;
+        write_len(out, change.renames)?;
         let date = DATE_KINDS
             .iter()
             .position(|kind| Some(*kind) == change.date);
@@ -551,10 +560,12 @@ fn write_row(out: &mut impl Write, cells: &[(u16, Change)]) -> io::Result<()> {
 fn read_cell(from: &mut impl Read) -> io::Result<(u16, Change)> {
     let column = u16::from_le_bytes(read(from)?);
     let style = read_u32(from)?.checked_sub(1).map(StyleId::from_index);
+    let renames = usize::try_from(read_u32(from)?).map_err(io::Error::other)?;
     let [date, serial, rich] = read(from)?;
     let date = usize::from(date).checked_sub(1);
     let change = Change {
         style,
+        renames,
         date: date.and_then(|at| DATE_KINDS.get(at).copied()),
         cell: Ready::read(from)?,
         serial: (serial == 1).then(|| Ready::read(from)).transpose()?,

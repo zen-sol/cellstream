@@ -138,11 +138,23 @@ final class EditorTest extends TestCase
         self::assertSame([], iterator_to_array(Reader::open($path)->sheet('Third')->rows()));
     }
 
+    public function testARenamedSheetOfAnOdsIsSaved(): void
+    {
+        $path = self::workbook(extension: 'ods');
+        $editor = Editor::open($path);
+        $editor->setCell('A1', new Cell(null, '=First!B1'));
+        $editor->renameSheet('First', 'New one');
+        $editor->save();
+        foreach (Reader::open($path)->sheet('New one')->cells() as $cells) {
+            self::assertSame("='New one'!B1", $cells[0]?->formula);
+            break;
+        }
+    }
+
     /** @return iterable<string, array{string, \Closure(Editor): mixed}> */
     public static function unsupported(): iterable
     {
         // Spec §9.6: what comes later for a File Format.
-        yield 'rename in ods' => ['ods', static fn(Editor $e) => $e->renameSheet(0, 'x')];
         yield 'remove in ods' => ['ods', static fn(Editor $e) => $e->removeSheet(0)];
         yield 'add in xls' => ['xls', static fn(Editor $e) => $e->addSheet('x')];
         yield 'rename in xls' => ['xls', static fn(Editor $e) => $e->renameSheet(0, 'x')];
@@ -238,7 +250,7 @@ final class EditorTest extends TestCase
         }
     }
 
-    /** @return iterable<string, array{\Closure(Editor): void, class-string<\Throwable>, string}> */
+    /** @return iterable<string, array{\Closure(Editor): mixed, class-string<\Throwable>, string}> */
     public static function rejectedChanges(): iterable
     {
         // Spec §7.2 (12.0c, D21).
@@ -273,7 +285,9 @@ final class EditorTest extends TestCase
         yield 'a new name that is not UTF-8' => [static fn(Editor $e) => $e->renameSheet(0, "\xff"), InvalidValue::class, 'the name of a Sheet is not UTF-8'];
         yield 'renaming no Sheet' => [static fn(Editor $e) => $e->renameSheet(-1, 'x'), InvalidUsage::class, 'the Workbook has no Sheet at index -1'];
         yield 'removing no Sheet' => [static fn(Editor $e) => $e->removeSheet('Third'), InvalidUsage::class, ''];
+        /** @phpstan-ignore argument.type */
         yield 'a width of addSheet that is null' => [static fn(Editor $e) => $e->addSheet('x', [0 => null]), \TypeError::class, 'the value of the key 0 of $columnWidths is not an int or a float'];
+        /** @phpstan-ignore argument.type */
         yield 'a width that is a string' => [static fn(Editor $e) => $e->setColumnWidths([0 => 'x']), \TypeError::class, 'the value of the key 0 of $columnWidths is not an int, a float or null'];
         yield 'a negative column of a width' => [static fn(Editor $e) => $e->setColumnWidths([-1 => 1]), \ValueError::class, 'the key -1 of $columnWidths is negative'];
         yield 'a merge of one Cell' => [static fn(Editor $e) => $e->mergeCells('A1'), LimitExceeded::class, ''];
@@ -283,7 +297,7 @@ final class EditorTest extends TestCase
     }
 
     /**
-     * @param \Closure(Editor): void $change
+     * @param \Closure(Editor): mixed $change
      * @param class-string<\Throwable> $class
      */
     #[DataProvider('rejectedChanges')]
@@ -413,9 +427,11 @@ final class EditorTest extends TestCase
             static fn() => $editor->setStyle('not A1', new Style()),
             static fn() => $editor->clearStyle('A1'),
             static fn() => $editor->appendRow([-1 => 1]),
+            /** @phpstan-ignore argument.type */
             static fn() => $editor->addSheet("\xff", [-1 => null]),
             static fn() => $editor->renameSheet(-1, "\xff"),
             static fn() => $editor->removeSheet(-1),
+            /** @phpstan-ignore argument.type */
             static fn() => $editor->setColumnWidths([-1 => 'x']),
             static fn() => $editor->setDefaultColumnWidth(null),
             static fn() => $editor->mergeCells('not A1'),

@@ -299,7 +299,7 @@ impl Translator<'_> {
 
 /// The length of the identifier or function name at the start of `text`:
 /// letters, digits, `_` and `.` (Part 4 §5.6, §5.11).
-fn identifier_end(text: &str) -> usize {
+pub(super) fn identifier_end(text: &str) -> usize {
     text.find(|c: char| !(c.is_alphanumeric() || c == '_' || c == '.'))
         .unwrap_or(text.len())
 }
@@ -336,7 +336,7 @@ fn string_end(text: &str) -> Option<usize> {
 
 /// The length of the text between `quote`s at the start of `text`, where a
 /// doubled `quote` is one character.
-fn quoted_end(text: &str, quote: char) -> Option<usize> {
+pub(super) fn quoted_end(text: &str, quote: char) -> Option<usize> {
     let mut chars = text.char_indices().skip(1).peekable();
     while let Some((i, c)) = chars.next() {
         if c == quote {
@@ -352,7 +352,7 @@ fn quoted_end(text: &str, quote: char) -> Option<usize> {
 
 /// The length of the reference at the start of `text`, brackets included;
 /// a `]` between apostrophes is part of a Sheet name.
-fn bracket_end(text: &str) -> Option<usize> {
+pub(super) fn bracket_end(text: &str) -> Option<usize> {
     let mut i = 1;
     while let Some(c) = text.get(i..)?.chars().next() {
         match c {
@@ -437,7 +437,7 @@ struct TranslatedReference {
 }
 
 /// `inner` split at its `:`, outside apostrophes; `None` for more than one.
-fn split_range(inner: &str) -> Option<(&str, Option<&str>)> {
+pub(super) fn split_range(inner: &str) -> Option<(&str, Option<&str>)> {
     let mut colon = None;
     let mut i = 0;
     while let Some(c) = inner.get(i..)?.chars().next() {

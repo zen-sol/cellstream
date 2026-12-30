@@ -435,13 +435,7 @@ fn ods_reference(out: &mut String, reference: &Reference) {
 fn ods_locator(out: &mut String, sheet: Option<&str>, at: Area) {
     if let Some(name) = sheet {
         out.push('$');
-        if is_plain_sheet_name(name) {
-            out.push_str(name);
-        } else {
-            out.push('\'');
-            out.push_str(&name.replace('\'', "''"));
-            out.push('\'');
-        }
+        ods_sheet(out, name);
     }
     out.push('.');
     match at {
@@ -449,6 +443,18 @@ fn ods_locator(out: &mut String, sheet: Option<&str>, at: Area) {
         Area::Columns(at, _) => column(out, at),
         Area::Rows(at, _) => row(out, at),
         Area::Cells(..) | Area::Error => {}
+    }
+}
+
+/// The Sheet `name` in a reference of ods, between apostrophes if it wants
+/// them.
+pub(super) fn ods_sheet(out: &mut String, name: &str) {
+    if is_plain_sheet_name(name) {
+        out.push_str(name);
+    } else {
+        out.push('\'');
+        out.push_str(&name.replace('\'', "''"));
+        out.push('\'');
     }
 }
 

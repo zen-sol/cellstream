@@ -360,7 +360,7 @@ impl Names<'_> {
 }
 
 /// `text` without its percent-encoded bytes, if it has any.
-fn unescaped(text: &str) -> Option<String> {
+pub(crate) fn unescaped(text: &str) -> Option<String> {
     let mut parts = text.split('%');
     let mut bytes = parts.next()?.as_bytes().to_vec();
     if bytes.len() == text.len() {

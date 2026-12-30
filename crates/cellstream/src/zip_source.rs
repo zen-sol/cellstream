@@ -133,7 +133,8 @@ impl<R: Read + Seek> ZipSource<R> {
     }
 
     /// Makes [`Self::entry`] give the `size` bytes of `file` for the part
-    /// `name`, also one that the archive does not have.
+    /// `name`, also one that the archive does not have; the last one given
+    /// counts.
     pub(crate) fn replace(&mut self, name: &str, file: TempFile, size: u64) {
         self.replace_all(file, &[(name.to_owned(), size)]);
     }
@@ -197,7 +198,8 @@ impl<R: Read + Seek> ZipSource<R> {
     /// read, [`ErrorKind::Io`] if reading fails.
     pub(crate) fn entry(&mut self, name: &str) -> Result<Option<ZipEntry<R>>> {
         let key = part_key(name);
-        if let Some((_, file, size)) = self.replaced.iter().find(|(part, ..)| *part == key) {
+        let mut replaced = self.replaced.iter().rev();
+        if let Some((_, file, size)) = replaced.find(|(part, ..)| *part == key) {
             return Ok(Some(ZipEntry {
                 body: Body::Replaced(file.clone().take(*size)),
                 name: name.to_owned(),
