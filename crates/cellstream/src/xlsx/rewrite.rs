@@ -6,6 +6,7 @@ use std::io::{BufRead, Write};
 
 use super::append::PlacedRows;
 use super::edit_merges::{MergeEdit, hidden};
+use super::edit_names::rename_formula;
 use super::edit_strings::{RichFonts, SharedCell, Strings, Text};
 use super::edit_styles::{self, CellFormats, Patch, RowStyles, StyleEdit};
 use super::edit_widths::WidthEdit;
@@ -20,6 +21,7 @@ use crate::memory::{Charge, MemoryBudget};
 use crate::merges::intersects;
 use crate::number_text::number_text;
 use crate::row::Shift;
+use crate::sheet_name::Renames;
 use crate::style::StyleRegistry;
 use crate::xml_reader::{Element, XmlEvent, XmlReader, xsd_boolean};
 use crate::zip_archive::ZipArchive;
@@ -33,6 +35,9 @@ pub(super) struct Change {
     pub(super) style: Option<StyleId>,
     /// The text of `<f>`, whose Cached Result is `value`.
     pub(super) formula: Option<String>,
+    /// How many Sheets had been renamed when it was given: it cites them by
+    /// the names they had then.
+    pub(super) renames: usize,
     /// The Formula has a `LET` or a `LAMBDA`.
     pub(super) parameters: bool,
     /// The kind and the range of an array Formula.
@@ -63,6 +68,7 @@ impl Change {
         Self {
             style: None,
             formula: None,
+            renames: 0,
             parameters: false,
             array: None,
             value: Written::Empty,
@@ -78,6 +84,22 @@ impl Change {
             _ => 0,
         };
         value + self.formula.as_ref().map_or(0, String::len)
+    }
+
+    /// Makes its Formula cite the Sheets by the names that `renames` gave them
+    /// after it.
+    ///
+    /// # Errors
+    ///
+    /// As [`rename_formula`].
+    pub(super) fn rename(&mut self, renames: &Renames) -> Result<()> {
+        if let Some(formula) = &self.formula
+            && self.renames < renames.len()
+            && let Some(new) = rename_formula(formula, renames, self.renames)?
+        {
+            self.formula = Some(new);
+        }
+        Ok(())
     }
 
     /// The `t` of the Cell and its `<f>` and `<v>`, in the namespace of
@@ -691,6 +713,8 @@ pub(super) struct Writing {
     pub(super) widths: BTreeMap<usize, WidthEdit>,
     /// What changes in the merges of each Sheet, by its index.
     pub(super) merges: BTreeMap<usize, MergeEdit>,
+    /// The new names of the Sheets, for the Formulas of the added rows.
+    pub(super) renames: Renames,
 }
 
 /// The start tag of a Cell with a type or value metadata, as it stays and
@@ -1007,8 +1031,11 @@ impl<'a> SheetChanges<'a> {
     fn start_row(&mut self, sheet: &str, row: u32, budget: &mut MemoryBudget) -> Result<()> {
         self.next = (row.saturating_add(1), 0);
         if let Some(added) = &mut self.added {
-            let tables = &mut self.writing.tables;
-            added.take(row, (self.index, sheet), self.changes, tables, budget)?;
+            let Writing {
+                tables, renames, ..
+            } = &mut *self.writing;
+            let sheet = (self.index, sheet);
+            added.take(row, sheet, self.changes, (tables, renames), budget)?;
         }
         if let Some(merges) = &mut self.merges {
             merges.start_row(row, budget)?;

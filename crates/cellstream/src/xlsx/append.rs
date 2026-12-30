@@ -12,12 +12,13 @@ use super::package::MAIN_NS;
 use super::pivot::Pivot;
 use super::rewrite::{
     Arrays, CHANGE_ESTIMATE, Change, Changes, Content, Needs, Written, cell_column, check_covered,
-    check_merged, merge_range, row_number, union,
+    check_merged, location, merge_range, row_number, union,
 };
 use super::tables::Table;
 use crate::grid::MAX_ROW;
 use crate::memory::{Charge, MemoryBudget};
 use crate::process::Owned;
+use crate::sheet_name::Renames;
 use crate::temp::TempFile;
 use crate::xml_reader::{XmlEvent, XmlReader};
 use crate::{
@@ -149,19 +150,21 @@ impl PlacedRows {
     }
 
     /// Moves the Cells of `row`, if it is the next one, to the `changes` of
-    /// the Sheet `sheet` at `index`, over those that empty them.
+    /// the Sheet `sheet` at `index`, over those that empty them, with the
+    /// Sheets under the names of `renames`.
     ///
     /// # Errors
     ///
     /// [`ErrorKind::EditRefused`] for a Cell that a merge covers or of a
-    /// pivot table, or that a table of `tables` cannot take,
-    /// [`ErrorKind::MemoryBudgetExceeded`] and [`ErrorKind::Io`].
+    /// pivot table, or that a table of `tables` cannot take, and for a Formula
+    /// that a new name makes too long, [`ErrorKind::MemoryBudgetExceeded`] and
+    /// [`ErrorKind::Io`].
     pub(super) fn take(
         &mut self,
         row: u32,
         (index, sheet): (usize, &str),
         changes: &mut Changes,
-        tables: &mut [Table],
+        (tables, renames): (&mut [Table], &Renames),
         budget: &mut MemoryBudget,
     ) -> Result<()> {
         self.charge.clear(budget);
@@ -171,8 +174,11 @@ impl PlacedRows {
         self.next += 1;
         let (mut cells, mut arrays) = (Vec::new(), Vec::new());
         for _ in 0..read_u32(&mut self.file).map_err(read_failed)? {
-            let (column, change) = read_cell(&mut self.file, row).map_err(read_failed)?;
+            let (column, mut change) = read_cell(&mut self.file, row).map_err(read_failed)?;
             let column = u32::from(column);
+            change
+                .rename(renames)
+                .map_err(|error| error.with_location(location(sheet, row, column)))?;
             self.charge.add(budget, CHANGE_ESTIMATE + change.bytes())?;
             // An array is checked against the table that it grows too.
             if change.creates() {
@@ -373,6 +379,7 @@ fn write_cell(out: &mut impl Write, column: u16, change: &Change) -> io::Result<
     let style = change.style.and_then(StyleId::index).map(|style| style + 1);
     write_len(out, style.unwrap_or(0))?;
     write_option(out, change.formula.as_deref())?;
+    write_len(out, change.renames)?;
     let format = change.date_format.map_or(0, |format| u32::from(format) + 1);
     let kind = change.array.map(|(kind, _)| kind);
     out.write_all(&[u8::from(change.parameters), choice(&ARRAY_KINDS, kind)])?;
@@ -434,6 +441,7 @@ fn read_cell(from: &mut impl Read, row: u32) -> io::Result<(u16, Change)> {
     let column = u16::from_le_bytes(read(from)?);
     let style = read_u32(from)?.checked_sub(1).map(StyleId::from_index);
     let formula = read_option(from)?;
+    let renames = usize::try_from(read_u32(from)?).map_err(io::Error::other)?;
     let [parameters, kind] = read(from)?;
     let array = chosen(&ARRAY_KINDS, kind).zip(CellRange::new(row, column, row, column));
     let date_format = match read_u32(from)?.checked_sub(1) {
@@ -456,6 +464,7 @@ fn read_cell(from: &mut impl Read, row: u32) -> io::Result<(u16, Change)> {
     let change = Change {
         style,
         formula,
+        renames,
         parameters: parameters == 1,
         array,
         value,

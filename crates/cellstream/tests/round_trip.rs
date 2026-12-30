@@ -203,6 +203,12 @@ proptest! {
         round_trip::check_edited(Format::Xlsx, &workbook, &edits)?;
     }
 
+    // Spec §9.6: a Sheet takes any other name and then its own again.
+    #[test]
+    fn xlsx_cites_a_sheet_by_its_new_name(workbook in round_trip::workbook(Format::Xlsx)) {
+        round_trip::check_renamed(Format::Xlsx, &workbook)?;
+    }
+
     // The same for ods.
     #[test]
     fn ods_reads_back_what_the_editor_changed(

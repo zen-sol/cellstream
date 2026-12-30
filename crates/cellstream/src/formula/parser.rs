@@ -1203,6 +1203,6 @@ fn is_name_start(c: char) -> bool {
 }
 
 /// `name-character`: a start character, a digit, `.` or `?`.
-fn is_name_char(c: char) -> bool {
+pub(super) fn is_name_char(c: char) -> bool {
     is_name_start(c) || c.is_ascii_digit() || c == '.' || c == '?'
 }

@@ -3553,6 +3553,78 @@ function Build-MergeValues {
     Remove-Item $temp -Recurse -Force
 }
 
+# --- rename-sheets (#889 12.8f) ---------------------------------------------
+# A Workbook that cites its Sheets in every way that this script can make, and
+# the same one after Excel has renamed four of them by hand. No consolidation:
+# Excel writes the path of the file with it.
+function Build-RenameSheets {
+    $wb = New-Book; $wb.CheckCompatibility = $false
+    $data = $wb.Worksheets.Item(1); $data.Name = 'data'
+    $use = $wb.Worksheets.Add($Missing, $data); $use.Name = 'use'
+    $end = $wb.Worksheets.Add($Missing, $use); $end.Name = 'end'
+    $pivots = $wb.Worksheets.Add($Missing, $end); $pivots.Name = 'pivots'
+    Set-Value $data.Range('A1') ('key'); Set-Value $data.Range('B1') ('value')
+    foreach ($r in 2..4) { Set-Value $data.Cells.Item($r, 1) ("k$r"); Set-Value $data.Cells.Item($r, 2) ([double]($r - 1)) }
+    Set-Value $end.Range('B2') (10.0)
+    [void]$wb.Names.Add('total', '=data!$B$2:$B$4'); [void]$data.Names.Add('own', '=data!$B$2')
+    $data.PageSetup.PrintArea = '$A$1:$B$9'; $data.PageSetup.PrintTitleRows = '$1:$1'; $data.PageSetup.PrintTitleColumns = '$A:$A'
+    # Formulas of the Cells: one that is shared, one that cites its own
+    # Sheet, a text that only looks like a citation.
+    $data.Range('D5').Formula = '=data!B2*2'
+    $formulas = '=data!B2', '=SUM(data:end!B2)', '=INDIRECT("data!B2")', '=SUM(data!B2:B4,end!B2)&" data!B2"', '=SUM(data!B2:data!B4)', '=SUM(total)+data!own', '=pivots!A1&end!A1'
+    foreach ($i in 0..($formulas.Count - 1)) { $use.Cells.Item($i + 1, 1).Formula = $formulas[$i] }
+    $use.Range('B1:B4').Formula = '=data!B2+1'
+    Set-FormulaArray $use.Range('A10:A12') '=data!B2:B4*2'
+    # Validations and conditional formats.
+    [void]$use.Range('C1').Validation.Add(3, 1, 1, '=data!$A$2:$A$4')
+    [void]$use.Range('C2').Validation.Add(7, 1, 1, '=data!$B$2>1')
+    [void]$data.Range('C1').Validation.Add(1, 1, 1, '=data!$B$2', '=data!$B$4')
+    [void]$use.Range('D1:D3').FormatConditions.Add(2, $Missing, '=data!$B$2>1'); $use.Range('D1:D3').FormatConditions.Item(1).Font.Bold = $true
+    [void]$data.Range('B2:B4').FormatConditions.Add(1, 5, '=data!$B$2'); $data.Range('B2:B4').FormatConditions.Item(1).Font.Bold = $true
+    $scale = $use.Range('E1:E3').FormatConditions.AddColorScale(2)
+    $scale.ColorScaleCriteria.Item(1).Type = 4; $scale.ColorScaleCriteria.Item(1).Value = '=data!$B$2'
+    # A chart that is a Sheet: with a pivot table there, Excel fails.
+    $graph = $wb.Charts.Add($Missing, $wb.Sheets.Item($wb.Sheets.Count)); $graph.Name = 'graph'; $graph.SetSourceData($data.Range('A1:B4')); $use.Activate()
+    # Links of a Cell and of a shape, a shape that shows a Cell, sparklines.
+    [void]$use.Hyperlinks.Add($use.Range('F1'), '', 'data!A1', '', 'go')
+    $linked = $use.Shapes.AddShape(1, 400, 10, 60, 20)
+    [void]$use.Hyperlinks.Add($linked, '', 'data!A1')
+    $shows = $use.Shapes.AddShape(1, 470, 10, 60, 20); $shows.DrawingObject.Formula = '=data!$B$2'
+    [void]$use.Range('G1').SparklineGroups.Add(1, 'data!B2:B4')
+    # A form control; Excel does not insert an ActiveX one from a script.
+    $list = $use.Shapes.AddFormControl(6, 540, 10, 60, 60)
+    $list.ControlFormat.ListFillRange = 'data!$A$2:$A$4'; $list.ControlFormat.LinkedCell = 'data!$D$1'
+    # A linked picture of a range.
+    [void]$data.Range('A1:B4').Copy(); $use.Activate(); [void]$use.Range('A30').Select(); [void]$use.Pictures().Paste($true)
+    # A table with a computed column and a total.
+    Set-Value $use.Range('I1') ('n'); Set-Value $use.Range('J1') ('twice'); Set-Value $use.Range('I2') (1.0); Set-Value $use.Range('I3') (2.0)
+    $table = $use.ListObjects.Add(1, $use.Range('I1:J3'), $Missing, 1)
+    $use.Range('J2').Formula = '=data!$B$2*2'; $table.ShowTotals = $true
+    $use.Range('J4').Formula = '=SUM(data!$B$2:$B$4)'
+    # A chart with a linked title, one of Excel 2016.
+    $chart = $use.Shapes.AddChart2(-1, 51, 10, 250, 200, 120).Chart; $chart.SetSourceData($data.Range('A1:B4'))
+    $chart.HasTitle = $true; $chart.ChartTitle.Formula = '=data!$B$1'
+    $data.Activate(); [void]$data.Range('A1:B4').Select(); [void]$data.Shapes.AddChart2(-1, 119, 300, 50, 200, 120)
+    # A pivot table and its chart.
+    $cache = $wb.PivotCaches().Create(1, 'data!R1C1:R4C2')
+    $pivot = $cache.CreatePivotTable('pivots!R3C1', 'pivot')
+    $pivot.PivotFields('key').Orientation = 1; [void]$pivot.AddDataField($pivot.PivotFields('value'))
+    $pivots.Activate(); [void]$pivots.Range('A3').Select()
+    $chart = $pivots.Shapes.AddChart2(-1, 51, 200, 10, 200, 120).Chart; $chart.SetSourceData($pivot.TableRange1)
+    $use.Activate()
+    Save-As $wb 'rename-sheets.xlsx' $xlOpenXMLWorkbook
+    # An end of the 3D range, a name to quote and one with an apostrophe.
+    $data.Name = 'Dati 2027'; $end.Name = 'Fine'; $pivots.Name = "it's"; $graph.Name = 'Graph 1'
+    $xl.CalculateFull()
+    $shown = [ordered]@{}
+    foreach ($r in 1..$formulas.Count) { $c = $use.Cells.Item($r, 1); $shown["A$r"] = "$($c.Formula) -> $($c.Text)" }
+    $shown['link of the Cell'] = $use.Range('F1').Hyperlinks.Item(1).SubAddress
+    $shown['link of the shape'] = $linked.Hyperlink.SubAddress
+    Save-As $wb 'rename-sheets-excel.xlsx' $xlOpenXMLWorkbook
+    $wb.Close($false)
+    $log['renameSheets'] = $shown
+}
+
 # --- column-elements (#889 12.8b) -------------------------------------------
 # What Excel shows of each form of `<cols>`, and which columns take another
 # default width (`StandardWidth`); the forms that it refuses, in the log only.
@@ -4434,6 +4506,7 @@ $builders = [ordered]@{
     'indent' = ${function:Build-Indent}; 'default-width' = ${function:Build-DefaultWidth}
     'column-elements' = ${function:Build-ColumnElements}
     'merge-values' = ${function:Build-MergeValues}
+    'rename-sheets' = ${function:Build-RenameSheets}
     'normal-font' = ${function:Build-NormalFont}
     'custom-properties' = ${function:Build-CustomProperties}
     'office-properties' = ${function:Build-OfficeProperties}
