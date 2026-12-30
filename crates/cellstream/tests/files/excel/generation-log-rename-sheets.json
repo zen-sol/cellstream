@@ -1,0 +1,30 @@
+﻿{
+    "generatedAt":  "2026-12-30T12:31:49Z",
+    "excelVersion":  "16.0",
+    "excelBuild":  20625,
+    "uiLanguage":  1040,
+    "decimalSep":  ",",
+    "listSep":  ";",
+    "standardFont":  "Aptos Narrow 11",
+    "dpi":  96,
+    "columnWidths":  [
+
+                     ],
+    "notes":  [
+
+              ],
+    "renameSheets":  {
+                         "A1":  "=\u0027Dati 2027\u0027!B2 -\u003e 1",
+                         "A2":  "=SUM(\u0027Dati 2027:Fine\u0027!B2) -\u003e 14",
+                         "A3":  "=INDIRECT(\"data!B2\") -\u003e #RIF!",
+                         "A4":  "=SUM(\u0027Dati 2027\u0027!B2:B4,Fine!B2)\u0026\" data!B2\" -\u003e 16 data!B2",
+                         "A5":  "=SUM(\u0027Dati 2027\u0027!B2:\u0027Dati 2027\u0027!B4) -\u003e 6",
+                         "A6":  "=SUM(total)+\u0027Dati 2027\u0027!own -\u003e 7",
+                         "A7":  "=\u0027it\u0027\u0027s\u0027!A1\u0026Fine!A1 -\u003e ",
+                         "link of the Cell":  "data!A1",
+                         "link of the shape":  "data!A1"
+                     },
+    "failed":  [
+
+               ]
+}

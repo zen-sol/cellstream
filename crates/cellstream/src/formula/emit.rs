@@ -463,7 +463,7 @@ fn is_plain_sheet_name(name: &str) -> bool {
 }
 
 /// The prefix with its `!`.
-fn sheets(out: &mut String, sheets: &Sheets) {
+pub(super) fn sheets(out: &mut String, sheets: &Sheets) {
     let quote = if sheets.quoted { "'" } else { "" };
     out.push_str(quote);
     if let Some(workbook) = sheets.workbook {

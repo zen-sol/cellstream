@@ -186,6 +186,28 @@ impl<R: Read + Seek> Editor<R> {
         }
     }
 
+    /// Gives the Sheet `sheet`, of any kind, the name `new_name`:
+    /// [`sheets`](Self::sheets) has it at once, and it changes wherever the
+    /// Workbook cites the Sheet, but not in texts and macros. The Cached
+    /// Results go.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::UnsupportedFormat`] for ods and xls, for now, and those of
+    /// [`xlsx::Editor::rename_sheet`].
+    pub fn rename_sheet<'a>(
+        &mut self,
+        sheet: impl Into<SheetSelector<'a>>,
+        new_name: &str,
+    ) -> Result<()> {
+        match self {
+            Self::Xlsx(editor) => editor.rename_sheet(sheet, new_name),
+            Self::Ods(_) => Err(no_sheets("ods")),
+            Self::Xls(_) => Err(no_sheets("xls")),
+            Self::Csv(_) => Err(no_sheets("csv")),
+        }
+    }
+
     /// Changes the Cell at `row` and `column`, 0-based, of the current Sheet,
     /// which keeps its Style. Changes come in any order, and on a Cell the
     /// last one counts.

@@ -5,7 +5,7 @@ use std::cell::Cell;
 use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fmt;
-use std::io::{BufReader, BufWriter, Cursor, Read, Seek, Write};
+use std::io::{self, BufRead, BufReader, BufWriter, Cursor, Read, Seek, Write};
 use std::marker::PhantomData;
 use std::path::Path;
 
@@ -16,6 +16,7 @@ use super::core::{APP, CORE};
 use super::decrypt::Package;
 use super::edit_merges::{MergeChange, MergeEdit, NEW_MERGE};
 use super::edit_metadata;
+use super::edit_names;
 use super::edit_properties::{PropertyEdit, PropertyPart, custom_ids};
 use super::edit_strings::{self, Added, RichFonts, Root, Strings, Text, edit_root};
 use super::edit_styles::{CellFormats, EDIT_ESTIMATE, StyleEdit, empty_part};
@@ -48,14 +49,14 @@ use crate::options::{ActiveSheet, Password};
 use crate::output::SiblingFile;
 use crate::reader::find_sheet;
 use crate::serial::{DateSystem, date_serial_and_format_in};
-use crate::sheet_name::{check_sheet_name, same_caseless};
+use crate::sheet_name::{Renames, check_sheet_name, same_caseless};
 use crate::style::StyleRegistry;
 use crate::temp::{TempDir, TempFile};
 use crate::value::{check_finite, check_normal, check_string_units};
 use crate::xml::{check_xml_text, push_attribute};
 use crate::xml_reader::{XmlEvent, XmlReader};
 use crate::zip_archive::ZipArchive;
-use crate::zip_source::{ZipSource, part_key};
+use crate::zip_source::{ZipSource, entry_error, part_key};
 use crate::{
     CellInput, CellRange, DocumentProperties, EditOptions, Error, ErrorKind, Font, Format,
     Location, Result, SaveOptions, SheetInfo, SheetKind, SheetOptions, SheetSelector,
@@ -111,6 +112,8 @@ pub struct Editor<R> {
     /// The empty Worksheet part of each new Sheet, by its index, which its
     /// changes are written over as if the file had it.
     new_sheets: BTreeMap<usize, String>,
+    /// The new names of the Sheets, which `sheets` has already.
+    renames: Renames,
     /// The new Sheet that the Workbook opens on, if any.
     active: ActiveSheet,
     /// How many `<sheet>` the Workbook part has.
@@ -252,6 +255,10 @@ fn new_documents(writes: &[PropertyWrite], strict: bool) -> Vec<NewPart<'_>> {
         .collect()
 }
 
+fn write_failed(error: io::Error) -> Error {
+    Error::io("cannot write a temporary file", error)
+}
+
 /// A new Sheet as the Workbook part names it.
 struct SheetLink {
     /// Its index.
@@ -343,6 +350,7 @@ impl<R: Read + Seek> Editor<R> {
             workbook: opened.workbook,
             parts: opened.book.parts,
             new_sheets: BTreeMap::new(),
+            renames: Renames::default(),
             active: ActiveSheet::after(tabs),
             tabs,
             styles,
@@ -482,6 +490,76 @@ impl<R: Read + Seek> Editor<R> {
         self.active = active;
         self.current = Some(sheet);
         Ok(sheet)
+    }
+
+    /// Gives the Sheet `sheet`, of any kind and also a new one, the name
+    /// `new_name`: [`sheets`](Self::sheets) has it at once, and new Formulas
+    /// cite the Sheet by it. The name may be the one it has, and then nothing
+    /// changes, or that in another case.
+    ///
+    /// The name changes wherever the Workbook cites the Sheet: in the Formulas
+    /// of the Cells, also those given before this call, in defined names, data
+    /// validations, conditional formats, charts, sparklines, pivot tables,
+    /// shapes and controls, and in the links to a place of the Workbook, which
+    /// Excel leaves at the old name. It stays in texts, such as that of
+    /// `INDIRECT("Data!A1")`, in macros and in other Workbooks, as in Excel.
+    ///
+    /// A call takes the Cached Results of every Formula of the Workbook away,
+    /// as [`set_cell`](Self::set_cell): `INDIRECT` or `CELL` can give another
+    /// one.
+    ///
+    /// # Errors
+    ///
+    /// And then no name changes:
+    ///
+    /// - [`ErrorKind::Usage`] for no such Sheet;
+    /// - [`ErrorKind::InvalidValue`] for a name that xlsx does not accept, or
+    ///   that another Sheet has regardless of case;
+    /// - [`ErrorKind::LimitExceeded`] for a name longer than 31 characters;
+    /// - [`ErrorKind::MemoryBudgetExceeded`] if the name does not fit.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use std::io::Cursor;
+    ///
+    /// use cellstream::{CellInput, EditOptions, SaveOptions, WriteOptions};
+    ///
+    /// let mut writer = cellstream::xlsx::Writer::create(Vec::new(), WriteOptions::default())?;
+    /// writer.start_sheet("Data", &[])?;
+    /// writer.start_sheet("Summary", &[])?;
+    /// writer.add_row(0, [(0, CellInput::new(1.0).with_formula("=Data!A1"))], None)?;
+    /// let file = Cursor::new(writer.finish()?);
+    ///
+    /// let mut editor = cellstream::xlsx::Editor::open(file, EditOptions::default())?;
+    /// // The Formula becomes `='Data 2027'!A1`.
+    /// editor.rename_sheet("Data", "Data 2027")?;
+    /// assert_eq!(editor.sheets()[0].name(), "Data 2027");
+    /// editor.save(Vec::new(), SaveOptions::default())?;
+    /// # Ok::<(), cellstream::Error>(())
+    /// ```
+    pub fn rename_sheet<'a>(
+        &mut self,
+        sheet: impl Into<SheetSelector<'a>>,
+        new_name: &str,
+    ) -> Result<()> {
+        self.poisoned.check()?;
+        let index = find_sheet(&self.sheets, sheet.into())?;
+        let old = self.sheets.get(index).map_or("", SheetInfo::name);
+        if old == new_name {
+            return Ok(());
+        }
+        check_xml_text("Sheet name", new_name)?;
+        let others = self.sheets.iter().enumerate();
+        let others = others.filter(|(at, _)| *at != index);
+        check_sheet_name(new_name, others.map(|(_, sheet)| sheet.name()))?;
+        let bytes = Renames::estimate(old, new_name);
+        self.changes_charge.add(&mut self.budget, bytes)?;
+        self.renames.push(old, new_name);
+        if let Some(sheet) = self.sheets.get_mut(index) {
+            sheet.rename(new_name.to_owned());
+        }
+        Ok(())
     }
 
     /// The name of a Worksheet part that neither the file nor a new Sheet
@@ -1165,6 +1243,7 @@ impl<R: Read + Seek> Editor<R> {
         Ok(Change {
             style: None,
             formula,
+            renames: self.renames.len(),
             parameters,
             array: cell.array_at(row, column),
             value,
@@ -1192,6 +1271,10 @@ impl<R: Read + Seek> Editor<R> {
     /// which cell formats they add.
     #[expect(clippy::too_many_lines, reason = "one branch per kind of part")]
     fn write_entries<W: Write>(&mut self, copy: &mut ZipArchive<W>) -> Result<()> {
+        if !self.renames.is_empty() {
+            self.rename_in_parts()?;
+            self.rename_in_changes()?;
+        }
         let Plan {
             mut writing,
             styles,
@@ -1294,7 +1377,7 @@ impl<R: Read + Seek> Editor<R> {
                 let (workbook, _) = new_parts.split_at(workbook_parts);
                 self.edit_relationships(copy, &name, workbook, gone.is_some())?;
             } else {
-                copy.add_raw_entry(self.zip.raw_entry(index)?, &mut self.budget)?;
+                self.copy_entry(copy, index)?;
             }
         }
         for link in &sheets {
@@ -1317,6 +1400,125 @@ impl<R: Read + Seek> Editor<R> {
         let table = (table_entry, new_table.as_deref());
         let styles = (styles_entry, new_styles.as_deref());
         self.write_shared(copy, &mut writing, table, styles)
+    }
+
+    /// Writes to `copy` the entry at `index` as it is: as the archive stores
+    /// it, unless the new names of the Sheets changed it.
+    fn copy_entry<W: Write>(&mut self, copy: &mut ZipArchive<W>, index: usize) -> Result<()> {
+        let name = self.zip.name(index).unwrap_or_default().to_owned();
+        if !self.zip.is_replaced(&name) {
+            return copy.add_raw_entry(self.zip.raw_entry(index)?, &mut self.budget);
+        }
+        let mut entry = self.part_xml(&name)?;
+        copy.start_entry(&name)?;
+        loop {
+            let chunk = entry
+                .fill_buf()
+                .map_err(|error| entry_error(&name, &error))?;
+            if chunk.is_empty() {
+                return Ok(());
+            }
+            copy.write(chunk)?;
+            let read = chunk.len();
+            entry.consume(read);
+        }
+    }
+
+    /// The bytes of the part `name` of the file.
+    fn part_xml(&mut self, name: &str) -> Result<BufReader<impl Read + use<R>>> {
+        let entry = self.zip.entry(name)?;
+        let entry = entry.ok_or_else(|| corrupt(name, "the part is missing"))?;
+        Ok(BufReader::new(entry))
+    }
+
+    /// Gives the renamed Sheets their new names in every part that cites them:
+    /// from now on `zip` gives those parts so.
+    fn rename_in_parts(&mut self) -> Result<()> {
+        let mut out = None::<BufWriter<TempFile>>;
+        let (mut parts, mut start) = (Vec::new(), 0);
+        for index in 0..self.zip.names().count() {
+            let name = self.zip.name(index).unwrap_or_default().to_owned();
+            let key = part_key(&name);
+            let sheet = |part: &Option<String>| part.as_ref().is_some_and(|p| part_key(p) == key);
+            let sheet = self.parts.iter().position(sheet);
+            // The others are pictures, macros and the like.
+            let extension = Path::new(&name).extension().and_then(|e| e.to_str());
+            let is_xml = extension.is_some_and(|extension| {
+                let xml = ["xml", "rels", "vml"];
+                xml.iter().any(|xml| extension.eq_ignore_ascii_case(xml))
+            });
+            if !is_xml && sheet.is_none() && key != part_key(&self.workbook) {
+                continue;
+            }
+            // Most parts cite no renamed Sheet: they are only read.
+            if !self.rename_in_part(&name, sheet, None)? {
+                continue;
+            }
+            let out = match &mut out {
+                Some(out) => out,
+                none => none.insert(BufWriter::new(self.temp.file()?)),
+            };
+            self.rename_in_part(&name, sheet, Some(out))?;
+            let end = out.stream_position().map_err(write_failed)?;
+            parts.push((name, end - start));
+            start = end;
+        }
+        if let Some(out) = out {
+            let file = out
+                .into_inner()
+                .map_err(|error| write_failed(error.into_error()))?;
+            self.zip.replace_all(file, &parts);
+        }
+        Ok(())
+    }
+
+    /// [`edit_names::rename`] for the part `name`, which is of the Sheet
+    /// `sheet` if it is of one.
+    fn rename_in_part(
+        &mut self,
+        name: &str,
+        sheet: Option<usize>,
+        out: Option<&mut dyn Write>,
+    ) -> Result<bool> {
+        let xml = XmlReader::keeping_raw(self.part_xml(name)?, name)?;
+        let title = sheet.and_then(|sheet| Some(self.sheets.get(sheet)?.name()));
+        let renamed = edit_names::rename(xml, name, title, &self.renames, out, &mut self.budget);
+        match renamed {
+            // Excel reads the HTML of old notes, such as a `<br>` alone, where
+            // only a control cites a Sheet.
+            Err(error)
+                if error.kind() == ErrorKind::Corrupt
+                    && name.to_ascii_lowercase().ends_with(".vml") =>
+            {
+                let mut bytes = self.part_xml(name)?;
+                if edit_names::has_controls(&mut bytes)
+                    .map_err(|error| entry_error(name, &error))?
+                {
+                    let why = "the controls of a Sheet, which may cite a renamed one, cannot be \
+                               read";
+                    return Err(Error::new(ErrorKind::EditRefused, why).at_part(name));
+                }
+                Ok(false)
+            }
+            renamed => renamed,
+        }
+    }
+
+    /// Makes the Formulas of the changed Cells cite the renamed Sheets by
+    /// their new names.
+    fn rename_in_changes(&mut self) -> Result<()> {
+        for (&(sheet, row, column), change) in &mut self.changes {
+            let before = change.bytes();
+            let grown = change.rename(&self.renames).and_then(|()| {
+                let grown = change.bytes().saturating_sub(before);
+                self.changes_charge.add(&mut self.budget, grown)
+            });
+            grown.map_err(|error| {
+                let title = self.sheets.get(sheet).map_or("", SheetInfo::name);
+                error.with_location(rewrite::location(title, row, column))
+            })?;
+        }
+        Ok(())
     }
 
     /// Writes to `copy` the Metadata part `part`, the entry `name`, with the
@@ -1384,7 +1586,7 @@ impl<R: Read + Seek> Editor<R> {
                 let xml = XmlReader::keeping_raw(BufReader::new(entry), &name)?;
                 writing.strings.write(xml, copy, &name, &mut self.budget)?;
             } else {
-                copy.add_raw_entry(self.zip.raw_entry(index)?, &mut self.budget)?;
+                self.copy_entry(copy, index)?;
             }
         }
         if let Some(name) = new_table {
@@ -1405,7 +1607,7 @@ impl<R: Read + Seek> Editor<R> {
                 let xml = XmlReader::keeping_raw(BufReader::new(entry), &name)?;
                 writing.formats.write(xml, copy, &name, &mut self.budget)
             }
-            Some((index, _)) => copy.add_raw_entry(self.zip.raw_entry(index)?, &mut self.budget),
+            Some((index, _)) => self.copy_entry(copy, index),
             None => Ok(()),
         }
     }
@@ -1425,7 +1627,7 @@ impl<R: Read + Seek> Editor<R> {
                 let xml = XmlReader::keeping_raw(BufReader::new(entry), &name)?;
                 table.write(xml, copy, &name, &mut self.budget)?;
             } else {
-                copy.add_raw_entry(self.zip.raw_entry(index)?, &mut self.budget)?;
+                self.copy_entry(copy, index)?;
             }
         }
         Ok(())
@@ -1462,7 +1664,7 @@ impl<R: Read + Seek> Editor<R> {
         links: &[SheetLink],
     ) -> Result<()> {
         if !writing.formulas && links.is_empty() {
-            return copy.add_raw_entry(self.zip.raw_entry(index)?, &mut self.budget);
+            return self.copy_entry(copy, index);
         }
         let sheet = |link: &'_ SheetLink| self.sheets.get(link.sheet);
         let edit = WorkbookEdit {
@@ -1513,7 +1715,9 @@ impl<R: Read + Seek> Editor<R> {
             styles: std::mem::take(&mut self.style_edits),
             recalculate: !self.changes.is_empty()
                 || !self.added.is_empty()
-                || !self.new_sheets.is_empty(),
+                || !self.new_sheets.is_empty()
+                || !self.renames.is_empty(),
+            renames: std::mem::take(&mut self.renames),
             deselect: self.active.chosen().is_some(),
             formulas: needs.formulas,
             calc_features: needs.parameters,
@@ -1941,10 +2145,15 @@ impl<R: Read + Seek> Editor<R> {
     ///   merge that hides a Value or shares a Cell with another merge, an
     ///   array, a table or a pivot table; and for a shared Formula whose
     ///   master is changed and that cannot be given to another of its Cells;
+    /// - [`ErrorKind::EditRefused`], with the Cell or the part, for a Formula
+    ///   that cites a renamed Sheet and that cellstream cannot read, or that
+    ///   the new name makes longer than 8,192 characters, and for the controls
+    ///   of a Sheet that cannot be read, if a Sheet is renamed;
     /// - [`ErrorKind::MemoryBudgetExceeded`] if the index of the new package
     ///   does not fit;
     /// - [`ErrorKind::Io`] if reading the source or writing `sink` fails, or
-    ///   the temporary file of the archive to encrypt.
+    ///   a temporary file: that of the archive to encrypt, or that of the
+    ///   parts that cite a renamed Sheet.
     pub fn save<W: Write>(mut self, sink: W, options: SaveOptions) -> Result<W> {
         self.poisoned.check()?;
         let sink = match options.password_after(self.password.take(), Format::Xlsx)? {

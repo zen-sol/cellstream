@@ -18,10 +18,10 @@ use crate::zip_source::ZipSource;
 /// The namespace of what Excel 2010 added to the Worksheet part, in its
 /// `<extLst>` ([MS-XLSX] 2.6): the rules that name another Sheet and the ones
 /// of a newer kind.
-const X14_NS: &str = "http://schemas.microsoft.com/office/spreadsheetml/2009/9/main";
+pub(super) const X14_NS: &str = "http://schemas.microsoft.com/office/spreadsheetml/2009/9/main";
 /// The namespace of the charts of Excel 2016 in a Drawing part, as Excel
 /// writes them (`unread-contents-modern.xlsx`).
-const CHARTEX_NS: &str = "http://schemas.microsoft.com/office/drawing/2014/chartex";
+pub(super) const CHARTEX_NS: &str = "http://schemas.microsoft.com/office/drawing/2014/chartex";
 /// The start of the built-in defined names ([ECMA-376-1] §18.2.5
 /// definedName), those of the filters and of the print settings.
 const BUILT_IN: &str = "_xlnm.";

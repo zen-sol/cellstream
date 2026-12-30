@@ -9,11 +9,13 @@ mod functions;
 mod ods_functions;
 mod open_formula;
 mod parser;
+mod rename;
 mod scope;
 #[cfg(test)]
 mod tests;
 
 pub(crate) use parser::{MAX_NESTING, can_call, is_name};
+pub(crate) use rename::{Unreadable, rename_place, rename_sheets};
 
 use self::ast::{
     Area, Argument, At, Call, Constant, Expr, Formula, Name, OperandKind, Reference, Scope, Sheets,

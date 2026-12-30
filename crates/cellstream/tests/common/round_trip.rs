@@ -354,6 +354,40 @@ fn edit_cells(
     Ok(new)
 }
 
+/// Renames the first Sheet of `workbook`, written in `format`, and then back,
+/// each time with an Editor: the names are the same, and every Formula cites
+/// the same Sheets, with the apostrophes and the case that the name asks for.
+pub(crate) fn check_renamed(format: Format, workbook: &Workbook) -> Result<(), TestCaseError> {
+    let bytes = write(format, workbook).map_err(|error| fail("write", &error))?;
+    let rename = |bytes: Vec<u8>, name: &str| {
+        let mut editor = Editor::open(Cursor::new(bytes), EditOptions::default())?;
+        editor.rename_sheet(0, name)?;
+        editor.save(Vec::new(), SaveOptions::default())
+    };
+    let old = workbook.sheets.first().map_or("", |sheet| &sheet.name);
+    let saved = rename(bytes.clone(), "Renamed & 'new'!1").map_err(|error| fail("new", &error))?;
+    let back = rename(saved.clone(), old).map_err(|error| fail("back", &error))?;
+    let cited = |bytes: Vec<u8>| {
+        let read = read(format, bytes).map_err(TestCaseError::fail)?;
+        let sheets = read.sheets.into_iter();
+        let sheets = sheets.map(|sheet| {
+            let formulas = sheet.cells.into_iter().filter_map(|(at, cell)| {
+                let text = cell.formula?.text.replace('\'', "").to_lowercase();
+                Some((at, text))
+            });
+            (sheet.name, formulas.collect::<Vec<_>>())
+        });
+        Ok::<_, TestCaseError>(sheets.collect::<Vec<_>>())
+    };
+    let new = cited(saved)?;
+    prop_assert_eq!(
+        new.first().map(|sheet| &*sheet.0),
+        Some("Renamed & 'new'!1")
+    );
+    prop_assert_eq!(cited(back)?, cited(bytes)?);
+    Ok(())
+}
+
 /// Writes `workbook` in `format`, changes its Cells and those of `edits` with
 /// an Editor, taking the Values of `edits`, but in xls its column widths and
 /// merges, and in xlsx its last Sheet as a new one, and reads it back: the same as

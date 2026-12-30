@@ -1,4 +1,7 @@
-//! The rule of Sheet names shared by xls and xlsx.
+//! The rule of Sheet names shared by xls and xlsx, and the Sheets that the
+//! Editor renames.
+
+use std::collections::HashMap;
 
 use crate::{Error, ErrorKind, Result};
 
@@ -66,4 +69,82 @@ pub(crate) fn caseless_key(name: &str) -> String {
             }
         })
         .collect()
+}
+
+/// The Sheets that the Editor has renamed, in order: the file cites them by
+/// the names they had before all of them, and a Formula given to the Editor by
+/// those they had then (spec §9.6).
+#[derive(Debug, Default)]
+pub(crate) struct Renames {
+    new: Vec<String>,
+    /// Where in `new` each old name is, by its [`caseless_key`].
+    old: HashMap<String, Vec<usize>>,
+}
+
+impl Renames {
+    /// The estimated bytes of one, from `old` to `new`.
+    pub(crate) fn estimate(old: &str, new: &str) -> usize {
+        old.len() + new.len() + 128
+    }
+
+    pub(crate) fn push(&mut self, old: &str, new: &str) {
+        let places = self.old.entry(caseless_key(old)).or_default();
+        places.push(self.new.len());
+        self.new.push(new.to_owned());
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.new.is_empty()
+    }
+
+    /// How many there are.
+    pub(crate) fn len(&self) -> usize {
+        self.new.len()
+    }
+
+    /// The name now of the Sheet that was `name` after the first `known`
+    /// ones; `None` if no later one changed it.
+    pub(crate) fn now(&self, name: &str, known: usize) -> Option<&str> {
+        let mut found = None;
+        let mut known = known;
+        let mut key = caseless_key(name);
+        while let Some(places) = self.old.get(&key)
+            && let Some(&at) = places.iter().find(|&&at| at >= known)
+            && let Some(new) = self.new.get(at)
+        {
+            found = Some(new.as_str());
+            key = caseless_key(new);
+            known = at + 1;
+        }
+        found
+    }
+
+    /// Whether `text` has an old name anywhere, also as a part of a word.
+    pub(crate) fn is_mentioned(&self, text: &str) -> bool {
+        let text = caseless_key(&text.replace("''", "'"));
+        self.old.keys().any(|old| text.contains(old.as_str()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_name_follows_the_renames_after_it_was_given() {
+        let mut renames = Renames::default();
+        renames.push("A", "B");
+        renames.push("C", "a");
+        renames.push("b", "D");
+        // As the file has them.
+        assert_eq!(renames.now("a", 0), Some("D"));
+        assert_eq!(renames.now("C", 0), Some("a"));
+        assert_eq!(renames.now("E", 0), None);
+        // Given between them.
+        assert_eq!(renames.now("B", 1), Some("D"));
+        assert_eq!(renames.now("A", 2), None);
+        assert_eq!(renames.now("B", 3), None);
+        assert!(renames.is_mentioned("'xC'!A1"));
+        assert!(!renames.is_mentioned("E1"));
+    }
 }

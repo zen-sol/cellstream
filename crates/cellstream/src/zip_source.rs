@@ -30,8 +30,8 @@ pub(crate) struct ZipSource<R> {
     /// The entries encrypted by themselves, by [`part_key`], with how they
     /// decrypt and their size in clear: the parts of an ods, a few.
     encrypted: Vec<(Vec<u8>, EntryCipher, u64)>,
-    /// The parts that [`Self::replace`] gave, by [`part_key`], with their
-    /// size.
+    /// The parts that [`Self::replace_all`] gave, by [`part_key`], each where
+    /// it starts in its file, with their size.
     replaced: Vec<(Vec<u8>, SharedSource<TempFile>, u64)>,
 }
 
@@ -135,11 +135,20 @@ impl<R: Read + Seek> ZipSource<R> {
     /// Makes [`Self::entry`] give the `size` bytes of `file` for the part
     /// `name`, also one that the archive does not have.
     pub(crate) fn replace(&mut self, name: &str, file: TempFile, size: u64) {
-        let file = SharedSource {
+        self.replace_all(file, &[(name.to_owned(), size)]);
+    }
+
+    /// [`Self::replace`] for `parts`, each a name and a size, which are in
+    /// `file` one after the other.
+    pub(crate) fn replace_all(&mut self, file: TempFile, parts: &[(String, u64)]) {
+        let mut file = SharedSource {
             inner: Arc::new(Mutex::new(file)),
             position: 0,
         };
-        self.replaced.push((part_key(name), file, size));
+        for (name, size) in parts {
+            self.replaced.push((part_key(name), file.clone(), *size));
+            file.position += size;
+        }
     }
 
     /// Whether [`Self::replace`] was given the part `name`.
@@ -190,7 +199,7 @@ impl<R: Read + Seek> ZipSource<R> {
         let key = part_key(name);
         if let Some((_, file, size)) = self.replaced.iter().find(|(part, ..)| *part == key) {
             return Ok(Some(ZipEntry {
-                body: Body::Replaced(file.clone()),
+                body: Body::Replaced(file.clone().take(*size)),
                 name: name.to_owned(),
                 crc: Crc::new(),
                 len: 0,
@@ -709,7 +718,7 @@ enum Body<R> {
     /// Over the entry with the encrypted bytes, which checks their CRC-32.
     Encrypted(Box<DeflateDecoder<Deciphered<ZipEntry<R>>>>),
     /// In clear, from the file that took the place of the entry.
-    Replaced(SharedSource<TempFile>),
+    Replaced(io::Take<SharedSource<TempFile>>),
 }
 
 impl<R: Read + Seek> Read for ZipEntry<R> {

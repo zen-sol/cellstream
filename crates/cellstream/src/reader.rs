@@ -710,6 +710,11 @@ impl SheetInfo {
         }
     }
 
+    /// Gives it the name `name`, for the Editor.
+    pub(crate) fn rename(&mut self, name: String) {
+        self.name = name;
+    }
+
     /// The kind of the Sheet: only a worksheet has rows (spec §6).
     pub fn kind(&self) -> SheetKind {
         self.kind
