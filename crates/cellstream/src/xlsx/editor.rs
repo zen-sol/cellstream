@@ -1075,7 +1075,7 @@ impl<R: Read + Seek> Editor<R> {
     pub fn set_column_widths(&mut self, widths: &[(u16, Option<f64>)]) -> Result<()> {
         let sheet = self.current_sheet()?;
         let (charge, budget) = (&mut self.changes_charge, &mut self.budget);
-        give_widths(&mut self.widths, sheet, widths, charge, budget)
+        give_widths(&mut self.widths, sheet, (widths, GRID), charge, budget)
     }
 
     /// Changes the default column width of the current Sheet, in characters:

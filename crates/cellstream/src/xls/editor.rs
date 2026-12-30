@@ -16,6 +16,7 @@ use super::edit_cells::{Cells, Written, survey};
 use super::edit_formulas::{NewFormula, link_records, links_of};
 use super::edit_strings::{NewStrings, StringsEdit, read_globals, scan};
 use super::edit_styles::NewStyles;
+use super::edit_widths;
 use super::links::Links;
 use super::records::broken;
 use super::rewrite::{Changes, Edits, Moves};
@@ -26,6 +27,7 @@ use crate::cfb::{
     CompoundFile, Storage, Stream, StreamEntry, StreamReader, check_names, compare_names,
     write_container_with,
 };
+use crate::columns::{DigitWidth, check_default_width};
 use crate::editor::OpenedPath;
 use crate::error::Poison;
 use std::collections::BTreeMap;
@@ -42,6 +44,7 @@ use crate::value::check_string_units;
 use crate::xlsx::append::BUFFER;
 use crate::xlsx::edit_strings::Text;
 use crate::xlsx::edit_styles::{EDIT_ESTIMATE, Patch, StyleEdit};
+use crate::xlsx::edit_widths::{NewWidths, give_widths};
 use crate::zip_archive::CHUNK;
 use crate::{
     CellInput, CellRange, EditOptions, Error, ErrorKind, Font, Format, Location, ReadOptions,
@@ -105,6 +108,10 @@ pub struct Editor<R> {
     /// give, `None` without one.
     style_edits: Vec<StyleEdit>,
     registry: Option<StyleRegistry>,
+    /// The column widths given for each Sheet, by its index, and their bytes
+    /// in the Memory Budget.
+    widths: BTreeMap<usize, NewWidths>,
+    widths_charge: Charge,
     /// The Sheets that the new Formulas cite, once there is one.
     links: Option<Links>,
     /// For a Workbook to copy to a URL of the Binding.
@@ -297,6 +304,8 @@ impl<R: Read + Seek> Editor<R> {
             poisoned: Poison::default(),
             style_edits: Vec::new(),
             registry: None,
+            widths: BTreeMap::new(),
+            widths_charge: Charge::default(),
             links: None,
             temp,
             opened: None,
@@ -645,6 +654,76 @@ impl<R: Read + Seek> Editor<R> {
         Ok(())
     }
 
+    /// Changes the widths of the columns given, by 0-based index, in the
+    /// current Sheet: in characters as
+    /// [`Reader::column_widths`](crate::xls::Reader::column_widths) gives
+    /// them, where 0 hides the column, another width shows it again and `None`
+    /// takes it back to the default width of the Sheet. The other columns stay
+    /// as they are, also their Styles and groups; of a column given in more
+    /// than one call, the last width counts.
+    ///
+    /// # Errors
+    ///
+    /// - [`ErrorKind::Usage`] for a column given twice in `widths`, or a
+    ///   Workbook without a worksheet;
+    /// - [`ErrorKind::InvalidValue`] for a width that is not a number from 0
+    ///   to 255;
+    /// - [`ErrorKind::LimitExceeded`] for a column past the 256 of xls;
+    /// - [`ErrorKind::MemoryBudgetExceeded`] if the widths do not fit.
+    ///
+    /// With an error no column changes. [`save`](Self::save) gives
+    /// [`ErrorKind::Corrupt`] for a Sheet whose columns it cannot tell: two
+    /// records over the same column, or one cut short.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use std::io::Cursor;
+    ///
+    /// use cellstream::{EditOptions, ReadOptions, SaveOptions, WriteOptions};
+    ///
+    /// let mut writer = cellstream::xls::Writer::create(Vec::new(), WriteOptions::default())?;
+    /// writer.start_sheet("Data", &[(0, 20.0)])?;
+    /// let file = Cursor::new(writer.finish()?);
+    ///
+    /// let mut editor = cellstream::xls::Editor::open(file, EditOptions::default())?;
+    /// editor.set_column_widths(&[(1, Some(30.0)), (2, Some(0.0))])?;
+    /// let saved = Cursor::new(editor.save(Vec::new(), SaveOptions::default())?);
+    ///
+    /// let mut reader = cellstream::xls::Reader::open(saved, ReadOptions::default())?;
+    /// reader.select_sheet(0)?;
+    /// let widths = reader.column_widths()?;
+    /// assert_eq!([0, 1, 2].map(|column| widths.get(column)), [Some(20.0), Some(30.0), Some(0.0)]);
+    /// # Ok::<(), cellstream::Error>(())
+    /// ```
+    pub fn set_column_widths(&mut self, widths: &[(u16, Option<f64>)]) -> Result<()> {
+        let sheet = self.current_sheet()?;
+        let (charge, budget) = (&mut self.widths_charge, &mut self.reader.budget);
+        give_widths(&mut self.widths, sheet, (widths, GRID), charge, budget)
+    }
+
+    /// Changes the default column width of the current Sheet, in characters:
+    /// that of the columns without a width of their own. `None`, as 8.43, is
+    /// the standard one, and 0 hides those columns. The columns with a width
+    /// that was not set by hand take it too, and the hidden ones stay hidden.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::InvalidValue`] for a width that is not a number from 0 to
+    /// 255, and [`ErrorKind::Usage`] for a Workbook without a worksheet.
+    pub fn set_default_column_width(&mut self, width: Option<f64>) -> Result<()> {
+        let (sheet, at) = self.current_sheet()?;
+        check_default_width(width).map_err(|error| error.with_location(at))?;
+        self.widths.entry(sheet).or_default().set_default(width);
+        Ok(())
+    }
+
+    /// The index of the current Sheet, and the place of its errors.
+    fn current_sheet(&self) -> Result<(usize, Location)> {
+        let at = Location::default().with_sheet(self.current_name()?);
+        Ok((self.current.unwrap_or_default(), at))
+    }
+
     /// Writes the Workbook to `sink`, which it returns. The Editor is closed
     /// even if saving fails, and `sink` can then hold a part of the file.
     ///
@@ -754,13 +833,20 @@ impl<R: Read + Seek> Editor<R> {
 
     /// Reads what the changes need: the Styles, each changed Sheet, and the
     /// Shared Strings Table if texts are added or may go.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one step after the other on each changed Sheet"
+    )]
     fn changed_sheets(&mut self, charge: &mut Charge) -> Result<Changes> {
         let reader = &mut *self.reader;
         let (records, budget) = (&mut reader.stream.records, &mut reader.budget);
         let mut changes = std::mem::take(&mut self.changes);
         let mut added = std::mem::take(&mut self.added);
         let of_edits = self.style_edits.iter().map(|edit| edit.sheet);
-        for sheet in of_edits.chain(added.keys().copied()) {
+        for sheet in of_edits
+            .chain(added.keys().copied())
+            .chain(self.widths.keys().copied())
+        {
             changes.entry(sheet).or_default();
         }
         if changes.is_empty() {
@@ -795,7 +881,15 @@ impl<R: Read + Seek> Editor<R> {
             let place = (sheet, position.unwrap_or(u64::MAX), name);
             let cells = (cells, added.contains_key(&sheet));
             let edit = survey(records, place, cells, &mut styles, charge, budget);
-            let edit = edit.map_err(|error| of_sheet(error, name))?;
+            let mut edit = edit.map_err(|error| of_sheet(error, name))?;
+            if let Some(given) = self.widths.remove(&sheet) {
+                let digit = DigitWidth::of_font(&reader.normal_font);
+                let position = position.unwrap_or(u64::MAX);
+                let at = Location::default().with_sheet(name);
+                let widths =
+                    edit_widths::plan(records, position, given, digit, &at, charge, budget);
+                edit.widths = widths.map_err(|error| of_sheet(error, name))?;
+            }
             replaced = replaced.saturating_add(edit.labels);
             edits.insert(position.unwrap_or_default(), edit);
         }

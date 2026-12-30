@@ -49,7 +49,7 @@ const INDEX_FIXED_LEN: u64 = 4 + 16;
 /// `fColSumsRight`.
 const WS_BOOL_FLAGS: u16 = 0x00C1;
 /// Spec §5.4: the default width of a column, in characters.
-const DEFAULT_COLUMN_WIDTH: u16 = 8;
+pub(super) const DEFAULT_COLUMN_WIDTH: u16 = 8;
 /// [MS-XLS] 2.4.221 Row: `reserved3`, which must be 1, with `ixfe` 0.
 pub(super) const ROW_RESERVED3: u32 = 0x0100;
 /// [MS-XLS] 2.4.346 Window2: gridlines, headings, zeros, default gridline
@@ -67,8 +67,8 @@ pub(super) const SETUP_NO_ORIENT: u16 = 0x0040;
 /// [MS-XLS] 2.4.257 Setup: the `iPaperSize` of A4.
 const PAPER_A4: u16 = 9;
 /// [MS-XLS] 2.4.53 `ColInfo`: `fHidden` and `fUserSet`.
-const COL_INFO_HIDDEN: u16 = 0b01;
-const COL_INFO_USER_SET: u16 = 0b10;
+pub(super) const COL_INFO_HIDDEN: u16 = 0b01;
+pub(super) const COL_INFO_USER_SET: u16 = 0b10;
 /// Bytes kept for a Sheet until `finish` besides its name and its
 /// `ColInfo` records: the summary and its offsets.
 const SHEET_ESTIMATE: usize = 64;

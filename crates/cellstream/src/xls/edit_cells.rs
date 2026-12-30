@@ -17,12 +17,13 @@ use super::edit_formulas::{
     Below, Gone, NewFormula, Rules, expand, fill_arrays, in_array_records, master_of,
 };
 use super::edit_styles::NewStyles;
+use super::edit_widths::WidthEdit;
 use super::record::{Record, kind};
 use super::records::{Records, broken};
 use super::rows::{RK_REC, is_table_record};
 use super::sheet::{
-    BLOCK_ROWS, CellRecord, MAX_COLUMN, MAX_ROW, ROW_HEIGHT, ROW_RESERVED3, push_blank, push_entry,
-    push_number,
+    BLOCK_ROWS, CellRecord, DEFAULT_COLUMN_WIDTH, MAX_COLUMN, MAX_ROW, ROW_HEIGHT, ROW_RESERVED3,
+    push_blank, push_entry, push_number,
 };
 use super::stylesheet::DEFAULT_XF;
 use crate::error::fit;
@@ -115,6 +116,8 @@ impl Block {
 
 /// What the writing of a changed Sheet needs.
 pub(super) struct SheetEdit {
+    /// The changes to the column widths.
+    pub(super) widths: WidthEdit,
     /// The index of the Sheet and the position of its BOF.
     sheet: usize,
     position: u64,
@@ -265,6 +268,7 @@ pub(super) fn survey<R: Read + Seek>(
     let rows: BTreeSet<u16> = cells.keys().map(|&(row, _)| row).collect();
     let mut rules = Rules::new(name, cells.keys().copied(), arrays, appending);
     let edit = SheetEdit {
+        widths: WidthEdit::default(),
         sheet,
         position,
         cells,
@@ -936,16 +940,42 @@ impl<'a> SheetPass<'a> {
     ) -> Result<(u64, bool)> {
         self.position = new;
         self.insert(record, data, old, out)?;
+        let stays = self.widths(record, data, old, out)?;
         self.dropped &= matches!(
             record,
             kind::STRING | kind::SHR_FMLA | kind::ARRAY | kind::TABLE
         );
-        let kept = !self.dropped && self.change(record, data, out)?;
+        let kept = stays && !self.dropped && self.change(record, data, out)?;
         if kept {
             let row = (data.len() >= 2).then(|| u16_at(data, 0));
             self.note(record, row, data.len());
         }
         Ok((self.position - new, kept))
+    }
+
+    /// Writes the records of the widths that go before the one at `old`, of
+    /// data `data`, and changes it: whether it stays.
+    fn widths(
+        &mut self,
+        record: u16,
+        data: &mut [u8],
+        old: u64,
+        out: &mut Output<'_>,
+    ) -> Result<bool> {
+        let edit = &self.edit.widths;
+        if edit.new_default && record == kind::DEF_COL_WIDTH && data.len() >= 2 {
+            data[..2].copy_from_slice(&DEFAULT_COLUMN_WIDTH.to_le_bytes());
+        }
+        let Some((records, stays)) = edit.at.get(&old) else {
+            return Ok(true);
+        };
+        for record in records {
+            record
+                .write_to(out.out)
+                .map_err(|source| Error::io("cannot write the output", source))?;
+            self.position += record.len();
+        }
+        Ok(*stays)
     }
 
     /// Writes what goes before the record at `old`.
