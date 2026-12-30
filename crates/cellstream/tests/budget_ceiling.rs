@@ -236,20 +236,25 @@ fn an_edit_does_not_grow_with_the_file() {
 }
 
 /// Spec §10.1 (#889 12.8h): the changes of the Sheets, the widths, the merged
-/// Cells and the properties of an xlsx hold no more for a Sheet four times as
-/// long. A rename and a removal read every part, and each row has a Formula
-/// that the rename changes.
+/// Cells and the properties of an xlsx or of an ods (12.8o) hold no more for
+/// a Sheet four times as long. A rename and a removal read every part, and
+/// each row has a Formula that the rename changes.
 fn the_changes_of_the_sheets_do_not_grow_with_the_file() {
-    let base = sheets_peak(&citing(SHORT));
-    let peak = sheets_peak(&citing(4 * SHORT));
-    assert!(peak <= base + SLACK, "{peak} bytes, {base} before");
+    for format in [Format::Xlsx, Format::Ods] {
+        let base = sheets_peak(&citing(format, SHORT));
+        let peak = sheets_peak(&citing(format, 4 * SHORT));
+        assert!(
+            peak <= base + SLACK,
+            "{format:?}: {peak} bytes, {base} before"
+        );
+    }
 }
 
-/// An xlsx of a Sheet of `rows` rows, each with a String of its own and a
+/// A Workbook of a Sheet of `rows` rows, each with a String of its own and a
 /// Formula that cites it, and a second Sheet.
-fn citing(rows: u32) -> File {
+fn citing(format: Format, rows: u32) -> File {
     let file = tempfile::tempfile().unwrap();
-    let mut writer = Writer::create(&file, Format::Xlsx, WriteOptions::default()).unwrap();
+    let mut writer = Writer::create(&file, format, WriteOptions::default()).unwrap();
     writer.start_sheet("Data", &[]).unwrap();
     for row in 0..rows {
         let text = format!("row {row}");

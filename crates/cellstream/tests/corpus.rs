@@ -242,21 +242,25 @@ const SHEET_CHANGES: &[(&str, SheetChange)] = &[
     }),
 ];
 
-// Spec §9.6, §12 (#889 12.8h): each xlsx and xlsm of the fixtures and of the
-// corpus with its Sheets, widths, merged Cells and properties changed, each
-// change by an Editor of its own. What the Editor refuses is the snapshot.
+// Spec §9.6, §12 (#889 12.8h, 12.8o): each xlsx, xlsm, ods and ots of the
+// fixtures and of the corpus with its Sheets, widths, merged Cells and
+// properties changed, each change by an Editor of its own. What the Editor
+// refuses is the snapshot.
 #[test]
 fn the_sheets_of_the_fixtures_and_of_the_corpus_are_changed() {
-    for (dir, snapshot) in [
-        (files::fixture(""), "sheet_fixtures"),
-        (corpus_dir(), "sheet_corpus"),
+    let (fixtures, corpus) = (files::fixture(""), corpus_dir());
+    for (dir, extensions, snapshot) in [
+        (&fixtures, XLSX, "sheet_fixtures"),
+        (&corpus, XLSX, "sheet_corpus"),
+        (&fixtures, ODS, "sheet_ods_fixtures"),
+        (&corpus, ODS, "sheet_ods_corpus"),
     ] {
-        let paths = files::files(&dir, XLSX);
+        let paths = files::files(dir, extensions);
         if paths.is_empty() {
             continue;
         }
         let results = parallel::map(&paths, |path| {
-            let at = path.strip_prefix(&dir).unwrap_or(path);
+            let at = path.strip_prefix(dir).unwrap_or(path);
             let at = at.to_string_lossy().replace('\\', "/");
             let (mut refused, mut failed) = (String::new(), String::new());
             for (what, change) in SHEET_CHANGES {
