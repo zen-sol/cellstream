@@ -32,7 +32,7 @@ const LEN: usize = COL_INFO + 2;
 /// `Qsi`, `PhoneticInfo`, `CondFmt`, `CondFmt12`, `HLink`, `DVal`,
 /// `CodeName`, `WebPub`, `CellWatch`, `SheetExt`, `FeatHdr`, `Feat`,
 /// `FeatHdr11`, `Feature11`, `Feature12` and `EOF`.
-const AFTER_DX_GCOL: [u16; 18] = [
+pub(super) const AFTER_DX_GCOL: [u16; 18] = [
     kind::MERGE_CELLS,
     0x015F,
     0x01AD,

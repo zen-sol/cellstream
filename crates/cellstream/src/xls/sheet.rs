@@ -100,6 +100,24 @@ impl CellRecord {
     }
 }
 
+/// The `MergeCells` records of `ranges` ([MS-XLS] 2.4.168).
+pub(super) fn merge_records(ranges: &[CellRange]) -> Result<Vec<Record>> {
+    let record = |chunk: &[CellRange]| {
+        let count: u16 = fit(chunk.len(), "cmcs")?;
+        let mut record = Record::new(kind::MERGE_CELLS).u16(count);
+        for range in chunk {
+            // [MS-XLS] 2.5.208 Ref8.
+            record = record
+                .u16(fit(range.first_row(), "rwFirst")?)
+                .u16(fit(range.last_row(), "rwLast")?)
+                .u16(range.first_column())
+                .u16(range.last_column());
+        }
+        Ok(record)
+    };
+    ranges.chunks(MERGES_PER_RECORD).map(record).collect()
+}
+
 /// Adds an empty cell to `cells`, those before it in the row: a `Blank` or
 /// part of a `MulBlank` ([MS-XLS] 2.4.20, 2.4.174).
 pub(crate) fn push_blank(cells: &mut Vec<CellRecord>, at: (u16, u16), xf: u16) {
@@ -684,17 +702,7 @@ impl Sheet {
                 .write_to(&mut tail)
                 .map_err(failed)?;
         }
-        for chunk in self.merges.ranges().chunks(MERGES_PER_RECORD) {
-            let count: u16 = fit(chunk.len(), "cmcs")?;
-            let mut record = Record::new(kind::MERGE_CELLS).u16(count);
-            for range in chunk {
-                // [MS-XLS] 2.5.208 Ref8.
-                record = record
-                    .u16(fit(range.first_row(), "rwFirst")?)
-                    .u16(fit(range.last_row(), "rwLast")?)
-                    .u16(range.first_column())
-                    .u16(range.last_column());
-            }
+        for record in merge_records(self.merges.ranges())? {
             record.write_to(&mut tail).map_err(failed)?;
         }
         Record::new(kind::EOF).write_to(&mut tail).map_err(failed)?;

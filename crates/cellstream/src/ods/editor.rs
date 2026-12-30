@@ -913,7 +913,8 @@ impl<R: Read + Seek> Editor<R> {
     /// ```
     pub fn merge_cells(&mut self, range: CellRange) -> Result<()> {
         let (_, at) = self.current_sheet()?;
-        let change = MergeChange::merge(range).map_err(|error| error.with_location(at))?;
+        let change = MergeChange::merge(range, crate::grid::GRID)
+            .map_err(|error| error.with_location(at))?;
         self.change_merges(change)
     }
 

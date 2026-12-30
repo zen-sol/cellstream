@@ -11,8 +11,7 @@ use std::fs;
 use std::io::Cursor;
 
 use cellstream::{
-    ArrayKind, CellInput, EditOptions, Editor, Error, ErrorKind, Format, Result, SaveOptions,
-    Style, Value, WriteOptions, Writer,
+    ArrayKind, CellInput, EditOptions, Editor, Error, ErrorKind, Result, SaveOptions, Style, Value,
 };
 
 use crate::editor::files::fixture;
@@ -403,19 +402,6 @@ fn a_wrong_range_is_refused_at_once() {
     }
     let saved = editor.save(Vec::new(), SaveOptions::default()).unwrap();
     assert!(same(&saved, &file));
-}
-
-// Spec §9.6, "Operazioni": xls does not have them yet.
-#[test]
-fn xls_is_unsupported() {
-    let options = WriteOptions::default();
-    let mut writer = Writer::create(Cursor::new(Vec::new()), Format::Xls, options).unwrap();
-    writer.start_sheet("Data", &[]).unwrap();
-    let mut editor = edit(writer.finish().unwrap().into_inner());
-    for change in ["A1:B1", "-A1:B1"] {
-        let error = apply(&mut editor, &[change]).unwrap_err();
-        assert_eq!(error.kind(), ErrorKind::UnsupportedFormat);
-    }
 }
 
 // Spec §9.1: a part whose merges cannot be told, or without rows, is `Corrupt`.

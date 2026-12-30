@@ -448,8 +448,8 @@ pub(crate) fn check_removed(format: Format, workbook: &Workbook) -> Result<(), T
 }
 
 /// Writes `workbook` in `format`, changes its Cells and those of `edits` with
-/// an Editor, taking the Values of `edits`, its column widths, but in xls its
-/// merges, and in xlsx its last Sheet as a new one, and reads it back: the same as
+/// an Editor, taking the Values of `edits`, its column widths, its merges,
+/// and in xlsx and ods its last Sheet as a new one, and reads it back: the same as
 /// `workbook` with those, without any Cached Result but in xls (§9.6).
 pub(crate) fn check_edited(
     format: Format,
@@ -484,11 +484,9 @@ pub(crate) fn check_edited(
         editor
             .select_sheet(at)
             .map_err(|error| fail("select", &error))?;
-        // xls does not change them yet (#889 12.8q).
-        if format != Format::Xls {
-            changed |=
-                edit_merges(&mut editor, sheet, source).map_err(|error| fail("merges", &error))?;
-        }
+        let emptied =
+            edit_merges(&mut editor, sheet, source).map_err(|error| fail("merges", &error))?;
+        changed |= emptied;
         let cells =
             edit_cells(&mut editor, sheet, source).map_err(|error| fail("set_cell", &error))?;
         changed |= !cells.is_empty();

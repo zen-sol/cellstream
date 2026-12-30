@@ -1123,23 +1123,23 @@ final class Editor
     /**
      * Merges the Cells of `$range` in the current Sheet, which then shows only
      * the first one. `save()` refuses a value in another one, unless
-     * `setCell()` empties that Cell. In xlsx and ods only, for now.
+     * `setCell()` empties that Cell.
      *
      * @param string $range in A1 notation, such as `A1:C2`
      * @throws \ValueError for a range not in A1 notation, or whose first Cell is after the last
      * @throws Exception a `LimitExceeded` for one Cell or a range past the grid, an
-     *     `UnsupportedFormat` for xls, an `InvalidUsage` after `save()`
+     *     `InvalidUsage` after `save()`
      */
     public function mergeCells(string $range): void {}
 
     /**
      * Splits every merge of the current Sheet that shares a Cell with `$range`,
-     * also one that is not all in it. In xlsx and ods only, for now.
+     * also one that is not all in it.
      *
      * @param string $range in A1 notation, such as `A1:C2` or `A1`
      * @throws \ValueError for a range not in A1 notation, or whose first Cell is after the last
-     * @throws Exception a `LimitExceeded` for a range past the grid, an `UnsupportedFormat` for
-     *     xls, an `InvalidUsage` after `save()`
+     * @throws Exception a `LimitExceeded` for a range past the grid, an `InvalidUsage` after
+     *     `save()`
      */
     public function unmergeCells(string $range): void {}
 
