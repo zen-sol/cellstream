@@ -363,12 +363,12 @@ impl<R: Read + Seek> Editor<R> {
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::UnsupportedFormat`] for ods and xls, for now, and those of
-    /// [`xlsx::Editor::set_properties`].
+    /// [`ErrorKind::UnsupportedFormat`] for xls, for now, and those of
+    /// [`xlsx::Editor::set_properties`] and [`ods::Editor::set_properties`].
     pub fn set_properties(&mut self, properties: DocumentProperties) -> Result<()> {
         match self {
             Self::Xlsx(editor) => editor.set_properties(properties),
-            Self::Ods(_) => Err(no_properties("ods")),
+            Self::Ods(editor) => editor.set_properties(properties),
             Self::Xls(_) => Err(no_properties("xls")),
             Self::Csv(_) => Err(no_properties("csv")),
         }
@@ -379,12 +379,13 @@ impl<R: Read + Seek> Editor<R> {
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::UnsupportedFormat`] for ods and xls, for now, and those of
-    /// [`xlsx::Editor::clear_properties`].
+    /// [`ErrorKind::UnsupportedFormat`] for xls, for now, and those of
+    /// [`xlsx::Editor::clear_properties`] and
+    /// [`ods::Editor::clear_properties`].
     pub fn clear_properties(&mut self) -> Result<()> {
         match self {
             Self::Xlsx(editor) => editor.clear_properties(),
-            Self::Ods(_) => Err(no_properties("ods")),
+            Self::Ods(editor) => editor.clear_properties(),
             Self::Xls(_) => Err(no_properties("xls")),
             Self::Csv(_) => Err(no_properties("csv")),
         }

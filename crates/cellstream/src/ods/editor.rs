@@ -14,8 +14,10 @@ use super::append::{self, NewRows, Placed};
 use super::columns::ColumnStyles;
 use super::decrypt::{self, MANIFEST, Package};
 use super::edit_merges::MergePlan;
+use super::edit_properties;
 use super::edit_styles::NewStyles;
 use super::edit_widths::ColumnEdit;
+use super::meta::{LAYOUT, META};
 use super::package::{Out, StartKey, add_encrypted, deflate_waiting};
 use super::reader::Tables;
 use super::rewrite::{self, CHANGE_ESTIMATE, Change, Changes, Edits};
@@ -37,6 +39,7 @@ use crate::sheet_name::same_caseless;
 use crate::style::{StyleRegistry, validate_font};
 use crate::temp::{TempDir, TempFile};
 use crate::xlsx::edit_merges::{MergeChange, MergeEdit};
+use crate::xlsx::edit_properties::PropertyEdit;
 use crate::xlsx::edit_strings::{Added, Root, edit_root};
 use crate::xlsx::edit_styles::{EDIT_ESTIMATE, StyleEdit};
 use crate::xlsx::edit_widths::{NewWidths, give_widths};
@@ -45,8 +48,9 @@ use crate::xml_reader::{Element, XmlEvent, XmlReader};
 use crate::zip_archive::ZipArchive;
 use crate::zip_source::{ZipSource, entry_error, part_key};
 use crate::{
-    CellInput, CellRange, EditOptions, Error, ErrorKind, Font, Format, Location, Result,
-    SaveOptions, SheetInfo, SheetSelector, SheetVisibility, Style, StyleId, Value, WriteOptions,
+    CellInput, CellRange, DocumentProperties, EditOptions, Error, ErrorKind, Font, Format,
+    Location, Result, SaveOptions, SheetInfo, SheetSelector, SheetVisibility, Style, StyleId,
+    Value, WriteOptions,
 };
 
 /// The signature of the document (ODF 1.4 Part 2 §5).
@@ -56,8 +60,9 @@ const SIGNATURES: &str = "META-INF/documentsignatures.xml";
 /// it was.
 ///
 /// Its Cells take new Values, Formulas and Styles, rows are added at the end
-/// of its Sheets, their column widths and merged Cells change, and it is saved
-/// also with another password or without one.
+/// of its Sheets, their column widths, its merged Cells and its Document
+/// Properties change, and it is saved also with another password or without
+/// one.
 ///
 /// # Examples
 ///
@@ -94,6 +99,8 @@ pub struct Editor<R> {
     widths: BTreeMap<usize, NewWidths>,
     /// The ranges given to merge or unmerge in each Sheet, by its index.
     merges: BTreeMap<usize, Vec<MergeChange>>,
+    /// What changes in the Document Properties.
+    properties: PropertyEdit,
     /// The rows added at the end of each Sheet, by its index.
     added: BTreeMap<usize, NewRows>,
     /// Where the added rows wait.
@@ -176,6 +183,7 @@ impl<R: Read + Seek> Editor<R> {
             style_edits: Vec::new(),
             widths: BTreeMap::new(),
             merges: BTreeMap::new(),
+            properties: PropertyEdit::default(),
             added: BTreeMap::new(),
             temp: options.common.temp_dir(true),
             poisoned: Poison::default(),
@@ -652,6 +660,67 @@ impl<R: Read + Seek> Editor<R> {
         self.change_merges(MergeChange::unmerge(range))
     }
 
+    /// Changes the Document Properties of the Workbook that `properties` has,
+    /// the custom ones one by one, by name, regardless of case; the others
+    /// stay as they are, and the modification date does not change by itself.
+    /// An empty string is written empty.
+    ///
+    /// ods has no element for the category, the manager, the company and the
+    /// status, which are custom properties with a name of their own (spec
+    /// §5.6): of one of them and of a custom one with that name the last
+    /// given counts.
+    ///
+    /// # Errors
+    ///
+    /// Those of the [`properties`](crate::WriteOptions::properties) of an
+    /// [`ods::Writer`](crate::ods::Writer), and then none changes:
+    /// [`ErrorKind::LimitExceeded`] and [`ErrorKind::InvalidValue`] for a
+    /// value that ods cannot hold, and
+    /// [`ErrorKind::MemoryBudgetExceeded`] if they do not fit.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use std::io::Cursor;
+    ///
+    /// use cellstream::{DocumentProperties, EditOptions, SaveOptions, WriteOptions};
+    ///
+    /// let mut writer = cellstream::ods::Writer::create(Vec::new(), WriteOptions::default())?;
+    /// writer.start_sheet("Data", &[])?;
+    /// let file = Cursor::new(writer.finish()?);
+    ///
+    /// let mut editor = cellstream::ods::Editor::open(file, EditOptions::default())?;
+    /// let mut properties = DocumentProperties::default();
+    /// properties.title = Some("Report".into());
+    /// // Those of the file go, then these are the only ones.
+    /// editor.clear_properties()?;
+    /// editor.set_properties(properties)?;
+    /// editor.save(Vec::new(), SaveOptions::default())?;
+    /// # Ok::<(), cellstream::Error>(())
+    /// ```
+    pub fn set_properties(&mut self, properties: DocumentProperties) -> Result<()> {
+        self.poisoned.check()?;
+        properties.validate()?;
+        LAYOUT.check(&properties)?;
+        self.properties
+            .set(properties, LAYOUT.named, &mut self.budget)
+    }
+
+    /// Takes away every Document Property of the Workbook, dates and custom
+    /// ones included, also those given before;
+    /// [`set_properties`](Self::set_properties) can then give new ones. The
+    /// rest of the metadata, such as the name of the program that saved the
+    /// file, stays.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] after a failed temporary file.
+    pub fn clear_properties(&mut self) -> Result<()> {
+        self.poisoned.check()?;
+        self.properties.clear(&mut self.budget);
+        Ok(())
+    }
+
     fn change_merges(&mut self, change: MergeChange) -> Result<()> {
         let (sheet, at) = self.current_sheet()?;
         let given = self.merges.entry(sheet).or_default();
@@ -727,19 +796,10 @@ impl<R: Read + Seek> Editor<R> {
             || changes.values().any(Change::needs_styles);
         let (mut styles, widths) = self.new_styles(in_cells)?;
         let merges = self.plan_merges(&changes)?;
-        let mut sheets = BTreeMap::new();
         let restyled = style_edits.iter().map(|edit| edit.sheet);
         let given = changes.keys().map(|&(sheet, ..)| sheet);
         let others = added.keys().chain(widths.keys()).chain(merges.keys());
-        let others = others.copied();
-        for sheet in given.chain(restyled).chain(others) {
-            let tables = &self.tables;
-            if let Some((place, info)) = tables.positions.get(sheet).zip(tables.sheets.get(sheet)) {
-                sheets
-                    .entry(*place)
-                    .or_insert_with(|| (sheet, info.name().to_owned()));
-            }
-        }
+        let sheets = self.changed_tables(given.chain(restyled).chain(others.copied()));
         let mut placed = if added.is_empty() {
             Placed::default()
         } else {
@@ -759,8 +819,14 @@ impl<R: Read + Seek> Editor<R> {
         if let Some(edits) = pending.as_mut().filter(|edits| edits.styles.is_some()) {
             let mut drop = |_: &[u8], _: &mut MemoryBudget| Ok(());
             let (zip, budget) = (&mut self.zip, &mut self.budget);
-            give_part(zip, CONTENT, Some(edits), &mut drop, budget)?;
+            let edits = Some(PartEdit::Content(edits));
+            give_part(zip, CONTENT, edits, &mut drop, budget)?;
         }
+        let properties = std::mem::take(&mut self.properties);
+        let meta = properties.clear || edit_properties::adds(&properties);
+        // A `meta.xml` that the package does not have goes at its end.
+        let new_meta = edit_properties::adds(&properties) && !self.zip.has(META);
+        let new_manifest = opened.is_some() || key.is_some() || new_meta && self.zip.has(MANIFEST);
         // Spec §6: the parts written anew have the default level.
         let level = WriteOptions::default().deflate_level()?;
         let mut copy = ZipArchive::with_level(BufWriter::new(sink), level);
@@ -771,45 +837,68 @@ impl<R: Read + Seek> Editor<R> {
         while let Some(name) = self.zip.name(index).map(str::to_owned) {
             let at = index;
             index += 1;
-            if (opened.is_some() || key.is_some()) && part_key(&name) == part_key(MANIFEST) {
+            if new_manifest && part_key(&name) == part_key(MANIFEST) {
                 manifest = Some(name);
                 continue;
             }
             let decrypted = self.zip.is_decrypted(&name);
-            let mut edits = None;
+            let mut content = None;
             if part_key(&name) == part_key(CONTENT) {
-                edits = pending.take();
+                content = pending.take();
             }
+            let edits = match content.as_mut() {
+                Some(content) => Some(PartEdit::Content(content)),
+                None if meta && part_key(&name) == part_key(META) => {
+                    Some(PartEdit::Meta(&properties))
+                }
+                None => None,
+            };
             // ODF 1.4 Part 2 §3.4: the mimetype, the manifest and a folder
             // stay in clear, and a signature of macros is encrypted too.
-            let encrypt = name != "mimetype" && !name.ends_with('/');
-            let data = match &key {
-                Some(key) if encrypt => {
-                    Some(self.encrypt(&mut copy, key, &name, edits.as_mut())?)
-                }
-                _ if decrypted || edits.is_some() => {
-                    copy.start_entry(&name)?;
-                    let mut write = |bytes: &[u8], _: &mut MemoryBudget| copy.write(bytes);
-                    let (zip, budget) = (&mut self.zip, &mut self.budget);
-                    give_part(zip, &name, edits.as_mut(), &mut write, budget)?;
-                    None
-                }
-                _ => {
-                    copy.add_raw_entry(self.zip.raw_entry(at)?, &mut self.budget)?;
-                    continue;
-                }
-            };
+            let seal = key
+                .as_ref()
+                .filter(|_| name != "mimetype" && !name.ends_with('/'));
+            if seal.is_none() && !decrypted && edits.is_none() {
+                copy.add_raw_entry(self.zip.raw_entry(at)?, &mut self.budget)?;
+                continue;
+            }
+            let data = self.add_part(&mut copy, seal, &name, edits)?;
             let bytes = 2 * name.len() + data.as_ref().map_or(0, |(_, data)| data.len());
             charge.add(&mut self.budget, bytes)?;
             written.insert(part_key(&name), (name, data));
         }
-        if opened.is_some() || key.is_some() {
+        if new_meta {
+            let edits = Some(PartEdit::Meta(&properties));
+            let data = self.add_part(&mut copy, key.as_ref(), META, edits)?;
+            let bytes = 2 * META.len() + data.as_ref().map_or(0, |(_, data)| data.len());
+            charge.add(&mut self.budget, bytes)?;
+            written.insert(part_key(META), (META.to_owned(), data));
+        }
+        if new_manifest {
             self.write_manifest(&mut copy, manifest.as_deref(), &written, &mut charge)?;
         }
         charge.clear(&mut self.budget);
         copy.finish()?
             .into_inner()
             .map_err(|error| Error::io("cannot write the output", error.into_error()))
+    }
+
+    /// The index and the name of each of the Sheets `changed` by the place of
+    /// its table.
+    fn changed_tables(
+        &self,
+        changed: impl Iterator<Item = usize>,
+    ) -> BTreeMap<usize, (usize, String)> {
+        let mut sheets = BTreeMap::new();
+        let tables = &self.tables;
+        for sheet in changed {
+            if let Some((place, info)) = tables.positions.get(sheet).zip(tables.sheets.get(sheet)) {
+                sheets
+                    .entry(*place)
+                    .or_insert_with(|| (sheet, info.name().to_owned()));
+            }
+        }
+        sheets
     }
 
     /// What the given ranges make of the merges of each Sheet where they change
@@ -913,6 +1002,24 @@ impl<R: Read + Seek> Editor<R> {
         Ok(edits)
     }
 
+    /// Adds the part `name` to `copy` with the `edits` made, encrypted if
+    /// there is a `key`, and returns what the manifest then says of it.
+    fn add_part<W: Write>(
+        &mut self,
+        copy: &mut ZipArchive<W>,
+        key: Option<&StartKey>,
+        name: &str,
+        edits: Option<PartEdit<'_, '_>>,
+    ) -> Result<Option<(u64, String)>> {
+        if let Some(key) = key {
+            return self.encrypt(copy, key, name, edits).map(Some);
+        }
+        copy.start_entry(name)?;
+        let mut write = |bytes: &[u8], _: &mut MemoryBudget| copy.write(bytes);
+        give_part(&mut self.zip, name, edits, &mut write, &mut self.budget)?;
+        Ok(None)
+    }
+
     /// Adds the part `name` to `copy` encrypted with `key`, with the `edits`
     /// made, and returns what the manifest says of it.
     fn encrypt<W: Write>(
@@ -920,7 +1027,7 @@ impl<R: Read + Seek> Editor<R> {
         copy: &mut ZipArchive<W>,
         key: &StartKey,
         name: &str,
-        edits: Option<&mut Edits<'_>>,
+        edits: Option<PartEdit<'_, '_>>,
     ) -> Result<(u64, String)> {
         let level = WriteOptions::default().deflate_level()?;
         let mut charge = Charge::default();
@@ -948,20 +1055,23 @@ impl<R: Read + Seek> Editor<R> {
              manifest:media-type=\"{MEDIA_TYPE}\"/></manifest:manifest>",
             super::writer::DECLARATION,
         );
-        // Those that the manifest misses go at its end.
+        // Those that the manifest misses go at its end; `meta.xml` also in
+        // clear, as it may be new.
+        let meta = part_key(META);
         let listed = match name {
             Some(name) => self.listed(name, charge)?,
             None => BTreeSet::new(),
         };
         let added: Vec<String> = changed
             .iter()
-            .filter(|(key, (_, data))| data.is_some() && !listed.contains(*key))
-            .map(|(_, (path, data))| {
+            .filter(|(key, (_, data))| (data.is_some() || **key == meta) && !listed.contains(*key))
+            .map(|(key, (path, data))| {
                 let mut escaped = String::new();
                 push_attribute(&mut escaped, path);
+                let media_type = if *key == meta { "text/xml" } else { "" };
                 let attributes = format!(
                     "xmlns:manifest=\"{MANIFEST_NS}\" manifest:full-path=\"{escaped}\" \
-                     manifest:media-type=\"\""
+                     manifest:media-type=\"{media_type}\""
                 );
                 file_entry(&attributes, data.as_ref())
             })
@@ -1173,21 +1283,37 @@ fn check_font(font: &Font) -> Result<()> {
     font.name.as_deref().map_or(Ok(()), check_font_name)
 }
 
+/// What changes in a part that is written anew.
+enum PartEdit<'e, 'a> {
+    Content(&'e mut Edits<'a>),
+    Meta(&'e PropertyEdit),
+}
+
 /// Gives the content of the part `name` of `zip` in clear to `write`, in
 /// pieces, with the `edits` made if there are any.
 fn give_part<R: Read + Seek>(
     zip: &mut ZipSource<R>,
     name: &str,
-    edits: Option<&mut Edits<'_>>,
+    edits: Option<PartEdit<'_, '_>>,
     write: &mut Out<'_>,
     budget: &mut MemoryBudget,
 ) -> Result<()> {
+    if let Some(PartEdit::Meta(edit)) = &edits
+        && !zip.has(name)
+    {
+        let empty = edit_properties::empty();
+        let xml = XmlReader::keeping_raw(empty.as_bytes(), name)?;
+        return edit_properties::meta(xml, name, write, edit, budget);
+    }
     let entry = zip.entry(name)?;
     let entry = entry.ok_or_else(|| corrupt(Location::in_part(name), "missing"))?;
     let mut entry = BufReader::new(entry);
     if let Some(edits) = edits {
         let xml = XmlReader::keeping_raw(entry, name)?;
-        return rewrite::content(xml, write, edits, budget);
+        return match edits {
+            PartEdit::Content(edits) => rewrite::content(xml, write, edits, budget),
+            PartEdit::Meta(edit) => edit_properties::meta(xml, name, write, edit, budget),
+        };
     }
     loop {
         let chunk = entry

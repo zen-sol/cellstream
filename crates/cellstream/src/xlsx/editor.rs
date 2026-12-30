@@ -995,7 +995,7 @@ impl<R: Read + Seek> Editor<R> {
         properties.validate()?;
         CORE.check(&properties)?;
         APP.check(&properties)?;
-        self.properties.set(properties, &mut self.budget)
+        self.properties.set(properties, &[], &mut self.budget)
     }
 
     /// Takes away every Document Property of the Workbook, dates and custom
