@@ -14,7 +14,7 @@ use super::calc::{self, WorkbookEdit};
 use super::cell_metadata::dynamic_cm;
 use super::core::{APP, CORE};
 use super::decrypt::Package;
-use super::edit_merges::{MergeChange, MergeEdit};
+use super::edit_merges::{MergeChange, MergeEdit, NEW_MERGE};
 use super::edit_metadata;
 use super::edit_properties::{PropertyEdit, PropertyPart, custom_ids};
 use super::edit_strings::{self, Added, RichFonts, Root, Strings, Text, edit_root};
@@ -75,9 +75,6 @@ const WORKSHEET_TYPE: &str = spreadsheet_type!("worksheet+xml");
 const SHARED_STRINGS_TYPE: &str = spreadsheet_type!("sharedStrings+xml");
 const STYLES_TYPE: &str = spreadsheet_type!("styles+xml");
 const METADATA_TYPE: &str = spreadsheet_type!("sheetMetadata+xml");
-
-/// How an error names a new merge, before its range.
-const NEW_MERGE: &str = "the new merge";
 
 /// Estimated bytes of a new Sheet besides its name: its empty part, its name
 /// in the package and its place in the lists.

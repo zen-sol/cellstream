@@ -10,13 +10,14 @@ use std::io::BufRead;
 use std::ops::Range;
 
 use super::append::{Added, Placed, refused_by_pivot};
+use super::edit_merges::{Cover, MergePlan, TableMerges};
 use super::edit_styles::{self, Look, NewStyles, Origin};
 use super::edit_widths::ColumnEdit;
 use super::package::Out;
 use super::sheet::{RowStart, TABLE_DEPTH, default_style, is_constant, place, repeated, row_start};
 use super::styles::CellStyles;
 use super::unread::ANONYMOUS;
-use super::writer::{Ready, push_paragraphs, push_repeated, push_value};
+use super::writer::{Ready, push_paragraphs, push_repeated, push_spans, push_value};
 use super::{CALCEXT_NS, CONTENT, OF_NS, OFFICE_NS, TABLE_NS, TEXT_NS, corrupt};
 use crate::grid::{MAX_COLUMN, MAX_ROW};
 use crate::memory::{Charge, MemoryBudget};
@@ -24,9 +25,10 @@ use crate::merges::{holds, intersects};
 use crate::serial::DateKind;
 use crate::style::StyleRegistry;
 use crate::value::KNOWN_CODES;
+use crate::xlsx::edit_merges::{NEW_MERGE, hidden, over_array};
 use crate::xlsx::edit_styles::{Patch, RowStyles, StyleEdit};
 use crate::xlsx::rewrite::{
-    Array, Arrays, check_merged, first_cell, in_new_array, overlap, reference,
+    Array, Arrays, NEW_ARRAY, check_merged, first_cell, in_new_array, overlap, reference,
 };
 use crate::xml_reader::{Element, XmlEvent, XmlReader};
 use crate::zip_archive::CHUNK;
@@ -108,9 +110,22 @@ pub(super) struct Edits<'a> {
     pub(super) placed: &'a mut Placed,
     /// The changed column widths of each Sheet, by its index.
     pub(super) widths: &'a BTreeMap<usize, ColumnEdit>,
+    /// The changed merges of each Sheet, by its index.
+    pub(super) merges: &'a BTreeMap<usize, MergePlan>,
 }
 
 impl Edits<'_> {
+    /// The new array Formula or merge of the Sheet `sheet` that shares a Cell
+    /// with `range`, and how an error names it.
+    fn new_over(&self, sheet: usize, range: CellRange) -> Option<(&'static str, CellRange)> {
+        let merges = self.merges.get(&sheet);
+        let merges = merges.map_or(&[][..], |plan| &plan.new).iter();
+        let mut new = new_arrays(self.changes, sheet)
+            .map(|new| (NEW_ARRAY, new))
+            .chain(merges.map(|&new| (NEW_MERGE, new)));
+        new.find(|(_, new)| intersects(*new, range))
+    }
+
     /// Whether a Value changes, so that the Cached Results go.
     fn recalculate(&self) -> bool {
         !self.changes.is_empty() || !self.placed.added.is_empty()
@@ -256,8 +271,9 @@ struct Piece {
     /// Its first column.
     first: u64,
     opening: Opening,
-    /// All of its text.
+    /// All of its text, and where the end tag of a Cell is in it.
     all: Range<usize>,
+    close: usize,
     /// For a Cell of a changed column.
     touched: Option<Touched>,
 }
@@ -275,6 +291,8 @@ struct Touched {
     name: String,
     /// The attribute of its style, after a space, if it has one.
     named: String,
+    /// Those of the merge that it starts, each after a space.
+    spans: String,
     /// Its other attributes but its repetition and its Value.
     stripped: String,
     /// The same with its Value, if its Style may change alone.
@@ -299,6 +317,57 @@ impl Touched {
     fn filled(&self) -> bool {
         self.result || !self.kept.is_empty()
     }
+
+    /// Its name and the attributes of its merge as `cover` makes them.
+    fn covered_by(&self, cover: Option<Cover>) -> (String, String) {
+        let Some(cover) = cover else {
+            return (self.name.clone(), self.spans.clone());
+        };
+        let prefix = self.name.rfind(':').map_or(0, |colon| colon + 1);
+        let prefix = self.name.get(..prefix).unwrap_or_default();
+        (format!("{prefix}{}", cover_name(cover)), cover_spans(cover))
+    }
+
+    /// The bytes of its strings in the Memory Budget.
+    fn bytes(&self) -> usize {
+        let texts = [
+            &self.name,
+            &self.named,
+            &self.spans,
+            &self.stripped,
+            &self.unstyled,
+            &self.declarations,
+            &self.kept,
+        ];
+        texts.into_iter().map(String::len).sum()
+    }
+
+    /// Whether `cover` makes it something else.
+    fn becomes(&self, cover: Option<Cover>) -> bool {
+        match cover {
+            None => false,
+            Some(Cover::First(_)) => true,
+            Some(Cover::Hidden(_)) => !self.covered,
+            Some(Cover::Free) => self.covered || !self.spans.is_empty(),
+        }
+    }
+}
+
+/// The local name of the element of a Cell that is as `cover` makes it.
+fn cover_name(cover: Cover) -> &'static str {
+    match cover {
+        Cover::Hidden(_) => "covered-table-cell",
+        Cover::First(_) | Cover::Free => "table-cell",
+    }
+}
+
+/// The attributes of the merge that a Cell as `cover` makes it starts.
+fn cover_spans(cover: Cover) -> String {
+    let mut spans = String::new();
+    if let Cover::First(range) = cover {
+        push_spans(&mut spans, &range);
+    }
+    spans
 }
 
 /// Where a child of a changed Cell goes: the paragraphs are its old text.
@@ -335,7 +404,8 @@ impl Child {
 struct Wanted<'c> {
     /// Those with a new content.
     columns: BTreeSet<u16>,
-    /// The first and the last that a Style edit of the Sheet touches.
+    /// The first and the last that a Style edit or a changed merge of the
+    /// Sheet touches.
     styled: Option<(u64, u64)>,
     changes: &'c Changes,
     /// Rows are added among them, in columns not known yet.
@@ -348,6 +418,8 @@ struct Put<'c> {
     first: u64,
     end: u64,
     look: Look,
+    /// What the changed merges make of its Cells.
+    cover: Option<Cover>,
     content: Content<'c>,
     /// Its Cells are empty and take a Style: they are written one by one,
     /// since repeated ones at the end of a row are not read (spec §9.0).
@@ -504,15 +576,20 @@ impl Row {
         if repeat > 1 {
             piece.opening = self.opening(element, counter, repeat, budget)?;
         }
-        let keys = [&style, &found].into_iter().chain(&values).flatten();
-        let keys: Vec<&str> = keys.map(|found| found.key.into_inner()).collect();
+        let spans = element.attributes([
+            (Some(TABLE_NS), "number-columns-spanned"),
+            (Some(TABLE_NS), "number-rows-spanned"),
+        ])?;
+        let own = [&style, &found].into_iter().chain(&spans).flatten();
+        let mut keys: Vec<&str> = own.map(|found| found.key.into_inner()).collect();
+        let own = keys.len();
+        keys.extend(values.iter().flatten().map(|found| found.key.into_inner()));
         // The attributes without those of `drop`.
         let without = |drop: &[&str]| -> Result<String> {
             let mut tag = element.start_tag(drop, &[])?;
             tag.pop();
             Ok(tag.split_off(1 + element.name().len()))
         };
-        let own = usize::from(style.is_some()) + usize::from(found.is_some());
         // As the part has it, in the quotes that the new one takes.
         let written = |key: &str, value: &str| {
             let value = value.replace('"', "&quot;");
@@ -529,6 +606,11 @@ impl Row {
         let touched = Touched {
             name: element.name().to_owned(),
             named: named.unwrap_or_default(),
+            spans: spans
+                .iter()
+                .flatten()
+                .map(|found| written(found.key.into_inner(), &found.value))
+                .collect(),
             stripped: without(&keys)?,
             unstyled: if restyles {
                 without(keys.get(..own).unwrap_or_default())?
@@ -546,16 +628,7 @@ impl Row {
             before: Vec::new(),
             after: Vec::new(),
         };
-        let texts = [
-            &touched.name,
-            &touched.named,
-            &touched.stripped,
-            &touched.unstyled,
-            &touched.declarations,
-            &touched.kept,
-        ];
-        let bytes = texts.into_iter().map(String::len).sum();
-        self.touched_charge.add(budget, bytes)?;
+        self.touched_charge.add(budget, touched.bytes())?;
         piece.touched = Some(touched);
         Ok(piece)
     }
@@ -575,8 +648,9 @@ impl Row {
         // The child of a changed Cell being read, and where it starts.
         let mut child: Option<(Child, usize)> = None;
         loop {
-            // A Cell that opens, and a child that closes.
+            // A Cell that opens, a child that closes and whether a Cell does.
             let (mut opened, mut closed) = (None, None);
+            let mut ended = false;
             match xml.next(budget)? {
                 XmlEvent::Start(element) => {
                     depth += 1;
@@ -608,6 +682,7 @@ impl Row {
                     if depth == 2 {
                         closed = child.take();
                     }
+                    ended = depth == 1;
                     depth -= 1;
                 }
                 XmlEvent::Text(_) | XmlEvent::Other if depth == 0 => {
@@ -629,6 +704,9 @@ impl Row {
                 continue;
             };
             piece.all.end = at.end;
+            if ended {
+                piece.close = at.start;
+            }
             if let Some(((child, start), touched)) = closed.zip(piece.touched.as_mut()) {
                 let list = match child {
                     Child::Text => {
@@ -721,13 +799,15 @@ impl Row {
                 if let Some(touched) = &piece.touched {
                     match put.content.ready() {
                         Some(cell) => {
-                            self.rebuilt(piece, Some(cell), &put.look, 1, out, budget)?;
+                            let look = (&put.look, put.cover);
+                            self.rebuilt(piece, Some(cell), look, 1, out, budget)?;
                         }
                         None if table.stale(touched, put.first).0 => {
                             let count = put.end - put.first;
                             let (times, count) = if put.apart { (count, 1) } else { (1, count) };
+                            let look = (&put.look, put.cover);
                             for _ in 0..times {
-                                self.rebuilt(piece, None, &put.look, count, out, budget)?;
+                                self.rebuilt(piece, None, look, count, out, budget)?;
                             }
                         }
                         None => self.restyled(piece, touched, put, out, budget)?,
@@ -766,7 +846,7 @@ impl Row {
             let next = other.min(columns.end);
             if stale {
                 let count = next - column;
-                self.rebuilt(piece, None, &Look::Kept, count, out, budget)?;
+                self.rebuilt(piece, None, (&Look::Kept, None), count, out, budget)?;
             } else {
                 self.copy(piece, next - column, out, budget)?;
             }
@@ -784,21 +864,29 @@ impl Row {
         budget: &mut MemoryBudget,
     ) -> Result<()> {
         self.start(&piece.opening, count, false, out, budget)?;
-        self.inside(piece, out, budget)
-    }
-
-    /// Writes what `piece` has after its start tag.
-    fn inside(
-        &self,
-        piece: &Piece,
-        out: &mut Chunks<'_, '_>,
-        budget: &mut MemoryBudget,
-    ) -> Result<()> {
         let rest = piece.opening.whole.end.max(piece.all.start)..piece.all.end;
         out.write(self.bytes.get(rest).unwrap_or_default(), budget)
     }
 
-    /// Writes the Cells of `piece` that `put` gives another Style.
+    /// Writes what the Cell `piece`, which becomes a `name`, has after its
+    /// start tag.
+    fn inside(
+        &self,
+        piece: &Piece,
+        name: &str,
+        out: &mut Chunks<'_, '_>,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        if piece.opening.empty {
+            return Ok(());
+        }
+        let rest = piece.opening.whole.end..piece.close;
+        out.write(self.bytes.get(rest).unwrap_or_default(), budget)?;
+        out.write(format!("</{name}>").as_bytes(), budget)
+    }
+
+    /// Writes the Cells of `piece` that `put` gives another Style or takes in
+    /// or out of a merge.
     fn restyled(
         &self,
         piece: &Piece,
@@ -807,8 +895,10 @@ impl Row {
         out: &mut Chunks<'_, '_>,
         budget: &mut MemoryBudget,
     ) -> Result<()> {
-        let mut xml = format!("<{}", touched.name);
+        let (name, spans) = touched.covered_by(put.cover);
+        let mut xml = format!("<{name}");
         xml.push_str(&style_attribute(&put.look, &touched.named));
+        xml.push_str(&spans);
         xml.push_str(&touched.unstyled);
         xml.push_str(&touched.declarations);
         let count = put.end - put.first;
@@ -816,14 +906,14 @@ impl Row {
             xml.push_str(if piece.opening.empty { "/>" } else { ">" });
             for _ in 0..count {
                 out.write(xml.as_bytes(), budget)?;
-                self.inside(piece, out, budget)?;
+                self.inside(piece, &name, out, budget)?;
             }
             return Ok(());
         }
         self.counter(&mut xml, piece, count);
         xml.push_str(if piece.opening.empty { "/>" } else { ">" });
         out.write(xml.as_bytes(), budget)?;
-        self.inside(piece, out, budget)
+        self.inside(piece, &name, out, budget)
     }
 
     /// Appends the repetition of `piece` for `count` Cells.
@@ -836,13 +926,13 @@ impl Row {
     }
 
     /// Writes `count` of the Cells of `piece`, one that may change, with the
-    /// Style `look` and the content `cell`, or without one its Formula and no
-    /// Cached Result.
+    /// Style `look`, as `cover` makes them, and the content `cell`, or without
+    /// one its Formula and no Cached Result.
     fn rebuilt(
         &self,
         piece: &Piece,
         cell: Option<&Ready>,
-        look: &Look,
+        (look, cover): (&Look, Option<Cover>),
         count: u64,
         out: &mut Chunks<'_, '_>,
         budget: &mut MemoryBudget,
@@ -850,10 +940,15 @@ impl Row {
         let Some(touched) = &piece.touched else {
             return Ok(());
         };
-        let mut xml = format!("<{}", touched.name);
+        let (name, spans) = touched.covered_by(cover);
+        let mut xml = format!("<{name}");
         xml.push_str(&style_attribute(look, &touched.named));
+        xml.push_str(&spans);
         xml.push_str(&touched.stripped);
-        if cell.is_some_and(|cell| !cell.is_empty()) || matches!(look, Look::Named(_)) {
+        if cell.is_some_and(|cell| !cell.is_empty())
+            || matches!(look, Look::Named(_))
+            || matches!(cover, Some(Cover::First(_)))
+        {
             xml.push_str(&touched.declarations);
         }
         match cell {
@@ -879,7 +974,7 @@ impl Row {
         for child in &touched.after {
             out.write(self.bytes.get(child.clone()).unwrap_or_default(), budget)?;
         }
-        out.write(format!("</{}>", touched.name).as_bytes(), budget)
+        out.write(format!("</{name}>").as_bytes(), budget)
     }
 
     fn release(&mut self, budget: &mut MemoryBudget) {
@@ -920,6 +1015,8 @@ struct Table {
     new: Vec<CellRange>,
     /// The changes of the column widths, until the rows.
     widths: Option<ColumnEdit>,
+    /// Those of the merges.
+    merging: Option<TableMerges>,
 }
 
 /// The column `first`, if it is one of the grid.
@@ -972,6 +1069,7 @@ impl Table {
         let empty = element.is_self_closing();
         let recalculate = edits.recalculate();
         let widths = edits.widths.get(&index).cloned();
+        let merging = edits.merges.get(&index).map(TableMerges::new);
         let edits = edits.restyled;
         Self {
             recalculate,
@@ -980,6 +1078,7 @@ impl Table {
             ranges_charge: Charge::default(),
             new: Vec::new(),
             widths,
+            merging,
             index,
             sheet,
             declarations: declarations(element),
@@ -1147,6 +1246,11 @@ impl Table {
         let changes = edits.changes;
         let styled = self.styled;
         let styled = styled.filter(|_| self.styles.touches(self.seen, end));
+        let merging = self.merging.as_ref();
+        let merged = merging.filter(|merging| merging.touches(self.seen, end));
+        let merged = merged.map(|merging| merging.columns);
+        let styled = styled.into_iter().chain(merged);
+        let styled = styled.reduce(|(first, last), (from, to)| (first.min(from), last.max(to)));
         if !self.recalculate && styled.is_none() && self.next(changes, end).is_none() {
             return None;
         }
@@ -1204,7 +1308,8 @@ impl Table {
         budget: &mut MemoryBudget,
     ) -> Result<()> {
         let spans = ("number-columns-spanned", "number-rows-spanned");
-        if let Some(range) = span_range(element, (row, column), spans)? {
+        let stays = |range: &CellRange| self.merging.as_ref().is_none_or(|m| m.keeps(*range));
+        if let Some(range) = span_range(element, (row, column), spans)?.filter(stays) {
             check_merged(&self.new, range, &self.sheet)?;
             let merge = Array {
                 range,
@@ -1247,13 +1352,31 @@ impl Table {
         (stale, other)
     }
 
-    /// Refuses a change of the Cell at `row` and `column`, the Cell `cell` if
-    /// the table has it, that a merge covers or that an array gives its Value.
+    /// Refuses `change`, of the Cell at `row` and `column`, the Cell `cell` if
+    /// the table has it, that a merge covers, also one that `cover` makes, or
+    /// that an array gives its Value.
     ///
     /// # Errors
     ///
     /// [`ErrorKind::EditRefused`].
-    fn check_change(&mut self, row: u32, column: u16, cell: Option<&Touched>) -> Result<()> {
+    fn check_change(
+        &mut self,
+        (row, column): (u32, u16),
+        change: &Change,
+        cover: Option<Cover>,
+        cell: Option<&Touched>,
+    ) -> Result<()> {
+        // Only an added row comes here: the others are checked before.
+        if let Some(Cover::First(range) | Cover::Hidden(range)) = cover
+            && let Some(array) = change.cell.array(row, column)
+        {
+            return Err(over_array(range, array, &self.sheet));
+        }
+        if let Some(Cover::Hidden(range)) = cover
+            && !change.cell.is_empty()
+        {
+            return Err(hidden(range, &self.sheet, (row, column.into())));
+        }
         let new = self.new.iter().find(|range| {
             holds(**range, row, column)
                 && (row, column) != (range.first_row(), range.first_column())
@@ -1263,7 +1386,7 @@ impl Table {
         }
         let visible = |range: CellRange| (range.first_row(), range.first_column()) == (row, column);
         let merge = self.merges.at(row, column.into()).map(|merge| merge.range);
-        let covered = cell.is_some_and(|cell| cell.covered);
+        let covered = cover.is_none() && cell.is_some_and(|cell| cell.covered);
         let why = match merge.filter(|&range| !visible(range)) {
             Some(range) => {
                 let first = reference(range.first_row(), range.first_column().into());
@@ -1305,7 +1428,11 @@ impl Table {
         budget: &mut MemoryBudget,
     ) -> Result<(Vec<Put<'c>>, u64)> {
         self.styles.advance(at, edits.registry, budget)?;
-        let other = self.styles.other_row().map_or(end, u64::from);
+        let mut other = self.styles.other_row().map_or(end, u64::from);
+        if let Some(merging) = &mut self.merging {
+            merging.advance(at, &mut self.ranges_charge, budget)?;
+            other = other.min(merging.other_row(at).unwrap_or(u64::MAX));
+        }
         let (cells, mut end) = match self.next(changes, end) {
             Some(row) if row == at => (self.cells(changes, at), u64::from(at) + 1),
             found => (Vec::new(), found.map_or(end, u64::from).min(other).min(end)),
@@ -1339,7 +1466,10 @@ impl Table {
             last = last.min(other);
             // A given Cell of a new array is refused.
             let emptied = emptied && change.is_none();
-            if change.is_some() || patch.is_some() || emptied {
+            let merging = self.merging.as_mut();
+            let (cover, other) = merging.map_or((None, u64::MAX), |m| m.run(at, column));
+            last = last.min(other);
+            if change.is_some() || patch.is_some() || emptied || cover.is_some() {
                 let cell = row.and_then(|row| row.touched(first));
                 // Those that are emptied are written one by one.
                 if emptied && cell.is_some_and(|(cell, _)| cell.filled()) {
@@ -1358,12 +1488,14 @@ impl Table {
                     patch,
                 };
                 let change = change.map(|(_, change)| change);
-                let put = self.put((at, column), change, emptied, cell, origin, edits, budget)?;
+                let place = ((at, column), cover);
+                let put = self.put(place, change, emptied, cell, origin, edits, budget)?;
                 let creates = patch.is_some_and(|patch| patch.creates);
                 puts.extend(put.map(|(look, content)| Put {
                     first,
                     end: last,
                     look,
+                    cover,
                     content,
                     apart: creates && !cell.is_some_and(Touched::filled),
                 }));
@@ -1374,14 +1506,15 @@ impl Table {
     }
 
     /// What the Cell `cell` at `row` and `column`, or a missing one, takes,
-    /// `None` if nothing changes; `emptied` if a new array empties it.
+    /// `None` if nothing changes; `cover` is what the changed merges make of
+    /// it, and `emptied` says if a new array empties it.
     #[expect(
         clippy::too_many_arguments,
         reason = "what there is of one Cell to write"
     )]
     fn put<'c>(
         &mut self,
-        (row, column): (u32, u16),
+        ((row, column), cover): ((u32, u16), Option<Cover>),
         change: Option<&'c Change>,
         emptied: bool,
         cell: Option<&Touched>,
@@ -1390,7 +1523,7 @@ impl Table {
         budget: &mut MemoryBudget,
     ) -> Result<Option<(Look, Content<'c>)>> {
         if let Some(change) = change {
-            self.check_change(row, column, cell)?;
+            self.check_change((row, column), change, cover, cell)?;
             // The merges of the file are checked as they are met, but not
             // against an added row, which comes after.
             if let Some(range) = change.cell.array(row, column)
@@ -1424,9 +1557,17 @@ impl Table {
                 content = Content::Made(Ready::of_paragraphs(text.map_err(located)?));
             }
         }
-        // A missing Cell is made only for a content or a Style of its own.
+        // A missing Cell is made only for a content, a Style or a new merge of
+        // its own.
         let makes = origin.patch.is_some_and(|patch| patch.creates);
-        if matches!(content, Content::Kept) && (look == Look::Kept || cell.is_none() && !makes) {
+        let becomes = match cell {
+            Some(cell) => cell.becomes(cover),
+            None => matches!(cover, Some(Cover::First(_) | Cover::Hidden(_))),
+        };
+        if matches!(content, Content::Kept)
+            && !becomes
+            && (look == Look::Kept || cell.is_none() && !makes)
+        {
             return Ok(None);
         }
         Ok(Some((look, content)))
@@ -1496,19 +1637,26 @@ impl Table {
             }
             // Spec §9.6: without a style it takes that of its row or of its
             // column by itself (ODF 1.4 Part 3 §19.619).
-            xml.extend(["<table:table-cell", &self.declarations]);
+            let cover = put.cover.unwrap_or(Cover::Free);
+            let name = cover_name(cover);
+            xml.extend(["<table:", name, &self.declarations]);
             xml.push_str(&style_attribute(&put.look, ""));
-            match put.content.ready().filter(|cell| !cell.is_empty()) {
-                Some(cell) => {
-                    push_value(&mut xml, cell);
-                    xml.push('>');
-                    push_paragraphs(&mut xml, cell);
-                    xml.push_str("</table:table-cell>");
+            xml.push_str(&cover_spans(cover));
+            let mut times = put.end - put.first;
+            if let Some(cell) = put.content.ready().filter(|cell| !cell.is_empty()) {
+                push_value(&mut xml, cell);
+                xml.push('>');
+                push_paragraphs(&mut xml, cell);
+                xml.extend(["</table:", name, ">"]);
+            } else {
+                if !put.apart {
+                    let count = u32::try_from(times).unwrap_or(1);
+                    push_repeated(&mut xml, "columns", count);
+                    times = 1;
                 }
-                None => xml.push_str("/>"),
+                xml.push_str("/>");
             }
-            // Only empty ones that are written `apart` are more than one.
-            for _ in put.first..put.end {
+            for _ in 0..times {
                 out.write(xml.as_bytes(), budget)?;
             }
             column = put.end;
@@ -1528,7 +1676,8 @@ impl Table {
             let given = self.next(edits.changes, grid);
             let added = edits.added(self.index);
             let next = given.into_iter().chain(self.styles.next_row(from));
-            let Some(at) = next.chain(added).min() else {
+            let merged = self.merging.as_ref().and_then(|m| m.next_row(from));
+            let Some(at) = next.chain(added).chain(merged).min() else {
                 break;
             };
             let own = edits.take(at, (self.index, &self.sheet), budget)?;
@@ -1609,18 +1758,19 @@ fn check_pivot(element: &Element<'_>, edits: &Edits<'_>) -> Result<()> {
     if let Some((_, row, column)) = changed {
         return Err(refused_by_pivot(&sheet, range, row, column));
     }
-    let Some(new) = new_arrays(edits.changes, index).find(|new| intersects(*new, range)) else {
+    let Some((what, new)) = edits.new_over(index, range) else {
         return Ok(());
     };
     let why = format!(
-        "the new array Formula in {new} shares a Cell with the pivot table in {range}, whose next \
-         refresh would write over it"
+        "{what} in {new} shares a Cell with the pivot table in {range}, whose next refresh would \
+         write over it"
     );
     Err(Error::new(ErrorKind::EditRefused, why).with_location(first_cell(new, &sheet)))
 }
 
-/// Refuses a new array Formula over the `table:database-range` `element`, if
-/// it has a name: it is then a table, which cannot hold one (spec §9.6).
+/// Refuses a new array Formula or merge over the `table:database-range`
+/// `element`, if it has a name: it is then a table, which cannot hold one
+/// (spec §9.6).
 ///
 /// # Errors
 ///
@@ -1635,15 +1785,11 @@ fn check_database_range(element: &Element<'_>, edits: &Edits<'_>) -> Result<()> 
         return Ok(());
     };
     let own = edits.sheets.values().find(|(_, of)| *of == sheet);
-    let new = own.and_then(|&(index, _)| {
-        new_arrays(edits.changes, index).find(|new| intersects(*new, range))
-    });
-    let Some(new) = new else {
+    let new = own.and_then(|&(index, _)| edits.new_over(index, range));
+    let Some((what, new)) = new else {
         return Ok(());
     };
-    let why = format!(
-        "the new array Formula in {new} shares a Cell with the table {name}, which cannot hold one"
-    );
+    let why = format!("{what} in {new} shares a Cell with the table {name}, which cannot hold one");
     Err(Error::new(ErrorKind::EditRefused, why).with_location(first_cell(new, &sheet)))
 }
 

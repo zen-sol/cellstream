@@ -1308,7 +1308,7 @@ fn containing(active: &[CellRange], column: u16) -> Option<&CellRange> {
 /// Appends ` table:number-columns-spanned` and `-rows-spanned` of the anchor
 /// of `range`, both as Excel writes them (ODF 1.4 Part 3 §19.681, §19.683;
 /// spec §9.3, Q30).
-fn push_spans(xml: &mut String, range: &CellRange) {
+pub(super) fn push_spans(xml: &mut String, range: &CellRange) {
     let _ = write!(
         xml,
         " table:number-columns-spanned=\"{}\" table:number-rows-spanned=\"{}\"",

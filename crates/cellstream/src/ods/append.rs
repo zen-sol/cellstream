@@ -5,6 +5,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{self, BufRead, BufReader, BufWriter, Read, Seek, SeekFrom, Write};
 
+use super::edit_merges::MergePlan;
 use super::rewrite::{
     CHANGE_ESTIMATE, Change, Changes, Child, FORMULA, VALUE_ATTRIBUTES, next_column, span_range,
     target_range,
@@ -294,8 +295,9 @@ impl Scanned {
 
 /// Reads with `xml` the `content.xml` to place the `rows` added to the Sheets,
 /// by their index: each after the last row of its table with a Value or a
-/// Formula, as if the `changes` were made. A merge, an array Formula or a
-/// pivot table that starts no lower takes its rows too (spec §9.6). `sheets`
+/// Formula, as if the `changes` and those to the `merges` were made. A merge, an
+/// array Formula or a pivot table that starts no lower takes its rows too (spec
+/// §9.6). `sheets`
 /// has the index and the name of the changed Sheets by the place of their
 /// tables.
 ///
@@ -309,7 +311,7 @@ pub(super) fn place_rows<B: BufRead>(
     mut xml: XmlReader<B>,
     rows: BTreeMap<usize, NewRows>,
     sheets: &BTreeMap<usize, (usize, String)>,
-    changes: &Changes,
+    (changes, merges): (&Changes, &BTreeMap<usize, MergePlan>),
     charge: &mut Charge,
     budget: &mut MemoryBudget,
 ) -> Result<Placed> {
@@ -400,7 +402,13 @@ pub(super) fn place_rows<B: BufRead>(
         let name = sheets.values().find(|(of, _)| *of == index);
         let name = name.map_or("", |(_, name)| name);
         placed
-            .put(index, new, found.remove(&index), changes)
+            .put(
+                index,
+                new,
+                found.remove(&index),
+                changes,
+                merges.get(&index),
+            )
             .map_err(|error| error.with_location(Location::default().with_sheet(name)))?;
     }
     scanned_charge.clear(budget);
@@ -448,13 +456,15 @@ impl Placed {
         Ok(())
     }
 
-    /// Places the `rows` of the Sheet `index`, whose table is `table`.
+    /// Places the `rows` of the Sheet `index`, whose table is `table` and whose
+    /// merges, if they change, are those of `plan`.
     fn put(
         &mut self,
         index: usize,
         rows: NewRows,
         table: Option<Scanned>,
         changes: &Changes,
+        plan: Option<&MergePlan>,
     ) -> Result<()> {
         let (last, mut others) = match table {
             Some(table) => {
@@ -471,6 +481,9 @@ impl Placed {
             }
             None => (None, Vec::new()),
         };
+        if let Some(plan) = plan {
+            others.clone_from(&plan.all);
+        }
         let pivots = self.pivots.iter().filter(|(of, _)| *of == index);
         others.extend(pivots.map(|&(_, range)| range));
         let taken = others

@@ -13,6 +13,7 @@ use std::path::Path;
 use super::append::{self, NewRows, Placed};
 use super::columns::ColumnStyles;
 use super::decrypt::{self, MANIFEST, Package};
+use super::edit_merges::MergePlan;
 use super::edit_styles::NewStyles;
 use super::edit_widths::ColumnEdit;
 use super::package::{Out, StartKey, add_encrypted, deflate_waiting};
@@ -35,6 +36,7 @@ use crate::serial::{DateKind, date_serial_and_format, duration_serial};
 use crate::sheet_name::same_caseless;
 use crate::style::{StyleRegistry, validate_font};
 use crate::temp::{TempDir, TempFile};
+use crate::xlsx::edit_merges::{MergeChange, MergeEdit};
 use crate::xlsx::edit_strings::{Added, Root, edit_root};
 use crate::xlsx::edit_styles::{EDIT_ESTIMATE, StyleEdit};
 use crate::xlsx::edit_widths::{NewWidths, give_widths};
@@ -54,8 +56,8 @@ const SIGNATURES: &str = "META-INF/documentsignatures.xml";
 /// it was.
 ///
 /// Its Cells take new Values, Formulas and Styles, rows are added at the end
-/// of its Sheets, their column widths change, and it is saved also with
-/// another password or without one.
+/// of its Sheets, their column widths and merged Cells change, and it is saved
+/// also with another password or without one.
 ///
 /// # Examples
 ///
@@ -90,6 +92,8 @@ pub struct Editor<R> {
     style_edits: Vec<StyleEdit>,
     /// The column widths given for each Sheet, by its index.
     widths: BTreeMap<usize, NewWidths>,
+    /// The ranges given to merge or unmerge in each Sheet, by its index.
+    merges: BTreeMap<usize, Vec<MergeChange>>,
     /// The rows added at the end of each Sheet, by its index.
     added: BTreeMap<usize, NewRows>,
     /// Where the added rows wait.
@@ -171,6 +175,7 @@ impl<R: Read + Seek> Editor<R> {
             registry: None,
             style_edits: Vec::new(),
             widths: BTreeMap::new(),
+            merges: BTreeMap::new(),
             added: BTreeMap::new(),
             temp: options.common.temp_dir(true),
             poisoned: Poison::default(),
@@ -590,6 +595,71 @@ impl<R: Read + Seek> Editor<R> {
         Ok(())
     }
 
+    /// Merges the Cells of `range` in the current Sheet, which then shows only
+    /// the first one; the Styles, the comments and the shapes stay as they are.
+    ///
+    /// No Value is lost or hidden: [`save`](Self::save) refuses a merge over a
+    /// Value or a Formula in another Cell than the first. To lose it, empty
+    /// the Cell with [`set_cell`](Self::set_cell), before or after this call.
+    /// It also refuses a merge that shares a Cell with another one, an array
+    /// Formula, a database range with a name or a pivot table.
+    ///
+    /// This and [`unmerge_cells`](Self::unmerge_cells) count in the order of
+    /// the calls. The Cached Results stay as they are.
+    ///
+    /// # Errors
+    ///
+    /// - [`ErrorKind::LimitExceeded`] for a range of one Cell or past the grid;
+    /// - [`ErrorKind::Usage`] for a Workbook without a Sheet;
+    /// - [`ErrorKind::MemoryBudgetExceeded`] if the merges do not fit.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use std::io::Cursor;
+    ///
+    /// use cellstream::{CellInput, EditOptions, SaveOptions, Value, WriteOptions};
+    ///
+    /// let mut writer = cellstream::ods::Writer::create(Vec::new(), WriteOptions::default())?;
+    /// writer.start_sheet("Data", &[])?;
+    /// writer.add_row(0, [(0, CellInput::new("Total")), (1, CellInput::new("old"))], None)?;
+    /// let file = Cursor::new(writer.finish()?);
+    ///
+    /// let mut editor = cellstream::ods::Editor::open(file, EditOptions::default())?;
+    /// editor.merge_cells("A1:B1".parse()?)?;
+    /// editor.set_cell(0, 1, CellInput::new(Value::Empty))?;
+    /// editor.save(Vec::new(), SaveOptions::default())?;
+    /// # Ok::<(), cellstream::Error>(())
+    /// ```
+    pub fn merge_cells(&mut self, range: CellRange) -> Result<()> {
+        let (_, at) = self.current_sheet()?;
+        let change = MergeChange::merge(range).map_err(|error| error.with_location(at))?;
+        self.change_merges(change)
+    }
+
+    /// Splits every merge of the current Sheet that shares a Cell with
+    /// `range`, as Excel does, also one that is not all in it; without any,
+    /// nothing changes. The Cells it covered can then take a Value, also one
+    /// given before this call, and the Styles stay as they are.
+    ///
+    /// # Errors
+    ///
+    /// - [`ErrorKind::LimitExceeded`] for a range past the grid;
+    /// - [`ErrorKind::Usage`] for a Workbook without a Sheet;
+    /// - [`ErrorKind::MemoryBudgetExceeded`] if the changes do not fit.
+    pub fn unmerge_cells(&mut self, range: CellRange) -> Result<()> {
+        self.check_range(range)?;
+        self.change_merges(MergeChange::unmerge(range))
+    }
+
+    fn change_merges(&mut self, change: MergeChange) -> Result<()> {
+        let (sheet, at) = self.current_sheet()?;
+        let given = self.merges.entry(sheet).or_default();
+        self.changes_charge
+            .push(given, change, &mut self.budget)
+            .map_err(|error| error.with_location(at))
+    }
+
     fn edit_style(&mut self, range: CellRange, style: Option<StyleId>) -> Result<()> {
         let (sheet, at) = self.current_sheet()?;
         self.changes_charge
@@ -634,7 +704,8 @@ impl<R: Read + Seek> Editor<R> {
     ///   of a Cell that a merge covers, of an array Formula past its first
     ///   Cell, or of a pivot table; for a new array Formula that shares a Cell
     ///   with a merge, a database range with a name, a pivot table or a part
-    ///   of another array, and for a change of another Cell of its range;
+    ///   of another array, and for a change of another Cell of its range; for
+    ///   a new merge that hides a Value or shares a Cell with one of these;
     /// - [`ErrorKind::MemoryBudgetExceeded`] if a part to encrypt, which
     ///   waits compressed in memory, a row, held while it is written, or the
     ///   index of the package does not fit;
@@ -655,10 +726,12 @@ impl<R: Read + Seek> Editor<R> {
             || !style_edits.is_empty()
             || changes.values().any(Change::needs_styles);
         let (mut styles, widths) = self.new_styles(in_cells)?;
+        let merges = self.plan_merges(&changes)?;
         let mut sheets = BTreeMap::new();
         let restyled = style_edits.iter().map(|edit| edit.sheet);
         let given = changes.keys().map(|&(sheet, ..)| sheet);
-        let others = added.keys().chain(widths.keys()).copied();
+        let others = added.keys().chain(widths.keys()).chain(merges.keys());
+        let others = others.copied();
         for sheet in given.chain(restyled).chain(others) {
             let tables = &self.tables;
             if let Some((place, info)) = tables.positions.get(sheet).zip(tables.sheets.get(sheet)) {
@@ -670,7 +743,7 @@ impl<R: Read + Seek> Editor<R> {
         let mut placed = if added.is_empty() {
             Placed::default()
         } else {
-            self.place_rows(added, &sheets, &changes)?
+            self.place_rows(added, &sheets, (&changes, &merges))?
         };
         let mut pending = (!sheets.is_empty()).then_some(Edits {
             changes: &changes,
@@ -680,6 +753,7 @@ impl<R: Read + Seek> Editor<R> {
             styles: styles.as_mut(),
             placed: &mut placed,
             widths: &widths,
+            merges: &merges,
         });
         // The new styles come before the rows, which say what they are.
         if let Some(edits) = pending.as_mut().filter(|edits| edits.styles.is_some()) {
@@ -738,12 +812,39 @@ impl<R: Read + Seek> Editor<R> {
             .map_err(|error| Error::io("cannot write the output", error.into_error()))
     }
 
-    /// Puts the `added` rows after the last row of their Sheets (spec §9.6).
+    /// What the given ranges make of the merges of each Sheet where they change
+    /// any, which a pass over `content.xml` for each reads first.
+    fn plan_merges(&mut self, changes: &Changes) -> Result<BTreeMap<usize, MergePlan>> {
+        let mut plans = BTreeMap::new();
+        for (sheet, given) in std::mem::take(&mut self.merges) {
+            let tables = &self.tables;
+            let Some((&place, info)) = tables.positions.get(sheet).zip(tables.sheets.get(sheet))
+            else {
+                continue;
+            };
+            let name = info.name();
+            let budget = &mut self.budget;
+            let edit = MergeEdit::plan(given, name, budget)?;
+            // The merges do not depend on the styles.
+            let (styles, columns) = (CellStyles::default(), ColumnStyles::default());
+            let mut read =
+                SheetReader::open(&mut self.zip, (place, name), &styles, &columns, budget)?;
+            // Held until the Editor closes.
+            let charge = &mut self.changes_charge;
+            let plan = MergePlan::read(edit, &mut read, (sheet, name), changes, charge, budget)?;
+            read.release(budget);
+            plans.extend(plan.map(|plan| (sheet, plan)));
+        }
+        Ok(plans)
+    }
+
+    /// Puts the `added` rows after the last row of their Sheets (spec §9.6),
+    /// with the changed Cells and merges.
     fn place_rows(
         &mut self,
         added: BTreeMap<usize, NewRows>,
         sheets: &BTreeMap<usize, (usize, String)>,
-        changes: &Changes,
+        changes: (&Changes, &BTreeMap<usize, MergePlan>),
     ) -> Result<Placed> {
         let entry = self.zip.entry(CONTENT)?;
         let entry = entry.ok_or_else(|| corrupt(Location::in_part(CONTENT), "missing"))?;

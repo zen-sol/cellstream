@@ -331,12 +331,12 @@ impl<R: Read + Seek> Editor<R> {
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::UnsupportedFormat`] for ods and xls, for now, and those of
-    /// [`xlsx::Editor::merge_cells`].
+    /// [`ErrorKind::UnsupportedFormat`] for xls, for now, and those of
+    /// [`xlsx::Editor::merge_cells`] and [`ods::Editor::merge_cells`].
     pub fn merge_cells(&mut self, range: CellRange) -> Result<()> {
         match self {
             Self::Xlsx(editor) => editor.merge_cells(range),
-            Self::Ods(_) => Err(no_merges("ods")),
+            Self::Ods(editor) => editor.merge_cells(range),
             Self::Xls(_) => Err(no_merges("xls")),
             Self::Csv(_) => Err(no_merges("csv")),
         }
@@ -347,12 +347,12 @@ impl<R: Read + Seek> Editor<R> {
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::UnsupportedFormat`] for ods and xls, for now, and those of
-    /// [`xlsx::Editor::unmerge_cells`].
+    /// [`ErrorKind::UnsupportedFormat`] for xls, for now, and those of
+    /// [`xlsx::Editor::unmerge_cells`] and [`ods::Editor::unmerge_cells`].
     pub fn unmerge_cells(&mut self, range: CellRange) -> Result<()> {
         match self {
             Self::Xlsx(editor) => editor.unmerge_cells(range),
-            Self::Ods(_) => Err(no_merges("ods")),
+            Self::Ods(editor) => editor.unmerge_cells(range),
             Self::Xls(_) => Err(no_merges("xls")),
             Self::Csv(_) => Err(no_merges("csv")),
         }
