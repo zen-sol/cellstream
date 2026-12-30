@@ -18,6 +18,7 @@ use cellstream::{
 use crate::editor::files::fixture;
 use crate::editor::{changed_part, raw, same, with_part};
 use crate::editor_ods_cells::{content, ods_table};
+use crate::editor_xls::records;
 use crate::helpers::{open, part, place};
 
 const SHEET: &str = "xl/worksheets/sheet1.xml";
@@ -328,19 +329,223 @@ fn a_wrong_width_is_refused_at_once() {
     assert!(same(&saved, &file));
 }
 
-// Spec §9.6, "Operazioni": xls does not have them yet.
-#[test]
-fn xls_is_unsupported() {
+const COL_INFO: u16 = 0x007D;
+const DEF_COL_WIDTH: u16 = 0x0055;
+const DX_GCOL: u16 = 0x0099;
+
+/// An xls of one Sheet with `widths`.
+fn xls(widths: &[(u16, f64)]) -> Vec<u8> {
     let options = WriteOptions::default();
     let mut writer = Writer::create(Cursor::new(Vec::new()), Format::Xls, options).unwrap();
-    writer.start_sheet("Data", &[]).unwrap();
-    let mut editor = edit(writer.finish().unwrap().into_inner());
-    for result in [
-        editor.set_column_widths(&[(0, None)]),
-        editor.set_default_column_width(None),
-    ] {
-        assert_eq!(result.unwrap_err().kind(), ErrorKind::UnsupportedFormat);
-    }
+    writer.start_sheet("Data", widths).unwrap();
+    writer.finish().unwrap().into_inner()
+}
+
+/// The fields of each record of `kind` in `file`, in the order of the stream.
+fn fields(file: &[u8], kind: u16) -> Vec<Vec<u16>> {
+    let of_kind = records(file).into_iter().filter(|record| record.1 == kind);
+    of_kind
+        .map(|(_, _, data)| {
+            let words = data.as_chunks::<2>().0.iter();
+            words.map(|&w| u16::from_le_bytes(w)).collect()
+        })
+        .collect()
+}
+
+/// `colFirst`, `colLast`, `coldx`, `ixfe` and the flags of each `ColInfo`.
+fn col_infos(file: &[u8]) -> Vec<[u16; 5]> {
+    let records = fields(file, COL_INFO).into_iter();
+    records.map(|r| r[..5].try_into().unwrap()).collect()
+}
+
+/// An xls whose columns B to F share one `ColInfo` of 9 characters, with the
+/// flags `flags`.
+fn grouped(flags: u16) -> Vec<u8> {
+    let widths: Vec<_> = (1..=5).map(|column| (column, 9.0)).collect();
+    let mut file = xls(&widths);
+    let head = [0x7D, 0, 12, 0, 1, 0, 5, 0];
+    let at = file.windows(8).position(|w| w == head).unwrap();
+    file[at + 12..at + 14].copy_from_slice(&flags.to_le_bytes());
+    file
+}
+
+/// `fUserSet` of [MS-XLS] 2.4.53, and an `iOutLevel` of 1.
+const USER_SET: u16 = 0x0002;
+const OUTLINE: u16 = 0x0100;
+
+// Spec §9.6 (E9): only the columns given change; a `ColInfo` of more columns
+// is split, and every piece keeps the outline.
+#[test]
+fn xls_col_infos_are_split_around_the_column_given() {
+    let file = save(grouped(USER_SET | OUTLINE), |editor| {
+        editor.set_column_widths(&[(3, Some(10.0))])
+    });
+    let flags = USER_SET | OUTLINE;
+    assert_eq!(
+        col_infos(&file.unwrap()),
+        [
+            [1, 2, 2486, 15, flags],
+            [3, 3, 2742, 15, flags],
+            [4, 5, 2486, 15, flags],
+        ]
+    );
+}
+
+// Spec §9.6 (E9): 0 hides, another width shows again, and `None` takes back
+// the default one, with a `ColInfo` only if it says something else.
+#[test]
+fn xls_columns_are_hidden_shown_and_taken_back() {
+    let file = save(grouped(USER_SET | OUTLINE), |editor| {
+        editor.set_column_widths(&[(1, Some(0.0)), (2, None), (4, Some(8.43))])
+    })
+    .unwrap();
+    assert_eq!(
+        col_infos(&file),
+        [
+            [1, 1, 0, 15, 0x0103],
+            [2, 2, 2340, 15, OUTLINE],
+            [3, 3, 2486, 15, 0x0102],
+            [4, 4, 2340, 15, OUTLINE],
+            [5, 5, 2486, 15, 0x0102],
+        ]
+    );
+    assert_eq!(
+        pixels(&mut open(file.clone()), 0, 6),
+        [64, 0, 64, 68, 64, 68]
+    );
+    let shown = save(file, |editor| editor.set_column_widths(&[(1, Some(10.0))]));
+    assert_eq!(col_infos(&shown.unwrap())[0], [1, 1, 2742, 15, 0x0102]);
+    // Without anything else to say, the record goes.
+    let saved = save(grouped(USER_SET), |editor| {
+        editor.set_column_widths(&[(1, None), (3, None)])
+    });
+    assert_eq!(
+        col_infos(&saved.unwrap()),
+        [[2, 2, 2486, 15, USER_SET], [4, 5, 2486, 15, USER_SET]]
+    );
+}
+
+// Spec §9.6, [MS-XLS] 2.1.7.20.5: a new `ColInfo` goes among those of the
+// Sheet, in their order, or after `DefColWidth`.
+#[test]
+fn xls_columns_without_a_record_take_one() {
+    let change = |editor: &mut Edited| {
+        editor.set_column_widths(&[(0, Some(10.0)), (3, Some(10.0)), (9, Some(10.0))])
+    };
+    let file = save(xls(&[(1, 9.0), (5, 9.0)]), change).unwrap();
+    let columns: Vec<_> = col_infos(&file).iter().map(|info| info[0]).collect();
+    assert_eq!(columns, [0, 1, 3, 5, 9]);
+    assert_eq!(
+        pixels(&mut open(file), 0, 10),
+        [75, 68, 64, 75, 64, 68, 64, 64, 64, 75]
+    );
+    let source = xls(&[]);
+    let file = save(source.clone(), change).unwrap();
+    assert_eq!(col_infos(&file).len(), 3);
+    let kinds: Vec<_> = records(&file).iter().map(|record| record.1).collect();
+    let at = kinds.iter().position(|&k| k == DEF_COL_WIDTH).unwrap();
+    assert_eq!(kinds[at + 1..at + 4], [COL_INFO; 3]);
+    // Every other record is as it was.
+    let rest = |file: &[u8]| -> Vec<_> {
+        let records = records(file).into_iter();
+        let records = records.filter(|record| record.1 != COL_INFO);
+        records.map(|(_, kind, data)| (kind, data)).collect()
+    };
+    assert_eq!(rest(&file).len(), rest(&source).len());
+}
+
+// Spec §9.6 (E9), on a file of Excel.
+#[test]
+fn xls_columns_of_excel_are_hidden_and_shown() {
+    let source = read("excel-05-widths.xls");
+    let count = 12;
+    let mut before = pixels(&mut open(source.clone()), 0, count);
+    assert_eq!(before[0], 0);
+    let file = save(source, |editor| {
+        editor.set_column_widths(&[(0, Some(10.0)), (2, Some(0.0)), (20, Some(20.0))])
+    });
+    let mut after = open(file.unwrap());
+    before[0] = 75;
+    before[2] = 0;
+    assert_eq!(pixels(&mut after, 0, count), before);
+    assert_eq!(pixels(&mut after, 0, 22)[19..], [64, 145, 64]);
+}
+
+// Spec §9.6: the default width is `DxGCol`, over a `DefColWidth` of 8 as the
+// Writer writes it; the standard one needs no `DxGCol`. A `ColInfo` without
+// `fUserSet`, as Excel writes for every column with another default, takes the
+// new one; the hidden and the set ones stay.
+#[test]
+fn xls_default_width_changes() {
+    let source = xls(&[(1, 10.0), (2, 0.0)]);
+    let change = |editor: &mut Edited| editor.set_default_column_width(Some(20.0));
+    let file = save(source.clone(), change).unwrap();
+    assert_eq!(fields(&file, DX_GCOL), [[5302]]);
+    assert_eq!(fields(&file, DEF_COL_WIDTH), [[8]]);
+    let mut reader = open(file.clone());
+    assert_eq!(pixels(&mut reader, 0, 4), [145, 75, 0, 145]);
+    assert_eq!(reader.column_widths().unwrap().default_width(), Some(20.0));
+    let back = save(file, |editor| editor.set_default_column_width(None)).unwrap();
+    assert_eq!(fields(&back, DX_GCOL), Vec::<Vec<u16>>::new());
+    assert_eq!(col_infos(&back), col_infos(&source));
+    assert_eq!(pixels(&mut open(back), 0, 4), [64, 75, 0, 64]);
+    // The third Sheet of Excel: A and C to IV are 16 px, without `fUserSet`.
+    let excel = read("default-width.xls");
+    let mut before = open(excel.clone());
+    let wide = pixels(&mut before, 2, 3)[1];
+    let mut editor = edit(excel);
+    editor.select_sheet(2).unwrap();
+    editor.set_default_column_width(Some(20.0)).unwrap();
+    let saved = editor.save(Vec::new(), SaveOptions::default()).unwrap();
+    assert_eq!(pixels(&mut open(saved), 2, 4), [145, wide, 145, 145]);
+}
+
+// Spec §9.6, on files of Excel 16.0: with a `ColInfo` up to `colLast` 256,
+// Excel shows a column without one 64 px wide, whatever `DxGCol` says, so those
+// that take the default width get one.
+#[test]
+fn xls_columns_take_a_record_where_the_last_one_reaches_the_end() {
+    // The third Sheet: a default of 16 px and a `ColInfo` for every column.
+    let change = |editor: &mut Edited| {
+        editor.select_sheet(2)?;
+        editor.set_column_widths(&[(3, None), (4, None)])
+    };
+    let saved = save(read("default-width.xls"), change).unwrap();
+    assert!(col_infos(&saved).contains(&[3, 4, 585, 15, 0]));
+    // Columns B to IV without records, then one that reaches the end.
+    let mut file = xls(&[(0, 9.0), (9, 0.0)]);
+    let head = [0x7D, 0, 12, 0, 9, 0, 9, 0];
+    let at = file.windows(8).position(|w| w == head).unwrap();
+    file[at + 6..at + 8].copy_from_slice(&256_u16.to_le_bytes());
+    let saved = save(file, |editor| editor.set_default_column_width(Some(20.0)));
+    assert_eq!(
+        col_infos(&saved.unwrap()),
+        [
+            [0, 0, 2486, 15, 0x0002],
+            [1, 8, 5302, 15, 0],
+            [9, 256, 0, 15, 0x0003],
+        ]
+    );
+}
+
+// Spec §9.6: the errors of the Writer on the grid of xls, at once; two
+// `ColInfo` over the same column are `Corrupt` in `save`, as in xlsx.
+#[test]
+fn xls_wrong_widths_and_columns() {
+    let mut editor = edit(xls(&[]));
+    let error = editor.set_column_widths(&[(256, None)]).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::LimitExceeded);
+    assert_eq!(place(&error), (Some("Data"), None, Some(256)));
+    let error = editor.set_default_column_width(Some(256.0)).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::InvalidValue);
+    let mut file = xls(&[(1, 9.0), (3, 10.0)]);
+    let head = [0x7D, 0, 12, 0, 3, 0, 3, 0];
+    let at = file.windows(8).position(|w| w == head).unwrap();
+    file[at + 4] = 1;
+    let change = |editor: &mut Edited| editor.set_column_widths(&[(0, Some(9.0))]);
+    let error = save(file, change).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::Corrupt, "{error}");
+    assert_eq!(error.location().sheet(), Some("Data"));
 }
 
 /// An ods whose first Sheet has `columns` before one empty row, with the column

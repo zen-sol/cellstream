@@ -11,7 +11,7 @@ use super::broken;
 use super::package::{MAIN_NS, push_col, push_sheet_format, width_text};
 use super::sheet::{col_span, default_width};
 use crate::columns::{DigitWidth, check_new_widths};
-use crate::grid::GRID;
+use crate::grid::Grid;
 use crate::memory::{Charge, MemoryBudget};
 use crate::reader::WidthRange;
 use crate::xml_reader::{Element, XmlEvent, XmlReader, xsd_boolean};
@@ -39,8 +39,8 @@ impl NewWidths {
     }
 }
 
-/// Gives `widths` to the Sheet `sheet`, whose errors are at `at`, in `all`;
-/// with an error no column changes. `charge` counts them.
+/// Gives `widths` to the Sheet `sheet`, of `grid`, whose errors are at `at`,
+/// in `all`; with an error no column changes. `charge` counts them.
 ///
 /// # Errors
 ///
@@ -49,11 +49,11 @@ impl NewWidths {
 pub(crate) fn give_widths(
     all: &mut BTreeMap<usize, NewWidths>,
     (sheet, at): (usize, Location),
-    widths: &[(u16, Option<f64>)],
+    (widths, grid): (&[(u16, Option<f64>)], Grid),
     charge: &mut Charge,
     budget: &mut MemoryBudget,
 ) -> Result<()> {
-    check_new_widths(widths.iter().copied(), GRID).map_err(|error| {
+    check_new_widths(widths.iter().copied(), grid).map_err(|error| {
         let column = error.location().column();
         error.with_location(column.map_or(at.clone(), |column| at.clone().with_column(column)))
     })?;
@@ -73,7 +73,7 @@ pub(crate) fn give_widths(
 
 /// The width of a column of the part after the changes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Width {
+pub(crate) enum Width {
     /// As it is.
     Kept,
     /// The default one of the Sheet.
@@ -82,27 +82,89 @@ enum Width {
     Own(u16),
 }
 
-/// A `<col>` of the part.
-struct Col {
+/// A `<col>` of the part, or a `ColInfo` of an xls.
+pub(crate) struct Col {
     /// Its first and last column, from 1.
-    min: u32,
-    max: u32,
+    pub(crate) min: u32,
+    pub(crate) max: u32,
     /// The `<cols>` that it is in.
-    block: usize,
+    pub(crate) block: usize,
     /// It says only a width.
-    bare: bool,
+    pub(crate) bare: bool,
     /// It takes the new default width.
-    follows: bool,
+    pub(crate) follows: bool,
 }
 
-/// A `<col>` to write for a part of the one at `col`.
-struct Piece {
-    col: usize,
-    min: u32,
-    max: u32,
-    width: Width,
+/// What to write for a part of the [`Col`] at `col`.
+pub(crate) struct Piece {
+    pub(crate) col: usize,
+    pub(crate) min: u32,
+    pub(crate) max: u32,
+    pub(crate) width: Width,
     /// It is all of that one.
-    whole: bool,
+    pub(crate) whole: bool,
+}
+
+/// Divides `cols`, whose errors are at `at`, around the columns of `given`,
+/// with `default` pixels for the others: the pieces, by column, and the widths
+/// of the columns that none of them has; `charge` counts the pieces.
+///
+/// # Errors
+///
+/// [`ErrorKind::Corrupt`](crate::ErrorKind::Corrupt) for two over the same
+/// column, and
+/// [`ErrorKind::MemoryBudgetExceeded`](crate::ErrorKind::MemoryBudgetExceeded).
+pub(crate) fn divide(
+    cols: &[Col],
+    mut given: BTreeMap<u16, Option<f64>>,
+    (default, digit): (u16, DigitWidth),
+    at: &Location,
+    charge: &mut Charge,
+    budget: &mut MemoryBudget,
+) -> Result<(Vec<Piece>, Vec<WidthRange>)> {
+    check_overlaps(cols, at, charge, budget)?;
+    // Spec §5.4: a column as wide as the default has no width of its own.
+    let width = |given: Option<f64>| match given.map(|width| digit.pixels(width)) {
+        Some(pixels) if pixels != default => Width::Own(pixels),
+        _ => Width::Default,
+    };
+    let mut pieces: Vec<Piece> = Vec::new();
+    for (index, col) in cols.iter().enumerate() {
+        // One with `min` past `max` is ignored (spec §9.1), and stays.
+        if col.min > col.max {
+            let piece = col.piece(index, (col.min, col.max), Width::Kept);
+            charge.push(&mut pieces, piece, budget)?;
+        }
+        let mut from = Some(col.min);
+        while let Some(first) = from.filter(|&from| from <= col.max) {
+            let column = u16::try_from(first - 1).unwrap_or(u16::MAX);
+            let next = given.range(column..).next();
+            let next = next.map(|(&next, &given)| (u32::from(next) + 1, given));
+            let (last, width) = match next {
+                Some((next, given)) if next == first => (first, width(given)),
+                Some((next, _)) => (col.max.min(next - 1), col.rest()),
+                None => (col.max, col.rest()),
+            };
+            if next.is_some_and(|(next, _)| next == first) {
+                given.remove(&column);
+            }
+            from = last.checked_add(1);
+            match pieces.last_mut() {
+                Some(Piece {
+                    col, max, width: w, ..
+                }) if (*col, *w, *max) == (index, width, first - 1) => *max = last,
+                // Without a width and with nothing else it is not needed.
+                _ if width == Width::Default && col.bare => {}
+                _ => {
+                    let piece = col.piece(index, (first, last), width);
+                    charge.push(&mut pieces, piece, budget)?;
+                }
+            }
+        }
+    }
+    let new = given.into_iter();
+    let new: Vec<_> = new.filter_map(|(at, width)| Some((at, width?))).collect();
+    Ok((pieces, digit.runs(&new, default)))
 }
 
 /// A `<cols>` of the part.
@@ -149,7 +211,7 @@ impl WidthEdit {
     /// if the plan does not fit.
     pub(super) fn plan<B: BufRead>(
         mut xml: XmlReader<B>,
-        mut given: NewWidths,
+        given: NewWidths,
         digit: DigitWidth,
         at: &Location,
         charge: &mut Charge,
@@ -192,54 +254,16 @@ impl WidthEdit {
             }
         }
         xml.release(budget);
-        check_overlaps(&cols, at, charge, budget)?;
         let default = new_default.or(old_default);
         let default = default.unwrap_or_else(|| digit.default_pixels());
-        // Spec §5.4: a column as wide as the default has no width of its own.
-        let width = |given: Option<f64>| match given.map(|width| digit.pixels(width)) {
-            Some(pixels) if pixels != default => Width::Own(pixels),
-            _ => Width::Default,
-        };
-        let mut pieces = Vec::new();
-        for (index, col) in cols.iter().enumerate() {
-            let before = pieces.len();
-            // One with `min` past `max` is ignored (spec §9.1), and stays.
-            if col.min > col.max {
-                let piece = col.piece(index, (col.min, col.max), Width::Kept);
-                charge.push(&mut pieces, piece, budget)?;
-            }
-            let mut from = Some(col.min);
-            while let Some(first) = from.filter(|&from| from <= col.max) {
-                let column = u16::try_from(first - 1).unwrap_or(u16::MAX);
-                let next = given.columns.range(column..).next();
-                let next = next.map(|(&next, &given)| (u32::from(next) + 1, given));
-                let (last, width) = match next {
-                    Some((next, given)) if next == first => (first, width(given)),
-                    Some((next, _)) => (col.max.min(next - 1), col.rest()),
-                    None => (col.max, col.rest()),
-                };
-                if next.is_some_and(|(next, _)| next == first) {
-                    given.columns.remove(&column);
-                }
-                from = last.checked_add(1);
-                match pieces.last_mut() {
-                    Some(Piece {
-                        col, max, width: w, ..
-                    }) if (*col, *w, *max) == (index, width, first - 1) => *max = last,
-                    // Without a width and with nothing else it is not needed.
-                    _ if width == Width::Default && col.bare => {}
-                    _ => {
-                        let piece = col.piece(index, (first, last), width);
-                        charge.push(&mut pieces, piece, budget)?;
-                    }
-                }
-            }
-            if let Some(block) = blocks.get_mut(col.block) {
-                block.kept |= pieces.len() > before;
+        let how = (default, digit);
+        let (pieces, new) = divide(&cols, given.columns, how, at, charge, budget)?;
+        for piece in &pieces {
+            let block = cols.get(piece.col).map(|col| col.block);
+            if let Some(block) = block.and_then(|block| blocks.get_mut(block)) {
+                block.kept = true;
             }
         }
-        let new = given.columns.into_iter();
-        let new: Vec<_> = new.filter_map(|(at, width)| Some((at, width?))).collect();
         Ok(Self {
             digit,
             default,
@@ -247,7 +271,7 @@ impl WidthEdit {
             has_format,
             blocks,
             pieces,
-            new: digit.runs(&new, default).into_iter().peekable(),
+            new: new.into_iter().peekable(),
             next: (0, 0, 0),
             prefix: String::new(),
         })

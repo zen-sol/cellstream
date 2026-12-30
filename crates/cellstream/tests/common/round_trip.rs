@@ -448,7 +448,7 @@ pub(crate) fn check_removed(format: Format, workbook: &Workbook) -> Result<(), T
 }
 
 /// Writes `workbook` in `format`, changes its Cells and those of `edits` with
-/// an Editor, taking the Values of `edits`, but in xls its column widths and
+/// an Editor, taking the Values of `edits`, its column widths, but in xls its
 /// merges, and in xlsx its last Sheet as a new one, and reads it back: the same as
 /// `workbook` with those, without any Cached Result but in xls (§9.6).
 pub(crate) fn check_edited(
@@ -495,11 +495,8 @@ pub(crate) fn check_edited(
         if let Some(new) = new.get_mut(at) {
             *new = cells;
         }
-        // xls does not change them yet (#889 12.8p).
-        if format != Format::Xls {
-            edit_widths(&mut editor, sheet, source, workbook.normal_font)
-                .map_err(|error| fail("widths", &error))?;
-        }
+        edit_widths(&mut editor, sheet, source, workbook.normal_font)
+            .map_err(|error| fail("widths", &error))?;
     }
     // xls does not add them yet (#889 12.8s).
     if format != Format::Xls
@@ -534,10 +531,6 @@ pub(crate) fn check_edited(
     // What no change touches is as it was read from the file: in ods
     // normalizing it again is not the same.
     for (at, (wanted, sheet)) in wanted.sheets.iter_mut().zip(&expected.sheets).enumerate() {
-        if format == Format::Xls {
-            wanted.widths.clone_from(&sheet.widths);
-            wanted.default_width = sheet.default_width;
-        }
         for (to, cell) in &mut wanted.cells {
             let kept = new.get(at).is_none_or(|new| !new.contains(to));
             if let Some(read) = sheet.cells.get(to).filter(|_| kept) {
@@ -546,9 +539,7 @@ pub(crate) fn check_edited(
         }
     }
     let (mut wanted, mut read) = (comparable(&wanted), comparable(&read));
-    if format != Format::Xls {
-        drop_default_widths(&mut read, workbook.normal_font);
-    }
+    drop_default_widths(&mut read, workbook.normal_font);
     // A default width that ods cannot keep leaves every column with one of its
     // own: those Sheets are compared column by column.
     if format == Format::Ods {

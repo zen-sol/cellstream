@@ -855,6 +855,7 @@ impl<R: Read + Seek> Editor<R> {
     pub fn set_column_widths(&mut self, widths: &[(u16, Option<f64>)]) -> Result<()> {
         let sheet = self.current_sheet()?;
         let (charge, budget) = (&mut self.changes_charge, &mut self.budget);
+        let widths = (widths, crate::grid::GRID);
         give_widths(&mut self.widths, sheet, widths, charge, budget)
     }
 

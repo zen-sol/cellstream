@@ -42,11 +42,6 @@ fn no_sheets(format: &str) -> Error {
     not_yet("Sheets", format)
 }
 
-/// The error of `format`, whose column widths cannot be changed yet.
-fn no_widths(format: &str) -> Error {
-    not_yet("column widths", format)
-}
-
 /// The error of `format`, whose merged Cells cannot be changed yet.
 fn no_merges(format: &str) -> Error {
     not_yet("merged Cells", format)
@@ -334,15 +329,14 @@ impl<R: Read + Seek> Editor<R> {
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::UnsupportedFormat`] for xls, for now, and those of
-    /// [`xlsx::Editor::set_column_widths`] and
-    /// [`ods::Editor::set_column_widths`].
+    /// See the Editor of each File Format, for example
+    /// [`xlsx::Editor::set_column_widths`].
     pub fn set_column_widths(&mut self, widths: &[(u16, Option<f64>)]) -> Result<()> {
         match self {
             Self::Xlsx(editor) => editor.set_column_widths(widths),
             Self::Ods(editor) => editor.set_column_widths(widths),
-            Self::Xls(_) => Err(no_widths("xls")),
-            Self::Csv(_) => Err(no_widths("csv")),
+            Self::Xls(editor) => editor.set_column_widths(widths),
+            Self::Csv(_) => Err(not_yet("column widths", "csv")),
         }
     }
 
@@ -352,15 +346,14 @@ impl<R: Read + Seek> Editor<R> {
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::UnsupportedFormat`] for xls, for now, and those of
-    /// [`xlsx::Editor::set_default_column_width`] and
-    /// [`ods::Editor::set_default_column_width`].
+    /// See the Editor of each File Format, for example
+    /// [`xlsx::Editor::set_default_column_width`].
     pub fn set_default_column_width(&mut self, width: Option<f64>) -> Result<()> {
         match self {
             Self::Xlsx(editor) => editor.set_default_column_width(width),
             Self::Ods(editor) => editor.set_default_column_width(width),
-            Self::Xls(_) => Err(no_widths("xls")),
-            Self::Csv(_) => Err(no_widths("csv")),
+            Self::Xls(editor) => editor.set_default_column_width(width),
+            Self::Csv(_) => Err(not_yet("column widths", "csv")),
         }
     }
 

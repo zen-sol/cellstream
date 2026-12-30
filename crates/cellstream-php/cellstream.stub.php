@@ -1102,23 +1102,21 @@ final class Editor
      * Changes the widths of the columns given, in the current Sheet: in
      * characters, where 0 hides the column, another width shows it again and
      * `null` takes it back to the default width of the Sheet. The other columns
-     * stay as they are. In xlsx and ods only, for now.
+     * stay as they are.
      *
      * @param array<int, ?float> $columnWidths keyed by 0-based column
      * @throws \TypeError for a string key, or a width that is not a number or `null`
      * @throws \ValueError for a negative key
      * @throws Exception an `InvalidValue` or a `LimitExceeded` for a width or a column that the
-     *     File Format cannot hold, an `UnsupportedFormat` for xls, an `InvalidUsage` after `save()`
+     *     File Format cannot hold, an `InvalidUsage` after `save()`
      */
     public function setColumnWidths(array $columnWidths): void {}
 
     /**
      * Changes the width of the columns of the current Sheet without one of
-     * their own; `null` is the standard one, and 0 hides them. In xlsx and ods
-     * only, for now.
+     * their own; `null` is the standard one, and 0 hides them.
      *
-     * @throws Exception an `InvalidValue` for a width out of range, an `UnsupportedFormat` for
-     *     xls, an `InvalidUsage` after `save()`
+     * @throws Exception an `InvalidValue` for a width out of range, an `InvalidUsage` after `save()`
      */
     public function setDefaultColumnWidth(?float $defaultColumnWidth): void {}
 
