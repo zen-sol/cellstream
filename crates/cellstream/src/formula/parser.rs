@@ -1169,6 +1169,13 @@ pub(super) fn is_cell_like(word: &str) -> bool {
     is_cell(&upper) || is_r1c1(&upper)
 }
 
+/// The `A1-reference` without a Sheet that `text` starts with, and its length.
+pub(super) fn area(text: &str) -> Option<(Area, usize)> {
+    let mut parser = Parser::new(text, 0);
+    let area = parser.area()?;
+    Some((area, parser.pos))
+}
+
 /// Whether `upper` is exactly an `A1-cell` without `$`.
 fn is_cell(upper: &str) -> bool {
     let mut parser = Parser::new(upper, 0);

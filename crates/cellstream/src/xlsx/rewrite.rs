@@ -16,7 +16,7 @@ use super::tables::Table;
 use super::xstring::push_xstring;
 use super::{broken, corrupt, formula_text};
 use crate::error::column_name;
-use crate::formula::moved_xlsx;
+use crate::formula::{Given, Holder, moved_xlsx};
 use crate::memory::{Charge, MemoryBudget};
 use crate::merges::intersects;
 use crate::number_text::number_text;
@@ -102,21 +102,29 @@ impl Change {
     }
 
     /// Makes its Formula, in the Sheet at the index `sheet`, cite the Sheets by
-    /// the names that `renames` gave them after it.
+    /// the names that `renames` gave them after it, and the Cells where they
+    /// moved.
     ///
     /// # Errors
     ///
     /// As [`rename_formula`], and [`ErrorKind::EditRefused`](crate::ErrorKind)
-    /// for one that cites a Sheet removed after it, or a name that goes.
+    /// for one that cites a Sheet removed or Cells deleted after it, or a name
+    /// that goes.
     pub(super) fn rename(&mut self, renames: &Renames, sheet: usize) -> Result<()> {
         let Some(formula) = &self.formula else {
             return Ok(());
         };
-        if self.renames == renames.len() && renames.gone_names.is_empty() {
+        let given = Given {
+            renames,
+            names: self.renames,
+            moves: self.moves,
+            sheet: renames.sheets.get(sheet).map(|(number, _)| *number),
+            holder: Holder::Formula,
+        };
+        if self.renames == renames.len() && renames.gone_names.is_empty() && !given.is_moved() {
             return Ok(());
         }
-        let sheet = renames.sheets.get(sheet).map(|(number, _)| *number);
-        match rename_formula(formula, renames, self.renames, sheet)? {
+        match rename_formula(formula, &given)? {
             Cited::Same => {}
             Cited::New(new) => self.formula = Some(new),
             Cited::Gone => return Err(cites_gone()),
@@ -244,7 +252,7 @@ impl Needs {
 /// The shared Formulas of a Sheet ([ECMA-376-1] §18.3.1.40) as its part is
 /// read, by `si`.
 #[derive(Default)]
-struct Shared {
+pub(super) struct Shared {
     /// The master of each group met, `None` if it stays.
     masters: HashMap<u32, Option<Master>>,
     /// The `si` of the `<f>` being read, whose group has no master yet, and
@@ -262,11 +270,27 @@ struct Master {
     column: u32,
 }
 
+/// The text of the shared Formula whose master, at the Cell `from`, has `text`,
+/// in its Cell `to`; `None` if it cannot be written.
+pub(super) fn shifted(text: &str, from: (u32, u32), to: (u32, u32)) -> Option<String> {
+    let distance = |to: u32, from: u32| i32::try_from(i64::from(to) - i64::from(from)).ok();
+    let (rows, columns) = distance(to.0, from.0).zip(distance(to.1, from.1))?;
+    moved_xlsx(text, Shift { rows, columns })
+}
+
+/// The error of a shared Formula that cannot be [`shifted`], without the
+/// place.
+pub(super) fn cannot_shift() -> Error {
+    let why = "the Cell has a shared Formula whose master is changed, and it cannot be written as \
+               one of its own";
+    Error::new(ErrorKind::EditRefused, why)
+}
+
 impl Shared {
     /// Takes the `<f>` `element` of the Cell at `row` and `column`, `changed`
     /// or not, and returns what takes its place: the Formula of its own, if
     /// its master goes.
-    fn start(
+    pub(super) fn start(
         &mut self,
         element: &Element<'_>,
         (row, column): (u32, u32),
@@ -290,18 +314,8 @@ impl Shared {
                 _ => return Ok(None),
             },
         };
-        let distance = |to: u32, from: u32| i32::try_from(i64::from(to) - i64::from(from)).ok();
-        let shift = distance(row, master.row).zip(distance(column, master.column));
-        let moved = shift
-            .and_then(|(rows, columns)| moved_xlsx(&master.text, Shift { rows, columns }))
-            .ok_or_else(|| {
-                Error::new(
-                    ErrorKind::EditRefused,
-                    "the Cell has a shared Formula whose master is changed, and it cannot be \
-                     written as one of its own",
-                )
-                .with_location(location(sheet, row, column))
-            })?;
+        let moved = shifted(&master.text, (master.row, master.column), (row, column))
+            .ok_or_else(|| cannot_shift().with_location(location(sheet, row, column)))?;
         let mut own = element.start_tag(&["t", "si", "ref"], &[])?;
         push_xstring(&mut own, &moved);
         own.extend(["</", element.name(), ">"]);
@@ -309,7 +323,7 @@ impl Shared {
     }
 
     /// A piece of the text of the `<f>`.
-    fn text(&mut self, piece: &str, budget: &mut MemoryBudget) -> Result<()> {
+    pub(super) fn text(&mut self, piece: &str, budget: &mut MemoryBudget) -> Result<()> {
         match self.reading {
             Some(_) => self.text_charge.push_str(&mut self.text, piece, budget),
             None => Ok(()),
@@ -317,7 +331,11 @@ impl Shared {
     }
 
     /// The end of the `<f>`: one with a text is the master of its group.
-    fn end(&mut self, (row, column): (u32, u32), budget: &mut MemoryBudget) -> Result<()> {
+    pub(super) fn end(
+        &mut self,
+        (row, column): (u32, u32),
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
         let Some((si, changed)) = self.reading.take() else {
             return Ok(());
         };
@@ -335,7 +353,7 @@ impl Shared {
         self.charge.insert(&mut self.masters, si, master, budget)
     }
 
-    fn release(&mut self, budget: &mut MemoryBudget) {
+    pub(super) fn release(&mut self, budget: &mut MemoryBudget) {
         self.charge.clear(budget);
         self.text_charge.clear(budget);
     }

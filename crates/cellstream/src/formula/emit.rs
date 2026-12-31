@@ -378,7 +378,11 @@ fn reference(out: &mut String, reference: &Reference) {
     if let Some(prefix) = &reference.sheets {
         sheets(out, prefix);
     }
-    match reference.area {
+    area(out, reference.area);
+}
+
+pub(super) fn area(out: &mut String, area: Area) {
+    match area {
         Area::Cell(at) => cell(out, at),
         Area::Cells(first, last) => {
             cell(out, first);

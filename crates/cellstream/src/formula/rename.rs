@@ -1,11 +1,11 @@
-//! The Sheets that the text of a Formula of an xlsx cites, under other names
-//! (spec §9.6). The rest of the text stays as it is, also what the grammar of
-//! [`parser`] refuses: a list of areas of a defined name, a structured
-//! reference, another Workbook.
+//! The Sheets that the text of a Formula of an xlsx cites, under other names,
+//! and its references once rows and columns move (spec §9.6). The rest of the
+//! text stays as it is, also what the grammar of [`parser`] refuses: a list of
+//! areas of a defined name, a structured reference, another Workbook.
 
 use std::ops::Range;
 
-use super::ast::Sheets;
+use super::ast::{Area, Sheets};
 use super::{emit, needs_quotes, parser};
 use crate::sheet_name::{Cited, Renames};
 
@@ -13,6 +13,98 @@ use crate::sheet_name::{Cited, Renames};
 /// it cites cannot be told.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Unreadable;
+
+/// Why the references of a text cannot move.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Stuck {
+    Unreadable,
+    /// The same Cells of many Sheets, or of a Sheet that is not known, do not
+    /// all go to the same place.
+    Apart,
+}
+
+impl From<Unreadable> for Stuck {
+    fn from(_: Unreadable) -> Self {
+        Self::Unreadable
+    }
+}
+
+/// What has a text, which says how its references move.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Holder {
+    Formula,
+    /// A defined name: its relative references start from the Cell that uses
+    /// it.
+    Name,
+    /// The print area or titles, a list which loses the areas that are deleted.
+    Print,
+}
+
+impl Holder {
+    /// That of the defined name `name` ([ECMA-376-1] §18.2.5).
+    pub(crate) fn of_name(name: &str) -> Self {
+        let print = ["_xlnm.Print_Area", "_xlnm.Print_Titles"];
+        if print.iter().any(|print| name.eq_ignore_ascii_case(print)) {
+            Self::Print
+        } else {
+            Self::Name
+        }
+    }
+}
+
+/// When and where a text was given.
+#[derive(Clone, Copy)]
+pub(crate) struct Given<'r> {
+    /// All that happened to the Sheets.
+    pub(crate) renames: &'r Renames,
+    /// How many of the new names it knows, and how many insertions and
+    /// deletions.
+    pub(crate) names: usize,
+    pub(crate) moves: usize,
+    /// The number of the Sheet that it is of, if that is known.
+    pub(crate) sheet: Option<usize>,
+    pub(crate) holder: Holder,
+}
+
+impl Given<'_> {
+    /// Whether rows or columns were inserted or deleted after it.
+    pub(crate) fn is_moved(&self) -> bool {
+        self.moves < self.renames.moves.len()
+    }
+
+    /// The numbers of the Sheets, of those left, where a reference after
+    /// `owner` is.
+    fn sheets(&self, owner: &Owner) -> Vec<usize> {
+        match (owner, self.sheet) {
+            (Owner::Own, Some(sheet)) => vec![sheet],
+            (Owner::Own | Owner::Active, _) => {
+                let sheets = self.renames.sheets.iter();
+                sheets.map(|(number, _)| *number).collect()
+            }
+            (Owner::Sheets(sheets), _) => {
+                let last = sheets.last.as_deref();
+                self.renames.numbers(&sheets.first, last, self.names)
+            }
+            (Owner::Workbook | Owner::None, _) => Vec::new(),
+        }
+    }
+
+    /// Where `area` after `owner` is now, `None` if nothing of it is left.
+    fn area(&self, area: Area, owner: &Owner) -> Result<Option<Area>, Stuck> {
+        let in_name = self.holder != Holder::Formula;
+        let sheets = self.sheets(owner).into_iter();
+        let moves = &self.renames.moves;
+        let mut places = sheets.map(|sheet| moves.area(area, (self.moves, sheet), in_name));
+        let Some(first) = places.next() else {
+            return Ok(Some(area));
+        };
+        if places.all(|place| place == first) {
+            Ok(first)
+        } else {
+            Err(Stuck::Apart)
+        }
+    }
+}
 
 /// The errors with a `!`, which is not that of a prefix.
 const ERRORS: [&str; 5] = ["#REF!", "#DIV/0!", "#VALUE!", "#NUM!", "#NULL!"];
@@ -24,17 +116,21 @@ enum Token<'a> {
     /// A word that can be a defined name or a table, and the place it is
     /// looked for in.
     Name(&'a str, Owner),
+    /// Cells, without the prefix, and where they are.
+    Area(Range<usize>, Area, Owner),
 }
 
-/// Where the name after a prefix is looked for.
+/// Where the name or the Cells after a prefix are looked for.
 #[derive(Clone)]
 enum Owner {
     /// There is no prefix: the Sheet of the Formula, then the Workbook.
     Own,
+    /// `!`: the active Sheet.
+    Active,
     /// `[0]!`.
     Workbook,
-    Sheet(String),
-    /// It is not a name of this Workbook.
+    Sheets(Sheets),
+    /// It is not of this Workbook.
     None,
 }
 
@@ -86,19 +182,105 @@ pub(crate) fn rename_sheets(
     })
 }
 
-/// Whether the Sheets of the file that `text`, a Formula of it without `=`,
-/// cites are there, and are all removed.
-pub(crate) fn cites_only_gone(text: &str, renames: &Renames) -> Result<bool, Unreadable> {
-    let (mut gone, mut others) = (false, false);
+/// `text`, a Formula without `=`, with its references where the insertions and
+/// the deletions after it, as `given` says, put them. Its Sheets keep their
+/// names.
+pub(crate) fn follow_moves(text: &str, given: &Given<'_>) -> Result<Cited<String>, Stuck> {
+    if given.holder == Holder::Print {
+        return move_list(text, given);
+    }
+    let (mut out, mut copied) = (String::new(), 0);
+    let (mut gone, mut stuck) = (false, None);
     walk(text, |token| {
-        if let Token::Sheets(_, sheets) = token {
-            match renames.cited(&sheets.first, sheets.last.as_deref(), 0) {
-                Cited::Gone => gone = true,
-                _ => others = true,
+        let Token::Area(at, area, owner) = token else {
+            return;
+        };
+        match given.area(area, &owner) {
+            Ok(Some(new)) if new == area => {}
+            Ok(Some(new)) => {
+                out.push_str(text.get(copied..at.start).unwrap_or_default());
+                emit::area(&mut out, new);
+                copied = at.end;
             }
+            Ok(None) => gone = true,
+            Err(why) => stuck = Some(why),
         }
     })?;
-    Ok(gone && !others)
+    if gone {
+        return Ok(Cited::Gone);
+    }
+    if let Some(why) = stuck {
+        return Err(why);
+    }
+    if copied == 0 {
+        return Ok(Cited::Same);
+    }
+    out.push_str(rest(text, copied));
+    Ok(Cited::New(out))
+}
+
+/// The same for `text`, the areas to print, separated by commas: those that are
+/// deleted leave the list, unless they are all.
+fn move_list(text: &str, given: &Given<'_>) -> Result<Cited<String>, Stuck> {
+    let given = Given {
+        holder: Holder::Name,
+        ..*given
+    };
+    let mut quoted = false;
+    let areas = text.split(|c| {
+        quoted ^= c == '\'';
+        c == ',' && !quoted
+    });
+    let (mut left, mut changes) = (Vec::new(), false);
+    for area in areas {
+        let new = follow_moves(area, &given)?;
+        changes |= new != Cited::Same;
+        match new {
+            Cited::Same => left.push(area.to_owned()),
+            Cited::New(new) => left.push(new),
+            Cited::Gone => {}
+        }
+    }
+    Ok(match (changes, left.is_empty()) {
+        (false, _) => Cited::Same,
+        (true, false) => Cited::New(left.join(",")),
+        (true, true) => Cited::Gone,
+    })
+}
+
+/// Whether `text`, a Formula without `=`, cites a Sheet whose Cells moved after
+/// it was `given`.
+pub(crate) fn cites_moved(text: &str, given: &Given<'_>) -> Result<bool, Unreadable> {
+    let mut found = false;
+    walk(text, |token| {
+        if let Token::Area(_, _, owner) = token {
+            let mut sheets = given.sheets(&owner).into_iter();
+            found |= sheets.any(|sheet| given.renames.moves.any(given.moves, sheet));
+        }
+    })?;
+    Ok(found)
+}
+
+/// Whether what `text`, a Formula of the file without `=`, cites of its Sheets
+/// is there, and all goes: the Sheets are removed, or the Cells deleted.
+pub(crate) fn cites_only_gone(text: &str, given: &Given<'_>) -> Result<bool, Unreadable> {
+    let (mut cited, mut gone) = (0_usize, 0_usize);
+    walk(text, |token| match token {
+        Token::Sheets(_, sheets) => {
+            cited += 1;
+            let sheets = given
+                .renames
+                .cited(&sheets.first, sheets.last.as_deref(), given.names);
+            gone += usize::from(sheets == Cited::Gone);
+        }
+        Token::Area(_, area, owner) if given.is_moved() => {
+            // Its Sheets are counted before it.
+            cited += usize::from(!matches!(owner, Owner::Sheets(_)));
+            gone += usize::from(given.area(area, &owner) == Ok(None));
+        }
+        Token::Area(..) | Token::Name(..) => {}
+    })?;
+    Ok(gone > 0 && gone == cited)
 }
 
 /// Whether `text`, a Formula without `=` that knows the first `known` of
@@ -120,9 +302,11 @@ pub(crate) fn uses_gone_name(
             return;
         };
         found |= match owner {
-            Owner::Own => names.has(name, sheet),
+            Owner::Own | Owner::Active => names.has(name, sheet),
             Owner::Workbook => names.has(name, None),
-            Owner::Sheet(sheet) => names.has(name, renames.number(&sheet, known)),
+            Owner::Sheets(Sheets { first, last, .. }) => {
+                last.is_none() && names.has(name, renames.number(&first, known))
+            }
             Owner::None => false,
         };
     })?;
@@ -140,9 +324,23 @@ fn walk<'a>(text: &'a str, mut visit: impl FnMut(Token<'a>)) -> Result<(), Unrea
         let start = pos;
         let here = rest(text, pos);
         let mut prefix = None;
+        if (c == '$' || is_word(c))
+            && (inside || prefix_length(here).is_none())
+            && let Some((area, len)) = area(here)
+        {
+            pos += len;
+            let owner = std::mem::replace(&mut owner, Owner::None);
+            visit(Token::Area(start..pos, area, owner));
+            inside = true;
+            continue;
+        }
         match c {
             '"' => pos += quoted(here, '"')?,
-            '#' => pos += error_length(here).unwrap_or(1),
+            '#' => {
+                pos += error_length(here).unwrap_or(1);
+                // `#REF!A1`, a Cell of a Sheet that is not there any more.
+                (inside, owner) = (true, Owner::None);
+            }
             '\'' => {
                 let end = quoted(here, '\'')?;
                 pos += end;
@@ -196,15 +394,17 @@ fn walk<'a>(text: &'a str, mut visit: impl FnMut(Token<'a>)) -> Result<(), Unrea
                 pos += 1;
                 (inside, owner) = (true, Owner::None);
             }
+            '!' => {
+                pos += 1;
+                (inside, owner) = (false, Owner::Active);
+            }
             _ => {
                 pos += c.len_utf8();
                 (inside, owner) = (false, Owner::Own);
             }
         }
         if let Some(sheets) = prefix {
-            if sheets.last.is_none() {
-                owner = Owner::Sheet(sheets.first.clone());
-            }
+            owner = Owner::Sheets(sheets.clone());
             visit(Token::Sheets(start..pos, sheets));
         }
     }
@@ -253,6 +453,17 @@ fn is_word(c: char) -> bool {
 
 fn word_length(text: &str) -> usize {
     text.find(|c| !is_word(c)).unwrap_or(text.len())
+}
+
+/// The Cells that `text` starts with, and their length: not the name of a
+/// Sheet or of a function, such as `LOG10(`.
+fn area(text: &str) -> Option<(Area, usize)> {
+    let area = |text| {
+        let is_other = |at: usize| rest(text, at).starts_with(['!', '(']);
+        parser::area(text).filter(|(_, len)| !is_other(*len))
+    };
+    // `A1` of `A1:LOG10(B1)`.
+    area(text).or_else(|| area(text.split_once(':')?.0))
 }
 
 /// The length of the names of Sheets without apostrophes, one or two, that
@@ -336,6 +547,8 @@ fn error_length(text: &str) -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::grid::GRID;
+    use crate::moves::{Line, Move};
 
     fn renames() -> Renames {
         let mut renames = Renames::default();
@@ -445,8 +658,119 @@ mod tests {
             ("SUM(one:gone!A1)", false),
             ("1", false),
         ] {
-            assert_eq!(cites_only_gone(text, &renames), Ok(only), "{text}");
+            let given = given(&renames, Holder::Name);
+            assert_eq!(cites_only_gone(text, &given), Ok(only), "{text}");
         }
+    }
+
+    fn given(renames: &Renames, holder: Holder) -> Given<'_> {
+        Given {
+            renames,
+            names: 0,
+            moves: 0,
+            sheet: None,
+            holder,
+        }
+    }
+
+    /// The Sheets `data`, `end` and `use`, with the changes `of_data`: whether
+    /// each inserts, its line and count.
+    fn moved(of_data: &[(Line, bool, u32, u32)]) -> Renames {
+        let mut renames = Renames::default();
+        renames.sheets = ["data", "end", "use"]
+            .iter()
+            .enumerate()
+            .map(|(number, name)| (number, (*name).to_owned()))
+            .collect();
+        for &(line, inserts, at, count) in of_data {
+            let change = Move::new(line, inserts, (at, count), GRID).unwrap();
+            renames.moves.push(0, change.unwrap());
+        }
+        renames
+    }
+
+    // From `generation-log-move-formulas.json`, but for the forms that Excel
+    // does not write there.
+    #[test]
+    fn the_references_follow_the_rows_inserted_as_in_excel() {
+        let renames = moved(&[(Line::Row, true, 4, 1)]);
+        for (text, expected) in [
+            ("SUM(data!A3:A6)", "SUM(data!A3:A7)"),
+            ("SUM(data!A6:A3)", "SUM(data!A7:A3)"),
+            ("data!$A5+data!A$5", "data!$A6+data!A$6"),
+            ("LOG10(data!A5)&\"data!A5\"", "LOG10(data!A6)&\"data!A5\""),
+            (
+                "COUNT(data!B2:INDEX(data!B:B,6))",
+                "COUNT(data!B2:INDEX(data!B:B,6))",
+            ),
+            ("SUM(data!5:6)", "SUM(data!6:7)"),
+            ("SUM(DATA!A3:data!A6)", "SUM(DATA!A3:data!A7)"),
+            ("SUM(data:data!A6)", "SUM(data:data!A7)"),
+            (
+                "end!A5+[1]data!A5+'[1]data'!A5",
+                "end!A5+[1]data!A5+'[1]data'!A5",
+            ),
+            (
+                "data!A5#+#REF!A5+T[[#All],[A5]]",
+                "data!A6#+#REF!A5+T[[#All],[A5]]",
+            ),
+            ("data!A5.x+A5B+data!A5(1)", "data!A5.x+A5B+data!A5(1)"),
+            ("SUM(data!A1048576)", "gone"),
+            ("SUM(data:end!A4)", "SUM(data:end!A4)"),
+            ("SUM(data:end!A5)", "apart"),
+        ] {
+            let new = match follow_moves(text, &given(&renames, Holder::Formula)) {
+                Ok(Cited::Same) => text.to_owned(),
+                Ok(Cited::New(new)) => new,
+                Ok(Cited::Gone) => "gone".into(),
+                Err(Stuck::Apart) => "apart".into(),
+                Err(Stuck::Unreadable) => "unreadable".into(),
+            };
+            assert_eq!(new, expected, "{text}");
+        }
+        let own = Given {
+            sheet: Some(0),
+            ..given(&renames, Holder::Formula)
+        };
+        assert_eq!(follow_moves("A5*2", &own), Ok(Cited::New("A6*2".into())));
+        let other = Given {
+            sheet: Some(2),
+            ..own
+        };
+        assert_eq!(follow_moves("A5*2", &other), Ok(Cited::Same));
+        let later = Given { moves: 1, ..own };
+        assert_eq!(follow_moves("A5*2", &later), Ok(Cited::Same));
+    }
+
+    #[test]
+    fn a_name_moves_only_what_is_absolute() {
+        let renames = moved(&[(Line::Row, true, 0, 1), (Line::Column, false, 1, 1)]);
+        let name = |text| follow_moves(text, &given(&renames, Holder::Name));
+        assert_eq!(name("data!A1"), Ok(Cited::Same));
+        assert_eq!(
+            name("data!$A1+data!C$1"),
+            Ok(Cited::New("data!$A1+data!C$2".into()))
+        );
+        assert_eq!(
+            name("data!$A$1:$C$3"),
+            Ok(Cited::New("data!$A$2:$B$4".into()))
+        );
+        assert_eq!(name("data!$A$1,data!$B$1"), Ok(Cited::Gone));
+        let print = |text| follow_moves(text, &given(&renames, Holder::Print));
+        assert_eq!(
+            print("data!$A$1,data!$B$1"),
+            Ok(Cited::New("data!$A$2".into()))
+        );
+        assert_eq!(
+            print("data!$B:$B,data!$1:$1"),
+            Ok(Cited::New("data!$2:$2".into()))
+        );
+        assert_eq!(print("data!$B$1"), Ok(Cited::Gone));
+        let gone = |text| cites_only_gone(text, &given(&renames, Holder::Name));
+        assert_eq!(gone("data!$B$1"), Ok(true));
+        assert_eq!(gone("data!$B$1,data!$B$2"), Ok(true));
+        assert_eq!(gone("data!$B$1+data!$A$1"), Ok(false));
+        assert_eq!(gone("1"), Ok(false));
     }
 
     #[test]

@@ -3,6 +3,7 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
+use crate::moves::Moves;
 use crate::{Error, ErrorKind, Result};
 
 /// The most UTF-16 code units in a Sheet name ([MS-XLS] 2.4.28).
@@ -78,7 +79,8 @@ pub(crate) enum Cited<T> {
     Same,
     /// The text that takes its place.
     New(T),
-    /// It cites a removed Sheet, or a name that goes with one.
+    /// It cites a removed Sheet or deleted Cells, or a name that goes with
+    /// them.
     Gone,
 }
 
@@ -105,6 +107,9 @@ pub(crate) struct Renames {
     /// once `save` starts.
     pub(crate) sheets: Vec<(usize, String)>,
     pub(crate) gone_names: GoneNames,
+    /// The rows and the columns inserted and deleted in the Sheets, which the
+    /// same texts cite.
+    pub(crate) moves: Moves,
 }
 
 /// What the Sheet of a name is now.
@@ -241,9 +246,27 @@ impl Renames {
             Some(Now::Named(new)) => new,
             None => name,
         };
-        let mut sheets = self.sheets.iter();
-        let (number, _) = sheets.find(|(_, sheet)| same_caseless(sheet, name))?;
-        Some(*number)
+        // Most have the case of the Sheet, and this is quicker.
+        let same = self.sheets.iter().find(|(_, sheet)| sheet == name);
+        let caseless = || {
+            let mut sheets = self.sheets.iter();
+            sheets.find(|(_, sheet)| same_caseless(sheet, name))
+        };
+        same.or_else(caseless).map(|(number, _)| *number)
+    }
+
+    /// The numbers of the Sheets from `first` to `last`, or of `first` alone,
+    /// cited after the first `known` ones, that are there in the end.
+    pub(crate) fn numbers(&self, first: &str, last: Option<&str>, known: usize) -> Vec<usize> {
+        let Some(from) = self.number(first, known) else {
+            return Vec::new();
+        };
+        let Some(to) = last.map_or(Some(from), |last| self.number(last, known)) else {
+            return Vec::new();
+        };
+        let between = from.min(to)..=from.max(to);
+        let numbers = self.sheets.iter().map(|(number, _)| *number);
+        numbers.filter(|number| between.contains(number)).collect()
     }
 
     /// The Sheet in the place of the removed one that was `name` after the

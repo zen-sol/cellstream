@@ -41,7 +41,10 @@ pub(super) struct WorkbookEdit<'a> {
 impl WorkbookEdit<'_> {
     /// Whether nothing is to be written.
     pub(super) fn is_empty(&self) -> bool {
-        !self.calculate && self.sheets.is_empty() && self.gone.of_file.is_empty()
+        !self.calculate
+            && self.sheets.is_empty()
+            && self.gone.of_file.is_empty()
+            && self.removal.names.is_empty()
     }
 
     /// The `activeTab` of a Workbook that opens on the Sheet numbered

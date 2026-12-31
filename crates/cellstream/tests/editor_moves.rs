@@ -11,14 +11,14 @@ use std::fs;
 use std::io::Cursor;
 
 use cellstream::{
-    CellInput, Color, Date, EditOptions, Editor, ErrorKind, Format, ReadOptions, Reader, Result,
-    SaveOptions, SheetOptions, Style, Value, WriteOptions, Writer,
+    ArrayKind, CellInput, Color, Date, EditOptions, Editor, ErrorKind, Format, ReadOptions, Reader,
+    Result, SaveOptions, SheetOptions, Style, Value, WriteOptions, Writer,
 };
 
 use crate::editor::files::{files, fixture};
 use crate::editor::{changed_part, same, with_part};
 use crate::editor_rename::{Edited, edit, formula, read, refused, save, text, xlsx};
-use crate::helpers::{open, text_range};
+use crate::helpers::{open, place, text_range};
 
 const SHEET: &str = "xl/worksheets/sheet1.xml";
 const MAIN: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
@@ -527,42 +527,292 @@ fn what_does_not_move_yet_is_refused() {
     });
     assert_eq!(error.kind(), ErrorKind::EditRefused);
 
-    // A Formula of any Sheet, also one given before.
-    let error = refused(xlsx(&["a", "b"], &["a!A1"]), |editor| {
+    // An array of the Sheet, also one given before.
+    let array = "<row r=\"2\"><c r=\"B2\"><f t=\"array\" ref=\"B2:B3\">A1:A2</f></c></row>";
+    let error = refused(with_rows(array), |editor| editor.insert_rows(0, 1));
+    assert_eq!(error.kind(), ErrorKind::EditRefused);
+    assert_eq!(place(&error), (Some("Data"), Some(1), Some(1)));
+    let error = refused(with_rows(""), |editor| {
+        editor.set_cell(3, 0, formula("B1:B2").with_array_kind(ArrayKind::Classic))?;
         editor.insert_rows(0, 1)
     });
     assert_eq!(error.kind(), ErrorKind::EditRefused);
-    let at = error.location();
-    assert_eq!(
-        (at.sheet(), at.row(), at.column()),
-        (Some("b"), Some(0), Some(0))
-    );
-    let error = refused(xlsx(&["a", "b"], &[]), |editor| {
-        editor.set_cell(3, 0, formula("b!A1"))?;
-        editor.insert_rows(0, 1)
-    });
-    assert_eq!(error.kind(), ErrorKind::EditRefused);
-    assert_eq!(error.location().row(), Some(4));
-    let error = refused(xlsx(&["a"], &[]), |editor| {
-        editor.append_row([(0, formula("A1"))])?;
-        editor.insert_rows(0, 1)
-    });
-    assert_eq!(error.kind(), ErrorKind::EditRefused);
+}
 
-    // One given after it has the new places, and stays.
-    let saved = save(xlsx(&["a"], &[]), |editor| {
+/// The Formulas of the Sheet `sheet` of `file`, each with its Cell:
+/// `F4 =A4*2`.
+fn cited(file: &[u8], sheet: &str) -> Vec<String> {
+    let mut reader = open(file.to_vec());
+    reader.select_sheet(sheet).unwrap();
+    let mut found = Vec::new();
+    while let Some(row) = reader.next_row().unwrap() {
+        for (column, cell) in row.cells() {
+            if let Some(formula) = cell.formula() {
+                let letter = char::from(b'A' + u8::try_from(column).unwrap());
+                found.push(format!("{letter}{} {formula}", row.index() + 1));
+            }
+        }
+    }
+    found
+}
+
+/// The defined names of `file`: `total=data!$A$3:$A$6`.
+fn defined(file: &[u8]) -> Vec<String> {
+    let book = text(file, "xl/workbook.xml");
+    let names = book.split("<definedName ").skip(1).map(|name| {
+        let (tag, rest) = name.split_once('>').unwrap();
+        let name = tag.split("name=\"").nth(1).unwrap().split('"').next();
+        let text = rest.split_once('<').unwrap().0;
+        format!("{}={text}", name.unwrap())
+    });
+    names.collect()
+}
+
+// Spec §9.6 (F3): what Excel makes of the Formulas, shared ones too, and of the
+// defined names with the same changes.
+#[test]
+fn the_formulas_and_the_names_follow_as_in_excel() {
+    let saved = save(read("move-formulas.xlsx"), |editor| {
+        editor.insert_rows(4, 2)?;
         editor.insert_rows(0, 1)?;
-        editor.set_cell(0, 0, formula("B7"))
+        editor.insert_columns(1, 1)?;
+        editor.delete_columns(4, 1)?;
+        editor.select_sheet("end")?;
+        editor.delete_rows(0, 2)?;
+        editor.select_sheet("use")?;
+        editor.insert_rows(1, 1)
     });
-    assert!(text(&saved, SHEET).contains("<f>B7</f>"));
+    let excel = read("move-formulas-excel.xlsx");
+    for sheet in ["data", "use", "end"] {
+        assert_eq!(cited(&saved, sheet), cited(&excel, sheet), "{sheet}");
+    }
+    assert_eq!(defined(&saved), defined(&excel));
+    // Those of a shared Formula that a new row does not divide stay so.
+    let shared = text(&saved, SHEET).matches("t=\"shared\"").count();
+    assert_eq!(shared, 8);
+}
 
-    let named = changed_part(xlsx(&["a"], &[]), "xl/workbook.xml", |xml| {
-        let names =
-            "</sheets><definedNames><definedName name=\"n\">a!$A$1</definedName></definedNames>";
-        xml.replace("</sheets>", names)
+/// `xlsx` with the defined names `names`, each with its attributes and text.
+fn named(file: Vec<u8>, names: &[(&str, &str)]) -> Vec<u8> {
+    let names = names
+        .iter()
+        .map(|(attributes, text)| format!("<definedName {attributes}>{text}</definedName>"));
+    let names = names.collect::<String>();
+    changed_part(file, "xl/workbook.xml", |xml| {
+        xml.replace(
+            "</sheets>",
+            &format!("</sheets><definedNames>{names}</definedNames>"),
+        )
+    })
+}
+
+// Spec §9.6 (F3): a Formula given before a change moves with it, also in a row
+// added at the end, and one given after it has the new places.
+#[test]
+fn the_formulas_given_before_move() {
+    let saved = save(xlsx(&["a", "b"], &["a!A1"]), |editor| {
+        editor.set_cell(3, 0, formula("b!A1+B$2"))?;
+        editor.append_row([(1, formula("SUM(A1:A4)"))])?;
+        editor.insert_rows(1, 1)?;
+        editor.set_cell(5, 0, formula("B7"))?;
+        editor.rename_sheet("b", "c")?;
+        editor.select_sheet("c")?;
+        editor.insert_columns(0, 2)
     });
-    let error = refused(named, |editor| editor.insert_rows(0, 1));
+    assert_eq!(
+        cited(&saved, "a"),
+        ["A5 =c!C1+B$3", "A6 =B7", "B7 =SUM(A1:A5)"]
+    );
+    assert_eq!(cited(&saved, "c"), ["C1 =a!A1"]);
+}
+
+// Spec §9.6 (F4): the first Cell that would cite only deleted Cells, by its
+// place after the changes.
+#[test]
+fn what_would_cite_only_deleted_cells_is_refused() {
+    let file = || xlsx(&["a", "b"], &["1", "SUM(a!A2:A3)", "a!A2"]);
+    let delete = |editor: &mut Edited| editor.delete_rows(1, 1);
+    let error = refused(file(), delete);
     assert_eq!(error.kind(), ErrorKind::EditRefused);
+    assert_eq!(place(&error), (Some("b"), Some(2), Some(0)));
+    let error = refused(file(), |editor| {
+        editor.select_sheet("b")?;
+        editor.insert_rows(0, 3)?;
+        editor.select_sheet("a")?;
+        editor.delete_rows(1, 1)
+    });
+    assert_eq!(place(&error), (Some("b"), Some(5), Some(0)));
+
+    // Given another Value, or deleted, the Cell cites them no more.
+    let saved = save(file(), |editor| {
+        delete(editor)?;
+        editor.select_sheet("b")?;
+        editor.set_cell(2, 0, CellInput::new(5.0))
+    });
+    assert_eq!(cited(&saved, "b"), ["A1 =1", "A2 =SUM(a!A2:A2)"]);
+    let saved = save(file(), |editor| {
+        delete(editor)?;
+        editor.select_sheet("b")?;
+        editor.delete_rows(2, 1)
+    });
+    assert_eq!(cited(&saved, "b"), ["A1 =1", "A2 =SUM(a!A2:A2)"]);
+
+    // One given before, and Cells pushed off the end of the grid.
+    let error = refused(xlsx(&["a"], &[]), |editor| {
+        editor.set_cell(3, 1, formula("A2"))?;
+        delete(editor)
+    });
+    assert_eq!(place(&error), (Some("a"), Some(2), Some(1)));
+    let error = refused(xlsx(&["a"], &["A1048576"]), |editor| {
+        editor.insert_rows(5, 1)
+    });
+    assert_eq!(place(&error), (Some("a"), Some(0), Some(0)));
+    let error = refused(xlsx(&["a"], &[]), |editor| {
+        editor.append_row([(0, formula("B2"))])?;
+        delete(editor)
+    });
+    assert_eq!(error.kind(), ErrorKind::EditRefused);
+    assert_eq!(error.location().sheet(), Some("a"));
+}
+
+// Spec §9.6 (F4): a name whose Cells are all deleted goes, if nothing uses it.
+#[test]
+fn a_name_goes_with_its_cells() {
+    let file = |cited: &str| {
+        let print = "name=\"_xlnm.Print_Area\" localSheetId=\"0\"";
+        named(
+            xlsx(&["a", "b"], &[cited]),
+            &[
+                ("name=\"gone\"", "a!$A$2"),
+                ("name=\"left\"", "a!$A$3"),
+                (print, "a!$A$2,a!$A$1:$B$4"),
+            ],
+        )
+    };
+    let delete = |editor: &mut Edited| editor.delete_rows(1, 1);
+    assert_eq!(
+        defined(&save(file("left"), delete)),
+        ["left=a!$A$2", "_xlnm.Print_Area=a!$A$1:$B$3"]
+    );
+    let error = refused(file("gone+1"), delete);
+    assert_eq!(error.kind(), ErrorKind::EditRefused);
+    assert_eq!(place(&error), (Some("b"), Some(0), Some(0)));
+
+    // Of another one something is left, but not all.
+    let list = || named(xlsx(&["a"], &[]), &[("name=\"list\"", "a!$A$2,a!$A$1")]);
+    let error = refused(list(), delete);
+    assert_eq!(error.kind(), ErrorKind::EditRefused);
+    assert_eq!(error.location().part(), Some("xl/workbook.xml"));
+
+    // The last names go with their list.
+    let one = named(xlsx(&["a"], &[]), &[("name=\"n\"", "a!$A$2")]);
+    let saved = save(one, delete);
+    assert!(!text(&saved, "xl/workbook.xml").contains("definedName"));
+}
+
+/// The rows of `F1:F6`, a shared Formula `A1*2` whose master is `F1`.
+fn shared_rows() -> String {
+    let master = "<c r=\"F1\"><f t=\"shared\" ref=\"F1:F6\" si=\"0\">A1*2</f><v>0</v></c>";
+    let rows = (2..=6).map(|row| {
+        format!("<row r=\"{row}\"><c r=\"F{row}\"><f t=\"shared\" si=\"0\"/><v>0</v></c></row>")
+    });
+    format!("<row r=\"1\">{master}</row>{}", rows.collect::<String>())
+}
+
+// Spec §9.6: each Cell of a shared Formula cites what it did, whatever happens
+// to the others.
+#[test]
+fn a_shared_formula_that_a_change_divides_holds() {
+    let of = |change: &dyn Fn(&mut Edited) -> Result<()>| {
+        let saved = save(with_rows(&shared_rows()), change);
+        (cited(&saved, "Data"), text(&saved, SHEET))
+    };
+    let (found, xml) = of(&|editor| editor.insert_rows(3, 1));
+    let whole = [
+        "F1 =A1*2", "F2 =A2*2", "F3 =A3*2", "F5 =A5*2", "F6 =A6*2", "F7 =A7*2",
+    ];
+    assert_eq!(found, whole);
+    assert!(xml.contains("ref=\"F1:F7\""));
+    assert_eq!(xml.matches("t=\"shared\"").count(), 6);
+
+    // The master goes, and the others have their own.
+    let (found, xml) = of(&|editor| editor.delete_rows(0, 2));
+    assert_eq!(found, ["F1 =A1*2", "F2 =A2*2", "F3 =A3*2", "F4 =A4*2"]);
+    assert!(!xml.contains("shared"));
+
+    // The master is written anew while the others move.
+    let (found, _) = of(&|editor| {
+        editor.set_cell(0, 5, CellInput::new(1.0))?;
+        editor.insert_rows(3, 1)
+    });
+    assert_eq!(found, whole[1..]);
+
+    // The Cells that one of them cites move, not those of the others.
+    let master = "<row r=\"1\"><c r=\"B1\"><f t=\"shared\" ref=\"B1:B3\" si=\"0\">D1&amp;\"&lt;\"\
+                  </f></c></row>";
+    let others = "<row r=\"2\"><c r=\"B2\"><f t=\"shared\" si=\"0\"/></c></row>\
+                  <row r=\"3\"><c r=\"B3\"><f t=\"shared\" si=\"0\"></f></c></row>";
+    let rows = || with_rows(&format!("{master}{others}"));
+    let saved = save(rows(), |editor| {
+        editor.insert_rows(1, 1)?;
+        editor.delete_rows(1, 1)?;
+        editor.insert_columns(2, 1)
+    });
+    assert_eq!(
+        cited(&saved, "Data"),
+        ["B1 =E1&\"<\"", "B2 =E2&\"<\"", "B3 =E3&\"<\""]
+    );
+    let from = save(rows(), |editor| editor.insert_rows(2, 1));
+    assert_eq!(
+        cited(&from, "Data"),
+        ["B1 =D1&\"<\"", "B2 =D2&\"<\"", "B4 =D4&\"<\""]
+    );
+    let error = refused(rows(), |editor| editor.delete_columns(3, 1));
+    assert_eq!(place(&error), (Some("Data"), Some(0), Some(1)));
+}
+
+// Spec §9.6: the same Cells of many Sheets move only together.
+#[test]
+fn a_range_of_sheets_moves_if_all_do() {
+    let file = || xlsx(&["a", "b", "use"], &["SUM(a:b!A3)"]);
+    let error = refused(file(), |editor| editor.insert_rows(1, 1));
+    assert_eq!(error.kind(), ErrorKind::EditRefused);
+    assert_eq!(place(&error), (Some("use"), Some(0), Some(0)));
+    let saved = save(file(), |editor| {
+        editor.insert_rows(1, 1)?;
+        editor.select_sheet("b")?;
+        editor.insert_rows(1, 1)
+    });
+    assert_eq!(cited(&saved, "use"), ["A1 =SUM(a:b!A4)"]);
+    // What is before the change does not move.
+    let saved = save(file(), |editor| editor.insert_rows(7, 1));
+    assert_eq!(cited(&saved, "use"), ["A1 =SUM(a:b!A3)"]);
+}
+
+// An array of a Sheet that does not move cites the Cells that do.
+#[test]
+fn an_array_of_another_sheet_follows() {
+    let file = changed_part(
+        xlsx(&["a", "b"], &["a!A1"]),
+        "xl/worksheets/sheet2.xml",
+        |xml| xml.replace("<f>a!A1", "<f t=\"array\" ref=\"A1:A2\">a!A1:A2"),
+    );
+    let saved = save(file, |editor| editor.insert_rows(1, 1));
+    let xml = text(&saved, "xl/worksheets/sheet2.xml");
+    assert!(
+        xml.contains("<f t=\"array\" ref=\"A1:A2\">a!A1:A3</f>"),
+        "{xml}"
+    );
+}
+
+// Spec §9.6: Excel takes 8,192 characters.
+#[test]
+fn a_formula_too_long_once_it_moves_is_refused() {
+    let long = format!("A9{}", "+A9".repeat(2_730));
+    assert_eq!(long.len(), 8_192);
+    let error = refused(xlsx(&["a"], &[&long]), |editor| editor.insert_rows(5, 1));
+    assert_eq!(error.kind(), ErrorKind::EditRefused);
+    assert_eq!(place(&error), (Some("a"), Some(0), Some(0)));
 }
 
 // Spec §9.6: a Sheet taken away or new has nothing in the file to move, and a
@@ -592,14 +842,21 @@ fn a_new_and_a_removed_sheet_move_too() {
     assert_eq!((row.index(), cell.value()), (2, Value::Number(1.0)));
 }
 
-/// The row, the column and the Value of each Cell of the Sheet `sheet`.
+/// The row, the column and the Value of each Cell of the Sheet `sheet`, but the
+/// Cached Results, which go.
 fn cells(file: &[u8], sheet: usize) -> Result<Vec<(u32, u16, String)>> {
     let mut reader = Reader::open(Cursor::new(file), ReadOptions::default())?;
     reader.select_sheet(sheet)?;
     let mut found = Vec::new();
     while let Some(row) = reader.next_row()? {
-        let cells = row.cells().filter(|(_, cell)| cell.value() != Value::Empty);
-        found.extend(cells.map(|(at, cell)| (row.index(), at, format!("{:?}", cell.value()))));
+        found.extend(row.cells().filter_map(|(at, cell)| {
+            let what = match (cell.has_formula(), cell.value()) {
+                (true, _) => "Formula".to_owned(),
+                (false, Value::Empty) => return None,
+                (false, value) => format!("{value:?}"),
+            };
+            Some((row.index(), at, what))
+        }));
     }
     Ok(found)
 }
@@ -642,6 +899,65 @@ fn every_workbook_moves_or_is_refused() {
         moved += 1;
     }
     assert!(moved > 50 && refused > 50, "{moved} {refused}");
+}
+
+// Spec §9.6 (F3): the Formulas of every Workbook of the fixtures go back where
+// they were with their Cells.
+#[test]
+fn the_formulas_of_every_workbook_go_and_come_back() {
+    let options = || EditOptions::default();
+    let all = |file: &[u8]| {
+        let mut reader = open(file.to_vec());
+        let sheets = reader.sheets().unwrap().len();
+        let mut found = Vec::new();
+        for sheet in 0..sheets {
+            if reader.select_sheet(sheet).is_err() {
+                continue;
+            }
+            while let Some(row) = reader.next_row().unwrap() {
+                let cells = row.cells().filter(|(_, cell)| cell.has_formula());
+                let cells = cells.map(|(at, cell)| {
+                    let formula = cell.formula().map(std::borrow::Cow::into_owned);
+                    (sheet, row.index(), at, formula)
+                });
+                // What reaches the end of the grid loses its last rows there.
+                found.extend(cells.filter(|(.., formula)| {
+                    !formula
+                        .as_ref()
+                        .is_some_and(|text| text.contains("1048576"))
+                }));
+            }
+        }
+        found
+    };
+    let mut formulas = 0;
+    for path in files(&fixture(""), &["xlsx", "xlsm"]) {
+        let file = fs::read(&path).unwrap();
+        let Ok(mut editor) = Editor::open(Cursor::new(file.clone()), options()) else {
+            continue;
+        };
+        if !file.starts_with(b"PK") || editor.select_sheet(0).is_err() {
+            continue;
+        }
+        editor.insert_rows(1, 2).unwrap();
+        let Ok(there) = editor.save(Vec::new(), SaveOptions::default()) else {
+            continue;
+        };
+        let back = save(there, |editor| {
+            editor.select_sheet(0)?;
+            editor.delete_rows(1, 2)
+        });
+        let old = all(&file);
+        let back = all(&back);
+        let back = back.into_iter().filter(|(.., formula)| {
+            !formula
+                .as_ref()
+                .is_some_and(|text| text.contains("1048574"))
+        });
+        assert_eq!(back.collect::<Vec<_>>(), old, "{}", path.display());
+        formulas += old.len();
+    }
+    assert!(formulas > 100, "{formulas}");
 }
 
 // Spec §9.6: for now the other File Formats refuse it at once.

@@ -53,8 +53,6 @@ pub(super) struct NewRows {
     /// Where the columns of the rows before each count are: those given after
     /// it have other ones.
     columns: Vec<(u32, Axis)>,
-    /// A Formula was given before rows or columns were inserted or deleted.
-    pub(super) outdated: bool,
 }
 
 impl NewRows {
@@ -68,7 +66,6 @@ impl NewRows {
             bounds: None,
             needs: Needs::default(),
             columns: Vec::new(),
-            outdated: false,
         }
     }
 
@@ -193,14 +190,14 @@ impl PlacedRows {
 
     /// Moves the Cells of `row`, if it is the next one, to the `changes` of
     /// the Sheet `sheet` at `index`, over those that empty them, with the
-    /// Sheets under the names of `renames`.
+    /// Sheets under the names of `renames`, and the Cells where they moved.
     ///
     /// # Errors
     ///
     /// [`ErrorKind::EditRefused`] for a Cell that a merge covers or of a
     /// pivot table, or that a table of `tables` cannot take, and for a Formula
-    /// that a new name makes too long, [`ErrorKind::MemoryBudgetExceeded`] and
-    /// [`ErrorKind::Io`].
+    /// that a new name makes too long or that cites deleted Cells,
+    /// [`ErrorKind::MemoryBudgetExceeded`] and [`ErrorKind::Io`].
     pub(super) fn take(
         &mut self,
         row: u32,
@@ -300,7 +297,14 @@ fn placed(columns: &Axis, column: u16, change: Change) -> Result<Vec<(u16, Chang
         if piece.new {
             cells.extend(places.filter_map(|at| Some((at, look.clone()?))));
         } else {
-            cells.extend(places.zip(own.take()));
+            // An array Formula is alone in its Cell.
+            cells.extend(places.zip(own.take()).map(|(at, mut change)| {
+                change.array = change.array.and_then(|(kind, range)| {
+                    let row = range.first_row();
+                    Some((kind, CellRange::new(row, at, row, at)?))
+                });
+                (at, change)
+            }));
         }
     }
     Ok(cells)
@@ -479,6 +483,7 @@ fn write_cell(out: &mut impl Write, column: u16, change: &Change) -> io::Result<
     write_len(out, style.unwrap_or(0))?;
     write_option(out, change.formula.as_deref())?;
     write_len(out, change.renames)?;
+    write_len(out, change.moves)?;
     let format = change.date_format.map_or(0, |format| u32::from(format) + 1);
     let kind = change.array.map(|(kind, _)| kind);
     out.write_all(&[u8::from(change.parameters), choice(&ARRAY_KINDS, kind)])?;
@@ -541,6 +546,7 @@ fn read_cell(from: &mut impl Read, row: u32) -> io::Result<(u16, Change)> {
     let style = read_u32(from)?.checked_sub(1).map(StyleId::from_index);
     let formula = read_option(from)?;
     let renames = usize::try_from(read_u32(from)?).map_err(io::Error::other)?;
+    let moves = usize::try_from(read_u32(from)?).map_err(io::Error::other)?;
     let [parameters, kind] = read(from)?;
     let array = chosen(&ARRAY_KINDS, kind).zip(CellRange::new(row, column, row, column));
     let date_format = match read_u32(from)?.checked_sub(1) {
@@ -564,8 +570,7 @@ fn read_cell(from: &mut impl Read, row: u32) -> io::Result<(u16, Change)> {
         style,
         formula,
         renames,
-        // [`NewRows`] knows whether a Formula is older than an insertion.
-        moves: 0,
+        moves,
         parameters: parameters == 1,
         array,
         value,

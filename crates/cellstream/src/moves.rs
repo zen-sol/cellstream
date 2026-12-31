@@ -1,12 +1,13 @@
 //! The rows and the columns that an Editor inserts and deletes (spec §9.6):
 //! where the others go, the same for every File Format.
 
+use crate::formula::ast::Area;
 use crate::grid::Grid;
 use crate::{CellRange, Error, ErrorKind, Result};
 
-/// Estimated bytes of one [`Move`] in an [`Axis`], whose lists grow by
-/// doubling.
-pub(crate) const MOVE_ESTIMATE: usize = 8 * size_of::<Piece>();
+/// Estimated bytes of one [`Move`] in an [`Axis`] and in the [`Moves`], whose
+/// lists grow by doubling.
+pub(crate) const MOVE_ESTIMATE: usize = 8 * size_of::<Piece>() + 2 * size_of::<(usize, Move)>();
 
 /// What is inserted or deleted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -131,6 +132,65 @@ impl Move {
         }
     }
 
+    /// Where the `ends` of a reference go, each with whether it is absolute;
+    /// `None` if nothing is left. As in Excel, what is relative in a defined
+    /// name (`in_name`) starts from the Cell that uses it, and stays.
+    fn ends(self, ends: [(u32, bool); 2], in_name: bool) -> Option<(u32, u32)> {
+        let [(first, fixed), (last, last_fixed)] = ends;
+        if in_name && !(fixed && last_fixed) {
+            let one = |at, fixed| if fixed { self.place(at) } else { Some(at) };
+            return Some((one(first, fixed)?, one(last, last_fixed)?));
+        }
+        let (low, high) = self.span((first.min(last), first.max(last)), false)?;
+        Some(if first <= last {
+            (low, high)
+        } else {
+            (high, low)
+        })
+    }
+
+    /// Where the Cells of `area`, a reference to its Sheet, go; `None` if
+    /// nothing of it is left.
+    fn area(self, mut area: Area, in_name: bool) -> Option<Area> {
+        match self.line {
+            Line::Row => {
+                let (first, last) = match &mut area {
+                    Area::Cell(at) => {
+                        let end = (at.row.index, at.row.absolute);
+                        at.row.index = self.ends([end; 2], in_name)?.0;
+                        return Some(area);
+                    }
+                    Area::Cells(first, last) => (&mut first.row, &mut last.row),
+                    Area::Rows(first, last) => (first, last),
+                    Area::Columns(..) | Area::Error => return Some(area),
+                };
+                let ends = [(first.index, first.absolute), (last.index, last.absolute)];
+                (first.index, last.index) = self.ends(ends, in_name)?;
+            }
+            Line::Column => {
+                let (first, last) = match &mut area {
+                    Area::Cell(at) => {
+                        let end = (at.column.index.into(), at.column.absolute);
+                        let new = self.ends([end; 2], in_name)?.0;
+                        at.column.index = u16::try_from(new).ok()?;
+                        return Some(area);
+                    }
+                    Area::Cells(first, last) => (&mut first.column, &mut last.column),
+                    Area::Columns(first, last) => (first, last),
+                    Area::Rows(..) | Area::Error => return Some(area),
+                };
+                let ends = [
+                    (first.index.into(), first.absolute),
+                    (last.index.into(), last.absolute),
+                ];
+                let (low, high) = self.ends(ends, in_name)?;
+                first.index = u16::try_from(low).ok()?;
+                last.index = u16::try_from(high).ok()?;
+            }
+        }
+        Some(area)
+    }
+
     /// Whether some Cells of `range` fall off the end of the grid: not those
     /// of a whole row or column, which stays whole.
     pub(crate) fn cuts(self, range: CellRange) -> bool {
@@ -156,6 +216,53 @@ pub(crate) fn full(line: Line) -> Error {
          Style: delete some {name} at the end first"
     );
     Error::new(ErrorKind::EditRefused, why)
+}
+
+/// All the insertions and the deletions of an Editor, in order, each with the
+/// number of its Sheet: a Formula given between them knows the first ones.
+#[derive(Debug, Default)]
+pub(crate) struct Moves(Vec<(usize, Move)>);
+
+impl Moves {
+    pub(crate) fn push(&mut self, sheet: usize, change: Move) {
+        self.0.push((sheet, change));
+    }
+
+    /// How many there are.
+    pub(crate) fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// Those of the Sheet numbered `sheet` after the first `known` of all.
+    fn after(&self, known: usize, sheet: usize) -> impl Iterator<Item = Move> {
+        let after = self.0.get(known..).unwrap_or_default().iter();
+        after.filter_map(move |(of, change)| (*of == sheet).then_some(*change))
+    }
+
+    /// Whether Cells of the Sheet numbered `sheet` moved after the first
+    /// `known`.
+    pub(crate) fn any(&self, known: usize, sheet: usize) -> bool {
+        self.after(known, sheet).next().is_some()
+    }
+
+    /// Where `area`, a reference to the Sheet numbered `sheet` that knows the
+    /// first `known`, is now, in a defined name or not; `None` if nothing of it
+    /// is left.
+    // shortcut: every move for each reference; join them if thousands of calls
+    // in a Workbook with many Formulas show up.
+    pub(crate) fn area(
+        &self,
+        area: Area,
+        (known, sheet): (usize, usize),
+        in_name: bool,
+    ) -> Option<Area> {
+        self.after(known, sheet)
+            .try_fold(area, |area, change| change.area(area, in_name))
+    }
 }
 
 /// Some rows or columns, one after the other.

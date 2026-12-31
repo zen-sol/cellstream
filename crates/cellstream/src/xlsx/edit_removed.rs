@@ -9,7 +9,7 @@ use super::package::{MAIN_NS, RELATIONSHIPS_NS, TABLE_REL, VBA_PROJECT_REL};
 use super::reader::{Relationships, relationships_part};
 use super::unread::each_relationship;
 use super::xstring::decode_xstring;
-use crate::formula::cites_only_gone;
+use crate::formula::{Given, Holder, cites_only_gone};
 use crate::memory::{Charge, MemoryBudget};
 use crate::sheet_name::{GoneNames, Renames};
 use crate::unread::each_element;
@@ -59,7 +59,7 @@ impl GoneSheets {
     }
 }
 
-/// What goes with them; nothing if the file has none of them.
+/// What goes with them, and the names that go with deleted Cells.
 #[derive(Debug, Default)]
 pub(super) struct Removal {
     /// The keys of the parts, their Relationships parts too.
@@ -103,8 +103,9 @@ impl Removal {
         self.parts.contains(key)
     }
 
-    /// What goes from `package` with the Sheets `gone`; the names that go are
-    /// also added to `renames`. All is counted in `charge`.
+    /// What goes from `package` with the Sheets `gone` and the Cells deleted by
+    /// `renames`, to which the names that go are also added. All is counted in
+    /// `charge`.
     ///
     /// # Errors
     ///
@@ -121,6 +122,10 @@ impl Removal {
     ) -> Result<Self> {
         let mut removal = Self::default();
         if gone.of_file.is_empty() {
+            // The deleted Cells take their names with them.
+            if !renames.moves.is_empty() {
+                removal.read_workbook(package, gone, renames, charge, budget)?;
+            }
             return Ok(removal);
         }
         let mut refused = None;
@@ -290,9 +295,16 @@ impl Removal {
                     if let Some((name, sheet, text)) = open.take_if(|_| depth == 2) {
                         let of_gone = sheet.is_some_and(|sheet| gone.numbers.contains(&sheet));
                         // One that cannot be read is refused later, if it may
-                        // cite a removed Sheet.
+                        // cite a removed Sheet or Cells that moved.
+                        let given = Given {
+                            renames,
+                            names: 0,
+                            moves: 0,
+                            sheet,
+                            holder: Holder::of_name(&name),
+                        };
                         let text = decode_xstring(&text);
-                        let goes = of_gone || cites_only_gone(&text, renames).unwrap_or(false);
+                        let goes = of_gone || cites_only_gone(&text, &given).unwrap_or(false);
                         if goes {
                             self.names.insert(names);
                         }

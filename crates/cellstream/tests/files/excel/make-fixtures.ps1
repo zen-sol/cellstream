@@ -3783,6 +3783,72 @@ function Build-InsertCells {
     $log['insertCells'] = $shown
 }
 
+# --- move-formulas (#889 12.9c) ---------------------------------------------
+# What the Formulas and the defined names cite once rows and columns are
+# inserted and deleted: the same file before and after. Then, in the log only,
+# what is left of what cites deleted Cells, and of what is relative or is in
+# more Sheets.
+function Step-MoveFormulas($wb) {
+    $d = $wb.Worksheets.Item('data')
+    [void]$d.Range('5:6').Insert(); [void]$d.Rows.Item(1).Insert(); [void]$d.Columns.Item(2).Insert(); [void]$d.Columns.Item(5).Delete()
+    [void]$wb.Worksheets.Item('end').Range('1:2').Delete(); [void]$wb.Worksheets.Item('use').Rows.Item(2).Insert()
+}
+function Build-MoveFormulas {
+    $wb = $xl.Workbooks.Add(); $wb.RemovePersonalInformation = $true
+    while ($wb.Worksheets.Count -lt 3) { [void]$wb.Worksheets.Add($Missing, $wb.Worksheets.Item($wb.Worksheets.Count)) }
+    $d = $wb.Worksheets.Item(1); $d.Name = 'data'; $u = $wb.Worksheets.Item(2); $u.Name = 'use'; $e = $wb.Worksheets.Item(3); $e.Name = 'end'
+    foreach ($i in 1..12) { foreach ($c in 1..4) { $d.Cells.Item($i, $c).Value2 = [double]"$($i)e$($c - 1)" }; $e.Cells.Item($i, 1).Value2 = $i }
+    $u.Activate(); [void]$u.Range('A1').Select()
+    [void]$wb.Names.Add('total', '=data!$A$3:$A$6'); [void]$wb.Names.Add('relative', '=data!A5'); [void]$wb.Names.Add('mixed', '=data!$A5')
+    [void]$wb.Names.Add('list', ('=data!$A$3:$A$4', 'data!$C$3:$C$6' -join $xl.International(5))); [void]$u.Names.Add('own', '=data!$B$5+total')
+    $d.PageSetup.PrintArea = '$A$1:$D$10'; $d.PageSetup.PrintTitleRows = '$1:$2'; $d.PageSetup.PrintTitleColumns = '$A:$A'
+    # Shared Formulas in the Sheet that moves, and in one that stays.
+    $d.Range('F3:F10').Formula = '=A3*2'; $d.Range('G3:G10').Formula = '=SUM($A$3:A3)'; $d.Range('H3:H10').Formula = '=A5+end!A3'
+    $u.Range('C3:C10').Formula = '=data!A3*2'; $u.Range('D3:D10').Formula = '=end!A3*2'
+    $formulas = '=SUM(data!A3:A6)', '=data!A5', '=INDIRECT("data!A5")', '=SUM(data!A:A)', '=SUM(data!A5:A5)', '=SUM(data!3:6)', '=SUM(data!A3:data!A6)',
+        '=data!$A5+data!A$5', '=LOG10(data!A5)&"data!A5"', '=SUM(total)', '=SUM(data!C3:D6,data!A1)', '=SUM(data!A1048570:A1048576)',
+        '=COUNT(data!B2:INDEX(data!B:B,6))', '=end!A5', '=relative', '=mixed', '=own', '=SUM(list)', '=SUM(data!A5,A5)', '=SUM(data!B4:B12)'
+    foreach ($i in 1..$formulas.Count) { $u.Cells.Item($i, 1).Formula = $formulas[$i - 1] }
+    Save-As $wb 'move-formulas.xlsx' $xlOpenXMLWorkbook
+    $wb.Close($false)
+    $wb = $xl.Workbooks.Open((Join-Path $Out 'move-formulas.xlsx'))
+    Step-MoveFormulas $wb
+    Save-As $wb 'move-formulas-excel.xlsx' $xlOpenXMLWorkbook
+    $wb.Close($false)
+
+    $shown = [ordered]@{}
+    $cases = [ordered]@{
+        'nothing' = { param($wb, $d) }
+        'insert row 3' = { param($wb, $d) [void]$d.Rows.Item(3).Insert() }
+        'insert row 5' = { param($wb, $d) [void]$d.Rows.Item(5).Insert() }
+        'insert column A' = { param($wb, $d) [void]$d.Columns.Item(1).Insert() }
+        'insert row 3 in end' = { param($wb, $d) [void]$wb.Worksheets.Item('end').Rows.Item(3).Insert() }
+        'insert row 3 in all the Sheets' = { param($wb, $d) foreach ($s in 'data', 'use', 'end') { [void]$wb.Worksheets.Item($s).Rows.Item(3).Insert() } }
+        'delete row 5' = { param($wb, $d) [void]$d.Rows.Item(5).Delete() }
+        'delete rows 1 and 2' = { param($wb, $d) [void]$d.Range('1:2').Delete() }
+        'delete column A' = { param($wb, $d) [void]$d.Columns.Item(1).Delete() }
+        'delete rows 3 and 4' = { param($wb, $d) [void]$d.Range('3:4').Delete() }
+        'delete rows 1 to 10' = { param($wb, $d) [void]$d.Range('1:10').Delete() }
+        'print area of two, the second deleted' = { param($wb, $d) [void]$d.Range('6:8').Delete() }
+    }
+    foreach ($name in $cases.Keys) {
+        $wb = $xl.Workbooks.Open((Join-Path $Out 'move-formulas.xlsx')); $d = $wb.Worksheets.Item('data'); $u = $wb.Worksheets.Item('use')
+        $u.Activate(); [void]$u.Range('A1').Select()
+        $u.Range('G1').Formula = '=SUM(data:end!A5)'; $u.Range('G2').Formula = '=data!A1048576'; $u.Range('G3').Formula = '=SUM(data!A1048570:A1048576)'
+        if ($name.StartsWith('print')) { $d.PageSetup.PrintArea = '$A$1:$B$4,$A$6:$B$8' }
+        & $cases[$name] $wb $d
+        $found = [ordered]@{}
+        # Seen from the first Cell, whatever row was inserted.
+        $u.Activate(); [void]$u.Range('A1').Select()
+        foreach ($n in $wb.Names) { $found[$n.Name] = $n.RefersTo }
+        $cells = $u.UsedRange.Cells | Where-Object { $_.HasFormula -and $_.Column -in 1, 7 }
+        $found['formulas'] = @($cells | ForEach-Object { "$($_.Address($false, $false)) $($_.Formula) -> $($_.Text)" })
+        $shown[$name] = $found
+        $wb.Close($false)
+    }
+    $log['moveFormulas'] = $shown
+}
+
 # --- remove-sheets-xls (#889 12.8u) -----------------------------------------
 # remove-sheets.xlsx as an xls, before and after the same Sheet is removed.
 function Build-RemoveSheetsXls {
@@ -4687,6 +4753,7 @@ $builders = [ordered]@{
     'rename-sheets-xls' = ${function:Build-RenameSheetsXls}
     'remove-sheets' = ${function:Build-RemoveSheets}
     'insert-cells' = ${function:Build-InsertCells}
+    'move-formulas' = ${function:Build-MoveFormulas}
     'remove-sheets-xls' = ${function:Build-RemoveSheetsXls}
     'normal-font' = ${function:Build-NormalFont}
     'custom-properties' = ${function:Build-CustomProperties}

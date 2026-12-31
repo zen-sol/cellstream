@@ -6,7 +6,7 @@ use std::io::{self, BufRead, Write};
 
 use super::edit_strings::{SharedCell, Strings};
 use super::package::{MAIN_NS, width_text};
-use super::rewrite::{Content, cell_column, location, reference, row_number};
+use super::rewrite::{Content, Shared, cell_column, location, reference, row_number};
 use super::sheet::{col_span, default_width, parse_reference};
 use super::{broken, corrupt};
 use crate::columns::DigitWidth;
@@ -130,6 +130,13 @@ impl Moved {
         }
     }
 
+    /// The place in the file of the Cell that is now at `row` and `column`; the
+    /// same for a new one.
+    pub(super) fn old_cell(&self, row: u32, column: u32) -> (u32, u32) {
+        let old = |axis: &Axis, at| axis.old(at, at).next().map_or(at, |(old, _)| old);
+        (old(&self.rows, row), old(&self.columns, column))
+    }
+
     /// Whether the Value of the Cell at `row` and `column` of the file, or its
     /// `style`, was taken away before it fell off.
     fn is_blank(&self, row: u32, column: u32, style: bool) -> bool {
@@ -241,6 +248,10 @@ struct Pass<'a, W> {
     prefix: String,
     row: Option<Row>,
     cell: Option<Cell>,
+    /// The shared Formulas, whose master may go before the others.
+    groups: Shared,
+    /// The `<f>` being read is written already.
+    replaced: bool,
     charge: Charge,
 }
 
@@ -291,6 +302,8 @@ pub(super) fn sheet<B: BufRead, W: Write>(
         prefix: String::new(),
         row: None,
         cell: None,
+        groups: Shared::default(),
+        replaced: false,
         charge: Charge::default(),
     };
     let mut depth = 0_usize;
@@ -324,7 +337,7 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                             Section::Other
                         };
                         if element.is(MAIN_NS, "dimension") {
-                            new = pass.dimension(&element)?;
+                            new = pass.hull(&element, "A1")?;
                         } else if element.is(MAIN_NS, "sheetFormatPr") {
                             default = default_width(&element, digit).unwrap_or(default);
                         } else if section == Section::Cols && !pass.same_columns {
@@ -355,7 +368,12 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                         last_column = Some(column);
                         new = pass.start_cell(&element, column, budget)?;
                     }
-                    (5.., Section::Data) => pass.content(&element, depth == 5)?,
+                    (5.., Section::Data) => {
+                        pass.content(&element, depth == 5)?;
+                        if depth == 5 && element.is(MAIN_NS, "f") {
+                            new = pass.formula(&element)?;
+                        }
+                    }
                     _ => {}
                 }
                 match new {
@@ -376,6 +394,12 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                 pass.raw(xml.raw())?;
                 match closed {
                     5 => {
+                        pass.replaced = false;
+                        if let Some((row, column)) = pass.place() {
+                            let at = pass.at(row, column);
+                            let ended = pass.groups.end((row, column), budget);
+                            ended.map_err(|error| error.with_location(at))?;
+                        }
                         if let Some(cell) = &mut pass.cell {
                             cell.lost.iter_mut().for_each(Content::end);
                             cell.shared
@@ -401,6 +425,7 @@ pub(super) fn sheet<B: BufRead, W: Write>(
         }
     }
     pass.charge.clear(budget);
+    pass.groups.release(budget);
     xml.release(budget);
     Ok(())
 }
@@ -412,7 +437,7 @@ impl<W: Write> Pass<'_, W> {
 
     /// Writes `bytes` of the part, if they are of something that is left.
     fn raw(&mut self, bytes: &[u8]) -> Result<()> {
-        if self.writes() {
+        if self.writes() && !self.replaced {
             self.write(bytes)
         } else {
             Ok(())
@@ -437,9 +462,35 @@ impl<W: Write> Pass<'_, W> {
         not_yet(element.name()).with_location(at.with_part(self.name))
     }
 
-    /// The new tag of `element`, the `<dimension>`; one that cannot be read
-    /// stays.
-    fn dimension(&self, element: &Element<'_>) -> Result<Option<String>> {
+    /// The place in the file of the Cell being read.
+    fn place(&self) -> Option<(u32, u32)> {
+        Some((self.row.as_ref()?.old, self.cell.as_ref()?.column))
+    }
+
+    /// What takes the place of `element`, the `<f>` of the Cell being read: the
+    /// Formula of its own if the master of its group is deleted, else, for a
+    /// master, its tag. The references move later.
+    fn formula(&mut self, element: &Element<'_>) -> Result<Option<String>> {
+        let Some((row, column)) = self.place() else {
+            return Ok(None);
+        };
+        let writes = self.writes();
+        let own = self
+            .groups
+            .start(element, (row, column), !writes, self.sheet)?;
+        if own.is_some() {
+            self.replaced = true;
+            return Ok(own);
+        }
+        if writes && element.attribute(None, "t")?.as_deref() == Some("shared") {
+            return self.hull(element, &reference(row, column));
+        }
+        Ok(None)
+    }
+
+    /// The new tag of `element`, whose `ref` widens or shrinks with the Cells
+    /// in it, or is `none` without any; one that cannot be read stays.
+    fn hull(&self, element: &Element<'_>, none: &str) -> Result<Option<String>> {
         let Some(old) = element.attribute(None, "ref")? else {
             return Ok(None);
         };
@@ -450,7 +501,7 @@ impl<W: Write> Pass<'_, W> {
         let rows = self.moved.rows.hull(first.0, last.0);
         let hull = rows.zip(self.moved.columns.hull(first.1, last.1));
         let new = hull.map_or_else(
-            || "A1".to_owned(),
+            || none.to_owned(),
             |((top, bottom), (left, right))| {
                 format!("{}:{}", reference(top, left), reference(bottom, right))
             },
@@ -649,6 +700,7 @@ impl<W: Write> Pass<'_, W> {
         let Some(cell) = &mut self.cell else {
             return Ok(());
         };
+        self.groups.text(piece, budget)?;
         if let Some(shared) = &mut cell.shared {
             shared.text(piece, budget)?;
         }

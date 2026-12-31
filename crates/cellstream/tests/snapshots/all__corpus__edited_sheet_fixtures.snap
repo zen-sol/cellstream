@@ -2,17 +2,19 @@
 source: crates/cellstream/tests/corpus.rs
 expression: refused.concat()
 ---
-array-formulas.xlsx: remove EditRefused: it cites a removed Sheet, or a defined name, a table or a pivot table that goes with it (sheet 'arrays', cell K10)
+array-formulas.xlsx: remove EditRefused: it cites a removed Sheet, Cells that are deleted or pushed off the end of the Sheet, or a defined name, a table or a pivot table that goes with them (sheet 'arrays', cell K10)
 excel-09-limits.xlsx: layout EditRefused: the Cell has a Value, which the new merge of XFC1048575:XFD1048576 would hide: empty the Cell to lose it (sheet 'Corners', cell XFD1048576)
-formulas-reopened.xlsx: remove EditRefused: it cites a removed Sheet, or a defined name, a table or a pivot table that goes with it (sheet 'main', cell C3)
-formulas.xlsx: remove EditRefused: it cites a removed Sheet, or a defined name, a table or a pivot table that goes with it (sheet 'main', cell C3)
-immediate-calls-resaved.xlsx: remove EditRefused: it cites a removed Sheet, or a defined name, a table or a pivot table that goes with it (sheet 'calls', cell C16)
-immediate-calls-written.xlsx: remove EditRefused: it cites a removed Sheet, or a defined name, a table or a pivot table that goes with it (sheet 'calls', cell C16)
-immediate-calls.xlsx: remove EditRefused: it cites a removed Sheet, or a defined name, a table or a pivot table that goes with it (sheet 'calls', cell C16)
+formulas-reopened.xlsx: remove EditRefused: it cites a removed Sheet, Cells that are deleted or pushed off the end of the Sheet, or a defined name, a table or a pivot table that goes with them (sheet 'main', cell C3)
+formulas.xlsx: remove EditRefused: it cites a removed Sheet, Cells that are deleted or pushed off the end of the Sheet, or a defined name, a table or a pivot table that goes with them (sheet 'main', cell C3)
+immediate-calls-resaved.xlsx: remove EditRefused: it cites a removed Sheet, Cells that are deleted or pushed off the end of the Sheet, or a defined name, a table or a pivot table that goes with them (sheet 'calls', cell C16)
+immediate-calls-written.xlsx: remove EditRefused: it cites a removed Sheet, Cells that are deleted or pushed off the end of the Sheet, or a defined name, a table or a pivot table that goes with them (sheet 'calls', cell C16)
+immediate-calls.xlsx: remove EditRefused: it cites a removed Sheet, Cells that are deleted or pushed off the end of the Sheet, or a defined name, a table or a pivot table that goes with them (sheet 'calls', cell C16)
+move-formulas-excel.xlsx: remove EditRefused: it cites a removed Sheet, Cells that are deleted or pushed off the end of the Sheet, or a defined name, a table or a pivot table that goes with them (sheet 'data', cell H4)
+move-formulas.xlsx: remove EditRefused: it cites a removed Sheet, Cells that are deleted or pushed off the end of the Sheet, or a defined name, a table or a pivot table that goes with them (sheet 'data', cell H3)
 protection-encrypted-255.xlsx: add Encrypted: the xlsx is encrypted: reading it needs the password
 protection-encrypted-255.xlsx: rename Encrypted: the xlsx is encrypted: reading it needs the password
 protection-encrypted-255.xlsx: remove Encrypted: the xlsx is encrypted: reading it needs the password
 protection-encrypted-255.xlsx: layout Encrypted: the xlsx is encrypted: reading it needs the password
-rename-sheets-excel.xlsx: remove EditRefused: it cites a removed Sheet, or a defined name, a table or a pivot table that goes with it (sheet 'use', cell A7)
-rename-sheets.xlsx: remove EditRefused: it cites a removed Sheet, or a defined name, a table or a pivot table that goes with it (sheet 'use', cell A7)
-unread-contents-modern.xlsx: remove EditRefused: it cites a removed Sheet, or a defined name, a table or a pivot table that goes with it (sheet 'modern', part 'xl/worksheets/sheet1.xml')
+rename-sheets-excel.xlsx: remove EditRefused: it cites a removed Sheet, Cells that are deleted or pushed off the end of the Sheet, or a defined name, a table or a pivot table that goes with them (sheet 'use', cell A7)
+rename-sheets.xlsx: remove EditRefused: it cites a removed Sheet, Cells that are deleted or pushed off the end of the Sheet, or a defined name, a table or a pivot table that goes with them (sheet 'use', cell A7)
+unread-contents-modern.xlsx: remove EditRefused: it cites a removed Sheet, Cells that are deleted or pushed off the end of the Sheet, or a defined name, a table or a pivot table that goes with them (sheet 'modern', part 'xl/worksheets/sheet1.xml')

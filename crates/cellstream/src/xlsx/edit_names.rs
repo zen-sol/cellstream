@@ -3,18 +3,22 @@
 //! The list in `docProps/app.xml` is in [`edit_titles`](super::edit_titles).
 
 use std::borrow::Cow;
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::io::{self, BufRead, Write};
 
 use super::edit_removed::Removal;
+use super::formula_text;
 use super::package::{
     CHART_NS, MAIN_NS, PACKAGE_RELATIONSHIPS_NS, RELATIONSHIPS_NS, SPREADSHEET_DRAWING_NS,
 };
-use super::rewrite::location;
+use super::rewrite::{cannot_shift, location, shifted};
 use super::sheet::parse_reference;
 use super::unread::{CHARTEX_NS, X14_NS};
 use super::xstring::{decode_xstring, push_xstring};
-use crate::formula::{MAX_FORMULA_UNITS, Unreadable, rename_place, rename_sheets, uses_gone_name};
+use crate::formula::{
+    Given, Holder, MAX_FORMULA_UNITS, Stuck, cites_moved, follow_moves, rename_place,
+    rename_sheets, uses_gone_name,
+};
 use crate::memory::{Charge, MemoryBudget};
 use crate::sheet_name::{Cited, Now, Renames};
 use crate::xml::push_text;
@@ -182,56 +186,85 @@ pub(super) struct Source<'a> {
     pub(super) gone: &'a Removal,
     /// Whether the changes write anew the Cell at a row and a column.
     pub(super) changed: &'a dyn Fn(u32, u32) -> bool,
+    /// Where the Cell that is now at a row and a column was in the file.
+    pub(super) old: &'a dyn Fn(u32, u32) -> (u32, u32),
 }
 
-/// The text of `<f>` of `text`, of the Sheet numbered `sheet` if it is known,
-/// given when the first `known` of `renames` were made, after the others.
+/// The text of `<f>` of `text`, `given` before the last names of the Sheets
+/// and the last insertions and deletions, after all of them.
 ///
 /// # Errors
 ///
 /// [`ErrorKind::EditRefused`], without the place, for one that cannot be
 /// written again.
-pub(super) fn rename_formula(
-    text: &str,
-    renames: &Renames,
-    known: usize,
-    sheet: Option<usize>,
-) -> Result<Cited<String>> {
-    let new = uses_gone_name(text, renames, known, sheet).and_then(|gone| {
-        if gone {
-            return Ok(Cited::Gone);
+pub(super) fn rename_formula(text: &str, given: &Given<'_>) -> Result<Cited<String>> {
+    let new = match renamed(text, given) {
+        Ok(new) => new,
+        Err(Stuck::Unreadable) if given.is_moved() || given.renames.is_mentioned(text) => {
+            return Err(refused(
+                "a Formula that may cite a renamed or removed Sheet, or Cells that moved, cannot \
+                 be read",
+            ));
         }
-        rename_sheets(text, renames, known)
-    });
-    match new {
-        Ok(Cited::New(new)) if new.encode_utf16().count() > MAX_FORMULA_UNITS => Err(refused(
-            "a Formula that cites a renamed Sheet is longer than the 8,192 characters of Excel \
-             with the new name",
-        )),
-        Ok(new) => Ok(new),
-        Err(Unreadable) if renames.is_mentioned(text) => Err(refused(
-            "a Formula that seems to cite a renamed or removed Sheet cannot be read",
-        )),
-        Err(Unreadable) => Ok(Cited::Same),
+        Err(Stuck::Unreadable) => Cited::Same,
+        Err(Stuck::Apart) => {
+            return Err(refused(
+                "it cites the same Cells of many Sheets, or of the Sheet that uses it, and the \
+                 rows and columns inserted or deleted do not move them in the same way in all of \
+                 them",
+            ));
+        }
+    };
+    if let Cited::New(new) = &new
+        && new.encode_utf16().count() > MAX_FORMULA_UNITS
+    {
+        return Err(refused(
+            "a Formula that cites a renamed Sheet, or Cells that moved, is longer than the 8,192 \
+             characters of Excel once it follows them",
+        ));
     }
+    Ok(new)
+}
+
+fn renamed(text: &str, given: &Given<'_>) -> std::result::Result<Cited<String>, Stuck> {
+    let Given { renames, names, .. } = *given;
+    if uses_gone_name(text, renames, names, given.sheet)? {
+        return Ok(Cited::Gone);
+    }
+    let moved = if given.is_moved() {
+        follow_moves(text, given)?
+    } else {
+        Cited::Same
+    };
+    let moved = match moved {
+        Cited::Gone => return Ok(Cited::Gone),
+        Cited::New(moved) => moved,
+        Cited::Same => return Ok(rename_sheets(text, renames, names)?),
+    };
+    Ok(match rename_sheets(&moved, renames, names)? {
+        Cited::Same => Cited::New(moved),
+        new => new,
+    })
 }
 
 fn refused(why: &str) -> Error {
     Error::new(ErrorKind::EditRefused, why)
 }
 
-/// The error of what cites a removed Sheet, without the place.
+/// The error of what cites a removed Sheet or deleted Cells, without the
+/// place.
 pub(crate) fn cites_gone() -> Error {
     refused(
-        "it cites a removed Sheet, or a defined name, a table or a pivot table that goes with it",
+        "it cites a removed Sheet, Cells that are deleted or pushed off the end of the Sheet, or \
+         a defined name, a table or a pivot table that goes with them",
     )
 }
 
 /// The same for the defined name `name`, which stays.
 pub(crate) fn name_cites_gone(name: &str) -> Error {
     refused(&format!(
-        "the defined name {name:?} cites a removed Sheet and something else, or a name or a \
-         table that goes with it"
+        "the defined name {name:?} cites something else besides a removed Sheet or deleted \
+         Cells, or a name or a table that goes with them"
     ))
 }
 
@@ -241,13 +274,24 @@ struct Names<'a> {
 }
 
 impl Names<'_> {
-    /// `text` with the new names, as the XML has it. It is of the Sheet
-    /// numbered `sheet`, if that is known.
+    /// When and where a text of the part, which `holder` has, was given. It is
+    /// of the Sheet numbered `sheet`, if that is known.
+    fn given(&self, sheet: Option<usize>, holder: Holder) -> Given<'_> {
+        Given {
+            renames: self.of.renames,
+            names: 0,
+            moves: 0,
+            sheet,
+            holder,
+        }
+    }
+
+    /// `text` with the new names and places, as the XML has it.
     fn renamed(
         &self,
         citation: &Citation,
         text: &str,
-        sheet: Option<usize>,
+        (sheet, holder): (Option<usize>, Holder),
     ) -> Result<Cited<String>> {
         let text = if citation.xstring {
             decode_xstring(text)
@@ -259,7 +303,7 @@ impl Names<'_> {
         let now = |name: &str| renames.new_name(name);
         let is_gone = |name: &str| matches!(renames.now(name, 0), Some(Now::Gone(_)));
         let new = match citation.cite {
-            Cite::Formula => match rename_formula(&text, renames, 0, sheet)? {
+            Cite::Formula => match rename_formula(&text, &self.given(sheet, holder))? {
                 Cited::New(new) => Some(new),
                 Cited::Same => None,
                 Cited::Gone => return Ok(Cited::Gone),
@@ -344,7 +388,7 @@ impl Names<'_> {
                 continue;
             };
             let sheet = self.of.sheet.map(|(_, number)| number);
-            let new = self.renamed(&citation, &value, sheet)?;
+            let new = self.renamed(&citation, &value, (sheet, Holder::Formula))?;
             if matches!(new, Cited::Gone) {
                 return Err(cites_gone());
             }
@@ -408,13 +452,14 @@ const WITHOUT_PLACE: [&str; 5] = [
 /// The name of an element, and the row and column of the Cell that it is in.
 type Found = (String, Option<(u32, u32)>);
 
-/// The first element in the part read by `xml` that cites Cells, or leads to
-/// what does if the part has the relationships `of_moved`, a Sheet whose Cells
-/// move.
-// shortcut: whatever it cites, until 12.9c to 12.9f of #889 move it.
+/// The first element in the part read by `xml` that cites Cells and does not
+/// move yet: not a defined name, nor the Formula of a Cell, but for an array or
+/// a data table if the part `is_moved`, a Sheet whose Cells move. If the part
+/// has the relationships `of_moved`, one, also what leads to it.
+// shortcut: whatever it cites, until 12.9c2 to 12.9f of #889 move it.
 pub(super) fn first_citation<B: BufRead>(
     xml: &mut XmlReader<B>,
-    of_moved: bool,
+    (is_moved, of_moved): (bool, bool),
     budget: &mut MemoryBudget,
 ) -> Result<Option<Found>> {
     let (mut root, mut at) = (true, At::default());
@@ -435,7 +480,12 @@ pub(super) fn first_citation<B: BufRead>(
             }
         }
         at.start(&element)?;
-        let mut cites = text_of(&element, Within::Other).is_some();
+        let mut cites = if element.is(MAIN_NS, "f") {
+            let kind = element.attribute(None, "t")?;
+            is_moved && matches!(kind.as_deref(), Some("array" | "dataTable"))
+        } else {
+            !element.is(MAIN_NS, "definedName") && text_of(&element, Within::Other).is_some()
+        };
         let (names, citation) = attributes_of(&element)?;
         for name in names.iter().filter(|_| citation.cite != Cite::Own) {
             cites |= element.attribute(None, name)?.is_some_and(|value| {
@@ -478,6 +528,64 @@ struct Held {
     name: Option<String>,
     /// The defined name goes.
     goes: bool,
+    /// The tag that `raw` starts with, of a shared Formula while Cells move.
+    tag: Option<HeldTag>,
+}
+
+/// The start tag of a shared Formula, which may become one of its Cell.
+struct HeldTag {
+    /// Its length in the part.
+    length: usize,
+    /// That of a Formula of the Cell, and its end.
+    own: String,
+    end: String,
+}
+
+/// A group of shared Formulas ([ECMA-376-1] §18.3.1.40) while Cells move, by
+/// its master.
+struct Group {
+    /// Its text in the file, and where its Cell was.
+    text: String,
+    old: (u32, u32),
+    /// Its text and its Cell now, if it is left.
+    now: Option<(String, (u32, u32))>,
+    /// It cites no Cell that moved.
+    stays: bool,
+}
+
+/// The estimated bytes of a [`Group`] in its map, without its texts.
+const GROUP_ESTIMATE: usize = 2 * size_of::<(u32, Group)>();
+
+impl Group {
+    /// The Formula of its own of the Cell `cell`, one of the group without a
+    /// text; `Same` if it still has that of the master, as it is now.
+    fn child(&self, names: &Names<'_>, cell: (u32, u32)) -> Result<Cited<String>> {
+        let old = (names.of.old)(cell.0, cell.1);
+        let distance = |to: (u32, u32), from: (u32, u32)| {
+            let [to, from] = [to, from].map(|(row, column)| [i64::from(row), i64::from(column)]);
+            [to[0] - from[0], to[1] - from[1]]
+        };
+        if let Some((_, now)) = &self.now
+            && self.stays
+            && distance(old, self.old) == distance(cell, *now)
+        {
+            return Ok(Cited::Same);
+        }
+        let text = shifted(&self.text, self.old, old).ok_or_else(cannot_shift)?;
+        let sheet = names.of.sheet.map(|(_, number)| number);
+        let new = match rename_formula(&text, &names.given(sheet, Holder::Formula))? {
+            Cited::Same => text,
+            Cited::New(new) => new,
+            Cited::Gone => return Ok(Cited::Gone),
+        };
+        let master = self.now.as_ref();
+        if master.and_then(|(text, now)| shifted(text, *now, cell)) == Some(new.clone()) {
+            return Ok(Cited::Same);
+        }
+        let mut escaped = String::new();
+        push_xstring(&mut escaped, &new);
+        Ok(Cited::New(escaped))
+    }
 }
 
 /// Writes to `out` the part `of` read by `xml` with the new names of the
@@ -574,6 +682,8 @@ fn pass<B: BufRead>(
     // The `si` of the shared Formulas that cite a removed Sheet, and whose
     // master is written anew.
     let mut masters = BTreeSet::new();
+    // The groups of shared Formulas, only while Cells move.
+    let mut groups = HashMap::<u32, Group>::new();
     let mut defined_names = 0_usize;
     let mut changes = false;
     loop {
@@ -618,6 +728,7 @@ fn pass<B: BufRead>(
                         shared: if shared { number("si")? } else { None },
                         name: None,
                         goes: false,
+                        tag: None,
                     };
                     if element.is(MAIN_NS, "definedName") {
                         // [ECMA-376-1] §18.2.5: the place of the Sheet.
@@ -625,6 +736,17 @@ fn pass<B: BufRead>(
                         now.name = element.attribute(None, "name")?.map(Cow::into_owned);
                         now.goes = of.gone.names.contains(&defined_names);
                         defined_names += 1;
+                    }
+                    // Whether it stays shared is known once its text is read.
+                    if now.shared.is_some() && !of.renames.moves.is_empty() && depth == 5 {
+                        let own = element.start_tag(&["t", "si", "ref"], &[])?;
+                        let end = format!("</{}>", element.name());
+                        now.raw.extend_from_slice(xml.raw());
+                        let length = now.raw.len();
+                        charge.add(budget, length)?;
+                        now.tag = Some(HeldTag { length, own, end });
+                        held = Some(now);
+                        continue;
                     }
                     held = Some(now);
                     write(new.as_deref().map_or(xml.raw(), str::as_bytes))?;
@@ -645,21 +767,67 @@ fn pass<B: BufRead>(
                 if let Some(held) = held.take() {
                     // Those of a Cell come before the others of the Sheet.
                     let cell = at.cell.filter(|_| depth == 4);
-                    let mut cited = if held.goes {
-                        Cited::Same
-                    } else {
-                        names
-                            .renamed(&held.citation, &held.text, held.sheet)
-                            .map_err(|error| of.placed(error, cell))?
-                    };
+                    let is_changed = cell.is_some_and(|(row, column)| (of.changed)(row, column));
+                    let holder = held
+                        .name
+                        .as_deref()
+                        .map_or(Holder::Formula, Holder::of_name);
                     // The other Cells of a shared Formula have no text.
-                    let master = held.shared.filter(|_| cell.is_some());
-                    if held.text.trim().is_empty() && master.is_some_and(|si| masters.contains(&si))
-                    {
+                    let blank = held.text.trim().is_empty();
+                    let tag = held.tag.as_ref().zip(held.shared).zip(cell);
+                    let group = tag.and_then(|((_, si), _)| groups.get(&si));
+                    let cited = match (group.zip(cell), blank) {
+                        _ if held.goes => Ok(Cited::Same),
+                        (Some((group, cell)), true) if !is_changed => group.child(&names, cell),
+                        (Some(_), true) => Ok(Cited::Same),
+                        _ => names.renamed(&held.citation, &held.text, (held.sheet, holder)),
+                    };
+                    let mut cited = match cited {
+                        // The changes write it anew.
+                        Err(error) if is_changed && error.kind() == ErrorKind::EditRefused => {
+                            Cited::Gone
+                        }
+                        cited => cited.map_err(|error| of.placed(error, cell))?,
+                    };
+                    if let Some(((tag, si), place)) = tag {
+                        let mut kept = tag.length;
+                        if !blank && !groups.contains_key(&si) {
+                            let text = formula_text(&held.text);
+                            let given = names.given(held.sheet, Holder::Formula);
+                            let stays = !cites_moved(&text, &given).unwrap_or(true);
+                            let now = match rename_formula(&text, &given) {
+                                Ok(Cited::Same) => Some((text.clone(), place)),
+                                Ok(Cited::New(new)) => Some((new, place)),
+                                Ok(Cited::Gone) | Err(_) => None,
+                            };
+                            let bytes = now.as_ref().map_or(0, |(now, _)| now.len());
+                            let bytes = GROUP_ESTIMATE + text.len() + bytes;
+                            masters_charge
+                                .add(budget, bytes)
+                                .map_err(|error| of.placed(error, cell))?;
+                            let old = (of.old)(place.0, place.1);
+                            let group = Group {
+                                text,
+                                old,
+                                now,
+                                stays,
+                            };
+                            groups.insert(si, group);
+                        } else if blank && matches!(cited, Cited::New(_)) {
+                            write(tag.own.as_bytes())?;
+                            new = Some(tag.end.clone());
+                            kept = 0;
+                        }
+                        if matches!(cited, Cited::New(_)) {
+                            write(held.raw.get(..kept).unwrap_or_default())?;
+                        }
+                    }
+                    let master = held.shared.filter(|_| cell.is_some() && held.tag.is_none());
+                    if blank && master.is_some_and(|si| masters.contains(&si)) {
                         cited = Cited::Gone;
                     }
                     if matches!(cited, Cited::Gone) {
-                        if !cell.is_some_and(|(row, column)| (of.changed)(row, column)) {
+                        if !is_changed {
                             let error = match &held.name {
                                 Some(name) => name_cites_gone(name),
                                 None => cites_gone(),
@@ -672,11 +840,11 @@ fn pass<B: BufRead>(
                             masters_charge.add(budget, 4 * size_of::<u32>())?;
                         }
                     }
-                    let new = match &cited {
+                    let text = match &cited {
                         Cited::New(new) => new.as_bytes(),
                         Cited::Same | Cited::Gone => &held.raw,
                     };
-                    write(new)?;
+                    write(text)?;
                     changes |= matches!(cited, Cited::New(_));
                     charge.clear(budget);
                 }
