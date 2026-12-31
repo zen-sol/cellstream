@@ -23,16 +23,21 @@ final class StreamTest extends TestCase
     /** @return iterable<string, array{string, ?string}> */
     public static function paths(): iterable
     {
-        // Spec §7.2, $path.
-        yield 'an absolute path' => ['/tmp/a.xlsx', '/tmp/a.xlsx'];
-        yield 'a relative path' => ['a.xlsx', 'a.xlsx'];
-        yield 'a drive with a backslash' => ['C:\x.xlsx', 'C:\x.xlsx'];
-        yield 'a drive with a slash' => ['C:/x.xlsx', 'C:/x.xlsx'];
-        yield 'file://' => ['file:///tmp/a.xlsx', '/tmp/a.xlsx'];
-        yield 'FILE://, as PHP reads a scheme' => ['FILE:///tmp/a.xlsx', '/tmp/a.xlsx'];
-        yield 'file:// with more slashes' => ['file:////tmp/a.xlsx', '/tmp/a.xlsx'];
-        yield 'file://localhost/' => ['file://localhost/tmp/a.xlsx', '/tmp/a.xlsx'];
-        yield 'file://LOCALHOST/ with more slashes' => ['file://LOCALHOST///tmp/a.xlsx', '/tmp/a.xlsx'];
+        // Spec §7.2, $path. On Windows `/tmp` is on the drive of the current
+        // directory; elsewhere `C:` is a name like any other.
+        $directory = getcwd() . \DIRECTORY_SEPARATOR;
+        $windows = \PHP_OS_FAMILY === 'Windows';
+        $drive = $windows ? substr($directory, 0, 2) : '';
+        $relative = $windows ? '' : $directory;
+        yield 'an absolute path' => ['/tmp/a.xlsx', "$drive/tmp/a.xlsx"];
+        yield 'a relative path' => ['a.xlsx', "{$directory}a.xlsx"];
+        yield 'a drive with a backslash' => ['C:\x.xlsx', "{$relative}C:\\x.xlsx"];
+        yield 'a drive with a slash' => ['C:/x.xlsx', "{$relative}C:/x.xlsx"];
+        yield 'file://' => ['file:///tmp/a.xlsx', "$drive/tmp/a.xlsx"];
+        yield 'FILE://, as PHP reads a scheme' => ['FILE:///tmp/a.xlsx', "$drive/tmp/a.xlsx"];
+        yield 'file:// with more slashes' => ['file:////tmp/a.xlsx', "$drive/tmp/a.xlsx"];
+        yield 'file://localhost/' => ['file://localhost/tmp/a.xlsx', "$drive/tmp/a.xlsx"];
+        yield 'file://LOCALHOST/ with more slashes' => ['file://LOCALHOST///tmp/a.xlsx', "$drive/tmp/a.xlsx"];
         yield 'php://output' => ['php://output', null];
         yield 'php://stdin' => ['php://stdin', null];
         yield 'data://' => ['data://text/plain,abc', null];
@@ -66,7 +71,9 @@ final class StreamTest extends TestCase
     /** @return iterable<string, array{string, string}> */
     public static function windowsPaths(): iterable
     {
-        // Spec §7.2, the table of fopen() on Windows.
+        // Spec §7.2, the table of fopen() on Windows; a path without a drive
+        // is on that of the current directory.
+        $drive = substr((string) getcwd(), 0, 2);
         yield 'file:///C:/' => ['file:///C:/x.xlsx', 'C:/x.xlsx'];
         yield 'file:///c:/' => ['file:///c:/x.xlsx', 'c:/x.xlsx'];
         yield 'file:///C:\\' => ['file:///C:\x.xlsx', 'C:\x.xlsx'];
@@ -74,10 +81,10 @@ final class StreamTest extends TestCase
         yield 'file:////C:/' => ['file:////C:/x.xlsx', 'C:/x.xlsx'];
         yield 'file://localhost/C:/' => ['file://localhost/C:/x.xlsx', 'C:/x.xlsx'];
         yield 'file://LOCALHOST//C:/' => ['file://LOCALHOST//C:/x.xlsx', 'C:/x.xlsx'];
-        yield 'file:///C|/, not a drive' => ['file:///C|/x.xlsx', '/C|/x.xlsx'];
-        yield 'file://localhost/C|/, not a drive' => ['file://localhost/C|/x.xlsx', '/C|/x.xlsx'];
-        yield 'file:////host/share/, not UNC' => ['file:////host/share/x.xlsx', '/host/share/x.xlsx'];
-        yield 'file:///\\\\host\\share\\, not UNC' => ['file:///\\\\host\share\x.xlsx', '/\\\\host\share\x.xlsx'];
+        yield 'file:///C|/, not a drive' => ['file:///C|/x.xlsx', "$drive/C|/x.xlsx"];
+        yield 'file://localhost/C|/, not a drive' => ['file://localhost/C|/x.xlsx', "$drive/C|/x.xlsx"];
+        yield 'file:////host/share/, not UNC' => ['file:////host/share/x.xlsx', "$drive/host/share/x.xlsx"];
+        yield 'file:///\\\\host\\share\\, not UNC' => ['file:///\\\\host\share\x.xlsx', $drive . '/\\\\host\share\x.xlsx'];
     }
 
     #[DataProvider('windowsPaths')]

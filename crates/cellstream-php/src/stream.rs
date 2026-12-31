@@ -9,6 +9,7 @@ use std::os::raw::c_int;
 use std::path::PathBuf;
 use std::ptr::{self, NonNull};
 
+use ext_php_rs::alloc::efree;
 use ext_php_rs::ffi::{self, php_stream, zend_off_t, zend_resource};
 use ext_php_rs::prelude::*;
 
@@ -110,17 +111,59 @@ pub fn allowed_path(path: CString) -> io::Result<PathBuf> {
     os_path(path.into_bytes())
 }
 
-/// The bytes of a PHP string as a path: the path itself on Unix.
+/// The bytes of a PHP string as a path for the Core. A relative one starts
+/// from the directory of PHP: in a ZTS build each thread has its own, and the
+/// Core only knows that of the process. An empty path stays empty.
+///
+/// # Errors
+///
+/// `InvalidInput` for a path that is not UTF-8 on Windows.
+pub fn os_path(bytes: Vec<u8>) -> io::Result<PathBuf> {
+    let path = native_path(bytes)?;
+    if path.is_absolute() || path.as_os_str().is_empty() {
+        return Ok(path);
+    }
+    // Without a directory, such as a deleted one, the system says the error.
+    Ok(match current_dir() {
+        Some(dir) => dir.join(path),
+        None => path,
+    })
+}
+
+/// The directory `getcwd()` returns, even where `disable_functions` has it.
+fn current_dir() -> Option<PathBuf> {
+    // SAFETY: the string ends with NUL, a null buffer asks PHP to allocate the
+    // result, and PHP is running a script.
+    let dir = unsafe {
+        ffi::expand_filepath_with_mode(
+            c".".as_ptr(),
+            ptr::null_mut(),
+            ptr::null(),
+            0,
+            c_int::try_from(ffi::CWD_EXPAND).unwrap_or_default(),
+        )
+    };
+    if dir.is_null() {
+        return None;
+    }
+    // SAFETY: the string PHP just allocated, which ends with NUL.
+    let bytes = unsafe { CStr::from_ptr(dir) }.to_bytes().to_vec();
+    // SAFETY: allocated by PHP's memory manager, and not used after this.
+    unsafe { efree(dir.cast()) };
+    native_path(bytes).ok()
+}
+
+/// The bytes of a PHP string as they are: the path itself on Unix.
 #[cfg(unix)]
 #[expect(clippy::unnecessary_wraps, reason = "fails on Windows")]
-pub fn os_path(bytes: Vec<u8>) -> io::Result<PathBuf> {
+fn native_path(bytes: Vec<u8>) -> io::Result<PathBuf> {
     use std::os::unix::ffi::OsStringExt;
     Ok(std::ffi::OsString::from_vec(bytes).into())
 }
 
-/// The bytes of a PHP string as a path: UTF-8 on Windows.
+/// The bytes of a PHP string as they are: UTF-8 on Windows.
 #[cfg(not(unix))]
-pub fn os_path(bytes: Vec<u8>) -> io::Result<PathBuf> {
+fn native_path(bytes: Vec<u8>) -> io::Result<PathBuf> {
     String::from_utf8(bytes)
         .map(PathBuf::from)
         .map_err(|error| io::Error::new(io::ErrorKind::InvalidInput, error))

@@ -264,7 +264,7 @@ final class ExportTest extends TestCase
         yield 'a password that is not UTF-8' => [['fromPassword' => "\xFF"], InvalidValue::class, '$fromPassword is not UTF-8'];
         yield 'a table that is not UTF-8' => [['table' => "\xFF"], InvalidValue::class, '$table is not UTF-8'];
         yield 'a table without a name' => [['table' => ''], InvalidUsage::class, 'cannot be the name of a table'];
-        yield 'a missing source' => [[], IoFailure::class, "cannot open 'missing.csv'"];
+        yield 'a missing source' => [[], IoFailure::class, "cannot open '" . getcwd() . \DIRECTORY_SEPARATOR . "missing.csv'"];
     }
 
     /**
