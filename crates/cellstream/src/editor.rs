@@ -4,13 +4,11 @@ use std::fs::File;
 use std::io::{Read, Seek, Write};
 use std::path::{Path, PathBuf};
 
-#[cfg(doc)]
-use crate::ErrorKind;
 use crate::memory::MemoryBudget;
 use crate::reader::{detect_format, open_file};
 use crate::{
-    CellInput, CellRange, DocumentProperties, EditOptions, Error, Format, Result, SaveOptions,
-    SheetInfo, SheetOptions, SheetSelector, Style, StyleId, csv, ods, xls, xlsx,
+    CellInput, CellRange, DocumentProperties, EditOptions, Error, ErrorKind, Format, Result,
+    SaveOptions, SheetInfo, SheetOptions, SheetSelector, Style, StyleId, csv, ods, xls, xlsx,
 };
 
 /// The path of an opened Workbook, fixed at the opening (spec §9.6).
@@ -372,6 +370,70 @@ impl<R: Read + Seek> Editor<R> {
             Self::Xls(editor) => editor.unmerge_cells(range),
             Self::Csv(editor) => editor.unmerge_cells(range),
         }
+    }
+
+    /// Inserts `count` empty rows before the row `row`, 0-based, of the current
+    /// Sheet; they look like the one above them. Each change of an Editor
+    /// counts after the ones before it, and what they gave goes with the Cells
+    /// that move. The Cached Results go.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::UnsupportedFormat`] for ods, xls and csv, for now, and
+    /// those of [`xlsx::Editor::insert_rows`].
+    pub fn insert_rows(&mut self, row: u32, count: u32) -> Result<()> {
+        match self {
+            Self::Xlsx(editor) => editor.insert_rows(row, count),
+            _ => Err(Self::no_moves()),
+        }
+    }
+
+    /// Deletes `count` rows from the row `row` on, 0-based, of the current
+    /// Sheet, with all that is in them.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::UnsupportedFormat`] for ods, xls and csv, for now, and
+    /// those of [`xlsx::Editor::delete_rows`].
+    pub fn delete_rows(&mut self, row: u32, count: u32) -> Result<()> {
+        match self {
+            Self::Xlsx(editor) => editor.delete_rows(row, count),
+            _ => Err(Self::no_moves()),
+        }
+    }
+
+    /// Inserts `count` empty columns before the column `column`, 0-based, of
+    /// the current Sheet; they look like the one to their left.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::UnsupportedFormat`] for ods, xls and csv, for now, and
+    /// those of [`xlsx::Editor::insert_columns`].
+    pub fn insert_columns(&mut self, column: u16, count: u16) -> Result<()> {
+        match self {
+            Self::Xlsx(editor) => editor.insert_columns(column, count),
+            _ => Err(Self::no_moves()),
+        }
+    }
+
+    /// Deletes `count` columns from the column `column` on, 0-based, of the
+    /// current Sheet, with all that is in them.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::UnsupportedFormat`] for ods, xls and csv, for now, and
+    /// those of [`xlsx::Editor::delete_columns`].
+    pub fn delete_columns(&mut self, column: u16, count: u16) -> Result<()> {
+        match self {
+            Self::Xlsx(editor) => editor.delete_columns(column, count),
+            _ => Err(Self::no_moves()),
+        }
+    }
+
+    /// The error of the File Formats whose rows and columns do not move yet.
+    fn no_moves() -> Error {
+        let why = "for now rows and columns are inserted and deleted only in an xlsx";
+        Error::new(ErrorKind::UnsupportedFormat, why)
     }
 
     /// Changes the Document Properties of the Workbook that `properties` has,

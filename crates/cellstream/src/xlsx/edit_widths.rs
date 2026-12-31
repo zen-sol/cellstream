@@ -13,6 +13,7 @@ use super::sheet::{col_span, default_width};
 use crate::columns::{DigitWidth, check_new_widths};
 use crate::grid::Grid;
 use crate::memory::{Charge, MemoryBudget};
+use crate::moves::Move;
 use crate::reader::WidthRange;
 use crate::xml_reader::{Element, XmlEvent, XmlReader, xsd_boolean};
 use crate::{Location, Result};
@@ -36,6 +37,31 @@ impl NewWidths {
     /// Changes the default width, `None` for the standard one.
     pub(crate) fn set_default(&mut self, width: Option<f64>) {
         self.default = Some(width.unwrap_or(STANDARD));
+    }
+
+    /// The widths that the columns inserted by `change` take from the one before
+    /// them. A hidden one gives nothing, as in Excel.
+    pub(crate) fn inserted(&self, change: Move) -> impl Iterator<Item = (u16, Option<f64>)> {
+        let before = change.at.checked_sub(1).filter(|_| change.inserts);
+        let before = before.and_then(|before| u16::try_from(before).ok());
+        let width = before.and_then(|before| self.columns.get(&before).copied());
+        let width = width.filter(|width| width.is_none_or(|width| width > 0.0));
+        let new = change.at..change.at + change.count;
+        let new = new.filter_map(|column| u16::try_from(column).ok());
+        width
+            .into_iter()
+            .flat_map(move |width| new.clone().map(move |column| (column, width)))
+    }
+
+    /// Makes `change`, of columns.
+    pub(crate) fn move_columns(&mut self, change: Move) {
+        let new: Vec<_> = self.inserted(change).collect();
+        let columns = std::mem::take(&mut self.columns).into_iter();
+        let moved = columns.filter_map(|(column, width)| {
+            let column = change.place(column.into())?;
+            Some((u16::try_from(column).ok()?, width))
+        });
+        self.columns = moved.chain(new).collect();
     }
 }
 

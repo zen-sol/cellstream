@@ -396,6 +396,75 @@ pub(super) fn has_controls(vml: &mut impl BufRead) -> io::Result<bool> {
     Ok(false)
 }
 
+/// How the relationships of a Sheet to what has no place in it end.
+const WITHOUT_PLACE: [&str; 5] = [
+    "/printerSettings",
+    "/image",
+    "/customProperty",
+    "/vmlDrawing",
+    "/hyperlink",
+];
+
+/// The name of an element, and the row and column of the Cell that it is in.
+type Found = (String, Option<(u32, u32)>);
+
+/// The first element in the part read by `xml` that cites Cells, or leads to
+/// what does if the part has the relationships `of_moved`, a Sheet whose Cells
+/// move.
+// shortcut: whatever it cites, until 12.9c to 12.9f of #889 move it.
+pub(super) fn first_citation<B: BufRead>(
+    xml: &mut XmlReader<B>,
+    of_moved: bool,
+    budget: &mut MemoryBudget,
+) -> Result<Option<Found>> {
+    let (mut root, mut at) = (true, At::default());
+    loop {
+        let element = match xml.next(budget) {
+            // Whatever it is, it is not one that cites a Sheet.
+            Err(error) if root && error.kind() == ErrorKind::Corrupt => return Ok(None),
+            event => match event? {
+                XmlEvent::Start(element) => element,
+                XmlEvent::Eof => return Ok(None),
+                XmlEvent::Text(_) | XmlEvent::End | XmlEvent::Other => continue,
+            },
+        };
+        if std::mem::take(&mut root) {
+            let known = ROOTS.iter().any(|(ns, root)| element.is(ns, root));
+            if !known && element.name() != "xml" {
+                return Ok(None);
+            }
+        }
+        at.start(&element)?;
+        let mut cites = text_of(&element, Within::Other).is_some();
+        let (names, citation) = attributes_of(&element)?;
+        for name in names.iter().filter(|_| citation.cite != Cite::Own) {
+            cites |= element.attribute(None, name)?.is_some_and(|value| {
+                match citation.cite {
+                    Cite::Target => value.starts_with('#'),
+                    // A number of a conditional format cites nothing.
+                    _ => !value.is_empty() && value.trim().parse::<f64>().is_err(),
+                }
+            });
+        }
+        let mut what = element.name().to_owned();
+        if element.is(PACKAGE_RELATIONSHIPS_NS, "Relationship")
+            && let Some(kind) = element.attribute(None, "Type")?
+            && (kind.ends_with("/revisionHeaders")
+                || of_moved && !WITHOUT_PLACE.iter().any(|known| kind.ends_with(known)))
+        {
+            cites = true;
+            kind.rsplit('/')
+                .next()
+                .unwrap_or_default()
+                .clone_into(&mut what);
+        }
+        if cites {
+            let cell = at.cell.filter(|_| element.is(MAIN_NS, "f"));
+            return Ok(Some((what, cell)));
+        }
+    }
+}
+
 /// A text that may take new names, until its element ends.
 struct Held {
     citation: Citation,

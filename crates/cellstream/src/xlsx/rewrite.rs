@@ -38,6 +38,9 @@ pub(super) struct Change {
     /// How many Sheets had been renamed when it was given: it cites them by
     /// the names they had then.
     pub(super) renames: usize,
+    /// How many times rows or columns had been inserted or deleted when it was
+    /// given: its Formula cites the places of then.
+    pub(super) moves: usize,
     /// The Formula has a `LET` or a `LAMBDA`.
     pub(super) parameters: bool,
     /// The kind and the range of an array Formula.
@@ -64,16 +67,28 @@ pub(super) enum Written {
 
 impl Change {
     /// That of a Cell emptied with the array it is of.
-    fn empty() -> Self {
+    pub(super) fn empty() -> Self {
         Self {
             style: None,
             formula: None,
             renames: 0,
+            moves: 0,
             parameters: false,
             array: None,
             value: Written::Empty,
             date_format: None,
         }
+    }
+
+    /// That of an empty Cell which looks like this one, if this gives it
+    /// something to look like.
+    pub(super) fn look(&self) -> Option<Self> {
+        let look = Self {
+            style: self.style,
+            date_format: self.date_format,
+            ..Self::empty()
+        };
+        look.creates().then_some(look)
     }
 
     /// The bytes of its texts in the Memory Budget.
@@ -176,7 +191,10 @@ impl Change {
 
     /// Whether it makes a Cell that is not there.
     pub(super) fn creates(&self) -> bool {
-        self.style.is_some() || self.formula.is_some() || !matches!(self.value, Written::Empty)
+        self.style.is_some()
+            || self.date_format.is_some()
+            || self.formula.is_some()
+            || !matches!(self.value, Written::Empty)
     }
 }
 

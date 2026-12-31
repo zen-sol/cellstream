@@ -3707,6 +3707,82 @@ function Build-RemoveSheets {
     $log['removeSheets'] = $shown
 }
 
+# --- insert-cells (#889 12.9b) ----------------------------------------------
+# What new rows and columns look like, and what goes with the deleted ones:
+# the same file before and after. Then what Excel refuses at the end of the
+# grid, in the log only.
+function Step-InsertCells($wb) {
+    $r = $wb.Worksheets.Item('rows')
+    # From the bottom, so that each number is that of the file.
+    foreach ($row in 12, 10, 8, 6, 4) { [void]$r.Rows.Item($row).Insert() }
+    [void]$r.Range('3:4').Insert(); [void]$r.Rows.Item(1).Insert()
+    $c = $wb.Worksheets.Item('columns')
+    foreach ($column in 12, 10, 8, 6, 4) { [void]$c.Columns.Item($column).Insert() }
+    [void]$c.Range('C:D').Insert(); [void]$c.Columns.Item(1).Insert()
+    $d = $wb.Worksheets.Item('delete')
+    [void]$d.Range('3:4').Delete(); [void]$d.Columns.Item(2).Delete(); [void]$d.Rows.Item(1).Delete()
+}
+function Build-InsertCells {
+    $wb = $xl.Workbooks.Add(); $wb.RemovePersonalInformation = $true
+    while ($wb.Worksheets.Count -lt 3) { [void]$wb.Worksheets.Add($Missing, $wb.Worksheets.Item($wb.Worksheets.Count)) }
+    $r = $wb.Worksheets.Item(1); $r.Name = 'rows'; $c = $wb.Worksheets.Item(2); $c.Name = 'columns'; $d = $wb.Worksheets.Item(3); $d.Name = 'delete'
+    foreach ($i in 1..13) { $r.Cells.Item($i, 1).Value2 = "r$i"; $c.Cells.Item(1, $i).Value2 = "c$i" }
+    # 2: Cells of every kind of Style and a height.
+    $r.Range('B2').Interior.Color = 255; $r.Range('C2').Value2 = 45000; $r.Range('C2').NumberFormat = 'yyyy\-mm\-dd'
+    $r.Range('D2').Value2 = 'b'; $r.Range('D2').Font.Bold = $true; $r.Range('E2').Borders.LineStyle = $xlContinuous; $r.Rows.Item(2).RowHeight = 40
+    $c.Range('B2').Interior.Color = 255; $c.Range('B3').Value2 = 45000; $c.Range('B3').NumberFormat = 'yyyy\-mm\-dd'
+    $c.Range('B4').Value2 = 'b'; $c.Range('B4').Font.Bold = $true; $c.Range('B5').Borders.LineStyle = $xlContinuous; $c.Columns.Item(2).ColumnWidth = 30
+    # 3: the whole row or column, with a Cell of another Style; 5: hidden; 7: of
+    # a group; 9: with the whole column or row of another Style; 11: nothing but
+    # the width or the height.
+    $r.Rows.Item(3).Interior.Color = 65280; $r.Range('C3').Interior.Color = 255; $r.Rows.Item(5).Hidden = $true; $r.Rows.Item(7).OutlineLevel = 2
+    $c.Columns.Item(3).Interior.Color = 65280; $c.Range('C3').Interior.Color = 255; $c.Columns.Item(5).Hidden = $true; $c.Columns.Item(7).OutlineLevel = 2
+    $r.Columns.Item(7).Interior.Color = 16711680; $r.Range('G9').ClearFormats() | Out-Null; $r.Rows.Item(11).RowHeight = 30
+    $c.Rows.Item(7).Interior.Color = 16711680; $c.Range('I7').ClearFormats() | Out-Null; $c.Columns.Item(11).ColumnWidth = 20
+    foreach ($row in 1..6) { foreach ($column in 1..4) { $d.Cells.Item($row, $column).Value2 = "$row.$column" } }
+    $d.Range('B3').Interior.Color = 255; $d.Rows.Item(5).RowHeight = 33; $d.Columns.Item(2).ColumnWidth = 25; $d.Columns.Item(3).ColumnWidth = 12
+    Save-As $wb 'insert-cells.xlsx' $xlOpenXMLWorkbook
+    $wb.Close($false)
+    $wb = $xl.Workbooks.Open((Join-Path $Out 'insert-cells.xlsx'))
+    Step-InsertCells $wb
+    Save-As $wb 'insert-cells-excel.xlsx' $xlOpenXMLWorkbook
+    $wb.Close($false)
+
+    $shown = [ordered]@{}
+    $cases = [ordered]@{
+        'row: value in the last' = { param($s) $s.Range('C1048576').Value2 = 1 }
+        'row: colour in the last' = { param($s) $s.Range('C1048576').Interior.Color = 255 }
+        'row: colour of the whole last row' = { param($s) $s.Rows.Item(1048576).Interior.Color = 255 }
+        'row: height of the last' = { param($s) $s.Rows.Item(1048576).RowHeight = 40 }
+        'row: hidden last' = { param($s) $s.Rows.Item(1048576).Hidden = $true }
+        'row: colour of a whole column' = { param($s) $s.Columns.Item(3).Interior.Color = 255 }
+        'row: colour of the whole Sheet' = { param($s) $s.Cells.Interior.Color = 255 }
+        'row: value then emptied' = { param($s) $s.Range('C1048576').Value2 = 1; [void]$s.Range('C1048576').ClearContents() }
+        'column: value in the last' = { param($s) $s.Range('XFD3').Value2 = 1 }
+        'column: colour in the last' = { param($s) $s.Range('XFD3').Interior.Color = 255 }
+        'column: colour of the whole last column' = { param($s) $s.Columns.Item(16384).Interior.Color = 255 }
+        'column: width of the last' = { param($s) $s.Columns.Item(16384).ColumnWidth = 30 }
+        'column: hidden last' = { param($s) $s.Columns.Item(16384).Hidden = $true }
+        'column: colour of a whole row' = { param($s) $s.Rows.Item(3).Interior.Color = 255 }
+        'column: colour of the whole Sheet' = { param($s) $s.Cells.Interior.Color = 255 }
+        'column: width of the whole Sheet' = { param($s) $s.Cells.ColumnWidth = 20 }
+        'column: colour of the columns from C on' = { param($s) $s.Range('C:XFD').Interior.Color = 255 }
+    }
+    foreach ($name in $cases.Keys) {
+        $wb = $xl.Workbooks.Add(); $s = $wb.Worksheets.Item(1); $s.Range('A1').Value2 = 'a'
+        & $cases[$name] $s
+        $isRow = $name.StartsWith('row')
+        try {
+            if ($isRow) { [void]$s.Rows.Item(1).Insert() } else { [void]$s.Columns.Item(1).Insert() }
+            $last = if ($isRow) { $s.Range('C1048576') } else { $s.Range('XFD3') }
+            $new = $s.Range('A1')
+            $shown[$name] = "inserted; last: colour $($last.Interior.Color) height $($last.RowHeight) width $($last.ColumnWidth); new: colour $($new.Interior.Color)"
+        } catch { $shown[$name] = 'refused' }
+        $wb.Close($false)
+    }
+    $log['insertCells'] = $shown
+}
+
 # --- remove-sheets-xls (#889 12.8u) -----------------------------------------
 # remove-sheets.xlsx as an xls, before and after the same Sheet is removed.
 function Build-RemoveSheetsXls {
@@ -4610,6 +4686,7 @@ $builders = [ordered]@{
     'rename-sheets' = ${function:Build-RenameSheets}
     'rename-sheets-xls' = ${function:Build-RenameSheetsXls}
     'remove-sheets' = ${function:Build-RemoveSheets}
+    'insert-cells' = ${function:Build-InsertCells}
     'remove-sheets-xls' = ${function:Build-RemoveSheetsXls}
     'normal-font' = ${function:Build-NormalFont}
     'custom-properties' = ${function:Build-CustomProperties}

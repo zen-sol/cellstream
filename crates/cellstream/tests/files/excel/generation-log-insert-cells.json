@@ -1,0 +1,38 @@
+﻿{
+    "generatedAt":  "2026-12-31T13:18:42Z",
+    "excelVersion":  "16.0",
+    "excelBuild":  20625,
+    "uiLanguage":  1040,
+    "decimalSep":  ",",
+    "listSep":  ";",
+    "standardFont":  "Aptos Narrow 11",
+    "dpi":  96,
+    "columnWidths":  [
+
+                     ],
+    "notes":  [
+
+              ],
+    "insertCells":  {
+                        "row: value in the last":  "refused",
+                        "row: colour in the last":  "refused",
+                        "row: colour of the whole last row":  "inserted; last: colour 16777215 height 15 width 8.43; new: colour 16777215",
+                        "row: height of the last":  "inserted; last: colour 16777215 height 15 width 8.43; new: colour 16777215",
+                        "row: hidden last":  "inserted; last: colour 16777215 height 15 width 8.43; new: colour 16777215",
+                        "row: colour of a whole column":  "inserted; last: colour 255 height 15 width 8.43; new: colour 16777215",
+                        "row: colour of the whole Sheet":  "inserted; last: colour 255 height 15 width 8.43; new: colour 255",
+                        "row: value then emptied":  "inserted; last: colour 16777215 height 15 width 8.43; new: colour 16777215",
+                        "column: value in the last":  "refused",
+                        "column: colour in the last":  "refused",
+                        "column: colour of the whole last column":  "refused",
+                        "column: width of the last":  "inserted; last: colour 16777215 height 15 width 8.43; new: colour 16777215",
+                        "column: hidden last":  "inserted; last: colour 16777215 height 15 width 8.43; new: colour 16777215",
+                        "column: colour of a whole row":  "inserted; last: colour 255 height 15 width 8.43; new: colour 16777215",
+                        "column: colour of the whole Sheet":  "inserted; last: colour 255 height 15 width 8.43; new: colour 255",
+                        "column: width of the whole Sheet":  "inserted; last: colour 16777215 height 15 width 20; new: colour 16777215",
+                        "column: colour of the columns from C on":  "inserted; last: colour 255 height 15 width 8.43; new: colour 255"
+                    },
+    "failed":  [
+
+               ]
+}

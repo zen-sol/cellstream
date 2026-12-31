@@ -15,8 +15,9 @@ use super::rewrite::{
     check_merged, location, merge_range, row_number, union,
 };
 use super::tables::Table;
-use crate::grid::MAX_ROW;
+use crate::grid::{MAX_COLUMN, MAX_ROW};
 use crate::memory::{Charge, MemoryBudget};
+use crate::moves::{Axis, Line, MOVE_ESTIMATE, Move, full};
 use crate::process::Owned;
 use crate::sheet_name::Renames;
 use crate::temp::TempFile;
@@ -49,6 +50,11 @@ pub(super) struct NewRows {
     /// of the Cells that they make.
     bounds: Option<[u32; 4]>,
     pub(super) needs: Needs,
+    /// Where the columns of the rows before each count are: those given after
+    /// it have other ones.
+    columns: Vec<(u32, Axis)>,
+    /// A Formula was given before rows or columns were inserted or deleted.
+    pub(super) outdated: bool,
 }
 
 impl NewRows {
@@ -61,7 +67,36 @@ impl NewRows {
             count: 0,
             bounds: None,
             needs: Needs::default(),
+            columns: Vec::new(),
+            outdated: false,
         }
+    }
+
+    /// The bytes that one more [`move_columns`](Self::move_columns) takes.
+    pub(super) fn move_estimate(&self) -> usize {
+        (self.columns.len() + 1) * MOVE_ESTIMATE
+    }
+
+    /// Inserts or deletes columns, as `change` says, in the rows added so far.
+    pub(super) fn move_columns(&mut self, change: Move) {
+        if self.columns.last().map(|(end, _)| *end) != Some(self.count) {
+            let columns = Axis::new(MAX_COLUMN.into());
+            self.columns.push((self.count, columns));
+        }
+        for (_, columns) in &mut self.columns {
+            columns.apply(change);
+        }
+        self.bounds = self.bounds.and_then(|[top, left, bottom, right]| {
+            let columns = |column| u16::try_from(column).ok();
+            let range = CellRange::new(top, columns(left)?, bottom, columns(right)?)?;
+            let range = change.range(range, true)?;
+            Some([
+                top,
+                range.first_column().into(),
+                bottom,
+                range.last_column().into(),
+            ])
+        });
     }
 
     /// Adds a row of `cells`, by column.
@@ -118,6 +153,11 @@ impl NewRows {
             file: BufReader::new(file),
             next: first,
             end,
+            columns: self
+                .columns
+                .into_iter()
+                .map(|(end, columns)| (first + end, columns))
+                .collect(),
             bounds: self
                 .bounds
                 .map(|[top, left, bottom, right]| [first + top, left, first + bottom, right]),
@@ -134,6 +174,8 @@ pub(super) struct PlacedRows {
     /// The row that is read next, and the one after the last.
     next: u32,
     end: u32,
+    /// Where the columns of the rows before each row are.
+    columns: VecDeque<(u32, Axis)>,
     /// The first and last row and column of the Cells that they make.
     pub(super) bounds: Option<[u32; 4]>,
     /// The merges that end at these rows or below, by their first row.
@@ -172,9 +214,37 @@ impl PlacedRows {
             return Ok(());
         }
         self.next += 1;
+        while self.columns.front().is_some_and(|(end, _)| *end <= row) {
+            self.columns.pop_front();
+        }
         let (mut cells, mut arrays) = (Vec::new(), Vec::new());
-        for _ in 0..read_u32(&mut self.file).map_err(read_failed)? {
-            let (column, mut change) = read_cell(&mut self.file, row).map_err(read_failed)?;
+        // The new Cells that look like the last one read.
+        let mut like = Vec::new().into_iter();
+        let mut left = read_u32(&mut self.file).map_err(read_failed)?;
+        loop {
+            let next = like.next();
+            let (column, mut change) = if let Some(next) = next {
+                next
+            } else if left > 0 {
+                left -= 1;
+                let (column, change) = read_cell(&mut self.file, row).map_err(read_failed)?;
+                match self.columns.front() {
+                    Some((_, columns)) => {
+                        let at = u32::from(column);
+                        let count: u32 = columns.of(at, at).map(|piece| piece.count).sum();
+                        let bytes = usize::try_from(count).unwrap_or(usize::MAX);
+                        let bytes = bytes.saturating_mul(size_of::<(u16, Change)>());
+                        self.charge.add(budget, bytes)?;
+                        like = placed(columns, column, change)
+                            .map_err(|error| error.with_location(location(sheet, row, at)))?
+                            .into_iter();
+                        continue;
+                    }
+                    None => (column, change),
+                }
+            } else {
+                break;
+            };
             let column = u32::from(column);
             change
                 .rename(renames, index)
@@ -205,6 +275,35 @@ impl PlacedRows {
     pub(super) fn release(&mut self, budget: &mut MemoryBudget) {
         self.charge.clear(budget);
     }
+}
+
+/// The Cell `change` of an added row, given for `column`, where `columns` says
+/// it is now, if it is left, and the empty ones of the new columns that look
+/// like it.
+///
+/// # Errors
+///
+/// [`ErrorKind::EditRefused`], without the place, for one that fell off the
+/// end of the grid.
+fn placed(columns: &Axis, column: u16, change: Change) -> Result<Vec<(u16, Change)>> {
+    let column = u32::from(column);
+    let (own, copy) = columns.fell(column, column);
+    let look = change.look();
+    if own && change.creates() || copy && look.is_some() {
+        return Err(full(Line::Column));
+    }
+    let mut cells = Vec::new();
+    let mut own = Some(change);
+    for piece in columns.of(column, column) {
+        let places = piece.at..piece.at + piece.count;
+        let places = places.filter_map(|place| u16::try_from(place).ok());
+        if piece.new {
+            cells.extend(places.filter_map(|at| Some((at, look.clone()?))));
+        } else {
+            cells.extend(places.zip(own.take()));
+        }
+    }
+    Ok(cells)
 }
 
 /// Where the rows added to a Sheet start, and the merges of the part that may
@@ -465,6 +564,8 @@ fn read_cell(from: &mut impl Read, row: u32) -> io::Result<(u16, Change)> {
         style,
         formula,
         renames,
+        // [`NewRows`] knows whether a Formula is older than an insertion.
+        moves: 0,
         parameters: parameters == 1,
         array,
         value,

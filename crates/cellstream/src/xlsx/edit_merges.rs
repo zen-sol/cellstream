@@ -10,6 +10,7 @@ use super::rewrite::{Array, Arrays, Change, Part, Written, first_cell, location}
 use crate::grid::Grid;
 use crate::memory::{Charge, MemoryBudget};
 use crate::merges::{MergedRanges, intersects};
+use crate::moves::Move;
 use crate::xml_reader::Element;
 use crate::{CellRange, Error, ErrorKind, Result};
 
@@ -45,6 +46,53 @@ impl MergeChange {
             merges: false,
         }
     }
+
+    /// Makes `change` to the places of `all`, the changes given to `sheet` so
+    /// far, and gives the error of a merge that cannot take it, for `save`.
+    pub(crate) fn move_all(all: &mut Vec<Self>, change: Move, sheet: &str) -> Option<Error> {
+        // One that splits a merge given before does it now: the deletion may
+        // leave no Cell that both have.
+        let mut splits = Vec::new();
+        all.reverse();
+        all.retain(|one| {
+            if !one.merges {
+                splits.push(one.range);
+            }
+            !(one.merges && splits.iter().any(|range| intersects(*range, one.range)))
+        });
+        all.reverse();
+        let mut refused = None;
+        all.retain_mut(|one| {
+            let old = one.range;
+            let new = change.range(old, false);
+            if one.merges {
+                let first = change.place(change.lines(old).0);
+                if change.cuts(old) {
+                    refused
+                        .get_or_insert_with(|| change.full().with_location(first_cell(old, sheet)));
+                } else if new.is_some() && first.is_none() {
+                    refused.get_or_insert_with(|| headless(old, sheet));
+                }
+            }
+            let Some(new) = new else {
+                return false;
+            };
+            one.range = new;
+            let ends = (new.last_row(), new.last_column());
+            !one.merges || (new.first_row(), new.first_column()) != ends
+        });
+        refused
+    }
+}
+
+/// The error of the merge of `range`, whose first Cell is deleted, but not
+/// all of it.
+fn headless(range: CellRange, sheet: &str) -> Error {
+    let why = format!(
+        "the first Cell of the merge of {range}, which has its Value, cannot be deleted without \
+         the others"
+    );
+    Error::new(ErrorKind::EditRefused, why).with_location(first_cell(range, sheet))
 }
 
 /// What the changes do to the merges of a Worksheet part, or of the table of a

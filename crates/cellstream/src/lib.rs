@@ -27,6 +27,7 @@ mod iso8601;
 mod le;
 mod memory;
 mod merges;
+mod moves;
 mod number_format;
 mod number_text;
 pub mod ods;

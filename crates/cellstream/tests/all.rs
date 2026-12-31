@@ -27,6 +27,7 @@ mod editor_cells;
 mod editor_csv;
 mod editor_formulas;
 mod editor_merges;
+mod editor_moves;
 mod editor_ods;
 mod editor_ods_cells;
 mod editor_ods_formulas;

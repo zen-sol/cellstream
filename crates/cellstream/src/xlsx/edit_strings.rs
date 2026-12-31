@@ -139,6 +139,13 @@ impl Strings {
         Ok(self.existing.saturating_add(index))
     }
 
+    /// Takes the entries that the Cells marked in `other` used.
+    pub(super) fn drop_those_of(&mut self, other: Self) {
+        for (page, bits) in other.dropped.0 {
+            *self.dropped.0.entry(page).or_default() |= bits;
+        }
+    }
+
     /// The new entries, if there are any.
     fn new_entries(&self) -> Option<&SharedStrings> {
         self.added.as_ref().filter(|added| !added.is_empty())
