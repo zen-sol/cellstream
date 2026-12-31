@@ -1,0 +1,248 @@
+---
+source: crates/cellstream/tests/corpus.rs
+expression: refused.concat()
+---
+calamine/tests/OOM_alloc2.xls: add UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+calamine/tests/OOM_alloc2.xls: rename UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+calamine/tests/OOM_alloc2.xls: remove UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+calamine/tests/OOM_alloc2.xls: layout UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+calamine/tests/OOM_alloc3.xls: add Corrupt: the Compound File is broken: the directory chain leaves the file or loops
+calamine/tests/OOM_alloc3.xls: rename Corrupt: the Compound File is broken: the directory chain leaves the file or loops
+calamine/tests/OOM_alloc3.xls: remove Corrupt: the Compound File is broken: the directory chain leaves the file or loops
+calamine/tests/OOM_alloc3.xls: layout Corrupt: the Compound File is broken: the directory chain leaves the file or loops
+calamine/tests/any_sheets.xls: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet
+calamine/tests/biff5_defined_name_array_constant.xls: add UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+calamine/tests/biff5_defined_name_array_constant.xls: rename UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+calamine/tests/biff5_defined_name_array_constant.xls: remove UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+calamine/tests/biff5_defined_name_array_constant.xls: layout UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+calamine/tests/biff5_formula_ptg_ref.xls: add UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+calamine/tests/biff5_formula_ptg_ref.xls: rename UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+calamine/tests/biff5_formula_ptg_ref.xls: remove UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+calamine/tests/biff5_formula_ptg_ref.xls: layout UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+calamine/tests/biff5_truncated_defined_name.xls: add UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+calamine/tests/biff5_truncated_defined_name.xls: rename UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+calamine/tests/biff5_truncated_defined_name.xls: remove UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+calamine/tests/biff5_truncated_defined_name.xls: layout UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+calamine/tests/biff5_write.xls: add UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+calamine/tests/biff5_write.xls: rename UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+calamine/tests/biff5_write.xls: remove UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+calamine/tests/biff5_write.xls: layout UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+calamine/tests/boundsheet_offset_past_end.xls: add Corrupt: the xls is broken: the first substream is not the Globals Substream
+calamine/tests/boundsheet_offset_past_end.xls: rename Corrupt: the xls is broken: the first substream is not the Globals Substream
+calamine/tests/boundsheet_offset_past_end.xls: remove Corrupt: the xls is broken: the first substream is not the Globals Substream
+calamine/tests/boundsheet_offset_past_end.xls: layout Corrupt: the xls is broken: the first substream is not the Globals Substream
+calamine/tests/cfb_difat_oom.xls: add Corrupt: the Compound File is broken: the mini stream cutoff is not 4096
+calamine/tests/cfb_difat_oom.xls: rename Corrupt: the Compound File is broken: the mini stream cutoff is not 4096
+calamine/tests/cfb_difat_oom.xls: remove Corrupt: the Compound File is broken: the mini stream cutoff is not 4096
+calamine/tests/cfb_difat_oom.xls: layout Corrupt: the Compound File is broken: the mini stream cutoff is not 4096
+calamine/tests/cfb_dir_short_chunk_panic.xls: add Corrupt: the Compound File is broken: a structure is cut short by the end of the file
+calamine/tests/cfb_dir_short_chunk_panic.xls: rename Corrupt: the Compound File is broken: a structure is cut short by the end of the file
+calamine/tests/cfb_dir_short_chunk_panic.xls: remove Corrupt: the Compound File is broken: a structure is cut short by the end of the file
+calamine/tests/cfb_dir_short_chunk_panic.xls: layout Corrupt: the Compound File is broken: a structure is cut short by the end of the file
+calamine/tests/cfb_huge_sector_counts.xls: add Corrupt: the Compound File is broken: the mini stream cutoff is not 4096
+calamine/tests/cfb_huge_sector_counts.xls: rename Corrupt: the Compound File is broken: the mini stream cutoff is not 4096
+calamine/tests/cfb_huge_sector_counts.xls: remove Corrupt: the Compound File is broken: the mini stream cutoff is not 4096
+calamine/tests/cfb_huge_sector_counts.xls: layout Corrupt: the Compound File is broken: the mini stream cutoff is not 4096
+calamine/tests/dimensions_16_bytes.xls: add Corrupt: the xls is broken: a string ends before its characters
+calamine/tests/dimensions_16_bytes.xls: rename Corrupt: the xls is broken: a string ends before its characters
+calamine/tests/dimensions_16_bytes.xls: remove Corrupt: the xls is broken: a string ends before its characters
+calamine/tests/dimensions_16_bytes.xls: layout Corrupt: the xls is broken: a string ends before its characters
+calamine/tests/formula_references.xls: remove EditRefused: the Formula cites a removed Sheet, or a defined name that goes with it (sheet 'Sheet1', cell D8)
+calamine/tests/formula_sheet_names.xls: remove EditRefused: the Formula cites a removed Sheet, or a defined name that goes with it (sheet 'Sheet1', cell B20)
+calamine/tests/issues.xls: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet
+calamine/tests/malformed_format.xls: add UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+calamine/tests/malformed_format.xls: rename UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+calamine/tests/malformed_format.xls: remove UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+calamine/tests/malformed_format.xls: layout UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+calamine/tests/misc_biff5_parsing.xls: add UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+calamine/tests/misc_biff5_parsing.xls: rename UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+calamine/tests/misc_biff5_parsing.xls: remove UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+calamine/tests/misc_biff5_parsing.xls: layout UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+calamine/tests/optional_records.xls: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet
+calamine/tests/ptgexp-truncated-operand.xls: add UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+calamine/tests/ptgexp-truncated-operand.xls: rename UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+calamine/tests/ptgexp-truncated-operand.xls: remove UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+calamine/tests/ptgexp-truncated-operand.xls: layout UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+calamine/tests/short_bof.xls: add Corrupt: the xls is broken: a substream does not start with a BOF record
+calamine/tests/short_bof.xls: rename Corrupt: the xls is broken: a substream does not start with a BOF record
+calamine/tests/short_bof.xls: remove Corrupt: the xls is broken: a substream does not start with a BOF record
+calamine/tests/short_bof.xls: layout Corrupt: the xls is broken: a substream does not start with a BOF record
+calamine/tests/short_codepage.xls: add Corrupt: the xls is broken: the first substream is not the Globals Substream
+calamine/tests/short_codepage.xls: rename Corrupt: the xls is broken: the first substream is not the Globals Substream
+calamine/tests/short_codepage.xls: remove Corrupt: the xls is broken: the first substream is not the Globals Substream
+calamine/tests/short_codepage.xls: layout Corrupt: the xls is broken: the first substream is not the Globals Substream
+calamine/tests/short_externsheet.xls: add Corrupt: the xls is broken: the first substream is not the Globals Substream
+calamine/tests/short_externsheet.xls: rename Corrupt: the xls is broken: the first substream is not the Globals Substream
+calamine/tests/short_externsheet.xls: remove Corrupt: the xls is broken: the first substream is not the Globals Substream
+calamine/tests/short_externsheet.xls: layout Corrupt: the xls is broken: the first substream is not the Globals Substream
+calamine/tests/too_small.xls: add UnsupportedFormat: the content is not xls, xlsx or ods; csv must be declared
+calamine/tests/too_small.xls: rename UnsupportedFormat: the content is not xls, xlsx or ods; csv must be declared
+calamine/tests/too_small.xls: remove UnsupportedFormat: the content is not xls, xlsx or ods; csv must be declared
+calamine/tests/too_small.xls: layout UnsupportedFormat: the content is not xls, xlsx or ods; csv must be declared
+calamine/tests/vba.xls: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet
+calamine/tests/xls_cross_sheet_chart.xls: remove EditRefused: a chart cites a removed Sheet, or a defined name that goes with it (sheet 'Report')
+calamine/tests/xls_formula.xls: remove EditRefused: the Formula cites a removed Sheet, or a defined name that goes with it (sheet 'Sheet1', cell A3)
+phpspreadsheet/samples/templates/30templatebiff5.xls: add UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+phpspreadsheet/samples/templates/30templatebiff5.xls: rename UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+phpspreadsheet/samples/templates/30templatebiff5.xls: remove UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+phpspreadsheet/samples/templates/30templatebiff5.xls: layout UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+phpspreadsheet/tests/data/Reader/XLS/maccentraleurope.biff5.xls: add UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+phpspreadsheet/tests/data/Reader/XLS/maccentraleurope.biff5.xls: rename UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+phpspreadsheet/tests/data/Reader/XLS/maccentraleurope.biff5.xls: remove UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+phpspreadsheet/tests/data/Reader/XLS/maccentraleurope.biff5.xls: layout UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+phpspreadsheet/tests/data/Reader/XLS/oleloop.xls: add Corrupt: the Compound File is broken: version 0 is not 3 or 4
+phpspreadsheet/tests/data/Reader/XLS/oleloop.xls: rename Corrupt: the Compound File is broken: version 0 is not 3 or 4
+phpspreadsheet/tests/data/Reader/XLS/oleloop.xls: remove Corrupt: the Compound File is broken: version 0 is not 3 or 4
+phpspreadsheet/tests/data/Reader/XLS/oleloop.xls: layout Corrupt: the Compound File is broken: version 0 is not 3 or 4
+phpspreadsheet/tests/data/Reader/XLS/pwtest2.xls: add Encrypted: the xls is encrypted: reading it needs the password
+phpspreadsheet/tests/data/Reader/XLS/pwtest2.xls: rename Encrypted: the xls is encrypted: reading it needs the password
+phpspreadsheet/tests/data/Reader/XLS/pwtest2.xls: remove Encrypted: the xls is encrypted: reading it needs the password
+phpspreadsheet/tests/data/Reader/XLS/pwtest2.xls: layout Encrypted: the xls is encrypted: reading it needs the password
+phpspreadsheet/tests/data/Reader/XLS/visibility.xls: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet
+poi/poi-examples/src/main/java/org/apache/poi/examples/ss/formula/mortgage-calculation.xls: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet
+poi/test-data/spreadsheet/15228.xls: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet
+poi/test-data/spreadsheet/15556.xls: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet
+poi/test-data/spreadsheet/19599-1.xls: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet
+poi/test-data/spreadsheet/27349-vlookupAcrossSheets.xls: remove EditRefused: the Formula cites a removed Sheet, or a defined name that goes with it (sheet 'TEST', cell A2)
+poi/test-data/spreadsheet/27852.xls: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet
+poi/test-data/spreadsheet/29982.xls: remove EditRefused: no Sheet can be removed: the Workbook is shared, and the history of its changes cites the Sheets
+poi/test-data/spreadsheet/30070.xls: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet
+poi/test-data/spreadsheet/39234.xls: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet
+poi/test-data/spreadsheet/39634.xls: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet
+poi/test-data/spreadsheet/3dFormulas.xls: remove EditRefused: the Formula cites a removed Sheet, or a defined name that goes with it (sheet 'Sheet1', cell A7)
+poi/test-data/spreadsheet/44010-SingleChart.xls: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet
+poi/test-data/spreadsheet/44010-TwoCharts.xls: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet
+poi/test-data/spreadsheet/44593.xls: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet
+poi/test-data/spreadsheet/44840.xls: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet
+poi/test-data/spreadsheet/44891.xls: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet
+poi/test-data/spreadsheet/45761.xls: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet
+poi/test-data/spreadsheet/46515.xls: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet
+poi/test-data/spreadsheet/47034.xls: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet
+poi/test-data/spreadsheet/47847.xls: remove EditRefused: a data validation cites a removed Sheet, or a defined name that goes with it (sheet 'Input_File')
+poi/test-data/spreadsheet/48026.xls: remove EditRefused: no Sheet can be removed: the Workbook is shared, and the history of its changes cites the Sheets
+poi/test-data/spreadsheet/50020.xls: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet
+poi/test-data/spreadsheet/50939.xls: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet
+poi/test-data/spreadsheet/51535.xls: layout EditRefused: the Cell has a Value, which the new merge of IU65535:IV65536 would hide: empty the Cell to lose it (sheet 'Sheet1', cell IV65536)
+poi/test-data/spreadsheet/51832.xls: add Encrypted: the xls is encrypted: reading it needs the password
+poi/test-data/spreadsheet/51832.xls: rename Encrypted: the xls is encrypted: reading it needs the password
+poi/test-data/spreadsheet/51832.xls: remove Encrypted: the xls is encrypted: reading it needs the password
+poi/test-data/spreadsheet/51832.xls: layout Encrypted: the xls is encrypted: reading it needs the password
+poi/test-data/spreadsheet/53446.xls: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet
+poi/test-data/spreadsheet/56737.xls: remove EditRefused: the Formula cites a removed Sheet, or a defined name that goes with it (sheet 'Uses', cell C2)
+poi/test-data/spreadsheet/57231_MixedGasReport.xls: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet
+poi/test-data/spreadsheet/59074.xls: add UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+poi/test-data/spreadsheet/59074.xls: rename UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+poi/test-data/spreadsheet/59074.xls: remove UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+poi/test-data/spreadsheet/59074.xls: layout UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+poi/test-data/spreadsheet/59858.xls: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet
+poi/test-data/spreadsheet/60284.xls: add UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+poi/test-data/spreadsheet/60284.xls: rename UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+poi/test-data/spreadsheet/60284.xls: remove UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+poi/test-data/spreadsheet/60284.xls: layout UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+poi/test-data/spreadsheet/61045_govdocs1_626534.xls: add Corrupt: the xls is broken: a string ends before its characters
+poi/test-data/spreadsheet/61045_govdocs1_626534.xls: rename Corrupt: the xls is broken: a string ends before its characters
+poi/test-data/spreadsheet/61045_govdocs1_626534.xls: remove Corrupt: the xls is broken: a string ends before its characters
+poi/test-data/spreadsheet/61045_govdocs1_626534.xls: layout Corrupt: the xls is broken: a string ends before its characters
+poi/test-data/spreadsheet/61300.xls: add Corrupt: the xls is broken: the stream ends inside a record
+poi/test-data/spreadsheet/61300.xls: rename Corrupt: the xls is broken: the stream ends inside a record
+poi/test-data/spreadsheet/61300.xls: remove Corrupt: the xls is broken: the stream ends inside a record
+poi/test-data/spreadsheet/61300.xls: layout Corrupt: the xls is broken: the stream ends inside a record
+poi/test-data/spreadsheet/64130.xls: add UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+poi/test-data/spreadsheet/64130.xls: rename UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+poi/test-data/spreadsheet/64130.xls: remove UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+poi/test-data/spreadsheet/64130.xls: layout UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+poi/test-data/spreadsheet/Basic_Expense_Template_2011.xls: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet
+poi/test-data/spreadsheet/FormulaEvalTestData.xls: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet
+poi/test-data/spreadsheet/SimpleMacro.xls: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet
+poi/test-data/spreadsheet/SquareMacro.xls: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet
+poi/test-data/spreadsheet/StringContinueRecords.xls: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet
+poi/test-data/spreadsheet/WithCheckBoxes.xls: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet
+poi/test-data/spreadsheet/at.gv.land-oberoesterreich.www_cps_rde_xbcr_SID-4A1B954F-5C07F98E_ooe_stat_download_bp10.xls: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet
+poi/test-data/spreadsheet/cf9f845e73447b092477d0472402a5baea4b8c9f.xls: layout Corrupt: the SummaryInformation of the xls is broken: the header cannot be read (part 'SummaryInformation')
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-4651309315719168.xls: add Corrupt: the Compound File is broken: directory entry 2 has object type 0
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-4651309315719168.xls: rename Corrupt: the Compound File is broken: directory entry 2 has object type 0
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-4651309315719168.xls: remove Corrupt: the Compound File is broken: directory entry 2 has object type 0
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-4651309315719168.xls: layout Corrupt: the Compound File is broken: directory entry 2 has object type 0
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-4657005060816896.xls: add Corrupt: the Compound File is broken: directory entry 4 has object type 18
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-4657005060816896.xls: rename Corrupt: the Compound File is broken: directory entry 4 has object type 18
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-4657005060816896.xls: remove Corrupt: the Compound File is broken: directory entry 4 has object type 18
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-4657005060816896.xls: layout Corrupt: the Compound File is broken: directory entry 4 has object type 18
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-4734163573080064.xls: add Corrupt: the Compound File is broken: a stream chain has sector 13, outside the file
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-4734163573080064.xls: rename Corrupt: the Compound File is broken: a stream chain has sector 13, outside the file
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-4734163573080064.xls: remove Corrupt: the Compound File is broken: a stream chain has sector 13, outside the file
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-4734163573080064.xls: layout Corrupt: the Compound File is broken: a stream chain has sector 13, outside the file
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-4819588401201152.xls: add Corrupt: the Compound File is broken: a stream chain has sector 6, outside the file
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-4819588401201152.xls: rename Corrupt: the Compound File is broken: a stream chain has sector 6, outside the file
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-4819588401201152.xls: remove Corrupt: the Compound File is broken: a stream chain has sector 6, outside the file
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-4819588401201152.xls: layout Corrupt: the Compound File is broken: a stream chain has sector 6, outside the file
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-5175219985448960.xls: add Corrupt: the Compound File is broken: directory entry 17 has object type 44
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-5175219985448960.xls: rename Corrupt: the Compound File is broken: directory entry 17 has object type 44
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-5175219985448960.xls: remove Corrupt: the Compound File is broken: directory entry 17 has object type 44
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-5175219985448960.xls: layout Corrupt: the Compound File is broken: directory entry 17 has object type 44
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-5285517825277952.xls: add Corrupt: the DocumentSummaryInformation of the xls is broken: the property identifiers are past the property set (part 'DocumentSummaryInformation')
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-5285517825277952.xls: rename Corrupt: the DocumentSummaryInformation of the xls is broken: the property identifiers are past the property set (part 'DocumentSummaryInformation')
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-5285517825277952.xls: layout Corrupt: the DocumentSummaryInformation of the xls is broken: the property identifiers are past the property set (part 'DocumentSummaryInformation')
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-5436547081830400.xls: add Corrupt: the xls is broken: a string ends before its characters
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-5436547081830400.xls: rename Corrupt: the xls is broken: a string ends before its characters
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-5436547081830400.xls: remove Corrupt: the xls is broken: a string ends before its characters
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-5436547081830400.xls: layout Corrupt: the xls is broken: a string ends before its characters
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-5786329142919168.xls: add UnsupportedFormat: the Compound File has no Workbook stream: it is not an xls
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-5786329142919168.xls: rename UnsupportedFormat: the Compound File has no Workbook stream: it is not an xls
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-5786329142919168.xls: remove UnsupportedFormat: the Compound File has no Workbook stream: it is not an xls
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-5786329142919168.xls: layout UnsupportedFormat: the Compound File has no Workbook stream: it is not an xls
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-5816431116615680.xls: add Corrupt: the Compound File is broken: a structure is cut short by the end of the file
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-5816431116615680.xls: rename Corrupt: the Compound File is broken: a structure is cut short by the end of the file
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-5816431116615680.xls: remove Corrupt: the Compound File is broken: a structure is cut short by the end of the file
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-5816431116615680.xls: layout Corrupt: the Compound File is broken: a structure is cut short by the end of the file
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-5889658057523200.xls: add Corrupt: the xls is broken: a substream does not start with a BOF record
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-5889658057523200.xls: rename Corrupt: the xls is broken: a substream does not start with a BOF record
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-5889658057523200.xls: remove Corrupt: the xls is broken: a substream does not start with a BOF record
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-5889658057523200.xls: layout Corrupt: the xls is broken: a substream does not start with a BOF record
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-6137883240824832.xls: add Corrupt: the Compound File is broken: the mini sector shift is not 6
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-6137883240824832.xls: rename Corrupt: the Compound File is broken: the mini sector shift is not 6
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-6137883240824832.xls: remove Corrupt: the Compound File is broken: the mini sector shift is not 6
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-6137883240824832.xls: layout Corrupt: the Compound File is broken: the mini sector shift is not 6
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-6322470200934400.xls: add Corrupt: the Compound File is broken: a stream chain has sector 6, outside the file
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-6322470200934400.xls: rename Corrupt: the Compound File is broken: a stream chain has sector 6, outside the file
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-6322470200934400.xls: remove Corrupt: the Compound File is broken: a stream chain has sector 6, outside the file
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-6322470200934400.xls: layout Corrupt: the Compound File is broken: a stream chain has sector 6, outside the file
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-6483562584932352.xls: add Corrupt: the xls is broken: a substream does not start with a BOF record
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-6483562584932352.xls: rename Corrupt: the xls is broken: a substream does not start with a BOF record
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-6483562584932352.xls: remove Corrupt: the xls is broken: a substream does not start with a BOF record
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-6483562584932352.xls: layout Corrupt: the xls is broken: a substream does not start with a BOF record
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-6537773940867072.xls: add Corrupt: the Compound File is broken: a stream chain has sector 3, outside the file
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-6537773940867072.xls: rename Corrupt: the Compound File is broken: a stream chain has sector 3, outside the file
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-6537773940867072.xls: remove Corrupt: the Compound File is broken: a stream chain has sector 3, outside the file
+poi/test-data/spreadsheet/clusterfuzz-testcase-minimized-POIHSSFFuzzer-6537773940867072.xls: layout Corrupt: the Compound File is broken: a stream chain has sector 3, outside the file
+poi/test-data/spreadsheet/ex42570-20305.xls: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet
+poi/test-data/spreadsheet/ex44921-21902.xls: remove EditRefused: the Formula cites a removed Sheet, or a defined name that goes with it (sheet 'Mapping', cell M2)
+poi/test-data/spreadsheet/ex45046-21984.xls: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet
+poi/test-data/spreadsheet/ex45978-extraLinkTableSheets.xls: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet
+poi/test-data/spreadsheet/excelant.xls: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet
+poi/test-data/spreadsheet/external_name.xls: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet
+poi/test-data/spreadsheet/mortgage-calculation.xls: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet
+poi/test-data/spreadsheet/poi-fuzz.xls: layout Corrupt: the SummaryInformation of the xls is broken: the property set is past the stream (part 'SummaryInformation')
+poi/test-data/spreadsheet/rde.imf.ru_sites_default_files_rde_documents_vodootvedenie_2020.xlsb.xls: add Corrupt: the end of the ZIP central directory is broken: it is missing
+poi/test-data/spreadsheet/rde.imf.ru_sites_default_files_rde_documents_vodootvedenie_2020.xlsb.xls: rename Corrupt: the end of the ZIP central directory is broken: it is missing
+poi/test-data/spreadsheet/rde.imf.ru_sites_default_files_rde_documents_vodootvedenie_2020.xlsb.xls: remove Corrupt: the end of the ZIP central directory is broken: it is missing
+poi/test-data/spreadsheet/rde.imf.ru_sites_default_files_rde_documents_vodootvedenie_2020.xlsb.xls: layout Corrupt: the end of the ZIP central directory is broken: it is missing
+poi/test-data/spreadsheet/testEXCEL_3.xls: add UnsupportedFormat: the content is not xls, xlsx or ods; csv must be declared
+poi/test-data/spreadsheet/testEXCEL_3.xls: rename UnsupportedFormat: the content is not xls, xlsx or ods; csv must be declared
+poi/test-data/spreadsheet/testEXCEL_3.xls: remove UnsupportedFormat: the content is not xls, xlsx or ods; csv must be declared
+poi/test-data/spreadsheet/testEXCEL_3.xls: layout UnsupportedFormat: the content is not xls, xlsx or ods; csv must be declared
+poi/test-data/spreadsheet/testEXCEL_4.xls: add UnsupportedFormat: the content is not xls, xlsx or ods; csv must be declared
+poi/test-data/spreadsheet/testEXCEL_4.xls: rename UnsupportedFormat: the content is not xls, xlsx or ods; csv must be declared
+poi/test-data/spreadsheet/testEXCEL_4.xls: remove UnsupportedFormat: the content is not xls, xlsx or ods; csv must be declared
+poi/test-data/spreadsheet/testEXCEL_4.xls: layout UnsupportedFormat: the content is not xls, xlsx or ods; csv must be declared
+poi/test-data/spreadsheet/testEXCEL_5.xls: add UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+poi/test-data/spreadsheet/testEXCEL_5.xls: rename UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+poi/test-data/spreadsheet/testEXCEL_5.xls: remove UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+poi/test-data/spreadsheet/testEXCEL_5.xls: layout UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+poi/test-data/spreadsheet/testEXCEL_95.xls: add UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+poi/test-data/spreadsheet/testEXCEL_95.xls: rename UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+poi/test-data/spreadsheet/testEXCEL_95.xls: remove UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+poi/test-data/spreadsheet/testEXCEL_95.xls: layout UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+readxl/tests/testthat/sheets/biff5-label-records.xls: add UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+readxl/tests/testthat/sheets/biff5-label-records.xls: rename UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+readxl/tests/testthat/sheets/biff5-label-records.xls: remove UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read
+readxl/tests/testthat/sheets/biff5-label-records.xls: layout UnsupportedFormat: the xls is BIFF5 or earlier: only BIFF8 (Excel 97 and later) is read

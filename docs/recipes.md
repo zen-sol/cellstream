@@ -1,6 +1,6 @@
 # Recipes
 
-Common jobs in PHP. Each one works with `.xlsx`, `.xls`, `.ods` and `.csv`, except those that change an existing file, which is xlsx only for now: the extension of the file decides the format when you write, its content when you read (a csv must be declared).
+Common jobs in PHP. Each one works with `.xlsx`, `.xls`, `.ods` and `.csv`: the extension of the file decides the format when you write, its content when you read (a csv must be declared).
 
 - [Export a database query](#export-a-database-query)
 - [Send a file to the browser](#send-a-file-to-the-browser)
@@ -8,6 +8,7 @@ Common jobs in PHP. Each one works with `.xlsx`, `.xls`, `.ods` and `.csv`, exce
 - [Export a sheet to JSON, SQL, Markdown, XML or TSV](#export-a-sheet-to-json-sql-markdown-xml-or-tsv)
 - [Fill a template](#fill-a-template)
 - [Add rows to a log](#add-rows-to-a-log)
+- [Add a sheet to a workbook](#add-a-sheet-to-a-workbook)
 - [Files with a password](#files-with-a-password)
 - [Format a report](#format-a-report)
 - [Read and write a European csv](#read-and-write-a-european-csv)
@@ -191,6 +192,28 @@ $editor->save(); // over log.xlsx
 - There is no lock: if two processes change the same file at once, the rows of the one that saves first are lost. Let one process write, or take a lock with `flock()` on another file.
 - Rows just below a table of Excel without a totals row make it larger.
 - A csv works too: `Editor::open('log.csv', format: Format::Csv)`, with `csv: new CsvOptions(...)` for another delimiter or encoding. The rows that are there stay byte for byte.
+
+## Add a sheet to a workbook
+
+`Editor` also changes the sheets, the column widths, the merged cells and the document properties of an xlsx, xls or ods.
+
+```php
+use CellStream\{DocumentProperties, Editor};
+
+$editor = Editor::open('sales.xlsx');
+$editor->addSheet('December', columnWidths: [0 => 30], active: true, frozenRows: 1);
+$editor->appendRow(['Customer', 'Total']); // the new sheet is the current one
+$editor->appendRow(['Ada', 1280.5]);
+$editor->mergeCells('D1:E1');
+$editor->renameSheet('Summary', 'Year 2026'); // formulas that cite it follow
+$editor->removeSheet('Draft');
+$editor->setProperties(new DocumentProperties(title: 'Sales 2026'));
+$editor->save();
+```
+
+- Sheets are added after the last one.
+- A sheet that the rest of the file uses cannot be removed: see the [limits of editing](limitations.md#editing-with-editor).
+- A csv has one sheet and no widths, merged cells or properties.
 
 ## Files with a password
 

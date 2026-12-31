@@ -229,7 +229,12 @@ const SHEET_CHANGES: &[(&str, SheetChange)] = &[
         editor.set_column_widths(&[(0, Some(30.0)), (2, None)])?;
         editor.set_default_column_width(Some(12.0))?;
         // The far end of the grid, where no file has a table.
-        if let Some(range) = CellRange::new(1_048_574, 16_382, 1_048_575, 16_383) {
+        let (row, column) = if editor.format() == Format::Xls {
+            XLS_NEW
+        } else {
+            NEW
+        };
+        if let Some(range) = CellRange::new(row - 1, column - 1, row, column) {
             editor.merge_cells(range)?;
             editor.unmerge_cells(range)?;
             editor.merge_cells(range)?;
@@ -242,10 +247,11 @@ const SHEET_CHANGES: &[(&str, SheetChange)] = &[
     }),
 ];
 
-// Spec §9.6, §12 (#889 12.8h, 12.8o): each xlsx, xlsm, ods and ots of the
-// fixtures and of the corpus with its Sheets, widths, merged Cells and
-// properties changed, each change by an Editor of its own. What the Editor
-// refuses is the snapshot.
+// Spec §9.6, §12 (#889 12.8h, 12.8o, 12.8w): each file of the fixtures and of
+// the corpus that the Editor changes, with its Sheets, widths, merged Cells
+// and properties changed, each change by an Editor of its own. What the
+// Editor refuses is the snapshot. A csv discards all but the Sheets added and
+// removed, so it comes out byte for byte.
 #[test]
 fn the_sheets_of_the_fixtures_and_of_the_corpus_are_changed() {
     let (fixtures, corpus) = (files::fixture(""), corpus_dir());
@@ -254,6 +260,10 @@ fn the_sheets_of_the_fixtures_and_of_the_corpus_are_changed() {
         (&corpus, XLSX, "sheet_corpus"),
         (&fixtures, ODS, "sheet_ods_fixtures"),
         (&corpus, ODS, "sheet_ods_corpus"),
+        (&fixtures, XLS, "sheet_xls_fixtures"),
+        (&corpus, XLS, "sheet_xls_corpus"),
+        (&fixtures, CSV, "sheet_csv_fixtures"),
+        (&corpus, CSV, "sheet_csv_corpus"),
     ] {
         let paths = files::files(dir, extensions);
         if paths.is_empty() {
@@ -267,7 +277,9 @@ fn the_sheets_of_the_fixtures_and_of_the_corpus_are_changed() {
                 match change_sheets(path, *change) {
                     Ok(None) => {}
                     // Most files have one Sheet: not a refusal worth a line.
-                    Err(error) if *what == "remove" && error.kind() == ErrorKind::Usage => {}
+                    Err(error)
+                        if (*what == "remove" || is_csv(path))
+                            && error.kind() == ErrorKind::Usage => {}
                     Ok(Some(wrong)) => {
                         let _ = writeln!(failed, "{at}: {what}: {wrong}");
                     }
@@ -292,6 +304,10 @@ fn change_sheets(path: &Path, change: SheetChange) -> cellstream::Result<Option<
     if let Some(password) = options::password(path) {
         options = options.password(password);
     }
+    // A csv is not recognised by its content.
+    if is_csv(path) {
+        options = options.format(Format::Csv);
+    }
     let mut editor = edit_path(path, options)?;
     change(&mut editor)?;
     let names: Vec<String> = editor
@@ -304,6 +320,9 @@ fn change_sheets(path: &Path, change: SheetChange) -> cellstream::Result<Option<
     let Ok(original) = std::fs::read(path) else {
         return Ok(Some("unreadable file".to_owned()));
     };
+    if is_csv(path) {
+        return Ok((bytes != original).then(|| "the bytes differ".to_owned()));
+    }
     let mut tables = Vec::new();
     if original.starts_with(b"PK") && options::password(path).is_none() {
         tables = data_tables(&original);
