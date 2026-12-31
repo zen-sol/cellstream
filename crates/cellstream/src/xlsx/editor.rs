@@ -16,7 +16,7 @@ use super::core::{APP, CORE};
 use super::decrypt::Package;
 use super::edit_merges::{MergeChange, MergeEdit, NEW_MERGE};
 use super::edit_metadata;
-use super::edit_moves::{self, BLANK_ESTIMATE, Moved};
+use super::edit_moves::{self, BLANK_ESTIMATE, LINK_ESTIMATE, Moved};
 use super::edit_names;
 use super::edit_properties::{PropertyEdit, PropertyPart, custom_ids};
 use super::edit_removed::{self, GoneSheet, GoneSheets, Removal};
@@ -1417,14 +1417,14 @@ impl<R: Read + Seek> Editor<R> {
 
     /// Writes anew the parts of the Sheets whose rows or columns moved: from
     /// now on `zip` gives them so, and all the other changes, which have the
-    /// new places, find their Cells. Gives the Strings of the Cells that went;
-    /// the parts of `removal` do not count.
+    /// new places, find their Cells. Gives the Strings of the Cells that went,
+    /// and adds to `removal`, whose parts do not count, their links.
     ///
     /// # Errors
     ///
     /// [`ErrorKind::EditRefused`] for a Cell pushed off the end of the grid,
     /// and for a Workbook with something else that has to move.
-    fn move_in_parts(&mut self, removal: &Removal) -> Result<Strings> {
+    fn move_in_parts(&mut self, removal: &mut Removal) -> Result<Strings> {
         let mut strings = Strings::default();
         if self.moved.is_empty() {
             return Ok(strings);
@@ -1449,8 +1449,21 @@ impl<R: Read + Seek> Editor<R> {
             let entry = entry.ok_or_else(|| corrupt(&name, "the part is missing"))?;
             let xml = XmlReader::keeping_raw(BufReader::new(entry), &name)?;
             let title = self.sheets.get(sheet).map_or("", SheetInfo::name);
+            let number = self.numbers.get(sheet).copied();
+            let renames = &self.renames;
+            let range = |range| renames.moves.range(range, number?);
             let (strings, budget) = (&mut strings, &mut self.budget);
-            edit_moves::sheet(xml, &mut out, (&name, title), moved, digit, strings, budget)?;
+            let moved = (moved, &range as &dyn Fn(_) -> _);
+            let links =
+                edit_moves::sheet(xml, &mut out, (&name, title), moved, digit, strings, budget)?;
+            if !links.is_empty() {
+                // Held until the Editor closes.
+                let bytes = links.iter().map(|id| id.len() + LINK_ESTIMATE);
+                self.changes_charge
+                    .add(budget, name.len() + bytes.sum::<usize>())?;
+                let key = part_key(&relationships_part(&name));
+                removal.links.insert(key, links);
+            }
             let end = out.stream_position().map_err(write_failed)?;
             parts.push((name, end - start));
             start = end;
@@ -1789,7 +1802,7 @@ impl<R: Read + Seek> Editor<R> {
             let (charge, budget) = (&mut self.changes_charge, &mut self.budget);
             removal = Removal::read(&mut package, &self.gone, &mut self.renames, charge, budget)?;
         }
-        let dropped = self.move_in_parts(&removal)?;
+        let dropped = self.move_in_parts(&mut removal)?;
         if follows {
             self.rename_in_parts(&removal)?;
             self.rename_in_changes()?;

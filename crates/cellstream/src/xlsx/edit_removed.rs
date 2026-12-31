@@ -1,7 +1,7 @@
 //! What goes with the Sheets that the Editor removes from an xlsx (spec §9.6):
 //! their parts, their defined names and the pivot caches that only they use.
 
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::io::{BufReader, Read, Seek};
 
 use super::edit_names::cites_gone;
@@ -77,6 +77,9 @@ pub(super) struct Removal {
     pub(super) table_ids: BTreeSet<u32>,
     /// The file opens on one of the Sheets.
     pub(super) active: bool,
+    /// The ids of the links that go with deleted Cells, by the key of the
+    /// Relationships part.
+    pub(super) links: HashMap<Vec<u8>, HashSet<String>>,
 }
 
 /// The parts met from some others, and what the walk says of them.

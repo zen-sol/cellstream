@@ -453,6 +453,30 @@ pub(crate) fn rename_place<'a>(
     (new != text).then_some(new)
 }
 
+/// `text`, a place that a link names, where the insertions and the deletions
+/// after it, as `given` says, put its Cells; `None` if it stays as it is: also
+/// one whose Cells are deleted, a defined name and what is not a place. Its
+/// Sheet keeps its name, and can lack the apostrophes.
+pub(crate) fn move_place(text: &str, given: &Given<'_>) -> Result<Option<String>, Stuck> {
+    let of_sheet = split_place(text).and_then(|(name, place)| {
+        let numbers = given.renames.numbers(&name, None, given.names);
+        Some((place, Some(*numbers.first()?)))
+    });
+    // `A5`, or `data!A5:data!B6`.
+    let (place, sheet) = of_sheet.unwrap_or((text, given.sheet));
+    let moves = sheet.is_none_or(|sheet| given.renames.moves.any(given.moves, sheet));
+    // Excel goes to `data!R5C1` too (`generation-log-move-links.json`).
+    if moves && place.trim().split(':').any(parser::is_only_r1c1) {
+        return Err(Stuck::Unreadable);
+    }
+    let prefix = text.strip_suffix(place).unwrap_or_default();
+    match follow_moves(place, &Given { sheet, ..*given }) {
+        Ok(Cited::New(new)) => Ok(Some(format!("{prefix}{new}"))),
+        Ok(Cited::Same | Cited::Gone) | Err(Stuck::Unreadable) => Ok(None),
+        Err(Stuck::Apart) => Err(Stuck::Apart),
+    }
+}
+
 fn rest(text: &str, from: usize) -> &str {
     text.get(from..).unwrap_or_default()
 }
@@ -782,6 +806,51 @@ mod tests {
         assert_eq!(gone("data!$B$1,data!$B$2"), Ok(true));
         assert_eq!(gone("data!$B$1+data!$A$1"), Ok(false));
         assert_eq!(gone("1"), Ok(false));
+    }
+
+    // The forms are those that Excel goes to, in
+    // `generation-log-move-links.json`.
+    #[test]
+    fn a_place_follows_its_cells() {
+        let mut renames = moved(&[(Line::Row, true, 1, 1), (Line::Column, false, 3, 1)]);
+        renames.sheets.push((3, "my own".into()));
+        let change = Move::new(Line::Row, true, (0, 2), GRID).unwrap();
+        renames.moves.push(3, change.unwrap());
+        let of_sheet = |sheet| Given {
+            sheet,
+            ..given(&renames, Holder::Formula)
+        };
+        for (text, expected) in [
+            ("data!A5", Some("data!A6")),
+            ("'data'!A5:B6", Some("'data'!A6:B7")),
+            ("data!$A$5", Some("data!$A$6")),
+            ("data!5:5", Some("data!6:6")),
+            ("data!A5:data!B6", Some("data!A6:data!B7")),
+            ("=data!A5 ", Some("=data!A6 ")),
+            ("my own!A5", Some("my own!A7")),
+            ("A5", Some("A6")),
+            // What is left of the Cells, then nothing.
+            ("data!D1:E1", Some("data!D1:D1")),
+            ("data!D5", None),
+            ("data!A1", None),
+            ("end!A5", None),
+            ("end!R5C1", None),
+            ("gone!A5", None),
+            ("[1]data!A5", None),
+            ("total", None),
+            ("data!total", None),
+            ("see \"A5", None),
+        ] {
+            let new = move_place(text, &of_sheet(Some(0)));
+            assert_eq!(new, Ok(expected.map(str::to_owned)), "{text}");
+        }
+        for text in ["data!R5C1", "data!R5C1:R6C2", "r5c1"] {
+            let new = move_place(text, &of_sheet(Some(0)));
+            assert_eq!(new, Err(Stuck::Unreadable), "{text}");
+        }
+        // Of a Sheet that is not known.
+        assert_eq!(move_place("A5", &of_sheet(None)), Err(Stuck::Apart));
+        assert_eq!(move_place("total", &of_sheet(None)), Ok(None));
     }
 
     #[test]

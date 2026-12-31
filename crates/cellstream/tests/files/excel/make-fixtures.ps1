@@ -3953,6 +3953,77 @@ function Build-MoveApplied {
     $log['applied'] = $shown
 }
 
+# --- move-links (#889 12.9c3) -----------------------------------------------
+# Where sparklines and links go, and what they cite, once rows and columns are
+# inserted and deleted (`Step-Applied`): the same file before and after. No row
+# is inserted right after a sparkline: Excel gives a new one to the new Cell,
+# which is in the log only, with what loses its data and where a link leads.
+function New-LinksSheet($wb, [string] $name) {
+    $s = $wb.Worksheets.Add($Missing, $wb.Worksheets.Item($wb.Worksheets.Count)); $s.Name = $name
+    foreach ($r in 1..12) { foreach ($c in 1..4) { $s.Cells.Item($r, $c).Value2 = $r * $c } }
+    $s
+}
+# The sparklines of a Sheet, each with its group, its Cell, its data and the
+# dates of the group, and its links.
+function Read-Links($s) {
+    $at = 0
+    foreach ($group in $s.Cells.SparklineGroups) {
+        $at++; $dates = try { $group.DateRange } catch { '' }
+        foreach ($i in 1..$group.Count) { $line = $group.Item($i); "group $at $($line.Location.Address($false, $false)) $($line.SourceData) dates $dates".Trim() }
+    }
+    foreach ($link in $s.Hyperlinks) { "link $($link.Range.Address($false, $false)) $($link.Address)#$($link.SubAddress)" }
+}
+function Build-MoveLinks {
+    $new = {
+        $wb = $xl.Workbooks.Add(); $wb.RemovePersonalInformation = $true
+        while ($wb.Worksheets.Count -gt 1) { [void]$wb.Worksheets.Item(2).Delete() }
+        $d = $wb.Worksheets.Item(1); $d.Name = 'data'; foreach ($r in 1..12) { foreach ($c in 1..4) { $d.Cells.Item($r, $c).Value2 = $r + $c } }
+        [void]$wb.Names.Add('total', '=data!$A$3:$A$6')
+        $wb
+    }
+    $wb = & $new
+    $s = New-LinksSheet $wb 'lines'
+    [void]$s.Range('F3:F5').SparklineGroups.Add(1, 'A3:D5')
+    $dated = $s.Range('G9').SparklineGroups.Add(2, 'A9:D9'); $dated.DateRange = 'lines!A7:D7'
+    [void]$s.Range('H9').SparklineGroups.Add(1, 'data!A3:A6'); [void]$s.Range('H11').SparklineGroups.Add(1, 'total')
+    $s = New-LinksSheet $wb 'gone'
+    [void]$s.Range('F3:F4').SparklineGroups.Add(1, 'A3:D4'); [void]$s.Hyperlinks.Add($s.Range('F4'), 'http://example.com/gone')
+    $s = New-LinksSheet $wb 'links'
+    foreach ($link in @(@('F1:G2', '', 'data!A5'), @('F4:G5', '', 'data!A5:B6'), @('F7', '', 'total'), @('F8', 'http://example.com/', ''), @('F9:F11', '', "'links'!A9"), @('G12', 'http://example.com/gone', ''))) {
+        [void]$s.Hyperlinks.Add($s.Range($link[0]), $link[1], $link[2], '', 'link')
+    }
+    $s.Activate(); [void]$s.Range('A1').Select()
+    Save-As $wb 'move-links.xlsx' $xlOpenXMLWorkbook; $wb.Close($false)
+    $wb = $xl.Workbooks.Open((Join-Path $Out 'move-links.xlsx'))
+    Step-Applied $wb 'lines' 'c+3 r-4:4 r+2 r-1:1'; Step-Applied $wb 'gone' 'r-3:4'; Step-Applied $wb 'links' 'r-12:12 r-10:10 r+6 r+2 c+1'
+    Step-Applied $wb 'data' 'd+4'
+    $shown = [ordered]@{}; $after = [ordered]@{}
+    foreach ($name in 'lines', 'gone', 'links') { $after[$name] = @(Read-Links $wb.Worksheets.Item($name)) }
+    $shown['after'] = $after
+    Save-As $wb 'move-links-excel.xlsx' $xlOpenXMLWorkbook; $wb.Close($false)
+
+    # The Cells of a group and its data, or else a link; the changes.
+    foreach ($case in @(
+            @('F3', 'A3:D3', 'r+4'), @('F3:F4', 'A3:D4', 'r+4'), @('F3:F4', 'data!A3:D4', 'r+4'), @('F3', 'A3:D3', 'c+7'), @('F3', 'total', 'r+4'),
+            @('F9', 'A3:D3', 'r-3:3'), @('F9', 'A3:A6', 'r-2:4'), @('F9', 'data!A3:A6', 'd-3:6'),
+            @('F3', '', 'r+4'), @('F3', '', 'd-5:5')
+        )) {
+        $wb = & $new; $s = New-LinksSheet $wb 'x'
+        if ($case[1]) { [void]$s.Range($case[0]).SparklineGroups.Add(1, $case[1]) } else { [void]$s.Hyperlinks.Add($s.Range($case[0]), '', 'data!A5') }
+        Step-Applied $wb 'x' $case[2]
+        $shown["$($case -join ' ')"] = @(Read-Links $s)
+        $wb.Close($false)
+    }
+    # Where each form of a place leads.
+    $wb = & $new; $s = New-LinksSheet $wb 'x'
+    foreach ($place in 'A5', 'data!A5:B6', 'data!5:5', 'data!R5C1', 'total', 'data!$A$5', 'data!A5:data!B6', 'data!A5,data!B7') {
+        $s.Activate(); [void]$s.Range('H20').Select(); $link = $s.Hyperlinks.Add($s.Range('F1'), '', $place)
+        try { [void]$link.Follow(); $shown["place $place"] = "$($xl.ActiveSheet.Name)!$($xl.Selection.Address($false, $false))" } catch { $shown["place $place"] = 'an error' }
+    }
+    $wb.Close($false)
+    $log['moveLinks'] = $shown
+}
+
 # --- remove-sheets-xls (#889 12.8u) -----------------------------------------
 # remove-sheets.xlsx as an xls, before and after the same Sheet is removed.
 function Build-RemoveSheetsXls {
@@ -4859,6 +4930,7 @@ $builders = [ordered]@{
     'insert-cells' = ${function:Build-InsertCells}
     'move-formulas' = ${function:Build-MoveFormulas}
     'move-applied' = ${function:Build-MoveApplied}
+    'move-links' = ${function:Build-MoveLinks}
     'remove-sheets-xls' = ${function:Build-RemoveSheetsXls}
     'normal-font' = ${function:Build-NormalFont}
     'custom-properties' = ${function:Build-CustomProperties}

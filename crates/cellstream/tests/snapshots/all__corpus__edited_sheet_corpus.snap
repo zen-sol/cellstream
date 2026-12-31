@@ -78,7 +78,7 @@ poi/test-data/spreadsheet/0-www-crossref-org.lib.rivier.edu_education-files_suff
 poi/test-data/spreadsheet/123233_charts.xlsx: remove EditRefused: it cites a removed Sheet, Cells that are deleted or pushed off the end of the Sheet, or a defined name, a table or a pivot table that goes with them (part 'xl/charts/chart4.xml')
 poi/test-data/spreadsheet/45431.xlsm: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet (part 'xl/workbook.xml')
 poi/test-data/spreadsheet/48703.xlsx: remove EditRefused: it cites a removed Sheet, Cells that are deleted or pushed off the end of the Sheet, or a defined name, a table or a pivot table that goes with them (sheet 'Sheet1', cell B1)
-poi/test-data/spreadsheet/52575_main.xlsx: rename EditRefused: a Formula that may cite a renamed or removed Sheet, or Cells that moved, cannot be read (sheet 'cellstream's renamed', cell A1)
+poi/test-data/spreadsheet/52575_main.xlsx: rename EditRefused: a Formula or a link that may cite a renamed or removed Sheet, or Cells that moved, cannot be read (sheet 'cellstream's renamed', cell A1)
 poi/test-data/spreadsheet/54764-2.xlsx: add Corrupt: the XML is not well formed: the entity &lol9; is not defined (part 'xl/sharedStrings.xml', offset 938)
 poi/test-data/spreadsheet/54764-2.xlsx: remove Corrupt: the XML is not well formed: at 2..6: unrecognized entity `lol5` (part '[Content_Types].xml')
 poi/test-data/spreadsheet/54764-2.xlsx: layout Corrupt: the XML is not well formed: the entity &lol9; is not defined (part 'docProps/core.xml', offset 1284)

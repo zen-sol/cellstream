@@ -1169,6 +1169,13 @@ pub(super) fn is_cell_like(word: &str) -> bool {
     is_cell(&upper) || is_r1c1(&upper)
 }
 
+/// Whether `word` reads as a cell only in the `R1C1` form: not `R5`, that of
+/// the column R.
+pub(super) fn is_only_r1c1(word: &str) -> bool {
+    let upper = word.to_ascii_uppercase();
+    is_r1c1(&upper) && !is_cell(&upper)
+}
+
 /// The `A1-reference` without a Sheet that `text` starts with, and its length.
 pub(super) fn area(text: &str) -> Option<(Area, usize)> {
     let mut parser = Parser::new(text, 0);

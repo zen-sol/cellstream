@@ -259,6 +259,14 @@ impl Moves {
         self.after(known, sheet).next().is_some()
     }
 
+    /// Where `range`, some Cells of the file in the Sheet numbered `sheet`, is
+    /// now; `None` if nothing of it is left. One inserted after its last ones
+    /// is not of it.
+    pub(crate) fn range(&self, range: CellRange, sheet: usize) -> Option<CellRange> {
+        self.after(0, sheet)
+            .try_fold(range, |range, change| change.range(range, false))
+    }
+
     /// Where `area`, a reference to the Sheet numbered `sheet` that knows the
     /// first `known`, is now, in a defined name or not; `None` if nothing of it
     /// is left.

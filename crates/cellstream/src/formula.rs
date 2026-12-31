@@ -19,8 +19,8 @@ mod tests;
 pub(crate) use applied::{Applied, Unmoved, follow_applied};
 pub(crate) use parser::{MAX_NESTING, can_call, is_name};
 pub(crate) use rename::{
-    Given, Holder, Stuck, Unreadable, cites_moved, cites_only_gone, follow_moves, rename_place,
-    rename_sheets, split_place, uses_gone_name,
+    Given, Holder, Stuck, Unreadable, cites_moved, cites_only_gone, follow_moves, move_place,
+    rename_place, rename_sheets, split_place, uses_gone_name,
 };
 pub(crate) use rename_ods::{
     Renamed, addresses_cite_only_gone, formula_cites_only_gone, rename_addresses,

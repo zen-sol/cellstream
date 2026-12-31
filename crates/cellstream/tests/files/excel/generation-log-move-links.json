@@ -1,0 +1,85 @@
+﻿{
+    "generatedAt":  "2026-12-31T18:29:14Z",
+    "excelVersion":  "16.0",
+    "excelBuild":  20625,
+    "uiLanguage":  1040,
+    "decimalSep":  ",",
+    "listSep":  ";",
+    "standardFont":  "Aptos Narrow 11",
+    "dpi":  96,
+    "columnWidths":  [
+
+                     ],
+    "notes":  [
+
+              ],
+    "moveLinks":  {
+                      "after":  {
+                                    "lines":  [
+                                                  "group 1 G3 A3:E3 dates",
+                                                  "group 1 G4 A4:E4 dates",
+                                                  "group 2 H8 A8:E8 dates A6:E6",
+                                                  "group 3 I8 data!A3:A7 dates",
+                                                  "group 4 I10 total dates"
+                                              ],
+                                    "gone":  [
+
+                                             ],
+                                    "links":  [
+                                                  "link G1:H3 #data!A5",
+                                                  "link G5:H6 #data!A5:B6",
+                                                  "link G9 #total",
+                                                  "link G10 http://example.com/#",
+                                                  "link G11:G12 #\u0027links\u0027!A9"
+                                              ]
+                                },
+                      "F3 A3:D3 r+4":  [
+                                           "group 1 F3 A3:D3 dates",
+                                           "group 1 F4 A4:D4 dates"
+                                       ],
+                      "F3:F4 A3:D4 r+4":  [
+                                              "group 1 F3 A3:D3 dates",
+                                              "group 1 F4 A4:D4 dates",
+                                              "group 1 F5 A5:D5 dates"
+                                          ],
+                      "F3:F4 data!A3:D4 r+4":  [
+                                                   "group 1 F3 data!A3:D3 dates",
+                                                   "group 1 F4 data!A4:D4 dates",
+                                                   "group 1 F5 data!A4:D4 dates"
+                                               ],
+                      "F3 A3:D3 c+7":  [
+                                           "group 1 F3 A3:D3 dates",
+                                           "group 1 G3 B3:E3 dates"
+                                       ],
+                      "F3 total r+4":  [
+                                           "group 1 F3 total dates",
+                                           "group 1 F4 total dates"
+                                       ],
+                      "F9 A3:D3 r-3:3":  [
+                                             "group 1 F8  dates"
+                                         ],
+                      "F9 A3:A6 r-2:4":  [
+                                             "group 1 F6 A2:A3 dates"
+                                         ],
+                      "F9 data!A3:A6 d-3:6":  [
+                                                  "group 1 F9  dates"
+                                              ],
+                      "F3  r+4":  [
+                                      "link F3 #data!A5"
+                                  ],
+                      "F3  d-5:5":  [
+                                        "link F3 #data!A5"
+                                    ],
+                      "place A5":  "x!A5",
+                      "place data!A5:B6":  "data!A5:B6",
+                      "place data!5:5":  "data!5:5",
+                      "place data!R5C1":  "data!A5",
+                      "place total":  "data!A3:A6",
+                      "place data!$A$5":  "data!A5",
+                      "place data!A5:data!B6":  "data!A5:B6",
+                      "place data!A5,data!B7":  "x!H20"
+                  },
+    "failed":  [
+
+               ]
+}

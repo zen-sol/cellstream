@@ -36,7 +36,7 @@ fn with_rows(rows: &str) -> Vec<u8> {
 }
 
 /// The children of the worksheet of `file`.
-fn body(file: &[u8]) -> String {
+pub(crate) fn body(file: &[u8]) -> String {
     let text = text(file, SHEET);
     let text = text.strip_prefix(&format!("<worksheet xmlns=\"{MAIN}\">"));
     text.unwrap().strip_suffix("</worksheet>").unwrap().into()
@@ -500,12 +500,12 @@ fn a_call_outside_the_grid_is_refused_at_once() {
 }
 
 /// The worksheet whose children after the Cells are `after`.
-fn applied(after: &str) -> Vec<u8> {
+pub(crate) fn applied(after: &str) -> Vec<u8> {
     sheet(&format!("<sheetData/>{after}"))
 }
 
 /// What `change` makes of `after`, the children of a worksheet after the Cells.
-fn followed(after: &str, change: impl FnOnce(&mut Edited) -> Result<()>) -> String {
+pub(crate) fn followed(after: &str, change: impl FnOnce(&mut Edited) -> Result<()>) -> String {
     let body = body(&save(applied(after), change));
     body.strip_prefix("<sheetData/>").unwrap().into()
 }
@@ -707,7 +707,6 @@ fn what_does_not_move_yet_is_refused() {
     for after in [
         "<mergeCells><mergeCell ref=\"A1:B2\"/></mergeCells>",
         "<autoFilter ref=\"A1:B2\"/>",
-        "<hyperlinks><hyperlink ref=\"A1\" location=\"Data!A1\"/></hyperlinks>",
         "<rowBreaks><brk id=\"1\"/></rowBreaks>",
         "<extLst><ext><unknown/></ext></extLst>",
         "<unknown/>",

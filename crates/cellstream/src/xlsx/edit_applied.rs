@@ -1,7 +1,7 @@
 //! The conditional formats and the validations of a Sheet of an xlsx, also
-//! those in its `extLst`, once rows and columns move (spec §9.6): each has its
-//! Cells and its Formulas together, which move by
-//! [`follow_applied`](crate::formula::follow_applied).
+//! those in its `extLst`, and its sparklines, once rows and columns move (spec
+//! §9.6): each has its Cells and its Formulas together. Those of the first two
+//! move by [`follow_applied`](crate::formula::follow_applied).
 
 use super::edit_names::{XM_NS, cites_gone, refused, rename_formula, stuck};
 use super::package::MAIN_NS;
@@ -14,7 +14,7 @@ use crate::grid::{MAX_COLUMN, MAX_ROW};
 use crate::memory::{Charge, MemoryBudget};
 use crate::sheet_name::Cited;
 use crate::xml_reader::{Element, XmlEvent};
-use crate::{CellRange, Error, Result};
+use crate::{CellRange, Error, ErrorKind, Result};
 
 /// The attribute that tells two validations apart ([MS-XLSX] 2.6.232).
 const UID: &str = "xr:uid";
@@ -60,11 +60,24 @@ struct Open {
     raw: Vec<u8>,
 }
 
-/// A conditional format ([ECMA-376-1] §18.3.1.18) or a validation
-/// (§18.3.1.32), or one of `extLst` ([MS-XLSX] 2.6.36, 2.6.37), being read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    /// A conditional format ([ECMA-376-1] §18.3.1.18), also one of `extLst`
+    /// ([MS-XLSX] 2.6.36).
+    Format,
+    /// A validation ([ECMA-376-1] §18.3.1.32, [MS-XLSX] 2.6.37).
+    Validation,
+    /// A sparkline ([MS-XLSX] 2.6.9).
+    Sparkline,
+    /// The Cells with the dates of a group of sparklines ([MS-XLSX] 2.6.7),
+    /// which has no Cells of its own.
+    Dates,
+}
+
+/// What [`Items`] moves, being read.
 struct Item {
     depth: usize,
-    is_validation: bool,
+    kind: Kind,
     /// All of it, as the part has it.
     raw: Vec<u8>,
     pieces: Vec<Piece>,
@@ -89,7 +102,10 @@ enum Fate {
 
 /// What cannot be read, so that nobody knows where it goes.
 fn unreadable() -> Error {
-    refused("the Cells or a Formula of a conditional format or of a validation cannot be read")
+    refused(
+        "the Cells or a Formula of a conditional format, of a validation or of a sparkline cannot \
+         be read",
+    )
 }
 
 /// Whether `element` is `name` in the namespace of a worksheet or in that of
@@ -98,21 +114,33 @@ fn is_either(element: &Element<'_>, name: &str) -> bool {
     element.is(MAIN_NS, name) || element.is(X14_NS, name)
 }
 
-/// Whether `element` is a conditional format or a validation.
-pub(super) fn is_applied(element: &Element<'_>) -> bool {
-    is_either(element, "conditionalFormatting") || is_either(element, "dataValidation")
+/// The Cells of `text`, `A1` or `A1:B2`, if it can be read.
+pub(super) fn range_of(text: &str) -> Option<CellRange> {
+    let (first, last) = text.split_once(':').unwrap_or((text, text));
+    let (first, last) = (parse_reference(first)?, parse_reference(last)?);
+    let [left, right] = [first.1, last.1].map(u16::try_from);
+    let range = CellRange::new(first.0, left.ok()?, last.0, right.ok()?)?;
+    (range.last_row() <= MAX_ROW && range.last_column() <= MAX_COLUMN).then_some(range)
 }
 
 impl Item {
-    /// The one that `element` opens at `depth`, if it opens one.
-    fn new(element: &Element<'_>, depth: usize) -> Result<Option<Self>> {
-        if !is_applied(element) {
+    /// The one that `element` opens at `depth`, if it opens one, `in_group` of
+    /// sparklines or not.
+    fn new(element: &Element<'_>, depth: usize, in_group: bool) -> Result<Option<Self>> {
+        let kind = if is_either(element, "conditionalFormatting") {
+            Kind::Format
+        } else if is_either(element, "dataValidation") {
+            Kind::Validation
+        } else if element.is(X14_NS, "sparkline") {
+            Kind::Sparkline
+        } else if in_group && element.is(XM_NS, "f") {
+            Kind::Dates
+        } else {
             return Ok(None);
-        }
-        let is_validation = is_either(element, "dataValidation");
+        };
         let mut item = Self {
             depth,
-            is_validation,
+            kind,
             raw: Vec::new(),
             pieces: Vec::new(),
             cells: element.attribute(None, "sqref")?.map(Into::into),
@@ -121,8 +149,18 @@ impl Item {
             open: None,
             copies: false,
         };
-        if is_validation {
+        if kind != Kind::Format {
             item.rules.push(Rule::default());
+        }
+        if kind == Kind::Dates {
+            // It is all a text, whose tag is copied.
+            item.copies = true;
+            item.open = Some(Open {
+                is_cells: false,
+                text: String::new(),
+                raw: Vec::new(),
+            });
+            return Ok(Some(item));
         }
         let mut tag = element.start_tag(&["sqref", UID], &[])?;
         tag.pop();
@@ -183,7 +221,8 @@ impl Item {
             return Err(unreadable());
         }
         self.copies = true;
-        if !self.is_validation && depth == self.depth + 1 && is_either(element, "cfRule") {
+        let in_format = self.kind == Kind::Format && depth == self.depth + 1;
+        if in_format && is_either(element, "cfRule") {
             self.rule = Some((self.rules.len(), depth));
             self.rules.push(Rule::default());
         } else if is_either(element, "cfvo") {
@@ -256,13 +295,7 @@ impl Item {
 
     /// Its ranges, `None` if one cannot be read or it does not say them.
     fn ranges(&self) -> Option<Vec<CellRange>> {
-        let ranges = self.cells.as_deref()?.split_whitespace().map(|range| {
-            let (first, last) = range.split_once(':').unwrap_or((range, range));
-            let (first, last) = (parse_reference(first)?, parse_reference(last)?);
-            let [left, right] = [first.1, last.1].map(u16::try_from);
-            let range = CellRange::new(first.0, left.ok()?, last.0, right.ok()?)?;
-            (range.last_row() <= MAX_ROW && range.last_column() <= MAX_COLUMN).then_some(range)
-        });
+        let ranges = self.cells.as_deref()?.split_whitespace().map(range_of);
         let ranges: Vec<_> = ranges.collect::<Option<_>>()?;
         (!ranges.is_empty()).then_some(ranges)
     }
@@ -275,7 +308,18 @@ impl Item {
         budget: &mut MemoryBudget,
     ) -> Result<Fate> {
         let moves = &given.renames.moves;
-        let ranges = self.ranges();
+        let mut ranges = self.ranges();
+        if matches!(self.kind, Kind::Sparkline | Kind::Dates) {
+            // One Cell, as Excel wants it.
+            let is_cell = |range: CellRange| {
+                let first = (range.first_row(), range.first_column());
+                first == (range.last_row(), range.last_column())
+            };
+            ranges = ranges.filter(|cells| matches!(**cells, [cell] if is_cell(cell)));
+            if ranges.is_some() || self.kind == Kind::Dates {
+                return self.follow_sparkline(ranges.as_deref(), given, charge, budget);
+            }
+        }
         let Some(ranges) = ranges else {
             let own = given
                 .sheet
@@ -295,6 +339,45 @@ impl Item {
             Some(now) => self.renamed(given, Some([&plain.ranges, &now.ranges]), charge, budget),
             None => Ok(Fate::Goes),
         }
+    }
+
+    /// [`follow`](Self::follow) for a sparkline of the only Cell of `cell`, or
+    /// for the dates of a group: its references move as those of the Formula of
+    /// a Cell. The new Cell after it has none, while Excel copies it there.
+    fn follow_sparkline(
+        &self,
+        cell: Option<&[CellRange]>,
+        given: &Given<'_>,
+        charge: &mut Charge,
+        budget: &mut MemoryBudget,
+    ) -> Result<Fate> {
+        let mut cells = self.cells.clone().unwrap_or_default();
+        let mut same = true;
+        if let (Some(&[old]), Some(sheet)) = (cell, given.sheet) {
+            let Some(new) = given.renames.moves.range(old, sheet) else {
+                return Ok(Fate::Goes);
+            };
+            if new != old {
+                (same, cells) = (false, sqref(&[new]));
+            }
+        }
+        let texts = self.rules.first().map_or(&[][..], |rule| &rule.texts);
+        let mut now = texts.to_vec();
+        for text in &mut now {
+            match rename_formula(text, given)? {
+                Cited::New(new) => (same, *text) = (false, new),
+                Cited::Same => {}
+                Cited::Gone => return Err(cites_gone()),
+            }
+            charge.add(budget, text.len())?;
+        }
+        if same {
+            return Ok(Fate::Stays);
+        }
+        let mut out = Vec::new();
+        self.copy(&mut out, &cells, &[(0, &now)], true);
+        charge.add(budget, out.len())?;
+        Ok(Fate::New(out))
     }
 
     /// [`follow`](Self::follow) for one whose ranges go from the first to the
@@ -438,7 +521,7 @@ fn unmoved(why: Unmoved) -> Error {
 }
 
 /// `ranges` as `ST_Sqref` ([ECMA-376-1] §18.18.76).
-fn sqref(ranges: &[CellRange]) -> String {
+pub(super) fn sqref(ranges: &[CellRange]) -> String {
     let ranges = ranges.iter().map(|range| {
         let first = reference(range.first_row(), range.first_column().into());
         let last = reference(range.last_row(), range.last_column().into());
@@ -455,6 +538,8 @@ fn sqref(ranges: &[CellRange]) -> String {
 /// last one: the schemas want at least one in each.
 struct List {
     depth: usize,
+    /// A group of sparklines, which has something else before their list.
+    is_group: bool,
     /// Where its start tag is in what waits, if nothing of it is written.
     waits: Option<usize>,
     /// Something in it went.
@@ -470,13 +555,16 @@ enum Step {
     Item(bool),
 }
 
-/// The conditional formats and the validations of the part being read.
+/// The conditional formats, the validations and the sparklines of the part
+/// being read.
 pub(super) struct Items {
     item: Option<Item>,
     /// Those open, the last one inside the others.
     lists: Vec<List>,
     /// The start tags of the lists without anything written yet.
     waiting: Vec<u8>,
+    /// The error of the dates that wait, if their group stays.
+    refused: Option<Error>,
     step: Step,
     charge: Charge,
 }
@@ -487,6 +575,7 @@ impl Items {
             item: None,
             lists: Vec::new(),
             waiting: Vec::new(),
+            refused: None,
             step: Step::Inside,
             charge: Charge::default(),
         }
@@ -495,13 +584,14 @@ impl Items {
     /// Whether `event`, read at `depth`, is of these; [`write`](Self::write) has
     /// then to follow.
     pub(super) fn take(&mut self, event: &XmlEvent<'_>, depth: usize) -> Result<bool> {
+        let in_header = self.in_header();
         self.step = match (event, &mut self.item) {
             (XmlEvent::Start(element), Some(item)) => {
                 item.start(element, depth + 1)?;
                 Step::Item(false)
             }
             (XmlEvent::Start(element), item @ None) => {
-                let new = Item::new(element, depth + 1)?;
+                let new = Item::new(element, depth + 1, in_header)?;
                 if new.is_some() {
                     *item = new;
                     Step::Item(false)
@@ -511,10 +601,13 @@ impl Items {
                     let tag = count.map(|_| element.start_tag(&["count"], &[]));
                     self.lists.push(List {
                         depth: depth + 1,
+                        is_group: element.is(X14_NS, "sparklineGroup"),
                         waits: Some(self.waiting.len()),
                         lost: false,
                     });
                     Step::Start(tag.transpose()?)
+                } else if in_header {
+                    Step::Inside
                 } else {
                     return Ok(false);
                 }
@@ -526,6 +619,7 @@ impl Items {
             (XmlEvent::End, None) if self.lists.last().is_some_and(|list| list.depth == depth) => {
                 Step::End
             }
+            (XmlEvent::End, None) if in_header => Step::Inside,
             (XmlEvent::Text(piece), Some(item)) => {
                 item.copies = item.open.is_none();
                 if let Some(open) = &mut item.open {
@@ -543,12 +637,26 @@ impl Items {
         Ok(true)
     }
 
+    /// Whether the event read is before the list of a group of sparklines,
+    /// which waits.
+    fn in_header(&self) -> bool {
+        let last = self.lists.last();
+        last.is_some_and(|list| list.is_group && list.waits.is_some())
+    }
+
     /// What waits, for something that is written after it.
-    pub(super) fn waiting(&mut self) -> Vec<u8> {
+    ///
+    /// # Errors
+    ///
+    /// Those of [`write`](Self::write), for the dates among it.
+    pub(super) fn waiting(&mut self) -> Result<Vec<u8>> {
+        if let Some(error) = self.refused.take() {
+            return Err(error);
+        }
         for list in &mut self.lists {
             list.waits = None;
         }
-        std::mem::take(&mut self.waiting)
+        Ok(std::mem::take(&mut self.waiting))
     }
 
     /// Gives to `write` what becomes of the event taken, whose text is `raw`,
@@ -572,14 +680,18 @@ impl Items {
                 let tag = tag.as_deref().map_or(raw, str::as_bytes);
                 self.waiting.extend_from_slice(tag);
             }
-            Step::Inside => self.waiting.extend_from_slice(raw),
+            Step::Inside => {
+                self.charge.add(budget, raw.len())?;
+                self.waiting.extend_from_slice(raw);
+            }
             Step::End => {
                 let list = self.lists.pop().filter(|list| list.lost);
                 if let Some(from) = list.and_then(|list| list.waits) {
                     self.waiting.truncate(from);
+                    self.refused = None;
                     self.lose();
                 } else {
-                    write(&self.waiting())?;
+                    write(&self.waiting()?)?;
                     write(raw)?;
                 }
             }
@@ -598,16 +710,28 @@ impl Items {
                 let Some(item) = self.item.take() else {
                     return Ok(false);
                 };
-                let fate = item.follow(given, &mut self.charge, budget)?;
-                let changes = !matches!(fate, Fate::Stays);
-                match fate {
-                    Fate::Goes => self.lose(),
-                    Fate::Stays => {
-                        write(&self.waiting())?;
-                        write(&item.raw)?;
+                let mut fate = item.follow(given, &mut self.charge, budget);
+                // Whether the group of these dates stays is not known yet.
+                let waits = item.kind == Kind::Dates;
+                if waits && let Err(error) = fate {
+                    if error.kind() != ErrorKind::EditRefused {
+                        return Err(error);
                     }
-                    Fate::New(new) => {
-                        write(&self.waiting())?;
+                    self.refused = Some(error);
+                    fate = Ok(Fate::Stays);
+                }
+                let fate = fate?;
+                let changes = !matches!(fate, Fate::Stays);
+                let new = match fate {
+                    Fate::Goes => None,
+                    Fate::Stays => Some(item.raw),
+                    Fate::New(new) => Some(new),
+                };
+                match new {
+                    None => self.lose(),
+                    Some(new) if waits => self.waiting.extend_from_slice(&new),
+                    Some(new) => {
+                        write(&self.waiting()?)?;
                         write(&new)?;
                     }
                 }
@@ -626,13 +750,15 @@ impl Items {
     }
 }
 
-/// Whether `element`, at `depth`, is a list of conditional formats or of
-/// validations, or leads to one.
+/// Whether `element`, at `depth`, is a list of conditional formats, of
+/// validations or of sparklines, or leads to one.
 fn is_list(element: &Element<'_>, depth: usize) -> bool {
     let is = match depth {
         2 => element.is(MAIN_NS, "dataValidations") || element.is(MAIN_NS, "extLst"),
         3 => element.is(MAIN_NS, "ext"),
         4 => is_extended(element),
+        5 => element.is(X14_NS, "sparklineGroup"),
+        6 => element.is(X14_NS, "sparklines"),
         _ => false,
     };
     is && !element.is_self_closing()
@@ -641,5 +767,10 @@ fn is_list(element: &Element<'_>, depth: usize) -> bool {
 /// Whether `element` is a list of an `ext` of the worksheet that follows the
 /// Cells.
 pub(super) fn is_extended(element: &Element<'_>) -> bool {
-    element.is(X14_NS, "conditionalFormattings") || element.is(X14_NS, "dataValidations")
+    let lists = [
+        "conditionalFormattings",
+        "dataValidations",
+        "sparklineGroups",
+    ];
+    lists.iter().any(|list| element.is(X14_NS, list))
 }

@@ -2,11 +2,12 @@
 //! (spec §9.6): a first pass writes the Worksheet part with its Cells in their
 //! new places, and all the other changes find them there.
 
+use std::collections::HashSet;
 use std::io::{self, BufRead, Write};
 
-use super::edit_applied::is_extended;
+use super::edit_applied::{is_extended, range_of, sqref};
 use super::edit_strings::{SharedCell, Strings};
-use super::package::{MAIN_NS, width_text};
+use super::package::{MAIN_NS, RELATIONSHIPS_NS, width_text};
 use super::rewrite::{Content, Shared, cell_column, location, reference, row_number};
 use super::sheet::{col_span, default_width, parse_reference};
 use super::{broken, corrupt};
@@ -18,11 +19,14 @@ use crate::moves::{Axis, Line, Move, Piece, full};
 use crate::xml_reader::{Element, XmlEvent, XmlReader, xsd_boolean};
 use crate::{CellRange, Error, ErrorKind, Location, Result};
 
+/// The estimated bytes of the id of a link in a set, without its text.
+pub(super) const LINK_ESTIMATE: usize = 2 * size_of::<String>();
+
 /// The children of a worksheet ([ECMA-376-1] §18.3.1.99) without a place, or
-/// whose places move here; those of the conditional formats and of the
-/// validations move with their Formulas, in
+/// whose places move here; those of the conditional formats, of the
+/// validations and of the sparklines move with their Formulas, in
 /// [`edit_applied`](super::edit_applied).
-const KNOWN: [&str; 18] = [
+const KNOWN: [&str; 19] = [
     "sheetPr",
     "dimension",
     "sheetViews",
@@ -34,6 +38,7 @@ const KNOWN: [&str; 18] = [
     "phoneticPr",
     "conditionalFormatting",
     "dataValidations",
+    "hyperlinks",
     "printOptions",
     "pageMargins",
     "pageSetup",
@@ -248,9 +253,13 @@ struct Pass<'a, W> {
     same_columns: bool,
     /// The columns with a Style, in the places of the file.
     styled: Vec<(u32, u32)>,
-    /// The start tag of the `<cols>` being read, until it has a column: Excel
-    /// refuses an empty one (`generation-log-column-elements.json`).
-    cols: Option<String>,
+    /// The start tag of the `<cols>` or `<hyperlinks>` being read, until it has
+    /// a child: the schema wants one, and Excel refuses an empty `<cols>`
+    /// (`generation-log-column-elements.json`).
+    list: Option<String>,
+    /// The ids of the relationships of the links that go, and of those that
+    /// stay.
+    links: [HashSet<String>; 2],
     prefix: String,
     row: Option<Row>,
     cell: Option<Cell>,
@@ -267,6 +276,7 @@ enum Section {
     Views,
     Cols,
     Data,
+    Links,
     Extensions,
     Other,
 }
@@ -276,9 +286,10 @@ fn write_failed(error: io::Error) -> Error {
 }
 
 /// Writes to `out` the Worksheet part `name` of the Sheet `sheet`, read by
-/// `xml`, with its Cells where `moved` says; the Strings of those that go are
-/// marked in `strings`. A column that has to say the default width says it in
-/// digits of `digit`.
+/// `xml`, with its Cells where `moved` says, and those of its links where the
+/// function with it says; the Strings of those that go are marked in `strings`.
+/// A column that has to say the default width says it in digits of `digit`.
+/// Gives the ids of the relationships that no link has any more.
 ///
 /// # Errors
 ///
@@ -293,11 +304,11 @@ pub(super) fn sheet<B: BufRead, W: Write>(
     mut xml: XmlReader<B, true>,
     out: &mut W,
     (name, sheet): (&str, &str),
-    moved: &Moved,
+    (moved, range): (&Moved, &dyn Fn(CellRange) -> Option<CellRange>),
     digit: DigitWidth,
     strings: &mut Strings,
     budget: &mut MemoryBudget,
-) -> Result<()> {
+) -> Result<HashSet<String>> {
     let mut pass = Pass {
         out,
         moved,
@@ -305,7 +316,8 @@ pub(super) fn sheet<B: BufRead, W: Write>(
         sheet,
         same_columns: moved.columns.is_same(),
         styled: Vec::new(),
-        cols: None,
+        list: None,
+        links: Default::default(),
         prefix: String::new(),
         row: None,
         cell: None,
@@ -340,6 +352,8 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                             let prefix = element.name().strip_suffix("sheetData");
                             prefix.unwrap_or_default().clone_into(&mut pass.prefix);
                             Section::Data
+                        } else if element.is(MAIN_NS, "hyperlinks") {
+                            Section::Links
                         } else if element.is(MAIN_NS, "extLst") {
                             Section::Extensions
                         } else {
@@ -349,8 +363,10 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                             new = pass.hull(&element, "A1")?;
                         } else if element.is(MAIN_NS, "sheetFormatPr") {
                             default = default_width(&element, digit).unwrap_or(default);
-                        } else if section == Section::Cols && !pass.same_columns {
-                            pass.cols = Some(element.start_tag(&[], &[])?);
+                        } else if section == Section::Cols && !pass.same_columns
+                            || section == Section::Links
+                        {
+                            pass.list = Some(element.start_tag(&[], &[])?);
                             continue;
                         }
                     }
@@ -365,6 +381,12 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                     }
                     (3, Section::Cols) if element.is(MAIN_NS, "col") => {
                         skipped = pass.column(&element, (default, digit), budget)?;
+                        if skipped {
+                            continue;
+                        }
+                    }
+                    (3, Section::Links) => {
+                        (skipped, new) = pass.link(&element, range, budget)?;
                         if skipped {
                             continue;
                         }
@@ -400,7 +422,7 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                     skipped = closed != 3;
                     continue;
                 }
-                if closed == 2 && section == Section::Cols && pass.cols.take().is_some() {
+                if closed == 2 && pass.list.take().is_some() {
                     continue;
                 }
                 pass.raw(xml.raw())?;
@@ -439,7 +461,9 @@ pub(super) fn sheet<B: BufRead, W: Write>(
     pass.charge.clear(budget);
     pass.groups.release(budget);
     xml.release(budget);
-    Ok(())
+    let [mut gone, kept] = pass.links;
+    gone.retain(|id| !kept.contains(id));
+    Ok(gone)
 }
 
 impl<W: Write> Pass<'_, W> {
@@ -461,7 +485,7 @@ impl<W: Write> Pass<'_, W> {
         let row = self.row.as_ref().is_none_or(|row| row.place.is_some());
         let cell = self.cell.as_ref();
         let column = |cell: &Cell| self.moved.columns.place(cell.column).is_some();
-        self.cols.is_none() && row && cell.is_none_or(column)
+        self.list.is_none() && row && cell.is_none_or(column)
     }
 
     fn at(&self, row: u32, column: u32) -> Location {
@@ -521,6 +545,41 @@ impl<W: Write> Pass<'_, W> {
         tag(element, &[], &[("ref", &new)]).map(Some)
     }
 
+    /// Whether `element`, a `<hyperlink>` ([ECMA-376-1] §18.3.1.47) whose Cells
+    /// go where `range` says, is deleted with them, and its new tag if it
+    /// changes. As in Excel, one with some new Cells after its last ones does not widen, and
+    /// one pushed off the end of the grid goes (`move-links-excel.xlsx`).
+    fn link(
+        &mut self,
+        element: &Element<'_>,
+        range: &dyn Fn(CellRange) -> Option<CellRange>,
+        budget: &mut MemoryBudget,
+    ) -> Result<(bool, Option<String>)> {
+        let cells = element.attribute(None, "ref")?;
+        let old = cells.as_deref().and_then(range_of);
+        let Some(old) = old.filter(|_| element.is(MAIN_NS, "hyperlink")) else {
+            return Err(self.refused(element));
+        };
+        let new = range(old);
+        if let Some(id) = element.attribute(Some(RELATIONSHIPS_NS), "id")? {
+            self.charge.add(budget, id.len() + LINK_ESTIMATE)?;
+            let [gone, kept] = &mut self.links;
+            let of = if new.is_some() { kept } else { gone };
+            of.insert(id.into_owned());
+        }
+        let Some(new) = new else {
+            return Ok((true, None));
+        };
+        if let Some(list) = self.list.take() {
+            self.write(list.as_bytes())?;
+        }
+        if new == old {
+            return Ok((false, None));
+        }
+        let tag = tag(element, &[], &[("ref", &sqref(&[new]))])?;
+        Ok((false, Some(tag)))
+    }
+
     /// Writes what takes the place of `element`, a `<col>`, and says whether it
     /// does. A new column looks like that before it, but it is not hidden and
     /// does not close a group, as in Excel (`insert-cells-excel.xlsx`).
@@ -577,7 +636,7 @@ impl<W: Write> Pass<'_, W> {
             }
         }
         if !runs.is_empty()
-            && let Some(cols) = self.cols.take()
+            && let Some(cols) = self.list.take()
         {
             self.write(cols.as_bytes())?;
         }

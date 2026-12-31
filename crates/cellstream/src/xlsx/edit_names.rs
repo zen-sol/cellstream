@@ -6,7 +6,7 @@ use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap};
 use std::io::{self, BufRead, Write};
 
-use super::edit_applied::{Items, is_applied};
+use super::edit_applied::{Items, is_extended};
 use super::edit_removed::Removal;
 use super::formula_text;
 use super::package::{
@@ -17,13 +17,14 @@ use super::sheet::parse_reference;
 use super::unread::{CHARTEX_NS, X14_NS};
 use super::xstring::{decode_xstring, push_xstring};
 use crate::formula::{
-    Given, Holder, MAX_FORMULA_UNITS, Stuck, cites_moved, follow_moves, rename_place,
+    Given, Holder, MAX_FORMULA_UNITS, Stuck, cites_moved, follow_moves, move_place, rename_place,
     rename_sheets, uses_gone_name,
 };
 use crate::memory::{Charge, MemoryBudget};
 use crate::sheet_name::{Cited, Now, Renames};
 use crate::xml::push_text;
 use crate::xml_reader::{Element, XmlEvent, XmlReader};
+use crate::zip_source::part_key;
 use crate::{Error, ErrorKind, Location, Result};
 
 /// The namespace of the Formulas in what Excel 2010 and later added
@@ -246,8 +247,8 @@ pub(super) fn refused(why: &str) -> Error {
 pub(super) fn stuck(why: &Stuck) -> Error {
     refused(match why {
         Stuck::Unreadable => {
-            "a Formula that may cite a renamed or removed Sheet, or Cells that moved, cannot be \
-             read"
+            "a Formula or a link that may cite a renamed or removed Sheet, or Cells that moved, \
+             cannot be read"
         }
         Stuck::Apart => {
             "it cites the same Cells of many Sheets, or of the Sheet that uses it, and the rows \
@@ -307,19 +308,27 @@ impl Names<'_> {
         // A link to a removed Sheet stays, and leads nowhere.
         let now = |name: &str| renames.new_name(name);
         let is_gone = |name: &str| matches!(renames.now(name, 0), Some(Now::Gone(_)));
+        let follow = |place: &str| {
+            let moved = move_place(place, &self.given(sheet, holder)).map_err(|w| stuck(&w))?;
+            let new = rename_place(moved.as_deref().unwrap_or(place), now);
+            Ok::<_, Error>(new.or(moved))
+        };
         let new = match citation.cite {
             Cite::Formula => match rename_formula(&text, &self.given(sheet, holder))? {
                 Cited::New(new) => Some(new),
                 Cited::Same => None,
                 Cited::Gone => return Ok(Cited::Gone),
             },
-            Cite::Place => rename_place(&text, now),
+            Cite::Place => follow(&text)?,
             Cite::Target => {
                 let place = text.strip_prefix('#');
+                let mut new = place.map(follow).transpose()?.flatten();
                 // Excel writes it as it is, other programs with `%20`.
-                let new = place.and_then(|place| {
-                    rename_place(place, now).or_else(|| rename_place(&unescaped(place)?, now))
-                });
+                if new.is_none()
+                    && let Some(place) = place.and_then(unescaped)
+                {
+                    new = follow(&place)?;
+                }
                 new.map(|new| format!("#{new}"))
             }
             Cite::Name if is_gone(&text) => return Ok(Cited::Gone),
@@ -458,18 +467,18 @@ const WITHOUT_PLACE: [&str; 5] = [
 type Found = (String, Option<(u32, u32)>);
 
 /// The first element in the part read by `xml` that cites Cells and does not
-/// move yet: not a defined name, a conditional format or a validation, nor the
-/// Formula of a Cell, but for an array or a data table if the part `is_moved`,
-/// a Sheet whose Cells move. If the part has the relationships `of_moved`, one,
-/// also what leads to it.
-// shortcut: whatever it cites, until 12.9c3 to 12.9f of #889 move it.
+/// move yet: not a defined name, a conditional format, a validation, a
+/// sparkline or a link, nor the Formula of a Cell, but for an array or a data
+/// table if the part `is_moved`, a Sheet whose Cells move. If the part has the
+/// relationships `of_moved`, one, also what leads to it.
+// shortcut: whatever it cites, until 12.9d to 12.9f of #889 move it.
 pub(super) fn first_citation<B: BufRead>(
     xml: &mut XmlReader<B>,
     (is_moved, of_moved): (bool, bool),
     budget: &mut MemoryBudget,
 ) -> Result<Option<Found>> {
     let (mut root, mut at) = (true, At::default());
-    // The sparklines are after the last conditional format or validation.
+    // In the `ext` of the conditional formats, the validations or the sparklines.
     let mut applied = false;
     loop {
         let element = match xml.next(budget) {
@@ -488,10 +497,10 @@ pub(super) fn first_citation<B: BufRead>(
             }
         }
         at.start(&element)?;
-        if element.is(X14_NS, "sparklineGroup") {
-            applied = false;
-        } else if is_applied(&element) {
+        if is_extended(&element) {
             applied = true;
+        } else if element.is(MAIN_NS, "ext") {
+            applied = false;
         }
         let of_applied = ["formula", "formula1", "formula2", "cfvo"];
         let moves = element.is(MAIN_NS, "definedName")
@@ -504,16 +513,10 @@ pub(super) fn first_citation<B: BufRead>(
             !moves && text_of(&element, Within::Other).is_some()
         };
         let (names, citation) = attributes_of(&element)?;
-        for name in names
-            .iter()
-            .filter(|_| citation.cite != Cite::Own && !moves)
-        {
-            cites |= element
-                .attribute(None, name)?
-                .is_some_and(|value| match citation.cite {
-                    Cite::Target => value.starts_with('#'),
-                    _ => !value.is_empty(),
-                });
+        let moves = moves || matches!(citation.cite, Cite::Own | Cite::Place | Cite::Target);
+        for name in names.iter().filter(|_| !moves) {
+            let value = element.attribute(None, name)?;
+            cites |= value.is_some_and(|value| !value.is_empty());
         }
         let mut what = element.name().to_owned();
         if element.is(PACKAGE_RELATIONSHIPS_NS, "Relationship")
@@ -705,7 +708,12 @@ fn pass<B: BufRead>(
     let mut groups = HashMap::<u32, Group>::new();
     let mut defined_names = 0_usize;
     let mut changes = false;
-    // The conditional formats and the validations move with their Cells.
+    // The relationships of the links that went with their Cells, and the depth
+    // of the one being read.
+    let links = of.gone.links.get(&part_key(of.name));
+    let mut lost = None;
+    // The conditional formats, the validations and the sparklines move with
+    // their Cells.
     let moving = of.sheet.is_some() && !of.renames.moves.is_empty();
     let mut items = moving.then(Items::new);
     loop {
@@ -730,7 +738,8 @@ fn pass<B: BufRead>(
                 }
                 continue;
             }
-            write(&items.waiting())?;
+            let waiting = items.waiting();
+            write(&waiting.map_err(|error| of.placed(error, None))?)?;
         }
         let mut new = None;
         match event {
@@ -751,6 +760,16 @@ fn pass<B: BufRead>(
                     within = (Within::PivotSource, depth);
                 }
                 at.start(&element)?;
+                if let Some(links) = links
+                    && element.is(PACKAGE_RELATIONSHIPS_NS, "Relationship")
+                    && let Some(id) = element.attribute(None, "Id")?
+                    && links.contains(&*id)
+                    && let Some(kind) = element.attribute(None, "Type")?
+                    && kind.ends_with("/hyperlink")
+                {
+                    (lost, changes) = (Some(depth), true);
+                    continue;
+                }
                 let citation = text_of(&element, within.0);
                 new = names.tag(&element).map_err(|e| of.placed(e, None))?;
                 if let Some(citation) = citation {
@@ -804,6 +823,9 @@ fn pass<B: BufRead>(
                     within = (Within::Other, 0);
                 }
                 depth = depth.saturating_sub(1);
+                if lost.take_if(|lost| *lost == depth + 1).is_some() {
+                    continue;
+                }
                 if let Some(held) = held.take() {
                     // Those of a Cell come before the others of the Sheet.
                     let cell = at.cell.filter(|_| depth == 4);
