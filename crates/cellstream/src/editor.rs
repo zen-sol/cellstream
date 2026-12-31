@@ -4,11 +4,13 @@ use std::fs::File;
 use std::io::{Read, Seek, Write};
 use std::path::{Path, PathBuf};
 
+#[cfg(doc)]
+use crate::ErrorKind;
 use crate::memory::MemoryBudget;
 use crate::reader::{detect_format, open_file};
 use crate::{
-    CellInput, CellRange, DocumentProperties, EditOptions, Error, ErrorKind, Format, Result,
-    SaveOptions, SheetInfo, SheetOptions, SheetSelector, Style, StyleId, csv, ods, xls, xlsx,
+    CellInput, CellRange, DocumentProperties, EditOptions, Error, Format, Result, SaveOptions,
+    SheetInfo, SheetOptions, SheetSelector, Style, StyleId, csv, ods, xls, xlsx,
 };
 
 /// The path of an opened Workbook, fixed at the opening (spec §9.6).
@@ -35,11 +37,6 @@ impl OpenedPath {
     pub(crate) fn file_for(self, to: &Path) -> Option<PathBuf> {
         (std::path::absolute(to).ok() == Some(self.path)).then_some(self.file)
     }
-}
-
-fn not_yet(what: &str, format: &str) -> Error {
-    let why = format!("changing the {what} of an existing {format} is not supported yet");
-    Error::new(ErrorKind::UnsupportedFormat, why)
 }
 
 /// An existing Workbook open for Editing: it is saved as a new file, or over
@@ -155,14 +152,14 @@ impl<R: Read + Seek> Editor<R> {
     ///
     /// # Errors
     ///
-    /// Those of [`xlsx::Editor::add_sheet`], [`ods::Editor::add_sheet`] and
-    /// [`xls::Editor::add_sheet`].
+    /// Those of [`xlsx::Editor::add_sheet`], [`ods::Editor::add_sheet`],
+    /// [`xls::Editor::add_sheet`] and [`csv::Editor::add_sheet`].
     pub fn add_sheet(&mut self, name: &str, options: SheetOptions<'_>) -> Result<usize> {
         match self {
             Self::Xlsx(editor) => editor.add_sheet(name, options),
             Self::Ods(editor) => editor.add_sheet(name, options),
             Self::Xls(editor) => editor.add_sheet(name, options),
-            Self::Csv(_) => Err(not_yet("Sheets", "csv")),
+            Self::Csv(editor) => editor.add_sheet(name, options),
         }
     }
 
@@ -173,8 +170,9 @@ impl<R: Read + Seek> Editor<R> {
     ///
     /// # Errors
     ///
-    /// Those of [`xlsx::Editor::rename_sheet`], [`ods::Editor::rename_sheet`]
-    /// and [`xls::Editor::rename_sheet`].
+    /// Those of [`xlsx::Editor::rename_sheet`], [`ods::Editor::rename_sheet`],
+    /// [`xls::Editor::rename_sheet`] and [`csv::Editor::rename_sheet`], which
+    /// discards the name.
     pub fn rename_sheet<'a>(
         &mut self,
         sheet: impl Into<SheetSelector<'a>>,
@@ -184,7 +182,7 @@ impl<R: Read + Seek> Editor<R> {
             Self::Xlsx(editor) => editor.rename_sheet(sheet, new_name),
             Self::Ods(editor) => editor.rename_sheet(sheet, new_name),
             Self::Xls(editor) => editor.rename_sheet(sheet, new_name),
-            Self::Csv(_) => Err(not_yet("Sheets", "csv")),
+            Self::Csv(editor) => editor.rename_sheet(sheet, new_name),
         }
     }
 
@@ -195,14 +193,14 @@ impl<R: Read + Seek> Editor<R> {
     ///
     /// # Errors
     ///
-    /// Those of [`xlsx::Editor::remove_sheet`], [`ods::Editor::remove_sheet`]
-    /// and [`xls::Editor::remove_sheet`].
+    /// Those of [`xlsx::Editor::remove_sheet`], [`ods::Editor::remove_sheet`],
+    /// [`xls::Editor::remove_sheet`] and [`csv::Editor::remove_sheet`].
     pub fn remove_sheet<'a>(&mut self, sheet: impl Into<SheetSelector<'a>>) -> Result<()> {
         match self {
             Self::Xlsx(editor) => editor.remove_sheet(sheet),
             Self::Ods(editor) => editor.remove_sheet(sheet),
             Self::Xls(editor) => editor.remove_sheet(sheet),
-            Self::Csv(_) => Err(not_yet("Sheets", "csv")),
+            Self::Csv(editor) => editor.remove_sheet(sheet),
         }
     }
 
@@ -321,7 +319,7 @@ impl<R: Read + Seek> Editor<R> {
             Self::Xlsx(editor) => editor.set_column_widths(widths),
             Self::Ods(editor) => editor.set_column_widths(widths),
             Self::Xls(editor) => editor.set_column_widths(widths),
-            Self::Csv(_) => Err(not_yet("column widths", "csv")),
+            Self::Csv(editor) => editor.set_column_widths(widths),
         }
     }
 
@@ -338,7 +336,7 @@ impl<R: Read + Seek> Editor<R> {
             Self::Xlsx(editor) => editor.set_default_column_width(width),
             Self::Ods(editor) => editor.set_default_column_width(width),
             Self::Xls(editor) => editor.set_default_column_width(width),
-            Self::Csv(_) => Err(not_yet("column widths", "csv")),
+            Self::Csv(editor) => editor.set_default_column_width(width),
         }
     }
 
@@ -356,7 +354,7 @@ impl<R: Read + Seek> Editor<R> {
             Self::Xlsx(editor) => editor.merge_cells(range),
             Self::Ods(editor) => editor.merge_cells(range),
             Self::Xls(editor) => editor.merge_cells(range),
-            Self::Csv(_) => Err(not_yet("merged Cells", "csv")),
+            Self::Csv(editor) => editor.merge_cells(range),
         }
     }
 
@@ -372,7 +370,7 @@ impl<R: Read + Seek> Editor<R> {
             Self::Xlsx(editor) => editor.unmerge_cells(range),
             Self::Ods(editor) => editor.unmerge_cells(range),
             Self::Xls(editor) => editor.unmerge_cells(range),
-            Self::Csv(_) => Err(not_yet("merged Cells", "csv")),
+            Self::Csv(editor) => editor.unmerge_cells(range),
         }
     }
 
@@ -388,7 +386,7 @@ impl<R: Read + Seek> Editor<R> {
             Self::Xlsx(editor) => editor.set_properties(properties),
             Self::Ods(editor) => editor.set_properties(properties),
             Self::Xls(editor) => editor.set_properties(properties),
-            Self::Csv(_) => Err(not_yet("Document Properties", "csv")),
+            Self::Csv(editor) => editor.set_properties(properties),
         }
     }
 
@@ -406,7 +404,7 @@ impl<R: Read + Seek> Editor<R> {
             Self::Xlsx(editor) => editor.clear_properties(),
             Self::Ods(editor) => editor.clear_properties(),
             Self::Xls(editor) => editor.clear_properties(),
-            Self::Csv(_) => Err(not_yet("Document Properties", "csv")),
+            Self::Csv(editor) => editor.clear_properties(),
         }
     }
 

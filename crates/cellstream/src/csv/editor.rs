@@ -24,8 +24,8 @@ use crate::reader::find_sheet;
 use crate::temp::{TempDir, TempFile};
 use crate::xlsx::append::BUFFER;
 use crate::{
-    CellInput, CellRange, EditOptions, Error, ErrorKind, Format, Location, Result, SaveOptions,
-    SheetInfo, SheetSelector, SheetVisibility, Style, StyleId,
+    CellInput, CellRange, DocumentProperties, EditOptions, Error, ErrorKind, Format, Location,
+    Result, SaveOptions, SheetInfo, SheetOptions, SheetSelector, SheetVisibility, Style, StyleId,
 };
 
 /// The bytes of one changed field in the Memory Budget, besides its text.
@@ -286,6 +286,119 @@ impl<R: Read + Seek> Editor<R> {
     /// [`ErrorKind::Usage`] for no such Sheet.
     pub fn select_sheet<'a>(&mut self, sheet: impl Into<SheetSelector<'a>>) -> Result<usize> {
         find_sheet(&self.sheets, sheet.into())
+    }
+
+    /// Refused: a csv has one Sheet.
+    ///
+    /// # Errors
+    ///
+    /// Always [`ErrorKind::Usage`].
+    pub fn add_sheet(&mut self, name: &str, options: SheetOptions<'_>) -> Result<usize> {
+        let _ = (name, options);
+        self.poisoned.check()?;
+        Err(Error::new(
+            ErrorKind::Usage,
+            "a csv has one Sheet: no other one can be added",
+        ))
+    }
+
+    /// Accepts `new_name` without any validation and discards it, as
+    /// [`csv::Writer`](crate::csv::Writer) does: the Sheet stays `Sheet1`
+    /// (spec §9.6).
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] for no such Sheet, or if an earlier error poisoned
+    /// the Editor.
+    pub fn rename_sheet<'a>(
+        &mut self,
+        sheet: impl Into<SheetSelector<'a>>,
+        new_name: &str,
+    ) -> Result<()> {
+        let _ = new_name;
+        self.poisoned.check()?;
+        find_sheet(&self.sheets, sheet.into()).map(drop)
+    }
+
+    /// Refused: a csv has one Sheet, which stays.
+    ///
+    /// # Errors
+    ///
+    /// Always [`ErrorKind::Usage`].
+    pub fn remove_sheet<'a>(&mut self, sheet: impl Into<SheetSelector<'a>>) -> Result<()> {
+        self.poisoned.check()?;
+        find_sheet(&self.sheets, sheet.into())?;
+        Err(Error::new(
+            ErrorKind::Usage,
+            "a csv has one Sheet, which cannot be removed",
+        ))
+    }
+
+    /// Accepts `widths` without any validation and discards them: a csv has no
+    /// column widths.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] if an earlier error poisoned the Editor.
+    pub fn set_column_widths(&mut self, widths: &[(u16, Option<f64>)]) -> Result<()> {
+        let _ = widths;
+        self.poisoned.check()
+    }
+
+    /// Accepts `width` without any validation and discards it: a csv has no
+    /// column widths.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] if an earlier error poisoned the Editor.
+    pub fn set_default_column_width(&mut self, width: Option<f64>) -> Result<()> {
+        let _ = width;
+        self.poisoned.check()
+    }
+
+    /// Accepts `range` without any validation and discards it: a csv has no
+    /// merged Cells.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] if an earlier error poisoned the Editor.
+    pub fn merge_cells(&mut self, range: CellRange) -> Result<()> {
+        let _ = range;
+        self.poisoned.check()
+    }
+
+    /// Accepts `range` and discards it: a csv has no merged Cells.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] if an earlier error poisoned the Editor.
+    pub fn unmerge_cells(&mut self, range: CellRange) -> Result<()> {
+        let _ = range;
+        self.poisoned.check()
+    }
+
+    /// Accepts `properties` without any validation and discards them: a csv
+    /// has no Document Properties.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] if an earlier error poisoned the Editor.
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "the signature of spec §6, like the other Editors"
+    )]
+    pub fn set_properties(&mut self, properties: DocumentProperties) -> Result<()> {
+        let _ = properties;
+        self.poisoned.check()
+    }
+
+    /// Does nothing: a csv has no Document Properties.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Usage`] if an earlier error poisoned the Editor.
+    pub fn clear_properties(&mut self) -> Result<()> {
+        self.poisoned.check()
     }
 
     /// Changes the field at `row` and `column`, 0-based; the rows and the

@@ -997,7 +997,10 @@ final class SheetWriter
  *
  * A csv, opened with `format: Format::Csv`, has the one Sheet `Sheet1` and no
  * Styles. Only the changed fields are written again, as a `Writer` writes
- * them, in the encoding of the file: all other bytes stay as they were.
+ * them, in the encoding of the file: all other bytes stay as they were. As in
+ * a `Writer`, the new name of a Sheet, column widths, merged Cells and
+ * Document Properties are accepted and discarded; adding a Sheet or removing
+ * the one there is an `InvalidUsage`.
  *
  * Nothing checks whether another program changed the file in the meantime: the
  * last one that saves wins.
