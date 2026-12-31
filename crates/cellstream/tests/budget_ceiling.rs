@@ -236,15 +236,19 @@ fn an_edit_does_not_grow_with_the_file() {
 }
 
 /// Spec §10.1 (#889 12.8h): the changes of the Sheets, the widths, the merged
-/// Cells and the properties of an xlsx or of an ods (12.8o) hold no more for
-/// a Sheet four times as long. A rename and a removal read every part, and
-/// each row has a Formula that the rename changes.
+/// Cells and the properties of an xlsx, of an ods (12.8o) or of an xls
+/// (12.8w) hold no more for a Sheet four times as long. A rename and a removal
+/// read every part, and each row has a Formula that the rename changes, but in
+/// xls, where it cites the Sheet by number. A csv discards these changes, or
+/// refuses them.
 fn the_changes_of_the_sheets_do_not_grow_with_the_file() {
-    for format in [Format::Xlsx, Format::Ods] {
+    for format in [Format::Xlsx, Format::Ods, Format::Xls] {
         let base = sheets_peak(&citing(format, SHORT));
         let peak = sheets_peak(&citing(format, 4 * SHORT));
+        // Where each block of rows of an xls is, as in an edit (spec §9.6).
+        let blocks = if format == Format::Xls { 48 * 1024 } else { 0 };
         assert!(
-            peak <= base + SLACK,
+            peak <= base + SLACK + blocks,
             "{format:?}: {peak} bytes, {base} before"
         );
     }

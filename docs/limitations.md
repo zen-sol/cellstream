@@ -4,7 +4,11 @@ Data that can be lost or misread today, one line per open issue of the [Fase 10]
 
 ### Editing with `Editor`
 
-- Sheets, column widths, merged cells and document properties cannot be changed yet, nor rows and columns inserted or deleted ([#889](https://github.com/zen-sol/cellstream/issues/889)).
+- Rows and columns cannot be inserted or deleted yet ([#889](https://github.com/zen-sol/cellstream/issues/889)).
+- `removeSheet()` is an `EditRefused` when a formula, data validation, conditional format, chart or pivot table of another sheet cites the sheet, or a defined name in use does. Removing any sheet is refused too in an xlsx or xls with VBA macros or shared between users, and in an ods with tracked changes. Internal links and `INDIRECT` to a removed sheet are left pointing nowhere.
+- `renameSheet()` changes the name where the file cites the sheet, but not in texts, such as `INDIRECT("Old!A1")`, nor in macros.
+- `mergeCells()` is an `EditRefused` when a cell that it would hide has a value: empty that cell to lose it.
+- csv: a new sheet name, column widths, merged cells and document properties are discarded, and `addSheet()` and `removeSheet()` are an `InvalidUsage`.
 - After a change of a value or a formula, in xlsx and ods **every formula of the file loses its result**, so that it is not left wrong: cellstream, and any program that does not calculate, reads those cells with no value until Excel or LibreOffice saves the file again. A changed file that has formulas also goes to automatic calculation, even if it was manual, and Excel asks to save it on closing. An xls keeps the old results, which cellstream, and any program that does not calculate, goes on reading until Excel or LibreOffice saves the file.
 - Pivot tables are kept, and show the old data until they are refreshed. Writing into one is an `EditRefused`.
 - Tables of Excel: rows added just below one without a totals row make it larger, but its calculated columns are not filled, and a header cannot be renamed ([#887](https://github.com/zen-sol/cellstream/issues/887)). Ranges in formulas do not grow: `=SUM(B2:B10)` stays as it is.

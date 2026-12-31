@@ -1,0 +1,27 @@
+---
+source: crates/cellstream/tests/corpus.rs
+expression: refused.concat()
+---
+active-sheet/a-itab0.xls: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet
+active-sheet/a-itab1.xls: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet
+active-sheet/a-itab2.xls: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet
+active-sheet/a-itab4.xls: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet
+active-sheet/a-itab65535.xls: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet
+active-sheet/a-itab9.xls: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet
+array-classes.xls: remove EditRefused: the Formula cites a removed Sheet, or a defined name that goes with it (sheet 'probes', cell C1)
+array-formulas.xls: remove EditRefused: the Formula cites a removed Sheet, or a defined name that goes with it (sheet 'arrays', cell K10)
+excel-11-limits.xls: layout EditRefused: the Cell has a Value, which the new merge of IU65535:IV65536 would hide: empty the Cell to lose it (sheet 'Corners', cell IV65536)
+formula-names.xls: remove EditRefused: the Formula cites a removed Sheet, or a defined name that goes with it (sheet 'names', cell C11)
+formulas.xls: remove EditRefused: the Formula cites a removed Sheet, or a defined name that goes with it (sheet 'main', cell C3)
+immediate-calls.xls: remove EditRefused: the Formula cites a removed Sheet, or a defined name that goes with it (sheet 'calls', cell C16)
+protection-encrypted-rc4.xls: add Encrypted: the xls is encrypted: reading it needs the password
+protection-encrypted-rc4.xls: rename Encrypted: the xls is encrypted: reading it needs the password
+protection-encrypted-rc4.xls: remove Encrypted: the xls is encrypted: reading it needs the password
+protection-encrypted-rc4.xls: layout Encrypted: the xls is encrypted: reading it needs the password
+protection-encrypted-xor.xls: add Encrypted: the xls is encrypted: reading it needs the password
+protection-encrypted-xor.xls: rename Encrypted: the xls is encrypted: reading it needs the password
+protection-encrypted-xor.xls: remove Encrypted: the xls is encrypted: reading it needs the password
+protection-encrypted-xor.xls: layout Encrypted: the xls is encrypted: reading it needs the password
+rename-sheets-excel.xls: remove EditRefused: the Formula cites a removed Sheet, or a defined name that goes with it (sheet 'use', cell A7)
+rename-sheets.xls: remove EditRefused: the Formula cites a removed Sheet, or a defined name that goes with it (sheet 'use', cell A7)
+sheet-kinds.xls: remove EditRefused: no Sheet can be removed: the Workbook has macros, whose project keeps a module for each Sheet
