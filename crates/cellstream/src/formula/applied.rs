@@ -55,6 +55,53 @@ pub(crate) fn follow_applied(
     applied: &Applied,
     given: &Given<'_>,
 ) -> Result<Vec<Applied>, Unmoved> {
+    follow_parts(applied, given, false)
+}
+
+/// The Formula of a calculated column of a table, `text` for the first of its
+/// `cells`, after the insertions and the deletions that `given` does not know:
+/// as most of the Cells have it, for the one in the row `first`. Those that
+/// would cite only deleted Cells do not count, unless all do.
+pub(crate) fn follow_column(
+    text: &str,
+    cells: CellRange,
+    first: u32,
+    given: &Given<'_>,
+) -> Result<String, Unmoved> {
+    let mut applied = Applied {
+        ranges: vec![cells],
+        texts: vec![text.to_owned()],
+    };
+    let rows = |part: &Applied| {
+        let rows = part.ranges.iter();
+        rows.map(|range| range.last_row() - range.first_row() + 1)
+            .sum::<u32>()
+    };
+    let mut parts = follow_parts(&applied, given, true)?;
+    if parts.is_empty() {
+        // Only rows inserted right below the header may be left: they are as
+        // the header would be, if it had the Formula.
+        let (top, left) = first_cell([cells].into_iter());
+        let above = (top.checked_sub(1).ok_or(Unmoved::Gone)?, left);
+        let (right, last) = (cells.last_column(), cells.last_row());
+        let header = CellRange::new(above.0, cells.first_column(), last, right);
+        applied.ranges = header.into_iter().collect();
+        applied.texts = rebased(&applied.texts, (top, left), above, false)?;
+        parts = follow_parts(&applied, given, true)?;
+    }
+    let most = parts.into_iter().max_by_key(rows).ok_or(Unmoved::Gone)?;
+    let from = first_cell(most.ranges.iter().copied());
+    let mut texts = rebased(&most.texts, from, (first, from.1), false)?;
+    texts.pop().ok_or(Unmoved::Gone)
+}
+
+/// [`follow_applied`], without the Cells that would cite only deleted ones if
+/// it `drops` them.
+fn follow_parts(
+    applied: &Applied,
+    given: &Given<'_>,
+    drops: bool,
+) -> Result<Vec<Applied>, Unmoved> {
     let mut parts = vec![Part {
         ranges: applied.ranges.iter().copied().enumerate().collect(),
         base: first_cell(applied.ranges.iter().copied()),
@@ -63,7 +110,7 @@ pub(crate) fn follow_applied(
     for (sheet, change) in given.renames.moves.since(given.moves) {
         let mut new = Vec::new();
         for part in parts {
-            part.follow(change, sheet, given, &mut new)?;
+            part.follow((change, sheet), given, drops, &mut new)?;
         }
         parts = joined(new)?;
         if parts.len() > MAX_PARTS {
@@ -151,12 +198,13 @@ fn with_lines(range: CellRange, line: Line, (first, last): (u32, u32)) -> Option
 }
 
 impl Part {
-    /// Adds to `new` what `change`, of the Sheet numbered `sheet`, makes of it.
+    /// Adds to `new` what `change`, of the Sheet numbered `sheet`, makes of it,
+    /// as [`follow_parts`].
     fn follow(
         self,
-        change: Move,
-        sheet: usize,
+        (change, sheet): (Move, usize),
         given: &Given<'_>,
+        drops: bool,
         new: &mut Vec<Self>,
     ) -> Result<(), Unmoved> {
         let own = given.sheet == Some(sheet);
@@ -184,7 +232,7 @@ impl Part {
                 from = to + 1;
             }
         }
-        for pieces in segments.into_values() {
+        'segments: for pieces in segments.into_values() {
             let lines = pieces.iter().map(|(_, piece)| change.lines(*piece).0);
             let place = |line| {
                 if own { change.place(line) } else { Some(line) }
@@ -205,6 +253,7 @@ impl Part {
                 match moved {
                     Cited::New(new) => *text = new,
                     Cited::Same => {}
+                    Cited::Gone if drops => continue 'segments,
                     Cited::Gone => return Err(Unmoved::Gone),
                 }
             }
@@ -542,6 +591,38 @@ mod tests {
         ] {
             let found = follow(ranges, text, changes);
             assert_eq!(found, "Gone", "{ranges} {text} {changes}");
+        }
+    }
+
+    // Spec §9.6 (F7): the Formula of a calculated column in G5:G9, whose first
+    // row is then `first`, 1-based; the first ones as in
+    // `move-tables-excel.xlsx`.
+    #[test]
+    fn a_column_has_the_formula_of_most_of_its_cells() {
+        for (text, changes, first, expected) in [
+            ("N(G4)+D5", "r+5", 5, "N(G4)+D5"),
+            ("N(G4)+D5", "r+7", 5, "N(G4)+D5"),
+            ("N(G4)+D5", "r+2", 6, "N(G5)+D6"),
+            ("D5*$A$1", "r+1 c+2", 6, "E6*$A$2"),
+            // The Cell below the deleted one would cite nothing.
+            ("N(G4)+D5", "r-7:7", 5, "N(G4)+D5"),
+            // All the first ones deleted, and new ones above them.
+            ("N(G4)+D5", "r+5:6 r-7:11", 5, "N(G4)+D5"),
+            ("D5*$A$1", "r+1 r+6:7 r-8:12", 6, "D6*$A$2"),
+            ("data!D5", "d+1", 5, "data!D6"),
+            ("$A$1+D5", "r-1:1", 4, "Gone"),
+        ] {
+            let given = Given {
+                renames: &moved(changes),
+                names: 0,
+                moves: 0,
+                sheet: Some(0),
+                holder: Holder::Formula,
+            };
+            let cells = "G5:G9".parse().unwrap();
+            let found = follow_column(text, cells, first - 1, &given);
+            let found = found.unwrap_or_else(|why| format!("{why:?}"));
+            assert_eq!(found, expected, "{text} {changes}");
         }
     }
 

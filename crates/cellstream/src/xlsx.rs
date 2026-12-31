@@ -21,6 +21,7 @@ pub(crate) mod edit_properties;
 mod edit_removed;
 pub(crate) mod edit_strings;
 pub(crate) mod edit_styles;
+mod edit_tables;
 mod edit_titles;
 pub(crate) mod edit_widths;
 mod editor;

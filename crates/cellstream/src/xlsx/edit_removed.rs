@@ -77,11 +77,13 @@ pub(super) struct Removal {
     pub(super) table_ids: BTreeSet<u32>,
     /// The file opens on one of the Sheets.
     pub(super) active: bool,
-    /// The ids of the links that go with deleted Cells, by the key of the
-    /// Relationships part.
+    /// The ids of the links and of the tables that go with deleted Cells, by
+    /// the key of the Relationships part.
     pub(super) links: HashMap<Vec<u8>, HashSet<String>>,
     /// The new `ref` of the pivot tables that moved, by the key of the part.
     pub(super) pivots: HashMap<Vec<u8>, String>,
+    /// The keys of the parts of the tables, which followed the Cells already.
+    pub(super) tables: HashSet<Vec<u8>>,
 }
 
 /// The parts met from some others, and what the walk says of them.
@@ -108,9 +110,15 @@ impl Removal {
         self.parts.contains(key)
     }
 
+    /// Whether a part goes.
+    pub(super) fn has_parts(&self) -> bool {
+        !self.parts.is_empty()
+    }
+
     /// What goes from `package` with the Sheets `gone` and the Cells deleted by
-    /// `renames`, to which the names that go are also added. All is counted in
-    /// `charge`.
+    /// `renames`, to which the names that go are also added, and with the
+    /// tables in the parts `tables`, deleted with their Cells. All is counted
+    /// in `charge`.
     ///
     /// # Errors
     ///
@@ -120,12 +128,26 @@ impl Removal {
     /// [`ErrorKind::MemoryBudgetExceeded`] and [`ErrorKind::Io`].
     pub(super) fn read<R: Read + Seek>(
         package: &mut Package<'_, R>,
-        gone: &GoneSheets,
+        (gone, tables): (&GoneSheets, &[&str]),
         renames: &mut Renames,
         charge: &mut Charge,
         budget: &mut MemoryBudget,
     ) -> Result<Self> {
         let mut removal = Self::default();
+        for table in tables {
+            removal.take_table(package, table, &mut renames.gone_names, charge, budget)?;
+            let mut take = |part: &str, budget: &mut MemoryBudget| {
+                charge.add(budget, 2 * (part.len() + ENTRY_ESTIMATE))?;
+                removal.parts.insert(part_key(&relationships_part(part)));
+                removal.parts.insert(part_key(part));
+                Ok(())
+            };
+            take(table, budget)?;
+            // Its query, which is of no other.
+            each_relationship(package.zip, table, budget, |_, target, budget| {
+                target.map_or(Ok(()), |target| take(target, budget))
+            })?;
+        }
         if gone.of_file.is_empty() {
             // The deleted Cells take their names with them.
             if !renames.moves.is_empty() {

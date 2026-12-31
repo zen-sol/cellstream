@@ -23,10 +23,10 @@ pub(crate) struct Table {
     /// The index of its Sheet.
     pub(super) sheet: usize,
     pub(super) part: String,
-    name: String,
-    area: CellRange,
-    header_rows: u32,
-    totals_rows: u32,
+    pub(super) name: String,
+    pub(super) area: CellRange,
+    pub(super) header_rows: u32,
+    pub(super) totals_rows: u32,
     /// From the first column of `area`.
     columns: Vec<Column>,
     /// With added rows that may grow it, the first row that it cannot take.

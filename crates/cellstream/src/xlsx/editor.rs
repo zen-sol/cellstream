@@ -3,7 +3,7 @@
 
 use std::cell::Cell;
 use std::collections::btree_map::Entry;
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fmt;
 use std::io::{self, BufRead, BufReader, BufWriter, Cursor, Read, Seek, Write};
 use std::marker::PhantomData;
@@ -24,6 +24,7 @@ use super::edit_properties::{PropertyEdit, PropertyPart, custom_ids};
 use super::edit_removed::{self, GoneSheet, GoneSheets, Removal};
 use super::edit_strings::{self, Added, RichFonts, Root, Strings, Text, edit_root};
 use super::edit_styles::{CellFormats, EDIT_ESTIMATE, StyleEdit, empty_part};
+use super::edit_tables::{self, MovingTable, Planned};
 use super::edit_titles::{self, TitledSheets, Titles};
 use super::edit_widths::{NewWidths, WIDTH_ESTIMATE, WidthEdit, give_widths};
 use super::encrypt::Sink;
@@ -47,6 +48,7 @@ use super::{corrupt, error_code};
 use crate::columns::{DigitWidth, check_default_width};
 use crate::editor::OpenedPath;
 use crate::error::Poison;
+use crate::formula::{Given, Holder};
 use crate::grid::{GRID, MAX_COLUMN, MAX_ROW};
 use crate::memory::{Charge, MemoryBudget};
 use crate::moves::{Line, MOVE_ESTIMATE, Move};
@@ -165,6 +167,8 @@ pub struct Editor<R> {
     /// The rows and columns inserted and deleted in each Sheet, by its index:
     /// all the changes above have the places after them.
     moved: BTreeMap<usize, Moved>,
+    /// The tables of those Sheets, in the same way.
+    tables: BTreeMap<usize, Vec<MovingTable>>,
     /// What those leave no trace of in the changes above, in the same way.
     past: BTreeMap<usize, Past>,
     /// The part of each [`PropertyPart`], maybe missing, with the id of the
@@ -415,6 +419,7 @@ impl<R: Read + Seek> Editor<R> {
             widths: BTreeMap::new(),
             merges: BTreeMap::new(),
             moved: BTreeMap::new(),
+            tables: BTreeMap::new(),
             past: BTreeMap::new(),
             property_parts,
             properties: PropertyEdit::default(),
@@ -698,6 +703,7 @@ impl<R: Read + Seek> Editor<R> {
         without_sheet(&mut self.added, index);
         without_sheet(&mut self.widths, index);
         without_sheet(&mut self.moved, index);
+        without_sheet(&mut self.tables, index);
         if let Some(past) = without_sheet(&mut self.past, index) {
             past.release(&mut self.budget);
         }
@@ -1215,8 +1221,13 @@ impl<R: Read + Seek> Editor<R> {
     /// whole too, and its source widens and shrinks with its Cells; it shows
     /// the old data until it is refreshed.
     ///
+    /// A table widens with the rows inserted between its header and its last
+    /// row, but its calculated columns are not filled. Without all its rows of
+    /// data it keeps the first one, emptied, so that those below go up by one
+    /// less, as in Excel; deleted whole, it goes.
+    ///
     /// For now [`save`](Self::save) refuses it in a Workbook with something
-    /// else that has the place of a Cell, such as tables, charts and comments.
+    /// else that has the place of a Cell, such as charts and comments.
     ///
     /// # Errors
     ///
@@ -1232,8 +1243,12 @@ impl<R: Read + Seek> Editor<R> {
     /// [`ArrayKind::Classic`](crate::ArrayKind::Classic) or a data table, which
     /// can only be deleted whole; if they are inserted or deleted inside a
     /// pivot table, its filters included, or if it or all of its source is
-    /// deleted; and if the first Cell of a merge, with its Value, is deleted
-    /// without the others: empty it before to lose it.
+    /// deleted; if the header of a table is deleted without the rest, if a
+    /// deleted table is cited, if rows are inserted or deleted inside a table
+    /// with another one beside it, and, for now, if columns are inside any; and
+    /// if the first Cell of a merge, with its Value, is deleted without the
+    /// others: empty it before to lose it. A part of a table that cannot be read
+    /// is [`ErrorKind::Corrupt`].
     ///
     /// # Examples
     ///
@@ -1268,7 +1283,8 @@ impl<R: Read + Seek> Editor<R> {
 
     /// Deletes `count` rows from the row `row` on, 0-based, of the current
     /// Sheet, with all that is in them: those below go up. The rest is as in
-    /// [`insert_rows`](Self::insert_rows).
+    /// [`insert_rows`](Self::insert_rows), which says when a row of a table
+    /// stays.
     ///
     /// # Errors
     ///
@@ -1316,10 +1332,89 @@ impl<R: Read + Seek> Editor<R> {
         let Some(change) = change.map_err(|error| error.with_location(place))? else {
             return Ok(());
         };
+        let at = move |error: Error| error.with_location(at.clone());
+        let (planned, refused) = match self.plan_tables(sheet, change) {
+            Ok(planned) => (planned, None),
+            Err(error) if matches!(error.kind(), ErrorKind::EditRefused | ErrorKind::Corrupt) => {
+                (Planned::from(change), Some(error))
+            }
+            Err(error) => return Err(at(error)),
+        };
+        // Counted before anything changes, as below.
+        let blank = planned.blank;
+        let columns = blank.map_or(0..0, |row| {
+            u32::from(row.first_column())..u32::from(row.last_column()) + 1
+        });
+        let bytes = BLANK_ESTIMATE + columns.len() * CHANGE_ESTIMATE;
+        if blank.is_some() {
+            self.changes_charge
+                .add(&mut self.budget, bytes)
+                .map_err(&at)?;
+        }
+        let since = self.renames.moves.len();
+        if let Some(change) = planned.change {
+            self.move_lines(sheet, change, refused).map_err(&at)?;
+        }
+        if let Some(row) = blank {
+            for column in columns {
+                let key = (sheet, row.first_row(), column);
+                let old = self.changes.remove(&key);
+                let mut new = old.as_ref().and_then(Change::look);
+                let new = new.get_or_insert_with(Change::empty).clone();
+                let since = old.as_ref().map_or(since, |old| old.since);
+                self.changes.insert(key, Change { since, ..new });
+                if let Some(old) = old {
+                    let bytes = CHANGE_ESTIMATE + old.bytes();
+                    self.changes_charge.give_back(&mut self.budget, bytes);
+                }
+            }
+            let moved = self.moved.entry(sheet).or_insert_with(Moved::new);
+            let row = moved.old_range(row);
+            moved.blanked.extend(row);
+        }
+        Ok(())
+    }
+
+    /// What the tables of the Sheet `sheet`, read at its first change, make of
+    /// `change`, which they follow.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`edit_tables::plan`], whose change they follow too, and of
+    /// [`tables::read`].
+    fn plan_tables(&mut self, sheet: usize, change: Move) -> Result<Planned> {
+        if !self.tables.contains_key(&sheet) {
+            let mut found = Vec::new();
+            if !self.new_sheets.contains_key(&sheet) {
+                let name = self.sheet_part(sheet)?;
+                // Held until the Editor closes.
+                let (held, budget) = (&mut self.changes_charge, &mut self.budget);
+                tables::read(&mut self.zip, &name, sheet, &mut found, held, budget)?;
+                held.add(budget, found.len() * size_of::<MovingTable>())?;
+            }
+            let found = found.into_iter().map(MovingTable::from).collect();
+            self.tables.insert(sheet, found);
+        }
+        let title = self.sheets.get(sheet).map_or("", SheetInfo::name);
+        let tables = self.tables.entry(sheet).or_default();
+        let planned = edit_tables::plan(tables, change, title);
+        let change = planned.as_ref().map_or(Some(change), |plan| plan.change);
+        if let Some(change) = change {
+            for table in tables {
+                table.follow(change);
+            }
+        }
+        planned
+    }
+
+    /// Makes `change` in the Sheet `sheet`, which cannot take it if it is
+    /// `refused`.
+    fn move_lines(&mut self, sheet: usize, change: Move, mut refused: Option<Error>) -> Result<()> {
+        let (line, inserts) = (change.line, change.inserts);
         // Counted before anything changes, and held until the Editor closes.
-        let (mut refused, values, styles) = self.pushed_off(sheet, change);
+        let (pushed, values, styles) = self.pushed_off(sheet, change);
         let (divided, covered) = self.divided_arrays(sheet, change);
-        refused = refused.or(divided);
+        refused = refused.or(pushed).or(divided);
         let blanks = values.len() + styles.len() + covered.len();
         let mut bytes = MOVE_ESTIMATE + blanks * BLANK_ESTIMATE;
         if let Some((given, _)) = self.merges.get(&sheet).filter(|_| !inserts) {
@@ -1330,8 +1425,7 @@ impl<R: Read + Seek> Editor<R> {
             let changes = self.changes.range((sheet, 0, 0)..(sheet + 1, 0, 0));
             let gone = changes.filter(|(at, _)| change.cell((at.1, at.2)).is_none());
             let past = self.past.entry(sheet).or_default();
-            past.reserve(gone.count(), &mut self.budget)
-                .map_err(|error| error.with_location(at.clone()))?;
+            past.reserve(gone.count(), &mut self.budget)?;
         }
         if inserts {
             let looks = self.changes.range((sheet, 0, 0)..(sheet + 1, 0, 0));
@@ -1349,9 +1443,7 @@ impl<R: Read + Seek> Editor<R> {
             let rows = self.added.get(&sheet).map_or(0, NewRows::move_estimate);
             bytes = bytes.saturating_add(widths * WIDTH_ESTIMATE + rows);
         }
-        self.changes_charge
-            .add(&mut self.budget, bytes)
-            .map_err(|error| error.with_location(at))?;
+        self.changes_charge.add(&mut self.budget, bytes)?;
 
         let known = self.renames.moves.len();
         let number = self.numbers.get(sheet).copied().unwrap_or(usize::MAX);
@@ -1524,6 +1616,7 @@ impl<R: Read + Seek> Editor<R> {
         if let Some(error) = self.moved.values_mut().find_map(|m| m.refused.take()) {
             return Err(error);
         }
+        self.move_tables(removal)?;
         self.check_moves(removal)?;
         self.move_pivots(removal)?;
         let metadata = self.metadata.as_deref();
@@ -1569,7 +1662,7 @@ impl<R: Read + Seek> Editor<R> {
                 self.changes_charge
                     .add(budget, name.len() + bytes.sum::<usize>())?;
                 let key = part_key(&relationships_part(&name));
-                removal.links.insert(key, links);
+                removal.links.entry(key).or_default().extend(links);
             }
             let end = out.stream_position().map_err(write_failed)?;
             parts.push((name, end - start));
@@ -1580,6 +1673,93 @@ impl<R: Read + Seek> Editor<R> {
             .map_err(|error| write_failed(error.into_error()))?;
         self.zip.replace_all(file, &parts);
         Ok(strings)
+    }
+
+    /// Writes anew the parts of the tables of every Sheet, as their Formulas
+    /// can cite any Cell, and adds them to `removal`, with the relationships of
+    /// those that are deleted.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`edit_tables::write`], with the part.
+    fn move_tables(&mut self, removal: &mut Removal) -> Result<()> {
+        let mut out = None::<BufWriter<TempFile>>;
+        let (mut parts, mut start) = (Vec::new(), 0);
+        for sheet in 0..self.sheets.len() {
+            let name = self.parts.get(sheet).and_then(Option::as_ref);
+            let Some(name) = name.filter(|name| self.zip.has(name)).cloned() else {
+                continue;
+            };
+            let budget = &mut self.budget;
+            let mut held = Charge::default();
+            let tables = if let Some(tables) = self.tables.remove(&sheet) {
+                tables
+            } else {
+                let mut found = Vec::new();
+                tables::read(&mut self.zip, &name, sheet, &mut found, &mut held, budget)?;
+                found.into_iter().map(MovingTable::from).collect()
+            };
+            let deleted = tables.iter().filter(|table| table.area.is_none());
+            let deleted: Vec<_> = deleted.map(|table| part_key(&table.table.part)).collect();
+            if !deleted.is_empty() {
+                let rels = relationships_part(&name);
+                let found = Relationships::read(&mut self.zip, &rels, &name, budget)?;
+                let ids = found.ids().filter(|(_, target)| {
+                    target.is_some_and(|target| deleted.contains(&part_key(target)))
+                });
+                let ids: HashSet<_> = ids.map(|(id, _)| id.to_owned()).collect();
+                found.release(budget);
+                // Held until the Editor closes.
+                let bytes = ids.iter().map(|id| 2 * (id.len() + LINK_ESTIMATE));
+                self.changes_charge.add(budget, bytes.sum())?;
+                if let Some(moved) = self.moved.get_mut(&sheet) {
+                    moved.tables.clone_from(&ids);
+                }
+                let links = removal.links.entry(part_key(&rels)).or_default();
+                links.extend(ids);
+            }
+            let title = self.sheets.get(sheet).map_or("", SheetInfo::name);
+            let given = Given {
+                renames: &self.renames,
+                names: 0,
+                moves: 0,
+                sheet: self.numbers.get(sheet).copied(),
+                holder: Holder::Formula,
+            };
+            for table in tables.iter().filter(|table| table.area.is_some()) {
+                let part = &table.table.part;
+                let mut write = |out: &mut dyn Write| {
+                    let entry = self.zip.entry(part)?;
+                    let entry = entry.ok_or_else(|| corrupt(part, "the part is missing"))?;
+                    let xml = XmlReader::keeping_raw(BufReader::new(entry), part)?;
+                    let at = Location::default().with_sheet(title).with_part(&**part);
+                    let written = edit_tables::write(xml, table, &given, out, budget);
+                    written.map_err(|error| error.with_location(at))
+                };
+                // Most stay as they are.
+                if write(&mut io::sink())? {
+                    let out = match &mut out {
+                        Some(out) => out,
+                        none => none.insert(BufWriter::new(self.temp.file()?)),
+                    };
+                    write(out)?;
+                    let end = out.stream_position().map_err(write_failed)?;
+                    parts.push((part.clone(), end - start));
+                    start = end;
+                }
+                self.changes_charge
+                    .add(budget, part.len() + LINK_ESTIMATE)?;
+                removal.tables.insert(part_key(part));
+            }
+            held.clear(budget);
+        }
+        if let Some(out) = out {
+            let file = out
+                .into_inner()
+                .map_err(|error| write_failed(error.into_error()))?;
+            self.zip.replace_all(file, &parts);
+        }
+        Ok(())
     }
 
     /// Adds to `removal` the new places of the pivot tables of the Sheets whose
@@ -1628,6 +1808,7 @@ impl<R: Read + Seek> Editor<R> {
             let sheet = self.parts.iter().position(sheet);
             if !(is_xml(&name) || sheet.is_some() || key == part_key(&self.workbook))
                 || removal.has(&key)
+                || removal.tables.contains(&key)
             {
                 continue;
             }
@@ -1917,8 +2098,11 @@ impl<R: Read + Seek> Editor<R> {
     #[expect(clippy::too_many_lines, reason = "one branch per kind of part")]
     fn write_entries<W: Write>(&mut self, copy: &mut ZipArchive<W>) -> Result<()> {
         let mut removal = Removal::default();
-        let follows = !self.renames.is_empty() || !self.renames.moves.is_empty();
+        let follows = !self.renames.is_empty() || !self.moved.is_empty();
         if follows {
+            let deleted = self.tables.values().flatten();
+            let deleted = deleted.filter(|table| table.area.is_none());
+            let deleted: Vec<_> = deleted.map(|table| &*table.table.part).collect();
             let names = self.sheets.iter().map(|sheet| sheet.name().to_owned());
             self.renames.sheets = self.numbers.iter().copied().zip(names).collect();
             let mut package = edit_removed::Package {
@@ -1928,7 +2112,8 @@ impl<R: Read + Seek> Editor<R> {
             };
             // Held until the Editor closes.
             let (charge, budget) = (&mut self.changes_charge, &mut self.budget);
-            removal = Removal::read(&mut package, &self.gone, &mut self.renames, charge, budget)?;
+            let gone = (&self.gone, &*deleted);
+            removal = Removal::read(&mut package, gone, &mut self.renames, charge, budget)?;
         }
         let dropped = self.move_in_parts(&mut removal)?;
         if follows {
@@ -2034,7 +2219,7 @@ impl<R: Read + Seek> Editor<R> {
                 let entry = entry.ok_or_else(|| corrupt(&name, "the part is missing"))?;
                 let xml = XmlReader::keeping_raw(BufReader::new(entry), &name)?;
                 rewrite::deselect(xml, copy, &name, &mut self.budget)?;
-            } else if (!new_parts.is_empty() || gone.is_some() || !self.gone.of_file.is_empty())
+            } else if (!new_parts.is_empty() || gone.is_some() || removal.has_parts())
                 && key == part_key(CONTENT_TYPES)
             {
                 self.edit_content_types(copy, &name, &new_parts, (gone.as_deref(), &removal))?;
@@ -2129,7 +2314,7 @@ impl<R: Read + Seek> Editor<R> {
             let sheet = |part: &Option<String>| part.as_ref().is_some_and(|p| part_key(p) == key);
             let sheet = self.parts.iter().position(sheet);
             let known = is_xml(&name) || sheet.is_some() || key == part_key(&self.workbook);
-            if !known || removal.has(&key) {
+            if !known || removal.has(&key) || removal.tables.contains(&key) {
                 continue;
             }
             // Most parts cite no renamed Sheet: they are only read.

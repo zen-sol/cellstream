@@ -4155,6 +4155,77 @@ function Build-MovePivots {
     $log['movePivots'] = $shown
 }
 
+# --- move-tables (#889 12.9e) ---------------------------------------------
+# Where tables, their filters and their Formulas go once rows and columns are
+# inserted and deleted (`Step-Applied`): the same file before and after, and in
+# the log what is left of each table, one Workbook for each case, or `refused`.
+# The table `name` in C4 of `$s`, or at another place, of five rows of data.
+function New-Table($s, [string] $name, [string[]] $heads = @('h1', 'h2', 'h3', 'h4'), [int] $top = 4, [int] $left = 3, [int] $rows = 5) {
+    foreach ($c in 0..($heads.Count - 1)) {
+        $s.Cells.Item($top, $left + $c).Value2 = [string]$heads[$c]
+        foreach ($r in 1..$rows) { $s.Cells.Item($top + $r, $left + $c).Value2 = [double](10 * $r + $c) }
+    }
+    $table = $s.ListObjects.Add(1, $s.Range($s.Cells.Item($top, $left), $s.Cells.Item($top + $rows, $left + $heads.Count - 1)), $Missing, 1)
+    $table.Name = $name; $table
+}
+$tableSheets = @{
+    'plain' = { param($s) [void](New-Table $s 'Tab') }
+    'total' = { param($s) $t = New-Table $s 'Tab'; $t.ShowTotals = $true }
+    'nohead' = { param($s) $t = New-Table $s 'Tab'; $t.ShowHeaders = $false }
+    'nohead total' = { param($s) $t = New-Table $s 'Tab'; $t.ShowTotals = $true; $t.ShowHeaders = $false }
+    'taken' = { param($s) [void](New-Table $s 'Tab' 'h1', 'Column1', 'Colonna1', 'h4') }
+    'beside' = { param($s) [void](New-Table $s 'Tab'); [void](New-Table $s 'Side' 'k1', 'k2' 6 8 2) }
+    'below' = { param($s) [void](New-Table $s 'Tab'); [void](New-Table $s 'Side' 'k1', 'k2', 'k3', 'k4' 14 3 4) }
+}
+function Build-MoveTables {
+    $wb = $xl.Workbooks.Add(); $wb.RemovePersonalInformation = $true
+    while ($wb.Worksheets.Count -gt 1) { [void]$wb.Worksheets.Item(2).Delete() }
+    $s = $wb.Worksheets.Item(1); $s.Name = 'data'
+    $add = { param($name) $n = $wb.Worksheets.Add($Missing, $wb.Worksheets.Item($wb.Worksheets.Count)); $n.Name = $name; $n }
+    # A filter, an order, two calculated columns and a totals row.
+    $t = New-Table $s 'Tab' 'key', 'h2', 'h3', 'h4', 'h5'
+    $s.Range('A1').Value2 = [double]2; $s.Range('B12').Value2 = 'below'
+    $s.Range('F5:F9').Formula = '=Tab[[#This Row],[key]]*$A$1'; $s.Range('G5:G9').Formula = '=N(G4)+D5'
+    $t.ShowTotals = $true; $t.ListColumns.Item(5).TotalsCalculation = 0
+    $s.Range('C10').Value2 = 'Tot'; $s.Range('D10').Formula = '=MAX(D5:D9)*$A$1'; $t.ListColumns.Item(3).TotalsCalculation = 1
+    [void]$t.Sort.SortFields.Add($s.Range('D5:D9'), 0, 1); $t.Sort.Header = 1; $t.Sort.Apply()
+    [void]$t.Range.AutoFilter(2, '>5')
+    $s = & $add 'empty'; [void](New-Table $s 'Empty'); $s.Range('H5').Value2 = 'beside'; $s.Range('C11').Value2 = 'below'
+    $s = & $add 'gone'; [void](New-Table $s 'Gone'); [void](New-Table $s 'Left' 'k1', 'k2' 14)
+    $s = & $add 'totals'; $t = New-Table $s 'Sums'; $t.ShowTotals = $true
+    $s = & $add 'bare'; $t = New-Table $s 'Bare'; $t.ShowHeaders = $false
+    $s = & $add 'use'; $n = 0
+    foreach ($f in '=SUM(Tab[h2])', '=SUM(Tab[[h2]:[h4]])', '=SUM(Tab)', '=ROWS(Empty)', '=SUM(data!D5:D9)', '=SUM(Tab[#All])') { $n++; $s.Cells.Item($n, 1).Formula = [string]$f }
+    $s = & $add 'pivot'
+    $pivot = $wb.PivotCaches().Create(1, 'Left').CreatePivotTable('pivot!R4C3', 'p')
+    $pivot.PivotFields('k1').Orientation = 1; [void]$pivot.AddDataField($pivot.PivotFields('k2'))
+    Save-As $wb 'move-tables.xlsx' $xlOpenXMLWorkbook; $wb.Close($false)
+    $wb = $xl.Workbooks.Open((Join-Path $Out 'move-tables.xlsx'))
+    Step-Applied $wb 'data' 'r+7 r-10:10 r+2 c+2 r+13'; Step-Applied $wb 'empty' 'r-5:9'
+    Step-Applied $wb 'gone' 'r-3:10 r+7'; Step-Applied $wb 'totals' 'r+10 r-9:11'; Step-Applied $wb 'bare' 'r+5 r+7 r-6:6 c-1:1'
+    Save-As $wb 'move-tables-excel.xlsx' $xlOpenXMLWorkbook; $wb.Close($false)
+
+    $shown = [ordered]@{}
+    foreach ($line in @(
+            'plain|r+4', 'plain|r+5', 'plain|r+7', 'plain|r+9', 'plain|r+10', 'plain|r+7:9', 'plain|r-6:6', 'plain|r-5:5', 'plain|r-9:9', 'plain|r-5:8', 'plain|r-5:9', 'plain|r-5:11', 'plain|r-8:10',
+            'plain|r-4:4', 'plain|r-4:6', 'plain|r-3:4', 'plain|r-4:9', 'plain|r-3:10', 'plain|r-5:9 r-5:5', 'plain|r-5:9 r+5',
+            'plain|c+3', 'plain|c+4', 'plain|c+5:6', 'plain|c+6', 'plain|c+7', 'plain|c+4 c+6', 'plain|c-3:3', 'plain|c-4:5', 'plain|c-6:8', 'plain|c-3:6', 'plain|c+4 c-4:4 c+5', 'taken|c+4', 'taken|c+4:5',
+            'total|r+10', 'total|r+11', 'total|r-10:10', 'total|r-9:10', 'total|r-5:9', 'total|r-5:10', 'total|r-4:10',
+            'nohead|r+5', 'nohead|r+6', 'nohead|r+10', 'nohead|r-5:5', 'nohead|r-5:9', 'nohead|c+4', 'nohead total|r-5:9', 'nohead total|r-3:9', 'nohead total|r-5:10',
+            'beside|r+4', 'beside|r+5', 'beside|r+6', 'beside|r+7', 'beside|r+9', 'beside|r-5:5', 'beside|r-7:7', 'beside|r-6:8', 'beside|r-9:9', 'beside|r-5:9', 'beside|r-4:9',
+            'below|c+3', 'below|c+4', 'below|c-4:4', 'below|c-3:6', 'below|r-4:9', 'below|r-9:13', 'below|r-8:18', 'below|r-4:18'
+        )) {
+        $name, $changes = $line.Split('|')
+        $wb = $xl.Workbooks.Add(); $s = $wb.Worksheets.Item(1); $s.Name = 'x'; & $tableSheets[$name] $s
+        try {
+            Step-Applied $wb 'x' $changes
+            $shown["$name $changes"] = @(foreach ($t in $s.ListObjects) { "$($t.Name) $($t.Range.Address($false, $false)) $(@($t.ListColumns | ForEach-Object { $_.Name }) -join ' ')$(if ($t.ShowTotals) { ' with totals' })" })
+        } catch { $shown["$name $changes"] = 'refused' }
+        $wb.Close($false)
+    }
+    $log['moveTables'] = $shown
+}
+
 # --- remove-sheets-xls (#889 12.8u) -----------------------------------------
 # remove-sheets.xlsx as an xls, before and after the same Sheet is removed.
 function Build-RemoveSheetsXls {
@@ -5064,6 +5135,7 @@ $builders = [ordered]@{
     'move-links' = ${function:Build-MoveLinks}
     'move-blocks' = ${function:Build-MoveBlocks}
     'move-pivots' = ${function:Build-MovePivots}
+    'move-tables' = ${function:Build-MoveTables}
     'remove-sheets-xls' = ${function:Build-RemoveSheetsXls}
     'normal-font' = ${function:Build-NormalFont}
     'custom-properties' = ${function:Build-CustomProperties}

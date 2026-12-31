@@ -111,6 +111,26 @@ impl Move {
         self.at <= last && first < end && (first < self.at || end <= last)
     }
 
+    /// Whether it inserts lines before one of `range`, or deletes one of them.
+    pub(crate) fn touches(self, range: CellRange) -> bool {
+        let (first, last) = self.lines(range);
+        let from = if self.inserts {
+            first
+        } else {
+            first.saturating_sub(self.count - 1)
+        };
+        (from..=last).contains(&self.at)
+    }
+
+    /// The same deletion without its first line; `None` if it has no other.
+    pub(crate) fn without_first(self) -> Option<Self> {
+        (self.count > 1).then_some(Self {
+            at: self.at + 1,
+            count: self.count - 1,
+            ..self
+        })
+    }
+
     /// How many lines the grid has.
     pub(crate) fn size(self) -> u32 {
         self.last + 1
@@ -640,22 +660,24 @@ mod tests {
     #[test]
     fn a_change_inside_a_range_divides_it() {
         let range = CellRange::new(3, 0, 5, 0).unwrap();
-        for (inserts, at, count, divides) in [
-            (true, 3, 1, false),
-            (true, 4, 1, true),
-            (true, 5, 1, true),
-            (true, 6, 1, false),
-            (false, 0, 3, false),
-            (false, 0, 4, true),
-            (false, 4, 1, true),
-            (false, 5, 3, true),
-            (false, 6, 1, false),
-            (false, 3, 3, false),
-            (false, 2, 5, false),
+        for (inserts, at, count, divides, touches) in [
+            (true, 2, 2, false, false),
+            (true, 3, 1, false, true),
+            (true, 4, 1, true, true),
+            (true, 5, 1, true, true),
+            (true, 6, 1, false, false),
+            (false, 0, 3, false, false),
+            (false, 0, 4, true, true),
+            (false, 4, 1, true, true),
+            (false, 5, 3, true, true),
+            (false, 6, 1, false, false),
+            (false, 3, 3, false, true),
+            (false, 2, 5, false, true),
         ] {
             let change = Move::new(Line::Row, inserts, (at, count), GRID).unwrap();
-            let found = change.unwrap().divides(range);
-            assert_eq!(found, divides, "{inserts} {at} {count}");
+            let change = change.unwrap();
+            let found = (change.divides(range), change.touches(range));
+            assert_eq!(found, (divides, touches), "{inserts} {at} {count}");
         }
     }
 

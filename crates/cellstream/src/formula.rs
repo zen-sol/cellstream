@@ -16,7 +16,7 @@ mod scope;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use applied::{Applied, Unmoved, follow_applied};
+pub(crate) use applied::{Applied, Unmoved, follow_applied, follow_column};
 pub(crate) use parser::{MAX_NESTING, can_call, is_name};
 pub(crate) use rename::{
     Given, Holder, Stuck, Unreadable, cites_moved, cites_only_gone, follow_moves, move_place,

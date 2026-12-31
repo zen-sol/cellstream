@@ -490,7 +490,7 @@ impl Item {
 
 /// Makes `text`, whose references are in their new places already, cite the
 /// Sheets by the names they have now.
-fn follow_names(text: &mut String, given: &Given<'_>) -> Result<()> {
+pub(super) fn follow_names(text: &mut String, given: &Given<'_>) -> Result<()> {
     let given = Given {
         moves: given.renames.moves.len(),
         ..*given
@@ -502,20 +502,21 @@ fn follow_names(text: &mut String, given: &Given<'_>) -> Result<()> {
     }
     if text.encode_utf16().count() > MAX_FORMULA_UNITS {
         return Err(refused(
-            "a Formula of a conditional format or of a validation is longer than the 8,192 \
-             characters of Excel once it follows its Cells",
+            "a Formula of a conditional format, of a validation or of a column of a table is \
+             longer than the 8,192 characters of Excel once it follows its Cells",
         ));
     }
     Ok(())
 }
 
-fn unmoved(why: Unmoved) -> Error {
+pub(super) fn unmoved(why: Unmoved) -> Error {
     match why {
         Unmoved::Gone => cites_gone(),
         Unmoved::Stuck(why) => stuck(&why),
         Unmoved::TooMany => refused(
-            "the Cells of a conditional format or of a validation would have more than 1,000 \
-             different Formulas after the rows and columns inserted or deleted",
+            "the Cells of a conditional format, of a validation or of a column of a table would \
+             have more than 1,000 different Formulas after the rows and columns inserted or \
+             deleted",
         ),
     }
 }

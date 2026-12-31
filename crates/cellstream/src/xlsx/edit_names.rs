@@ -499,13 +499,14 @@ pub(super) fn has_controls(vml: &mut impl BufRead) -> io::Result<bool> {
 }
 
 /// How the relationships of a Sheet to what has no place in it, or moves, end.
-const PLACED: [&str; 6] = [
+const PLACED: [&str; 7] = [
     "/printerSettings",
     "/image",
     "/customProperty",
     "/vmlDrawing",
     "/hyperlink",
     "/pivotTable",
+    "/table",
 ];
 
 /// The name of the first element in the part read by `xml` that cites Cells and
@@ -513,7 +514,7 @@ const PLACED: [&str; 6] = [
 /// format, a validation, a sparkline, a link or the source of a pivot table. If
 /// the part has the relationships `of_moved`, a Sheet whose Cells move, also
 /// what leads to it.
-// shortcut: whatever it cites, until 12.9e and 12.9f of #889 move it.
+// shortcut: whatever it cites, until 12.9f of #889 moves it.
 pub(super) fn first_citation<B: BufRead>(
     xml: &mut XmlReader<B>,
     of_moved: bool,
@@ -751,8 +752,8 @@ fn pass<B: BufRead>(
     let mut groups = HashMap::<u32, Group>::new();
     let mut defined_names = 0_usize;
     let mut changes = false;
-    // The relationships of the links that went with their Cells, and the depth
-    // of the one being read.
+    // The relationships of the links and of the tables that went with their
+    // Cells, and the depth of the one being read.
     let links = of.gone.links.get(&part_key(of.name));
     let mut lost = None;
     // The conditional formats, the validations and the sparklines move with
@@ -809,7 +810,7 @@ fn pass<B: BufRead>(
                     && let Some(id) = element.attribute(None, "Id")?
                     && links.contains(&*id)
                     && let Some(kind) = element.attribute(None, "Type")?
-                    && kind.ends_with("/hyperlink")
+                    && (kind.ends_with("/hyperlink") || kind.ends_with("/table"))
                 {
                     (lost, changes) = (Some(depth), true);
                     continue;

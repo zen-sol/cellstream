@@ -1,0 +1,206 @@
+﻿{
+    "generatedAt":  "2026-12-31T22:47:43Z",
+    "excelVersion":  "16.0",
+    "excelBuild":  20625,
+    "uiLanguage":  1040,
+    "decimalSep":  ",",
+    "listSep":  ";",
+    "standardFont":  "Aptos Narrow 11",
+    "dpi":  96,
+    "columnWidths":  [
+
+                     ],
+    "notes":  [
+
+              ],
+    "moveTables":  {
+                       "plain r+4":  [
+                                         "Tab C5:F10 h1 h2 h3 h4"
+                                     ],
+                       "plain r+5":  [
+                                         "Tab C4:F10 h1 h2 h3 h4"
+                                     ],
+                       "plain r+7":  [
+                                         "Tab C4:F10 h1 h2 h3 h4"
+                                     ],
+                       "plain r+9":  [
+                                         "Tab C4:F10 h1 h2 h3 h4"
+                                     ],
+                       "plain r+10":  [
+                                          "Tab C4:F9 h1 h2 h3 h4"
+                                      ],
+                       "plain r+7:9":  [
+                                           "Tab C4:F12 h1 h2 h3 h4"
+                                       ],
+                       "plain r-6:6":  [
+                                           "Tab C4:F8 h1 h2 h3 h4"
+                                       ],
+                       "plain r-5:5":  [
+                                           "Tab C4:F8 h1 h2 h3 h4"
+                                       ],
+                       "plain r-9:9":  [
+                                           "Tab C4:F8 h1 h2 h3 h4"
+                                       ],
+                       "plain r-5:8":  [
+                                           "Tab C4:F5 h1 h2 h3 h4"
+                                       ],
+                       "plain r-5:9":  [
+                                           "Tab C4:F5 h1 h2 h3 h4"
+                                       ],
+                       "plain r-5:11":  [
+                                            "Tab C4:F5 h1 h2 h3 h4"
+                                        ],
+                       "plain r-8:10":  [
+                                            "Tab C4:F7 h1 h2 h3 h4"
+                                        ],
+                       "plain r-4:4":  "refused",
+                       "plain r-4:6":  "refused",
+                       "plain r-3:4":  "refused",
+                       "plain r-4:9":  [
+
+                                       ],
+                       "plain r-3:10":  [
+
+                                        ],
+                       "plain r-5:9 r-5:5":  "refused",
+                       "plain r-5:9 r+5":  [
+                                               "Tab C4:F5 h1 h2 h3 h4"
+                                           ],
+                       "plain c+3":  [
+                                         "Tab D4:G9 h1 h2 h3 h4"
+                                     ],
+                       "plain c+4":  [
+                                         "Tab C4:G9 h1 h12 h2 h3 h4"
+                                     ],
+                       "plain c+5:6":  [
+                                           "Tab C4:H9 h1 h2 h22 h23 h3 h4"
+                                       ],
+                       "plain c+6":  [
+                                         "Tab C4:G9 h1 h2 h3 h32 h4"
+                                     ],
+                       "plain c+7":  [
+                                         "Tab C4:F9 h1 h2 h3 h4"
+                                     ],
+                       "plain c+4 c+6":  [
+                                             "Tab C4:H9 h1 h12 h2 h22 h3 h4"
+                                         ],
+                       "plain c-3:3":  [
+                                           "Tab C4:E9 h2 h3 h4"
+                                       ],
+                       "plain c-4:5":  [
+                                           "Tab C4:D9 h1 h4"
+                                       ],
+                       "plain c-6:8":  [
+                                           "Tab C4:E9 h1 h2 h3"
+                                       ],
+                       "plain c-3:6":  [
+
+                                       ],
+                       "plain c+4 c-4:4 c+5":  [
+                                                   "Tab C4:G9 h1 h2 h22 h3 h4"
+                                               ],
+                       "taken c+4":  [
+                                         "Tab C4:G9 h1 h2 Column1 Colonna1 h4"
+                                     ],
+                       "taken c+4:5":  [
+                                           "Tab C4:H9 h1 h2 h3 Column1 Colonna1 h4"
+                                       ],
+                       "total r+10":  [
+                                          "Tab C4:F11 h1 h2 h3 h4 with totals"
+                                      ],
+                       "total r+11":  [
+                                          "Tab C4:F10 h1 h2 h3 h4 with totals"
+                                      ],
+                       "total r-10:10":  [
+                                             "Tab C4:F9 h1 h2 h3 h4"
+                                         ],
+                       "total r-9:10":  [
+                                            "Tab C4:F8 h1 h2 h3 h4"
+                                        ],
+                       "total r-5:9":  [
+                                           "Tab C4:F6 h1 h2 h3 h4 with totals"
+                                       ],
+                       "total r-5:10":  [
+                                            "Tab C4:F5 h1 h2 h3 h4"
+                                        ],
+                       "total r-4:10":  [
+
+                                        ],
+                       "nohead r+5":  [
+                                          "Tab C6:F10 h1 h2 h3 h4"
+                                      ],
+                       "nohead r+6":  [
+                                          "Tab C5:F10 h1 h2 h3 h4"
+                                      ],
+                       "nohead r+10":  [
+                                           "Tab C5:F9 h1 h2 h3 h4"
+                                       ],
+                       "nohead r-5:5":  [
+                                            "Tab C5:F8 h1 h2 h3 h4"
+                                        ],
+                       "nohead r-5:9":  [
+
+                                        ],
+                       "nohead c+4":  [
+                                          "Tab C5:G9 h1 Colonna1 h2 h3 h4"
+                                      ],
+                       "nohead total r-5:9":  [
+                                                  "Tab C5:F6 h1 h2 h3 h4 with totals"
+                                              ],
+                       "nohead total r-3:9":  "refused",
+                       "nohead total r-5:10":  [
+
+                                               ],
+                       "beside r+4":  [
+                                          "Tab C5:F10 h1 h2 h3 h4",
+                                          "Side H7:I9 k1 k2"
+                                      ],
+                       "beside r+5":  [
+                                          "Tab C4:F10 h1 h2 h3 h4",
+                                          "Side H7:I9 k1 k2"
+                                      ],
+                       "beside r+6":  "refused",
+                       "beside r+7":  "refused",
+                       "beside r+9":  [
+                                          "Tab C4:F10 h1 h2 h3 h4",
+                                          "Side H6:I8 k1 k2"
+                                      ],
+                       "beside r-5:5":  [
+                                            "Tab C4:F8 h1 h2 h3 h4",
+                                            "Side H5:I7 k1 k2"
+                                        ],
+                       "beside r-7:7":  "refused",
+                       "beside r-6:8":  "refused",
+                       "beside r-9:9":  [
+                                            "Tab C4:F8 h1 h2 h3 h4",
+                                            "Side H6:I8 k1 k2"
+                                        ],
+                       "beside r-5:9":  "refused",
+                       "beside r-4:9":  [
+
+                                        ],
+                       "below c+3":  [
+                                         "Tab D4:G9 h1 h2 h3 h4",
+                                         "Side D14:G18 k1 k2 k3 k4"
+                                     ],
+                       "below c+4":  "refused",
+                       "below c-4:4":  "refused",
+                       "below c-3:6":  [
+
+                                       ],
+                       "below r-4:9":  [
+                                           "Side C8:F12 k1 k2 k3 k4"
+                                       ],
+                       "below r-9:13":  [
+                                            "Tab C4:F8 h1 h2 h3 h4",
+                                            "Side C9:F13 k1 k2 k3 k4"
+                                        ],
+                       "below r-8:18":  "refused",
+                       "below r-4:18":  [
+
+                                        ]
+                   },
+    "failed":  [
+
+               ]
+}

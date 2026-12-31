@@ -31,7 +31,7 @@ pub(super) const LINK_ESTIMATE: usize = 2 * size_of::<String>();
 /// whose places move here; those of the conditional formats, of the
 /// validations and of the sparklines move with their Formulas, in
 /// [`edit_applied`](super::edit_applied).
-const KNOWN: [&str; 20] = [
+const KNOWN: [&str; 21] = [
     "sheetPr",
     "dimension",
     "sheetViews",
@@ -51,6 +51,7 @@ const KNOWN: [&str; 20] = [
     "headerFooter",
     "legacyDrawingHF",
     "picture",
+    "tableParts",
     "extLst",
 ];
 
@@ -90,6 +91,11 @@ pub(super) struct Moved {
     /// the Editor and then deleted: what they had is gone.
     // shortcut: a scan for each Cell; index them if Sheets with many show up.
     pub(super) covered: Vec<CellRange>,
+    /// The Cells, in the places of the file, of the only row left to a table,
+    /// which is emptied.
+    pub(super) blanked: Vec<CellRange>,
+    /// The ids of the relationships of the tables that went.
+    pub(super) tables: HashSet<String>,
     /// The merges given to the Editor that lost their first Cell.
     pub(super) heads: Vec<Head>,
     /// The first change that the Sheet cannot take, for `save`.
@@ -103,14 +109,16 @@ impl Moved {
             columns: Axis::new(MAX_COLUMN.into()),
             blanks: Vec::new(),
             covered: Vec::new(),
+            blanked: Vec::new(),
+            tables: HashSet::new(),
             heads: Vec::new(),
             refused: None,
         }
     }
 
-    /// Whether every Cell is where it was.
+    /// Whether every Cell is where it was, and none is emptied.
     pub(super) fn is_same(&self) -> bool {
-        self.rows.is_same() && self.columns.is_same()
+        self.rows.is_same() && self.columns.is_same() && self.blanked.is_empty()
     }
 
     /// The Cells of `range`, in the places of the file, that `change` pushes
@@ -316,6 +324,7 @@ enum Section {
     Data,
     Merges,
     Links,
+    Tables,
     Extensions,
     Other,
 }
@@ -400,6 +409,8 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                             Section::Merges
                         } else if element.is(MAIN_NS, "hyperlinks") {
                             Section::Links
+                        } else if element.is(MAIN_NS, "tableParts") && !moved.tables.is_empty() {
+                            Section::Tables
                         } else if element.is(MAIN_NS, "extLst") {
                             Section::Extensions
                         } else {
@@ -410,9 +421,10 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                         } else if element.is(MAIN_NS, "sheetFormatPr") {
                             default = default_width(&element, digit).unwrap_or(default);
                         } else if section == Section::Cols && !pass.same_columns
-                            || matches!(section, Section::Merges | Section::Links)
+                            || matches!(section, Section::Merges | Section::Links | Section::Tables)
                         {
-                            // The `count` of the merges is optional.
+                            // The `count` of the merges and of the tables is
+                            // optional.
                             pass.list = Some(element.start_tag(&["count"], &[])?);
                             continue;
                         }
@@ -445,6 +457,16 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                         };
                         if skipped {
                             continue;
+                        }
+                    }
+                    (3, Section::Tables) => {
+                        let id = element.attribute(Some(RELATIONSHIPS_NS), "id")?;
+                        skipped = id.is_some_and(|id| moved.tables.contains(&*id));
+                        if skipped {
+                            continue;
+                        }
+                        if let Some(list) = pass.list.take() {
+                            pass.write(list.as_bytes())?;
                         }
                     }
                     (3, Section::Data) if element.is(MAIN_NS, "row") => {
@@ -728,8 +750,9 @@ impl<W: Write> Pass<'_, '_, W> {
 
     /// Whether `element`, a `<hyperlink>` ([ECMA-376-1] §18.3.1.47), is deleted
     /// with its Cells, and its new tag if it changes. As in Excel, one with
-    /// some new Cells after its last ones does not widen, and one pushed off
-    /// the end of the grid goes (`move-links-excel.xlsx`).
+    /// some new Cells after its last ones does not widen, one pushed off the
+    /// end of the grid goes (`move-links-excel.xlsx`), and so does one in the
+    /// emptied row of a table.
     fn link(
         &mut self,
         element: &Element<'_>,
@@ -740,7 +763,12 @@ impl<W: Write> Pass<'_, '_, W> {
         let Some(old) = old.filter(|_| element.is(MAIN_NS, "hyperlink")) else {
             return Err(self.refused(element));
         };
+        let blanked = self.moved.blanked.iter().any(|blanked| {
+            holds(*blanked, old.first_row(), old.first_column())
+                && holds(*blanked, old.last_row(), old.last_column())
+        });
         let new = self.blocks.moves.range(old, self.blocks.number);
+        let new = new.filter(|_| !blanked);
         if let Some(id) = element.attribute(Some(RELATIONSHIPS_NS), "id")? {
             self.charge.add(budget, id.len() + LINK_ESTIMATE)?;
             let [gone, kept] = &mut self.links;
