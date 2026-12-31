@@ -1077,12 +1077,11 @@ final class Editor
     /**
      * Gives a Sheet of any kind the name `$newName`, which changes wherever the
      * Workbook cites the Sheet, but not in texts and macros. The Cached Results
-     * go. In xlsx and ods only, for now.
+     * go.
      *
      * @param string|int $nameOrIndex as in `selectSheet()`
      * @throws Exception an `InvalidValue` for a name that the File Format does not take, an
-     *     `UnsupportedFormat` for xls, an `InvalidUsage` for no such Sheet or after
-     *     `save()`
+     *     `InvalidUsage` for no such Sheet or after `save()`
      */
     public function renameSheet(mixed $nameOrIndex, string $newName): void {}
 

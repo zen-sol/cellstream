@@ -16,7 +16,7 @@ use cellstream::{
 use crate::editor::files::fixture;
 use crate::helpers::{open, text_range};
 
-type Edited = Editor<Cursor<Vec<u8>>>;
+pub(crate) type Edited = Editor<Cursor<Vec<u8>>>;
 
 /// [MS-XLS] 2.3: the record types that the tests look at.
 const BOF: u16 = 0x0809;
@@ -26,16 +26,16 @@ const WINDOW2: u16 = 0x023E;
 const RR_TAB_ID: u16 = 0x013D;
 const SUP_BOOK: u16 = 0x01AE;
 
-fn read(name: &str) -> Vec<u8> {
+pub(crate) fn read(name: &str) -> Vec<u8> {
     fs::read(fixture(&format!("{name}.xls"))).unwrap()
 }
 
-fn edit(file: Vec<u8>) -> Edited {
+pub(crate) fn edit(file: Vec<u8>) -> Edited {
     Editor::open(Cursor::new(file), EditOptions::default()).unwrap()
 }
 
 /// `file` after `change`.
-fn save(file: Vec<u8>, change: impl FnOnce(&mut Edited) -> Result<()>) -> Vec<u8> {
+pub(crate) fn save(file: Vec<u8>, change: impl FnOnce(&mut Edited) -> Result<()>) -> Vec<u8> {
     let mut editor = edit(file);
     change(&mut editor).unwrap();
     editor.save(Vec::new(), SaveOptions::default()).unwrap()
@@ -47,7 +47,7 @@ fn with_new(file: Vec<u8>, options: SheetOptions<'_>) -> Vec<u8> {
 }
 
 /// An xls of cellstream with one Sheet for each of `names`.
-fn xls(names: &[&str]) -> Vec<u8> {
+pub(crate) fn xls(names: &[&str]) -> Vec<u8> {
     let mut writer = Writer::create(Vec::new(), Format::Xls, WriteOptions::default()).unwrap();
     for name in names {
         writer.start_sheet(name, &[]).unwrap();
@@ -56,7 +56,7 @@ fn xls(names: &[&str]) -> Vec<u8> {
 }
 
 /// The names of the Sheets of `file`, for the Reader.
-fn names(file: &[u8]) -> Vec<String> {
+pub(crate) fn names(file: &[u8]) -> Vec<String> {
     let mut reader = open(file.to_vec());
     let sheets = reader.sheets().unwrap();
     sheets.iter().map(|sheet| sheet.name().into()).collect()
@@ -81,7 +81,7 @@ fn cells(file: &[u8], sheet: usize) -> Vec<(u32, u16, String)> {
 }
 
 /// The stream `name` of the Compound File `file`.
-fn stream(file: &[u8], name: &str) -> Vec<u8> {
+pub(crate) fn stream(file: &[u8], name: &str) -> Vec<u8> {
     let mut compound = cfb::CompoundFile::open(Cursor::new(file)).unwrap();
     let mut bytes = Vec::new();
     let mut stream = compound.open_stream(name).unwrap();
@@ -361,7 +361,7 @@ fn a_refused_sheet_is_not_added() {
 /// The `TitlesOfParts` of `file`, and the pairs of its `HeadingPairs`
 /// ([MS-OSHARED] 2.3.3.2.1.1: `PIDDSI_HEADINGPAIR` 12, `PIDDSI_DOCPARTS` 13,
 /// in a code page whose texts are read as ASCII here).
-fn parts(file: &[u8]) -> (Vec<String>, Vec<(String, u32)>) {
+pub(crate) fn parts(file: &[u8]) -> (Vec<String>, Vec<(String, u32)>) {
     let stream = stream(file, "\u{5}DocumentSummaryInformation");
     let dword = |at: usize| u32::from_le_bytes(stream[at..at + 4].try_into().unwrap()) as usize;
     let set = dword(44);

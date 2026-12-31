@@ -72,10 +72,11 @@ impl Written {
     }
 }
 
-/// Compiles the Formula of an added Cell, with its Cached Result and the range
+/// Compiles the Formula of an added Cell, given after that many
+/// [`Renames`](crate::sheet_name::Renames), with its Cached Result and the range
 /// of an array.
-pub(super) type Compile<'a> =
-    dyn FnMut(&str, (Written, Option<CellRange>), &mut MemoryBudget) -> Result<NewFormula> + 'a;
+pub(super) type Compile<'a> = dyn FnMut((&str, usize), (Written, Option<CellRange>), &mut MemoryBudget) -> Result<NewFormula>
+    + 'a;
 
 /// Gives a text its index in the Shared Strings Table: it takes it with the XF
 /// that its Cell had and what the edits do to it.
@@ -693,6 +694,7 @@ impl SheetEdit {
                     column,
                     style,
                     formula: text,
+                    known,
                     array,
                     value,
                 } = cell;
@@ -708,7 +710,7 @@ impl SheetEdit {
                 }
                 let new = text.map(|text| {
                     let array = alone(column).filter(|_| array);
-                    formula(&text, (value.clone(), array), budget)
+                    formula((&text, known), (value.clone(), array), budget)
                 });
                 let new = new.transpose()?;
                 let date = new

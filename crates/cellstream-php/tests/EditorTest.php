@@ -186,16 +186,17 @@ final class EditorTest extends TestCase
         }
     }
 
-    public function testASheetIsAddedToAnXls(): void
+    public function testASheetIsAddedToAnXlsAndAnotherRenamed(): void
     {
         $path = self::workbook(extension: 'xls');
         $editor = Editor::open($path);
         self::assertSame(2, $editor->addSheet('Third', active: true));
         $editor->setCell('A1', 'new');
+        $editor->renameSheet('Second', 'Two');
         $editor->save();
 
         $reader = Reader::open($path);
-        self::assertSame(['First', 'Second', 'Third'], $reader->sheetNames());
+        self::assertSame(['First', 'Two', 'Third'], $reader->sheetNames());
         self::assertSame('Third', $reader->activeSheet()->name);
         foreach ($reader->sheet('Third')->rows() as $row) {
             self::assertSame(['new'], $row);
@@ -206,7 +207,6 @@ final class EditorTest extends TestCase
     public static function unsupported(): iterable
     {
         // Spec §9.6: what comes later for a File Format.
-        yield 'rename in xls' => ['xls', static fn(Editor $e) => $e->renameSheet(0, 'x')];
         yield 'remove in xls' => ['xls', static fn(Editor $e) => $e->removeSheet(0)];
     }
 

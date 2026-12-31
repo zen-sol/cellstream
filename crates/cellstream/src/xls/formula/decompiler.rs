@@ -43,6 +43,13 @@ impl FormulaContext {
         self.sheets.push(name);
     }
 
+    /// Gives the Sheet of the `bound`-th `BoundSheet8` the name `name`.
+    pub(in crate::xls) fn rename_sheet(&mut self, bound: usize, name: String) {
+        if let Some(sheet) = self.sheets.get_mut(bound) {
+            *sheet = name;
+        }
+    }
+
     /// The names of the Sheets of every `BoundSheet8`, and the links.
     pub(in crate::xls) fn links(&self) -> (&[String], &LinkTable) {
         (&self.sheets, &self.links)

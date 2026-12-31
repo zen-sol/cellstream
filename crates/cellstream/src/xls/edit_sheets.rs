@@ -60,6 +60,13 @@ impl NewSheet {
         })
     }
 
+    /// Takes another name, as the `BoundSheet8` holds it after its first 6
+    /// bytes.
+    pub(super) fn rename(&mut self, name: &[u8]) {
+        self.bound.data.truncate(6);
+        self.bound.data.extend(name);
+    }
+
     /// The position after it.
     pub(super) fn end(&self) -> u64 {
         self.position + self.bytes.len() as u64

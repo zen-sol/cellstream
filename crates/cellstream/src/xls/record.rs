@@ -43,6 +43,10 @@ pub(crate) mod kind {
     pub const BACKUP: u16 = 0x0040;
     pub const PANE: u16 = 0x0041;
     pub const CODE_PAGE: u16 = 0x0042;
+    pub const D_CON_REF: u16 = 0x0051;
+    pub const D_CON_NAME: u16 = 0x0052;
+    pub const D_CON_BIN: u16 = 0x01B5;
+    pub const D_CONN: u16 = 0x0876;
     pub const DEF_COL_WIDTH: u16 = 0x0055;
     pub const WRITE_ACCESS: u16 = 0x005C;
     pub const OBJ: u16 = 0x005D;
@@ -78,7 +82,11 @@ pub(crate) mod kind {
     pub const INTERFACE_END: u16 = 0x00E2;
     pub const MERGE_CELLS: u16 = 0x00E5;
     pub const MSO_DRAWING_GROUP: u16 = 0x00EB;
+    pub const MSO_DRAWING: u16 = 0x00EC;
     pub const SX_EX: u16 = 0x00F1;
+    pub const SX_VIEW_LINK: u16 = 0x0858;
+    pub const TX_O: u16 = 0x01B6;
+    pub const H_LINK: u16 = 0x01B8;
     pub const RTD: u16 = 0x0813;
     pub const HF_PICTURE: u16 = 0x0866;
     pub const BK_HIM: u16 = 0x00E9;

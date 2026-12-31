@@ -548,13 +548,20 @@ impl NewFormula {
         budget: &mut MemoryBudget,
     ) -> Result<Self> {
         let holder = array.map_or(Holder::Cell, |_| Holder::Array);
-        let compiled = compile(text, links, budget, holder)?;
+        let known = links.len();
         let has = |name: &str| sheets.iter().any(|s| same_caseless(s.name(), name));
-        if let Some(missing) = compiled.sheets.iter().find(|cited| !has(&cited.name)) {
-            return Err(missing.missing());
+        let compiled = compile(text, links, budget, holder).and_then(|compiled| {
+            let missing = compiled.sheets.iter().find(|cited| !has(&cited.name));
+            missing.map_or(Ok(()), |missing| Err(missing.missing()))?;
+            Ok(compiled)
+        });
+        // A Sheet that is not there must not be cited once another one takes
+        // its name.
+        if compiled.is_err() {
+            links.truncate(known, budget);
         }
         Ok(Self {
-            compiled,
+            compiled: compiled?,
             result,
             array,
         })
