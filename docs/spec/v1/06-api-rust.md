@@ -148,6 +148,11 @@ impl<R: Read + Seek> Editor<R> {   // enum per File Format, come Reader
     pub fn set_default_column_width(&mut self, width: Option<f64>) -> Result<()>;
     pub fn merge_cells(&mut self, range: CellRange) -> Result<()>;
     pub fn unmerge_cells(&mut self, range: CellRange) -> Result<()>;
+    // blocco C
+    pub fn insert_rows(&mut self, row: u32, count: u32) -> Result<()>;                     // prima di `row`
+    pub fn delete_rows(&mut self, row: u32, count: u32) -> Result<()>;
+    pub fn insert_columns(&mut self, column: u16, count: u16) -> Result<()>;               // prima di `column`
+    pub fn delete_columns(&mut self, column: u16, count: u16) -> Result<()>;
     pub fn set_properties(&mut self, properties: DocumentProperties) -> Result<()>;        // solo quelle date
     pub fn clear_properties(&mut self) -> Result<()>;
     pub fn save<W: Write>(self, sink: W, options: SaveOptions) -> Result<W>;

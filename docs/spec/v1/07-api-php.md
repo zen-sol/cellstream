@@ -90,6 +90,10 @@ final class Editor {
     public function setDefaultColumnWidth(?float $defaultColumnWidth): void;
     public function mergeCells(string $range): void;
     public function unmergeCells(string $range): void;
+    public function insertRows(int $row, int $count = 1): void;                    // da 1; prima di $row
+    public function deleteRows(int $row, int $count = 1): void;
+    public function insertColumns(string|int $column, int $count = 1): void;       // 'C', o il numero da 1
+    public function deleteColumns(string|int $column, int $count = 1): void;
     public function setProperties(DocumentProperties $properties): void;
     public function clearProperties(): void;   // in ods restano meta:printed-by e meta:print-date
     /** null = lo stesso file; chiude l'Editor anche se fallisce */
@@ -306,6 +310,7 @@ Document Properties: in lettura le date sono `DateTimeImmutable` in UTC; in scri
   - `save` chiude l'`Editor` anche quando fallisce, pure per un argomento sbagliato: dopo, ogni metodo, anche un secondo `save`, dà `InvalidUsage`, con l'errore della scrittura in `getPrevious()`. Come nel Writer, l'`Editor` chiuso o avvelenato si controlla prima degli argomenti. `password` e `removePassword: true` insieme sono `\ValueError`, come una password vuota.
   - Un `Editor` distrutto con modifiche non salvate le scarta ed emette `E_WARNING`, come il Writer, quindi in silenzio nel figlio di un `fork`; senza modifiche non dice niente. È una modifica ogni chiamata riuscita dei metodi che cambiano il file, non `selectSheet`.
   - **Sheet, larghezze, unioni e Document Properties** (**decisione dell'utente**, 12.8, E2, 2026-12-29): i metodi hanno i nomi di §6 in camelCase: `addSheet`, `renameSheet`, `removeSheet`, `setColumnWidths`, `setDefaultColumnWidth`, `mergeCells`, `unmergeCells`, `setProperties` e `clearProperties`. `addSheet` ha gli argomenti di `Writer::addSheet`, e `setColumnWidths` i suoi indici di colonna, da 0; `null` riporta una colonna alla larghezza di default dello Sheet. `addSheet` e `selectSheet` restituiscono l'indice dello Sheet, come in Rust (**decisione dell'utente**, 12.8h, 2026-12-30).
+  - **Righe e colonne** (**decisione dell'utente**, 12.9, F1): `insertRows`, `deleteRows`, `insertColumns` e `deleteColumns`, con la riga da 1 e la colonna come lettera (`'C'`) o numero da 1. Come in `setCellAt`, un numero sotto 1 è `\ValueError`, e così un `$count` negativo; 0 non fa niente, e oltre la griglia è `LimitExceeded`.
 - **Osservabilità**: `memory_usage()` e `memory_peak_usage()` riportano la memoria nativa di cellstream in tutto il processo (contatore globale, §10.1): tutto ciò che alloca l'estensione, cioè Core, Binding ed ext-php-rs (Q11).
 
 ### 7.3 Requisiti del Binding

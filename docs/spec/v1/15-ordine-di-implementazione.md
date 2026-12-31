@@ -140,6 +140,7 @@ Il grilling (2026-12-28) ha stabilito:
 - **Rilasci**: li decide l'utente; il primo sensato è una 0.4.0 con il blocco A di xlsx.
 - **Fuori**: intestazioni e colonne calcolate delle tabelle ([#887](https://github.com/zen-sol/cellstream/issues/887)), leggere un Value dall'`Editor` ([#888](https://github.com/zen-sol/cellstream/issues/888)).
 - **Divisione del blocco B** (**decisione dell'utente**, 12.8, E12): una casella per dato e per File Format, in tre gruppi: xlsx, ods, xls con csv.
+- **Divisione del blocco C** (**decisione dell'utente**, 12.9, F11): righe e colonne insieme, perché la regola è la stessa; una PR per File Format, in quattro gruppi: xlsx, ods, xls, csv con le prove finali e la documentazione. Prima questa spec, poi in ogni formato Cell e righe, Formule e ciò che le contiene (col calcolo comune che sposta i riferimenti), unioni, matrici e pivot, tabelle, disegni, grafici e commenti, PHP e prove.
 - **Divisione**: gruppi 12.0–12.12 nell'[issue di tracciamento](https://github.com/zen-sol/cellstream/issues/889).
 
 Il Binding può partire prima (per esempio subito dopo la fase 4) se serve provare l'API con casi reali: l'ordine delle fasi 4–8 non è vincolante, quello delle fasi 1–3 sì.
