@@ -75,6 +75,9 @@ pub(super) struct Removal {
     pub(super) sheet_ids: BTreeSet<u32>,
     /// The `id` of the tables.
     pub(super) table_ids: BTreeSet<u32>,
+    /// The `id` of the columns deleted from the tables that stay, each after
+    /// that of its table.
+    pub(super) columns: BTreeSet<(u32, u32)>,
     /// The file opens on one of the Sheets.
     pub(super) active: bool,
     /// The ids of the links and of the tables that go with deleted Cells, by

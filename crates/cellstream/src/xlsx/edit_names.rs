@@ -268,7 +268,7 @@ pub(super) fn stuck(why: &Stuck) -> Error {
 pub(crate) fn cites_gone() -> Error {
     refused(
         "it cites a removed Sheet, Cells that are deleted or pushed off the end of the Sheet, or \
-         a defined name, a table or a pivot table that goes with them",
+         a defined name, a table, a column of a table or a pivot table that goes with them",
     )
 }
 
@@ -276,7 +276,7 @@ pub(crate) fn cites_gone() -> Error {
 pub(crate) fn name_cites_gone(name: &str) -> Error {
     refused(&format!(
         "the defined name {name:?} cites something else besides a removed Sheet or deleted \
-         Cells, or a name or a table that goes with them"
+         Cells, or a name, a table or a column of a table that goes with them"
     ))
 }
 
@@ -368,10 +368,12 @@ impl Names<'_> {
     /// table, or the table or the pivot table of a slicer.
     fn is_about_gone(&self, element: &Element<'_>) -> Result<bool> {
         let gone = self.of.gone;
-        let has = |ids: &BTreeSet<u32>, name| {
+        let id = |name| {
             let id = element.attribute(None, name)?;
-            let id = id.and_then(|id| id.trim().parse().ok());
-            Ok::<_, Error>(id.is_some_and(|id| ids.contains(&id)))
+            Ok::<_, Error>(id.and_then(|id| id.trim().parse::<u32>().ok()))
+        };
+        let has = |ids: &BTreeSet<u32>, name| {
+            Ok::<_, Error>(id(name)?.is_some_and(|id| ids.contains(&id)))
         };
         match local(element) {
             name @ ("worksheetSource" | "rangeSet" | "dataRef")
@@ -389,7 +391,9 @@ impl Names<'_> {
                 has(&gone.sheet_ids, "tabId")
             }
             "tableSlicerCache" if element.is(X15_NS, "tableSlicerCache") => {
-                has(&gone.table_ids, "tableId")
+                let column = id("tableId")?.zip(id("column")?);
+                let goes = column.is_some_and(|column| gone.columns.contains(&column));
+                Ok(goes || has(&gone.table_ids, "tableId")?)
             }
             _ => Ok(false),
         }

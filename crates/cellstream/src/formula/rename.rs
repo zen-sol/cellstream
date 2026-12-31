@@ -116,6 +116,9 @@ enum Token<'a> {
     /// A word that can be a defined name or a table, and the place it is
     /// looked for in.
     Name(&'a str, Owner),
+    /// What a structured reference has in its brackets, the name of its table,
+    /// if it has one, and the place that is looked for in.
+    Columns(Option<&'a str>, Owner, &'a str),
     /// Cells, without the prefix, and where they are.
     Area(Range<usize>, Area, Owner),
 }
@@ -289,14 +292,15 @@ pub(crate) fn cites_only_gone(text: &str, given: &Given<'_>) -> Result<bool, Unr
             cited += usize::from(!matches!(owner, Owner::Sheets(_)));
             gone += usize::from(given.area(area, &owner) == Ok(None));
         }
-        Token::Area(..) | Token::Name(..) => {}
+        Token::Area(..) | Token::Name(..) | Token::Columns(..) => {}
     })?;
     Ok(gone > 0 && gone == cited)
 }
 
 /// Whether `text`, a Formula without `=` that knows the first `known` of
-/// `renames`, uses a defined name or a table that goes with a removed Sheet.
-/// It is of the Sheet numbered `sheet`, if that is known.
+/// `renames`, uses a defined name, a table or a column of a table that goes
+/// with a removed Sheet or deleted Cells. It is of the Sheet numbered `sheet`,
+/// if that is known.
 pub(crate) fn uses_gone_name(
     text: &str,
     renames: &Renames,
@@ -308,20 +312,61 @@ pub(crate) fn uses_gone_name(
         return Ok(false);
     }
     let mut found = false;
-    walk(text, |token| {
-        let Token::Name(name, owner) = token else {
-            return;
-        };
-        found |= match owner {
-            Owner::Own | Owner::Active => names.has(name, sheet),
-            Owner::Workbook => names.has(name, None),
-            Owner::Sheets(Sheets { first, last, .. }) => {
-                last.is_none() && names.has(name, renames.number(&first, known))
-            }
-            Owner::None => false,
-        };
+    walk(text, |token| match token {
+        Token::Name(name, owner) => {
+            found |= match owner {
+                Owner::Own | Owner::Active => names.has(name, sheet),
+                Owner::Workbook => names.has(name, None),
+                Owner::Sheets(Sheets { first, last, .. }) => {
+                    last.is_none() && names.has(name, renames.number(&first, known))
+                }
+                Owner::None => false,
+            };
+        }
+        Token::Columns(table, owner, columns) if !matches!(owner, Owner::None) => {
+            let mut columns = cited_columns(columns).into_iter();
+            found |= columns.any(|column| names.has_column(table, sheet, &column));
+        }
+        Token::Columns(..) | Token::Sheets(..) | Token::Area(..) => {}
     })?;
     Ok(found)
+}
+
+/// The names of the columns in `text`, what a structured reference has in its
+/// brackets ([MS-XLSX] 2.2.2, `intra-table-reference`): of a range, the first
+/// and the last one. A name that starts with `@`, which the file does not use
+/// for this row, is given without it too.
+fn cited_columns(text: &str) -> Vec<String> {
+    let mut names = Vec::new();
+    let mut add = |name: &str| {
+        // `#Headers`; a `#` of a name has a `'` before.
+        if name.is_empty() || name.starts_with('#') {
+            return;
+        }
+        let mut chars = name.chars();
+        let plain = std::iter::from_fn(|| match chars.next()? {
+            '\'' => chars.next(),
+            c => Some(c),
+        });
+        names.push(plain.collect());
+    };
+    let text = text.trim_matches(' ');
+    let of_row = text.strip_prefix('@').map(|text| text.trim_matches(' '));
+    let list = of_row.unwrap_or(text);
+    if !list.starts_with('[') {
+        add(text);
+        add(of_row.unwrap_or_default());
+        return names;
+    }
+    let mut at = 0;
+    while let Some(start) = rest(list, at).find('[') {
+        let Ok(length) = bracketed(rest(list, at + start)) else {
+            break;
+        };
+        at += start + length;
+        add(list.get(at + 1 - length..at - 1).unwrap_or_default());
+    }
+    names
 }
 
 /// Gives `visit` what `text`, a Formula without `=`, cites, in order.
@@ -331,7 +376,10 @@ fn walk<'a>(text: &'a str, mut visit: impl FnMut(Token<'a>)) -> Result<(), Unrea
     let mut inside = false;
     // What the word here is the name of, if it is one.
     let mut owner = Owner::Own;
+    // The word that ends here, which names the table of the brackets after it.
+    let mut word = None;
     while let Some(c) = rest(text, pos).chars().next() {
+        let table = word.take();
         let start = pos;
         let here = rest(text, pos);
         let mut prefix = None;
@@ -371,7 +419,9 @@ fn walk<'a>(text: &'a str, mut visit: impl FnMut(Token<'a>)) -> Result<(), Unrea
                 (inside, owner) = (true, Owner::None);
             }
             '[' => {
-                pos += bracketed(here)?;
+                let length = bracketed(here)?;
+                pos += length;
+                let alone = !inside && matches!(owner, Owner::Own);
                 owner = Owner::None;
                 // The Sheet of another Workbook, or a name of a Workbook.
                 if let Some(len) = prefix_length(rest(text, pos)) {
@@ -381,6 +431,10 @@ fn walk<'a>(text: &'a str, mut visit: impl FnMut(Token<'a>)) -> Result<(), Unrea
                     if here.starts_with("[0]") {
                         owner = Owner::Workbook;
                     }
+                } else if table.is_some() || alone {
+                    let (table, of) = table.unzip();
+                    let columns = here.get(1..length - 1).unwrap_or_default();
+                    visit(Token::Columns(table, of.unwrap_or(Owner::Own), columns));
                 }
                 inside = true;
             }
@@ -392,11 +446,12 @@ fn walk<'a>(text: &'a str, mut visit: impl FnMut(Token<'a>)) -> Result<(), Unrea
                     prefix = names(here.get(..len).unwrap_or_default());
                     owner = Owner::None;
                 } else {
-                    let word = here.get(..len).unwrap_or_default();
-                    visit(Token::Name(
-                        word,
-                        std::mem::replace(&mut owner, Owner::None),
-                    ));
+                    let name = here.get(..len).unwrap_or_default();
+                    let of = std::mem::replace(&mut owner, Owner::None);
+                    if rest(text, pos).starts_with('[') {
+                        word = Some((name, of.clone()));
+                    }
+                    visit(Token::Name(name, of));
                 }
                 inside = true;
             }
@@ -870,6 +925,47 @@ mod tests {
             ("subtotal+total.x", Some(1), false),
             ("\"total\"", Some(1), false),
             ("U[total]", Some(1), false),
+        ] {
+            let found = uses_gone_name(text, &renames, 0, sheet);
+            assert_eq!(found, Ok(used), "{text} {sheet:?}");
+        }
+    }
+
+    // The forms of [MS-XLSX] 2.2.2, `structure-reference`, and those without
+    // the name of the table, which cite one of the same Sheet.
+    #[test]
+    fn a_column_that_goes_is_cited_by_its_name() {
+        let mut renames = Renames::default();
+        for column in ["h2", "a [b]#'c", "x:y", "@z"] {
+            renames.gone_names.push_column(("Tab", 1), column);
+        }
+        for (text, sheet, used) in [
+            ("SUM(tab[H2])", Some(0), true),
+            ("SUM(Tab[ h2 ])", Some(0), true),
+            ("Tab[@h2]", Some(0), true),
+            ("Tab[@[h2]]", Some(0), true),
+            ("Tab[@z]", Some(0), true),
+            ("Tab[[#This Row],[h2]]", Some(0), true),
+            ("Tab[[#Headers],[#Data],[h1]:[h2]]", Some(0), true),
+            ("Tab[[h2] : [h3]]", Some(0), true),
+            ("Tab[a '[b']'#''c]", Some(0), true),
+            ("Tab[[#All],[a '[b']'#''c]]", Some(0), true),
+            ("Tab[[x:y]]", Some(0), true),
+            ("[0]!Tab[h2]", Some(0), true),
+            ("Tab[]+1+Tab[h2]", Some(0), true),
+            ("[h2]*2", Some(1), true),
+            ("[@h2]*2", Some(1), true),
+            ("[@h2]*2", None, true),
+            ("[@h2]*2", Some(0), false),
+            ("Tab[]+Tab[#All]+Tab[[#Totals],[h1]]", Some(1), false),
+            ("Tab[[h1]:[h3]]", Some(1), false),
+            ("Tab[[ h2]]", Some(1), false),
+            ("Tab['#h2]", Some(1), false),
+            ("Tab[x]+Tab[y]", Some(1), false),
+            ("Other[h2]+xTab[h2]", Some(1), false),
+            ("[1]!Tab[h2]+[Book.xlsx]Tab!A1", Some(1), false),
+            ("[h2]Sheet!A1+[h2]!name", Some(1), false),
+            ("\"Tab[h2]\"", Some(1), false),
         ] {
             let found = uses_gone_name(text, &renames, 0, sheet);
             assert_eq!(found, Ok(used), "{text} {sheet:?}");

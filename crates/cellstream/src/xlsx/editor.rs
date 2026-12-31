@@ -24,7 +24,7 @@ use super::edit_properties::{PropertyEdit, PropertyPart, custom_ids};
 use super::edit_removed::{self, GoneSheet, GoneSheets, Removal};
 use super::edit_strings::{self, Added, RichFonts, Root, Strings, Text, edit_root};
 use super::edit_styles::{CellFormats, EDIT_ESTIMATE, StyleEdit, empty_part};
-use super::edit_tables::{self, MovingTable, Planned};
+use super::edit_tables::{self, COLUMN_ESTIMATE, MovingTable, NAME_ESTIMATE, Planned};
 use super::edit_titles::{self, TitledSheets, Titles};
 use super::edit_widths::{NewWidths, WIDTH_ESTIMATE, WidthEdit, give_widths};
 use super::encrypt::Sink;
@@ -56,7 +56,7 @@ use crate::options::{ActiveSheet, Password};
 use crate::output::SiblingFile;
 use crate::reader::find_sheet;
 use crate::serial::{DateSystem, date_serial_and_format_in};
-use crate::sheet_name::{Renames, check_sheet_name, same_caseless};
+use crate::sheet_name::{GoneNames, Renames, check_sheet_name, same_caseless};
 use crate::style::StyleRegistry;
 use crate::temp::{TempDir, TempFile};
 use crate::value::{check_finite, check_normal, check_string_units};
@@ -1224,7 +1224,10 @@ impl<R: Read + Seek> Editor<R> {
     /// A table widens with the rows inserted between its header and its last
     /// row, but its calculated columns are not filled. Without all its rows of
     /// data it keeps the first one, emptied, so that those below go up by one
-    /// less, as in Excel; deleted whole, it goes.
+    /// less, as in Excel; deleted whole, it goes. A column inserted between its
+    /// first and its last one is of the table too: it takes the first free
+    /// name of `Column1`, `Column2` and so on, also in the header. A deleted
+    /// one goes with its filter, but the rows that it hid stay hidden.
     ///
     /// For now [`save`](Self::save) refuses it in a Workbook with something
     /// else that has the place of a Cell, such as charts and comments.
@@ -1244,9 +1247,10 @@ impl<R: Read + Seek> Editor<R> {
     /// can only be deleted whole; if they are inserted or deleted inside a
     /// pivot table, its filters included, or if it or all of its source is
     /// deleted; if the header of a table is deleted without the rest, if a
-    /// deleted table is cited, if rows are inserted or deleted inside a table
-    /// with another one beside it, and, for now, if columns are inside any; and
-    /// if the first Cell of a merge, with its Value, is deleted without the
+    /// deleted table, or a deleted column of one, is cited by its name, if rows
+    /// or columns are inserted or deleted inside a table where another one has
+    /// them too, or columns inside a table that a query fills; and if the first
+    /// Cell of a merge, with its Value, is deleted without the
     /// others: empty it before to lose it. A part of a table that cannot be read
     /// is [`ErrorKind::Corrupt`].
     ///
@@ -1372,6 +1376,25 @@ impl<R: Read + Seek> Editor<R> {
             let row = moved.old_range(row);
             moved.blanked.extend(row);
         }
+        for ((row, column), name) in planned.headers {
+            let key = (sheet, row, column);
+            // With the look of the header on its left.
+            let old = self.changes.remove(&key);
+            let look = old.as_ref().and_then(Change::look);
+            let moves = self.renames.moves.len();
+            let new = Change {
+                value: Written::Text(Text::Plain(name)),
+                renames: self.renames.len(),
+                moves,
+                since: moves,
+                ..look.unwrap_or_else(Change::empty)
+            };
+            self.changes.insert(key, new);
+            if let Some(old) = old {
+                let bytes = CHANGE_ESTIMATE + old.bytes();
+                self.changes_charge.give_back(&mut self.budget, bytes);
+            }
+        }
         Ok(())
     }
 
@@ -1390,18 +1413,27 @@ impl<R: Read + Seek> Editor<R> {
                 // Held until the Editor closes.
                 let (held, budget) = (&mut self.changes_charge, &mut self.budget);
                 tables::read(&mut self.zip, &name, sheet, &mut found, held, budget)?;
-                held.add(budget, found.len() * size_of::<MovingTable>())?;
+                held.add(budget, MovingTable::estimate(&found))?;
             }
             let found = found.into_iter().map(MovingTable::from).collect();
             self.tables.insert(sheet, found);
         }
         let title = self.sheets.get(sheet).map_or("", SheetInfo::name);
         let tables = self.tables.entry(sheet).or_default();
-        let planned = edit_tables::plan(tables, change, title);
+        // The new columns, and their Cells in the header.
+        let new = tables.iter().map(|table| table.takes(change));
+        let bytes = new
+            .sum::<usize>()
+            .saturating_mul(COLUMN_ESTIMATE + CHANGE_ESTIMATE + NAME_ESTIMATE);
+        self.changes_charge.add(&mut self.budget, bytes)?;
+        let mut planned = edit_tables::plan(tables, change, title);
         let change = planned.as_ref().map_or(Some(change), |plan| plan.change);
         if let Some(change) = change {
             for table in tables {
-                table.follow(change);
+                let headers = table.follow(change);
+                if let Ok(planned) = &mut planned {
+                    planned.headers.extend(headers);
+                }
             }
         }
         planned
@@ -1697,6 +1729,7 @@ impl<R: Read + Seek> Editor<R> {
             } else {
                 let mut found = Vec::new();
                 tables::read(&mut self.zip, &name, sheet, &mut found, &mut held, budget)?;
+                held.add(budget, MovingTable::estimate(&found))?;
                 found.into_iter().map(MovingTable::from).collect()
             };
             let deleted = tables.iter().filter(|table| table.area.is_none());
@@ -2114,6 +2147,17 @@ impl<R: Read + Seek> Editor<R> {
             let (charge, budget) = (&mut self.changes_charge, &mut self.budget);
             let gone = (&self.gone, &*deleted);
             removal = Removal::read(&mut package, gone, &mut self.renames, charge, budget)?;
+            for (&sheet, tables) in &self.tables {
+                let number = self.numbers.get(sheet).copied().unwrap_or(usize::MAX);
+                for table in tables.iter().filter(|table| table.area.is_some()) {
+                    let of = (&*table.table.name, number);
+                    for column in table.gone_columns() {
+                        charge.add(budget, GoneNames::estimate(&column.name))?;
+                        self.renames.gone_names.push_column(of, &column.name);
+                        removal.columns.insert((table.table.id, column.id));
+                    }
+                }
+            }
         }
         let dropped = self.move_in_parts(&mut removal)?;
         if follows {

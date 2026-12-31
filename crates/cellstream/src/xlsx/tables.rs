@@ -24,21 +24,29 @@ pub(crate) struct Table {
     pub(super) sheet: usize,
     pub(super) part: String,
     pub(super) name: String,
+    pub(super) id: u32,
     pub(super) area: CellRange,
     pub(super) header_rows: u32,
     pub(super) totals_rows: u32,
     /// From the first column of `area`.
-    columns: Vec<Column>,
+    pub(super) columns: Vec<Column>,
+    /// A query fills it, whose own part lists the columns too.
+    pub(super) queried: bool,
+    /// An XML fills it, or some of its columns.
+    pub(super) mapped: bool,
     /// With added rows that may grow it, the first row that it cannot take.
     pub(super) growth: Option<u32>,
     /// Its last row, after the growth.
     bottom: u32,
 }
 
-/// What the header and totals rows of a column hold.
+/// A column: what its header and totals rows hold.
 #[derive(Default)]
-struct Column {
-    name: String,
+pub(super) struct Column {
+    pub(super) id: u32,
+    pub(super) name: String,
+    /// An XML fills it.
+    pub(super) mapped: bool,
     /// The text of the totals row.
     label: Option<String>,
     total: Total,
@@ -236,10 +244,13 @@ impl Table {
             sheet,
             part: String::new(),
             name,
+            id: 0,
             area,
             header_rows: 0,
             totals_rows: u32::from(totals),
             columns: Vec::new(),
+            queried: false,
+            mapped: false,
             growth: None,
             bottom: area.last_row(),
         }
@@ -349,6 +360,7 @@ fn read_table<B: BufRead>(
 ) -> Result<Table> {
     let (mut name, mut area, mut header_rows, mut totals_rows) = (String::new(), None, 1, 0);
     let mut columns: Vec<Column> = Vec::new();
+    let (mut table_id, mut queried, mut mapped) = (0, false, false);
     let mut depth = 0_usize;
     let (mut in_columns, mut in_formula) = (false, false);
     loop {
@@ -359,24 +371,30 @@ fn read_table<B: BufRead>(
                     let value = element.attribute(None, name)?;
                     Ok(value.map(|value| decode_xstring(&value).into_owned()))
                 };
+                let number = |name, default| -> Result<u32> {
+                    let value = element.attribute(None, name)?;
+                    let value = value.and_then(|value| value.trim().parse().ok());
+                    Ok(value.unwrap_or(default))
+                };
                 match depth {
                     1 => {
                         name = text("displayName")?.unwrap_or_default();
                         let range = element.attribute(None, "ref")?;
                         area = range.and_then(|range| range.trim().parse::<CellRange>().ok());
-                        let count = |name, default| -> Result<u32> {
-                            let value = element.attribute(None, name)?;
-                            let value = value.and_then(|value| value.trim().parse().ok());
-                            Ok(value.unwrap_or(default))
-                        };
-                        header_rows = count("headerRowCount", 1)?;
-                        totals_rows = count("totalsRowCount", 0)?;
+                        table_id = number("id", 0)?;
+                        let kind = element.attribute(None, "tableType")?;
+                        queried = kind.as_deref() == Some("queryTable");
+                        mapped = kind.as_deref() == Some("xml");
+                        header_rows = number("headerRowCount", 1)?;
+                        totals_rows = number("totalsRowCount", 0)?;
                     }
                     2 => in_columns = element.is(MAIN_NS, "tableColumns"),
                     3 if in_columns && element.is(MAIN_NS, "tableColumn") => {
                         let function = element.attribute(None, "totalsRowFunction")?;
                         let column = Column {
+                            id: number("id", 0)?,
                             name: text("name")?.unwrap_or_default(),
+                            mapped: false,
                             label: text("totalsRowLabel")?,
                             total: match function.as_deref() {
                                 None | Some("none") => Total::None,
@@ -388,7 +406,12 @@ fn read_table<B: BufRead>(
                         charge.add(budget, column.name.len() + label)?;
                         charge.push(&mut columns, column, budget)?;
                     }
-                    4 if in_columns => in_formula = element.is(MAIN_NS, "totalsRowFormula"),
+                    4 if in_columns => {
+                        in_formula = element.is(MAIN_NS, "totalsRowFormula");
+                        if let Some(column) = columns.last_mut() {
+                            column.mapped |= element.is(MAIN_NS, "xmlColumnPr");
+                        }
+                    }
                     _ => {}
                 }
             }
@@ -417,10 +440,13 @@ fn read_table<B: BufRead>(
         sheet,
         part: part.to_owned(),
         name,
+        id: table_id,
         area,
         header_rows,
         totals_rows,
         columns,
+        queried,
+        mapped,
         growth: None,
         bottom: area.last_row(),
     })

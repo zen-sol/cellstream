@@ -2,4 +2,4 @@
 source: crates/cellstream/tests/corpus.rs
 expression: refused.concat()
 ---
-formulas.ods: remove EditRefused: it cites a removed Sheet, Cells that are deleted or pushed off the end of the Sheet, or a defined name, a table or a pivot table that goes with them (sheet 'main', cell C3, part 'content.xml')
+formulas.ods: remove EditRefused: it cites a removed Sheet, Cells that are deleted or pushed off the end of the Sheet, or a defined name, a table, a column of a table or a pivot table that goes with them (sheet 'main', cell C3, part 'content.xml')

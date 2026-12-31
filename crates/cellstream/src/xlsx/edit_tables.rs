@@ -2,6 +2,7 @@
 //! move (spec §9.6): what a change can do to them, and their parts after all of
 //! them, with their filters, their orders and their own Formulas.
 
+use std::collections::HashSet;
 use std::io::{self, BufRead, Write};
 
 use super::edit_applied::{follow_names, range_of, sqref, unmoved};
@@ -9,13 +10,13 @@ use super::edit_moves::not_yet;
 use super::edit_names::{cites_gone, refused, rename_formula};
 use super::package::MAIN_NS;
 use super::rewrite::first_cell;
-use super::tables::Table;
+use super::tables::{Column, Table};
 use super::unread::X14_NS;
 use super::xstring::{decode_xstring, push_xstring};
 use crate::formula::{Given, follow_column};
 use crate::memory::{Charge, MemoryBudget};
 use crate::moves::{Line, Move};
-use crate::sheet_name::Cited;
+use crate::sheet_name::{Cited, caseless_key};
 use crate::xml_reader::{Element, XmlEvent, XmlReader};
 use crate::{CellRange, Error, Result};
 
@@ -26,7 +27,26 @@ pub(super) struct MovingTable {
     /// `None` once it is deleted.
     pub(super) area: Option<CellRange>,
     totals_rows: u32,
+    columns: Vec<Place>,
+    /// The highest `id` that a column has had.
+    last_id: u32,
 }
+
+/// A column of a table, now.
+enum Place {
+    /// That of the file, by its place there.
+    Old(usize),
+    New {
+        id: u32,
+        name: String,
+    },
+}
+
+/// Estimated bytes of the name of a new column: `Column` and a number of five
+/// digits.
+pub(super) const NAME_ESTIMATE: usize = 11;
+/// Estimated bytes of a column in its list, with the name of a new one.
+pub(super) const COLUMN_ESTIMATE: usize = 2 * size_of::<Place>() + NAME_ESTIMATE;
 
 /// What the tables of a Sheet make of an insertion or a deletion.
 pub(super) struct Planned {
@@ -34,6 +54,9 @@ pub(super) struct Planned {
     pub(super) change: Option<Move>,
     /// The only row of data that is left to a table, whose Cells are emptied.
     pub(super) blank: Option<CellRange>,
+    /// The Cells in the headers of the new columns, by row and column, each
+    /// with the name that it takes.
+    pub(super) headers: Vec<((u32, u32), String)>,
 }
 
 impl From<Move> for Planned {
@@ -41,6 +64,7 @@ impl From<Move> for Planned {
         Self {
             change: Some(change),
             blank: None,
+            headers: Vec::new(),
         }
     }
 }
@@ -50,6 +74,8 @@ impl From<Table> for MovingTable {
         Self {
             area: Some(table.area),
             totals_rows: table.totals_rows,
+            columns: (0..table.columns.len()).map(Place::Old).collect(),
+            last_id: table.columns.iter().map(|c| c.id).max().unwrap_or(0),
             table,
         }
     }
@@ -81,14 +107,21 @@ pub(super) fn plan(tables: &[MovingTable], change: Move, sheet: &str) -> Result<
         let why = format!("the table {name} {why}");
         Err(refused(&why).with_location(first_cell(area, sheet)))
     };
-    if change.line == Line::Column {
-        return error("cannot take or lose a column yet");
-    }
     if touched.len() > 1 {
         return error(
-            "cannot take or lose rows together with another table beside it, as in Excel: move one \
-             of them first",
+            "cannot take or lose rows or columns that another table has too, as in Excel: move \
+             one of them first",
         );
+    }
+    if change.line == Line::Column {
+        if table.table.queried {
+            return error("is filled by a query, which cannot follow a column inserted or deleted");
+        }
+        let (first, last) = change.lines(area);
+        if usize::try_from(last - first + 1).ok() != Some(table.columns.len()) {
+            return error("does not have a column for each one of its Cells");
+        }
+        return Ok(planned);
     }
     if change.inserts {
         return Ok(planned);
@@ -104,6 +137,7 @@ pub(super) fn plan(tables: &[MovingTable], change: Move, sheet: &str) -> Result<
         return Ok(Planned {
             change: change.without_first(),
             blank,
+            headers: Vec::new(),
         });
     }
     if table.table.header_rows > 0 {
@@ -116,11 +150,106 @@ pub(super) fn plan(tables: &[MovingTable], change: Move, sheet: &str) -> Result<
 }
 
 impl MovingTable {
-    /// Makes `change`, one of [`plan`].
-    pub(super) fn follow(&mut self, change: Move) {
-        let Some(area) = self.area else {
-            return;
+    /// How many columns `change` inserts in it.
+    pub(super) fn takes(&self, change: Move) -> usize {
+        let inserts = change.line == Line::Column && change.inserts;
+        let divided = self.area.is_some_and(|area| change.divides(area));
+        let count = usize::try_from(change.count).unwrap_or(usize::MAX);
+        if inserts && divided { count } else { 0 }
+    }
+
+    /// The columns of the file that are deleted.
+    pub(super) fn gone_columns(&self) -> impl Iterator<Item = &Column> {
+        let left = self.columns.iter().filter_map(|column| match column {
+            Place::Old(at) => Some(*at),
+            Place::New { .. } => None,
+        });
+        let mut left = left.peekable();
+        let columns = self.table.columns.iter().enumerate();
+        columns
+            .filter(move |(at, _)| left.next_if_eq(at).is_none())
+            .map(|(_, column)| column)
+    }
+
+    /// Whether no XML fills it any more, as the columns that one filled are
+    /// deleted.
+    fn is_unmapped(&self) -> bool {
+        let columns = &self.table.columns;
+        let is_mapped = |column: &Place| match column {
+            Place::Old(at) => columns.get(*at).is_some_and(|column| column.mapped),
+            Place::New { .. } => false,
         };
+        self.table.mapped
+            && columns.iter().any(|column| column.mapped)
+            && !self.columns.iter().any(is_mapped)
+    }
+
+    /// Where the column at `old` of the file is now, which is not before
+    /// `from`.
+    fn now(&self, old: usize, from: usize) -> Option<usize> {
+        let mut columns = self.columns.iter().enumerate().skip(from);
+        // They stay in their order.
+        let next = columns.find_map(|(now, column)| match column {
+            Place::Old(at) if *at >= old => Some((now, *at)),
+            _ => None,
+        });
+        next.filter(|(_, at)| *at == old).map(|(now, _)| now)
+    }
+
+    /// Estimated bytes of `tables`, besides the [`Table`]s.
+    pub(super) fn estimate(tables: &[Table]) -> usize {
+        let of_one = |table: &Table| size_of::<Self>() + table.columns.len() * COLUMN_ESTIMATE;
+        tables.iter().map(of_one).sum()
+    }
+
+    /// Makes `change` in its columns, and gives the headers of the new ones as
+    /// [`Planned`] has them: the first names `Column1`, `Column2`… that are
+    /// free (spec §9.6).
+    fn follow_columns(&mut self, change: Move, area: CellRange) -> Vec<((u32, u32), String)> {
+        let first = u32::from(area.first_column());
+        let place = |column: u32| {
+            let at = usize::try_from(column.saturating_sub(first)).unwrap_or(usize::MAX);
+            at.min(self.columns.len())
+        };
+        if !change.inserts {
+            let gone = place(change.at)..place(change.at + change.count);
+            self.columns.drain(gone);
+            return Vec::new();
+        }
+        let at = place(change.at);
+        let names = self.columns.iter().map(|column| match column {
+            Place::Old(old) => self.table.columns.get(*old).map_or("", |c| &c.name),
+            Place::New { name, .. } => name,
+        });
+        let used: HashSet<_> = names.map(caseless_key).collect();
+        let names = (1_u32..).map(|number| format!("Column{number}"));
+        let names = names.filter(|name| !used.contains(&caseless_key(name)));
+        let names: Vec<_> = names.take(self.takes(change)).collect();
+        let new = names.iter().map(|name| {
+            self.last_id = self.last_id.saturating_add(1);
+            Place::New {
+                id: self.last_id,
+                name: name.clone(),
+            }
+        });
+        self.columns.splice(at..at, new);
+        if self.table.header_rows == 0 {
+            return Vec::new();
+        }
+        let cells = (change.at..).map(|column| (area.first_row(), column));
+        cells.zip(names).collect()
+    }
+
+    /// Makes `change`, one of [`plan`], and gives the headers of its new
+    /// columns.
+    pub(super) fn follow(&mut self, change: Move) -> Vec<((u32, u32), String)> {
+        let Some(area) = self.area else {
+            return Vec::new();
+        };
+        let mut headers = Vec::new();
+        if change.line == Line::Column {
+            headers = self.follow_columns(change, area);
+        }
         if !change.inserts && change.line == Line::Row {
             let past = area.last_row() + 1;
             let from = change.at.max(past.saturating_sub(self.totals_rows));
@@ -128,6 +257,7 @@ impl MovingTable {
             self.totals_rows -= gone;
         }
         self.area = change.range(area, false);
+        headers
     }
 
     /// The Cells of its filter in `area`: all but the totals.
@@ -167,6 +297,12 @@ struct Pass<'a> {
     untotalled: bool,
     /// The column being read, from the first one.
     column: Option<u16>,
+    /// The prefix of the names of the columns, while they are read.
+    prefix: Option<String>,
+    /// How many of the columns that it has now are written or in `new`.
+    written: usize,
+    /// The new columns to write before what comes next.
+    new: String,
     /// The start tag of the order being read, which goes if all its conditions
     /// do.
     order: Option<Vec<u8>>,
@@ -189,6 +325,7 @@ enum Step {
 ///
 /// [`ErrorKind::EditRefused`](crate::ErrorKind), without the place, for what
 /// cannot follow, and those of reading and writing.
+#[expect(clippy::too_many_lines, reason = "one branch per kind of event")]
 pub(super) fn write<B: BufRead>(
     mut xml: XmlReader<B, true>,
     of: &MovingTable,
@@ -207,6 +344,9 @@ pub(super) fn write<B: BufRead>(
         moved: given.sheet.is_some_and(|sheet| moves.any(0, sheet)),
         untotalled: of.totals_rows < of.table.totals_rows && of.totals_rows == 0,
         column: None,
+        prefix: None,
+        written: 0,
+        new: String::new(),
         order: None,
     };
     let failed = |error: io::Error| Error::io("cannot write a temporary file", error);
@@ -244,6 +384,7 @@ pub(super) fn write<B: BufRead>(
                 if let Some(order) = pass.order.take() {
                     out.write_all(&order).map_err(failed)?;
                 }
+                changes |= pass.write_new(out).map_err(failed)?;
                 if formula {
                     out.write_all(xml.raw()).map_err(failed)?;
                     open = Some(Open {
@@ -264,6 +405,11 @@ pub(super) fn write<B: BufRead>(
                 if gone.is_some() {
                     gone.take_if(|gone| *gone == depth + 1);
                     continue;
+                }
+                if depth == 1 && pass.prefix.is_some() {
+                    pass.new_columns(None);
+                    changes |= pass.write_new(out).map_err(failed)?;
+                    pass.prefix = None;
                 }
                 // Without any condition left.
                 if pass.order.take().is_some() {
@@ -336,6 +482,10 @@ impl Pass<'_> {
         if depth == 3 && element.is(MAIN_NS, "tableColumn") {
             let next = self.column.map_or(0, |column| column.saturating_add(1));
             self.column = Some(next);
+            let Some(now) = self.of.now(next.into(), self.written) else {
+                return Ok(Step::Goes);
+            };
+            self.new_columns(Some(now));
             let of_totals = ["totalsRowFunction", "totalsRowLabel"];
             if self.untotalled && has(element, &of_totals)? {
                 return tag(element, &of_totals, &[]);
@@ -352,6 +502,19 @@ impl Pass<'_> {
         }
         if depth == 2 && element.is(MAIN_NS, "autoFilter") {
             return placed(element, |_| Some(self.of.filtered(self.area)));
+        }
+        if depth == 2 && element.is(MAIN_NS, "tableColumns") {
+            let name = element.name();
+            let prefix = name.strip_suffix("tableColumns").unwrap_or_default();
+            self.prefix = Some(prefix.to_owned());
+            let count = self.of.columns.len();
+            if count == self.of.table.columns.len() {
+                return Ok(Step::Stays);
+            }
+            return tag(element, &[], &[("count", &count.to_string())]);
+        }
+        if depth == 3 && element.is(MAIN_NS, "filterColumn") {
+            return self.filter(element);
         }
         let moves = &self.given.renames.moves;
         let sheet = self.given.sheet.unwrap_or(usize::MAX);
@@ -373,6 +536,47 @@ impl Pass<'_> {
         Ok(Step::Stays)
     }
 
+    /// Puts in `new` the new columns before the one that is now at `end`, or
+    /// all those left, and counts that one as written.
+    fn new_columns(&mut self, end: Option<usize>) {
+        let end = end.unwrap_or(self.of.columns.len());
+        let prefix = self.prefix.as_deref().unwrap_or_default();
+        for column in self.of.columns.get(self.written..end).unwrap_or_default() {
+            if let Place::New { id, name } = column {
+                let tag = format!("<{prefix}tableColumn id=\"{id}\" name=\"{name}\"");
+                self.new.push_str(&tag);
+                if self.of.table.mapped {
+                    // As Excel, which refuses the file without it.
+                    let unique = format!(" uniqueName=\"{id}\"");
+                    self.new.push_str(&unique);
+                }
+                self.new.push_str("/>");
+            }
+        }
+        self.written = end + 1;
+    }
+
+    /// Writes to `out` what is in `new`, if there is any.
+    fn write_new(&mut self, out: &mut dyn Write) -> io::Result<bool> {
+        let new = std::mem::take(&mut self.new);
+        out.write_all(new.as_bytes())?;
+        Ok(!new.is_empty())
+    }
+
+    /// [`start`](Self::start) for the filter of a column ([ECMA-376-1]
+    /// §18.3.2.7), which goes with it.
+    fn filter(&self, element: &Element<'_>) -> Result<Step> {
+        let id = element.attribute(None, "colId")?;
+        let old = id.and_then(|id| id.trim().parse::<usize>().ok());
+        let old = old.filter(|old| *old < self.of.table.columns.len());
+        let old = old.ok_or_else(|| not_yet(element.name()))?;
+        match self.of.now(old, 0) {
+            Some(now) if now == old => Ok(Step::Stays),
+            Some(now) => tag(element, &[], &[("colId", &now.to_string())]),
+            None => Ok(Step::Goes),
+        }
+    }
+
     /// [`start`](Self::start) for the table itself.
     fn root(&self, element: &Element<'_>) -> Result<Step> {
         let old = self.of.table.area;
@@ -384,6 +588,9 @@ impl Pass<'_> {
         }
         if self.untotalled {
             drop.push("totalsRowCount");
+        }
+        if self.of.is_unmapped() {
+            drop.push("tableType");
         }
         if drop.is_empty() && old == self.area {
             return Ok(Step::Stays);

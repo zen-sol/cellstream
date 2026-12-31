@@ -48,6 +48,121 @@ fn places(file: &[u8], name: &str) -> String {
     places.join(" ")
 }
 
+/// `move-table-columns.xlsx` with `formula` in the Cell of `use` that has
+/// `SUM(Tab[h2])`, and without the other places that cite a column of `Tab`.
+fn citing(formula: &str) -> Vec<u8> {
+    let file = read("move-table-columns.xlsx");
+    let file = changed_part(file, "xl/worksheets/sheet4.xml", |xml| {
+        let xml = xml.replace("<f>SUM(Tab[[h2]:[h4]])</f>", "");
+        let xml = xml.replace("<f>Tab[[#Headers],[h2]]</f>", "");
+        let xml = xml.replace("<f>SUM(data!D5:D9)</f>", "");
+        xml.replace("<f>SUM(Tab[h2])</f>", &format!("<f>{formula}</f>"))
+    });
+    let file = changed_part(file, "xl/worksheets/sheet1.xml", |xml| {
+        let cells = xml.split("<f>").enumerate().map(|(n, piece)| match n {
+            0 => piece.to_owned(),
+            _ => format!("<f>1{}", piece.split_at(piece.find("</f>").unwrap()).1),
+        });
+        cells.collect::<String>()
+    });
+    let (part, _) = part_of(&file, "Tab").unwrap();
+    let file = changed_part(file, &part, |xml| {
+        let xml = xml.replace("<totalsRowFormula>MAX(D5:D9)*", "<totalsRowFormula>");
+        let xml = xml.replace("N(G4)+D5", "1");
+        xml.replace("Tab[[#This Row],[key]]*", "")
+    });
+    changed_part(file, "xl/workbook.xml", |xml| xml.replace("Tab[h2]", "1"))
+}
+
+// Spec §9.6 (F7): a column that a Formula cites by its name is not deleted;
+// one between the ends of a range is, and the whole table cites none.
+#[test]
+fn a_cited_column_is_not_deleted() {
+    for formula in [
+        "SUM(Tab[h2])",
+        "SUM(TAB[H2])",
+        "SUM(Tab[ h2 ])",
+        "SUM(Tab[[h2]:[h4]])",
+        "SUM(Tab[[key]:[h2]])",
+        "Tab[[#Headers],[h2]]",
+        "SUM(Tab[[#Headers],[#Data],[key]:[h2]])",
+        "SUM([0]!Tab[h2])",
+    ] {
+        let error = refused(citing(formula), of("data", |e| e.delete_columns(3, 1)));
+        assert_eq!(error.kind(), ErrorKind::EditRefused, "{formula}");
+        let at = (Some("use"), Some(0), Some(0));
+        assert_eq!(place(&error), at, "{formula}: {error}");
+    }
+    for formula in [
+        "SUM(Tab[])",
+        "SUM(Tab[#All])",
+        "SUM(Tab[[key]:[h3]])",
+        "SUM(Tab[h3])",
+        "SUM(Few[h2])",
+        "SUM([1]!Tab[h2])",
+        "LEN(\"Tab[h2]\")",
+    ] {
+        let saved = save(citing(formula), of("data", |e| e.delete_columns(3, 1)));
+        assert_eq!(columns(&saved, "Tab"), "1 key, 3 h3, 4 h4, 5 h5");
+        let sheet = text(&saved, "xl/worksheets/sheet4.xml");
+        assert_eq!(inside(&sheet, "f").first(), Some(&formula));
+    }
+}
+
+// From any place: a defined name, the Formulas of the table itself and those
+// of its Cells, which may leave out its name.
+#[test]
+fn a_column_is_cited_from_the_names_and_the_table() {
+    let file = || citing("1");
+    let delete: Change = |e| e.delete_columns(3, 1);
+    save(file(), of("data", delete));
+    let named = changed_part(file(), "xl/workbook.xml", |xml| {
+        xml.replace(">1</definedName>", ">Tab[h2]</definedName>")
+    });
+    let error = refused(named, of("data", delete));
+    assert!(error.to_string().contains("second"), "{error}");
+
+    let (part, _) = part_of(&file(), "Tab").unwrap();
+    for name in ["Tab", ""] {
+        let cites = format!("{name}[[#This Row],[h2]]");
+        let of_table = changed_part(file(), &part, |xml| {
+            let formula = format!("<calculatedColumnFormula>{cites}*");
+            xml.replacen("<calculatedColumnFormula>", &formula, 1)
+        });
+        let error = refused(of_table, of("data", delete));
+        assert_eq!(error.location().part(), Some(&*part), "{error}");
+        let of_cell = changed_part(file(), "xl/worksheets/sheet1.xml", |xml| {
+            xml.replacen("<f>1</f>", &format!("<f>{cites}</f>"), 1)
+        });
+        let error = refused(of_cell, of("data", delete));
+        // F5 in the file.
+        assert_eq!(place(&error), (Some("data"), Some(4), Some(4)), "{error}");
+    }
+}
+
+// What cites only itself goes with it, and the one that takes its name later is
+// another.
+#[test]
+fn a_column_that_goes_takes_its_formulas() {
+    let saved = save(
+        citing("SUM(Tab[h3])"),
+        of("data", |e| e.delete_columns(3, 1)),
+    );
+    assert!(!table(&saved, "Tab").contains("totalsRowFunction=\"custom\""));
+    let (part, _) = part_of(&citing("1"), "Tab").unwrap();
+    let renamed = changed_part(citing("SUM(Tab[Column1])"), &part, |xml| {
+        xml.replace("name=\"h2\"", "name=\"Column1\"")
+    });
+    let error = refused(
+        renamed,
+        of("data", |e| {
+            e.delete_columns(3, 1)?;
+            e.insert_columns(3, 1)
+        }),
+    );
+    assert_eq!(place(&error), (Some("use"), Some(0), Some(0)), "{error}");
+}
+
 /// The Cells of the Sheet `sheet` of `file` with a text or a number.
 fn cells(file: &[u8], sheet: &str) -> Vec<(u32, u16, String)> {
     let mut reader = open(file.to_vec());
@@ -291,18 +406,120 @@ fn two_tables_are_not_changed_together() {
     }
 }
 
-// Until 12.9e2 of #889.
+/// The columns of the table `name` of `file`, in order, each its id and name.
+fn columns(file: &[u8], name: &str) -> String {
+    let xml = table(file, name);
+    let tags: Vec<_> = between(&xml, "<tableColumn ", ">").collect();
+    let count = format!("<tableColumns count=\"{}\"", tags.len());
+    assert!(xml.contains(&count), "{count}: {xml}");
+    let columns = tags.iter().map(|tag| {
+        let tag = format!(" {tag}");
+        let of = |name: &str| between(&tag, name, "\"").next().unwrap().to_owned();
+        format!("{} {}", of(" id=\""), of(" name=\""))
+    });
+    columns.collect::<Vec<_>>().join(", ")
+}
+
+/// The texts of the row `row` of the Sheet `sheet` of `file`.
+fn row_texts(file: &[u8], sheet: &str, row: u32) -> String {
+    let cells = cells(file, sheet).into_iter().filter(|cell| cell.0 == row);
+    let texts: Vec<_> = cells.map(|(_, _, text)| text).collect();
+    texts.join(" ")
+}
+
+// Spec §9.6 (F7): a new column has the first number that is free, a new id and
+// its name in the header.
 #[test]
-fn a_column_inside_a_table_is_refused_for_now() {
-    let changes: [Change; 3] = [
-        |e| e.insert_columns(3, 1),
-        |e| e.delete_columns(3, 1),
-        |e| e.delete_columns(0, 3),
+fn a_table_follows_its_columns() {
+    let cases: [(Change, &str, &str, &str); 10] = [
+        (
+            |e| e.insert_columns(3, 1),
+            "C4:G9 C4:G9",
+            "1 h1, 5 Column1, 2 h2, 3 h3, 4 h4",
+            "h1 Column1 h2 h3 h4",
+        ),
+        (
+            |e| e.insert_columns(5, 2),
+            "C4:H9 C4:H9",
+            "1 h1, 2 h2, 3 h3, 5 Column1, 6 Column2, 4 h4",
+            "h1 h2 h3 Column1 Column2 h4",
+        ),
+        (
+            |e| {
+                e.insert_columns(5, 1)?;
+                e.insert_columns(3, 1)
+            },
+            "C4:H9 C4:H9",
+            "1 h1, 6 Column2, 2 h2, 3 h3, 5 Column1, 4 h4",
+            "h1 Column2 h2 h3 Column1 h4",
+        ),
+        // A name comes free with its column, an id does not.
+        (
+            |e| {
+                e.insert_columns(3, 1)?;
+                e.delete_columns(3, 1)?;
+                e.insert_columns(4, 1)
+            },
+            "C4:G9 C4:G9",
+            "1 h1, 2 h2, 6 Column1, 3 h3, 4 h4",
+            "h1 h2 Column1 h3 h4",
+        ),
+        (
+            |e| e.delete_columns(3, 1),
+            "C4:E9 C4:E9",
+            "1 h1, 3 h3, 4 h4",
+            "h1 h3 h4",
+        ),
+        (
+            |e| e.delete_columns(0, 3),
+            "A4:C9 A4:C9",
+            "2 h2, 3 h3, 4 h4",
+            "h2 h3 h4",
+        ),
+        (
+            |e| e.delete_columns(4, 4),
+            "C4:D9 C4:D9",
+            "1 h1, 2 h2",
+            "h1 h2",
+        ),
+        // The new one is the last, then the only one.
+        (
+            |e| {
+                e.insert_columns(5, 1)?;
+                e.delete_columns(6, 1)
+            },
+            "C4:F9 C4:F9",
+            "1 h1, 2 h2, 3 h3, 5 Column1",
+            "h1 h2 h3 Column1",
+        ),
+        (
+            |e| {
+                e.insert_columns(3, 1)?;
+                e.delete_columns(4, 3)?;
+                e.delete_columns(2, 1)
+            },
+            "C4:C9 C4:C9",
+            "5 Column1",
+            "Column1",
+        ),
+        // With rows, before and after.
+        (
+            |e| {
+                e.insert_rows(0, 1)?;
+                e.insert_columns(3, 1)?;
+                e.delete_rows(0, 1)?;
+                e.insert_columns(0, 1)
+            },
+            "D4:H9 D4:H9",
+            "1 h1, 5 Column1, 2 h2, 3 h3, 4 h4",
+            "h1 Column1 h2 h3 h4",
+        ),
     ];
-    for change in changes {
-        let error = refused(read("move-tables.xlsx"), of("empty", change));
-        assert_eq!(error.kind(), ErrorKind::EditRefused);
-        assert_eq!(place(&error), (Some("empty"), Some(3), Some(2)), "{error}");
+    for (n, (change, area, names, header)) in cases.into_iter().enumerate() {
+        let saved = moved("empty", change);
+        assert_eq!(places(&saved, "Empty"), area, "{n}");
+        assert_eq!(columns(&saved, "Empty"), names, "{n}");
+        assert_eq!(row_texts(&saved, "empty", 3), header, "{n}");
     }
 }
 
@@ -460,6 +677,8 @@ fn whole_tables(file: &[u8]) -> Vec<String> {
         let (_, xml) = xml.split_once(" id=\"").unwrap();
         let mut xml = xml.replace(" insertRow=\"1\"", "");
         xml = xml.replace(" totalsRowShown=\"0\"", "");
+        // Excel writes an empty one as a tag.
+        xml = xml.replace("></autoFilter>", "/>");
         while let Some((before, after)) = xml.split_once(":uid=\"") {
             let before = before.rsplit_once(' ').unwrap().0;
             xml = format!("{before}{}", after.split_once('"').unwrap().1);
@@ -474,6 +693,232 @@ fn whole_tables(file: &[u8]) -> Vec<String> {
     }
     tables.sort_unstable();
     tables
+}
+
+/// The Formulas of the Sheet `sheet` of `file`, without the Cached Results.
+fn formula_texts(file: &[u8], sheet: &str) -> Vec<String> {
+    let texts = formulas(file, sheet).into_iter();
+    let texts = texts.map(|formula| formula.rsplit_once(' ').unwrap().0.to_owned());
+    texts.collect()
+}
+
+// Spec §9.6: what Excel makes of them with the same changes,
+// `Build-MoveTableColumns` of `make-fixtures.ps1`, but for the names of the new
+// columns, which it takes from the one on their left or from its language.
+#[test]
+fn the_columns_follow_as_in_excel() {
+    let saved = save(read("move-table-columns.xlsx"), |editor| {
+        editor.select_sheet("data")?;
+        editor.insert_columns(4, 1)?;
+        editor.insert_columns(3, 2)?;
+        editor.delete_columns(7, 1)?;
+        editor.insert_columns(0, 1)?;
+        editor.select_sheet("few")?;
+        editor.delete_columns(3, 2)?;
+        editor.select_sheet("bare")?;
+        editor.insert_columns(3, 1)?;
+        editor.delete_columns(2, 1)
+    });
+    let excel = read("move-table-columns-excel.xlsx");
+    let ours = |text: &str| {
+        let text = text
+            .replace("h22", "Column1")
+            .replace("Colonna2", "Column3");
+        // The only new one of `Bare`.
+        let first = if text.contains("Bare") {
+            "Column1"
+        } else {
+            "Column2"
+        };
+        text.replace("Colonna1", first)
+    };
+    let expected: Vec<_> = whole_tables(&excel).iter().map(|t| ours(t)).collect();
+    assert_eq!(whole_tables(&saved), expected);
+    assert_eq!(expected.len(), 3);
+    for sheet in ["data", "use"] {
+        assert_eq!(formula_texts(&saved, sheet), formula_texts(&excel, sheet));
+    }
+    for sheet in ["data", "few", "bare"] {
+        // Without the Cached Results, in I5:J9 and G10 of `data`.
+        let cached = |r, c| sheet == "data" && (r > 3 && matches!(c, 8 | 9) || (r, c) == (9, 6));
+        let expected = cells(&excel, sheet).into_iter();
+        let expected = expected.filter(|(r, c, _)| !cached(*r, *c));
+        let expected: Vec<_> = expected.map(|(r, c, text)| (r, c, ours(&text))).collect();
+        assert_eq!(cells(&saved, sheet), expected, "{sheet}");
+    }
+    // The Editor still opens it.
+    edit(saved);
+}
+
+// The filter and the order of a column go with it, and the others follow.
+#[test]
+fn the_filters_follow_their_columns() {
+    let cases: [(Change, &str, &str); 5] = [
+        (
+            |e| e.insert_columns(3, 1),
+            "2 5",
+            "C4:H10 C4:H9 C5:H9 E5:E9 F5:F9",
+        ),
+        (
+            |e| e.insert_columns(6, 1),
+            "1 5",
+            "C4:H10 C4:H9 C5:H9 D5:D9 E5:E9",
+        ),
+        (|e| e.delete_columns(3, 1), "3", "C4:F10 C4:F9 C5:F9 D5:D9"),
+        (|e| e.delete_columns(3, 2), "2", "C4:E10 C4:E9"),
+        (|e| e.delete_columns(3, 4), "", "C4:C10 C4:C9"),
+    ];
+    for (n, (change, filters, area)) in cases.into_iter().enumerate() {
+        let saved = save(citing("1"), of("data", change));
+        let xml = table(&saved, "Tab");
+        let ids: Vec<_> = between(&xml, "colId=\"", "\"").collect();
+        assert_eq!(ids.join(" "), filters, "{n}");
+        assert_eq!(xml.matches("<customFilter ").count(), ids.len(), "{n}");
+        assert_eq!(places(&saved, "Tab"), area, "{n}");
+    }
+}
+
+// The Cells of a widened table are those of any other: the header keeps its
+// name, and a row added at the end grows the table.
+#[test]
+fn a_new_column_is_one_of_the_table() {
+    let saved = moved("empty", |e| {
+        e.insert_columns(3, 1)?;
+        e.set_cell(3, 3, CellInput::new("Column1"))?;
+        e.set_cell(4, 3, CellInput::new(7.0))?;
+        e.set_cell(10, 2, CellInput::new(Value::Empty))?;
+        e.append_row([(3, CellInput::new("one"))])
+    });
+    assert_eq!(places(&saved, "Empty"), "C4:G10 C4:G10");
+    assert_eq!(row_texts(&saved, "empty", 9), "one");
+    let error = refused(
+        read("move-tables.xlsx"),
+        of("empty", |e| {
+            e.insert_columns(3, 1)?;
+            e.set_cell(3, 3, CellInput::new("mine"))
+        }),
+    );
+    assert_eq!(place(&error), (Some("empty"), Some(3), Some(3)), "{error}");
+    // Without a header the name is only in the part.
+    let saved = moved("bare", |e| e.insert_columns(3, 1));
+    assert_eq!(columns(&saved, "Bare"), "1 h1, 5 Column1, 2 h2, 3 h3, 4 h4");
+    assert!(cells(&saved, "bare").iter().all(|cell| cell.1 != 3));
+}
+
+// The names that are taken do not count the case (spec §9.6).
+#[test]
+fn a_new_name_is_free() {
+    let (part, _) = part_of(&read("move-tables.xlsx"), "Empty").unwrap();
+    let file = changed_part(read("move-tables.xlsx"), &part, |xml| {
+        let xml = xml.replace("name=\"h2\"", "name=\"COLUMN1\"");
+        xml.replace("name=\"h4\"", "name=\"column3\"")
+    });
+    let saved = save(file, of("empty", |e| e.insert_columns(3, 2)));
+    assert_eq!(
+        columns(&saved, "Empty"),
+        "1 h1, 5 Column2, 6 Column4, 2 COLUMN1, 3 h3, 4 column3"
+    );
+}
+
+// As with the rows: the columns of two tables one above the other are not
+// changed together, as in Excel.
+#[test]
+fn two_tables_do_not_change_columns_together() {
+    for (change, expected) in [
+        (
+            (|e| e.insert_columns(2, 1)) as Change,
+            ["D4:G9 D4:G9", "D14:E19 D14:E19"],
+        ),
+        (
+            |e| e.insert_columns(4, 1),
+            ["C4:G9 C4:G9", "C14:D19 C14:D19"],
+        ),
+    ] {
+        let saved = moved("gone", change);
+        assert_eq!(["Gone", "Left"].map(|name| places(&saved, name)), expected);
+    }
+    let changes: [Change; 3] = [
+        |e| e.insert_columns(3, 1),
+        |e| e.delete_columns(3, 1),
+        |e| e.delete_columns(2, 2),
+    ];
+    for (n, change) in changes.into_iter().enumerate() {
+        let error = refused(read("move-tables.xlsx"), of("gone", change));
+        assert_eq!(error.kind(), ErrorKind::EditRefused, "{n}");
+        assert!(error.to_string().contains("another table"), "{n}: {error}");
+    }
+}
+
+// Spec §9.6: what lists the columns by their id does not follow yet, a query
+// and a slicer that is in another Sheet.
+#[test]
+fn a_column_that_something_else_lists_is_refused() {
+    let (part, _) = part_of(&read("move-tables.xlsx"), "Empty").unwrap();
+    let queried = || {
+        changed_part(read("move-tables.xlsx"), &part, |xml| {
+            xml.replace(
+                " ref=\"C4:F9\" ",
+                " ref=\"C4:F9\" tableType=\"queryTable\" ",
+            )
+        })
+    };
+    assert!(table(&queried(), "Empty").contains("queryTable"));
+    let changes: [Change; 2] = [|e| e.insert_columns(3, 1), |e| e.delete_columns(3, 1)];
+    for change in changes {
+        let error = refused(queried(), of("empty", change));
+        assert!(error.to_string().contains("query"), "{error}");
+        assert_eq!(place(&error), (Some("empty"), Some(3), Some(2)), "{error}");
+    }
+    save(queried(), of("empty", |e| e.insert_rows(6, 1)));
+    save(queried(), of("empty", |e| e.insert_columns(0, 1)));
+    // [MS-XLSX] 2.6.73, in any part: the root says what it is.
+    let slicer = "docProps/core.xml";
+    let id = table(&read("move-tables.xlsx"), "Empty");
+    let id = between(&id, " id=\"", "\"").next().unwrap().to_owned();
+    let with_cache = |column: u32| {
+        changed_part(read("move-tables.xlsx"), slicer, |_| {
+            let main = "http://schemas.microsoft.com/office/spreadsheetml/2009/9/main";
+            let x15 = "http://schemas.microsoft.com/office/spreadsheetml/2010/11/main";
+            format!(
+                "<x:slicerCacheDefinition xmlns:x=\"{main}\" xmlns:y=\"{x15}\">\
+                 <y:tableSlicerCache tableId=\"{id}\" column=\"{column}\"/>\
+                 </x:slicerCacheDefinition>"
+            )
+        })
+    };
+    let error = refused(with_cache(2), of("empty", |e| e.delete_columns(3, 1)));
+    assert_eq!(error.location().part(), Some(slicer), "{error}");
+    save(with_cache(3), of("empty", |e| e.delete_columns(3, 1)));
+}
+
+// [ECMA-376-1] §18.5.1.3, §18.5.1.7: Excel opens a table mapped to an XML only
+// if each column has a `uniqueName`, and at least one is mapped (tried on
+// files of the corpus).
+#[test]
+fn a_table_mapped_to_an_xml_stays_one() {
+    let (part, _) = part_of(&read("move-tables.xlsx"), "Empty").unwrap();
+    let mapped = || {
+        changed_part(read("move-tables.xlsx"), &part, |xml| {
+            let table = " ref=\"C4:F9\" tableType=\"xml\" ";
+            // That of the table is the first one.
+            let xml = xml.replacen(" ref=\"C4:F9\" ", table, 1);
+            let column = "name=\"h2\" uniqueName=\"h2\"><xmlColumnPr mapId=\"1\" \
+                          xpath=\"/a/b\" xmlDataType=\"string\"/></tableColumn>";
+            assert!(xml.contains("name=\"h2\"/>"), "{xml}");
+            xml.replace("name=\"h2\"/>", column)
+        })
+    };
+    let saved = save(mapped(), of("empty", |e| e.insert_columns(3, 1)));
+    let xml = table(&saved, "Empty");
+    let new = "<tableColumn id=\"5\" name=\"Column1\" uniqueName=\"5\"/>";
+    assert!(xml.contains(new), "{xml}");
+    assert!(xml.contains("tableType=\"xml\""), "{xml}");
+    let saved = save(mapped(), of("empty", |e| e.delete_columns(3, 1)));
+    let xml = table(&saved, "Empty");
+    assert!(
+        !xml.contains("xmlColumnPr") && !xml.contains("tableType"),
+        "{xml}"
+    );
 }
 
 // Spec §9.6: what Excel makes of them with the same changes,
@@ -504,12 +949,7 @@ fn the_tables_follow_as_in_excel() {
     let excel = read("move-tables-excel.xlsx");
     assert_eq!(whole_tables(&saved), whole_tables(&excel));
     assert_eq!(whole_tables(&saved).len(), 5);
-    let texts = |file: &[u8], sheet| {
-        // Without the Cached Results.
-        let texts = formulas(file, sheet).into_iter();
-        let texts = texts.map(|formula| formula.rsplit_once(' ').unwrap().0.to_owned());
-        texts.collect::<Vec<_>>()
-    };
+    let texts = formula_texts;
     assert_eq!(texts(&saved, "use"), texts(&excel, "use"));
     // Only the new row has none, as it is not filled.
     assert_eq!(texts(&excel, "data").len(), 12);

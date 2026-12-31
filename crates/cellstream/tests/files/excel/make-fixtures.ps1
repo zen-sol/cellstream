@@ -4226,6 +4226,35 @@ function Build-MoveTables {
     $log['moveTables'] = $shown
 }
 
+# --- move-table-columns (#889 12.9e2) ---------------------------------------
+# Columns inserted in tables and deleted from them, before and after; the cases
+# are in the log of `move-tables`. Excel names a new column after the one on its
+# left, or in the language of its interface.
+function Build-MoveTableColumns {
+    $wb = $xl.Workbooks.Add(); $wb.RemovePersonalInformation = $true
+    while ($wb.Worksheets.Count -gt 1) { [void]$wb.Worksheets.Item(2).Delete() }
+    $s = $wb.Worksheets.Item(1); $s.Name = 'data'
+    $add = { param($name) $n = $wb.Worksheets.Add($Missing, $wb.Worksheets.Item($wb.Worksheets.Count)); $n.Name = $name; $n }
+    # Two filters, an order by two columns, two calculated columns and a totals row.
+    $t = New-Table $s 'Tab' 'key', 'h2', 'h3', 'h4', 'h5'
+    $s.Range('A1').Value2 = [double]2; $s.Range('B12').Value2 = 'below'; $s.Range('J6').Value2 = 'right'
+    $s.Range('C4').Interior.Color = 65535
+    $s.Range('F5:F9').Formula = '=Tab[[#This Row],[key]]*$A$1'; $s.Range('G5:G9').Formula = '=N(G4)+D5'
+    $t.ShowTotals = $true; $t.ListColumns.Item(5).TotalsCalculation = 0
+    $s.Range('C10').Value2 = 'Tot'; $s.Range('D10').Formula = '=MAX(D5:D9)*$A$1'; $t.ListColumns.Item(3).TotalsCalculation = 1
+    [void]$t.Sort.SortFields.Add($s.Range('D5:D9'), 0, 1); [void]$t.Sort.SortFields.Add($s.Range('E5:E9'), 0, 2); $t.Sort.Header = 1; $t.Sort.Apply()
+    [void]$t.Range.AutoFilter(2, '>15'); [void]$t.Range.AutoFilter(5, '<140')
+    $s = & $add 'few'; $t = New-Table $s 'Few'; [void]$t.Range.AutoFilter(2, '>15')
+    $s = & $add 'bare'; $t = New-Table $s 'Bare'; $t.ShowHeaders = $false
+    $s = & $add 'use'; $n = 0
+    foreach ($f in '=SUM(Tab[h2])', '=SUM(Tab[[h2]:[h4]])', '=SUM(Tab)', '=Tab[[#Headers],[h2]]', '=SUM(data!D5:D9)', '=SUM(Tab[#All])', '=SUM(Few[h4])', '=SUM(Few)') { $n++; $s.Cells.Item($n, 1).Formula = [string]$f }
+    [void]$wb.Names.Add('second', '=Tab[h2]')
+    Save-As $wb 'move-table-columns.xlsx' $xlOpenXMLWorkbook; $wb.Close($false)
+    $wb = $xl.Workbooks.Open((Join-Path $Out 'move-table-columns.xlsx'))
+    Step-Applied $wb 'data' 'c+5 c+4:5 c-8:8 c+1'; Step-Applied $wb 'few' 'c-4:5'; Step-Applied $wb 'bare' 'c+4 c-3:3'
+    Save-As $wb 'move-table-columns-excel.xlsx' $xlOpenXMLWorkbook; $wb.Close($false)
+}
+
 # --- remove-sheets-xls (#889 12.8u) -----------------------------------------
 # remove-sheets.xlsx as an xls, before and after the same Sheet is removed.
 function Build-RemoveSheetsXls {
@@ -5136,6 +5165,7 @@ $builders = [ordered]@{
     'move-blocks' = ${function:Build-MoveBlocks}
     'move-pivots' = ${function:Build-MovePivots}
     'move-tables' = ${function:Build-MoveTables}
+    'move-table-columns' = ${function:Build-MoveTableColumns}
     'remove-sheets-xls' = ${function:Build-RemoveSheetsXls}
     'normal-font' = ${function:Build-NormalFont}
     'custom-properties' = ${function:Build-CustomProperties}

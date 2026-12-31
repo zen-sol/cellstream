@@ -120,7 +120,8 @@ pub(crate) enum Now<T> {
     Gone(usize),
 }
 
-/// The defined names and the tables that go with the removed Sheets.
+/// The defined names, the tables and the columns of tables that go with the
+/// removed Sheets and the deleted Cells.
 #[derive(Debug, Default)]
 pub(crate) struct GoneNames {
     /// Those of the whole Workbook, by [`caseless_key`].
@@ -128,6 +129,9 @@ pub(crate) struct GoneNames {
     /// Whether each name that a Sheet has for itself goes, by its key and the
     /// number of the Sheet: there it hides the one of the Workbook.
     local: BTreeMap<(String, usize), bool>,
+    /// The columns that go from each table that stays, by the key of the
+    /// table, with the number of its Sheet.
+    columns: HashMap<String, (usize, HashSet<String>)>,
 }
 
 impl GoneNames {
@@ -147,8 +151,36 @@ impl GoneNames {
         }
     }
 
+    /// Adds the column `column` of the table `table`, in the Sheet numbered
+    /// `sheet`.
+    pub(crate) fn push_column(&mut self, (table, sheet): (&str, usize), column: &str) {
+        let columns = self.columns.entry(caseless_key(table)).or_default();
+        columns.0 = sheet;
+        columns.1.insert(caseless_key(column));
+    }
+
+    /// Whether the column `column` of `table` goes; without the name of the
+    /// table, for a text of the Sheet numbered `sheet`, that of any table
+    /// there.
+    pub(crate) fn has_column(
+        &self,
+        table: Option<&str>,
+        sheet: Option<usize>,
+        column: &str,
+    ) -> bool {
+        let column = caseless_key(column);
+        if let Some(table) = table {
+            let columns = self.columns.get(&caseless_key(table));
+            return columns.is_some_and(|(_, columns)| columns.contains(&column));
+        }
+        let mut tables = self.columns.values();
+        tables.any(|(of, columns)| {
+            sheet.is_none_or(|sheet| sheet == *of) && columns.contains(&column)
+        })
+    }
+
     pub(crate) fn is_empty(&self) -> bool {
-        self.global.is_empty() && !self.local.values().any(|goes| *goes)
+        self.global.is_empty() && self.columns.is_empty() && !self.local.values().any(|goes| *goes)
     }
 
     /// Whether `name` is that of one of the Workbook that goes.
