@@ -945,6 +945,15 @@ fn a_text_that_no_cell_of_an_xls_has_any_more_is_emptied() {
     let table = records(&saved).into_iter().find(|r| r.1 == SST).unwrap().2;
     assert_eq!(u32_of(&table, 0), 2, "cstTotal");
 
+    // Excel refuses a table with strings whose cstTotal is 0, so it is 1 when
+    // no Cell has a text left.
+    let mut editor = open(file.clone(), EditOptions::default()).unwrap();
+    editor.remove_sheet("Data").unwrap();
+    editor.set_cell(0, 0, CellInput::new(Value::Empty)).unwrap();
+    let saved = editor.save(Vec::new(), SaveOptions::default()).unwrap();
+    let table = records(&saved).into_iter().find(|r| r.1 == SST).unwrap().2;
+    assert_eq!((u32_of(&table, 0), u32_of(&table, 4)), (1, 3));
+
     // The last Cell that has each goes too.
     let mut editor = open(file, EditOptions::default()).unwrap();
     for (row, column) in [(0, 0), (0, 1), (0, 2), (1, 0)] {

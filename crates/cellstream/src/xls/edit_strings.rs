@@ -362,7 +362,9 @@ impl StringsEdit {
     fn totals(&self, total: u32) -> (u32, u32) {
         let (unique, added) = self.new.borrow().strings.counts();
         let total = total.saturating_sub(self.replaced).saturating_add(added);
-        (total, self.table.count.saturating_add(unique))
+        let unique = self.table.count.saturating_add(unique);
+        // Excel refuses a file whose table has strings and a `cstTotal` of 0.
+        (total.max(unique.min(1)), unique)
     }
 
     fn counts(&self) -> (u32, u32) {
