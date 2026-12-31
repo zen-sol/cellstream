@@ -3,6 +3,9 @@
 //! taken away go, the new ones are added, and every other value stays byte for
 //! byte.
 
+use std::collections::HashSet;
+use std::ops::Range;
+
 use super::summary_information::{
     CODEPAGE, CP_UTF8, CP_WINUNICODE, DICTIONARY, DOCUMENT_STREAM_NAME,
     FMTID_DOC_SUMMARY_INFORMATION, FMTID_SUMMARY_INFORMATION, FMTID_USER_DEFINED_PROPERTIES,
@@ -13,10 +16,11 @@ use super::summary_information::{
     legacy_encoding, lpstr_in, lpstr_of, property_set, property_value, put_u32, read_property_set,
     text,
 };
+use crate::formula::rename_place;
 use crate::le::{get_u16, get_u32};
 use crate::memory::{Charge, MemoryBudget};
 use crate::properties::{Field, FieldSlot};
-use crate::sheet_name::caseless_key;
+use crate::sheet_name::{Renames, caseless_key};
 use crate::xlsx::edit_properties::PropertyEdit;
 use crate::{DocumentProperties, Error, ErrorKind, PropertyValue, Result};
 
@@ -58,10 +62,11 @@ const PIDDSI_DOCPARTS: u32 = 0x0000_000D;
 /// The vector of the titles in UTF-16.
 const VT_VECTOR_LPWSTR: u16 = 0x101F;
 
-/// The Sheets that an Editor adds, for their titles in the Document Summary
-/// Information Property Set.
+/// The Sheets that an Editor renames and adds, for their titles in the Document
+/// Summary Information Property Set and for the list of the links.
 pub(super) struct NewTitles<'a> {
-    /// The names of the worksheets of the file.
+    pub(super) renames: &'a Renames,
+    /// The names of the worksheets of the file, after `renames`.
     pub(super) worksheets: Vec<&'a str>,
     pub(super) new: Vec<&'a str>,
 }
@@ -98,7 +103,8 @@ pub(super) fn changed(
     let adds = custom || fields.iter().any(|&(_, field)| field.is_set(&given));
     let changes = adds || edit.clear && old.is_some();
     // A stream that is not there gets no list of titles.
-    let lists = document && !titles.new.is_empty() && old.is_some();
+    let new = !(titles.new.is_empty() && titles.renames.is_empty());
+    let lists = document && new && old.is_some();
     if !(changes || lists) {
         return Ok(None);
     }
@@ -116,11 +122,18 @@ pub(super) fn changed(
     if let Some(set) = at.and_then(|at| stream.sets.get_mut(at)) {
         set.edit(fields, edit, &mut given, name)?;
     }
-    let listed = match at.and_then(|at| stream.sets.get_mut(at)) {
-        Some(set) if lists => set.add_titles(titles, name, charge, budget)?,
-        _ => false,
-    };
-    // Without a list of the worksheets the stream stays as it was.
+    let mut listed = false;
+    if lists {
+        if let Some(set) = at.and_then(|at| stream.sets.get_mut(at)) {
+            listed = set.rename_titles(titles.renames, name, charge, budget)?;
+            listed |= set.add_titles(titles, name, charge, budget)?;
+        }
+        let at = stream.set_at(&FMTID_USER_DEFINED_PROPERTIES, false, 1);
+        if let Some(set) = at.and_then(|at| stream.sets.get_mut(at)) {
+            listed |= set.rename_links(titles.renames, charge, budget)?;
+        }
+    }
+    // Without what the Sheets change the stream stays as it was.
     if !(changes || listed) {
         return Ok(None);
     }
@@ -345,6 +358,78 @@ impl Set {
         Ok(())
     }
 
+    /// Gives their new names to the Sheets among the titles of the parts, and
+    /// to the defined names that they have for themselves (`Data!Print_Area`);
+    /// `false` if none changes.
+    fn rename_titles(
+        &mut self,
+        renames: &Renames,
+        stream: &str,
+        charge: &mut Charge,
+        budget: &mut MemoryBudget,
+    ) -> Result<bool> {
+        let Some((_, titles)) = self.titles() else {
+            return Ok(false);
+        };
+        // A Sheet comes before a defined name of the Workbook equal to it.
+        let mut seen = HashSet::new();
+        let new = titles.into_iter().map(|(_, title)| {
+            let title = title?;
+            let first = seen.insert(caseless_key(&title));
+            if first && let Some(sheet) = renames.new_name(&title) {
+                return Some(sheet.to_owned());
+            }
+            rename_place(&title, |name| renames.new_name(name))
+        });
+        let new: Vec<Option<String>> = new.collect();
+        let texts = new.iter().flatten().map(String::as_str);
+        if texts.clone().next().is_none() {
+            return Ok(false);
+        }
+        // Moving the set to UTF-8 moves the list, which is read again.
+        let page = self.code_page_for(texts, &mut [], stream)?;
+        let Some((unicode, titles)) = self.titles() else {
+            return Ok(false);
+        };
+        for (id, value) in &mut self.values {
+            if *id != PIDDSI_DOCPARTS {
+                continue;
+            }
+            let end = titles.last().map_or(8, |(at, _)| at.end.min(value.len()));
+            value.truncate(end);
+            for ((at, _), name) in titles.iter().zip(&new).rev() {
+                if let Some(name) = name {
+                    let title = title_bytes(name, unicode, page)?;
+                    charge.add(budget, title.len())?;
+                    value.splice(at.start..at.end.min(end), title);
+                }
+            }
+            value.resize(value.len().div_ceil(4) * 4, 0);
+        }
+        Ok(true)
+    }
+
+    /// Gives their new names to the Sheets in the list of the links of the
+    /// document, `_PID_HLINKS`, the only blob of its shape; `false` if none
+    /// changes. One that cannot be read stays: the links are those of the
+    /// Workbook, and this a copy of them.
+    fn rename_links(
+        &mut self,
+        renames: &Renames,
+        charge: &mut Charge,
+        budget: &mut MemoryBudget,
+    ) -> Result<bool> {
+        let mut changed = false;
+        for (_, value) in &mut self.values {
+            if let Some(new) = renamed_links(value, renames) {
+                charge.add(budget, new.len())?;
+                *value = new;
+                changed = true;
+            }
+        }
+        Ok(changed)
+    }
+
     /// Puts the new Sheets of `titles` among the titles of the parts, after
     /// those of the worksheets, and counts them (spec §9.6, as `app.xml`). The
     /// names of the kinds are in the language of the program, so only the
@@ -357,7 +442,7 @@ impl Set {
         charge: &mut Charge,
         budget: &mut MemoryBudget,
     ) -> Result<bool> {
-        if self.title_list(titles).is_none() {
+        if titles.new.is_empty() || self.title_list(titles).is_none() {
             return Ok(false);
         }
         // Moving the set to UTF-8 moves the list, which is read again.
@@ -365,20 +450,9 @@ impl Set {
         let Some(list) = self.title_list(titles) else {
             return Ok(false);
         };
-        let unicode = list.unicode;
         let mut new = Vec::new();
         for name in &titles.new {
-            if unicode {
-                let units: Vec<u16> = name.encode_utf16().chain([0]).collect();
-                put_u32(&mut new, units.len())?;
-                new.extend(units.iter().flat_map(|unit| unit.to_le_bytes()));
-                new.resize(new.len().div_ceil(4) * 4, 0);
-            } else {
-                // A `VT_LPSTR` without its type and its padding.
-                let value = lpstr_in(name, page)?;
-                let len = get_u32(&value, 4).unwrap_or(0) as usize;
-                new.extend(value.get(4..8 + len).unwrap_or_default());
-            }
+            new.extend(title_bytes(name, list.unicode, page)?);
         }
         charge.add(budget, new.len())?;
         for (id, value) in &mut self.values {
@@ -398,9 +472,10 @@ impl Set {
         Ok(true)
     }
 
-    /// Where the list of the titles takes the new worksheets; `None` if it
-    /// has no place for them.
-    fn title_list(&self, titles: &NewTitles<'_>) -> Option<TitleList> {
+    /// The titles of the parts, each with where its bytes are in their value
+    /// and `None` for one that cannot be read, and whether they are
+    /// `VT_LPWSTR`; `None` without a list, or for one cut short.
+    fn titles(&self) -> Option<(bool, Vec<Title>)> {
         let page = self.code_page();
         let parts = self.value(PIDDSI_DOCPARTS)?;
         let unicode = match get_u16(parts, 0)? {
@@ -408,11 +483,10 @@ impl Set {
             VT_VECTOR_LPWSTR => true,
             _ => return None,
         };
-        let count = get_u32(parts, 4)? as usize;
-        // Where each title ends, and whether it names a worksheet.
         let mut found = Vec::new();
         let mut at = 8;
-        for _ in 0..count {
+        for _ in 0..get_u32(parts, 4)? {
+            let start = at;
             let len = get_u32(parts, at)? as usize;
             let len = len.checked_mul(if unicode { 2 } else { 1 })?;
             let bytes = parts.get(at + 4..(at + 4).checked_add(len)?)?;
@@ -432,10 +506,22 @@ impl Set {
             if unicode {
                 at = at.div_ceil(4) * 4;
             }
-            let worksheet = title.is_some_and(|title| titles.worksheets.contains(&title.as_str()));
-            found.push((at, worksheet));
+            found.push((start..at, title));
         }
-        let end = at.min(parts.len());
+        Some((unicode, found))
+    }
+
+    /// Where the list of the titles takes the new worksheets; `None` if it
+    /// has no place for them.
+    fn title_list(&self, titles: &NewTitles<'_>) -> Option<TitleList> {
+        let (unicode, found) = self.titles()?;
+        let count = found.len();
+        let end = found.last().map_or(8, |(at, _)| at.end);
+        let end = end.min(self.value(PIDDSI_DOCPARTS)?.len());
+        let is_worksheet = |(_, title): &Title| {
+            let title = title.as_deref();
+            title.is_some_and(|title| titles.worksheets.contains(&title))
+        };
 
         // Pairs of the name of a kind, a `VT_LPSTR` or `VT_LPWSTR`, and of
         // its number of titles, a `VT_I4`.
@@ -460,8 +546,8 @@ impl Set {
             let number = get_u32(pairs, at + 4)? as usize;
             let next = first.checked_add(number)?;
             let of_kind = found.get(first..next)?;
-            if place.is_none() && !of_kind.is_empty() && of_kind.iter().all(|title| title.1) {
-                place = Some((of_kind.last()?.0, number, at + 4));
+            if place.is_none() && !of_kind.is_empty() && of_kind.iter().all(is_worksheet) {
+                place = Some((of_kind.last()?.0.end, number, at + 4));
             }
             first = next;
             at += 8;
@@ -585,6 +671,101 @@ impl Set {
         }
         Ok(names)
     }
+}
+
+/// Where the bytes of a title are, from its length to its padding, and its
+/// text.
+type Title = (Range<usize>, Option<String>);
+
+/// `name` as an element of the titles of the parts.
+fn title_bytes(name: &str, unicode: bool, page: u16) -> Result<Vec<u8>> {
+    if unicode {
+        return wide_text(name);
+    }
+    // A `VT_LPSTR` without its type and its padding.
+    let value = lpstr_in(name, page)?;
+    let len = get_u32(&value, 4).unwrap_or(0) as usize;
+    Ok(value.get(4..8 + len).unwrap_or_default().to_vec())
+}
+
+/// `text` as a `UnicodeString` of [MS-OLEPS] 2.7: its length, its characters
+/// with a NUL, its padding.
+fn wide_text(text: &str) -> Result<Vec<u8>> {
+    let units: Vec<u16> = text.encode_utf16().chain([0]).collect();
+    let mut bytes = Vec::new();
+    put_u32(&mut bytes, units.len())?;
+    bytes.extend(units.iter().flat_map(|unit| unit.to_le_bytes()));
+    bytes.resize(bytes.len().div_ceil(4) * 4, 0);
+    Ok(bytes)
+}
+
+/// The text of a `VT_LPWSTR` at `at` of `value`, and where it ends.
+fn wide_at(value: &[u8], at: usize) -> Option<(String, usize)> {
+    if get_u32(value, at)? != u32::from(VT_LPWSTR) {
+        return None;
+    }
+    let len = (get_u32(value, at + 4)? as usize).checked_mul(2)?;
+    let bytes = value.get(at + 8..(at + 8).checked_add(len)?)?;
+    let units = bytes.as_chunks::<2>().0.iter();
+    let units: Vec<u16> = units
+        .map(|&unit| u16::from_le_bytes(unit))
+        .take_while(|&unit| unit != 0)
+        .collect();
+    let end = (at + 8 + len).div_ceil(4) * 4;
+    Some((String::from_utf16(&units).ok()?, end))
+}
+
+/// The value of `_PID_HLINKS` ([MS-OSHARED] 2.3.3.1.21) with the places of this
+/// Workbook that its links lead to under the new names of the Sheets; `None` if
+/// it is another value, or has none.
+fn renamed_links(value: &[u8], renames: &Renames) -> Option<Vec<u8>> {
+    if get_u16(value, 0)? != VT_BLOB {
+        return None;
+    }
+    // `cbData`, then `cElements`, six for each link.
+    let count = get_u32(value, 8)?;
+    if count % 6 != 0 {
+        return None;
+    }
+    let mut new = value.get(..12)?.to_vec();
+    let mut at = 12;
+    let mut changed = false;
+    for _ in 0..count / 6 {
+        // 2.3.3.1.18: `dwHash`, `dwApp`, `dwOfficeArt` and `dwInfo`, each a
+        // `VT_I4`, then the target, empty for a place, and the place.
+        if (0..4).any(|number| get_u32(value, at + 8 * number) != Some(VT_I4.into())) {
+            return None;
+        }
+        let (target, place_at) = wide_at(value, at + 32)?;
+        let (place, end) = wide_at(value, place_at)?;
+        let place = target
+            .is_empty()
+            .then(|| rename_place(&place, |name| renames.new_name(name)));
+        if let Some(place) = place.flatten() {
+            new.extend(value.get(at..at + 4)?);
+            new.extend(link_hash(&place).to_le_bytes());
+            new.extend(value.get(at + 8..place_at + 4)?);
+            new.extend(wide_text(&place).ok()?);
+            changed = true;
+        } else {
+            new.extend(value.get(at..end)?);
+        }
+        at = end;
+    }
+    let len = u32::try_from(new.len() - 8).ok()?;
+    new.get_mut(4..8)?.copy_from_slice(&len.to_le_bytes());
+    changed.then_some(new)
+}
+
+/// The hash of a link to `place` and no target ([MS-OSHARED] 2.4.1, 2.4.2), as
+/// Excel writes it: the last character of an odd length does not count
+/// (`rename-sheets.xls`).
+fn link_hash(place: &str) -> u32 {
+    let units: Vec<u16> = place.to_lowercase().encode_utf16().take(255).collect();
+    let pairs = units.as_chunks::<2>().0.iter();
+    pairs.fold(0, |hash, &[first, second]| {
+        hash ^ (u32::from(second) << 16 | u32::from(first))
+    })
 }
 
 /// What [`Set::add_titles`] takes from the two values of the list.

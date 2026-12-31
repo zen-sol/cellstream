@@ -12,6 +12,7 @@ use std::collections::BTreeMap;
 use std::io::{self, Read, Seek, Write};
 
 use super::edit_cells::{Output, SheetEdit, SheetPass, check_formats};
+use super::edit_names::{NewNames, pieces};
 use super::edit_sheets::AddedSheets;
 use super::edit_strings::StringsEdit;
 use super::edit_styles::NewStyles;
@@ -43,6 +44,15 @@ pub(super) struct Changes {
     pub(super) links: Option<(u64, Vec<Record>)>,
     /// The new Sheets, which go after those of the file.
     pub(super) sheets: AddedSheets,
+    /// The Sheets with a new name, if any.
+    pub(super) names: Option<NewNames>,
+}
+
+impl Changes {
+    /// Whether the records are those of the file.
+    pub(super) fn is_empty(&self) -> bool {
+        self.edits.is_empty() && self.names.is_none()
+    }
 }
 
 /// Where the writing of the stream is, across the file and the new Sheets.
@@ -234,6 +244,7 @@ impl Moves {
             recalculate: recalculates,
             links,
             sheets,
+            names,
         } = &self.changes;
         let mut styles = styles.as_ref().map(RefCell::borrow_mut);
         // The substreams open now.
@@ -313,6 +324,9 @@ impl Moves {
                     if kept {
                         self.relocate(record, &mut at.data);
                     }
+                    if let Some(names) = names {
+                        names.record(record, &mut at.data, (at.top, at.bounds))?;
+                    }
                     // [MS-XLS] 2.4.21 BOF `dt`: 0x0040 for a macro sheet.
                     if outer == 0 {
                         at.macros = at.data.get(2..4) == Some(&[0x40, 0]);
@@ -366,9 +380,18 @@ impl Moves {
                         strings.label(&at.data, kept, at.top)?;
                     }
                 }
+                let drawing = names.as_ref().and_then(|names| names.drawing(at.old));
                 at.old += len;
                 if let Some(written) = replaced {
                     at.new += written;
+                } else if let Some(drawing) = drawing {
+                    // [MS-XLS] 2.1.4: what grows past a record goes on.
+                    let kinds = std::iter::once(fragment).chain(std::iter::repeat(kind::CONTINUE));
+                    for (kind, data) in kinds.zip(pieces(drawing)) {
+                        let record = Record::new(kind).bytes(data);
+                        record.write_to(out).map_err(failed)?;
+                        at.new += record.len();
+                    }
                 } else if kept {
                     let size: u16 = fit(at.data.len(), "the size of a record")?;
                     let head = [fragment.to_le_bytes(), size.to_le_bytes()];

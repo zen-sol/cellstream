@@ -500,17 +500,6 @@ pub(crate) fn same_words(one: &str, other: &str) -> bool {
     words(one) == words(other)
 }
 
-// Spec §9.6, "Operazioni": xls does not have it yet.
-#[test]
-fn xls_is_unsupported() {
-    let mut writer = Writer::create(Vec::new(), Format::Xls, WriteOptions::default()).unwrap();
-    writer.start_sheet("Data", &[]).unwrap();
-    let mut editor = edit(writer.finish().unwrap());
-    let error = editor.rename_sheet("Data", "New").unwrap_err();
-    assert_eq!(error.kind(), ErrorKind::UnsupportedFormat);
-    assert_eq!(editor.sheets()[0].name(), "Data");
-}
-
 // Spec §10.1: the new names count in the Memory Budget.
 #[test]
 fn the_new_names_count_in_the_memory_budget() {

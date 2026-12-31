@@ -3625,6 +3625,44 @@ function Build-RenameSheets {
     $log['renameSheets'] = $shown
 }
 
+# --- rename-sheets-xls (#889 12.8t) -----------------------------------------
+# rename-sheets.xlsx as an xls, with what only an xls says by the name of a
+# Sheet: every kind of source of an old pivot table, a consolidation, a query
+# table, links of every form; and the same one after the same renames.
+function Build-RenameSheetsXls {
+    $text = Join-Path $env:PUBLIC 'cellstream-import.txt'
+    Set-Content $text "a`tb`r`n1`t2" -Encoding ascii
+    try {
+        $wb = $xl.Workbooks.Open((Join-Path $Out 'rename-sheets.xlsx')); $wb.CheckCompatibility = $false; $wb.RemovePersonalInformation = $true
+        $data = $wb.Worksheets.Item('data'); $use = $wb.Worksheets.Item('use'); $end = $wb.Worksheets.Item('end')
+        [void]$data.Names.Add('source', '=data!$A$1:$B$4'); [void]$wb.Names.Add('global', '=data!$A$1:$B$4')
+        $ranges = New-Object 'object[,]' 2, 2
+        $ranges[0, 0] = 'data!R1C1:R4C2'; $ranges[0, 1] = 'one'; $ranges[1, 0] = 'end!R1C1:R4C2'; $ranges[1, 1] = 'two'
+        $row = 20
+        foreach ($source in 'data!R1C1:R4C2', 'data!source', 'global') {
+            $pivot = $wb.PivotCaches().Create(1, $source, 1).CreatePivotTable("pivots!R${row}C1", "old$row", $true, 1)
+            $pivot.PivotFields('key').Orientation = 1; [void]$pivot.AddDataField($pivot.PivotFields('value')); $row += 10
+        }
+        [void]$wb.PivotCaches().Create(3, $ranges, 1).CreatePivotTable('pivots!R50C1', 'multi', $true, 1)
+        [void]$end.Range('H1').Consolidate([object[]]@('data!R1C1:R4C2'), -4157, $true, $true, $false)
+        $query = $data.QueryTables.Add("TEXT;$text", $data.Range('H1')); $query.Name = 'import'; [void]$query.Refresh($false)
+        [void]$use.Hyperlinks.Add($use.Range('F2'), '', "'data'!A1", 'tip data!A1', 'data!A1')
+        [void]$use.Hyperlinks.Add($use.Range('F3'), 'other.xls', 'data!A1', '', 'x')
+        [void]$use.Hyperlinks.Add($use.Range('F4'), 'http://example.com/', 'data!A1', '', 'z')
+        [void]$use.Hyperlinks.Add($use.Range('F5'), '', 'end!A1:B2', '', 'w')
+        [void]$use.Hyperlinks.Add($use.Range('F6'), '', 'data!own', '', 'w')
+        $use.Activate()
+        Save-As $wb 'rename-sheets.xls' $xlExcel8
+        $wb.Close($false)
+        $wb = $xl.Workbooks.Open((Join-Path $Out 'rename-sheets.xls')); $wb.CheckCompatibility = $false
+        $wb.Sheets.Item('data').Name = 'Dati 2027'; $wb.Sheets.Item('end').Name = 'Fine'
+        $wb.Sheets.Item('pivots').Name = "it's"; $wb.Sheets.Item('graph').Name = 'Graph 1'
+        Save-As $wb 'rename-sheets-excel.xls' $xlExcel8
+        $wb.Close($false)
+    } finally { Remove-Item $text -Force }
+    $log['renameSheetsXls'] = 'rename-sheets.xls, rename-sheets-excel.xls'
+}
+
 # --- remove-sheets (#889 12.8g) ---------------------------------------------
 # A Sheet that others cite only in ways that Excel mends, before and after it
 # is removed by hand; the custom view that opens on it, too.
@@ -4551,6 +4589,7 @@ $builders = [ordered]@{
     'column-elements' = ${function:Build-ColumnElements}
     'merge-values' = ${function:Build-MergeValues}
     'rename-sheets' = ${function:Build-RenameSheets}
+    'rename-sheets-xls' = ${function:Build-RenameSheetsXls}
     'remove-sheets' = ${function:Build-RemoveSheets}
     'normal-font' = ${function:Build-NormalFont}
     'custom-properties' = ${function:Build-CustomProperties}

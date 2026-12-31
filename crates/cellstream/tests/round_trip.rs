@@ -215,6 +215,12 @@ proptest! {
         round_trip::check_renamed(Format::Ods, &workbook)?;
     }
 
+    // Spec §9.6: the same for xls.
+    #[test]
+    fn xls_cites_a_sheet_by_its_new_name(workbook in round_trip::workbook(Format::Xls)) {
+        round_trip::check_renamed(Format::Xls, &workbook)?;
+    }
+
     // Spec §9.6: the Sheets left are as they were.
     #[test]
     fn xlsx_loses_a_sheet_and_nothing_else(workbook in round_trip::workbook(Format::Xlsx)) {

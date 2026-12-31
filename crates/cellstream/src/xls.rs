@@ -13,6 +13,7 @@ pub(crate) mod container;
 mod decrypt;
 mod edit_cells;
 mod edit_formulas;
+mod edit_names;
 mod edit_properties;
 mod edit_sheets;
 mod edit_strings;

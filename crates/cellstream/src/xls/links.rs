@@ -106,6 +106,32 @@ impl Links {
         }
     }
 
+    /// Gives the Sheet `old` the name `new`, which no other Sheet has: each
+    /// `XTI` keeps its index.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::MemoryBudgetExceeded`] if the names do not fit, and then
+    /// nothing changes.
+    pub(super) fn rename(&mut self, old: &str, new: &str, budget: &mut MemoryBudget) -> Result<()> {
+        let (old, new) = (caseless_key(old), caseless_key(new));
+        let times = |(first, last): &(String, String)| {
+            usize::from(*first == old) + usize::from(*last == old)
+        };
+        let cited: usize = self.pairs.iter().map(|(key, ())| times(key)).sum();
+        // As `entry_bytes` counts them.
+        budget.reserve(2 * new.len() * cited)?;
+        budget.release(2 * old.len() * cited);
+        let now = |name: String| if name == old { new.clone() } else { name };
+        let renamed = |(first, last)| (now(first), now(last));
+        for (key, ()) in self.pairs.truncate(0) {
+            self.pairs.insert(renamed(key), ());
+        }
+        let of_file = std::mem::take(&mut self.of_file).into_iter();
+        self.of_file = of_file.map(|(key, xti)| (renamed(key), xti)).collect();
+        Ok(())
+    }
+
     /// The `SupBook` and `ExternSheet` records, with the `Continue` records
     /// of a long `ExternSheet`, or none if no formula cites a Sheet.
     /// `sheets` are the names of the Sheets in the order of their

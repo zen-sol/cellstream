@@ -22,8 +22,10 @@ pub(super) struct Appended {
     pub(super) column: u16,
     /// Over the Style that the Cell has.
     pub(super) style: Option<StyleId>,
-    /// The text of the Formula, whose Cached Result is `value`.
+    /// The text of the Formula, whose Cached Result is `value`, and how many
+    /// [`Renames`](crate::sheet_name::Renames) came before it.
     pub(super) formula: Option<String>,
+    pub(super) known: usize,
     /// The Formula is an array of the Cell alone.
     pub(super) array: bool,
     /// Never a `Formula`: that is compiled in `save`.
@@ -172,6 +174,7 @@ fn write_row(out: &mut impl Write, cells: &[Appended]) -> io::Result<()> {
         let style = cell.style.and_then(StyleId::index).map(|style| style + 1);
         write_len(out, style.unwrap_or(0))?;
         write_option(out, cell.formula.as_deref())?;
+        write_len(out, cell.known)?;
         out.write_all(&[u8::from(cell.array)])?;
         write_value(out, &cell.value)?;
     }
@@ -186,6 +189,7 @@ pub(super) fn read_row(from: &mut impl Read) -> io::Result<Vec<Appended>> {
             column: u16::from_le_bytes(read(from)?),
             style: read_u32(from)?.checked_sub(1).map(StyleId::from_index),
             formula: read_option(from)?,
+            known: usize::try_from(read_u32(from)?).map_err(io::Error::other)?,
             array: read(from)? == [1],
             value: read_value(from)?,
         });
