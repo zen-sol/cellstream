@@ -4,6 +4,7 @@
 
 use std::io::{self, BufRead, Write};
 
+use super::edit_applied::is_extended;
 use super::edit_strings::{SharedCell, Strings};
 use super::package::{MAIN_NS, width_text};
 use super::rewrite::{Content, Shared, cell_column, location, reference, row_number};
@@ -18,8 +19,10 @@ use crate::xml_reader::{Element, XmlEvent, XmlReader, xsd_boolean};
 use crate::{CellRange, Error, ErrorKind, Location, Result};
 
 /// The children of a worksheet ([ECMA-376-1] §18.3.1.99) without a place, or
-/// whose places move here.
-const KNOWN: [&str; 15] = [
+/// whose places move here; those of the conditional formats and of the
+/// validations move with their Formulas, in
+/// [`edit_applied`](super::edit_applied).
+const KNOWN: [&str; 18] = [
     "sheetPr",
     "dimension",
     "sheetViews",
@@ -29,12 +32,15 @@ const KNOWN: [&str; 15] = [
     "sheetCalcPr",
     "sheetProtection",
     "phoneticPr",
+    "conditionalFormatting",
+    "dataValidations",
     "printOptions",
     "pageMargins",
     "pageSetup",
     "headerFooter",
     "legacyDrawingHF",
     "picture",
+    "extLst",
 ];
 
 /// The attributes of a row ([ECMA-376-1] §18.3.1.73) that a new one after it
@@ -261,6 +267,7 @@ enum Section {
     Views,
     Cols,
     Data,
+    Extensions,
     Other,
 }
 
@@ -333,6 +340,8 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                             let prefix = element.name().strip_suffix("sheetData");
                             prefix.unwrap_or_default().clone_into(&mut pass.prefix);
                             Section::Data
+                        } else if element.is(MAIN_NS, "extLst") {
+                            Section::Extensions
                         } else {
                             Section::Other
                         };
@@ -349,6 +358,9 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                         return Err(pass.refused(&element));
                     }
                     (4, Section::Views) if !element.is(MAIN_NS, "selection") => {
+                        return Err(pass.refused(&element));
+                    }
+                    (4, Section::Extensions) if !is_extended(&element) => {
                         return Err(pass.refused(&element));
                     }
                     (3, Section::Cols) if element.is(MAIN_NS, "col") => {

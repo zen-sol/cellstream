@@ -3849,6 +3849,110 @@ function Build-MoveFormulas {
     $log['moveFormulas'] = $shown
 }
 
+# --- move-applied (#889 12.9c2) ---------------------------------------------
+# Where conditional formats and validations go, and what they cite, once rows
+# and columns are inserted and deleted: one Sheet for each case, the same file
+# before and after. The file has a Formula for the first row and the first
+# column of all its Cells. Changes: `r+3` inserts a row before the row 3, `c-5:6` deletes the
+# columns 5 and 6, `d` is a row of the Sheet `data`.
+function New-Applied($wb, [string] $name, $case) {
+    $s = $wb.Worksheets.Add($Missing, $wb.Worksheets.Item($wb.Worksheets.Count)); $s.Name = $name
+    foreach ($i in 1..12) { $s.Cells.Item($i, 1).Value2 = $i }
+    $s.Activate(); $range = $s.Range($case[0].Replace(',', $xl.International(5))); [void]$s.Range($case[1]).Select()
+    # In the language of Excel, for the active Cell.
+    $cell = $s.Range($case[1]); $cell.Formula = "=$($case[2])"; $local = $cell.FormulaLocal; [void]$cell.ClearContents()
+    $format = $range.FormatConditions.Add(2, 0, $local); $format.Interior.Color = 255
+    [void]$range.Validation.Add(7, 1, 1, $local)
+}
+function Step-Applied($wb, [string] $name, [string] $changes) {
+    foreach ($change in $changes.Split(' ')) {
+        $s = if ($change[0] -eq 'd') { $wb.Worksheets.Item('data') } else { $wb.Worksheets.Item($name) }
+        $first, $last = $change.Substring(2).Split(':'); if ($null -eq $last) { $last = $first }
+        # Not in a $( ), which would go through every row.
+        if ($change[0] -eq 'c') { $lines = $s.Range($s.Columns.Item([int]$first), $s.Columns.Item([int]$last)) } else { $lines = $s.Range($s.Rows.Item([int]$first), $s.Rows.Item([int]$last)) }
+        if ($change[1] -eq '+') { [void]$lines.Insert() } else { [void]$lines.Delete() }
+    }
+}
+# What the parts of the Sheets of `path` say, by the name of the Sheet.
+function Read-Applied([string] $path) {
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $zip = [IO.Compression.ZipFile]::OpenRead($path); $found = [ordered]@{}
+    $text = { param($name) $reader = New-Object IO.StreamReader($zip.GetEntry($name).Open()); $all = $reader.ReadToEnd(); $reader.Close(); $all }
+    $at = 0
+    foreach ($sheet in [regex]::Matches((& $text 'xl/workbook.xml'), '<sheet name="([^"]+)"')) {
+        $at++; $xml = & $text "xl/worksheets/sheet$at.xml"
+        $items = foreach ($m in [regex]::Matches($xml, '(?s)<(?:x14:)?(conditionalFormatting|dataValidation)[ >].*?</(?:x14:)?\1>')) {
+            $cells = [regex]::Match($m.Value, 'sqref="([^"]*)"|<xm:sqref>(.*?)<').Groups
+            $formulas = [regex]::Matches($m.Value, '<(?:formula1?|xm:f)>(.*?)<') | ForEach-Object { [Net.WebUtility]::HtmlDecode($_.Groups[1].Value) }
+            "$($m.Groups[1].Value) $($cells[1].Value)$($cells[2].Value) $($formulas -join ' ')"
+        }
+        $found[$sheet.Groups[1].Value] = @($items)
+    }
+    $zip.Dispose(); $found
+}
+function Build-MoveApplied {
+    # The Cells, the one that the Formula is typed for, the Formula, the changes.
+    $cases = [ordered]@{
+        'c01' = 'E3:E6', 'E3', '$A3>4', 'r+3'; 'c02' = 'E3:E6', 'E3', '$A3>4', 'r+7'; 'c03' = 'E3:E6', 'E3', '$A3>4', 'r-3:6'
+        'c04' = 'E3:E6', 'E3', 'E2>0', 'r+3'; 'c05' = 'E3:E6', 'E3', 'E2>0', 'r+4'; 'c06' = 'E3:E6', 'E3', 'A5>0', 'r-4:4'
+        'c07' = 'E3:E6', 'E3', 'SUM(A3:A4)>0', 'r+4'; 'c08' = 'E3:E6,G1:G2', 'E3', 'A3>0', 'r-1:1'; 'c09' = 'E3:F6', 'E3', 'E$1>0', 'c-5:5'
+        'c10' = 'E1:E1048576', 'E1', 'A1>0', 'r-1:1'; 'c11' = 'E3:E6', 'E3', 'COUNT(data!$A$3:$A$6)>0', 'r+3'; 'c12' = 'E3:E6', 'E3', 'data!$A$3+E2>0', 'r+3'
+        'c13' = 'E3:E6', 'E3', '$A3>4', 'r+7 r-3:6'; 'c14' = 'E3:E6', 'E3', 'SUM($A$3:$A$6)>0', 'r-5:5'
+    }
+    $new = {
+        param($cases)
+        $wb = $xl.Workbooks.Add(); $wb.RemovePersonalInformation = $true
+        while ($wb.Worksheets.Count -gt 1) { [void]$wb.Worksheets.Item(2).Delete() }
+        $d = $wb.Worksheets.Item(1); $d.Name = 'data'; foreach ($i in 1..12) { $d.Cells.Item($i, 1).Value2 = $i }
+        foreach ($name in $cases.Keys) { New-Applied $wb $name $cases[$name] }
+        $wb
+    }
+    $wb = & $new $cases
+    $s = $wb.Worksheets.Add($Missing, $wb.Worksheets.Item($wb.Worksheets.Count)); $s.Name = 'scales'
+    foreach ($i in 1..12) { $s.Cells.Item($i, 1).Value2 = $i; $s.Cells.Item($i, 5).Value2 = $i; $s.Cells.Item($i, 6).Value2 = $i }
+    $scale = $s.Range('E3:E6').FormatConditions.AddColorScale(2); $scale.ColorScaleCriteria.Item(1).Type = 0; $scale.ColorScaleCriteria.Item(1).Value = '=$A$5'
+    $bar = $s.Range('F3:F6').FormatConditions.AddDatabar(); $bar.MinPoint.Modify(0, '=$A$4')
+    [void]$s.Range('H3:H6').Validation.Add(3, 1, 1, '=data!$A$3:$A$6'); [void]$s.Range('I3:I6').Validation.Add(1, 1, 1, '=$A$3', '=$A$6')
+    $s.Activate(); [void]$s.Range('A1').Select()
+    Save-As $wb 'move-applied.xlsx' $xlOpenXMLWorkbook; $wb.Close($false)
+    $wb = $xl.Workbooks.Open((Join-Path $Out 'move-applied.xlsx'))
+    foreach ($name in $cases.Keys) { Step-Applied $wb $name $cases[$name][3] }
+    Step-Applied $wb 'scales' 'r+4'; Step-Applied $wb 'data' 'd+4'
+    Save-As $wb 'move-applied-excel.xlsx' $xlOpenXMLWorkbook; $wb.Close($false)
+
+    # In the log only: what loses a reference, and where Excel makes some Cells
+    # cite others than before.
+    $more = [ordered]@{}
+    foreach ($line in @(
+            'E3:E6 E3 $A3>4 r+4', 'E3:E6 E3 $A3>4 r-3:3', 'E3:E6 E3 $A3>4 r-3:4', 'E3:E6 E3 $A3>4 r-6:6',
+            'E3:E6 E3 E2>0 r-3:3', 'E3:E6 E3 E2>0 r-2:2', 'E3:E6 E3 E2>0 r+4 r-4:4', 'E3:E6 E3 A5>0 r+4',
+            'E3:E6 E3 A5>0 r+5', 'E3:E6 E3 A5>0 r+7', 'E3:E6 E3 A5>0 r-5:5', 'E3:E6 E3 $A$5>0 r+5',
+            'E3:E6 E3 $A$5>0 r-5:5', 'E3:E6 E3 SUM(A3:A4)>0 r-4:4', 'E3:E6 E3 SUM(A3:A4)>0 r-3:4', 'E3:E6 E3 $A3<>$A2 r+5',
+            'E3:E6,G1:G2 E3 A3>0 r+3', 'E3:E6,G1:G2 E3 A3>0 r-1:2', 'E3:E6,G1:G2 E3 A3>0 c-5:5', 'E3:E4,E7:E8 E3 A3>0 r+5',
+            'E3:F6 E3 E$1>0 c+5', 'E3:F6 E3 E$1>0 c+6', 'E3:F6 E3 E$1>0 c+7', 'C3:F6 C3 B$3>0 c+5',
+            'E1:E1048576 E1 A1>0 r+5', 'E1:E1048576 E1 A1>0 r+1', 'E2:E1048576 E2 E1>0 r+5', 'E1048570:E1048576 E1048570 A1048570>0 r+1',
+            'E1048576 E1048576 $A$1>0 r+3', 'E1:E10 E1 A1048576>0 r+5', 'E1:E3 E1 SUM($A$1:A4)>0 r-4:6', 'E3:E6 E3 data!A3>0 r+3',
+            'E3:E6 E3 data!A3>0 r-3:3'
+        )) { $more["l$($more.Count)"] = $line.Split(' ', 4) }
+    $shown = [ordered]@{}
+    $temp = Join-Path ([IO.Path]::GetTempPath()) 'cellstream-move-applied.xlsx'
+    $run = {
+        param($cases)
+        $wb = & $new $cases
+        foreach ($name in $cases.Keys) { Step-Applied $wb $name $cases[$name][3] }
+        if (Test-Path $temp) { Remove-Item $temp -Force }
+        $wb.SaveAs($temp, $xlOpenXMLWorkbook); $wb.Close($false)
+        $found = Read-Applied $temp; Remove-Item $temp -Force
+        foreach ($name in $cases.Keys) { $case = $cases[$name]; $shown["$($case[0]) $($case[2]) $($case[3])"] = $found[$name] }
+    }
+    & $run $cases
+    & $run $more
+    # Those that change `data`, each in a file of its own.
+    foreach ($change in 'd+4', 'd-3:3') { & $run ([ordered]@{ 'x' = 'E3:E6', 'E3', 'data!A3>0', $change }) }
+    & $run ([ordered]@{ 'x' = 'E3:E6', 'E3', 'COUNT(data!$A$3:$A$6)>0', 'd+4' })
+    $log['applied'] = $shown
+}
+
 # --- remove-sheets-xls (#889 12.8u) -----------------------------------------
 # remove-sheets.xlsx as an xls, before and after the same Sheet is removed.
 function Build-RemoveSheetsXls {
@@ -4754,6 +4858,7 @@ $builders = [ordered]@{
     'remove-sheets' = ${function:Build-RemoveSheets}
     'insert-cells' = ${function:Build-InsertCells}
     'move-formulas' = ${function:Build-MoveFormulas}
+    'move-applied' = ${function:Build-MoveApplied}
     'remove-sheets-xls' = ${function:Build-RemoveSheetsXls}
     'normal-font' = ${function:Build-NormalFont}
     'custom-properties' = ${function:Build-CustomProperties}

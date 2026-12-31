@@ -499,6 +499,206 @@ fn a_call_outside_the_grid_is_refused_at_once() {
     assert!(same(&saved, &untouched));
 }
 
+/// The worksheet whose children after the Cells are `after`.
+fn applied(after: &str) -> Vec<u8> {
+    sheet(&format!("<sheetData/>{after}"))
+}
+
+/// What `change` makes of `after`, the children of a worksheet after the Cells.
+fn followed(after: &str, change: impl FnOnce(&mut Edited) -> Result<()>) -> String {
+    let body = body(&save(applied(after), change));
+    body.strip_prefix("<sheetData/>").unwrap().into()
+}
+
+/// A conditional format of `cells` with the rules `rules`.
+fn conditional(cells: &str, rules: &str) -> String {
+    format!("<conditionalFormatting sqref=\"{cells}\">{rules}</conditionalFormatting>")
+}
+
+/// A rule with the Formula `text`.
+fn rule(priority: u32, text: &str) -> String {
+    format!(
+        "<cfRule type=\"expression\" priority=\"{priority}\"><formula>{text}</formula></cfRule>"
+    )
+}
+
+/// A validation of `cells`, with `text` and the attributes `more`.
+fn validation(cells: &str, more: &str, text: &str) -> String {
+    format!(
+        "<dataValidation type=\"custom\"{more} sqref=\"{cells}\"><formula1>{text}</formula1>\
+         </dataValidation>"
+    )
+}
+
+// Spec §9.6: a conditional format goes to its Cells, and only what the
+// changes divide is in more of them.
+#[test]
+fn a_conditional_format_follows_its_cells() {
+    let insert = |editor: &mut Edited| editor.insert_rows(2, 1);
+    let same = rule(1, "$A3&gt;4");
+    assert_eq!(
+        followed(&conditional("E3:E6", &same), insert),
+        conditional("E4:E7", &rule(1, "$A4&gt;4"))
+    );
+    let two = same + &rule(2, "E2&gt;0");
+    let expected = [
+        conditional("E4:E7", &rule(1, "$A4&gt;4")),
+        conditional("E4", &rule(2, "E2&gt;0")),
+        conditional("E5:E7", &rule(2, "E4&gt;0")),
+    ];
+    let found = followed(&conditional("E3:E6", &two), insert);
+    assert_eq!(found, expected.concat());
+
+    // One whose Cells are all deleted goes, whatever it cites.
+    let gone = conditional("E3:E4", &rule(1, "$A$3&gt;0"));
+    let left = conditional("E9", &rule(2, "$A$9&gt;0"));
+    assert_eq!(
+        followed(&(gone + &left), |editor| editor.delete_rows(2, 2)),
+        conditional("E7", &rule(2, "$A$7&gt;0"))
+    );
+    // One without rules, and one that a change does not touch.
+    assert_eq!(
+        followed(&conditional("E3 G9", ""), insert),
+        conditional("E4 G10", "")
+    );
+    let far = "<conditionalFormatting  sqref='E1'><cfRule type='cellIs'><formula >A1</formula>\
+               </cfRule></conditionalFormatting>";
+    assert_eq!(followed(far, insert), far);
+}
+
+// ECMA-376-1 §18.3.1.11: what a scale is compared with, in an attribute.
+#[test]
+fn a_color_scale_stays_whole() {
+    let scale = |cells: &str, cited: &str| {
+        let rule = format!(
+            "<cfRule type=\"colorScale\" priority=\"1\"><colorScale><cfvo type=\"num\" \
+             val=\"{cited}\"/><cfvo type=\"num\" val=\"5\"/></colorScale></cfRule>"
+        );
+        conditional(cells, &rule)
+    };
+    let insert = |editor: &mut Edited| editor.insert_rows(3, 1);
+    assert_eq!(
+        followed(&scale("E3:E6", "$A$4&amp;&quot;&quot;"), insert),
+        scale("E3:E7", "$A$5&amp;&quot;&quot;")
+    );
+    let error = refused(applied(&scale("E3:E6", "E2")), insert);
+    assert_eq!(error.kind(), ErrorKind::EditRefused);
+}
+
+// Spec §9.6: the same for the validations, whose list goes with the last one.
+#[test]
+fn a_validation_follows_its_cells() {
+    let uid = " xr:uid=\"{1}\"";
+    let list = |validations: &str| {
+        let xr = "http://schemas.microsoft.com/office/spreadsheetml/2014/revision";
+        format!("<dataValidations xmlns:xr=\"{xr}\" count=\"2\">{validations}</dataValidations>")
+    };
+    let two = validation("E3:E6", uid, "E2&gt;0") + &validation("G1:G2", "", "$G1&lt;9");
+    let found = followed(&list(&two), |editor| editor.insert_rows(2, 1));
+    let expected = [
+        validation("E4", uid, "E2&gt;0"),
+        validation("E5:E7", "", "E4&gt;0"),
+        validation("G1:G3", "", "$G1&lt;9"),
+    ];
+    assert_eq!(found, list(&expected.concat()).replace(" count=\"2\"", ""));
+
+    let gone = followed(&list(&validation("E3:E6", "", "E2")), |editor| {
+        editor.delete_rows(2, 4)
+    });
+    assert_eq!(gone, "");
+}
+
+// [MS-XLSX] 2.6.36, 2.6.37: those of `extLst`, whose Cells come last and that
+// can cite another Sheet; an `ext` goes with the last of its own.
+#[test]
+fn those_of_an_extension_follow_too() {
+    let space = |name: &str, namespace: &str| {
+        format!(" xmlns:{name}=\"http://schemas.microsoft.com/office/{namespace}\"")
+    };
+    let names = space("x14", "spreadsheetml/2009/9/main") + &space("xm", "excel/2006/main");
+    let format = |cells: &str, text: &str| {
+        format!(
+            "<x14:conditionalFormatting><x14:cfRule type=\"expression\" id=\"{{1}}\"><xm:f>{text}\
+             </xm:f><x14:dxf/></x14:cfRule><xm:sqref>{cells}</xm:sqref></x14:conditionalFormatting>"
+        )
+    };
+    let valid = |cells: &str, text: &str| {
+        format!(
+            "<x14:dataValidation><x14:formula1><xm:f>{text}</xm:f></x14:formula1><xm:sqref>{cells}\
+             </xm:sqref></x14:dataValidation>"
+        )
+    };
+    let lists = |formats: &str, validations: &str| {
+        let ext = |name: &str, items: &str| {
+            format!("<ext uri=\"{name}\"><x14:{name}>{items}</x14:{name}></ext>")
+        };
+        let mut all = String::new();
+        if !formats.is_empty() {
+            all += &ext("conditionalFormattings", formats);
+        }
+        if !validations.is_empty() {
+            all += &ext("dataValidations", validations);
+        }
+        format!("<extLst{names}>{all}</extLst>")
+    };
+    let file = |formats: &str, validations: &str| {
+        changed_part(
+            xlsx(&["a", "b"], &["1"]),
+            "xl/worksheets/sheet2.xml",
+            |xml| {
+                let lists = lists(formats, validations);
+                xml.replace("</worksheet>", &format!("{lists}</worksheet>"))
+            },
+        )
+    };
+    let of = |saved: &[u8]| {
+        let xml = text(saved, "xl/worksheets/sheet2.xml");
+        let lists = xml.find("<extLst").map(|at| xml.get(at..).unwrap());
+        lists.map(|lists| lists.strip_suffix("</worksheet>").unwrap().to_owned())
+    };
+    // Rows of the Sheet that they cite, then of their own.
+    let saved = save(
+        file(&format("E3:E6", "a!A3"), &valid("E3:E6", "a!$A$3")),
+        |e| e.insert_rows(3, 1),
+    );
+    let formats = format("E3", "a!A3") + &format("E4:E6", "a!A5");
+    assert_eq!(of(&saved), Some(lists(&formats, &valid("E3:E6", "a!$A$3"))));
+    let own = |editor: &mut Edited| {
+        editor.rename_sheet("a", "z")?;
+        editor.select_sheet("b")?;
+        editor.delete_rows(2, 2)
+    };
+    let saved = save(file(&format("E3:E4", "a!A3"), &valid("E3:E6", "a!A3")), own);
+    assert_eq!(of(&saved), Some(lists("", &valid("E3:E4", "z!A5"))));
+    let saved = save(file(&format("E3:E4", "a!A3"), &valid("E3", "a!A3")), own);
+    assert_eq!(of(&saved), None);
+
+    let error = refused(file(&format("E3:E6", "a!A3"), ""), |e| e.delete_rows(2, 1));
+    assert_eq!(error.kind(), ErrorKind::EditRefused);
+    assert_eq!(error.location().sheet(), Some("b"));
+}
+
+// Spec §9.6 (F3): a format or a validation that is left and would cite only
+// deleted Cells, and one whose Cells cannot be read.
+#[test]
+fn what_applies_to_cells_and_cannot_follow_is_refused() {
+    for after in [
+        conditional("E3:E6", &rule(1, "E2&gt;0")),
+        conditional("E9", &rule(1, "$A$3")),
+        conditional("E:E", &rule(1, "$A$9")),
+        "<conditionalFormatting/>".to_owned(),
+        format!(
+            "<dataValidations>{}</dataValidations>",
+            validation("E9", "", "$A$3")
+        ),
+    ] {
+        let error = refused(applied(&after), |editor| editor.delete_rows(2, 1));
+        assert_eq!(error.kind(), ErrorKind::EditRefused, "{after}");
+        assert_eq!(error.location().sheet(), Some("Data"), "{after}");
+        assert_eq!(error.location().part(), Some(SHEET), "{after}");
+    }
+}
+
 // Spec §9.6: what the next boxes of #889 move is refused until then, never
 // left at the old places.
 #[test]
@@ -507,11 +707,9 @@ fn what_does_not_move_yet_is_refused() {
     for after in [
         "<mergeCells><mergeCell ref=\"A1:B2\"/></mergeCells>",
         "<autoFilter ref=\"A1:B2\"/>",
-        "<conditionalFormatting sqref=\"A1\"/>",
-        "<dataValidations count=\"0\"/>",
         "<hyperlinks><hyperlink ref=\"A1\" location=\"Data!A1\"/></hyperlinks>",
         "<rowBreaks><brk id=\"1\"/></rowBreaks>",
-        "<extLst><ext/></extLst>",
+        "<extLst><ext><unknown/></ext></extLst>",
         "<unknown/>",
     ] {
         let error = refused(sheet(&format!("{data}{after}")), |editor| {
@@ -566,6 +764,81 @@ fn defined(file: &[u8]) -> Vec<String> {
         format!("{}={text}", name.unwrap())
     });
     names.collect()
+}
+
+/// The conditional formats and the validations of the worksheet `part` of
+/// `file`: the element, its ranges and its Formulas, all in order.
+fn applying(file: &[u8], part: &str) -> Vec<String> {
+    let xml = text(file, part);
+    let between = |text: &str, from: &str, to: &str| -> Vec<String> {
+        let found = text.split(from).skip(1);
+        found
+            .map(|rest| rest.split(to).next().unwrap().to_owned())
+            .collect()
+    };
+    let mut found = Vec::new();
+    for prefix in ["", "x14:"] {
+        for name in ["conditionalFormatting", "dataValidation"] {
+            let name = format!("{prefix}{name}");
+            for item in between(&xml, &format!("<{name} "), &format!("</{name}>")) {
+                let mut cells = between(&item, "sqref=\"", "\"");
+                cells.extend(between(&item, "<xm:sqref>", "<"));
+                let mut cells: Vec<_> = cells[0].split(' ').collect();
+                cells.sort_unstable();
+                let mut texts = between(&item, " val=\"", "\"");
+                for tag in ["<formula>", "<formula1>", "<formula2>", "<xm:f>"] {
+                    texts.extend(between(&item, tag, "<"));
+                }
+                found.push(format!("{name} {} {}", cells.join(" "), texts.join(" ")));
+            }
+        }
+    }
+    found.sort_unstable();
+    found
+}
+
+// Spec §9.6 (F3): what Excel makes of the conditional formats and of the
+// validations with the same changes, `Step-Applied` of `make-fixtures.ps1`.
+#[test]
+fn what_applies_to_cells_follows_as_in_excel() {
+    let saved = save(read("move-applied.xlsx"), |editor| {
+        type Change = fn(&mut Edited) -> Result<()>;
+        let changes: [(&str, Change); 16] = [
+            ("c01", |e| e.insert_rows(2, 1)),
+            ("c02", |e| e.insert_rows(6, 1)),
+            ("c03", |e| e.delete_rows(2, 4)),
+            ("c04", |e| e.insert_rows(2, 1)),
+            ("c05", |e| e.insert_rows(3, 1)),
+            ("c06", |e| e.delete_rows(3, 1)),
+            ("c07", |e| e.insert_rows(3, 1)),
+            ("c08", |e| e.delete_rows(0, 1)),
+            ("c09", |e| e.delete_columns(4, 1)),
+            ("c10", |e| e.delete_rows(0, 1)),
+            ("c11", |e| e.insert_rows(2, 1)),
+            ("c12", |e| e.insert_rows(2, 1)),
+            ("c13", |e| {
+                e.insert_rows(6, 1)?;
+                e.delete_rows(2, 4)
+            }),
+            ("c14", |e| e.delete_rows(4, 1)),
+            ("scales", |e| e.insert_rows(3, 1)),
+            ("data", |e| e.insert_rows(3, 1)),
+        ];
+        for (sheet, change) in changes {
+            editor.select_sheet(sheet)?;
+            change(editor)?;
+        }
+        Ok(())
+    });
+    let excel = read("move-applied-excel.xlsx");
+    let mut count = 0;
+    for sheet in 1..=16 {
+        let part = format!("xl/worksheets/sheet{sheet}.xml");
+        let ours = applying(&saved, &part);
+        assert_eq!(ours, applying(&excel, &part), "{part}");
+        count += ours.len();
+    }
+    assert_eq!(count, 41);
 }
 
 // Spec §9.6 (F3): what Excel makes of the Formulas, shared ones too, and of the

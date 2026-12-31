@@ -6,6 +6,7 @@ use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap};
 use std::io::{self, BufRead, Write};
 
+use super::edit_applied::{Items, is_applied};
 use super::edit_removed::Removal;
 use super::formula_text;
 use super::package::{
@@ -27,7 +28,7 @@ use crate::{Error, ErrorKind, Location, Result};
 
 /// The namespace of the Formulas in what Excel 2010 and later added
 /// ([MS-XLSX] 2.3.1), and of the parts of the macro sheets.
-const XM_NS: &str = "http://schemas.microsoft.com/office/excel/2006/main";
+pub(super) const XM_NS: &str = "http://schemas.microsoft.com/office/excel/2006/main";
 /// The namespace of what Office 2013 added to the charts ([MS-ODRAWXML]
 /// 2.24).
 const C15_NS: &str = "http://schemas.microsoft.com/office/drawing/2012/chart";
@@ -200,20 +201,10 @@ pub(super) struct Source<'a> {
 pub(super) fn rename_formula(text: &str, given: &Given<'_>) -> Result<Cited<String>> {
     let new = match renamed(text, given) {
         Ok(new) => new,
-        Err(Stuck::Unreadable) if given.is_moved() || given.renames.is_mentioned(text) => {
-            return Err(refused(
-                "a Formula that may cite a renamed or removed Sheet, or Cells that moved, cannot \
-                 be read",
-            ));
+        Err(Stuck::Unreadable) if !given.is_moved() && !given.renames.is_mentioned(text) => {
+            Cited::Same
         }
-        Err(Stuck::Unreadable) => Cited::Same,
-        Err(Stuck::Apart) => {
-            return Err(refused(
-                "it cites the same Cells of many Sheets, or of the Sheet that uses it, and the \
-                 rows and columns inserted or deleted do not move them in the same way in all of \
-                 them",
-            ));
-        }
+        Err(why) => return Err(stuck(&why)),
     };
     if let Cited::New(new) = &new
         && new.encode_utf16().count() > MAX_FORMULA_UNITS
@@ -247,8 +238,22 @@ fn renamed(text: &str, given: &Given<'_>) -> std::result::Result<Cited<String>, 
     })
 }
 
-fn refused(why: &str) -> Error {
+pub(super) fn refused(why: &str) -> Error {
     Error::new(ErrorKind::EditRefused, why)
+}
+
+/// The error of a Formula whose references cannot follow, without the place.
+pub(super) fn stuck(why: &Stuck) -> Error {
+    refused(match why {
+        Stuck::Unreadable => {
+            "a Formula that may cite a renamed or removed Sheet, or Cells that moved, cannot be \
+             read"
+        }
+        Stuck::Apart => {
+            "it cites the same Cells of many Sheets, or of the Sheet that uses it, and the rows \
+             and columns inserted or deleted do not move them in the same way in all of them"
+        }
+    })
 }
 
 /// The error of what cites a removed Sheet or deleted Cells, without the
@@ -453,16 +458,19 @@ const WITHOUT_PLACE: [&str; 5] = [
 type Found = (String, Option<(u32, u32)>);
 
 /// The first element in the part read by `xml` that cites Cells and does not
-/// move yet: not a defined name, nor the Formula of a Cell, but for an array or
-/// a data table if the part `is_moved`, a Sheet whose Cells move. If the part
-/// has the relationships `of_moved`, one, also what leads to it.
-// shortcut: whatever it cites, until 12.9c2 to 12.9f of #889 move it.
+/// move yet: not a defined name, a conditional format or a validation, nor the
+/// Formula of a Cell, but for an array or a data table if the part `is_moved`,
+/// a Sheet whose Cells move. If the part has the relationships `of_moved`, one,
+/// also what leads to it.
+// shortcut: whatever it cites, until 12.9c3 to 12.9f of #889 move it.
 pub(super) fn first_citation<B: BufRead>(
     xml: &mut XmlReader<B>,
     (is_moved, of_moved): (bool, bool),
     budget: &mut MemoryBudget,
 ) -> Result<Option<Found>> {
     let (mut root, mut at) = (true, At::default());
+    // The sparklines are after the last conditional format or validation.
+    let mut applied = false;
     loop {
         let element = match xml.next(budget) {
             // Whatever it is, it is not one that cites a Sheet.
@@ -480,21 +488,32 @@ pub(super) fn first_citation<B: BufRead>(
             }
         }
         at.start(&element)?;
+        if element.is(X14_NS, "sparklineGroup") {
+            applied = false;
+        } else if is_applied(&element) {
+            applied = true;
+        }
+        let of_applied = ["formula", "formula1", "formula2", "cfvo"];
+        let moves = element.is(MAIN_NS, "definedName")
+            || of_applied.iter().any(|name| element.is(MAIN_NS, name))
+            || applied && element.is(XM_NS, "f");
         let mut cites = if element.is(MAIN_NS, "f") {
             let kind = element.attribute(None, "t")?;
             is_moved && matches!(kind.as_deref(), Some("array" | "dataTable"))
         } else {
-            !element.is(MAIN_NS, "definedName") && text_of(&element, Within::Other).is_some()
+            !moves && text_of(&element, Within::Other).is_some()
         };
         let (names, citation) = attributes_of(&element)?;
-        for name in names.iter().filter(|_| citation.cite != Cite::Own) {
-            cites |= element.attribute(None, name)?.is_some_and(|value| {
-                match citation.cite {
+        for name in names
+            .iter()
+            .filter(|_| citation.cite != Cite::Own && !moves)
+        {
+            cites |= element
+                .attribute(None, name)?
+                .is_some_and(|value| match citation.cite {
                     Cite::Target => value.starts_with('#'),
-                    // A number of a conditional format cites nothing.
-                    _ => !value.is_empty() && value.trim().parse::<f64>().is_err(),
-                }
-            });
+                    _ => !value.is_empty(),
+                });
         }
         let mut what = element.name().to_owned();
         if element.is(PACKAGE_RELATIONSHIPS_NS, "Relationship")
@@ -686,12 +705,33 @@ fn pass<B: BufRead>(
     let mut groups = HashMap::<u32, Group>::new();
     let mut defined_names = 0_usize;
     let mut changes = false;
+    // The conditional formats and the validations move with their Cells.
+    let moving = of.sheet.is_some() && !of.renames.moves.is_empty();
+    let mut items = moving.then(Items::new);
     loop {
         let event = match xml.next(budget) {
             // Whatever it is, it is not one that cites a Sheet.
             Err(error) if depth == 0 && error.kind() == ErrorKind::Corrupt => return Ok(false),
             event => event?,
         };
+        if let Some(items) = items.as_mut().filter(|_| held.is_none()) {
+            let taken = items.take(&event, depth);
+            if taken.map_err(|error| of.placed(error, None))? {
+                match event {
+                    XmlEvent::Start(_) => depth += 1,
+                    XmlEvent::End => depth = depth.saturating_sub(1),
+                    _ => {}
+                }
+                let given = names.given(own_sheet, Holder::Formula);
+                let written = items.write(xml.raw(), &given, &mut write, budget);
+                changes |= written.map_err(|error| of.placed(error, None))?;
+                if changes && looking {
+                    return Ok(true);
+                }
+                continue;
+            }
+            write(&items.waiting())?;
+        }
         let mut new = None;
         match event {
             XmlEvent::Start(element) => {

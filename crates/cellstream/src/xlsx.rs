@@ -11,6 +11,7 @@ mod cell_metadata;
 mod core;
 mod custom;
 mod decrypt;
+mod edit_applied;
 pub(crate) mod edit_merges;
 mod edit_metadata;
 mod edit_moves;

@@ -1,6 +1,7 @@
 //! Formulas: the format-neutral AST (ADR 0004), the parser of the Canonical
 //! Formula Syntax and its emitter (spec §4.4, §5.2).
 
+mod applied;
 pub(crate) mod ast;
 pub(crate) mod emit;
 #[rustfmt::skip]
@@ -15,6 +16,7 @@ mod scope;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use applied::{Applied, Unmoved, follow_applied};
 pub(crate) use parser::{MAX_NESTING, can_call, is_name};
 pub(crate) use rename::{
     Given, Holder, Stuck, Unreadable, cites_moved, cites_only_gone, follow_moves, rename_place,

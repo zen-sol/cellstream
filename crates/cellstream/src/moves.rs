@@ -73,6 +73,11 @@ impl Move {
         }
     }
 
+    /// How many lines the grid has.
+    pub(crate) fn size(self) -> u32 {
+        self.last + 1
+    }
+
     /// Whether the line `place` falls off the end of the grid.
     pub(crate) fn falls(self, place: u32) -> bool {
         self.inserts && self.place(place).is_none()
@@ -151,7 +156,7 @@ impl Move {
 
     /// Where the Cells of `area`, a reference to its Sheet, go; `None` if
     /// nothing of it is left.
-    fn area(self, mut area: Area, in_name: bool) -> Option<Area> {
+    pub(crate) fn area(self, mut area: Area, in_name: bool) -> Option<Area> {
         match self.line {
             Line::Row => {
                 let (first, last) = match &mut area {
@@ -237,10 +242,15 @@ impl Moves {
         self.0.is_empty()
     }
 
+    /// Those after the first `known`, each with the number of its Sheet.
+    pub(crate) fn since(&self, known: usize) -> impl Iterator<Item = (usize, Move)> {
+        self.0.get(known..).unwrap_or_default().iter().copied()
+    }
+
     /// Those of the Sheet numbered `sheet` after the first `known` of all.
     fn after(&self, known: usize, sheet: usize) -> impl Iterator<Item = Move> {
-        let after = self.0.get(known..).unwrap_or_default().iter();
-        after.filter_map(move |(of, change)| (*of == sheet).then_some(*change))
+        let after = self.since(known);
+        after.filter_map(move |(of, change)| (of == sheet).then_some(change))
     }
 
     /// Whether Cells of the Sheet numbered `sheet` moved after the first

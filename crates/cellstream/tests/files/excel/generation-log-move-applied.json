@@ -1,0 +1,250 @@
+﻿{
+    "generatedAt":  "2026-12-31T18:08:36Z",
+    "excelVersion":  "16.0",
+    "excelBuild":  20625,
+    "uiLanguage":  1040,
+    "decimalSep":  ",",
+    "listSep":  ";",
+    "standardFont":  "Aptos Narrow 11",
+    "dpi":  96,
+    "columnWidths":  [
+
+                     ],
+    "notes":  [
+
+              ],
+    "applied":  {
+                    "E3:E6 $A3\u003e4 r+3":  [
+                                                 "conditionalFormatting E4:E7 $A4\u003e4",
+                                                 "dataValidation E4:E7 $A4\u003e4"
+                                             ],
+                    "E3:E6 $A3\u003e4 r+7":  [
+                                                 "conditionalFormatting E3:E7 $A3\u003e4",
+                                                 "dataValidation E3:E7 $A3\u003e4"
+                                             ],
+                    "E3:E6 $A3\u003e4 r-3:6":  [
+
+                                               ],
+                    "E3:E6 E2\u003e0 r+3":  [
+                                                "conditionalFormatting E5:E7 E4\u003e0",
+                                                "conditionalFormatting E4 E2\u003e0",
+                                                "dataValidation E4 E2\u003e0",
+                                                "dataValidation E5:E7 E4\u003e0"
+                                            ],
+                    "E3:E6 E2\u003e0 r+4":  [
+                                                "conditionalFormatting E3:E4 E6:E7 E2\u003e0",
+                                                "conditionalFormatting E5 E3\u003e0",
+                                                "dataValidation E3:E4 E6:E7 E2\u003e0",
+                                                "dataValidation E5 E3\u003e0"
+                                            ],
+                    "E3:E6 A5\u003e0 r-4:4":  [
+                                                  "conditionalFormatting E4:E5 A6\u003e0",
+                                                  "conditionalFormatting E3 A4\u003e0",
+                                                  "dataValidation E3 A4\u003e0",
+                                                  "dataValidation E4:E5 A6\u003e0"
+                                              ],
+                    "E3:E6 SUM(A3:A4)\u003e0 r+4":  [
+                                                        "conditionalFormatting E5:E7 SUM(A5:A6)\u003e0",
+                                                        "conditionalFormatting E3:E4 SUM(A3:A5)\u003e0",
+                                                        "dataValidation E3:E4 SUM(A3:A5)\u003e0",
+                                                        "dataValidation E5:E7 SUM(A5:A6)\u003e0"
+                                                    ],
+                    "E3:E6,G1:G2 A3\u003e0 r-1:1":  [
+                                                        "conditionalFormatting E2:E5 G1 A1\u003e0",
+                                                        "dataValidation E2:E5 G1 A1\u003e0"
+                                                    ],
+                    "E3:F6 E$1\u003e0 c-5:5":  [
+                                                   "conditionalFormatting E3:E6 E$1\u003e0",
+                                                   "dataValidation E3:E6 E$1\u003e0"
+                                               ],
+                    "E1:E1048576 A1\u003e0 r-1:1":  [
+                                                        "conditionalFormatting E1:E1048576 A1\u003e0",
+                                                        "dataValidation E1:E1048576 A1\u003e0"
+                                                    ],
+                    "E3:E6 COUNT(data!$A$3:$A$6)\u003e0 r+3":  [
+                                                                   "conditionalFormatting E4:E7 COUNT(data!$A$3:$A$6)\u003e0",
+                                                                   "dataValidation E4:E7 COUNT(data!$A$3:$A$6)\u003e0"
+                                                               ],
+                    "E3:E6 data!$A$3+E2\u003e0 r+3":  [
+                                                          "conditionalFormatting E5:E7 data!$A$3+E4\u003e0",
+                                                          "conditionalFormatting E4 data!$A$3+E2\u003e0",
+                                                          "dataValidation E4 data!$A$3+E2\u003e0",
+                                                          "dataValidation E5:E7 data!$A$3+E4\u003e0"
+                                                      ],
+                    "E3:E6 $A3\u003e4 r+7 r-3:6":  [
+                                                       "conditionalFormatting E3 $A3\u003e4",
+                                                       "dataValidation E3 $A3\u003e4"
+                                                   ],
+                    "E3:E6 SUM($A$3:$A$6)\u003e0 r-5:5":  [
+                                                              "conditionalFormatting E3:E5 SUM($A$3:$A$5)\u003e0",
+                                                              "dataValidation E3:E5 SUM($A$3:$A$5)\u003e0"
+                                                          ],
+                    "E3:E6 $A3\u003e4 r+4":  [
+                                                 "conditionalFormatting E3:E7 $A3\u003e4",
+                                                 "dataValidation E3:E7 $A3\u003e4"
+                                             ],
+                    "E3:E6 $A3\u003e4 r-3:3":  [
+                                                   "conditionalFormatting E3:E5 $A3\u003e4",
+                                                   "dataValidation E3:E5 $A3\u003e4"
+                                               ],
+                    "E3:E6 $A3\u003e4 r-3:4":  [
+                                                   "conditionalFormatting E3:E4 $A3\u003e4",
+                                                   "dataValidation E3:E4 $A3\u003e4"
+                                               ],
+                    "E3:E6 $A3\u003e4 r-6:6":  [
+                                                   "conditionalFormatting E3:E5 $A3\u003e4",
+                                                   "dataValidation E3:E5 $A3\u003e4"
+                                               ],
+                    "E3:E6 E2\u003e0 r-3:3":  [
+                                                  "conditionalFormatting E4:E5 E3\u003e0",
+                                                  "conditionalFormatting E3 #REF!\u003e0",
+                                                  "dataValidation E3 #REF!\u003e0",
+                                                  "dataValidation E4:E5 E3\u003e0"
+                                              ],
+                    "E3:E6 E2\u003e0 r-2:2":  [
+                                                  "conditionalFormatting E3:E5 E2\u003e0",
+                                                  "conditionalFormatting E2 #REF!\u003e0",
+                                                  "dataValidation E2 #REF!\u003e0",
+                                                  "dataValidation E3:E5 E2\u003e0"
+                                              ],
+                    "E3:E6 E2\u003e0 r+4 r-4:4":  [
+                                                      "conditionalFormatting E3 E5:E6 E2\u003e0",
+                                                      "conditionalFormatting E4 E3\u003e0",
+                                                      "dataValidation E3:E6 E2\u003e0"
+                                                  ],
+                    "E3:E6 A5\u003e0 r+4":  [
+                                                "conditionalFormatting E5:E7 A7\u003e0",
+                                                "conditionalFormatting E3:E4 A6\u003e0",
+                                                "dataValidation E3:E4 A6\u003e0",
+                                                "dataValidation E5:E7 A7\u003e0"
+                                            ],
+                    "E3:E6 A5\u003e0 r+5":  [
+                                                "conditionalFormatting E6:E7 A8\u003e0",
+                                                "conditionalFormatting E3:E5 A6\u003e0",
+                                                "dataValidation E3:E5 A6\u003e0",
+                                                "dataValidation E6:E7 A8\u003e0"
+                                            ],
+                    "E3:E6 A5\u003e0 r+7":  [
+                                                "conditionalFormatting E3:E7 A5\u003e0",
+                                                "dataValidation E3:E7 A5\u003e0"
+                                            ],
+                    "E3:E6 A5\u003e0 r-5:5":  [
+                                                  "conditionalFormatting E5 A7\u003e0",
+                                                  "conditionalFormatting E3:E4 #REF!\u003e0",
+                                                  "dataValidation E3:E4 #REF!\u003e0",
+                                                  "dataValidation E5 A7\u003e0"
+                                              ],
+                    "E3:E6 $A$5\u003e0 r+5":  [
+                                                  "conditionalFormatting E3:E7 $A$6\u003e0",
+                                                  "dataValidation E3:E7 $A$6\u003e0"
+                                              ],
+                    "E3:E6 $A$5\u003e0 r-5:5":  [
+                                                    "conditionalFormatting E3:E5 #REF!\u003e0",
+                                                    "dataValidation E3:E5 #REF!\u003e0"
+                                                ],
+                    "E3:E6 SUM(A3:A4)\u003e0 r-4:4":  [
+                                                          "conditionalFormatting E4:E5 SUM(A4:A5)\u003e0",
+                                                          "conditionalFormatting E3 SUM(A3:A3)\u003e0",
+                                                          "dataValidation E3 SUM(A3:A3)\u003e0",
+                                                          "dataValidation E4:E5 SUM(A4:A5)\u003e0"
+                                                      ],
+                    "E3:E6 SUM(A3:A4)\u003e0 r-3:4":  [
+                                                          "conditionalFormatting E3:E4 SUM(A3:A4)\u003e0",
+                                                          "dataValidation E3:E4 SUM(A3:A4)\u003e0"
+                                                      ],
+                    "E3:E6 $A3\u003c\u003e$A2 r+5":  [
+                                                         "conditionalFormatting E3:E5 E7 $A3\u003c\u003e$A2",
+                                                         "conditionalFormatting E6 $A6\u003c\u003e$A4",
+                                                         "dataValidation E3:E5 E7 $A3\u003c\u003e$A2",
+                                                         "dataValidation E6 $A6\u003c\u003e$A4"
+                                                     ],
+                    "E3:E6,G1:G2 A3\u003e0 r+3":  [
+                                                      "conditionalFormatting E4:E7 G1:G3 A1\u003e0",
+                                                      "dataValidation E4:E7 G1:G3 A1\u003e0"
+                                                  ],
+                    "E3:E6,G1:G2 A3\u003e0 r-1:2":  [
+                                                        "conditionalFormatting E1:E4 A1\u003e0",
+                                                        "dataValidation E1:E4 A1\u003e0"
+                                                    ],
+                    "E3:E6,G1:G2 A3\u003e0 c-5:5":  [
+                                                        "conditionalFormatting F1:F2 C1\u003e0",
+                                                        "dataValidation F1:F2 C1\u003e0"
+                                                    ],
+                    "E3:E4,E7:E8 A3\u003e0 r+5":  [
+                                                      "conditionalFormatting E3:E5 E8:E9 A3\u003e0",
+                                                      "dataValidation E3:E5 E8:E9 A3\u003e0"
+                                                  ],
+                    "E3:F6 E$1\u003e0 c+5":  [
+                                                 "conditionalFormatting F3:G6 F$1\u003e0",
+                                                 "dataValidation F3:G6 F$1\u003e0"
+                                             ],
+                    "E3:F6 E$1\u003e0 c+6":  [
+                                                 "conditionalFormatting E3:G6 E$1\u003e0",
+                                                 "dataValidation E3:G6 E$1\u003e0"
+                                             ],
+                    "E3:F6 E$1\u003e0 c+7":  [
+                                                 "conditionalFormatting E3:G6 E$1\u003e0",
+                                                 "dataValidation E3:G6 E$1\u003e0"
+                                             ],
+                    "C3:F6 B$3\u003e0 c+5":  [
+                                                 "conditionalFormatting C3:E6 B$3\u003e0",
+                                                 "conditionalFormatting F3:G6 D$3\u003e0",
+                                                 "dataValidation C3:E6 B$3\u003e0",
+                                                 "dataValidation F3:G6 D$3\u003e0"
+                                             ],
+                    "E1:E1048576 A1\u003e0 r+5":  [
+                                                      "conditionalFormatting E1:E1048576 A1\u003e0",
+                                                      "dataValidation E1:E1048576 A1\u003e0"
+                                                  ],
+                    "E1:E1048576 A1\u003e0 r+1":  [
+                                                      "conditionalFormatting E1:E1048576 A2\u003e0",
+                                                      "dataValidation E1:E1048576 A2\u003e0"
+                                                  ],
+                    "E2:E1048576 E1\u003e0 r+5":  [
+                                                      "conditionalFormatting E2:E5 E7:E1048576 E1\u003e0",
+                                                      "conditionalFormatting E6 E4\u003e0",
+                                                      "dataValidation E2:E5 E7:E1048576 E1\u003e0",
+                                                      "dataValidation E6 E4\u003e0"
+                                                  ],
+                    "E1048570:E1048576 A1048570\u003e0 r+1":  [
+                                                                  "conditionalFormatting E1048571:E1048576 A1048571\u003e0",
+                                                                  "dataValidation E1048571:E1048576 A1048571\u003e0"
+                                                              ],
+                    "E1048576 $A$1\u003e0 r+3":  [
+
+                                                 ],
+                    "E1:E10 A1048576\u003e0 r+5":  [
+                                                       "conditionalFormatting E1:E5 #REF!\u003e0",
+                                                       "conditionalFormatting E6:E11 A4\u003e0",
+                                                       "dataValidation E1:E5 #REF!\u003e0",
+                                                       "dataValidation E6:E11 A4\u003e0"
+                                                   ],
+                    "E1:E3 SUM($A$1:A4)\u003e0 r-4:6":  [
+                                                            "conditionalFormatting E1:E3 SUM($A$1:A3)\u003e0",
+                                                            "dataValidation E1:E3 SUM($A$1:A3)\u003e0"
+                                                        ],
+                    "E3:E6 data!A3\u003e0 r+3":  [
+                                                     "conditionalFormatting E4:E7 data!A3\u003e0",
+                                                     "dataValidation E4:E7 data!A3\u003e0"
+                                                 ],
+                    "E3:E6 data!A3\u003e0 r-3:3":  [
+                                                       "conditionalFormatting E3:E5 data!A4\u003e0",
+                                                       "dataValidation E3:E5 data!A4\u003e0"
+                                                   ],
+                    "E3:E6 data!A3\u003e0 d+4":  [
+                                                     "conditionalFormatting E3:E6 data!A3\u003e0",
+                                                     "dataValidation E3:E6 data!A3\u003e0"
+                                                 ],
+                    "E3:E6 data!A3\u003e0 d-3:3":  [
+                                                       "conditionalFormatting E3:E6 data!#REF!\u003e0",
+                                                       "dataValidation E3:E6 data!#REF!\u003e0"
+                                                   ],
+                    "E3:E6 COUNT(data!$A$3:$A$6)\u003e0 d+4":  [
+                                                                   "conditionalFormatting E3:E6 COUNT(data!$A$3:$A$7)\u003e0",
+                                                                   "dataValidation E3:E6 COUNT(data!$A$3:$A$7)\u003e0"
+                                                               ]
+                },
+    "failed":  [
+
+               ]
+}

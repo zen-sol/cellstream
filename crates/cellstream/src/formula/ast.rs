@@ -138,6 +138,30 @@ pub(crate) enum Area {
     Error,
 }
 
+impl Area {
+    /// The rows it says, one or two.
+    pub(crate) fn rows(&mut self) -> impl Iterator<Item = &mut Row> {
+        let rows = match self {
+            Self::Cell(cell) => [Some(&mut cell.row), None],
+            Self::Cells(first, last) => [Some(&mut first.row), Some(&mut last.row)],
+            Self::Rows(first, last) => [Some(first), Some(last)],
+            Self::Columns(..) | Self::Error => [None, None],
+        };
+        rows.into_iter().flatten()
+    }
+
+    /// The columns it says, one or two.
+    pub(crate) fn columns(&mut self) -> impl Iterator<Item = &mut Column> {
+        let columns = match self {
+            Self::Cell(cell) => [Some(&mut cell.column), None],
+            Self::Cells(first, last) => [Some(&mut first.column), Some(&mut last.column)],
+            Self::Columns(first, last) => [Some(first), Some(last)],
+            Self::Rows(..) | Self::Error => [None, None],
+        };
+        columns.into_iter().flatten()
+    }
+}
+
 /// A cell, such as `$A1`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct CellRef {

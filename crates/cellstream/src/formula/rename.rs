@@ -74,7 +74,7 @@ impl Given<'_> {
 
     /// The numbers of the Sheets, of those left, where a reference after
     /// `owner` is.
-    fn sheets(&self, owner: &Owner) -> Vec<usize> {
+    pub(super) fn sheets(&self, owner: &Owner) -> Vec<usize> {
         match (owner, self.sheet) {
             (Owner::Own, Some(sheet)) => vec![sheet],
             (Owner::Own | Owner::Active, _) => {
@@ -122,7 +122,7 @@ enum Token<'a> {
 
 /// Where the name or the Cells after a prefix are looked for.
 #[derive(Clone)]
-enum Owner {
+pub(super) enum Owner {
     /// There is no prefix: the Sheet of the Formula, then the Workbook.
     Own,
     /// `!`: the active Sheet.
@@ -189,14 +189,25 @@ pub(crate) fn follow_moves(text: &str, given: &Given<'_>) -> Result<Cited<String
     if given.holder == Holder::Print {
         return move_list(text, given);
     }
+    replace_areas(text, false, |area, owner| given.area(area, owner))
+}
+
+/// `text`, a Formula without `=`, with what `new` gives for each of its
+/// references and where they are, or `Gone` if one is `None`. One that does not
+/// change stays as it is written, unless `anew`.
+pub(super) fn replace_areas(
+    text: &str,
+    anew: bool,
+    mut new: impl FnMut(Area, &Owner) -> Result<Option<Area>, Stuck>,
+) -> Result<Cited<String>, Stuck> {
     let (mut out, mut copied) = (String::new(), 0);
     let (mut gone, mut stuck) = (false, None);
     walk(text, |token| {
         let Token::Area(at, area, owner) = token else {
             return;
         };
-        match given.area(area, &owner) {
-            Ok(Some(new)) if new == area => {}
+        match new(area, &owner) {
+            Ok(Some(new)) if new == area && !anew => {}
             Ok(Some(new)) => {
                 out.push_str(text.get(copied..at.start).unwrap_or_default());
                 emit::area(&mut out, new);
