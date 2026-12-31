@@ -373,7 +373,7 @@ pub(super) fn sheet<B: BufRead, W: Write>(
     let mut section = Section::Other;
     let (mut last_row, mut last_column) = (None, None);
     let mut default = digit.default_pixels();
-    // The `<col>` being read is written already.
+    // The element being read goes, or is written already.
     let mut skipped = false;
     loop {
         match xml.next(budget)? {
@@ -419,6 +419,11 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                     }
                     (3, Section::Views) if !element.is(MAIN_NS, "sheetView") => {
                         return Err(pass.refused(&element));
+                    }
+                    (4, Section::Views) if element.is(MAIN_NS, "pivotSelection") => {
+                        // As in Excel, a pivot table that moves is not selected.
+                        skipped = true;
+                        continue;
                     }
                     (4, Section::Views) if !element.is(MAIN_NS, "selection") => {
                         return Err(pass.refused(&element));
@@ -472,7 +477,7 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                 let closed = depth;
                 depth = depth.saturating_sub(1);
                 if skipped {
-                    skipped = closed != 3;
+                    skipped = closed != if section == Section::Views { 4 } else { 3 };
                     continue;
                 }
                 if closed == 2 && pass.list.take().is_some() {

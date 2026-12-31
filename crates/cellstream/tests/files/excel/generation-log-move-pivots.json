@@ -1,0 +1,154 @@
+﻿{
+    "generatedAt":  "2026-12-31T19:25:49Z",
+    "excelVersion":  "16.0",
+    "excelBuild":  20625,
+    "uiLanguage":  1040,
+    "decimalSep":  ",",
+    "listSep":  ";",
+    "standardFont":  "Aptos Narrow 11",
+    "dpi":  96,
+    "columnWidths":  [
+
+                     ],
+    "notes":  [
+
+              ],
+    "movePivots":  {
+                       "plain r+4":  [
+                                         "C5:D9",
+                                         "data!R2C2:R8C5"
+                                     ],
+                       "plain r+5":  "refused",
+                       "plain r+8":  "refused",
+                       "plain r+9":  [
+                                         "C4:D8",
+                                         "data!R2C2:R8C5"
+                                     ],
+                       "plain c+3":  [
+                                         "D4:E8",
+                                         "data!R2C2:R8C5"
+                                     ],
+                       "plain c+4":  "refused",
+                       "plain c+5":  [
+                                         "C4:D8",
+                                         "data!R2C2:R8C5"
+                                     ],
+                       "plain r-3:3":  [
+                                           "C3:D7",
+                                           "data!R2C2:R8C5"
+                                       ],
+                       "plain r-4:4":  "refused",
+                       "plain r-5:5":  "refused",
+                       "plain r-3:4":  "refused",
+                       "plain c-4:4":  "refused",
+                       "plain r-4:8":  [
+
+                                       ],
+                       "plain c-3:4":  [
+
+                                       ],
+                       "filter r+4":  [
+                                          "C5:D11",
+                                          "data!R2C2:R8C5"
+                                      ],
+                       "filter r+5":  "refused",
+                       "filter r+6":  "refused",
+                       "filter r-5:5":  "refused",
+                       "filter r-4:5":  "refused",
+                       "filter r-6:10":  "refused",
+                       "filter r-4:10":  [
+
+                                         ],
+                       "filters r+5":  "refused",
+                       "filters r+4":  [
+                                           "C5:D12",
+                                           "data!R2C2:R8C5"
+                                       ],
+                       "over c+5":  "refused",
+                       "over c+6":  "refused",
+                       "over c+7":  "refused",
+                       "over c+8":  [
+                                        "C4:G10",
+                                        "data!R2C2:R8C5"
+                                    ],
+                       "over c-6:7":  "refused",
+                       "over c-8:8":  [
+                                          "C4:G10",
+                                          "data!R2C2:R8C5"
+                                      ],
+                       "plain dr+2":  [
+                                          "C4:D8",
+                                          "data!R3C2:R9C5"
+                                      ],
+                       "plain dr+4":  [
+                                          "C4:D8",
+                                          "data!R2C2:R9C5"
+                                      ],
+                       "plain dr+9":  [
+                                          "C4:D8",
+                                          "data!R2C2:R8C5"
+                                      ],
+                       "plain dc+3":  [
+                                          "C4:D8",
+                                          "data!R2C2:R8C6"
+                                      ],
+                       "plain dc+6":  [
+                                          "C4:D8",
+                                          "data!R2C2:R8C5"
+                                      ],
+                       "plain dr-4:5":  [
+                                            "C4:D8",
+                                            "data!R2C2:R6C5"
+                                        ],
+                       "plain dr-2:2":  [
+                                            "C4:D8",
+                                            "data!R2C2:R7C5"
+                                        ],
+                       "plain dr-3:8":  [
+                                            "C4:D8",
+                                            "data!R2C2:R2C5",
+                                            "it does not refresh"
+                                        ],
+                       "plain dc-3:3":  [
+                                            "C4:D8",
+                                            "data!R2C2:R8C4"
+                                        ],
+                       "plain dr-1:9":  [
+                                            "C4:D8",
+                                            "data!R2C2:R8C5"
+                                        ],
+                       "name dr+4":  [
+                                         "C4:D8",
+                                         "total"
+                                     ],
+                       "name dr-2:8":  [
+                                           "C4:D8",
+                                           "total",
+                                           "it does not refresh"
+                                       ],
+                       "ranges dr+4":  [
+                                           "C4:F11",
+                                           "data!R2C2:R6C3",
+                                           "one",
+                                           "data!R7C2:R9C3",
+                                           "two"
+                                       ],
+                       "ranges dr-5:6":  [
+                                             "C4:F11",
+                                             "data!R2C2:R4C3",
+                                             "one",
+                                             "data!R5C2:R6C3",
+                                             "two"
+                                         ],
+                       "ranges dr-6:8":  [
+                                             "C4:F11",
+                                             "data!R2C2:R5C3",
+                                             "one",
+                                             "data!R6C2:R8C3",
+                                             "two"
+                                         ]
+                   },
+    "failed":  [
+
+               ]
+}

@@ -80,6 +80,8 @@ pub(super) struct Removal {
     /// The ids of the links that go with deleted Cells, by the key of the
     /// Relationships part.
     pub(super) links: HashMap<Vec<u8>, HashSet<String>>,
+    /// The new `ref` of the pivot tables that moved, by the key of the part.
+    pub(super) pivots: HashMap<Vec<u8>, String>,
 }
 
 /// The parts met from some others, and what the walk says of them.

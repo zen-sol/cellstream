@@ -4084,6 +4084,77 @@ function Build-MoveBlocks {
     $log['moveBlocks'] = $shown
 }
 
+# --- move-pivots (#889 12.9d2) ---------------------------------------------
+# Where pivot tables and their sources go once rows and columns are inserted
+# and deleted (`Step-Applied`): the same file before and after, and in the log
+# what Excel refuses. A source of more ranges is only in the log: without the
+# personal information Excel links it to the path of its own file.
+$pivotRows = @('key', 'value', 'other', 'zone'), @('a', 1, 'x', 'n'), @('b', 2, 'y', 's'), @('a', 3, 'x', 'n'), @('b', 4, 'y', 's'), @('c', 5, 'x', 'n'), @('c', 6, 'y', 's')
+# A Workbook whose first Sheet, `data`, has the source in B2:E8.
+function New-PivotsBook {
+    $wb = $xl.Workbooks.Add(); $wb.RemovePersonalInformation = $true
+    while ($wb.Worksheets.Count -gt 1) { [void]$wb.Worksheets.Item(2).Delete() }
+    $s = $wb.Worksheets.Item(1); $s.Name = 'data'
+    foreach ($r in 0..6) { foreach ($c in 0..3) { $cell = $s.Cells.Item($r + 2, $c + 2); if ($r -gt 0 -and $c -eq 1) { $cell.Value2 = [double]$pivotRows[$r][$c] } else { $cell.Value2 = [string]$pivotRows[$r][$c] } } }
+    $wb
+}
+# The Sheet `name` with a pivot table at each of `places`, of one cache: the
+# filters `pages` are one below the other, or side by side if they go `over`.
+function New-PivotsSheet($wb, [string] $name, $source, [string[]] $places, [string[]] $pages = @(), [bool] $over = $false) {
+    $s = $wb.Worksheets.Add($Missing, $wb.Worksheets.Item($wb.Worksheets.Count)); $s.Name = $name
+    $ranges = $source -is [array]
+    $cache = $wb.PivotCaches().Create($(if ($ranges) { 3 } else { 1 }), $source); $at = 0
+    foreach ($place in $places) {
+        $at++; $pivot = $cache.CreatePivotTable("${name}!$place", "$name$at")
+        if ($ranges) { continue }
+        if ($over) { $pivot.PageFieldOrder = 2; $pivot.PageFieldWrapCount = 2 }
+        $pivot.PivotFields('key').Orientation = 1; [void]$pivot.AddDataField($pivot.PivotFields('value'))
+        foreach ($page in $pages) { $pivot.PivotFields($page).Orientation = 3 }
+    }
+    $s
+}
+$pivotSource = 'data!R2C2:R8C5'
+$pivotRanges = @('data!R2C2:R5C3', 'one'), @('data!R6C2:R8C3', 'two')
+$pivotSheets = @{
+    'plain' = { param($wb) New-PivotsSheet $wb 'x' $pivotSource 'R4C3' }
+    'filter' = { param($wb) New-PivotsSheet $wb 'x' $pivotSource 'R6C3' 'other' }
+    'filters' = { param($wb) New-PivotsSheet $wb 'x' $pivotSource 'R7C3' 'other', 'zone' }
+    'over' = { param($wb) New-PivotsSheet $wb 'x' $pivotSource 'R6C3' 'other', 'zone' $true }
+    'name' = { param($wb) [void]$wb.Names.Add('total', '=data!$B$2:$E$8'); New-PivotsSheet $wb 'x' 'total' 'R4C3' }
+    'ranges' = { param($wb) New-PivotsSheet $wb 'x' $pivotRanges 'R6C3' }
+}
+function Build-MovePivots {
+    $wb = New-PivotsBook
+    [void]$wb.Names.Add('total', '=data!$B$2:$E$8')
+    $s = New-PivotsSheet $wb 'filters' $pivotSource 'R6C3' 'other', 'zone' $true
+    $s.Activate(); [void]$s.PivotTables(1).PivotSelect('', 0, $true)
+    $s = New-PivotsSheet $wb 'two' $pivotSource 'R4C3', 'R4C8'
+    $s = New-PivotsSheet $wb 'named' 'total' 'R4C3'
+    $s.Activate(); [void]$s.Range('A1').Select()
+    Save-As $wb 'move-pivots.xlsx' $xlOpenXMLWorkbook; $wb.Close($false)
+    $wb = $xl.Workbooks.Open((Join-Path $Out 'move-pivots.xlsx'))
+    Step-Applied $wb 'data' 'r+4 r-7:7 c+3 r+1 c+1'; Step-Applied $wb 'filters' 'r+4 c+8 r-1:2 c+3'
+    Step-Applied $wb 'two' 'c+7 r+9 r-2:2 c+1'; Step-Applied $wb 'named' 'c+3 r-1:1'
+    Save-As $wb 'move-pivots-excel.xlsx' $xlOpenXMLWorkbook; $wb.Close($false)
+
+    $shown = [ordered]@{}
+    foreach ($line in @(
+            'plain|r+4', 'plain|r+5', 'plain|r+8', 'plain|r+9', 'plain|c+3', 'plain|c+4', 'plain|c+5', 'plain|r-3:3', 'plain|r-4:4', 'plain|r-5:5', 'plain|r-3:4', 'plain|c-4:4', 'plain|r-4:8', 'plain|c-3:4',
+            'filter|r+4', 'filter|r+5', 'filter|r+6', 'filter|r-5:5', 'filter|r-4:5', 'filter|r-6:10', 'filter|r-4:10', 'filters|r+5', 'filters|r+4', 'over|c+5', 'over|c+6', 'over|c+7', 'over|c+8', 'over|c-6:7', 'over|c-8:8',
+            'plain|dr+2', 'plain|dr+4', 'plain|dr+9', 'plain|dc+3', 'plain|dc+6', 'plain|dr-4:5', 'plain|dr-2:2', 'plain|dr-3:8', 'plain|dc-3:3', 'plain|dr-1:9', 'name|dr+4', 'name|dr-2:8', 'ranges|dr+4', 'ranges|dr-5:6', 'ranges|dr-6:8'
+        )) {
+        $name, $changes = $line.Split('|')
+        $wb = New-PivotsBook; $s = & $pivotSheets[$name] $wb
+        if ($changes[0] -eq 'd') { $of = 'data'; $change = $changes.Substring(1) } else { $of = 'x'; $change = $changes }
+        try {
+            Step-Applied $wb $of $change
+            $shown["$name $changes"] = @(foreach ($pivot in $s.PivotTables()) { $pivot.TableRange2.Address($false, $false); $pivot.SourceData; try { [void]$pivot.PivotCache().Refresh() } catch { 'it does not refresh' } })
+        } catch { $shown["$name $changes"] = 'refused' }
+        $wb.Close($false)
+    }
+    $log['movePivots'] = $shown
+}
+
 # --- remove-sheets-xls (#889 12.8u) -----------------------------------------
 # remove-sheets.xlsx as an xls, before and after the same Sheet is removed.
 function Build-RemoveSheetsXls {
@@ -4992,6 +5063,7 @@ $builders = [ordered]@{
     'move-applied' = ${function:Build-MoveApplied}
     'move-links' = ${function:Build-MoveLinks}
     'move-blocks' = ${function:Build-MoveBlocks}
+    'move-pivots' = ${function:Build-MovePivots}
     'remove-sheets-xls' = ${function:Build-RemoveSheetsXls}
     'normal-font' = ${function:Build-NormalFont}
     'custom-properties' = ${function:Build-CustomProperties}

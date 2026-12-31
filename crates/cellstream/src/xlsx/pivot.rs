@@ -8,9 +8,14 @@ use super::rewrite::{first_cell, location};
 use super::unread::each_relationship;
 use super::{broken, corrupt};
 use crate::memory::{Charge, MemoryBudget};
+use crate::moves::Move;
 use crate::unread::each_element;
 use crate::zip_source::ZipSource;
 use crate::{CellRange, Error, ErrorKind, Result};
+
+/// The estimated bytes of the new place of a pivot table in a map, without its
+/// texts.
+pub(super) const PIVOT_ESTIMATE: usize = 2 * size_of::<(Vec<u8>, String)>();
 
 /// A pivot table: its body and the filters above it, the page area.
 #[derive(Debug, Clone, Copy)]
@@ -62,6 +67,45 @@ impl Pivot {
             (rows, _) => rows.saturating_add(1),
         };
         (first.saturating_sub(above), self.body.last_row())
+    }
+
+    /// The Cells between which nothing is inserted or deleted, as in Excel
+    /// (`generation-log-move-pivots.json`): those from the first filter to the
+    /// end of the body, or of the filters if they are wider.
+    fn whole(&self) -> CellRange {
+        let body = self.body;
+        let first = body.first_column();
+        let filters = match self.filters {
+            (0, _) | (_, 0) => first,
+            // Two Cells for each, and one between them.
+            (_, columns) => u16::try_from(columns.saturating_mul(3).saturating_sub(2))
+                .map_or(u16::MAX, |across| first.saturating_add(across)),
+        };
+        let last = body.last_column().max(filters);
+        CellRange::new(self.rows().0, first, body.last_row(), last).unwrap_or(body)
+    }
+
+    /// The table, of `sheet`, after `change`: it moves whole.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::EditRefused`] for one that is divided, deleted or pushed
+    /// off the end of the grid.
+    pub(super) fn follow(self, change: Move, sheet: &str) -> Result<Self> {
+        let whole = self.whole();
+        let at = first_cell(whole, sheet);
+        if change.falls(change.lines(whole).1) {
+            return Err(change.full().with_location(at));
+        }
+        let body = change.range(self.body, false);
+        if let Some(body) = body.filter(|_| !change.divides(whole)) {
+            return Ok(Self { body, ..self });
+        }
+        let why = format!(
+            "rows and columns cannot be inserted or deleted inside the pivot table in {whole}, \
+             filters included, and cellstream cannot delete it whole"
+        );
+        Err(Error::new(ErrorKind::EditRefused, why).with_location(at))
     }
 
     /// Refuses `what`, a new array Formula or merge of `sheet`, whose `range`
@@ -129,6 +173,17 @@ pub(super) fn pivots<R: Read + Seek>(
     charge: &mut Charge,
     budget: &mut MemoryBudget,
 ) -> Result<Vec<Pivot>> {
+    let found = pivot_parts(zip, sheet, charge, budget)?;
+    Ok(found.into_iter().map(|(_, pivot)| pivot).collect())
+}
+
+/// [`pivots`], each with the name of its part.
+pub(super) fn pivot_parts<R: Read + Seek>(
+    zip: &mut ZipSource<R>,
+    sheet: &str,
+    charge: &mut Charge,
+    budget: &mut MemoryBudget,
+) -> Result<Vec<(String, Pivot)>> {
     let mut parts: Vec<String> = Vec::new();
     each_relationship(zip, sheet, budget, |kind, target, budget| {
         if kind == PIVOT_TABLE_REL {
@@ -140,10 +195,10 @@ pub(super) fn pivots<R: Read + Seek>(
         Ok(())
     })?;
     let mut pivots = Vec::new();
-    for part in &parts {
+    for part in parts {
         let (mut body, mut rows, mut columns, mut fields) = (None, None, 1, 0);
         let mut root = true;
-        each_element(zip, part, budget, |element, _| {
+        each_element(zip, &part, budget, |element, _| {
             if std::mem::take(&mut root) {
                 return Ok(true);
             }
@@ -162,11 +217,11 @@ pub(super) fn pivots<R: Read + Seek>(
             Ok(false)
         })?;
         let body = body.ok_or_else(|| {
-            broken("the pivot table has no location that can be read").at_part(part)
+            broken("the pivot table has no location that can be read").at_part(&*part)
         })?;
         // Without `rowPageCount` the filters are one below the other.
         let filters = (rows.unwrap_or(fields), columns);
-        charge.push(&mut pivots, Pivot { body, filters }, budget)?;
+        charge.push(&mut pivots, (part, Pivot { body, filters }), budget)?;
     }
     Ok(pivots)
 }

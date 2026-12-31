@@ -167,6 +167,12 @@ fn is_external(element: &Element<'_>) -> Result<bool> {
     Ok(id.is_some_and(|id| !id.is_empty()))
 }
 
+/// Whether `element` is a source of a pivot table ([ECMA-376-1] §18.10.1.79,
+/// §18.10.1.95).
+fn is_source(element: &Element<'_>) -> bool {
+    element.is(MAIN_NS, "worksheetSource") || element.is(MAIN_NS, "rangeSet")
+}
+
 fn local<'a>(element: &'a Element<'_>) -> &'a str {
     let name = element.name();
     name.rsplit_once(':').map_or(name, |(_, local)| local)
@@ -389,6 +395,39 @@ impl Names<'_> {
         }
     }
 
+    /// The `ref` of `element`, the place of a pivot table or a source of one,
+    /// now.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::EditRefused`], without the place, for one that cannot be
+    /// read, and for a source that would change but is in another file: Excel
+    /// can link the ranges of a consolidation to the path of their own.
+    fn place(&self, element: &Element<'_>) -> Result<Cited<String>> {
+        if element.is(MAIN_NS, "location") {
+            let new = self.of.gone.pivots.get(&part_key(self.of.name));
+            return Ok(new.cloned().map_or(Cited::Same, Cited::New));
+        }
+        if !is_source(element) {
+            return Ok(Cited::Same);
+        }
+        let sheet = element.attribute(None, "sheet")?;
+        let sheet = sheet.map(|sheet| self.of.renames.number(&decode_xstring(&sheet), 0));
+        let place = element.attribute(None, "ref")?;
+        // One in a Sheet that is not there stays.
+        let Some(place) = place.filter(|_| sheet != Some(None)) else {
+            return Ok(Cited::Same);
+        };
+        let new = rename_formula(&place, &self.given(sheet.flatten(), Holder::Formula))?;
+        if !matches!(new, Cited::Same) && is_external(element)? {
+            return Err(refused(
+                "the source of a pivot table is in the Cells that moved, but linked to a file \
+                 that may be this one or another",
+            ));
+        }
+        Ok(new)
+    }
+
     /// The start tag of `element` with the new names in its attributes, if
     /// one changes.
     fn tag(&self, element: &Element<'_>) -> Result<Option<String>> {
@@ -412,6 +451,11 @@ impl Names<'_> {
                 let new = new.replace('\t', "&#9;").replace('\n', "&#10;");
                 set.push((*name, new));
             }
+        }
+        match self.place(element)? {
+            Cited::Same => {}
+            Cited::New(new) => set.push(("ref", new)),
+            Cited::Gone => return Err(cites_gone()),
         }
         if set.is_empty() {
             return Ok(None);
@@ -454,20 +498,22 @@ pub(super) fn has_controls(vml: &mut impl BufRead) -> io::Result<bool> {
     Ok(false)
 }
 
-/// How the relationships of a Sheet to what has no place in it end.
-const WITHOUT_PLACE: [&str; 5] = [
+/// How the relationships of a Sheet to what has no place in it, or moves, end.
+const PLACED: [&str; 6] = [
     "/printerSettings",
     "/image",
     "/customProperty",
     "/vmlDrawing",
     "/hyperlink",
+    "/pivotTable",
 ];
 
 /// The name of the first element in the part read by `xml` that cites Cells and
 /// does not move yet: not the Formula of a Cell, a defined name, a conditional
-/// format, a validation, a sparkline or a link. If the part has the
-/// relationships `of_moved`, a Sheet whose Cells move, also what leads to it.
-// shortcut: whatever it cites, until 12.9d2 to 12.9f of #889 move it.
+/// format, a validation, a sparkline, a link or the source of a pivot table. If
+/// the part has the relationships `of_moved`, a Sheet whose Cells move, also
+/// what leads to it.
+// shortcut: whatever it cites, until 12.9e and 12.9f of #889 move it.
 pub(super) fn first_citation<B: BufRead>(
     xml: &mut XmlReader<B>,
     of_moved: bool,
@@ -509,7 +555,9 @@ pub(super) fn first_citation<B: BufRead>(
             known.iter().any(|name| element.is(MAIN_NS, name)) || applied && element.is(XM_NS, "f");
         let mut cites = !moves && text_of(&element, Within::Other).is_some();
         let (names, citation) = attributes_of(&element)?;
-        let moves = moves || matches!(citation.cite, Cite::Own | Cite::Place | Cite::Target);
+        let moves = moves
+            || matches!(citation.cite, Cite::Own | Cite::Place | Cite::Target)
+            || is_source(&element);
         for name in names.iter().filter(|_| !moves) {
             let value = element.attribute(None, name)?;
             cites |= value.is_some_and(|value| !value.is_empty());
@@ -518,7 +566,7 @@ pub(super) fn first_citation<B: BufRead>(
         if element.is(PACKAGE_RELATIONSHIPS_NS, "Relationship")
             && let Some(kind) = element.attribute(None, "Type")?
             && (kind.ends_with("/revisionHeaders")
-                || of_moved && !WITHOUT_PLACE.iter().any(|known| kind.ends_with(known)))
+                || of_moved && !PLACED.iter().any(|known| kind.ends_with(known)))
         {
             cites = true;
             kind.rsplit('/')
@@ -741,7 +789,8 @@ fn pass<B: BufRead>(
             XmlEvent::Start(element) => {
                 depth += 1;
                 if depth == 1 {
-                    let known = ROOTS.iter().any(|(ns, root)| element.is(ns, root));
+                    let known = ROOTS.iter().any(|(ns, root)| element.is(ns, root))
+                        || of.gone.pivots.contains_key(&part_key(of.name));
                     if !known && element.name() != "xml" {
                         return Ok(false);
                     }

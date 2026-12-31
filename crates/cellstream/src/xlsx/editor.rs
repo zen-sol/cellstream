@@ -14,6 +14,7 @@ use super::calc::{self, WorkbookEdit};
 use super::cell_metadata::{DynamicBlocks, dynamic_cm};
 use super::core::{APP, CORE};
 use super::decrypt::Package;
+use super::edit_applied::sqref;
 use super::edit_blocks::{Block, Blocks, Head, Past, check_heads};
 use super::edit_merges::{MergeChange, MergeEdit, NEW_MERGE};
 use super::edit_metadata;
@@ -31,7 +32,7 @@ use super::package::{
     PACKAGE_RELATIONSHIPS, PACKAGE_RELATIONSHIPS_NS, RELATIONSHIPS_NS, SHARED_STRINGS_REL,
     STYLES_REL, WORKSHEET_REL,
 };
-use super::pivot::{self, Pivot};
+use super::pivot::{self, PIVOT_ESTIMATE, Pivot};
 use super::reader::{Opened, Relationships, relationships_part};
 use super::rewrite::{self, CHANGE_ESTIMATE, Change, Changes, NEW_ARRAY, Needs, Writing, Written};
 use super::sst::rich_si;
@@ -1210,11 +1211,12 @@ impl<R: Read + Seek> Editor<R> {
     ///
     /// A merge widens and shrinks with its Cells, and one left with a single
     /// Cell is no more. An array Formula and a data table move whole; the Cells
-    /// where a dynamic array spills move like the others.
+    /// where a dynamic array spills move like the others. A pivot table moves
+    /// whole too, and its source widens and shrinks with its Cells; it shows
+    /// the old data until it is refreshed.
     ///
     /// For now [`save`](Self::save) refuses it in a Workbook with something
-    /// else that has the place of a Cell, such as tables, pivot tables, charts
-    /// and comments.
+    /// else that has the place of a Cell, such as tables, charts and comments.
     ///
     /// # Errors
     ///
@@ -1228,8 +1230,10 @@ impl<R: Read + Seek> Editor<R> {
     /// Cells that are deleted or go past it; if rows or columns are inserted or
     /// deleted inside an array Formula of
     /// [`ArrayKind::Classic`](crate::ArrayKind::Classic) or a data table, which
-    /// can only be deleted whole; and if the first Cell of a merge, with its
-    /// Value, is deleted without the others: empty it before to lose it.
+    /// can only be deleted whole; if they are inserted or deleted inside a
+    /// pivot table, its filters included, or if it or all of its source is
+    /// deleted; and if the first Cell of a merge, with its Value, is deleted
+    /// without the others: empty it before to lose it.
     ///
     /// # Examples
     ///
@@ -1505,7 +1509,8 @@ impl<R: Read + Seek> Editor<R> {
     /// Writes anew the parts of the Sheets whose rows or columns moved: from
     /// now on `zip` gives them so, and all the other changes, which have the
     /// new places, find their Cells. Gives the Strings of the Cells that went,
-    /// and adds to `removal`, whose parts do not count, their links.
+    /// and adds to `removal`, whose parts do not count, their links and the new
+    /// places of the pivot tables.
     ///
     /// # Errors
     ///
@@ -1520,6 +1525,7 @@ impl<R: Read + Seek> Editor<R> {
             return Err(error);
         }
         self.check_moves(removal)?;
+        self.move_pivots(removal)?;
         let metadata = self.metadata.as_deref();
         let dynamic = DynamicBlocks::read(metadata, &mut self.zip, &mut self.budget)?;
         let part = self.styles.as_deref();
@@ -1574,6 +1580,39 @@ impl<R: Read + Seek> Editor<R> {
             .map_err(|error| write_failed(error.into_error()))?;
         self.zip.replace_all(file, &parts);
         Ok(strings)
+    }
+
+    /// Adds to `removal` the new places of the pivot tables of the Sheets whose
+    /// rows or columns moved.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Pivot::follow`] and [`pivot::pivot_parts`].
+    fn move_pivots(&mut self, removal: &mut Removal) -> Result<()> {
+        for &sheet in self.moved.keys() {
+            if self.new_sheets.contains_key(&sheet) {
+                continue;
+            }
+            let name = self.sheet_part(sheet)?;
+            let title = self.sheets.get(sheet).map_or("", SheetInfo::name);
+            let number = self.numbers.get(sheet).copied().unwrap_or(usize::MAX);
+            let mut charge = Charge::default();
+            let budget = &mut self.budget;
+            for (part, pivot) in pivot::pivot_parts(&mut self.zip, &name, &mut charge, budget)? {
+                let mut changes = self.renames.moves.of(number);
+                let new = changes.try_fold(pivot, |pivot, (_, change)| pivot.follow(change, title));
+                let new = new?.body;
+                if new != pivot.body {
+                    let new = sqref(&[new]);
+                    // Held until the Editor closes.
+                    self.changes_charge
+                        .add(budget, part.len() + new.len() + PIVOT_ESTIMATE)?;
+                    removal.pivots.insert(part_key(&part), new);
+                }
+            }
+            charge.clear(budget);
+        }
+        Ok(())
     }
 
     /// Refuses a Workbook with something that cites the place of a Cell and

@@ -40,6 +40,7 @@ mod editor_ods_rename;
 mod editor_ods_rows;
 mod editor_ods_sheets;
 mod editor_ods_styles;
+mod editor_pivots;
 mod editor_properties;
 mod editor_ranges;
 mod editor_remove;
