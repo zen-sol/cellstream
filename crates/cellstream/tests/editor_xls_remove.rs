@@ -207,6 +207,20 @@ fn drawings(group: &[u8]) -> (Vec<u32>, Vec<usize>) {
     (ids, blips)
 }
 
+// Spec §9.6: what is left cites what Excel left, after it removed the same
+// Sheet by hand.
+#[test]
+fn the_formulas_are_those_that_excel_leaves() {
+    let excel = read("remove-sheets-excel");
+    let saved = removed(read("remove-sheets"), "tre");
+    assert_eq!(names(&saved), names(&excel));
+    for sheet in 0..3 {
+        assert_eq!(cells(&saved, sheet), cells(&excel, sheet), "{sheet}");
+    }
+    assert_eq!(formulas(&saved, 3), formulas(&excel, 3));
+    assert_eq!(dangling(&saved), [""; 0]);
+}
+
 // Spec §9.6, "Regole comuni": a removed Sheet is not there from the call on.
 #[test]
 fn a_sheet_goes_at_once() {

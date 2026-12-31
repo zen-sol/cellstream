@@ -3707,6 +3707,25 @@ function Build-RemoveSheets {
     $log['removeSheets'] = $shown
 }
 
+# --- remove-sheets-xls (#889 12.8u) -----------------------------------------
+# remove-sheets.xlsx as an xls, before and after the same Sheet is removed.
+function Build-RemoveSheetsXls {
+    $wb = $xl.Workbooks.Open((Join-Path $Out 'remove-sheets.xlsx')); $wb.CheckCompatibility = $false; $wb.RemovePersonalInformation = $true
+    Save-As $wb 'remove-sheets.xls' $xlExcel8
+    $wb.Close($false)
+    $wb = $xl.Workbooks.Open((Join-Path $Out 'remove-sheets.xls')); $wb.CheckCompatibility = $false
+    [void]$wb.Sheets.Item('tre').Delete()
+    $xl.CalculateFull()
+    $use = $wb.Worksheets.Item('cinque'); $shown = [ordered]@{}
+    foreach ($r in 1..7) { $c = $use.Cells.Item($r, 1); $shown["A$r"] = "$($c.Formula) -> $($c.Text)" }
+    foreach ($name in $wb.Names) { $shown["name $($name.Name)"] = $name.RefersTo }
+    $shown['active'] = $wb.ActiveSheet.Name
+    $shown['link'] = $use.Range('B1').Hyperlinks.Item(1).SubAddress
+    Save-As $wb 'remove-sheets-excel.xls' $xlExcel8
+    $wb.Close($false)
+    $log['removeSheetsXls'] = $shown
+}
+
 # --- column-elements (#889 12.8b) -------------------------------------------
 # What Excel shows of each form of `<cols>`, and which columns take another
 # default width (`StandardWidth`); the forms that it refuses, in the log only.
@@ -4591,6 +4610,7 @@ $builders = [ordered]@{
     'rename-sheets' = ${function:Build-RenameSheets}
     'rename-sheets-xls' = ${function:Build-RenameSheetsXls}
     'remove-sheets' = ${function:Build-RemoveSheets}
+    'remove-sheets-xls' = ${function:Build-RemoveSheetsXls}
     'normal-font' = ${function:Build-NormalFont}
     'custom-properties' = ${function:Build-CustomProperties}
     'office-properties' = ${function:Build-OfficeProperties}
