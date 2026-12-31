@@ -62,12 +62,13 @@ final class ReaderTest extends TestCase
     {
         // Spec §8.5: the class from the ErrorKind; file, line and trace of
         // the PHP caller, which #[php_class] alone leaves empty (§7.3).
+        $path = __DIR__ . '/nowhere.xlsx';
         $line = __LINE__ + 2;
         try {
-            Reader::open('/nowhere/a.xlsx');
+            Reader::open($path);
             self::fail('no exception');
         } catch (IoFailure $e) {
-            self::assertSame("cannot open '/nowhere/a.xlsx'", $e->getMessage());
+            self::assertSame("cannot open '$path'", $e->getMessage());
             self::assertSame(__FILE__, $e->getFile());
             self::assertSame($line, $e->getLine());
             self::assertSame('open', $e->getTrace()[0]['function'] ?? null);

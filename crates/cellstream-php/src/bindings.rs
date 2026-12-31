@@ -41,6 +41,14 @@ const _: () = {
     let _ = ext_php_rs::ffi::php_stream_filter_remove;
 };
 const _: unsafe extern "C" fn(*const c_char) -> c_int = ext_php_rs::ffi::php_check_open_basedir;
+const _: unsafe extern "C" fn(
+    *const c_char,
+    *mut c_char,
+    *const c_char,
+    usize,
+    c_int,
+) -> *mut c_char = ext_php_rs::ffi::expand_filepath_with_mode;
+const _: u32 = ext_php_rs::ffi::CWD_EXPAND;
 const _: u32 = ext_php_rs::ffi::REPORT_ERRORS;
 const _: u32 = ext_php_rs::ffi::PHP_STREAM_FREE_CLOSE;
 const _: u32 = ext_php_rs::ffi::PHP_STREAM_FLAG_NO_SEEK;

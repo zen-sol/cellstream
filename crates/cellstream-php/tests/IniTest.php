@@ -111,9 +111,11 @@ final class IniTest extends TestCase
     #[Group('test-hooks')]
     public function testASetTempDirIsTakenAsItIs(): void
     {
-        ini_set('cellstream.temp_dir', '/does/not/exist');
+        // On Windows a drive makes it absolute.
+        $dir = (\PHP_OS_FAMILY === 'Windows' ? 'C:' : '') . '/does/not/exist';
+        ini_set('cellstream.temp_dir', $dir);
 
-        self::assertSame('/does/not/exist', temp_dir());
+        self::assertSame($dir, temp_dir());
     }
 
     // Every PHP_OS but WINNT.
