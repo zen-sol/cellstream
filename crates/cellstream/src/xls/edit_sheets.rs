@@ -5,6 +5,7 @@
 
 use std::io::{self, Cursor, Read, Seek, SeekFrom, Write};
 
+use super::edit_removed::GoneSheets;
 use super::link_table::SELF_REFERENCING;
 use super::record::{Record, kind};
 use super::records::Records;
@@ -21,6 +22,9 @@ const SELECTED: u16 = 0x0600;
 
 /// A new Sheet.
 pub(super) struct NewSheet {
+    /// After those of the `BoundSheet8` records of the file, and of the new
+    /// ones before it.
+    pub(super) number: usize,
     /// Where its substream starts for the records of the file.
     pub(super) position: u64,
     bytes: Vec<u8>,
@@ -29,13 +33,14 @@ pub(super) struct NewSheet {
 }
 
 impl NewSheet {
-    /// The Sheet `name` of `options`, at `position`; `default_width` in
-    /// pixels is what `options` give with the Normal font of digits `digit`.
+    /// The Sheet `name` of `options`, with its `number`, at `position`;
+    /// `default_width` in pixels is what `options` give with the Normal font of
+    /// digits `digit`.
     pub(super) fn new(
         name: &str,
         options: SheetOptions<'_>,
         (default_width, digit): (u16, DigitWidth),
-        position: u64,
+        (number, position): (usize, u64),
         budget: &mut MemoryBudget,
     ) -> Result<Self> {
         let mut sheet = Sheet::new(name.into(), options.column_widths, default_width, digit)?;
@@ -54,6 +59,7 @@ impl NewSheet {
         let bound = bound_sheet(position, &summary)?;
         budget.reserve(bytes.len() + bound.data.len())?;
         Ok(Self {
+            number,
             position,
             bytes,
             bound,
@@ -109,15 +115,30 @@ impl Seek for Above<'_> {
     }
 }
 
-/// The new Sheets of a save, and what they change in the records of the file.
+/// The Sheet that the Workbook opens on.
+#[derive(Clone, Copy)]
+pub(super) struct Opens {
+    /// Its number.
+    pub(super) number: usize,
+    /// The position of its BOF.
+    pub(super) position: u64,
+}
+
+/// The new Sheets of a save and the removed ones, and what they change in the
+/// records of the file.
 #[derive(Default)]
 pub(super) struct AddedSheets {
     pub(super) new: Vec<NewSheet>,
     /// The `BoundSheet8` records of the file, after the last of which the new
     /// ones go.
     pub(super) of_file: usize,
-    /// The index of the new Sheet that the Workbook opens on, if one does.
-    pub(super) active: Option<usize>,
+    /// The Sheet that the Workbook opens on, if not that of the file.
+    pub(super) opens: Option<Opens>,
+    pub(super) gone: GoneSheets,
+    /// The first visible Sheet, and how many removed ones the first window has
+    /// selected.
+    pub(super) first: usize,
+    pub(super) selected: u16,
 }
 
 impl AddedSheets {
@@ -134,7 +155,7 @@ impl AddedSheets {
         first_window: bool,
         data: &mut Vec<u8>,
     ) -> Result<bool> {
-        if self.new.is_empty() {
+        if self.new.is_empty() && self.gone.is_empty() {
             return Ok(true);
         }
         match record {
@@ -142,28 +163,23 @@ impl AddedSheets {
             // no record beyond 4,112 Sheets.
             kind::RR_TAB_ID => {
                 let ids = data.as_chunks::<2>().0.iter();
-                let ids = ids.map(|&id| u16::from_le_bytes(id));
-                let mut last = ids.max().unwrap_or_default();
-                for _ in &self.new {
+                let ids: Vec<u16> = ids.map(|&id| u16::from_le_bytes(id)).collect();
+                let mut last = ids.iter().copied().max().unwrap_or_default();
+                let new = self.new.iter().map(|_| {
                     last = last.saturating_add(1);
-                    data.extend(last.to_le_bytes());
-                }
+                    last
+                });
+                let ids = ids.into_iter().enumerate();
+                let ids = ids.filter(|(number, _)| !self.gone.has(*number));
+                let ids = ids.map(|(_, id)| id).chain(new);
+                *data = ids.flat_map(u16::to_le_bytes).collect();
                 return Ok(data.len() / 2 <= usize::from(MAX_RR_TAB_ID_SHEETS));
             }
-            // 2.4.345 Window1: `itabCur` at 10 and `ctabSel` at 14.
-            kind::WINDOW1 if first_window && data.len() >= 16 => {
-                if let Some(active) = self.active {
-                    let active: u16 = fit(active, "itabCur")?;
-                    data[10..12].copy_from_slice(&active.to_le_bytes());
-                    data[14..16].copy_from_slice(&1_u16.to_le_bytes());
-                } else if get_u16(data, 10).is_some_and(|at| usize::from(at) >= self.of_file) {
-                    // Past the last Sheet it would now be a new one.
-                    data[10..12].fill(0);
-                }
-            }
+            kind::WINDOW1 if data.len() >= 16 => self.window(first_window, data)?,
             // 2.4.271 SupBook of this Workbook: `ctab`.
             kind::SUP_BOOK if get_u16(data, 2) == Some(SELF_REFERENCING) => {
-                let ctab: u16 = fit(self.of_file + self.new.len(), "ctab")?;
+                let of_file = self.of_file - self.gone.among(self.of_file);
+                let ctab: u16 = fit(of_file + self.new.len(), "ctab")?;
                 data[..2].copy_from_slice(&ctab.to_le_bytes());
             }
             _ => {}
@@ -171,12 +187,50 @@ impl AddedSheets {
         Ok(true)
     }
 
-    /// Deselects a Sheet of the file in the `data` of its first `Window2`,
-    /// when the Workbook opens on a new one: two selected would be a group.
-    pub(super) fn deselect(&self, data: &mut [u8]) {
-        if self.active.is_some() && data.len() >= 2 {
+    /// Changes the `data` of a [MS-XLS] 2.4.345 `Window1`: `itabCur` at 10,
+    /// `itabFirst` at 12 and `ctabSel` at 14.
+    fn window(&self, first_window: bool, data: &mut [u8]) -> Result<()> {
+        let of_file = |at| get_u16(data, at).map_or(0, usize::from);
+        let current = of_file(10);
+        // The tab in the place of a removed one, if not past the last.
+        let tabs = self.of_file - self.gone.among(self.of_file) + self.new.len();
+        let first = of_file(12);
+        let first = (first - self.gone.among(first)).min(tabs.saturating_sub(1));
+        let opens = self.opens.filter(|_| first_window);
+        let current = match opens {
+            Some(opens) => opens.number,
+            // Past the last Sheet it would now be a new one.
+            None if current >= self.of_file => 0,
+            None => current,
+        };
+        let current = self.gone.place(current).or(self.gone.place(self.first));
+        let current: u16 = fit(current.unwrap_or_default(), "itabCur")?;
+        let selected = get_u16(data, 14).unwrap_or_default();
+        let selected = match opens {
+            Some(_) => 1,
+            None if first_window && self.selected > 0 => {
+                selected.saturating_sub(self.selected).max(1)
+            }
+            None => selected,
+        };
+        data[10..12].copy_from_slice(&current.to_le_bytes());
+        if !self.gone.is_empty() {
+            data[12..14].copy_from_slice(&fit::<u16, _>(first, "itabFirst")?.to_le_bytes());
+        }
+        data[14..16].copy_from_slice(&selected.to_le_bytes());
+        Ok(())
+    }
+
+    /// Selects the Sheet at `top` in the `data` of its first `Window2` if the
+    /// Workbook opens on it, when that is not the Sheet of the file, or else
+    /// deselects it: two selected would be a group.
+    pub(super) fn select(&self, data: &mut [u8], top: u64) {
+        if let Some(opens) = self.opens
+            && data.len() >= 2
+        {
             let flags = get_u16(data, 0).unwrap_or_default() & !SELECTED;
-            data[..2].copy_from_slice(&flags.to_le_bytes());
+            let selected = if opens.position == top { SELECTED } else { 0 };
+            data[..2].copy_from_slice(&(flags | selected).to_le_bytes());
         }
     }
 

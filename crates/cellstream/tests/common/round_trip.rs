@@ -389,8 +389,8 @@ pub(crate) fn check_renamed(format: Format, workbook: &Workbook) -> Result<(), T
 }
 
 /// Removes the first Sheet of `workbook`, written in `format`, with an Editor:
-/// the others read back as they were, without any Cached Result, unless a
-/// Formula of theirs cites it (§9.6).
+/// the others read back as they were, without any Cached Result but in xls,
+/// unless a Formula of theirs cites it (§9.6).
 pub(crate) fn check_removed(format: Format, workbook: &Workbook) -> Result<(), TestCaseError> {
     let bytes = write(format, workbook).map_err(|error| fail("write", &error))?;
     let mut expected = read(format, bytes.clone()).map_err(TestCaseError::fail)?;
@@ -425,7 +425,9 @@ pub(crate) fn check_removed(format: Format, workbook: &Workbook) -> Result<(), T
         Some(0) => first_visible,
         active => active.map(|active| active - 1),
     };
-    expected.sheets.iter_mut().for_each(drop_cached_results);
+    if format != Format::Xls {
+        expected.sheets.iter_mut().for_each(drop_cached_results);
+    }
     let read = read(format, saved).map_err(TestCaseError::fail)?;
     for (expected, read) in expected.sheets.iter_mut().zip(&read.sheets) {
         // Nothing is left of a Cell of an array that had only its result.

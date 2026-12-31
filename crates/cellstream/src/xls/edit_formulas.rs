@@ -7,6 +7,7 @@ use std::collections::btree_map::Entry;
 
 use super::cell::{CachedResult, FormulaCell, array_record, formula_records, ptg_exp};
 use super::edit_cells::{Cells, Written};
+use super::edit_removed::{Cites, GoneSheets};
 use super::editor::CHANGE_ESTIMATE;
 use super::formula::{Compiled, FormulaContext, Holder, PTG_EXP, PTG_TBL, compile, unshare};
 use super::links::{Links, extern_sheet, sup_book};
@@ -498,25 +499,36 @@ pub(super) fn links_of(context: &FormulaContext) -> Links {
     Links::of_file(table.xti_count(), sheets)
 }
 
-/// The `ExternSheet` of the file with the new `XTI` of `links`, after a
-/// `SupBook` of the Workbook itself if the file has none ([MS-XLS] 2.4.271,
-/// 2.4.106).
+/// The `ExternSheet` of the file with the new `XTI` of `links` and without the
+/// `gone` Sheets, after a `SupBook` of the Workbook itself if the new ones find
+/// none ([MS-XLS] 2.4.271, 2.4.106); nothing if it does not change.
 ///
 /// # Errors
 ///
 /// [`ErrorKind::LimitExceeded`](crate::ErrorKind) for more Sheets or
 /// `SupBook` records than their field holds.
-pub(super) fn link_records(links: &Links, context: &FormulaContext) -> Result<Vec<Record>> {
+pub(super) fn link_records(
+    links: Option<&Links>,
+    gone: &GoneSheets,
+    context: &FormulaContext,
+) -> Result<Vec<Record>> {
     let (names, table) = context.links();
+    if !links.is_some_and(Links::adds) && (gone.is_empty() || table.xti_count() == 0) {
+        return Ok(Vec::new());
+    }
     let names: Vec<&str> = names.iter().map(String::as_str).collect();
     let (books, own) = table.books();
     let mut records = Vec::new();
-    if own.is_none() {
-        records.push(sup_book(names.len())?);
+    let new = links.filter(|links| links.adds());
+    if own.is_none() && new.is_some() {
+        records.push(sup_book(names.len() - gone.among(names.len()))?);
     }
     let mut data = vec![0; 2];
-    data.extend(table.xti_bytes());
-    links.entries(&names, fit(own.unwrap_or(books), "iSupBook")?, &mut data);
+    data.extend(table.xti_bytes(gone));
+    if let Some(links) = new {
+        let book = fit(own.unwrap_or(books), "iSupBook")?;
+        links.entries(&names, gone, book, &mut data);
+    }
     let count: u16 = fit((data.len() - 2) / 6, "cXTI")?;
     data[..2].copy_from_slice(&count.to_le_bytes());
     records.extend(extern_sheet(&data));
@@ -565,6 +577,11 @@ impl NewFormula {
             result,
             array,
         })
+    }
+
+    /// Whether it cites a removed Sheet, as `cites` knows them.
+    pub(super) fn cites_gone(&self, cites: &Cites) -> bool {
+        cites.has_gone(&self.compiled.rgce)
     }
 
     /// The heap bytes it holds, for the Memory Budget.

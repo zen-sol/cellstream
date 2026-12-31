@@ -203,20 +203,20 @@ final class EditorTest extends TestCase
         }
     }
 
-    /** @return iterable<string, array{string, \Closure(Editor): mixed}> */
-    public static function unsupported(): iterable
+    public function testASheetIsRemovedFromAnXls(): void
     {
-        // Spec §9.6: what comes later for a File Format.
-        yield 'remove in xls' => ['xls', static fn(Editor $e) => $e->removeSheet(0)];
-    }
+        $path = self::workbook(extension: 'xls');
+        $editor = Editor::open($path);
+        $editor->addSheet('Third');
+        $editor->setCell('A1', 'new');
+        $editor->removeSheet('First');
+        self::assertSame(['Second', 'Third'], $editor->sheetNames());
+        $editor->save();
 
-    /** @param \Closure(Editor): mixed $change */
-    #[DataProvider('unsupported')]
-    public function testAChangeThatAFileFormatDoesNotTakeYetIsUnsupported(string $extension, \Closure $change): void
-    {
-        $editor = Editor::open(self::workbook(extension: $extension));
-        $this->expectException(UnsupportedFormat::class);
-        $change($editor);
+        $reader = Reader::open($path);
+        self::assertSame(['Second', 'Third'], $reader->sheetNames());
+        self::assertSame('Second', $reader->activeSheet()->name);
+        self::assertSame(['new'], $reader->sheet('Third')->rows()->current());
     }
 
     public function testSaveOnAnotherPathLeavesTheFileOpened(): void

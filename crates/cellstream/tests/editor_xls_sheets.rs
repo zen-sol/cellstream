@@ -63,7 +63,7 @@ pub(crate) fn names(file: &[u8]) -> Vec<String> {
 }
 
 /// The Cells with something of the Sheet `sheet` of `file`.
-fn cells(file: &[u8], sheet: usize) -> Vec<(u32, u16, String)> {
+pub(crate) fn cells(file: &[u8], sheet: usize) -> Vec<(u32, u16, String)> {
     let mut reader = open(file.to_vec());
     reader.select_sheet(sheet).unwrap();
     let mut cells = Vec::new();
@@ -91,7 +91,7 @@ pub(crate) fn stream(file: &[u8], name: &str) -> Vec<u8> {
 
 /// The records of each substream of the Workbook of `file`, the Globals one
 /// first, without those of the substreams inside them.
-fn substreams(file: &[u8]) -> Vec<Vec<(u16, Vec<u8>)>> {
+pub(crate) fn substreams(file: &[u8]) -> Vec<Vec<(u16, Vec<u8>)>> {
     let bytes = stream(file, "Workbook");
     let mut all: Vec<Vec<(u16, Vec<u8>)>> = Vec::new();
     let (mut at, mut depth) = (0, 0_usize);
@@ -121,7 +121,7 @@ fn of(records: &[(u16, Vec<u8>)], kind: u16) -> impl Iterator<Item = &[u8]> {
     found.map(|record| record.1.as_slice())
 }
 
-fn words(data: &[u8]) -> Vec<u16> {
+pub(crate) fn words(data: &[u8]) -> Vec<u16> {
     let pairs = data.as_chunks::<2>().0.iter();
     pairs.map(|&pair| u16::from_le_bytes(pair)).collect()
 }

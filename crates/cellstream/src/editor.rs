@@ -37,11 +37,6 @@ impl OpenedPath {
     }
 }
 
-/// The error of `format`, whose Sheets cannot be changed yet.
-fn no_sheets(format: &str) -> Error {
-    not_yet("Sheets", format)
-}
-
 fn not_yet(what: &str, format: &str) -> Error {
     let why = format!("changing the {what} of an existing {format} is not supported yet");
     Error::new(ErrorKind::UnsupportedFormat, why)
@@ -200,14 +195,14 @@ impl<R: Read + Seek> Editor<R> {
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::UnsupportedFormat`] for xls, for now, and those of
-    /// [`xlsx::Editor::remove_sheet`] and [`ods::Editor::remove_sheet`].
+    /// Those of [`xlsx::Editor::remove_sheet`], [`ods::Editor::remove_sheet`]
+    /// and [`xls::Editor::remove_sheet`].
     pub fn remove_sheet<'a>(&mut self, sheet: impl Into<SheetSelector<'a>>) -> Result<()> {
         match self {
             Self::Xlsx(editor) => editor.remove_sheet(sheet),
             Self::Ods(editor) => editor.remove_sheet(sheet),
-            Self::Xls(_) => Err(no_sheets("xls")),
-            Self::Csv(_) => Err(no_sheets("csv")),
+            Self::Xls(editor) => editor.remove_sheet(sheet),
+            Self::Csv(_) => Err(not_yet("Sheets", "csv")),
         }
     }
 

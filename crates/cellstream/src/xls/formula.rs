@@ -7,7 +7,7 @@ mod compiler;
 pub(super) use compiler::{Compiled, Holder, compile};
 mod decompiler;
 use decompiler::decompile;
-pub(super) use decompiler::{FormulaContext, unshare};
+pub(super) use decompiler::{Citation, FormulaContext, unshare, visit_citations};
 #[rustfmt::skip]
 mod ftab;
 mod ptg;

@@ -57,6 +57,9 @@ pub(super) const ISECT: u8 = 0x0F;
 pub(super) const UNION: u8 = 0x10;
 /// 2.5.198.83 `PtgRange`.
 pub(super) const RANGE: u8 = 0x11;
+/// 2.5.198.50 `PtgElfLel` and the other labels of the natural language
+/// Formulas, told apart by their second byte.
+pub(super) const ELF: u8 = 0x18;
 /// 2.5.198.36 `PtgAttrIf`, 2.5.198.35 `PtgAttrGoto` and the other
 /// `PtgAttr` tokens, told apart by their second byte.
 pub(super) const ATTR: u8 = 0x19;

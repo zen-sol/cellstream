@@ -18,7 +18,8 @@ use super::edit_cells::{Cells, SheetEdit, Written, survey};
 use super::edit_formulas::{NewFormula, link_records, links_of};
 use super::edit_names::NewNames;
 use super::edit_properties::NewTitles;
-use super::edit_sheets::{AddedSheets, NewSheet};
+use super::edit_removed::{Before, Cites, GoneSheets, Removal, cites_gone};
+use super::edit_sheets::{AddedSheets, NewSheet, Opens};
 use super::edit_strings::{NewStrings, StringsEdit, read_globals, scan};
 use super::edit_styles::NewStyles;
 use super::links::Links;
@@ -29,6 +30,7 @@ use super::rewrite::{Changes, Edits, Moves};
 use super::sheet::{GRID, MAX_COLUMN, MAX_ROW};
 use super::styles::Styles;
 use super::stylesheet::RunFonts;
+use super::unread::VBA_STORAGE;
 use super::{edit_properties, edit_widths};
 use crate::cfb::{
     CompoundFile, Storage, Stream, StreamEntry, StreamReader, check_names, compare_names,
@@ -58,6 +60,7 @@ use crate::xlsx::edit_properties::PropertyEdit;
 use crate::xlsx::edit_strings::Text;
 use crate::xlsx::edit_styles::{EDIT_ESTIMATE, Patch, StyleEdit};
 use crate::xlsx::edit_widths::{NewWidths, give_widths};
+use crate::xlsx::{first_worksheet, without_sheet};
 use crate::zip_archive::CHUNK;
 use crate::{
     CellInput, CellRange, DocumentProperties, EditOptions, Error, ErrorKind, Font, Format,
@@ -113,8 +116,17 @@ pub struct Editor<R> {
     /// which one is active.
     new_sheets: Vec<NewSheet>,
     active: ActiveSheet,
-    /// The Sheets renamed, in order, and the new names of those of the file by
-    /// the number of their `BoundSheet8`.
+    /// How many `BoundSheet8` records the file has, also of a kind that
+    /// `sheets` leaves out, and the number of each Sheet: that of its record,
+    /// where those of the new Sheets come after them.
+    of_file: usize,
+    numbers: Vec<usize>,
+    /// The removed Sheets, and by number those of the file: the position of
+    /// the BOF, and whether it is a worksheet.
+    gone: GoneSheets,
+    gone_of_file: BTreeMap<usize, (u64, bool)>,
+    /// The Sheets renamed or removed, in order, and the new names of those of
+    /// the file by their number.
     renames: Renames,
     new_names: BTreeMap<usize, String>,
     /// The bytes of the new Sheets and names in the Memory Budget.
@@ -161,7 +173,7 @@ impl<R> fmt::Debug for Editor<R> {
 /// The streams and storages with records that any encryption of an xls
 /// encrypts where they are, besides the Workbook ([MS-XLS] 2.2.10): the
 /// pivot caches and the revisions.
-const PIVOT_CACHES: &str = "_SX_DB_CUR";
+pub(super) const PIVOT_CACHES: &str = "_SX_DB_CUR";
 const REVISIONS: &str = "Revision Log";
 
 /// Where the bytes of a stream to save come from.
@@ -174,6 +186,10 @@ enum Part {
 
 /// The streams to save, each with its path.
 type Parts = Vec<(String, Part)>;
+
+fn visible(sheet: &SheetInfo) -> bool {
+    sheet.visibility() == SheetVisibility::Visible
+}
 
 /// The first name of `path`.
 fn top(path: &str) -> &str {
@@ -316,20 +332,25 @@ impl<R: Read + Seek> Editor<R> {
                  save it without one before editing it",
             ));
         }
-        // Spec §9.6: the first visible worksheet, or the first of all.
-        let sheets = &reader.sheets;
-        let worksheet = |s: &SheetInfo| s.kind() == SheetKind::Worksheet;
-        let current = sheets
-            .iter()
-            .position(|s| worksheet(s) && s.visibility() == SheetVisibility::Visible)
-            .or_else(|| sheets.iter().position(worksheet));
-        // Every `BoundSheet8`, also those of a kind that `sheets` leaves out.
-        let active = ActiveSheet::after(reader.formulas.links().0.len());
+        let current = first_worksheet(&reader.sheets);
+        let (names, _) = reader.formulas.links();
+        let of_file = names.len();
+        let mut bounds = names.iter().enumerate();
+        let numbers = reader.sheets.iter().map(|sheet| {
+            let bound = bounds.find(|(_, name)| *name == sheet.name());
+            bound.map(|(number, _)| number)
+        });
+        let numbers = numbers.collect::<Option<_>>();
+        let numbers = numbers.ok_or_else(|| broken("a Sheet has no BoundSheet8"))?;
         Ok(Self {
             reader,
             current,
             new_sheets: Vec::new(),
-            active,
+            active: ActiveSheet::after(of_file),
+            of_file,
+            numbers,
+            gone: GoneSheets::default(),
+            gone_of_file: BTreeMap::new(),
             renames: Renames::default(),
             new_names: BTreeMap::new(),
             new_charge: Charge::default(),
@@ -428,7 +449,8 @@ impl<R: Read + Seek> Editor<R> {
         self.poisoned.check()?;
         let reader = &mut *self.reader;
         let (names, _) = reader.formulas.links();
-        if names.len() >= MAX_SHEETS {
+        let number = names.len();
+        if number - self.gone.among(number) >= MAX_SHEETS {
             let why = "a Workbook holds at most 32,767 Sheets in xls";
             return Err(Error::new(ErrorKind::LimitExceeded, why));
         }
@@ -441,14 +463,17 @@ impl<R: Read + Seek> Editor<R> {
         let position = if let Some(last) = self.new_sheets.last() {
             last.end()
         } else {
-            let of_file = reader.positions.iter().max().map_or(0, |&at| at + 1);
+            let gone = self.gone_of_file.values().map(|(position, _)| position);
+            let of_file = reader.positions.iter().chain(gone).max();
+            let of_file = of_file.map_or(0, |&at| at + 1);
             reader.stream.records.stream_len()?.max(of_file)
         };
         let budget = &mut reader.budget;
         // Its name, here and for the Formulas, and what is kept of it.
         let bytes = size_of::<NewSheet>() + size_of::<SheetInfo>() + 2 * name.len();
         self.new_charge.add(budget, bytes)?;
-        let new = NewSheet::new(name, options, (default, digit), position, budget)?;
+        let place = (number, position);
+        let new = NewSheet::new(name, options, (default, digit), place, budget)?;
         let formulas = Arc::get_mut(&mut reader.formulas)
             .ok_or_else(|| broken("the Formulas of the file are being read"))?;
         formulas.add_sheet(name.to_owned());
@@ -457,6 +482,7 @@ impl<R: Read + Seek> Editor<R> {
             .sheets
             .push(SheetInfo::new(name.to_owned(), options.visibility));
         reader.positions.push(position);
+        self.numbers.push(number);
         self.new_sheets.push(new);
         self.active = active;
         self.current = Some(sheet);
@@ -527,22 +553,11 @@ impl<R: Read + Seek> Editor<R> {
         if old == new_name {
             return Ok(());
         }
-        // `sheets` leaves out those of an unknown kind; only a broken file has
-        // the same name twice.
         let (names, _) = reader.formulas.links();
-        let before = reader.sheets.iter().take(index);
-        let before = before.filter(|sheet| sheet.name() == old).count();
-        let mut same = names.iter().enumerate().filter(|(_, name)| **name == old);
-        let bound = same.nth(before).map(|(bound, _)| bound);
-        let bound = bound.ok_or_else(|| broken("a Sheet has no BoundSheet8"))?;
+        let bound = self.numbers.get(index).copied().unwrap_or(usize::MAX);
         let others = names.iter().enumerate().filter(|(at, _)| *at != bound);
         check_sheet_name(new_name, others.map(|(_, name)| name.as_str()))?;
-        let of_file = names.len() - self.new_sheets.len();
-
-        let new_bound = match bound.checked_sub(of_file) {
-            Some(new) => Some((new, short_xl_unicode_string(new_name)?)),
-            None => None,
-        };
+        let new_bound = short_xl_unicode_string(new_name)?;
         let budget = &mut reader.budget;
         // Also its name here, for the Formulas and in its `BoundSheet8`.
         let bytes = Renames::estimate(&old, new_name) + 4 * new_name.len();
@@ -553,10 +568,9 @@ impl<R: Read + Seek> Editor<R> {
         let formulas = Arc::get_mut(&mut reader.formulas)
             .ok_or_else(|| broken("the Formulas of the file are being read"))?;
         formulas.rename_sheet(bound, new_name.to_owned());
-        if let Some((new, name)) = new_bound {
-            if let Some(sheet) = self.new_sheets.get_mut(new) {
-                sheet.rename(&name);
-            }
+        let mut new_sheets = self.new_sheets.iter_mut();
+        if let Some(sheet) = new_sheets.find(|sheet| sheet.number == bound) {
+            sheet.rename(&new_bound);
         } else {
             self.new_names.insert(bound, new_name.to_owned());
         }
@@ -564,6 +578,121 @@ impl<R: Read + Seek> Editor<R> {
             sheet.rename(new_name.to_owned());
         }
         self.renames.push(&old, new_name);
+        Ok(())
+    }
+
+    /// Removes the Sheet `sheet`, of any kind and also a new one, with all that
+    /// is in it: [`sheets`](Self::sheets) loses it at once, and those after it
+    /// go down by one index. If it was the current one, the first visible
+    /// worksheet is from now on, or the first worksheet if all are hidden. If
+    /// the Workbook opened on it, it opens on the first visible Sheet.
+    ///
+    /// What cites the Sheet elsewhere is never left broken:
+    /// [`save`](Self::save) refuses to remove a Sheet that a Formula of another
+    /// one cites, or a data validation, a conditional format, a chart, a
+    /// control, a consolidation or a pivot table. It looks at the Workbook with
+    /// all its changes: a Formula that [`set_cell`](Self::set_cell) replaces,
+    /// before or after this call, does not count. A defined name that cites
+    /// only the Sheet goes with it, unless something uses it; a range of Sheets
+    /// that starts or ends at it, as in `SUM(Data:End!A1)`, has those left.
+    /// Links to it and texts, as in `INDIRECT("Data!A1")`, stay and lead
+    /// nowhere.
+    ///
+    /// The program that opens the file saved recalculates it, as after a
+    /// change of a Value.
+    ///
+    /// # Errors
+    ///
+    /// - [`ErrorKind::Usage`] for no such Sheet, and for the last one that is
+    ///   visible;
+    /// - [`ErrorKind::MemoryBudgetExceeded`] if the change does not fit.
+    ///
+    /// [`save`](Self::save) gives [`ErrorKind::EditRefused`] also for a
+    /// Workbook with VBA macros, whose project keeps a module for each Sheet,
+    /// for a shared one, and for a Formula that cannot be read.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use std::io::Cursor;
+    ///
+    /// use cellstream::{CellInput, EditOptions, ErrorKind, SaveOptions, WriteOptions};
+    ///
+    /// let mut writer = cellstream::xls::Writer::create(Vec::new(), WriteOptions::default())?;
+    /// writer.start_sheet("Data", &[])?;
+    /// writer.start_sheet("Summary", &[])?;
+    /// writer.add_row(0, [(0, CellInput::new(1.0).with_formula("=Data!A1"))], None)?;
+    /// let file = Cursor::new(writer.finish()?);
+    ///
+    /// let mut editor = cellstream::xls::Editor::open(file.clone(), EditOptions::default())?;
+    /// editor.remove_sheet("Data")?;
+    /// assert_eq!(editor.sheets()[0].name(), "Summary");
+    /// // Summary!A1 cites it.
+    /// let error = editor.save(Vec::new(), SaveOptions::default()).unwrap_err();
+    /// assert_eq!(error.kind(), ErrorKind::EditRefused);
+    ///
+    /// let mut editor = cellstream::xls::Editor::open(file, EditOptions::default())?;
+    /// editor.remove_sheet("Data")?;
+    /// editor.set_cell(0, 0, CellInput::new(1.0))?;
+    /// editor.save(Vec::new(), SaveOptions::default())?;
+    /// # Ok::<(), cellstream::Error>(())
+    /// ```
+    pub fn remove_sheet<'a>(&mut self, sheet: impl Into<SheetSelector<'a>>) -> Result<()> {
+        self.poisoned.check()?;
+        let reader = &mut *self.reader;
+        let index = find_sheet(&reader.sheets, sheet.into())?;
+        let mut others = reader.sheets.iter().enumerate();
+        if !others.any(|(at, sheet)| at != index && visible(sheet)) {
+            return Err(Error::new(
+                ErrorKind::Usage,
+                "the last visible Sheet of the Workbook cannot be removed",
+            ));
+        }
+        let name = reader.sheets.get(index).map_or("", SheetInfo::name);
+        let number = self.numbers.get(index).copied().unwrap_or_default();
+        let no_name = GoneSheets::name(number);
+        let budget = &mut reader.budget;
+        let estimate = Renames::estimate(name, &no_name) + 4 * no_name.len();
+        self.new_charge.add(budget, estimate)?;
+        if let Some(links) = &mut self.links {
+            links.rename(name, &no_name, budget)?;
+        }
+        let formulas = Arc::get_mut(&mut reader.formulas)
+            .ok_or_else(|| broken("the Formulas of the file are being read"))?;
+        formulas.rename_sheet(number, no_name);
+
+        self.numbers.remove(index);
+        let info = reader.sheets.remove(index);
+        let position = reader.positions.remove(index);
+        self.renames.remove(info.name(), number);
+        self.gone.insert(number);
+        if number < self.of_file {
+            let worksheet = info.kind() == SheetKind::Worksheet;
+            self.gone_of_file.insert(number, (position, worksheet));
+            self.new_names.remove(&number);
+        }
+        self.new_sheets.retain(|sheet| sheet.number != number);
+        self.active.remove(number);
+        self.current = match self.current {
+            Some(current) if current == index => first_worksheet(&reader.sheets),
+            Some(current) if current > index => Some(current - 1),
+            current => current,
+        };
+
+        // Its changes go, and those of the Sheets after it take their index.
+        let cells = without_sheet(&mut self.changes, index).unwrap_or_default();
+        let cells = cells.values().map(|value| CHANGE_ESTIMATE + bytes(value));
+        budget.release(cells.sum());
+        without_sheet(&mut self.added, index);
+        without_sheet(&mut self.widths, index);
+        if let Some((_, mut charge)) = without_sheet(&mut self.merges, index) {
+            charge.clear(budget);
+        }
+        self.style_edits.retain_mut(|edit| {
+            let stays = edit.sheet != index;
+            edit.sheet -= usize::from(edit.sheet > index);
+            stays
+        });
         Ok(())
     }
 
@@ -1075,7 +1204,10 @@ impl<R: Read + Seek> Editor<R> {
         let sheets = &self.reader.sheets;
         let (of_file, new) = sheets.split_at(sheets.len() - self.new_sheets.len());
         let worksheets = of_file.iter().filter(|s| s.kind() == SheetKind::Worksheet);
+        let gone = self.gone_of_file.iter();
+        let gone = gone.filter(|(_, (_, worksheet))| *worksheet);
         let titles = NewTitles {
+            gone: gone.map(|(number, _)| *number).collect(),
             renames: &self.renames,
             worksheets: worksheets.map(SheetInfo::name).collect(),
             new: new.iter().map(SheetInfo::name).collect(),
@@ -1168,8 +1300,9 @@ impl<R: Read + Seek> Editor<R> {
             let tree = (&mut storages, &mut streams);
             unpack(stream.compound_file_mut(), &key, tree, &mut charge, budget)?;
         }
+        let removal = self.find_removed((&mut storages, &mut streams), &mut charge)?;
         self.change_properties(&mut streams, &mut charge)?;
-        let changes = self.changed_sheets(&mut charge)?;
+        let changes = self.changed_sheets(removal, &mut charge)?;
         let stream = &mut self.reader.stream;
         let budget = &mut self.reader.budget;
         // In clear, the Workbook loses its FilePass; it moves too with changes.
@@ -1221,13 +1354,64 @@ impl<R: Read + Seek> Editor<R> {
             .map_err(|error| Error::io("cannot write the output", error.into_error()))
     }
 
+    /// Finds what goes with the removed Sheets of the file, `None` without any,
+    /// and takes their objects and pivot caches out of `storages` and
+    /// `streams`.
+    fn find_removed(
+        &mut self,
+        (storages, streams): (&mut Vec<Storage>, &mut Parts),
+        charge: &mut Charge,
+    ) -> Result<Option<Removal>> {
+        if self.gone.is_empty() {
+            return Ok(None);
+        }
+        let reader = &mut *self.reader;
+        let names = reader.sheets.iter().map(|sheet| sheet.name().to_owned());
+        self.renames.sheets = self.numbers.iter().copied().zip(names).collect();
+        if self.gone_of_file.is_empty() {
+            return Ok(None);
+        }
+        let is = |path: &str, name| compare_names(path, name).is_eq();
+        let why = if storages.iter().any(|s| is(s.path(), VBA_STORAGE)) {
+            Some("has macros, whose project keeps a module for each Sheet")
+        } else if streams.iter().any(|(path, _)| is(path, REVISIONS)) {
+            Some("is shared, and the history of its changes cites the Sheets")
+        } else {
+            None
+        };
+        if let Some(why) = why {
+            let why = format!("no Sheet can be removed: the Workbook {why}");
+            return Err(Error::new(ErrorKind::EditRefused, why));
+        }
+        // A broken file can have two Sheets in one place.
+        let positions = self.gone_of_file.values().map(|(position, _)| *position);
+        let positions = positions.filter(|at| !reader.positions.contains(at));
+        let before = Before {
+            context: &reader.formulas,
+            gone: &self.gone,
+            positions: positions.collect(),
+            sheets: sheet_names(&reader.positions, &reader.sheets),
+            first: first_visible(&reader.sheets, &self.numbers),
+        };
+        let (records, budget) = (&mut reader.stream.records, &mut reader.budget);
+        let removal = Removal::read(records, before, &mut self.renames, charge, budget)?;
+        streams.retain(|(path, _)| !removal.has_path(path));
+        let caches = streams.iter().any(|(path, _)| is(top(path), PIVOT_CACHES));
+        storages.retain(|storage| {
+            let empty = removal.has_caches() && !caches && is(storage.path(), PIVOT_CACHES);
+            !(empty || removal.has_path(storage.path()))
+        });
+        Ok(Some(removal))
+    }
+
     /// Reads what the changes need: the Styles, each changed Sheet, and the
-    /// Shared Strings Table if texts are added or may go.
+    /// Shared Strings Table if texts are added or may go; `removal` is what
+    /// goes with the removed Sheets.
     #[expect(
         clippy::too_many_lines,
         reason = "one step after the other on each changed Sheet"
     )]
-    fn changed_sheets(&mut self, charge: &mut Charge) -> Result<Changes> {
+    fn changed_sheets(&mut self, removal: Option<Removal>, charge: &mut Charge) -> Result<Changes> {
         let reader = &mut *self.reader;
         let (records, budget) = (&mut reader.stream.records, &mut reader.budget);
         let mut changes = std::mem::take(&mut self.changes);
@@ -1244,13 +1428,12 @@ impl<R: Read + Seek> Editor<R> {
         }
         let renames = std::mem::take(&mut self.renames);
         let new_names = std::mem::take(&mut self.new_names);
-        let titles = reader.sheets.iter().map(|s| s.name().to_owned());
-        let sheets: BTreeMap<_, _> = reader.positions.iter().copied().zip(titles).collect();
-        if changes.is_empty() {
+        let sheets = sheet_names(&reader.positions, &reader.sheets);
+        if changes.is_empty() && removal.is_none() {
             let recalculate = !renames.is_empty();
             let names = (recalculate).then(|| {
                 let names = (new_names, renames);
-                NewNames::read(records, names, sheets, charge, budget)
+                NewNames::read(records, names, (sheets, None), charge, budget)
             });
             return Ok(Changes {
                 recalculate,
@@ -1260,16 +1443,15 @@ impl<R: Read + Seek> Editor<R> {
         }
         // Spec §9.6: a change of a Value or a Formula, not of a Style alone,
         // and every added row.
-        // A new Sheet and a new name count too (E6).
+        // A new Sheet, a new name and a removed Sheet count too (E6).
         let recalculate = !added.is_empty()
             || !new_sheets.is_empty()
             || !renames.is_empty()
             || changes.values().any(|cells| !cells.is_empty());
-        let links = self.links.as_ref().filter(|links| links.adds());
-        let links = links
-            .map(|links| link_records(links, &reader.formulas))
-            .transpose()?
-            .unwrap_or_default();
+        if !self.gone.is_empty() {
+            let cites = Cites::new(&reader.formulas, self.links.as_ref(), &self.gone);
+            check_cites(&changes, &reader.sheets, &cites)?;
+        }
         let sheets = Rc::new(sheets);
         let mut styles = NewStyles::new(
             std::mem::take(&mut self.style_edits),
@@ -1281,8 +1463,9 @@ impl<R: Read + Seek> Editor<R> {
         let mut texts = changes.values().flat_map(BTreeMap::values);
         let adds = texts.any(|value| matches!(value, Written::Text(_)))
             || added.values().any(|rows| rows.texts);
-        let links = (!links.is_empty()).then_some((globals.links, links));
-        let (mut edits, mut replaced) = (Edits::new(), 0_u32);
+        let links_at = globals.links;
+        let labels = removal.as_ref().map_or(0, |removal| removal.labels);
+        let (mut edits, mut replaced) = (Edits::new(), labels);
         for (sheet, cells) in changes {
             let position = reader.positions.get(sheet).copied();
             let name = reader.sheets.get(sheet).map_or("", SheetInfo::name);
@@ -1326,7 +1509,7 @@ impl<R: Read + Seek> Editor<R> {
         let formulas = &reader.formulas;
         let mut formula = |(text, known): (&str, usize), cached, budget: &mut MemoryBudget| {
             let links = links_of_new.get_or_insert_with(|| links_of(formulas));
-            let text = renamed(text, &renames, known);
+            let text = renamed(text, &renames, known)?;
             NewFormula::new(&text, cached, sheets_of, links, budget)
         };
         for (&position, edit) in &mut edits {
@@ -1362,9 +1545,23 @@ impl<R: Read + Seek> Editor<R> {
             }
             None => None,
         };
+        // Now that every new Formula has its links.
+        let links = link_records(self.links.as_ref(), &self.gone, &reader.formulas)?;
+        let links = (!links.is_empty()).then_some((links_at, links));
         let names = (!renames.is_empty()).then(|| {
             let names = (new_names, renames);
-            NewNames::read(records, names, (*sheets).clone(), charge, budget)
+            let sheets = ((*sheets).clone(), removal.as_ref());
+            NewNames::read(records, names, sheets, charge, budget)
+        });
+        let first = first_visible(&reader.sheets, &self.numbers);
+        let left = removal.as_ref().map(|removal| removal.opens_on);
+        let left = left.filter(|&number| self.gone.has(number));
+        let opens = self.active.chosen().or(left.map(|_| first));
+        let opens = opens.map(|number| {
+            let index = self.numbers.iter().position(|&at| at == number);
+            let position = index.and_then(|index| reader.positions.get(index));
+            let position = position.copied().unwrap_or_default();
+            Opens { number, position }
         });
         Ok(Changes {
             edits,
@@ -1373,11 +1570,15 @@ impl<R: Read + Seek> Editor<R> {
             recalculate,
             links,
             sheets: AddedSheets {
-                of_file: reader.formulas.links().0.len() - new_sheets.len(),
-                active: self.active.chosen(),
+                of_file: self.of_file,
+                opens,
                 new: new_sheets,
+                first,
+                selected: removal.as_ref().map_or(0, |removal| removal.selected),
+                gone: std::mem::take(&mut self.gone),
             },
             names: names.transpose()?,
+            removal,
         })
     }
 
@@ -1446,11 +1647,50 @@ impl<R: Read + Seek> Editor<R> {
 /// `text`, a Formula given after the first `known` of `renames`, with the
 /// Sheets that it cites under their names of now. It was compiled then, so it
 /// can be read.
-fn renamed<'a>(text: &'a str, renames: &Renames, known: usize) -> Cow<'a, str> {
+///
+/// # Errors
+///
+/// [`ErrorKind::EditRefused`] for a Formula that cites a removed Sheet.
+fn renamed<'a>(text: &'a str, renames: &Renames, known: usize) -> Result<Cow<'a, str>> {
     match rename_sheets(text.strip_prefix('=').unwrap_or(text), renames, known) {
-        Ok(Cited::New(new)) => format!("={new}").into(),
-        _ => text.into(),
+        Ok(Cited::New(new)) => Ok(format!("={new}").into()),
+        Ok(Cited::Gone) => Err(cites_gone("the Formula")),
+        _ => Ok(text.into()),
     }
+}
+
+/// The names of `sheets` by their `positions` in the stream.
+fn sheet_names(positions: &[u64], sheets: &[SheetInfo]) -> BTreeMap<u64, String> {
+    let names = sheets.iter().map(|sheet| sheet.name().to_owned());
+    positions.iter().copied().zip(names).collect()
+}
+
+/// The number, one of `numbers`, of the first visible one of `sheets`.
+fn first_visible(sheets: &[SheetInfo], numbers: &[usize]) -> usize {
+    let found = sheets.iter().zip(numbers).find(|(sheet, _)| visible(sheet));
+    found.map_or(0, |(_, number)| *number)
+}
+
+/// Checks that no new Formula of `changes`, those of each of `sheets`, cites a
+/// removed Sheet, as `cites` knows them.
+fn check_cites(
+    changes: &BTreeMap<usize, Cells>,
+    sheets: &[SheetInfo],
+    cites: &Cites,
+) -> Result<()> {
+    for (&sheet, cells) in changes {
+        for (&(row, column), value) in cells {
+            if let Written::Formula(formula) = value
+                && formula.cites_gone(cites)
+            {
+                let name = sheets.get(sheet).map_or("", SheetInfo::name);
+                let at = Location::default().with_sheet(name);
+                let at = at.with_row(row.into()).with_column(column);
+                return Err(cites_gone("the Formula").with_location(at));
+            }
+        }
+    }
+    Ok(())
 }
 
 /// The changed Cells of a Sheet and whether rows are added, its merges and

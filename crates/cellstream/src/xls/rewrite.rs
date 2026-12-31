@@ -13,6 +13,7 @@ use std::io::{self, Read, Seek, Write};
 
 use super::edit_cells::{Output, SheetEdit, SheetPass, check_formats};
 use super::edit_names::{NewNames, pieces};
+use super::edit_removed::{Met, Removal};
 use super::edit_sheets::AddedSheets;
 use super::edit_strings::StringsEdit;
 use super::edit_styles::NewStyles;
@@ -44,8 +45,10 @@ pub(super) struct Changes {
     pub(super) links: Option<(u64, Vec<Record>)>,
     /// The new Sheets, which go after those of the file.
     pub(super) sheets: AddedSheets,
-    /// The Sheets with a new name, if any.
+    /// The Sheets with a new name, or removed, if any.
     pub(super) names: Option<NewNames>,
+    /// What goes with the removed Sheets of the file, if any.
+    pub(super) removal: Option<Removal>,
 }
 
 impl Changes {
@@ -74,6 +77,7 @@ struct At {
     bounds: usize,
     windows: usize,
     window_seen: bool,
+    met: Met,
 }
 
 /// Spec §9.6: `RecalcId` ([MS-XLS] 2.4.215) with `dwBuild` 0, and `CalcMode`
@@ -245,6 +249,7 @@ impl Moves {
             links,
             sheets,
             names,
+            removal,
         } = &self.changes;
         let mut styles = styles.as_ref().map(RefCell::borrow_mut);
         // The substreams open now.
@@ -280,6 +285,13 @@ impl Moves {
                 at.top = at.old;
                 at.window_seen = false;
             }
+            if removal
+                .as_ref()
+                .is_some_and(|gone| gone.has_substream(at.top))
+            {
+                Self::skip(records, record, at, strings.as_ref(), depth == 0)?;
+                continue;
+            }
             // The Globals Substream is the first one.
             let strings = strings.as_ref().filter(|_| outer > 0);
             let in_globals = at.top == 0 && outer == 1;
@@ -302,7 +314,11 @@ impl Moves {
             // [MS-XLS] 2.4.117: a stream in clear has no FilePass. An `ExtSST`
             // is written again after new Strings, an `ExternSheet` with new
             // entries.
-            let mut kept = record != kind::FILE_PASS
+            let goes = removal
+                .as_ref()
+                .is_some_and(|removal| in_globals && removal.goes(record, &mut at.met, at.bounds));
+            let mut kept = !goes
+                && record != kind::FILE_PASS
                 && (record != kind::EXT_SST || globals.is_none())
                 && (record != kind::EXTERN_SHEET || links.is_none());
             // The first of each Sheet of the file, in the first window.
@@ -324,8 +340,11 @@ impl Moves {
                     if kept {
                         self.relocate(record, &mut at.data);
                     }
-                    if let Some(names) = names {
-                        names.record(record, &mut at.data, (at.top, at.bounds))?;
+                    if let Some(names) = names
+                        && !goes
+                    {
+                        let place = (at.top, at.bounds);
+                        kept &= names.record(record, &mut at.data, place)?;
                     }
                     // [MS-XLS] 2.4.21 BOF `dt`: 0x0040 for a macro sheet.
                     if outer == 0 {
@@ -339,10 +358,8 @@ impl Moves {
                         kept = kept && sheets.globals(record, first, &mut at.data)?;
                         at.windows += usize::from(record == kind::WINDOW1);
                     }
-                    // A new Sheet is written selected or not.
-                    let of_file = sheets.new.first().is_none_or(|new| at.top < new.position);
-                    if first_window2 && of_file {
-                        sheets.deselect(&mut at.data);
+                    if first_window2 {
+                        sheets.select(&mut at.data, at.top);
                     }
                     if let Some(styles) = &mut styles
                         && outer > 0
@@ -371,6 +388,12 @@ impl Moves {
                             kept = stays;
                         }
                     }
+                    if let Some(removal) = removal
+                        && kept
+                        && outer > 0
+                    {
+                        removal.change(record, &mut at.data, at.top)?;
+                    }
                     if kept {
                         each(at.old, at.new, budget)?;
                     }
@@ -381,6 +404,9 @@ impl Moves {
                     }
                 }
                 let drawing = names.as_ref().and_then(|names| names.drawing(at.old));
+                let removal = removal.as_ref().filter(|_| in_globals);
+                let kept =
+                    kept && removal.is_none_or(|gone| gone.change_fragment(at.old, &mut at.data));
                 at.old += len;
                 if let Some(written) = replaced {
                     at.new += written;
@@ -417,6 +443,30 @@ impl Moves {
             {
                 at.db_cells.insert(position, sheet.db_cells);
             }
+        }
+        Ok(())
+    }
+
+    /// Leaves out the `record` of a removed Sheet, the `last` one or not, whose
+    /// texts `strings` sees go.
+    fn skip<R: Read + Seek>(
+        records: &mut Records<R>,
+        record: u16,
+        at: &mut At,
+        strings: Option<&StringsEdit>,
+        last: bool,
+    ) -> Result<()> {
+        at.data.resize(records.left(), 0);
+        records.read(&mut at.data)?;
+        at.old += 4 + at.data.len() as u64;
+        if let Some(strings) = strings
+            && record == kind::LABEL_SST
+        {
+            strings.label(&at.data, false, at.top)?;
+        }
+        // What follows the last EOF may not be a record.
+        while !last && records.next_fragment()? {
+            at.old += 4 + records.left() as u64;
         }
         Ok(())
     }

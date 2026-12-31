@@ -265,7 +265,7 @@ fn write_failed(error: io::Error) -> Error {
 }
 
 /// The first visible worksheet of `sheets`, or the first of all (spec §9.6).
-fn first_worksheet(sheets: &[SheetInfo]) -> Option<usize> {
+pub(crate) fn first_worksheet(sheets: &[SheetInfo]) -> Option<usize> {
     let worksheet = |s: &SheetInfo| s.kind() == SheetKind::Worksheet;
     let visible = |s: &SheetInfo| worksheet(s) && s.visibility() == SheetVisibility::Visible;
     let first = sheets.iter().position(visible);

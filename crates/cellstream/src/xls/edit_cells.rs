@@ -712,11 +712,12 @@ impl SheetEdit {
                     let array = alone(column).filter(|_| array);
                     formula((&text, known), (value.clone(), array), budget)
                 });
-                let new = new.transpose()?;
+                let place = || Location::default().with_row(row.into()).with_column(column);
+                let new = new.transpose();
+                let new = new.map_err(|error| error.with_location(place()))?;
                 let date = new
                     .as_ref()
                     .map_or_else(|| value.date_format(), NewFormula::date_format);
-                let place = || Location::default().with_row(row.into()).with_column(column);
                 let xf = styles.index(own, patch, date, budget);
                 let xf = xf.map_err(|error| error.with_location(place()))?;
                 let content = match (new, value) {

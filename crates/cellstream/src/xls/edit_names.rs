@@ -10,12 +10,13 @@ use std::collections::BTreeMap;
 use std::io::{Read, Seek};
 use std::ops::Range;
 
+use super::edit_removed::{Removal, cites_gone};
 use super::record::{Chars, MAX_DATA, kind, short_xl_unicode_string};
 use super::records::{Records, broken};
 use crate::formula::rename_place;
 use crate::le::{get_u16, get_u32, u16_at};
 use crate::memory::{Charge, MemoryBudget};
-use crate::sheet_name::{Cited, Renames};
+use crate::sheet_name::{Cited, Now, Renames};
 use crate::{Error, ErrorKind, Location, Result};
 
 /// [MS-XLS] 2.4.140 `HLink`: the Hyperlink Object is after `ref8` and the
@@ -35,10 +36,10 @@ const HAS_FRAME_NAME: u32 = 0x80;
 
 /// [MS-ODRAW] 2.2.9 to 2.2.11: the tables of the properties of a shape, and
 /// 2.3.4.5 `pihlShape`, the link, without `fBid` and `fComplex`.
-const OPTIONS: [u16; 3] = [0xF00B, 0xF121, 0xF122];
+pub(super) const OPTIONS: [u16; 3] = [0xF00B, 0xF121, 0xF122];
 const LINK_PROPERTY: u16 = 0x0382;
 const PROPERTY_ID: u16 = 0x3FFF;
-const COMPLEX: u16 = 0x8000;
+pub(super) const COMPLEX: u16 = 0x8000;
 
 /// The containers inside one another in a drawing: groups of shapes nest, and
 /// Excel makes no more than a few.
@@ -58,8 +59,8 @@ pub(super) struct NewNames {
 
 /// The drawing of a substream, as its records come.
 #[derive(Default)]
-struct Drawing {
-    data: Vec<u8>,
+pub(super) struct Drawing {
+    pub(super) data: Vec<u8>,
     /// The position of each record, and where its bytes end in `data`.
     pieces: Vec<(u64, usize)>,
     /// Those of `data` and of `pieces`.
@@ -72,7 +73,7 @@ impl Drawing {
     /// the rest in `Continue` records, also after the objects: an `Obj`, the
     /// EOF of a chart, a `TxO` with those of its text and of its formats
     /// ([MS-XLS] 2.4.329).
-    fn take<R: Read + Seek>(
+    pub(super) fn take<R: Read + Seek>(
         &mut self,
         record: u16,
         records: &mut Records<R>,
@@ -116,6 +117,12 @@ impl Drawing {
         Ok(())
     }
 
+    /// Gives its bytes back to the Memory Budget.
+    pub(super) fn release(&mut self, budget: &mut MemoryBudget) {
+        self.held.0.clear(budget);
+        self.held.1.clear(budget);
+    }
+
     /// Takes the current fragment.
     fn piece<R: Read + Seek>(
         &mut self,
@@ -136,8 +143,9 @@ type Edit = (Range<usize>, Vec<u8>);
 
 impl NewNames {
     /// The new names of the Sheets of the file, `bounds` by the number of their
-    /// `BoundSheet8`, and the drawings of `records` that `renames` change;
-    /// `sheets` are the names by the position of the BOF.
+    /// `BoundSheet8`, and the drawings of `records` that `renames` change, but
+    /// for the Sheets of `removal`; `sheets` are the names by the position of
+    /// the BOF.
     ///
     /// # Errors
     ///
@@ -148,7 +156,7 @@ impl NewNames {
     pub(super) fn read<R: Read + Seek>(
         records: &mut Records<R>,
         (bounds, renames): (BTreeMap<usize, String>, Renames),
-        sheets: BTreeMap<u64, String>,
+        (sheets, removal): (BTreeMap<u64, String>, Option<&Removal>),
         charge: &mut Charge,
         budget: &mut MemoryBudget,
     ) -> Result<Self> {
@@ -181,9 +189,10 @@ impl NewNames {
                 }
                 kind::EOF => {
                     if let Some(mut drawing) = open.pop() {
-                        names.change_drawing(&drawing, top, charge, budget)?;
-                        drawing.held.0.clear(budget);
-                        drawing.held.1.clear(budget);
+                        if !removal.is_some_and(|removal| removal.has_substream(top)) {
+                            names.change_drawing(&drawing, top, charge, budget)?;
+                        }
+                        drawing.release(budget);
                     }
                 }
                 _ => {}
@@ -214,8 +223,9 @@ impl NewNames {
         }
         let mut from = 0;
         for &(position, to) in &drawing.pieces {
-            let new = piece(data, &edits, from..to);
-            if data.get(from..to) != Some(&new) {
+            let old = data.get(from..to).unwrap_or_default();
+            let new = piece(old, &edits, from..to);
+            if old != new {
                 charge.add(budget, new.len() + size_of::<(u64, Vec<u8>)>())?;
                 self.drawings.insert(position, new);
             }
@@ -353,18 +363,19 @@ impl NewNames {
 
     /// Changes the `data` of a record of the substream that starts at `top`
     /// where it names a Sheet, also inside a chart; `bound` is the number of
-    /// the next `BoundSheet8`.
+    /// the next `BoundSheet8`. `false` if the record goes with its Sheet.
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::EditRefused`] for one that seems to cite a renamed Sheet
-    /// and cannot be read, or that has no room for its new name.
+    /// [`ErrorKind::EditRefused`] for one that cites a removed Sheet, that
+    /// seems to cite a changed one and cannot be read, or that has no room for
+    /// the new name.
     pub(super) fn record(
         &self,
         record: u16,
         data: &mut Vec<u8>,
         (top, bound): (u64, usize),
-    ) -> Result<()> {
+    ) -> Result<bool> {
         let mut cell = None;
         let (new, what) = match record {
             // [MS-XLS] 2.4.28: `lbPlyPos`, the flags, the name.
@@ -375,7 +386,7 @@ impl NewNames {
                     data.truncate(6);
                     data.extend(short_xl_unicode_string(name)?);
                 }
-                return Ok(());
+                return Ok(true);
             }
             // 2.4.86 DConRef: the range, 2.4.83 DConBin: a built-in name, and
             // 2.4.85 DConName: a name, each before the `stFile` it is of.
@@ -383,9 +394,17 @@ impl NewNames {
             kind::D_CON_BIN => (self.source(data, 4), SOURCE),
             kind::D_CON_NAME => {
                 let name = get_u16(data, 0).and_then(|cch| string(data, 2, cch.into()));
-                (name.and_then(|name| self.source(data, name.end)), SOURCE)
+                let source = name.and_then(|name| {
+                    let goes = self.renames.gone_names.has(&name.text, None);
+                    let source = self.source(data, name.end)?;
+                    Some(if goes { Cited::Gone } else { source })
+                });
+                (source, SOURCE)
             }
-            kind::D_CONN => (Some(self.connection(data)), "a connection"),
+            kind::D_CONN => match self.connection(data) {
+                Cited::Gone => return Ok(false),
+                new => (Some(new), "a connection"),
+            },
             kind::SX_VIEW_LINK => (self.pivot_chart(data), "a pivot chart"),
             kind::H_LINK => {
                 cell = get_u16(data, 0).zip(get_u16(data, 4));
@@ -396,14 +415,26 @@ impl NewNames {
                 });
                 (link, "a link")
             }
-            _ => return Ok(()),
+            _ => return Ok(true),
         };
         match new {
             Some(Cited::New(new)) if new.len() <= MAX_DATA => *data = new,
-            Some(Cited::New(_)) | None => return self.check_unread(data, what, top, cell),
-            Some(Cited::Same | Cited::Gone) => {}
+            Some(Cited::New(_)) | None => self.check_unread(data, what, top, cell)?,
+            Some(Cited::Same) => {}
+            Some(Cited::Gone) => return Err(cites_gone(what).with_location(self.place(top, cell))),
         }
-        Ok(())
+        Ok(true)
+    }
+
+    fn place(&self, top: u64, cell: Option<(u16, u16)>) -> Location {
+        let mut at = Location::default();
+        if let Some(sheet) = self.sheets.get(&top) {
+            at = at.with_sheet(sheet.as_str());
+        }
+        if let Some((row, column)) = cell {
+            at = at.with_row(row.into()).with_column(column);
+        }
+        at
     }
 
     /// The error of `what`, which cannot be read, if its `data` mention a
@@ -429,15 +460,10 @@ impl NewNames {
         if !(mentioned(wide(0)) || mentioned(wide(1)) || mentioned(narrow())) {
             return Ok(());
         }
-        let why = format!("{what} that seems to cite a renamed Sheet cannot be read or changed");
-        let mut at = Location::default();
-        if let Some(sheet) = self.sheets.get(&top) {
-            at = at.with_sheet(sheet.as_str());
-        }
-        if let Some((row, column)) = cell {
-            at = at.with_row(row.into()).with_column(column);
-        }
-        Err(Error::new(ErrorKind::EditRefused, why).with_location(at))
+        let why = format!(
+            "{what} that seems to cite a renamed or removed Sheet cannot be read or changed"
+        );
+        Err(Error::new(ErrorKind::EditRefused, why).with_location(self.place(top, cell)))
     }
 
     /// The data of a `DConRef`, `DConName` or `DConBin` whose `cchFile` is at
@@ -450,8 +476,10 @@ impl NewNames {
         }
         let file = string(data, at + 2, count)?;
         let sheet = file.text.strip_prefix('\u{2}');
-        let Some(new) = sheet.and_then(|sheet| self.renames.new_name(sheet)) else {
-            return Some(Cited::Same);
+        let new = match sheet.and_then(|sheet| self.renames.now(sheet, 0)) {
+            Some(Now::Named(new)) => new,
+            Some(Now::Gone(_)) => return Some(Cited::Gone),
+            None => return Some(Cited::Same),
         };
         let new = characters(&format!("\u{2}{new}"), file.wide);
         let mut out = data.get(..at)?.to_vec();
@@ -470,10 +498,11 @@ impl NewNames {
     /// after the 6 bytes of its header.
     fn pivot_chart(&self, data: &[u8]) -> Option<Cited<Vec<u8>>> {
         let link = string(data, 7, (*data.get(6)?).into())?;
-        let Some(new) = self.raw_place(&link.text) else {
-            return Some(Cited::Same);
+        let new = match self.raw_place(&link.text) {
+            Cited::New(new) => characters(&new, link.wide),
+            Cited::Same => return Some(Cited::Same),
+            Cited::Gone => return Some(Cited::Gone),
         };
-        let new = characters(&new, link.wide);
         let mut out = data.get(..6)?.to_vec();
         out.push(u8::try_from(new.count).ok()?);
         out.push(new.high_byte.into());
@@ -501,9 +530,10 @@ impl NewNames {
         let Some((at, name)) = found else {
             return Cited::Same;
         };
-        let new = self.raw_place(&name.text);
-        let Some(new) = new.map(|new| characters(&new, name.wide)) else {
-            return Cited::Same;
+        let new = match self.raw_place(&name.text) {
+            Cited::New(new) => characters(&new, name.wide),
+            Cited::Same => return Cited::Same,
+            Cited::Gone => return Cited::Gone,
         };
         let (Ok(long), Ok(short)) = (u32::try_from(new.count), u16::try_from(new.count)) else {
             return Cited::Same;
@@ -517,19 +547,21 @@ impl NewNames {
     }
 
     /// `text`, a Sheet without apostrophes, `!` and a name of it, after the
-    /// file in brackets if there is one; `None` if the Sheet is not renamed.
-    /// Both names can have a `!`.
-    fn raw_place(&self, text: &str) -> Option<String> {
-        let file = if text.starts_with('[') {
-            text.find(']')? + 1
-        } else {
-            0
+    /// file in brackets if there is one. Both names can have a `!`.
+    fn raw_place(&self, text: &str) -> Cited<String> {
+        let file = match text.find(']') {
+            Some(end) if text.starts_with('[') => end + 1,
+            _ => 0,
         };
         let (file, place) = text.split_at(file);
-        place.match_indices('!').find_map(|(at, _)| {
-            let new = self.renames.new_name(place.get(..at)?)?;
-            Some(format!("{file}{new}{}", place.get(at..)?))
-        })
+        let new = place.match_indices('!').find_map(|(at, _)| {
+            let (sheet, name) = place.split_at(at);
+            Some(match self.renames.now(sheet, 0)? {
+                Now::Named(new) => Cited::New(format!("{file}{new}{name}")),
+                Now::Gone(_) => Cited::Gone,
+            })
+        });
+        new.unwrap_or(Cited::Same)
     }
 }
 
@@ -586,9 +618,14 @@ fn wide_text(bytes: &[u8]) -> Option<String> {
     String::from_utf16(&units).ok()
 }
 
-/// The bytes at `at` of `data` after `edits`, which are in order. The bytes
-/// that an edit adds go with the last one it replaces.
-fn piece(data: &[u8], edits: &[Edit], at: Range<usize>) -> Vec<u8> {
+/// `data`, the bytes of a drawing at `at`, after the `edits` of the drawing,
+/// which are in order. The bytes that an edit adds go with the last one it
+/// replaces.
+pub(super) fn piece(data: &[u8], edits: &[Edit], at: Range<usize>) -> Vec<u8> {
+    let copied = |from: usize, to: usize| {
+        let bytes = data.get(from - at.start..to - at.start);
+        bytes.unwrap_or_default()
+    };
     let mut out = Vec::new();
     let mut from = at.start;
     let first = edits.partition_point(|(range, _)| range.end <= at.start);
@@ -597,7 +634,7 @@ fn piece(data: &[u8], edits: &[Edit], at: Range<usize>) -> Vec<u8> {
             break;
         }
         let start = range.start.max(at.start);
-        out.extend(data.get(from..start).unwrap_or_default());
+        out.extend(copied(from, start));
         let last = if range.end <= at.end {
             new.len()
         } else {
@@ -607,7 +644,7 @@ fn piece(data: &[u8], edits: &[Edit], at: Range<usize>) -> Vec<u8> {
         out.extend(new.get(first..last).unwrap_or_default());
         from = range.end.min(at.end);
     }
-    out.extend(data.get(from..at.end).unwrap_or_default());
+    out.extend(copied(from, at.end));
     out
 }
 

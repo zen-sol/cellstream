@@ -12,7 +12,7 @@ use crate::unread::{UnreadContent, UnreadCounts};
 use crate::{ErrorKind, Result};
 
 /// The storage of the VBA project ([MS-XLS] 2.1.7.18).
-const VBA_STORAGE: &str = "_VBA_PROJECT_CUR";
+pub(super) const VBA_STORAGE: &str = "_VBA_PROJECT_CUR";
 
 /// The `fHidden` and `fOB` bits of [MS-XLS] 2.4.150 `Lbl`: a name that the
 /// user does not see, and one that stands for a VBA macro.
