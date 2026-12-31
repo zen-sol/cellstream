@@ -4,6 +4,7 @@
 
 use std::collections::HashMap;
 
+use super::edit_removed::GoneSheets;
 use super::link_table::SELF_REFERENCING;
 use super::record::{MAX_DATA, Record, kind};
 use crate::error::fit;
@@ -150,32 +151,48 @@ impl Links {
         let mut data = Vec::with_capacity(2 + 6 * self.pairs.len());
         let count: u16 = fit(self.pairs.len(), "cXTI")?;
         data.extend(count.to_le_bytes());
-        self.entries(sheets, 0, &mut data);
+        self.entries(sheets, &GoneSheets::default(), 0, &mut data);
         let mut records = vec![sup_book(sheets.len())?];
         records.extend(extern_sheet(&data));
         Ok(records)
     }
 
     /// Appends to `data` the new `XTI`, of the `SupBook` `book`, for the
-    /// Sheets `sheets` in the order of their `BoundSheet8` records.
-    pub(super) fn entries(&self, sheets: &[&str], book: u16, data: &mut Vec<u8>) {
+    /// Sheets `sheets` in the order of their `BoundSheet8` records, where the
+    /// `gone` ones are no more.
+    pub(super) fn entries(
+        &self,
+        sheets: &[&str],
+        gone: &GoneSheets,
+        book: u16,
+        data: &mut Vec<u8>,
+    ) {
+        for range in self.numbers(sheets) {
+            // [MS-XLS] 2.5.344: -1 when the Sheet cannot be found, which the
+            // check of the cited Sheets at `finish` (spec §5.2) prevents.
+            let (first, last) = range.map_or((-1, -1), |(first, last)| gone.itabs(first, last));
+            data.extend(book.to_le_bytes());
+            data.extend(first.to_le_bytes());
+            data.extend(last.to_le_bytes());
+        }
+    }
+
+    /// The first and the last Sheet of each new `XTI` by their place in
+    /// `sheets`; `None` if one is not there.
+    pub(super) fn numbers(&self, sheets: &[&str]) -> Vec<Option<(usize, usize)>> {
         // Sheet names are unique regardless of case: one key per Sheet.
-        let itabs: HashMap<String, i16> = sheets
+        let places: HashMap<String, usize> = sheets
             .iter()
             .enumerate()
-            .filter_map(|(index, name)| Some((caseless_key(name), i16::try_from(index).ok()?)))
+            .map(|(place, name)| (caseless_key(name), place))
             .collect();
-        // [MS-XLS] 2.5.344: -1 when the Sheet cannot be found, which the
-        // check of the cited Sheets at `finish` (spec §5.2) prevents.
-        let itab = |name: &String| itabs.get(name).copied().unwrap_or(-1);
-        for ((first, last), ()) in self.pairs.iter() {
+        let pairs = self.pairs.iter().map(|((first, last), ())| {
             // A 3D reference written backwards (`Sheet3:Sheet1`) is swapped
             // in the order of the Sheets, as Excel does (spec §9.2, Q37).
-            let (first, last) = (itab(first), itab(last));
-            data.extend(book.to_le_bytes());
-            data.extend(first.min(last).to_le_bytes());
-            data.extend(first.max(last).to_le_bytes());
-        }
+            let (first, last) = (*places.get(first)?, *places.get(last)?);
+            Some((first.min(last), first.max(last)))
+        });
+        pairs.collect()
     }
 }
 

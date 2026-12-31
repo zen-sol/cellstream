@@ -16,11 +16,11 @@ use super::summary_information::{
     legacy_encoding, lpstr_in, lpstr_of, property_set, property_value, put_u32, read_property_set,
     text,
 };
-use crate::formula::rename_place;
+use crate::formula::{rename_place, split_place};
 use crate::le::{get_u16, get_u32};
 use crate::memory::{Charge, MemoryBudget};
 use crate::properties::{Field, FieldSlot};
-use crate::sheet_name::{Renames, caseless_key};
+use crate::sheet_name::{Now, Renames, caseless_key};
 use crate::xlsx::edit_properties::PropertyEdit;
 use crate::{DocumentProperties, Error, ErrorKind, PropertyValue, Result};
 
@@ -62,13 +62,50 @@ const PIDDSI_DOCPARTS: u32 = 0x0000_000D;
 /// The vector of the titles in UTF-16.
 const VT_VECTOR_LPWSTR: u16 = 0x101F;
 
-/// The Sheets that an Editor renames and adds, for their titles in the Document
+/// The Sheets that an Editor renames, adds and removes, for their titles in the Document
 /// Summary Information Property Set and for the list of the links.
 pub(super) struct NewTitles<'a> {
     pub(super) renames: &'a Renames,
     /// The names of the worksheets of the file, after `renames`.
     pub(super) worksheets: Vec<&'a str>,
     pub(super) new: Vec<&'a str>,
+    /// The numbers of the removed worksheets of the file.
+    pub(super) gone: HashSet<usize>,
+}
+
+impl NewTitles<'_> {
+    /// Whether each of `titles`, those of the file, is of a removed Sheet or of
+    /// a defined name that goes.
+    fn goes(&self, titles: &[Title]) -> Vec<bool> {
+        let renames = self.renames;
+        // Known only if a Sheet is removed.
+        if renames.sheets.is_empty() {
+            return vec![false; titles.len()];
+        }
+        let names = &renames.gone_names;
+        let sheets = renames.sheets.iter().map(|(_, name)| caseless_key(name));
+        let sheets: HashSet<String> = sheets.collect();
+        // A Sheet comes before a defined name of the Workbook equal to it.
+        let mut seen = HashSet::new();
+        let is_gone = |sheet: &str| matches!(renames.now(sheet, 0), Some(Now::Gone(_)));
+        let goes = titles.iter().map(|(_, title)| {
+            let Some(title) = title else {
+                return false;
+            };
+            let key = caseless_key(title);
+            let is_sheet = renames.now(title, 0).is_some() || sheets.contains(&key);
+            if is_sheet && seen.insert(key) {
+                return is_gone(title);
+            }
+            match split_place(title) {
+                Some((sheet, name)) => {
+                    is_gone(&sheet) || names.has(name, renames.number(&sheet, 0))
+                }
+                None => names.has_global(title),
+            }
+        });
+        goes.collect()
+    }
 }
 
 /// The properties that go from a stream: those of `fields` that are given, or
@@ -125,8 +162,14 @@ pub(super) fn changed(
     let mut listed = false;
     if lists {
         if let Some(set) = at.and_then(|at| stream.sets.get_mut(at)) {
+            let of_file = set.titles().map(|(_, of_file)| of_file);
+            let mut goes = titles.goes(&of_file.unwrap_or_default());
             listed = set.rename_titles(titles.renames, name, charge, budget)?;
-            listed |= set.add_titles(titles, name, charge, budget)?;
+            if let Some(at) = set.add_titles(titles, name, charge, budget)? {
+                goes.splice(at..at, titles.new.iter().map(|_| false));
+                listed = true;
+            }
+            listed |= set.remove_titles(&goes);
         }
         let at = stream.set_at(&FMTID_USER_DEFINED_PROPERTIES, false, 1);
         if let Some(set) = at.and_then(|at| stream.sets.get_mut(at)) {
@@ -434,21 +477,22 @@ impl Set {
     /// those of the worksheets, and counts them (spec §9.6, as `app.xml`). The
     /// names of the kinds are in the language of the program, so only the
     /// titles tell which one is that of the worksheets: without one, or in a
-    /// list that is not of the kinds it says, nothing changes and `false`.
+    /// list that is not of the kinds it says, nothing changes. The index of the
+    /// first one among the titles.
     fn add_titles(
         &mut self,
         titles: &NewTitles<'_>,
         stream: &str,
         charge: &mut Charge,
         budget: &mut MemoryBudget,
-    ) -> Result<bool> {
+    ) -> Result<Option<usize>> {
         if titles.new.is_empty() || self.title_list(titles).is_none() {
-            return Ok(false);
+            return Ok(None);
         }
         // Moving the set to UTF-8 moves the list, which is read again.
         let page = self.code_page_for(titles.new.iter().copied(), &mut [], stream)?;
         let Some(list) = self.title_list(titles) else {
-            return Ok(false);
+            return Ok(None);
         };
         let mut new = Vec::new();
         for name in &titles.new {
@@ -469,7 +513,68 @@ impl Set {
                 value[list.number..list.number + 4].copy_from_slice(&grown.to_le_bytes());
             }
         }
-        Ok(true)
+        Ok(Some(list.before))
+    }
+
+    /// Takes away the titles that go, by their place, and counts the others;
+    /// `false` if nothing changes, also for a list that is not of the kinds it
+    /// says.
+    fn remove_titles(&mut self, goes: &[bool]) -> bool {
+        let Some(((_, found), kinds)) = self.titles().zip(self.title_kinds()) else {
+            return false;
+        };
+        let numbers = kinds.iter().map(|(_, number)| *number);
+        let counted = numbers.fold(0, usize::saturating_add);
+        if !goes.contains(&true) || counted != found.len() || goes.len() != found.len() {
+            return false;
+        }
+        for (id, value) in &mut self.values {
+            if *id == PIDDSI_DOCPARTS {
+                let old = std::mem::take(value);
+                value.extend(old.get(..8).unwrap_or_default());
+                for ((at, _), _) in found.iter().zip(goes).filter(|(_, goes)| !**goes) {
+                    let end = at.end.min(old.len());
+                    value.extend(old.get(at.start..end).unwrap_or_default());
+                }
+                put_count(value, 4, goes.iter().filter(|goes| !**goes).count());
+                value.resize(value.len().div_ceil(4) * 4, 0);
+            } else if *id == PIDDSI_HEADINGPAIR {
+                let mut left = goes.iter();
+                for (at, number) in &kinds {
+                    let left = left.by_ref().take(*number).filter(|goes| !**goes);
+                    put_count(value, *at, left.count());
+                }
+            }
+        }
+        true
+    }
+
+    /// Where the number of titles of each kind is in the value of the pairs,
+    /// and what it is; `None` without them, or if they cannot be read.
+    fn title_kinds(&self) -> Option<Vec<(usize, usize)>> {
+        // Pairs of the name of a kind, a `VT_LPSTR` or `VT_LPWSTR`, and of
+        // its number of titles, a `VT_I4`.
+        let pairs = self.value(PIDDSI_HEADINGPAIR)?;
+        if get_u16(pairs, 0)? != VT_VECTOR_VARIANT {
+            return None;
+        }
+        let mut at = 8;
+        let mut kinds = Vec::new();
+        for _ in 0..get_u32(pairs, 4)? / 2 {
+            let width = match get_u16(pairs, at)? {
+                VT_LPSTR => 1,
+                VT_LPWSTR => 2,
+                _ => return None,
+            };
+            let len = (get_u32(pairs, at + 4)? as usize).checked_mul(width)?;
+            at = (at + 8).checked_add(len)?;
+            if get_u16(pairs, at)? != VT_I4 {
+                return None;
+            }
+            kinds.push((at + 4, get_u32(pairs, at + 4)? as usize));
+            at += 8;
+        }
+        Some(kinds)
     }
 
     /// The titles of the parts, each with where its bytes are in their value
@@ -519,43 +624,28 @@ impl Set {
         let end = found.last().map_or(8, |(at, _)| at.end);
         let end = end.min(self.value(PIDDSI_DOCPARTS)?.len());
         let is_worksheet = |(_, title): &Title| {
-            let title = title.as_deref();
-            title.is_some_and(|title| titles.worksheets.contains(&title))
+            title.as_deref().is_some_and(|title| {
+                let now = titles.renames.now(title, 0);
+                titles.worksheets.contains(&title)
+                    || matches!(now, Some(Now::Gone(number)) if titles.gone.contains(&number))
+            })
         };
 
-        // Pairs of the name of a kind, a `VT_LPSTR` or `VT_LPWSTR`, and of
-        // its number of titles, a `VT_I4`.
-        let pairs = self.value(PIDDSI_HEADINGPAIR)?;
-        if get_u16(pairs, 0)? != VT_VECTOR_VARIANT {
-            return None;
-        }
-        let kinds = get_u32(pairs, 4)? / 2;
-        let (mut at, mut first) = (8, 0_usize);
+        let mut first = 0_usize;
         let mut place = None;
-        for _ in 0..kinds {
-            let width = match get_u16(pairs, at)? {
-                VT_LPSTR => 1,
-                VT_LPWSTR => 2,
-                _ => return None,
-            };
-            let len = (get_u32(pairs, at + 4)? as usize).checked_mul(width)?;
-            at = (at + 8).checked_add(len)?;
-            if get_u16(pairs, at)? != VT_I4 {
-                return None;
-            }
-            let number = get_u32(pairs, at + 4)? as usize;
+        for (at, number) in self.title_kinds()? {
             let next = first.checked_add(number)?;
             let of_kind = found.get(first..next)?;
             if place.is_none() && !of_kind.is_empty() && of_kind.iter().all(is_worksheet) {
-                place = Some((of_kind.last()?.0.end, number, at + 4));
+                place = Some((of_kind.last()?.0.end, number, at, next));
             }
             first = next;
-            at += 8;
         }
-        let (at, worksheets, number) = place?;
+        let (at, worksheets, number, before) = place?;
         (first == count && at <= end).then_some(TitleList {
             unicode,
             count,
+            before,
             at,
             end,
             worksheets,
@@ -768,12 +858,21 @@ fn link_hash(place: &str) -> u32 {
     })
 }
 
+/// Puts `count` at `at` in `value`, on 4 bytes.
+fn put_count(value: &mut [u8], at: usize, count: usize) {
+    let count = u32::try_from(count).unwrap_or(u32::MAX);
+    if let Some(place) = value.get_mut(at..).and_then(<[u8]>::first_chunk_mut) {
+        *place = count.to_le_bytes();
+    }
+}
+
 /// What [`Set::add_titles`] takes from the two values of the list.
 struct TitleList {
     /// The titles are `VT_LPWSTR`.
     unicode: bool,
-    /// How many they are.
+    /// How many they are, and how many come before the new ones.
     count: usize,
+    before: usize,
     /// Where, in their value, the new ones go, and where it ends.
     at: usize,
     end: usize,

@@ -15,6 +15,7 @@ mod edit_cells;
 mod edit_formulas;
 mod edit_names;
 mod edit_properties;
+mod edit_removed;
 mod edit_sheets;
 mod edit_strings;
 mod edit_styles;

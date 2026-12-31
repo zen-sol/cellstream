@@ -47,7 +47,7 @@ fn as_excel() -> Vec<u8> {
 }
 
 /// Every record of the Workbook of `file`, also inside the charts.
-fn records(file: &[u8]) -> Vec<(u16, Vec<u8>)> {
+pub(crate) fn records(file: &[u8]) -> Vec<(u16, Vec<u8>)> {
     let bytes = stream(file, "Workbook");
     let (mut at, mut all) = (0, Vec::new());
     while let Some(head) = bytes.get(at..at + 4) {
@@ -62,7 +62,7 @@ fn records(file: &[u8]) -> Vec<(u16, Vec<u8>)> {
 }
 
 /// The data of the records of `kind` of `file`.
-fn of(file: &[u8], kind: u16) -> Vec<Vec<u8>> {
+pub(crate) fn of(file: &[u8], kind: u16) -> Vec<Vec<u8>> {
     let records = records(file).into_iter();
     let found = records.filter(|record| record.0 == kind);
     found.map(|record| record.1).collect()
@@ -71,7 +71,7 @@ fn of(file: &[u8], kind: u16) -> Vec<Vec<u8>> {
 /// `file` with `records` as its Workbook. The positions of the `BoundSheet8`
 /// ([MS-XLS] 2.4.28) follow the substreams; those of the row index do not, as
 /// neither the Reader nor the Editor uses them.
-fn with_records(file: &[u8], records: &[(u16, Vec<u8>)]) -> Vec<u8> {
+pub(crate) fn with_records(file: &[u8], records: &[(u16, Vec<u8>)]) -> Vec<u8> {
     let (mut stream, mut depth) = (Vec::new(), 0);
     let (mut bounds, mut starts) = (Vec::new(), Vec::new());
     for (kind, data) in records {
@@ -113,7 +113,7 @@ fn wide(text: &str) -> Vec<u8> {
 }
 
 /// The Formulas of the Sheet `sheet` of `file`, without the Cached Results.
-fn formulas(file: &[u8], sheet: usize) -> Vec<String> {
+pub(crate) fn formulas(file: &[u8], sheet: usize) -> Vec<String> {
     let mut reader = open(file.to_vec());
     reader.select_sheet(sheet).unwrap();
     let mut all = Vec::new();
@@ -124,7 +124,7 @@ fn formulas(file: &[u8], sheet: usize) -> Vec<String> {
     all
 }
 
-fn cites(formula: &str) -> CellInput<'_> {
+pub(crate) fn cites(formula: &str) -> CellInput<'_> {
     CellInput::new(Value::Empty).with_formula(formula)
 }
 

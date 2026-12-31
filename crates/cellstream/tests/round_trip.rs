@@ -233,6 +233,12 @@ proptest! {
         round_trip::check_removed(Format::Ods, &workbook)?;
     }
 
+    // The same for xls, where the Cached Results stay.
+    #[test]
+    fn xls_loses_a_sheet_and_nothing_else(workbook in round_trip::workbook(Format::Xls)) {
+        round_trip::check_removed(Format::Xls, &workbook)?;
+    }
+
     #[test]
     fn ods_reads_back_what_the_editor_changed(
         workbook in round_trip::workbook(Format::Ods),

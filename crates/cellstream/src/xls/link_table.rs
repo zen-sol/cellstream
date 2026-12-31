@@ -6,6 +6,7 @@
 use std::io::Read;
 
 use super::add_in_names::english;
+use super::edit_removed::GoneSheets;
 use super::record::kind;
 use super::records::Records;
 use super::strings::{HIGH_BYTE, extend_units};
@@ -268,11 +269,17 @@ impl LinkTable {
         u16::try_from(self.xtis.len()).unwrap_or(u16::MAX)
     }
 
-    /// The bytes of the `XTI` structures, as an `ExternSheet` holds them.
-    pub(super) fn xti_bytes(&self) -> impl Iterator<Item = u8> {
-        self.xtis.iter().flat_map(|xti| {
-            let fields = [xti.sup_book.to_le_bytes(), xti.first.to_le_bytes()];
-            fields.into_iter().chain([xti.last.to_le_bytes()]).flatten()
+    /// The bytes of the `XTI` structures without the `gone` Sheets, as an
+    /// `ExternSheet` holds them.
+    pub(super) fn xti_bytes(&self, gone: &GoneSheets) -> impl Iterator<Item = u8> {
+        (0..).zip(&self.xtis).flat_map(|(ixti, xti)| {
+            let sheets = self.own_sheets(ixti).filter(|_| !gone.is_empty());
+            let (first, last) = match sheets {
+                Some((first, last)) => gone.itabs(first, last),
+                None => (xti.first, xti.last),
+            };
+            let fields = [xti.sup_book.to_le_bytes(), first.to_le_bytes()];
+            fields.into_iter().chain([last.to_le_bytes()]).flatten()
         })
     }
 

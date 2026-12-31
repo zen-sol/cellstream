@@ -966,17 +966,15 @@ pub(in crate::xls) fn unshare(rgce: &[u8], origin: Origin) -> Option<Vec<u8>> {
     let mut out = rgce.to_vec();
     let mut at = 0;
     while let Some(&ptg) = rgce.get(at) {
-        let after = rgce.get(at + 1..)?;
         let classed = (ptg & ptg::CLASS != 0).then_some(ptg & ptg::TYPE);
-        let size = match (classed, ptg) {
-            (Some(ptg::REF_N), _) => {
+        match classed {
+            Some(ptg::REF_N) => {
                 let (row, column) = moved_at(out.get_mut(at + 1..at + 5)?, origin)?;
                 out[at] = ptg - (ptg::REF_N - ptg::REF);
                 out.get_mut(at + 1..at + 3)?.copy_from_slice(&row);
                 out.get_mut(at + 3..at + 5)?.copy_from_slice(&column);
-                4
             }
-            (Some(ptg::AREA_N), _) => {
+            Some(ptg::AREA_N) => {
                 let area = out.get_mut(at + 1..at + 9)?;
                 let (rows, columns) = area.split_at_mut(4);
                 for (row, column) in rows.chunks_mut(2).zip(columns.chunks_mut(2)) {
@@ -986,46 +984,103 @@ pub(in crate::xls) fn unshare(rgce: &[u8], origin: Origin) -> Option<Vec<u8>> {
                     column.copy_from_slice(&new_column);
                 }
                 out[at] = ptg - (ptg::AREA_N - ptg::AREA);
-                8
             }
-            (Some(classed), _) => match classed {
-                ptg::FUNC | ptg::MEM_FUNC => MEM_FUNC_LENGTH,
-                ptg::FUNC_VAR => 3,
-                ptg::NAME | ptg::REF | ptg::REF_ERR => 4,
-                ptg::MEM_AREA
-                | ptg::MEM_ERR
-                | ptg::MEM_NO_MEM
-                | ptg::NAME_X
-                | ptg::REF_3D
-                | ptg::REF_ERR_3D => MEM_LENGTH,
-                ptg::ARRAY => ARRAY_LENGTH,
-                ptg::AREA | ptg::AREA_ERR => 8,
-                ptg::AREA_3D | ptg::AREA_ERR_3D => 10,
-                _ => return None,
-            },
-            (None, ptg::ADD..=ptg::PERCENT | ptg::PAREN | ptg::MISS_ARG) => 0,
-            (None, ptg::ERR | ptg::BOOL) => 1,
-            (None, ptg::INT) => 2,
-            (None, ptg::NUM) => 8,
-            // `cch` and `fHighByte`, then the characters.
-            (None, ptg::STR) => {
-                let (&count, &flags) = (after.first()?, after.get(1)?);
-                let width = if flags & HIGH_BYTE != 0 { 2 } else { 1 };
-                2 + usize::from(count) * width
-            }
-            // The PtgAttr tokens are three bytes after the first, but
-            // PtgAttrChoose, with its offsets.
-            (None, ptg::ATTR) => match *after.get(..3)? {
-                [ptg::ATTR_CHOOSE, low, high] => {
-                    3 + 2 * (usize::from(u16::from_le_bytes([low, high])) + 1)
-                }
-                _ => 3,
-            },
-            _ => return None,
-        };
-        at += 1 + size;
+            _ => {}
+        }
+        at += 1 + size_after(ptg, rgce.get(at + 1..)?)?;
     }
     (at == rgce.len()).then_some(out)
+}
+
+/// The bytes of the Ptg `ptg` that come after the first, which `after` starts
+/// with; `None` for an unknown one.
+fn size_after(ptg: u8, after: &[u8]) -> Option<usize> {
+    let classed = (ptg & ptg::CLASS != 0).then_some(ptg & ptg::TYPE);
+    Some(match (classed, ptg) {
+        (Some(classed), _) => match classed {
+            ptg::FUNC | ptg::MEM_FUNC => MEM_FUNC_LENGTH,
+            ptg::FUNC_VAR => 3,
+            ptg::NAME | ptg::REF | ptg::REF_N | ptg::REF_ERR => 4,
+            ptg::MEM_AREA
+            | ptg::MEM_ERR
+            | ptg::MEM_NO_MEM
+            | ptg::NAME_X
+            | ptg::REF_3D
+            | ptg::REF_ERR_3D => MEM_LENGTH,
+            ptg::ARRAY => ARRAY_LENGTH,
+            ptg::AREA | ptg::AREA_N | ptg::AREA_ERR => 8,
+            ptg::AREA_3D | ptg::AREA_ERR_3D => 10,
+            _ => return None,
+        },
+        (None, ptg::ADD..=ptg::PERCENT | ptg::PAREN | ptg::MISS_ARG) => 0,
+        (None, ptg::ERR | ptg::BOOL) => 1,
+        (None, ptg::INT) => 2,
+        (None, ptg::NUM) => 8,
+        // `cch` and `fHighByte`, then the characters.
+        (None, ptg::STR) => {
+            let (&count, &flags) = (after.first()?, after.get(1)?);
+            let width = if flags & HIGH_BYTE != 0 { 2 } else { 1 };
+            2 + usize::from(count) * width
+        }
+        // The PtgAttr tokens are three bytes after the first, but
+        // PtgAttrChoose, with its offsets.
+        (None, ptg::ATTR) => match *after.get(..3)? {
+            [ptg::ATTR_CHOOSE, low, high] => {
+                3 + 2 * (usize::from(u16::from_le_bytes([low, high])) + 1)
+            }
+            _ => 3,
+        },
+        _ => return None,
+    })
+}
+
+/// What a Ptg cites by its index.
+pub(in crate::xls) enum Citation<'a> {
+    /// The Sheets of an `XTI`.
+    Sheets(u16),
+    /// The one-based `Lbl` of a defined name, of the `XTI` if there is one.
+    Name(Option<u16>, &'a mut [u8; 4]),
+}
+
+/// Gives `visit` what the Formula `rgce` cites, in order; `None` for a Ptg that
+/// is unknown or cut short.
+pub(in crate::xls) fn visit_citations(
+    rgce: &mut [u8],
+    mut visit: impl FnMut(Citation<'_>),
+) -> Option<()> {
+    // It only points to a master, which has a record of its own.
+    if super::lone(rgce).is_some() {
+        return Some(());
+    }
+    let mut left = rgce;
+    while let Some((&mut ptg, after)) = left.split_first_mut() {
+        // A 2.5.198.50 `PtgElfLel` or another label of the natural language
+        // Formulas: `eptg` and four bytes.
+        let size = if ptg == ptg::ELF {
+            5
+        } else {
+            size_after(ptg, after)?
+        };
+        let (fields, next) = after.split_at_mut_checked(size)?;
+        if ptg & ptg::CLASS != 0 {
+            match (ptg & ptg::TYPE, &mut *fields) {
+                (ptg::NAME, fields) => {
+                    visit(Citation::Name(None, fields.first_chunk_mut()?));
+                }
+                (ptg::NAME_X, [low, high, index @ ..]) => {
+                    let ixti = u16::from_le_bytes([*low, *high]);
+                    visit(Citation::Name(Some(ixti), index.first_chunk_mut()?));
+                }
+                (
+                    ptg::REF_3D | ptg::REF_ERR_3D | ptg::AREA_3D | ptg::AREA_ERR_3D,
+                    [low, high, ..],
+                ) => visit(Citation::Sheets(u16::from_le_bytes([*low, *high]))),
+                _ => {}
+            }
+        }
+        left = next;
+    }
+    Some(())
 }
 
 /// The row and the column field of the `RgceLocRel` in `cell` as those of the
