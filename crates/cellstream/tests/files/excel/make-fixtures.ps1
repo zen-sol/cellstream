@@ -4024,6 +4024,66 @@ function Build-MoveLinks {
     $log['moveLinks'] = $shown
 }
 
+# --- move-blocks (#889 12.9d) ----------------------------------------------
+# Where merges, array Formulas and data tables go once rows and columns are
+# inserted and deleted (`Step-Applied`): the same file before and after, and in
+# the log what Excel refuses.
+$blocks = [ordered]@{
+    'merge' = { param($s) $s.Range('F3').Value2 = 7; [void]$s.Range('F3:H5').Merge() }
+    'empty merge' = { param($s) [void]$s.Range('F3:H5').Merge() }
+    'merge of two' = { param($s) $s.Range('F3').Value2 = 7; [void]$s.Range('F3:F4').Merge() }
+    'last merge' = { param($s) [void]$s.Range('F1048575:F1048576').Merge() }
+    'whole merge' = { param($s) $s.Range('F1').Value2 = 7; [void]$s.Range('F:G').Merge() }
+    'array' = { param($s) $s.Range('F3:F5').FormulaArray = '=A3:A5*2' }
+    'dynamic' = { param($s) $s.Range('F3').Formula2 = '=A3:A5*2' }
+    'table' = { param($s) $s.Range('F2').Formula = '=A1*10'; foreach ($r in 3..5) { $s.Range("E$r").Value2 = $r }; [void]$s.Range('E2:F5').Table($Missing, $s.Range('A1')) }
+    'table of two' = { param($s) $s.Range('E2').Formula = '=A9*10+B9'; foreach ($r in 3, 4) { $s.Range("E$r").Value2 = $r }; $s.Range('F2').Value2 = 5; $s.Range('G2').Value2 = 6; [void]$s.Range('E2:G4').Table($s.Range('A9'), $s.Range('B9')) }
+}
+# The blocks of a Sheet, from the column E on.
+function Read-Blocks($s) {
+    foreach ($c in $s.UsedRange.Cells) {
+        if ($c.Column -lt 5 -or $c.Row -gt 1048000) { continue }
+        $at = $c.Address($false, $false)
+        if ($c.MergeCells -and $c.MergeArea.Cells.Item(1, 1).Address($false, $false) -eq $at) { "merge $($c.MergeArea.Address($false, $false)) $($c.Formula)" }
+        if ($c.HasSpill -and $c.SpillParent.Address($false, $false) -eq $at) { "dynamic $($c.SpillingToRange.Address($false, $false)) $($c.Formula2)" }
+        elseif ($c.HasArray -and $c.CurrentArray.Cells.Item(1, 1).Address($false, $false) -eq $at) { "array $($c.CurrentArray.Address($false, $false)) $($c.Formula)" }
+    }
+}
+function Build-MoveBlocks {
+    $wb = $xl.Workbooks.Add(); $wb.RemovePersonalInformation = $true
+    while ($wb.Worksheets.Count -gt 1) { [void]$wb.Worksheets.Item(2).Delete() }
+    $wb.Worksheets.Item(1).Name = 'data'
+    $s = New-LinksSheet $wb 'merges'
+    foreach ($merge in 'F2:G4', 'F6:G8', 'I2:K2', 'I6:I7', 'K9:K10') { $s.Range($merge).Cells.Item(1, 1).Value2 = 7; [void]$s.Range($merge).Merge() }
+    $s = New-LinksSheet $wb 'arrays'
+    $s.Range('F2:F4').FormulaArray = '=A2:A4*2'; $s.Range('F7').Formula2 = '=A7:A9*2'; $s.Range('F12').Formula2 = '=A12:C12*2'; $s.Range('H2').FormulaArray = '=A2:A4*3'
+    $s = New-LinksSheet $wb 'gone'
+    $s.Range('F2:F4').FormulaArray = '=A2:A4*2'; $s.Range('F7').Formula2 = '=A7:A9*2'
+    & $blocks['table'] (New-LinksSheet $wb 'table'); & $blocks['table of two'] (New-LinksSheet $wb 'two')
+    & $blocks['table'] (New-LinksSheet $wb 'gone table')
+    $s.Activate(); [void]$s.Range('A1').Select()
+    Save-As $wb 'move-blocks.xlsx' $xlOpenXMLWorkbook; $wb.Close($false)
+    $wb = $xl.Workbooks.Open((Join-Path $Out 'move-blocks.xlsx'))
+    Step-Applied $wb 'merges' 'r+3 r-8:9 c+10 r+1'; Step-Applied $wb 'arrays' 'r+8 r+2 c+1 r-14:14'; Step-Applied $wb 'gone' 'r-2:4 r-4:4'
+    Step-Applied $wb 'table' 'r+1 r+7 c+2'; Step-Applied $wb 'two' 'r+5 c+2 r-7:8'; Step-Applied $wb 'gone table' 'r-3:5'
+    Save-As $wb 'move-blocks-excel.xlsx' $xlOpenXMLWorkbook; $wb.Close($false)
+
+    $shown = [ordered]@{}
+    foreach ($line in @(
+            'merge|r+6', 'merge|c+9', 'merge|r+4', 'merge|r-3:3', 'empty merge|r-3:3', 'merge|r-3:5', 'merge of two|r-4:4', 'last merge|r+1', 'whole merge|r+3',
+            'array|r+3', 'array|r+4', 'array|r+6', 'array|c+6', 'array|r-3:3', 'array|r-3:4', 'array|r-3:5', 'array|r-2:6',
+            'dynamic|r+3', 'dynamic|r+4', 'dynamic|r+6', 'dynamic|r-3:3', 'dynamic|r-4:4', 'dynamic|r-3:5',
+            'table|r+2', 'table|r+3', 'table|r+4', 'table|r+6', 'table|c+5', 'table|c+6', 'table|r-1:1', 'table|r-2:2', 'table|r-4:4', 'table|r-3:5', 'table|r-2:5', 'table|c-5:5', 'table|c-6:6',
+            'table of two|c+7', 'table of two|r-9:9', 'table of two|c-6:7', 'table of two|c-7:7'
+        )) {
+        $name, $changes = $line.Split('|')
+        $wb = $xl.Workbooks.Add(); $s = New-LinksSheet $wb 'x'; & $blocks[$name] $s
+        try { Step-Applied $wb 'x' $changes; $shown["$name $changes"] = @(Read-Blocks $s) } catch { $shown["$name $changes"] = 'refused' }
+        $wb.Close($false)
+    }
+    $log['moveBlocks'] = $shown
+}
+
 # --- remove-sheets-xls (#889 12.8u) -----------------------------------------
 # remove-sheets.xlsx as an xls, before and after the same Sheet is removed.
 function Build-RemoveSheetsXls {
@@ -4931,6 +4991,7 @@ $builders = [ordered]@{
     'move-formulas' = ${function:Build-MoveFormulas}
     'move-applied' = ${function:Build-MoveApplied}
     'move-links' = ${function:Build-MoveLinks}
+    'move-blocks' = ${function:Build-MoveBlocks}
     'remove-sheets-xls' = ${function:Build-RemoveSheetsXls}
     'normal-font' = ${function:Build-NormalFont}
     'custom-properties' = ${function:Build-CustomProperties}

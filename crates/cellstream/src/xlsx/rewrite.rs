@@ -41,6 +41,9 @@ pub(super) struct Change {
     /// How many times rows or columns had been inserted or deleted when it was
     /// given: its Formula cites the places of then.
     pub(super) moves: usize,
+    /// The same of the first change of the Cell: from then on what the file
+    /// has there is gone.
+    pub(super) since: usize,
     /// The Formula has a `LET` or a `LAMBDA`.
     pub(super) parameters: bool,
     /// The kind and the range of an array Formula.
@@ -73,6 +76,7 @@ impl Change {
             formula: None,
             renames: 0,
             moves: 0,
+            since: 0,
             parameters: false,
             array: None,
             value: Written::Empty,
@@ -199,10 +203,12 @@ impl Change {
 
     /// Whether it makes a Cell that is not there.
     pub(super) fn creates(&self) -> bool {
-        self.style.is_some()
-            || self.date_format.is_some()
-            || self.formula.is_some()
-            || !matches!(self.value, Written::Empty)
+        self.style.is_some() || self.date_format.is_some() || self.has_value()
+    }
+
+    /// Whether it has a Value or a Formula.
+    pub(super) fn has_value(&self) -> bool {
+        self.formula.is_some() || !matches!(self.value, Written::Empty)
     }
 }
 

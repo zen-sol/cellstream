@@ -12,6 +12,7 @@ mod core;
 mod custom;
 mod decrypt;
 mod edit_applied;
+mod edit_blocks;
 pub(crate) mod edit_merges;
 mod edit_metadata;
 mod edit_moves;

@@ -73,6 +73,44 @@ impl Move {
         }
     }
 
+    /// Where the line that is now at `place` was, `None` if it is inserted.
+    fn back(self, place: u32) -> Option<u32> {
+        if place < self.at {
+            Some(place)
+        } else if self.inserts {
+            (place - self.at >= self.count).then(|| place - self.count)
+        } else {
+            Some(place + self.count)
+        }
+    }
+
+    /// The Cell at `row` and `column`, with its line where `to` says.
+    fn with_line(
+        self,
+        (row, column): (u32, u32),
+        to: impl Fn(Self, u32) -> Option<u32>,
+    ) -> Option<(u32, u32)> {
+        Some(match self.line {
+            Line::Row => (to(self, row)?, column),
+            Line::Column => (row, to(self, column)?),
+        })
+    }
+
+    /// Where the Cell at `cell` goes, `None` as [`place`](Self::place).
+    pub(crate) fn cell(self, cell: (u32, u32)) -> Option<(u32, u32)> {
+        self.with_line(cell, Self::place)
+    }
+
+    /// Whether it inserts lines inside `range`, or deletes a part of it.
+    pub(crate) fn divides(self, range: CellRange) -> bool {
+        let (first, last) = self.lines(range);
+        if self.inserts {
+            return first < self.at && self.at <= last;
+        }
+        let end = self.at + self.count;
+        self.at <= last && first < end && (first < self.at || end <= last)
+    }
+
     /// How many lines the grid has.
     pub(crate) fn size(self) -> u32 {
         self.last + 1
@@ -251,6 +289,36 @@ impl Moves {
     fn after(&self, known: usize, sheet: usize) -> impl Iterator<Item = Move> {
         let after = self.since(known);
         after.filter_map(move |(of, change)| (of == sheet).then_some(change))
+    }
+
+    /// Those of the Sheet numbered `sheet`, each with how many of all come
+    /// before it.
+    pub(crate) fn of(&self, sheet: usize) -> impl DoubleEndedIterator<Item = (usize, Move)> {
+        let all = self.0.iter().enumerate();
+        all.filter_map(move |(index, &(of, change))| (of == sheet).then_some((index, change)))
+    }
+
+    /// Where the Cell that was at `cell` of the Sheet numbered `sheet` after
+    /// the first `known` of all is in the file; `None` for an inserted one.
+    pub(crate) fn old_cell(
+        &self,
+        cell: (u32, u32),
+        (known, sheet): (usize, usize),
+    ) -> Option<(u32, u32)> {
+        let before = self
+            .of(sheet)
+            .rev()
+            .skip_while(|(index, _)| *index >= known);
+        before
+            .map(|(_, change)| change)
+            .try_fold(cell, |cell, change| change.with_line(cell, Move::back))
+    }
+
+    /// Where the Cell at `cell` of the file, in the Sheet numbered `sheet`, is
+    /// now, if it is still there.
+    pub(crate) fn cell(&self, cell: (u32, u32), sheet: usize) -> Option<(u32, u32)> {
+        self.after(0, sheet)
+            .try_fold(cell, |cell, change| change.cell(cell))
     }
 
     /// Whether Cells of the Sheet numbered `sheet` moved after the first
@@ -566,6 +634,53 @@ mod tests {
                 }
             }
         }
+    }
+
+    // The lines 3 to 5 of a grid of ten.
+    #[test]
+    fn a_change_inside_a_range_divides_it() {
+        let range = CellRange::new(3, 0, 5, 0).unwrap();
+        for (inserts, at, count, divides) in [
+            (true, 3, 1, false),
+            (true, 4, 1, true),
+            (true, 5, 1, true),
+            (true, 6, 1, false),
+            (false, 0, 3, false),
+            (false, 0, 4, true),
+            (false, 4, 1, true),
+            (false, 5, 3, true),
+            (false, 6, 1, false),
+            (false, 3, 3, false),
+            (false, 2, 5, false),
+        ] {
+            let change = Move::new(Line::Row, inserts, (at, count), GRID).unwrap();
+            let found = change.unwrap().divides(range);
+            assert_eq!(found, divides, "{inserts} {at} {count}");
+        }
+    }
+
+    #[test]
+    fn a_cell_goes_and_comes_back() {
+        let mut moves = Moves::default();
+        for (sheet, line, inserts, at) in [
+            (0, Line::Row, true, 2),
+            (1, Line::Row, false, 0),
+            (0, Line::Column, false, 1),
+        ] {
+            let change = Move::new(line, inserts, (at, 1), GRID).unwrap();
+            moves.push(sheet, change.unwrap());
+        }
+        for (old, new) in [((1, 0), (1, 0)), ((2, 2), (3, 1)), ((8, 9), (9, 8))] {
+            assert_eq!(moves.cell(old, 0), Some(new));
+            assert_eq!(moves.old_cell(new, (3, 0)), Some(old));
+        }
+        // Deleted, fallen off the grid, inserted.
+        assert_eq!(moves.cell((4, 1), 0), None);
+        assert_eq!(moves.cell((9, 0), 0), None);
+        assert_eq!(moves.old_cell((2, 0), (3, 0)), None);
+        // Before the last change.
+        assert_eq!(moves.old_cell((3, 1), (2, 0)), Some((2, 1)));
+        assert_eq!(moves.old_cell((3, 1), (0, 0)), Some((3, 1)));
     }
 
     #[test]

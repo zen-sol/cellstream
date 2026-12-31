@@ -11,8 +11,8 @@ use std::fs;
 use std::io::Cursor;
 
 use cellstream::{
-    ArrayKind, CellInput, Color, Date, EditOptions, Editor, ErrorKind, Format, ReadOptions, Reader,
-    Result, SaveOptions, SheetOptions, Style, Value, WriteOptions, Writer,
+    CellInput, Color, Date, EditOptions, Editor, ErrorKind, Format, ReadOptions, Reader, Result,
+    SaveOptions, SheetOptions, Style, Value, WriteOptions, Writer,
 };
 
 use crate::editor::files::{files, fixture};
@@ -24,14 +24,14 @@ const SHEET: &str = "xl/worksheets/sheet1.xml";
 const MAIN: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 
 /// The default xlsx with `body` as the children of its worksheet.
-fn sheet(body: &str) -> Vec<u8> {
+pub(crate) fn sheet(body: &str) -> Vec<u8> {
     with_part(SHEET, |_| {
         format!("<worksheet xmlns=\"{MAIN}\">{body}</worksheet>")
     })
 }
 
 /// The default xlsx with `rows`.
-fn with_rows(rows: &str) -> Vec<u8> {
+pub(crate) fn with_rows(rows: &str) -> Vec<u8> {
     sheet(&format!("<sheetData>{rows}</sheetData>"))
 }
 
@@ -705,7 +705,6 @@ fn what_applies_to_cells_and_cannot_follow_is_refused() {
 fn what_does_not_move_yet_is_refused() {
     let data = "<sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData>";
     for after in [
-        "<mergeCells><mergeCell ref=\"A1:B2\"/></mergeCells>",
         "<autoFilter ref=\"A1:B2\"/>",
         "<rowBreaks><brk id=\"1\"/></rowBreaks>",
         "<extLst><ext><unknown/></ext></extLst>",
@@ -721,17 +720,6 @@ fn what_does_not_move_yet_is_refused() {
                 state=\"frozen\"/></sheetView></sheetViews>";
     let error = refused(sheet(&format!("{pane}{data}")), |editor| {
         editor.delete_rows(0, 1)
-    });
-    assert_eq!(error.kind(), ErrorKind::EditRefused);
-
-    // An array of the Sheet, also one given before.
-    let array = "<row r=\"2\"><c r=\"B2\"><f t=\"array\" ref=\"B2:B3\">A1:A2</f></c></row>";
-    let error = refused(with_rows(array), |editor| editor.insert_rows(0, 1));
-    assert_eq!(error.kind(), ErrorKind::EditRefused);
-    assert_eq!(place(&error), (Some("Data"), Some(1), Some(1)));
-    let error = refused(with_rows(""), |editor| {
-        editor.set_cell(3, 0, formula("B1:B2").with_array_kind(ArrayKind::Classic))?;
-        editor.insert_rows(0, 1)
     });
     assert_eq!(error.kind(), ErrorKind::EditRefused);
 }
@@ -1119,12 +1107,20 @@ fn a_new_and_a_removed_sheet_move_too() {
 fn cells(file: &[u8], sheet: usize) -> Result<Vec<(u32, u16, String)>> {
     let mut reader = Reader::open(Cursor::new(file), ReadOptions::default())?;
     reader.select_sheet(sheet)?;
-    let mut found = Vec::new();
+    let (mut found, mut arrays) = (Vec::new(), Vec::new());
     while let Some(row) = reader.next_row()? {
+        arrays.extend(row.cells().filter_map(|(_, cell)| cell.array_range()));
+        let result = |at: u16| {
+            arrays.iter().any(|range| {
+                (range.first_row()..=range.last_row()).contains(&row.index())
+                    && (range.first_column()..=range.last_column()).contains(&at)
+            })
+        };
         found.extend(row.cells().filter_map(|(at, cell)| {
             let what = match (cell.has_formula(), cell.value()) {
                 (true, _) => "Formula".to_owned(),
                 (false, Value::Empty) => return None,
+                _ if result(at) => return None,
                 (false, value) => format!("{value:?}"),
             };
             Some((row.index(), at, what))

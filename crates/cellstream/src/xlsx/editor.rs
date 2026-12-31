@@ -11,9 +11,10 @@ use std::path::Path;
 
 use super::append::{self, End, NewRows, PlacedRows};
 use super::calc::{self, WorkbookEdit};
-use super::cell_metadata::dynamic_cm;
+use super::cell_metadata::{DynamicBlocks, dynamic_cm};
 use super::core::{APP, CORE};
 use super::decrypt::Package;
+use super::edit_blocks::{Block, Blocks, Head, Past, check_heads};
 use super::edit_merges::{MergeChange, MergeEdit, NEW_MERGE};
 use super::edit_metadata;
 use super::edit_moves::{self, BLANK_ESTIMATE, LINK_ESTIMATE, Moved};
@@ -61,8 +62,8 @@ use crate::xml_reader::{XmlEvent, XmlReader};
 use crate::zip_archive::ZipArchive;
 use crate::zip_source::{ZipSource, entry_error, part_key};
 use crate::{
-    CellInput, CellRange, DocumentProperties, EditOptions, Error, ErrorKind, Font, Format,
-    Location, Result, SaveOptions, SheetInfo, SheetKind, SheetOptions, SheetSelector,
+    ArrayKind, CellInput, CellRange, DocumentProperties, EditOptions, Error, ErrorKind, Font,
+    Format, Location, Result, SaveOptions, SheetInfo, SheetKind, SheetOptions, SheetSelector,
     SheetVisibility, Style, StyleId, Value, WriteOptions,
 };
 
@@ -163,6 +164,8 @@ pub struct Editor<R> {
     /// The rows and columns inserted and deleted in each Sheet, by its index:
     /// all the changes above have the places after them.
     moved: BTreeMap<usize, Moved>,
+    /// What those leave no trace of in the changes above, in the same way.
+    past: BTreeMap<usize, Past>,
     /// The part of each [`PropertyPart`], maybe missing, with the id of the
     /// relationship that it takes if the package has none for it.
     property_parts: [(String, Option<String>); 3],
@@ -411,6 +414,7 @@ impl<R: Read + Seek> Editor<R> {
             widths: BTreeMap::new(),
             merges: BTreeMap::new(),
             moved: BTreeMap::new(),
+            past: BTreeMap::new(),
             property_parts,
             properties: PropertyEdit::default(),
             opened: None,
@@ -693,6 +697,9 @@ impl<R: Read + Seek> Editor<R> {
         without_sheet(&mut self.added, index);
         without_sheet(&mut self.widths, index);
         without_sheet(&mut self.moved, index);
+        if let Some(past) = without_sheet(&mut self.past, index) {
+            past.release(&mut self.budget);
+        }
         if let Some((_, mut charge)) = without_sheet(&mut self.merges, index) {
             charge.clear(&mut self.budget);
         }
@@ -792,14 +799,17 @@ impl<R: Read + Seek> Editor<R> {
     pub fn set_cell(&mut self, row: u32, column: u16, cell: CellInput<'_>) -> Result<()> {
         let (sheet, at) = self.current_sheet()?;
         let at = at.with_row(row).with_column(column);
-        let change = self
+        let mut change = self
             .change(row, column, &cell)
             .map_err(|error| error.with_location(at.clone()))?;
         let style = self.own_style(cell.style, &at)?;
         let range = CellRange::new(row, column, row, column).filter(|_| style.is_some());
         let key = (sheet, row, u32::from(column));
         let (old, estimate) = match self.changes.get(&key) {
-            Some(change) => (change.bytes(), 0),
+            Some(old) => {
+                change.since = old.since;
+                (old.bytes(), 0)
+            }
             None => (0, CHANGE_ESTIMATE),
         };
         let estimate = estimate + range.map_or(0, |_| EDIT_ESTIMATE);
@@ -1174,7 +1184,11 @@ impl<R: Read + Seek> Editor<R> {
     /// - [`ErrorKind::MemoryBudgetExceeded`] if the changes do not fit.
     pub fn unmerge_cells(&mut self, range: CellRange) -> Result<()> {
         self.check_range(range)?;
-        self.change_merges(MergeChange::unmerge(range))
+        self.change_merges(MergeChange::unmerge(range))?;
+        let (sheet, at) = self.current_sheet()?;
+        let past = self.past.entry(sheet).or_default();
+        past.split(range, self.renames.moves.len(), &mut self.budget)
+            .map_err(|error| error.with_location(at))
     }
 
     /// Inserts `count` empty rows before the row `row`, 0-based, of the current
@@ -1194,9 +1208,13 @@ impl<R: Read + Seek> Editor<R> {
     /// Cells that move, also those given before this call: a Formula given
     /// after it cites the new places. A text, as in `INDIRECT("A5")`, stays.
     ///
+    /// A merge widens and shrinks with its Cells, and one left with a single
+    /// Cell is no more. An array Formula and a data table move whole; the Cells
+    /// where a dynamic array spills move like the others.
+    ///
     /// For now [`save`](Self::save) refuses it in a Workbook with something
-    /// else that has the place of a Cell, such as merges, array formulas,
-    /// tables, charts and comments.
+    /// else that has the place of a Cell, such as tables, pivot tables, charts
+    /// and comments.
     ///
     /// # Errors
     ///
@@ -1205,9 +1223,13 @@ impl<R: Read + Seek> Editor<R> {
     /// - [`ErrorKind::MemoryBudgetExceeded`] if the change does not fit.
     ///
     /// [`save`](Self::save) gives [`ErrorKind::EditRefused`] if a Cell with
-    /// something, also only a Style, would go past the end of the grid, and,
-    /// with its place, if a Formula or a defined name would cite only Cells
-    /// that are deleted or go past it.
+    /// something, also only a Style, or a merge would go past the end of the
+    /// grid, and, with its place, if a Formula or a defined name would cite only
+    /// Cells that are deleted or go past it; if rows or columns are inserted or
+    /// deleted inside an array Formula of
+    /// [`ArrayKind::Classic`](crate::ArrayKind::Classic) or a data table, which
+    /// can only be deleted whole; and if the first Cell of a merge, with its
+    /// Value, is deleted without the others: empty it before to lose it.
     ///
     /// # Examples
     ///
@@ -1292,7 +1314,21 @@ impl<R: Read + Seek> Editor<R> {
         };
         // Counted before anything changes, and held until the Editor closes.
         let (mut refused, values, styles) = self.pushed_off(sheet, change);
-        let mut bytes = MOVE_ESTIMATE + (values.len() + styles.len()) * BLANK_ESTIMATE;
+        let (divided, covered) = self.divided_arrays(sheet, change);
+        refused = refused.or(divided);
+        let blanks = values.len() + styles.len() + covered.len();
+        let mut bytes = MOVE_ESTIMATE + blanks * BLANK_ESTIMATE;
+        if let Some((given, _)) = self.merges.get(&sheet).filter(|_| !inserts) {
+            // Each may lose its first Cell.
+            bytes += given.len() * 2 * size_of::<Head>();
+        }
+        if !inserts {
+            let changes = self.changes.range((sheet, 0, 0)..(sheet + 1, 0, 0));
+            let gone = changes.filter(|(at, _)| change.cell((at.1, at.2)).is_none());
+            let past = self.past.entry(sheet).or_default();
+            past.reserve(gone.count(), &mut self.budget)
+                .map_err(|error| error.with_location(at.clone()))?;
+        }
         if inserts {
             let looks = self.changes.range((sheet, 0, 0)..(sheet + 1, 0, 0));
             let looks = looks.filter(|&(&(_, row, column), content)| {
@@ -1313,9 +1349,24 @@ impl<R: Read + Seek> Editor<R> {
             .add(&mut self.budget, bytes)
             .map_err(|error| error.with_location(at))?;
 
-        if let Some(&number) = self.numbers.get(sheet) {
-            self.renames.moves.push(number, change);
+        let known = self.renames.moves.len();
+        let number = self.numbers.get(sheet).copied().unwrap_or(usize::MAX);
+        let mut heads = Vec::new();
+        if let Some((given, _)) = self.merges.get_mut(&sheet) {
+            let title = self.sheets.get(sheet).map_or("", SheetInfo::name);
+            let loses = |range: CellRange| {
+                let first = (range.first_row(), u32::from(range.first_column()));
+                if let Some(change) = self.changes.get(&(sheet, first.0, first.1)) {
+                    return change.has_value();
+                }
+                // Only the file knows, in `save`.
+                let old = self.renames.moves.old_cell(first, (known, number));
+                heads.extend(old.map(|old| (old, range)));
+                false
+            };
+            refused = refused.or(MergeChange::move_all(given, change, title, loses));
         }
+        self.renames.moves.push(number, change);
         if line == Line::Column {
             if let Some(rows) = self.added.get_mut(&sheet) {
                 rows.move_columns(change);
@@ -1324,12 +1375,10 @@ impl<R: Read + Seek> Editor<R> {
                 widths.move_columns(change);
             }
         }
-        if let Some((given, _)) = self.merges.get_mut(&sheet) {
-            let title = self.sheets.get(sheet).map_or("", SheetInfo::name);
-            refused = refused.or(MergeChange::move_all(given, change, title));
-        }
         let moved = self.moved.entry(sheet).or_insert_with(Moved::new);
         moved.apply(change, values, styles);
+        moved.covered.extend(covered);
+        moved.heads.extend(heads);
         moved.refused = moved.refused.take().or(refused);
         self.style_edits.retain_mut(|edit| {
             if edit.sheet != sheet {
@@ -1340,8 +1389,37 @@ impl<R: Read + Seek> Editor<R> {
             edit.range = range.unwrap_or(edit.range);
             range.is_some()
         });
-        self.move_changes(sheet, change);
+        self.move_changes(sheet, change, known);
         Ok(())
+    }
+
+    /// The error of the first array Formula given for the Sheet `sheet` that
+    /// `change` cannot move, and the Cells of the file under those that it
+    /// deletes, which stay empty.
+    fn divided_arrays(&self, sheet: usize, change: Move) -> (Option<Error>, Vec<CellRange>) {
+        let title = self.sheets.get(sheet).map_or("", SheetInfo::name);
+        let same = Moved::new();
+        let moved = self.moved.get(&sheet).unwrap_or(&same);
+        let (mut refused, mut covered) = (None, Vec::new());
+        let changes = self.changes.range((sheet, 0, 0)..(sheet + 1, 0, 0));
+        for (&(_, row, column), content) in changes {
+            let Some((kind, range)) = content.array else {
+                continue;
+            };
+            let block = match kind {
+                ArrayKind::Dynamic => Block::Dynamic,
+                ArrayKind::Classic => Block::Classic,
+            };
+            if change.falls(change.lines(range).1) {
+                let at = rewrite::first_cell(range, title);
+                refused.get_or_insert_with(|| change.full().with_location(at));
+            } else if block.is_divided(range, change) {
+                refused.get_or_insert_with(|| block.divided(range, title));
+            } else if change.cell((row, column)).is_none() && change.range(range, false).is_some() {
+                covered.extend(moved.old_range(range));
+            }
+        }
+        (refused, covered)
     }
 
     /// What `change` pushes off the end of the grid among all that was given
@@ -1384,14 +1462,19 @@ impl<R: Read + Seek> Editor<R> {
         (refused, values, styles)
     }
 
-    /// Moves the changed Cells of the Sheet `sheet`, as `change` says; the new
-    /// ones after a date take its Number Format. The Styles are apart.
+    /// Moves the changed Cells of the Sheet `sheet`, as `change` says, after
+    /// `known` others; the new ones after a date take its Number Format. The
+    /// Styles are apart.
     // shortcut: all of the Sheet at each call; keep them in the places of the
     // file if thousands of calls among many changed Cells show up.
-    fn move_changes(&mut self, sheet: usize, change: Move) {
+    fn move_changes(&mut self, sheet: usize, change: Move, known: usize) {
         let mut cells = self.changes.split_off(&(sheet, 0, 0));
         let mut others = cells.split_off(&(sheet + 1, 0, 0));
-        for ((_, row, column), content) in cells {
+        for ((_, row, column), mut content) in cells {
+            content.array = content.array.map(|(kind, range)| {
+                let range = change.range(range, false).unwrap_or(range);
+                (kind, range)
+            });
             let (at, other) = match change.line {
                 Line::Row => (row, column),
                 Line::Column => (column, row),
@@ -1410,6 +1493,10 @@ impl<R: Read + Seek> Editor<R> {
             } else {
                 let bytes = CHANGE_ESTIMATE + content.bytes();
                 self.changes_charge.give_back(&mut self.budget, bytes);
+                if !change.inserts {
+                    let past = self.past.entry(sheet).or_default();
+                    past.delete((known, row, column), content.since, content.has_value());
+                }
             }
         }
         self.changes.append(&mut others);
@@ -1433,12 +1520,15 @@ impl<R: Read + Seek> Editor<R> {
             return Err(error);
         }
         self.check_moves(removal)?;
+        let metadata = self.metadata.as_deref();
+        let dynamic = DynamicBlocks::read(metadata, &mut self.zip, &mut self.budget)?;
         let part = self.styles.as_deref();
         let theme = ThemeColors::default();
         let styles = read_stylesheet(&mut self.zip, part, &theme, &mut self.budget)?;
         let digit = DigitWidth::of_font(&styles.run_fonts.normal);
         let mut out = BufWriter::new(self.temp.file()?);
         let (mut parts, mut start) = (Vec::new(), 0);
+        let no_past = Past::default();
         for (&sheet, moved) in &self.moved {
             // A new Sheet has no Cell but those of the changes.
             if self.new_sheets.contains_key(&sheet) || moved.is_same() {
@@ -1449,13 +1539,24 @@ impl<R: Read + Seek> Editor<R> {
             let entry = entry.ok_or_else(|| corrupt(&name, "the part is missing"))?;
             let xml = XmlReader::keeping_raw(BufReader::new(entry), &name)?;
             let title = self.sheets.get(sheet).map_or("", SheetInfo::name);
-            let number = self.numbers.get(sheet).copied();
-            let renames = &self.renames;
-            let range = |range| renames.moves.range(range, number?);
+            let changes = &self.changes;
+            let mut blocks = Blocks {
+                sheet: title,
+                number: self.numbers.get(sheet).copied().unwrap_or(usize::MAX),
+                moves: &self.renames.moves,
+                past: self.past.get(&sheet).unwrap_or(&no_past),
+                changed: &|row, column| Some(changes.get(&(sheet, row, column))?.since),
+                heads: moved.heads.clone(),
+            };
             let (strings, budget) = (&mut strings, &mut self.budget);
-            let moved = (moved, &range as &dyn Fn(_) -> _);
-            let links =
-                edit_moves::sheet(xml, &mut out, (&name, title), moved, digit, strings, budget)?;
+            let to = (moved, &mut blocks, &dynamic);
+            let links = edit_moves::sheet(xml, &mut out, &name, to, digit, strings, budget)?;
+            if !blocks.heads.is_empty()
+                && let Some(entry) = self.zip.entry(&name)?
+            {
+                let xml = XmlReader::new(BufReader::new(entry), &name);
+                check_heads(xml, blocks.heads, (&name, title), budget)?;
+            }
             if !links.is_empty() {
                 // Held until the Editor closes.
                 let bytes = links.iter().map(|id| id.len() + LINK_ESTIMATE);
@@ -1478,15 +1579,6 @@ impl<R: Read + Seek> Editor<R> {
     /// Refuses a Workbook with something that cites the place of a Cell and
     /// that cellstream does not move yet, but in the parts of `removal`.
     fn check_moves(&mut self, removal: &Removal) -> Result<()> {
-        for (&(sheet, row, column), change) in &self.changes {
-            let moves = &self.renames.moves;
-            let number = self.numbers.get(sheet);
-            if change.array.is_some() && number.is_some_and(|&n| moves.any(change.moves, n)) {
-                let title = self.sheets.get(sheet).map_or("", SheetInfo::name);
-                let at = rewrite::location(title, row, column);
-                return Err(edit_moves::not_yet("f").with_location(at));
-            }
-        }
         let moved = self.moved.keys();
         let moved = moved.filter_map(|&sheet| self.parts.get(sheet)?.as_deref());
         let moved: Vec<_> = moved.map(|p| part_key(&relationships_part(p))).collect();
@@ -1501,32 +1593,28 @@ impl<R: Read + Seek> Editor<R> {
                 continue;
             }
             let mut xml = XmlReader::new(self.part_xml(&name)?, &name);
-            let is_moved = sheet.is_some_and(|sheet| self.moved.contains_key(&sheet));
-            let moved = (is_moved, moved.contains(&key));
-            let found = edit_names::first_citation(&mut xml, moved, &mut self.budget);
+            let of_moved = moved.contains(&key);
+            let found = edit_names::first_citation(&mut xml, of_moved, &mut self.budget);
             xml.release(&mut self.budget);
             let found = match found {
                 Err(error) if error.kind() == ErrorKind::Corrupt && is_vml(&name) => {
                     let mut bytes = self.part_xml(&name)?;
                     let controls = edit_names::has_controls(&mut bytes);
                     let controls = controls.map_err(|error| entry_error(&name, &error))?;
-                    controls.then(|| ("control".to_owned(), None))
+                    controls.then(|| "control".to_owned())
                 }
                 found => found?,
             };
-            let Some((what, cell)) = found else {
+            let Some(what) = found else {
                 continue;
             };
             let title = sheet.and_then(|sheet| self.sheets.get(sheet));
             let error = edit_moves::not_yet(&what);
-            return Err(match (title.map(SheetInfo::name), cell) {
-                (Some(title), Some((row, column))) => {
-                    error.with_location(rewrite::location(title, row, column))
-                }
-                (Some(title), None) => {
+            return Err(match title.map(SheetInfo::name) {
+                Some(title) => {
                     error.with_location(Location::default().with_sheet(title).with_part(&*name))
                 }
-                (None, _) => error.at_part(name),
+                None => error.at_part(name),
             });
         }
         Ok(())
@@ -1761,6 +1849,7 @@ impl<R: Read + Seek> Editor<R> {
             formula,
             renames: self.renames.len(),
             moves: self.renames.moves.len(),
+            since: self.renames.moves.len(),
             parameters,
             array: cell.array_at(row, column),
             value,

@@ -1,0 +1,115 @@
+﻿{
+    "generatedAt":  "2026-12-31T19:04:32Z",
+    "excelVersion":  "16.0",
+    "excelBuild":  20625,
+    "uiLanguage":  1040,
+    "decimalSep":  ",",
+    "listSep":  ";",
+    "standardFont":  "Aptos Narrow 11",
+    "dpi":  96,
+    "columnWidths":  [
+
+                     ],
+    "notes":  [
+
+              ],
+    "moveBlocks":  {
+                       "merge r+6":  [
+                                         "merge F3:H5 7"
+                                     ],
+                       "merge c+9":  [
+                                         "merge F3:H5 7"
+                                     ],
+                       "merge r+4":  [
+                                         "merge F3:H6 7"
+                                     ],
+                       "merge r-3:3":  [
+                                           "merge F3:H4 "
+                                       ],
+                       "empty merge r-3:3":  [
+                                                 "merge F3:H4 "
+                                             ],
+                       "merge r-3:5":  [
+
+                                       ],
+                       "merge of two r-4:4":  [
+
+                                              ],
+                       "last merge r+1":  "refused",
+                       "whole merge r+3":  "refused",
+                       "array r+3":  [
+                                         "array F4:F6 =A4:A6*2"
+                                     ],
+                       "array r+4":  "refused",
+                       "array r+6":  [
+                                         "array F3:F5 =A3:A5*2"
+                                     ],
+                       "array c+6":  [
+                                         "array G3:G5 =A3:A5*2"
+                                     ],
+                       "array r-3:3":  "refused",
+                       "array r-3:4":  "refused",
+                       "array r-3:5":  [
+
+                                       ],
+                       "array r-2:6":  [
+
+                                       ],
+                       "dynamic r+3":  [
+                                           "dynamic F4:F6 =A4:A6*2"
+                                       ],
+                       "dynamic r+4":  [
+                                           "dynamic F3:F6 =A3:A6*2"
+                                       ],
+                       "dynamic r+6":  [
+                                           "dynamic F3:F5 =A3:A5*2"
+                                       ],
+                       "dynamic r-3:3":  [
+
+                                         ],
+                       "dynamic r-4:4":  [
+                                             "dynamic F3:F4 =A3:A4*2"
+                                         ],
+                       "dynamic r-3:5":  [
+
+                                         ],
+                       "table r+2":  [
+
+                                     ],
+                       "table r+3":  "refused",
+                       "table r+4":  "refused",
+                       "table r+6":  [
+
+                                     ],
+                       "table c+5":  [
+
+                                     ],
+                       "table c+6":  "refused",
+                       "table r-1:1":  [
+
+                                       ],
+                       "table r-2:2":  "refused",
+                       "table r-4:4":  "refused",
+                       "table r-3:5":  [
+
+                                       ],
+                       "table r-2:5":  [
+
+                                       ],
+                       "table c-5:5":  "refused",
+                       "table c-6:6":  [
+
+                                       ],
+                       "table of two c+7":  "refused",
+                       "table of two r-9:9":  [
+
+                                              ],
+                       "table of two c-6:7":  [
+
+                                              ],
+                       "table of two c-7:7":  "refused"
+                   },
+    "failed":  [
+
+               ]
+}

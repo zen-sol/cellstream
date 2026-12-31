@@ -5,16 +5,21 @@
 use std::collections::HashSet;
 use std::io::{self, BufRead, Write};
 
+use super::cell_metadata::DynamicBlocks;
 use super::edit_applied::{is_extended, range_of, sqref};
+use super::edit_blocks::{Block, Blocks, Head};
+use super::edit_names::cites_gone;
 use super::edit_strings::{SharedCell, Strings};
 use super::package::{MAIN_NS, RELATIONSHIPS_NS, width_text};
-use super::rewrite::{Content, Shared, cell_column, location, reference, row_number};
+use super::rewrite::{
+    Array, Arrays, Content, Shared, cell_column, location, merge_range, reference, row_number,
+};
 use super::sheet::{col_span, default_width, parse_reference};
 use super::{broken, corrupt};
 use crate::columns::DigitWidth;
 use crate::grid::{MAX_COLUMN, MAX_ROW, PAST_THE_GRID};
 use crate::memory::{Charge, MemoryBudget};
-use crate::merges::intersects;
+use crate::merges::holds;
 use crate::moves::{Axis, Line, Move, Piece, full};
 use crate::xml_reader::{Element, XmlEvent, XmlReader, xsd_boolean};
 use crate::{CellRange, Error, ErrorKind, Location, Result};
@@ -26,7 +31,7 @@ pub(super) const LINK_ESTIMATE: usize = 2 * size_of::<String>();
 /// whose places move here; those of the conditional formats, of the
 /// validations and of the sparklines move with their Formulas, in
 /// [`edit_applied`](super::edit_applied).
-const KNOWN: [&str; 19] = [
+const KNOWN: [&str; 20] = [
     "sheetPr",
     "dimension",
     "sheetViews",
@@ -35,6 +40,7 @@ const KNOWN: [&str; 19] = [
     "sheetData",
     "sheetCalcPr",
     "sheetProtection",
+    "mergeCells",
     "phoneticPr",
     "conditionalFormatting",
     "dataValidations",
@@ -80,6 +86,12 @@ pub(super) struct Moved {
     // shortcut: a scan for each Cell that fell off; index them if Sheets with
     // thousands of Cells emptied at the end of the grid show up.
     blanks: Vec<Blank>,
+    /// The Cells, in the places of the file, under an array Formula given to
+    /// the Editor and then deleted: what they had is gone.
+    // shortcut: a scan for each Cell; index them if Sheets with many show up.
+    pub(super) covered: Vec<CellRange>,
+    /// The merges given to the Editor that lost their first Cell.
+    pub(super) heads: Vec<Head>,
     /// The first change that the Sheet cannot take, for `save`.
     pub(super) refused: Option<Error>,
 }
@@ -90,6 +102,8 @@ impl Moved {
             rows: Axis::new(MAX_ROW),
             columns: Axis::new(MAX_COLUMN.into()),
             blanks: Vec::new(),
+            covered: Vec::new(),
+            heads: Vec::new(),
             refused: None,
         }
     }
@@ -111,22 +125,33 @@ impl Moved {
             Line::Column => MAX_COLUMN.into(),
         };
         let lines = (first.max(end + 1 - change.count), last);
-        let (rows, columns) = match change.line {
+        match change.line {
             Line::Row => {
                 let columns = (range.first_column().into(), range.last_column().into());
-                (lines, columns)
+                self.old(lines, columns)
             }
-            Line::Column => ((range.first_row(), range.last_row()), lines),
-        };
-        let mut falling = Vec::new();
+            Line::Column => self.old((range.first_row(), range.last_row()), lines),
+        }
+    }
+
+    /// The places in the file of the Cells now in the `rows` and `columns`,
+    /// the first and the last.
+    fn old(&self, rows: (u32, u32), columns: (u32, u32)) -> Vec<CellRange> {
+        let mut old = Vec::new();
         for (top, bottom) in self.rows.old(rows.0, rows.1) {
             let columns = self.columns.old(columns.0, columns.1);
-            falling.extend(columns.filter_map(|(left, right)| {
+            old.extend(columns.filter_map(|(left, right)| {
                 let (left, right) = (u16::try_from(left).ok()?, u16::try_from(right).ok()?);
                 CellRange::new(top, left, bottom, right)
             }));
         }
-        falling
+        old
+    }
+
+    /// The places in the file of the Cells now in `range`.
+    pub(super) fn old_range(&self, range: CellRange) -> Vec<CellRange> {
+        let columns = (range.first_column().into(), range.last_column().into());
+        self.old((range.first_row(), range.last_row()), columns)
     }
 
     /// Makes `change`, which pushes off the end of the grid `values`, emptied
@@ -151,12 +176,16 @@ impl Moved {
     /// Whether the Value of the Cell at `row` and `column` of the file, or its
     /// `style`, was taken away before it fell off.
     fn is_blank(&self, row: u32, column: u32, style: bool) -> bool {
-        let Ok(column) = u16::try_from(column) else {
-            return false;
-        };
-        let cell = CellRange::new(row, column, row, column);
         let mut blanks = self.blanks.iter().filter(|blank| blank.style == style);
-        cell.is_some_and(|cell| blanks.any(|blank| intersects(blank.cells, cell)))
+        u16::try_from(column)
+            .is_ok_and(|column| blanks.any(|blank| holds(blank.cells, row, column)))
+    }
+
+    /// Whether the Cell at `row` and `column` of the file is among the
+    /// `covered`.
+    fn is_covered(&self, row: u32, column: u32) -> bool {
+        let mut covered = self.covered.iter();
+        u16::try_from(column).is_ok_and(|column| covered.any(|range| holds(*range, row, column)))
     }
 }
 
@@ -241,21 +270,26 @@ struct Cell {
     lost: Option<Content>,
     /// The entry of the Shared Strings Table that it leaves.
     shared: Option<SharedCell>,
+    /// Its `cm` is of a dynamic array.
+    dynamic: bool,
 }
 
 /// The part being written.
-struct Pass<'a, W> {
+struct Pass<'a, 'b, W> {
     out: &'a mut W,
     moved: &'a Moved,
+    blocks: &'a mut Blocks<'b>,
+    dynamic: &'a DynamicBlocks,
     name: &'a str,
     sheet: &'a str,
     /// The columns are where they were.
     same_columns: bool,
     /// The columns with a Style, in the places of the file.
     styled: Vec<(u32, u32)>,
-    /// The start tag of the `<cols>` or `<hyperlinks>` being read, until it has
-    /// a child: the schema wants one, and Excel refuses an empty `<cols>`
-    /// (`generation-log-column-elements.json`).
+    /// The start tag of the `<cols>`, `<mergeCells>` or `<hyperlinks>` being
+    /// read, until it has a child: the schema wants one, and Excel refuses an
+    /// empty `<cols>` or `<mergeCells>` (`generation-log-column-elements.json`,
+    /// `generation-log-merge-values.json`).
     list: Option<String>,
     /// The ids of the relationships of the links that go, and of those that
     /// stay.
@@ -265,8 +299,12 @@ struct Pass<'a, W> {
     cell: Option<Cell>,
     /// The shared Formulas, whose master may go before the others.
     groups: Shared,
+    /// The array Formulas and the data tables met whose first Cell went.
+    gone: Arrays,
     /// The `<f>` being read is written already.
     replaced: bool,
+    /// What is in the Cell being read goes.
+    emptied: bool,
     charge: Charge,
 }
 
@@ -276,6 +314,7 @@ enum Section {
     Views,
     Cols,
     Data,
+    Merges,
     Links,
     Extensions,
     Other,
@@ -285,11 +324,12 @@ fn write_failed(error: io::Error) -> Error {
     Error::io("cannot write a temporary file", error)
 }
 
-/// Writes to `out` the Worksheet part `name` of the Sheet `sheet`, read by
-/// `xml`, with its Cells where `moved` says, and those of its links where the
-/// function with it says; the Strings of those that go are marked in `strings`.
-/// A column that has to say the default width says it in digits of `digit`.
-/// Gives the ids of the relationships that no link has any more.
+/// Writes to `out` the Worksheet part `name`, read by `xml`, with its Cells
+/// where `moved` says, and its merges, array Formulas and data tables where
+/// `blocks` says; the `dynamic` ones spill over the Cells inserted. The Strings
+/// of the Cells that go are marked in `strings`. A column that has to say the
+/// default width says it in digits of `digit`. Gives the ids of the
+/// relationships that no link has any more.
 ///
 /// # Errors
 ///
@@ -303,8 +343,8 @@ fn write_failed(error: io::Error) -> Error {
 pub(super) fn sheet<B: BufRead, W: Write>(
     mut xml: XmlReader<B, true>,
     out: &mut W,
-    (name, sheet): (&str, &str),
-    (moved, range): (&Moved, &dyn Fn(CellRange) -> Option<CellRange>),
+    name: &str,
+    (moved, blocks, dynamic): (&Moved, &mut Blocks<'_>, &DynamicBlocks),
     digit: DigitWidth,
     strings: &mut Strings,
     budget: &mut MemoryBudget,
@@ -313,7 +353,9 @@ pub(super) fn sheet<B: BufRead, W: Write>(
         out,
         moved,
         name,
-        sheet,
+        sheet: blocks.sheet,
+        blocks,
+        dynamic,
         same_columns: moved.columns.is_same(),
         styled: Vec::new(),
         list: None,
@@ -322,7 +364,9 @@ pub(super) fn sheet<B: BufRead, W: Write>(
         row: None,
         cell: None,
         groups: Shared::default(),
+        gone: Arrays::default(),
         replaced: false,
+        emptied: false,
         charge: Charge::default(),
     };
     let mut depth = 0_usize;
@@ -352,6 +396,8 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                             let prefix = element.name().strip_suffix("sheetData");
                             prefix.unwrap_or_default().clone_into(&mut pass.prefix);
                             Section::Data
+                        } else if element.is(MAIN_NS, "mergeCells") {
+                            Section::Merges
                         } else if element.is(MAIN_NS, "hyperlinks") {
                             Section::Links
                         } else if element.is(MAIN_NS, "extLst") {
@@ -364,9 +410,10 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                         } else if element.is(MAIN_NS, "sheetFormatPr") {
                             default = default_width(&element, digit).unwrap_or(default);
                         } else if section == Section::Cols && !pass.same_columns
-                            || section == Section::Links
+                            || matches!(section, Section::Merges | Section::Links)
                         {
-                            pass.list = Some(element.start_tag(&[], &[])?);
+                            // The `count` of the merges is optional.
+                            pass.list = Some(element.start_tag(&["count"], &[])?);
                             continue;
                         }
                     }
@@ -385,8 +432,12 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                             continue;
                         }
                     }
-                    (3, Section::Links) => {
-                        (skipped, new) = pass.link(&element, range, budget)?;
+                    (3, Section::Merges | Section::Links) => {
+                        (skipped, new) = if section == Section::Links {
+                            pass.link(&element, budget)?
+                        } else {
+                            pass.merge(&element, budget)?
+                        };
                         if skipped {
                             continue;
                         }
@@ -405,13 +456,15 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                     (5.., Section::Data) => {
                         pass.content(&element, depth == 5)?;
                         if depth == 5 && element.is(MAIN_NS, "f") {
-                            new = pass.formula(&element)?;
+                            new = pass.formula(&element, budget)?;
                         }
                     }
                     _ => {}
                 }
                 match new {
-                    Some(tag) if pass.writes() => pass.write(tag.as_bytes())?,
+                    Some(tag) if pass.writes() && (depth <= 4 || !pass.emptied) => {
+                        pass.write(tag.as_bytes())?;
+                    }
                     _ => pass.raw(xml.raw())?,
                 }
             }
@@ -425,6 +478,7 @@ pub(super) fn sheet<B: BufRead, W: Write>(
                 if closed == 2 && pass.list.take().is_some() {
                     continue;
                 }
+                pass.emptied &= closed != 4;
                 pass.raw(xml.raw())?;
                 match closed {
                     5 => {
@@ -466,14 +520,14 @@ pub(super) fn sheet<B: BufRead, W: Write>(
     Ok(gone)
 }
 
-impl<W: Write> Pass<'_, W> {
+impl<W: Write> Pass<'_, '_, W> {
     fn write(&mut self, bytes: &[u8]) -> Result<()> {
         self.out.write_all(bytes).map_err(write_failed)
     }
 
     /// Writes `bytes` of the part, if they are of something that is left.
     fn raw(&mut self, bytes: &[u8]) -> Result<()> {
-        if self.writes() && !self.replaced {
+        if self.writes() && !self.replaced && !self.emptied {
             self.write(bytes)
         } else {
             Ok(())
@@ -505,11 +559,86 @@ impl<W: Write> Pass<'_, W> {
 
     /// What takes the place of `element`, the `<f>` of the Cell being read: the
     /// Formula of its own if the master of its group is deleted, else, for a
-    /// master, its tag. The references move later.
-    fn formula(&mut self, element: &Element<'_>) -> Result<Option<String>> {
+    /// master, an array or a data table, its tag. The references move later.
+    fn formula(
+        &mut self,
+        element: &Element<'_>,
+        budget: &mut MemoryBudget,
+    ) -> Result<Option<String>> {
         let Some((row, column)) = self.place() else {
             return Ok(None);
         };
+        let block = match element.attribute(None, "t")?.as_deref() {
+            Some("array") if self.cell.as_ref().is_some_and(|cell| cell.dynamic) => Block::Dynamic,
+            Some("array") => Block::Classic,
+            Some("dataTable") => Block::DataTable,
+            _ => return self.shared(element, (row, column)),
+        };
+        // As the Reader: a `ref` that cannot be read is that of the Cell.
+        let range = element.attribute(None, "ref")?;
+        let Some(old) = range.as_deref().and_then(|range| range_of(range.trim())) else {
+            return Ok(None);
+        };
+        let Some(new) = self.blocks.block((row, column), old, block)? else {
+            let array = Array {
+                range: old,
+                replaced: true,
+            };
+            self.gone.insert(array, &mut self.charge, budget)?;
+            return Ok(None);
+        };
+        let mut set = vec![("ref", sqref(&[new]))];
+        if block == Block::DataTable {
+            self.inputs(element, &mut set)?;
+        }
+        let set: Vec<_> = set.iter().map(|(name, text)| (*name, &**text)).collect();
+        tag(element, &[], &set).map(Some)
+    }
+
+    /// Adds to `set` the new places of the input Cells of `element`, the `<f>`
+    /// of a data table ([ECMA-376-1] §18.3.1.40), but for those that Excel
+    /// deleted already.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::EditRefused`] for a deleted one, if no change replaces the
+    /// table, and for one that cannot be read.
+    fn inputs(&self, element: &Element<'_>, set: &mut Vec<(&'static str, String)>) -> Result<()> {
+        let number = self.blocks.number;
+        let table = self
+            .place()
+            .and_then(|at| self.blocks.moves.cell(at, number));
+        let Some((row, column)) = table else {
+            return Ok(());
+        };
+        if (self.blocks.changed)(row, column).is_some() {
+            return Ok(());
+        }
+        for (name, deleted) in [("r1", "del1"), ("r2", "del2")] {
+            let Some(input) = element.attribute(None, name)? else {
+                continue;
+            };
+            if flag(element, deleted)? {
+                continue;
+            }
+            let Some(input) = parse_reference(input.trim()) else {
+                return Err(not_yet(element.name()).with_location(self.at(row, column)));
+            };
+            let Some(new) = self.blocks.moves.cell(input, number) else {
+                return Err(cites_gone().with_location(self.at(row, column)));
+            };
+            set.push((name, reference(new.0, new.1)));
+        }
+        Ok(())
+    }
+
+    /// [`formula`](Self::formula) for one that is of the Cell at `row` and
+    /// `column` alone, or shared.
+    fn shared(
+        &mut self,
+        element: &Element<'_>,
+        (row, column): (u32, u32),
+    ) -> Result<Option<String>> {
         let writes = self.writes();
         let own = self
             .groups
@@ -545,28 +674,40 @@ impl<W: Write> Pass<'_, W> {
         tag(element, &[], &[("ref", &new)]).map(Some)
     }
 
-    /// Whether `element`, a `<hyperlink>` ([ECMA-376-1] §18.3.1.47) whose Cells
-    /// go where `range` says, is deleted with them, and its new tag if it
-    /// changes. As in Excel, one with some new Cells after its last ones does not widen, and
-    /// one pushed off the end of the grid goes (`move-links-excel.xlsx`).
-    fn link(
+    /// Whether `element`, a `<mergeCell>` ([ECMA-376-1] §18.3.1.54), is no more,
+    /// and its new tag if it changes.
+    fn merge(
         &mut self,
         element: &Element<'_>,
-        range: &dyn Fn(CellRange) -> Option<CellRange>,
         budget: &mut MemoryBudget,
     ) -> Result<(bool, Option<String>)> {
-        let cells = element.attribute(None, "ref")?;
-        let old = cells.as_deref().and_then(range_of);
-        let Some(old) = old.filter(|_| element.is(MAIN_NS, "hyperlink")) else {
+        if !element.is(MAIN_NS, "mergeCell") {
             return Err(self.refused(element));
-        };
-        let new = range(old);
-        if let Some(id) = element.attribute(Some(RELATIONSHIPS_NS), "id")? {
-            self.charge.add(budget, id.len() + LINK_ESTIMATE)?;
-            let [gone, kept] = &mut self.links;
-            let of = if new.is_some() { kept } else { gone };
-            of.insert(id.into_owned());
         }
+        let cell = || {
+            Ok::<_, Error>(
+                element
+                    .attribute(None, "ref")?
+                    .and_then(|r| range_of(r.trim())),
+            )
+        };
+        let old = match merge_range(element, self.sheet)? {
+            Some(range) => Some(range),
+            None => cell()?,
+        };
+        let old = old.ok_or_else(|| self.refused(element))?;
+        let new = self.blocks.merge(old, &mut self.charge, budget)?;
+        self.child(element, old, new)
+    }
+
+    /// Whether `element`, a child of a list with the Cells `old`, now `new`,
+    /// goes, and its new tag if it changes.
+    fn child(
+        &mut self,
+        element: &Element<'_>,
+        old: CellRange,
+        new: Option<CellRange>,
+    ) -> Result<(bool, Option<String>)> {
         let Some(new) = new else {
             return Ok((true, None));
         };
@@ -578,6 +719,30 @@ impl<W: Write> Pass<'_, W> {
         }
         let tag = tag(element, &[], &[("ref", &sqref(&[new]))])?;
         Ok((false, Some(tag)))
+    }
+
+    /// Whether `element`, a `<hyperlink>` ([ECMA-376-1] §18.3.1.47), is deleted
+    /// with its Cells, and its new tag if it changes. As in Excel, one with
+    /// some new Cells after its last ones does not widen, and one pushed off
+    /// the end of the grid goes (`move-links-excel.xlsx`).
+    fn link(
+        &mut self,
+        element: &Element<'_>,
+        budget: &mut MemoryBudget,
+    ) -> Result<(bool, Option<String>)> {
+        let cells = element.attribute(None, "ref")?;
+        let old = cells.as_deref().and_then(range_of);
+        let Some(old) = old.filter(|_| element.is(MAIN_NS, "hyperlink")) else {
+            return Err(self.refused(element));
+        };
+        let new = self.blocks.moves.range(old, self.blocks.number);
+        if let Some(id) = element.attribute(Some(RELATIONSHIPS_NS), "id")? {
+            self.charge.add(budget, id.len() + LINK_ESTIMATE)?;
+            let [gone, kept] = &mut self.links;
+            let of = if new.is_some() { kept } else { gone };
+            of.insert(id.into_owned());
+        }
+        self.child(element, old, new)
     }
 
     /// Writes what takes the place of `element`, a `<col>`, and says whether it
@@ -708,6 +873,8 @@ impl<W: Write> Pass<'_, W> {
         // One in a deleted row or column goes with it.
         let whole = row.fell.0 && (place.is_some() || fell.0) || fell.0 && row.place.is_some();
         let copy = row.fell.1 && place.is_some() || fell.1 && row.place.is_some();
+        let gone = self.gone.at(row.old, column).is_some();
+        self.emptied = gone || self.moved.is_covered(row.old, column);
         let mut lost = None;
         if whole || copy {
             if style != 0 && !self.moved.is_blank(row.old, column, true) {
@@ -715,7 +882,7 @@ impl<W: Write> Pass<'_, W> {
                 let line = if of_rows { Line::Row } else { Line::Column };
                 return Err(full(line).with_location(at));
             }
-            if whole && !self.moved.is_blank(row.old, column, false) {
+            if whole && !self.emptied && !self.moved.is_blank(row.old, column, false) {
                 lost = Some(Content::of(element)?);
             }
         }
@@ -729,17 +896,24 @@ impl<W: Write> Pass<'_, W> {
             self.charge.push(&mut row.cells, (column, style), budget)?;
         }
         let old = row.old;
+        let cm = element.attribute(None, "cm")?;
+        let cm = cm.and_then(|cm| cm.trim().parse().ok());
         self.cell = Some(Cell {
             column,
             look: shows.then_some(style),
             lost,
-            shared: if stays.is_none() {
+            shared: if stays.is_none() || self.emptied {
                 SharedCell::of(element, true)?
             } else {
                 None
             },
+            dynamic: cm.is_some_and(|cm| self.dynamic.has(cm)),
         });
         match stays {
+            Some(stays) if self.emptied => {
+                let at = reference(stays.0, stays.1);
+                tag(element, &["t", "cm", "vm"], &[("r", &at)]).map(Some)
+            }
             Some(stays) if stays != (old, column) || element.attribute(None, "r")?.is_none() => {
                 tag(element, &[], &[("r", &reference(stays.0, stays.1))]).map(Some)
             }

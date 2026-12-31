@@ -463,21 +463,17 @@ const WITHOUT_PLACE: [&str; 5] = [
     "/hyperlink",
 ];
 
-/// The name of an element, and the row and column of the Cell that it is in.
-type Found = (String, Option<(u32, u32)>);
-
-/// The first element in the part read by `xml` that cites Cells and does not
-/// move yet: not a defined name, a conditional format, a validation, a
-/// sparkline or a link, nor the Formula of a Cell, but for an array or a data
-/// table if the part `is_moved`, a Sheet whose Cells move. If the part has the
-/// relationships `of_moved`, one, also what leads to it.
-// shortcut: whatever it cites, until 12.9d to 12.9f of #889 move it.
+/// The name of the first element in the part read by `xml` that cites Cells and
+/// does not move yet: not the Formula of a Cell, a defined name, a conditional
+/// format, a validation, a sparkline or a link. If the part has the
+/// relationships `of_moved`, a Sheet whose Cells move, also what leads to it.
+// shortcut: whatever it cites, until 12.9d2 to 12.9f of #889 move it.
 pub(super) fn first_citation<B: BufRead>(
     xml: &mut XmlReader<B>,
-    (is_moved, of_moved): (bool, bool),
+    of_moved: bool,
     budget: &mut MemoryBudget,
-) -> Result<Option<Found>> {
-    let (mut root, mut at) = (true, At::default());
+) -> Result<Option<String>> {
+    let mut root = true;
     // In the `ext` of the conditional formats, the validations or the sparklines.
     let mut applied = false;
     loop {
@@ -496,22 +492,22 @@ pub(super) fn first_citation<B: BufRead>(
                 return Ok(None);
             }
         }
-        at.start(&element)?;
         if is_extended(&element) {
             applied = true;
         } else if element.is(MAIN_NS, "ext") {
             applied = false;
         }
-        let of_applied = ["formula", "formula1", "formula2", "cfvo"];
-        let moves = element.is(MAIN_NS, "definedName")
-            || of_applied.iter().any(|name| element.is(MAIN_NS, name))
-            || applied && element.is(XM_NS, "f");
-        let mut cites = if element.is(MAIN_NS, "f") {
-            let kind = element.attribute(None, "t")?;
-            is_moved && matches!(kind.as_deref(), Some("array" | "dataTable"))
-        } else {
-            !moves && text_of(&element, Within::Other).is_some()
-        };
+        let known = [
+            "f",
+            "definedName",
+            "formula",
+            "formula1",
+            "formula2",
+            "cfvo",
+        ];
+        let moves =
+            known.iter().any(|name| element.is(MAIN_NS, name)) || applied && element.is(XM_NS, "f");
+        let mut cites = !moves && text_of(&element, Within::Other).is_some();
         let (names, citation) = attributes_of(&element)?;
         let moves = moves || matches!(citation.cite, Cite::Own | Cite::Place | Cite::Target);
         for name in names.iter().filter(|_| !moves) {
@@ -531,8 +527,7 @@ pub(super) fn first_citation<B: BufRead>(
                 .clone_into(&mut what);
         }
         if cites {
-            let cell = at.cell.filter(|_| element.is(MAIN_NS, "f"));
-            return Ok(Some((what, cell)));
+            return Ok(Some(what));
         }
     }
 }

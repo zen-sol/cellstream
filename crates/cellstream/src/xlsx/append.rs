@@ -571,6 +571,7 @@ fn read_cell(from: &mut impl Read, row: u32) -> io::Result<(u16, Change)> {
         formula,
         renames,
         moves,
+        since: moves,
         parameters: parameters == 1,
         array,
         value,

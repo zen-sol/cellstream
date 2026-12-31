@@ -23,6 +23,7 @@ mod custom_properties;
 mod default_width;
 mod editing_fixtures;
 mod editor;
+mod editor_blocks;
 mod editor_cells;
 mod editor_csv;
 mod editor_formulas;

@@ -1843,6 +1843,12 @@ fn every_xlsx_fixture_reads_to_the_end() {
             "external-links.xlsx Probes 0 2",
             "external-novalue.xlsx external 0 0",
             "external.xlsx external 0 0",
+            // The data tables that move with their rows and columns (#889).
+            "move-blocks-excel.xlsx table 3 6",
+            "move-blocks-excel.xlsx two 2 6",
+            "move-blocks.xlsx gone table 2 5",
+            "move-blocks.xlsx table 2 5",
+            "move-blocks.xlsx two 2 5",
         ]
     );
 }

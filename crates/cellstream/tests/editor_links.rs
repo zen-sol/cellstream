@@ -28,7 +28,11 @@ fn with_new_part(file: Vec<u8>, name: &str, text: &str) -> Vec<u8> {
 }
 
 /// What is in `text` between each `from` and the next `to`.
-fn between<'a>(text: &'a str, from: &'a str, to: &'a str) -> impl Iterator<Item = &'a str> {
+pub(crate) fn between<'a>(
+    text: &'a str,
+    from: &'a str,
+    to: &'a str,
+) -> impl Iterator<Item = &'a str> {
     let found = text.split(from).skip(1);
     found.map(move |rest| rest.split(to).next().unwrap())
 }

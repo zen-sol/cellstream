@@ -37,8 +37,37 @@ pub(super) struct CellMetadata {
     parts: RichParts,
     /// By `vm - 1`: the Error Value, or `None` to keep the `<v>` fallback.
     table: Option<Vec<Option<ErrorValue>>>,
-    /// By `cm - 1`: whether the block is of a dynamic array.
-    dynamic: Option<Vec<bool>>,
+    dynamic: Option<DynamicBlocks>,
+}
+
+/// By `cm - 1`: whether the block is of a dynamic array.
+pub(super) struct DynamicBlocks(Vec<bool>);
+
+impl DynamicBlocks {
+    /// Those of the Metadata part `metadata`, which stay in `budget`; one that
+    /// is missing or broken has none.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::MemoryBudgetExceeded`] if the table does not fit,
+    /// [`ErrorKind::Io`] if reading fails.
+    pub(super) fn read<R: Read + Seek>(
+        metadata: Option<&str>,
+        zip: &mut ZipSource<R>,
+        budget: &mut MemoryBudget,
+    ) -> Result<Self> {
+        match load_dynamic(metadata, zip, budget) {
+            Ok(loaded) => Ok(Self(loaded)),
+            Err(error) if error.kind() == ErrorKind::Corrupt => Ok(Self(Vec::new())),
+            Err(error) => Err(error),
+        }
+    }
+
+    /// Whether `cm` leads to one.
+    pub(super) fn has(&self, cm: u32) -> bool {
+        let index = usize::try_from(cm).ok().and_then(|cm| cm.checked_sub(1));
+        index.and_then(|index| self.0.get(index)) == Some(&true)
+    }
 }
 
 impl CellMetadata {
@@ -73,17 +102,13 @@ impl CellMetadata {
     ) -> Result<bool> {
         let table = match &mut self.dynamic {
             Some(table) => table,
-            table @ None => {
-                let loaded = match load_dynamic(self.parts.metadata.as_deref(), zip, budget) {
-                    Ok(loaded) => loaded,
-                    Err(error) if error.kind() == ErrorKind::Corrupt => Vec::new(),
-                    Err(error) => return Err(error),
-                };
-                table.insert(loaded)
-            }
+            table @ None => table.insert(DynamicBlocks::read(
+                self.parts.metadata.as_deref(),
+                zip,
+                budget,
+            )?),
         };
-        let index = usize::try_from(cm).ok().and_then(|cm| cm.checked_sub(1));
-        Ok(index.and_then(|index| table.get(index)) == Some(&true))
+        Ok(table.has(cm))
     }
 
     /// The Error Value of the Cell with `vm`, loading the parts the first

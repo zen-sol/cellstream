@@ -6,7 +6,7 @@ use std::collections::VecDeque;
 use std::io::Write;
 
 use super::package::push_merge_cell;
-use super::rewrite::{Array, Arrays, Change, Part, Written, first_cell, location};
+use super::rewrite::{Array, Arrays, Change, Part, first_cell, location};
 use crate::grid::Grid;
 use crate::memory::{Charge, MemoryBudget};
 use crate::merges::{MergedRanges, intersects};
@@ -49,7 +49,13 @@ impl MergeChange {
 
     /// Makes `change` to the places of `all`, the changes given to `sheet` so
     /// far, and gives the error of a merge that cannot take it, for `save`.
-    pub(crate) fn move_all(all: &mut Vec<Self>, change: Move, sheet: &str) -> Option<Error> {
+    /// `loses` says whether one that loses its first Cell loses a Value.
+    pub(crate) fn move_all(
+        all: &mut Vec<Self>,
+        change: Move,
+        sheet: &str,
+        mut loses: impl FnMut(CellRange) -> bool,
+    ) -> Option<Error> {
         // One that splits a merge given before does it now: the deletion may
         // leave no Cell that both have.
         let mut splits = Vec::new();
@@ -64,33 +70,70 @@ impl MergeChange {
         let mut refused = None;
         all.retain_mut(|one| {
             let old = one.range;
-            let new = change.range(old, false);
-            if one.merges {
-                let first = change.place(change.lines(old).0);
-                if change.cuts(old) {
-                    refused
-                        .get_or_insert_with(|| change.full().with_location(first_cell(old, sheet)));
-                } else if new.is_some() && first.is_none() {
-                    refused.get_or_insert_with(|| headless(old, sheet));
+            if !one.merges {
+                let new = change.range(old, false);
+                one.range = new.unwrap_or(old);
+                return new.is_some();
+            }
+            match follow(old, change, sheet) {
+                Ok(Followed {
+                    range,
+                    headless: cut,
+                }) => {
+                    if cut && loses(old) {
+                        refused.get_or_insert_with(|| headless(old, sheet));
+                    }
+                    one.range = range.unwrap_or(old);
+                    range.is_some()
+                }
+                Err(error) => {
+                    refused.get_or_insert(error);
+                    true
                 }
             }
-            let Some(new) = new else {
-                return false;
-            };
-            one.range = new;
-            let ends = (new.last_row(), new.last_column());
-            !one.merges || (new.first_row(), new.first_column()) != ends
         });
         refused
     }
 }
 
+/// A merge after some rows or columns are inserted or deleted.
+pub(super) struct Followed {
+    /// `None` if one Cell or none is left.
+    pub(super) range: Option<CellRange>,
+    /// Its first Cell, which has its Value, is deleted, but not all of it.
+    pub(super) headless: bool,
+}
+
+/// The merge of `range` in `sheet` after `change`.
+///
+/// # Errors
+///
+/// [`ErrorKind::EditRefused`] for one that is pushed off the end of the grid:
+/// as in Excel, also one of whole rows or columns
+/// (`generation-log-move-blocks.json`).
+pub(super) fn follow(range: CellRange, change: Move, sheet: &str) -> Result<Followed> {
+    let (first, last) = change.lines(range);
+    if change.falls(last) {
+        return Err(change.full().with_location(first_cell(range, sheet)));
+    }
+    let new = change.range(range, false);
+    Ok(Followed {
+        range: new.filter(|new| !is_cell(*new)),
+        headless: new.is_some() && change.place(first).is_none(),
+    })
+}
+
+/// Whether `range` is a single Cell.
+pub(super) fn is_cell(range: CellRange) -> bool {
+    (range.first_row(), range.first_column()) == (range.last_row(), range.last_column())
+}
+
 /// The error of the merge of `range`, whose first Cell is deleted, but not
 /// all of it.
-fn headless(range: CellRange, sheet: &str) -> Error {
+pub(super) fn headless(range: CellRange, sheet: &str) -> Error {
     let why = format!(
         "the first Cell of the merge of {range}, which has its Value, cannot be deleted without \
-         the others"
+         the others: empty the Cell to lose it"
     );
     Error::new(ErrorKind::EditRefused, why).with_location(first_cell(range, sheet))
 }
@@ -248,7 +291,7 @@ impl MergeEdit {
         sheet: &str,
         (row, column): (u32, u32),
     ) -> Result<()> {
-        if (change.formula.is_some() || !matches!(change.value, Written::Empty))
+        if change.has_value()
             && let Some(range) = self.cover(row, column)
         {
             return Err(hidden(range, sheet, (row, column)));
