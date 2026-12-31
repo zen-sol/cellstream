@@ -7,8 +7,8 @@
 use std::io::Cursor;
 
 use cellstream::{
-    CellInput, CellRange, CsvOptions, Date, EditOptions, Editor, ErrorKind, Format, LineEnding,
-    SaveOptions, Style, Value,
+    CellInput, CellRange, CsvOptions, Date, DocumentProperties, EditOptions, Editor, ErrorKind,
+    Format, LineEnding, SaveOptions, SheetOptions, Style, Value,
 };
 
 type Csv = Editor<Cursor<Vec<u8>>>;
@@ -294,6 +294,55 @@ fn a_csv_has_one_sheet_and_no_styles() {
         .unwrap_err();
     assert_eq!(error.kind(), ErrorKind::Usage);
     assert_eq!(saved(editor), b"b\n");
+}
+
+// E11: what a csv does not have is accepted without validation and discarded,
+// as by its Writer.
+#[test]
+fn sheet_names_widths_merges_and_properties_are_discarded() {
+    let file = "a,b\r\n1,2\r\n";
+    check(
+        file,
+        |e| {
+            e.rename_sheet(0, "no [valid] name?").unwrap();
+            e.rename_sheet("sheet1", "").unwrap();
+            assert_eq!(e.sheets()[0].name(), "Sheet1");
+            e.set_column_widths(&[(u16::MAX, Some(f64::NAN))]).unwrap();
+            e.set_default_column_width(Some(-1.0)).unwrap();
+            let cell = CellRange::new(1, 0, 1, 0).unwrap();
+            e.merge_cells(cell).unwrap();
+            e.merge_cells(CellRange::new(0, 0, 1, 1).unwrap()).unwrap();
+            e.unmerge_cells(cell).unwrap();
+            let mut properties = DocumentProperties::default();
+            properties.title = Some("title".into());
+            e.set_properties(properties).unwrap();
+            e.clear_properties().unwrap();
+        },
+        file,
+    );
+}
+
+// E11: a csv has one Sheet, which stays.
+#[test]
+fn no_sheet_is_added_or_removed() {
+    let mut editor = open(b"a\n");
+    let added = editor.add_sheet("two", SheetOptions::default());
+    assert_eq!(added.unwrap_err().kind(), ErrorKind::Usage);
+    assert_eq!(editor.remove_sheet(0).unwrap_err().kind(), ErrorKind::Usage);
+    assert_eq!(
+        editor.remove_sheet("Sheet1").unwrap_err().kind(),
+        ErrorKind::Usage
+    );
+    assert_eq!(
+        editor.remove_sheet("two").unwrap_err().kind(),
+        ErrorKind::Usage
+    );
+    assert_eq!(
+        editor.rename_sheet(1, "x").unwrap_err().kind(),
+        ErrorKind::Usage
+    );
+    assert_eq!(editor.sheets().len(), 1);
+    assert_eq!(saved(editor), b"a\n");
 }
 
 #[test]

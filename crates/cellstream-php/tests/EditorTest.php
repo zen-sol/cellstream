@@ -798,6 +798,32 @@ final class EditorTest extends TestCase
         Editor::open($path, format: Format::Csv)->save(password: 'secret');
     }
 
+    public function testACsvDiscardsWhatItDoesNotHave(): void
+    {
+        // Spec §9.6 (E11).
+        $path = self::temporary('csv');
+        file_put_contents($path, "a,b\r\n");
+        $editor = Editor::open($path, format: Format::Csv);
+        $editor->renameSheet('Sheet1', 'two');
+        $editor->setColumnWidths([0 => 20.0]);
+        $editor->setDefaultColumnWidth(12.0);
+        $editor->mergeCells('A1:B1');
+        $editor->unmergeCells('A1');
+        $editor->setProperties(new DocumentProperties(title: 'title'));
+        $editor->clearProperties();
+        self::assertSame(['Sheet1'], $editor->sheetNames());
+        foreach ([fn() => $editor->addSheet('two'), fn() => $editor->removeSheet(0)] as $change) {
+            try {
+                $change();
+                self::fail('a csv has one Sheet');
+            } catch (InvalidUsage) {
+            }
+        }
+        $editor->save();
+
+        self::assertSame("a,b\r\n", file_get_contents($path));
+    }
+
     public function testSaveStaysInOpenBasedir(): void
     {
         // Spec §7.2 (Q5), also for a file opened before the limit.
