@@ -31,7 +31,7 @@ ghash = "0.6"
 hmac = "0.13"
 md-5 = { version = "0.11", default-features = false }
 pbkdf2 = { version = "0.13", default-features = false, features = ["hmac"] }
-quick-xml = { version = "0.42", default-features = false, features = ["encoding"] }
+quick-xml = { version = "0.43", default-features = false, features = ["encoding"] }
 rc4 = "0.2"
 sha1 = { version = "0.11", default-features = false }
 sha2 = { version = "0.11", default-features = false }

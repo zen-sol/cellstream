@@ -570,7 +570,7 @@ impl Element<'_> {
         attribute
             .map(|attribute| attribute.normalized_value(quick_xml::XmlVersion::Implicit1_0))
             .transpose()
-            .map_err(|error| self.corrupt(&error))
+            .map_err(|error| self.corrupt(&why(&error)))
     }
 
     /// Whether the prefix of `name`, a qualified name in the value of an
@@ -673,7 +673,7 @@ impl Element<'_> {
             };
             let value = attribute
                 .normalized_value(quick_xml::XmlVersion::Implicit1_0)
-                .map_err(|error| self.corrupt(&error))?;
+                .map_err(|error| self.corrupt(&why(&error)))?;
             attributes.push((
                 namespace_of(&resolved),
                 name.as_ref().to_owned(),
@@ -833,9 +833,24 @@ fn xml_error(part: &str, position: u64, error: quick_xml::Error) -> Error {
         },
         other => Error::new(
             ErrorKind::Corrupt,
-            format!("the XML is not well formed: {other}"),
+            format!("the XML is not well formed: {}", why(&other)),
         )
         .with_location(location),
+    }
+}
+
+/// What is wrong: since 0.43 quick-xml says it in the source of the error
+/// alone.
+fn why(error: &quick_xml::Error) -> String {
+    use quick_xml::Error as Xml;
+    match error {
+        Xml::Syntax(source) => format!("syntax error: {source}"),
+        Xml::IllFormed(source) => format!("ill-formed document: {source}"),
+        Xml::InvalidAttr(source) => format!("error while parsing attribute: {source}"),
+        Xml::Encoding(source) => source.to_string(),
+        Xml::Escape(source) => source.to_string(),
+        Xml::Namespace(source) => source.to_string(),
+        Xml::Io(_) => error.to_string(),
     }
 }
 
@@ -1240,7 +1255,10 @@ mod tests {
     /// the plain children skipped or not: each event, or the error, with its
     /// place in the part. The source gives `chunk` bytes at a time.
     fn after_b(content: &str, skip: bool, chunk: usize) -> Vec<String> {
-        let xml = format!("<r xmlns:t=\"u\"><b>{content}</b></r>");
+        // Looking for the XML declaration, `DecodingReader` reads 128 bytes and
+        // gives them a tag at a time: the root tag takes all of them, so what
+        // follows comes as the source gives it.
+        let xml = format!("<r xmlns:t=\"u\"{:113}><b>{content}</b></r>", "");
         let source = io::BufReader::with_capacity(chunk, xml.as_bytes());
         let mut budget = crate::memory::budget();
         let mut reader = XmlReader::new(source, "content.xml");
