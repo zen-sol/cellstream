@@ -1,0 +1,45 @@
+﻿{
+    "generatedAt":  "2026-12-31T23:52:00Z",
+    "excelVersion":  "16.0",
+    "excelBuild":  20625,
+    "uiLanguage":  1040,
+    "decimalSep":  ",",
+    "listSep":  ";",
+    "standardFont":  "Aptos Narrow 11",
+    "dpi":  96,
+    "columnWidths":  [
+
+                     ],
+    "notes":  [
+
+              ],
+    "ends":  {
+                 "A1048574:C1048575 placement 1, 1 inserted":  "moves",
+                 "A1048574:C1048575 placement 1, 2 inserted":  "refused",
+                 "A1048574:C1048575 placement 2, 1 inserted":  "moves",
+                 "A1048574:C1048575 placement 2, 2 inserted":  "refused",
+                 "A1048574:C1048575 placement 3, 1 inserted":  "moves",
+                 "A1048574:C1048575 placement 3, 2 inserted":  "refused",
+                 "A1048574:C1048576 placement 1, 1 inserted":  "refused",
+                 "A1048574:C1048576 placement 1, 2 inserted":  "refused",
+                 "A1048574:C1048576 placement 2, 1 inserted":  "refused",
+                 "A1048574:C1048576 placement 2, 2 inserted":  "refused",
+                 "A1048574:C1048576 placement 3, 1 inserted":  "refused",
+                 "A1048574:C1048576 placement 3, 2 inserted":  "moves",
+                 "XFB3:XFC5 placement 1, 1 inserted":  "moves",
+                 "XFB3:XFC5 placement 1, 2 inserted":  "refused",
+                 "XFB3:XFC5 placement 2, 1 inserted":  "moves",
+                 "XFB3:XFC5 placement 2, 2 inserted":  "refused",
+                 "XFB3:XFC5 placement 3, 1 inserted":  "moves",
+                 "XFB3:XFC5 placement 3, 2 inserted":  "moves",
+                 "XFB3:XFD5 placement 1, 1 inserted":  "refused",
+                 "XFB3:XFD5 placement 1, 2 inserted":  "refused",
+                 "XFB3:XFD5 placement 2, 1 inserted":  "refused",
+                 "XFB3:XFD5 placement 2, 2 inserted":  "refused",
+                 "XFB3:XFD5 placement 3, 1 inserted":  "refused",
+                 "XFB3:XFD5 placement 3, 2 inserted":  "refused"
+             },
+    "failed":  [
+
+               ]
+}

@@ -30,8 +30,9 @@ pub(super) const LINK_ESTIMATE: usize = 2 * size_of::<String>();
 /// The children of a worksheet ([ECMA-376-1] §18.3.1.99) without a place, or
 /// whose places move here; those of the conditional formats, of the
 /// validations and of the sparklines move with their Formulas, in
-/// [`edit_applied`](super::edit_applied).
-const KNOWN: [&str; 21] = [
+/// [`edit_applied`](super::edit_applied), and the shapes of the drawing in
+/// [`edit_drawings`](super::edit_drawings).
+const KNOWN: [&str; 22] = [
     "sheetPr",
     "dimension",
     "sheetViews",
@@ -49,6 +50,7 @@ const KNOWN: [&str; 21] = [
     "pageMargins",
     "pageSetup",
     "headerFooter",
+    "drawing",
     "legacyDrawingHF",
     "picture",
     "tableParts",
@@ -222,13 +224,13 @@ fn style_of(element: &Element<'_>, name: &str) -> Result<u32> {
 }
 
 /// Whether the attribute `name` of `element` is true.
-fn flag(element: &Element<'_>, name: &str) -> Result<bool> {
+pub(super) fn flag(element: &Element<'_>, name: &str) -> Result<bool> {
     let text = element.attribute(None, name)?;
     Ok(text.and_then(|text| xsd_boolean(&text)) == Some(true))
 }
 
 /// The size in the attribute `name` of `element`, if it shows.
-fn size(element: &Element<'_>, name: &str) -> Result<Option<f64>> {
+pub(super) fn size(element: &Element<'_>, name: &str) -> Result<Option<f64>> {
     let text = element.attribute(None, name)?;
     let size = text.and_then(|text| text.trim().parse::<f64>().ok());
     Ok(size.filter(|size| *size > 0.0))

@@ -1166,7 +1166,7 @@ fn every_workbook_moves_or_is_refused() {
         );
         moved += 1;
     }
-    assert!(moved > 50 && refused > 50, "{moved} {refused}");
+    assert!(moved > 150 && refused > 20, "{moved} {refused}");
 }
 
 // Spec §9.6 (F3): the Formulas of every Workbook of the fixtures go back where

@@ -13,6 +13,7 @@ mod custom;
 mod decrypt;
 mod edit_applied;
 mod edit_blocks;
+mod edit_drawings;
 pub(crate) mod edit_merges;
 mod edit_metadata;
 mod edit_moves;

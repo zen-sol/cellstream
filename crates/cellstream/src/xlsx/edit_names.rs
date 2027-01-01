@@ -503,7 +503,8 @@ pub(super) fn has_controls(vml: &mut impl BufRead) -> io::Result<bool> {
 }
 
 /// How the relationships of a Sheet to what has no place in it, or moves, end.
-const PLACED: [&str; 7] = [
+const PLACED: [&str; 8] = [
+    "/drawing",
     "/printerSettings",
     "/image",
     "/customProperty",
@@ -513,12 +514,24 @@ const PLACED: [&str; 7] = [
     "/table",
 ];
 
+/// Whether `element` is about a point of a series, by its place among them:
+/// its look or its label ([ECMA-376-1] §21.2.2.47, §21.2.2.52), or a total of
+/// a waterfall chart.
+fn is_point(element: &Element<'_>) -> bool {
+    let of = |ns: &str, names: &[&str]| names.iter().any(|name| element.is(ns, name));
+    of(CHART_NS, &["dPt", "dLbl"])
+        || of(
+            CHARTEX_NS,
+            &["dataPt", "dataLabel", "dataLabelHidden", "idx"],
+        )
+}
+
 /// The name of the first element in the part read by `xml` that cites Cells and
 /// does not move yet: not the Formula of a Cell, a defined name, a conditional
-/// format, a validation, a sparkline, a link or the source of a pivot table. If
-/// the part has the relationships `of_moved`, a Sheet whose Cells move, also
-/// what leads to it.
-// shortcut: whatever it cites, until 12.9f of #889 moves it.
+/// format, a validation, a sparkline, a link, the source of a pivot table, a
+/// series of a chart or the text of a shape. If the part has the relationships
+/// `of_moved`, a Sheet whose Cells move, also what leads to it.
+// shortcut: whatever it cites, until 12.9f2, 12.9f3 and 12.9f4 of #889 move it.
 pub(super) fn first_citation<B: BufRead>(
     xml: &mut XmlReader<B>,
     of_moved: bool,
@@ -556,13 +569,17 @@ pub(super) fn first_citation<B: BufRead>(
             "formula2",
             "cfvo",
         ];
-        let moves =
-            known.iter().any(|name| element.is(MAIN_NS, name)) || applied && element.is(XM_NS, "f");
-        let mut cites = !moves && text_of(&element, Within::Other).is_some();
+        let name = local(&element);
+        let in_chart = [CHART_NS, C15_NS, CHARTEX_NS];
+        let moves = known.iter().any(|name| element.is(MAIN_NS, name))
+            || applied && element.is(XM_NS, "f")
+            || in_chart.iter().any(|ns| element.is(ns, name));
+        let mut cites = !moves && text_of(&element, Within::Other).is_some() || is_point(&element);
         let (names, citation) = attributes_of(&element)?;
         let moves = moves
             || matches!(citation.cite, Cite::Own | Cite::Place | Cite::Target)
-            || is_source(&element);
+            || is_source(&element)
+            || matches!(name, "sp" | "cameraTool");
         for name in names.iter().filter(|_| !moves) {
             let value = element.attribute(None, name)?;
             cites |= value.is_some_and(|value| !value.is_empty());

@@ -16,6 +16,7 @@ use super::core::{APP, CORE};
 use super::decrypt::Package;
 use super::edit_applied::sqref;
 use super::edit_blocks::{Block, Blocks, Head, Past, check_heads};
+use super::edit_drawings::{self, Shapes, Sizes};
 use super::edit_merges::{MergeChange, MergeEdit, NEW_MERGE};
 use super::edit_metadata;
 use super::edit_moves::{self, BLANK_ESTIMATE, LINK_ESTIMATE, Moved};
@@ -29,7 +30,7 @@ use super::edit_titles::{self, TitledSheets, Titles};
 use super::edit_widths::{NewWidths, WIDTH_ESTIMATE, WidthEdit, give_widths};
 use super::encrypt::Sink;
 use super::package::{
-    self, CONTENT_TYPES, CONTENT_TYPES_NS, DECLARATION, MAIN_NS, METADATA_REL,
+    self, CONTENT_TYPES, CONTENT_TYPES_NS, DECLARATION, DRAWING_REL, MAIN_NS, METADATA_REL,
     PACKAGE_RELATIONSHIPS, PACKAGE_RELATIONSHIPS_NS, RELATIONSHIPS_NS, SHARED_STRINGS_REL,
     STYLES_REL, WORKSHEET_REL,
 };
@@ -44,6 +45,7 @@ use super::strict::{
 use super::styles::Styles;
 use super::stylesheet::{ThemeColors, read_stylesheet, read_theme};
 use super::tables::{self, Table};
+use super::unread::each_relationship;
 use super::{corrupt, error_code};
 use crate::columns::{DigitWidth, check_default_width};
 use crate::editor::OpenedPath;
@@ -334,6 +336,34 @@ fn sheet_xml<'a, R: Read + Seek + 'a>(
         Box::new(entry.ok_or_else(|| corrupt(name, "the part is missing"))?)
     };
     Ok(BufReader::new(xml))
+}
+
+/// The Drawing part of a Sheet whose rows or columns moved.
+struct Drawing {
+    /// The Worksheet part.
+    sheet: String,
+    part: String,
+    at: Location,
+    shapes: Shapes,
+    /// The sizes of the rows and of the columns before, if a shape needs them.
+    old: Option<[Sizes; 2]>,
+    /// Those of `old`.
+    charges: [Charge; 2],
+}
+
+/// [`edit_drawings::sizes`] of the Worksheet part `name`, as `zip` gives it
+/// now.
+fn sizes_of<R: Read + Seek>(
+    zip: &mut ZipSource<R>,
+    name: &str,
+    digit: DigitWidth,
+    charges: &mut [Charge; 2],
+    budget: &mut MemoryBudget,
+) -> Result<[Sizes; 2]> {
+    let entry = zip.entry(name)?;
+    let entry = entry.ok_or_else(|| corrupt(name, "the part is missing"))?;
+    let xml = XmlReader::new(BufReader::new(entry), name);
+    edit_drawings::sizes(xml, name, digit, charges, budget)
 }
 
 /// A part with Document Properties to write.
@@ -1229,8 +1259,12 @@ impl<R: Read + Seek> Editor<R> {
     /// name of `Column1`, `Column2` and so on, also in the header. A deleted
     /// one goes with its filter, but the rows that it hid stay hidden.
     ///
+    /// A chart, a picture or a shape moves and sizes with its Cells, or only
+    /// moves, or stays, as its anchor says, and a chart follows its data.
+    ///
     /// For now [`save`](Self::save) refuses it in a Workbook with something
-    /// else that has the place of a Cell, such as charts and comments.
+    /// else that has the place of a Cell, such as comments, controls and the
+    /// points of a chart with a format or a label of their own.
     ///
     /// # Errors
     ///
@@ -1239,9 +1273,10 @@ impl<R: Read + Seek> Editor<R> {
     /// - [`ErrorKind::MemoryBudgetExceeded`] if the change does not fit.
     ///
     /// [`save`](Self::save) gives [`ErrorKind::EditRefused`] if a Cell with
-    /// something, also only a Style, or a merge would go past the end of the
-    /// grid, and, with its place, if a Formula or a defined name would cite only
-    /// Cells that are deleted or go past it; if rows or columns are inserted or
+    /// something, also only a Style, a merge or a shape would go past the end of
+    /// the grid, and, with its place, if a Formula, a defined name or a chart
+    /// would cite only Cells that are deleted or go past it; if all the Cells
+    /// under a shape that sizes with them are deleted; if rows or columns are inserted or
     /// deleted inside an array Formula of
     /// [`ArrayKind::Classic`](crate::ArrayKind::Classic) or a data table, which
     /// can only be deleted whole; if they are inserted or deleted inside a
@@ -1648,15 +1683,16 @@ impl<R: Read + Seek> Editor<R> {
         if let Some(error) = self.moved.values_mut().find_map(|m| m.refused.take()) {
             return Err(error);
         }
-        self.move_tables(removal)?;
-        self.check_moves(removal)?;
-        self.move_pivots(removal)?;
-        let metadata = self.metadata.as_deref();
-        let dynamic = DynamicBlocks::read(metadata, &mut self.zip, &mut self.budget)?;
         let part = self.styles.as_deref();
         let theme = ThemeColors::default();
         let styles = read_stylesheet(&mut self.zip, part, &theme, &mut self.budget)?;
         let digit = DigitWidth::of_font(&styles.run_fonts.normal);
+        self.move_tables(removal)?;
+        let drawings = self.read_drawings(digit)?;
+        self.check_moves(removal)?;
+        self.move_pivots(removal)?;
+        let metadata = self.metadata.as_deref();
+        let dynamic = DynamicBlocks::read(metadata, &mut self.zip, &mut self.budget)?;
         let mut out = BufWriter::new(self.temp.file()?);
         let (mut parts, mut start) = (Vec::new(), 0);
         let no_past = Past::default();
@@ -1704,7 +1740,107 @@ impl<R: Read + Seek> Editor<R> {
             .into_inner()
             .map_err(|error| write_failed(error.into_error()))?;
         self.zip.replace_all(file, &parts);
+        self.move_drawings(drawings, digit)?;
         Ok(strings)
+    }
+
+    /// Reads the shapes over the Sheets whose rows or columns moved, while the
+    /// parts of the Sheets are those of the file. The sizes of the columns are
+    /// in digits of `digit`.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Shapes::read`], with the Sheet and the part.
+    fn read_drawings(&mut self, digit: DigitWidth) -> Result<Vec<Drawing>> {
+        let mut drawings = Vec::new();
+        for &sheet in self.moved.keys() {
+            if self.new_sheets.contains_key(&sheet) {
+                continue;
+            }
+            let name = self.sheet_part(sheet)?;
+            let number = self.numbers.get(sheet).copied().unwrap_or(usize::MAX);
+            let budget = &mut self.budget;
+            let mut part = None;
+            each_relationship(&mut self.zip, &name, budget, |kind, target, _| {
+                if kind == DRAWING_REL && part.is_none() {
+                    part = target.map(str::to_owned);
+                }
+                Ok(())
+            })?;
+            let Some(part) = part.filter(|part| self.zip.has(part)) else {
+                continue;
+            };
+            let title = self.sheets.get(sheet).map_or("", SheetInfo::name);
+            let at = Location::default().with_sheet(title).with_part(&*part);
+            let moves = &self.renames.moves;
+            let each_move = || moves.of(number).map(|(_, change)| change);
+            let entry = self.zip.entry(&part)?;
+            let entry = entry.ok_or_else(|| corrupt(&part, "the part is missing"))?;
+            let xml = XmlReader::new(BufReader::new(entry), &part);
+            let shapes = Shapes::read(xml, each_move, budget);
+            let shapes = shapes.map_err(|error| error.with_location(at.clone()))?;
+            let mut charges = Default::default();
+            let old = if shapes.are_sized() {
+                Some(sizes_of(&mut self.zip, &name, digit, &mut charges, budget)?)
+            } else {
+                None
+            };
+            drawings.push(Drawing {
+                sheet: name,
+                part,
+                at,
+                shapes,
+                old,
+                charges,
+            });
+        }
+        Ok(drawings)
+    }
+
+    /// Writes anew the `drawings` whose shapes moved, once the parts of their
+    /// Sheets have the new rows and columns.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Shapes::resize`] and [`Shapes::write`], with the Sheet and
+    /// the part.
+    fn move_drawings(&mut self, drawings: Vec<Drawing>, digit: DigitWidth) -> Result<()> {
+        if drawings.is_empty() {
+            return Ok(());
+        }
+        let mut out = BufWriter::new(self.temp.file()?);
+        let (mut parts, mut start) = (Vec::new(), 0);
+        for mut drawing in drawings {
+            let budget = &mut self.budget;
+            if let Some(old) = &drawing.old {
+                let mut charges = Default::default();
+                let new = sizes_of(&mut self.zip, &drawing.sheet, digit, &mut charges, budget)?;
+                let resized = drawing.shapes.resize(old, &new);
+                resized.map_err(|error| error.with_location(drawing.at.clone()))?;
+                for charge in &mut charges {
+                    charge.clear(budget);
+                }
+            }
+            if drawing.shapes.change() {
+                let part = &drawing.part;
+                let entry = self.zip.entry(part)?;
+                let entry = entry.ok_or_else(|| corrupt(part, "the part is missing"))?;
+                let xml = XmlReader::keeping_raw(BufReader::new(entry), part)?;
+                drawing.shapes.write(xml, &mut out, budget)?;
+                let end = out.stream_position().map_err(write_failed)?;
+                parts.push((drawing.part, end - start));
+                start = end;
+            }
+            for charge in &mut drawing.charges {
+                charge.clear(budget);
+            }
+            drawing.shapes.release(budget);
+        }
+        let file = out
+            .into_inner()
+            .map_err(|error| write_failed(error.into_error()))?;
+        self.zip.replace_all(file, &parts);
+        Ok(())
     }
 
     /// Writes anew the parts of the tables of every Sheet, as their Formulas

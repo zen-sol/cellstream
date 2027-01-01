@@ -4255,6 +4255,57 @@ function Build-MoveTableColumns {
     Save-As $wb 'move-table-columns-excel.xlsx' $xlOpenXMLWorkbook; $wb.Close($false)
 }
 
+# --- move-drawings (#889 12.9f) ---------------------------------------------
+# Shapes of each placement, in the middle of the Cells (`mid`) and on their
+# edges (`edge`), lines without a height, and charts, before and after rows and
+# columns are inserted and deleted; `ends` in the log is what Excel does with a
+# shape at the end of the grid.
+function Add-Placed($s) {
+    foreach ($i in 1..20) { $s.Cells.Item($i, 1).Value2 = [double]$i; $s.Cells.Item($i, 2).Value2 = [double]($i % 7) }
+    $s.Rows.Item(6).RowHeight = 40; $s.Rows.Item(10).RowHeight = 25; $s.Rows.Item(12).Hidden = $true
+    $s.Columns.Item(4).ColumnWidth = 20; $s.Columns.Item(7).ColumnWidth = 3; $s.Columns.Item(9).Hidden = $true
+    $a = $s.Range('C4'); $b = $s.Range('F8')
+    foreach ($p in 1, 2, 3) {
+        $r = $s.Shapes.AddShape(1, $a.Left + 10, $a.Top + 5, $b.Left - $a.Left + 2, $b.Top - $a.Top + 1); $r.Name = "mid$p"; $r.Placement = $p
+        $r = $s.Shapes.AddShape(1, $a.Left, $a.Top, $b.Left - $a.Left, $b.Top - $a.Top); $r.Name = "edge$p"; $r.Placement = $p
+        $r = $s.Shapes.AddLine($a.Left, $a.Top, $b.Left, $a.Top); $r.Name = "line$p"; $r.Placement = $p
+    }
+    $r = $s.Shapes.AddShape(1, 700, 10, 50, 20); $r.Name = 'text'; $r.DrawingObject.Formula = "=$($s.Name)!`$B`$9"
+    foreach ($name in 'inside', 'under') {
+        $c = $s.ChartObjects().Add($a.Left, $a.Top + 5, 150, $(if ($name -eq 'inside') { 60 } else { 200 })); $c.Name = $name; $c.Chart.ChartType = 51
+        while ($c.Chart.SeriesCollection().Count) { [void]$c.Chart.SeriesCollection(1).Delete() }
+        $q = $c.Chart.SeriesCollection().NewSeries(); $q.Values = $s.Range($(if ($name -eq 'inside') { 'B4:B7' } else { 'B4:B12' })); $q.XValues = $s.Range('A4:A12')
+    }
+}
+function Build-MoveDrawings {
+    $wb = $xl.Workbooks.Add(); $wb.RemovePersonalInformation = $true
+    while ($wb.Worksheets.Count -gt 1) { [void]$wb.Worksheets.Item(2).Delete() }
+    foreach ($name in 'rows', 'columns', 'both', 'gone') {
+        if ($name -eq 'rows') { $s = $wb.Worksheets.Item(1) } else { $s = $wb.Worksheets.Add($Missing, $wb.Worksheets.Item($wb.Worksheets.Count)) }
+        $s.Name = $name; Add-Placed $s
+    }
+    Save-As $wb 'move-drawings.xlsx' $xlOpenXMLWorkbook; $wb.Close($false)
+    $wb = $xl.Workbooks.Open((Join-Path $Out 'move-drawings.xlsx'))
+    Step-Applied $wb 'rows' 'r+5:6 r-8:8 r+2 r+4'; Step-Applied $wb 'columns' 'c+4 c-6:6 c+2:3 c+3'
+    Step-Applied $wb 'both' 'r-3:6 c-3:3 r+1 c+4'; Step-Applied $wb 'gone' 'r-4:8'
+    Save-As $wb 'move-drawings-excel.xlsx' $xlOpenXMLWorkbook; $wb.Close($false)
+
+    $shown = [ordered]@{}
+    foreach ($case in @('A1048574', 'C1048575', '2:'), @('A1048574', 'C1048576', '2:'), @('XFB3', 'XFC5', 'A:'), @('XFB3', 'XFD5', 'A:')) {
+        foreach ($p in 1, 2, 3) {
+            foreach ($count in 1, 2) {
+                $wb = $xl.Workbooks.Add(); $s = $wb.Worksheets.Item(1); $a = $s.Range($case[0]); $b = $s.Range($case[1])
+                $r = $s.Shapes.AddShape(1, $a.Left + 2, $a.Top + 2, $b.Left - $a.Left + 5, $b.Top - $a.Top + 5); $r.Placement = $p
+                $last = if ($case[2] -eq '2:') { 1 + $count } else { 'AB'[$count - 1] }
+                try { [void]$s.Range("$($case[2])$last").Insert(); $end = 'moves' } catch { $end = 'refused' }
+                $shown["$($case[0]):$($case[1]) placement $p, $count inserted"] = $end
+                $wb.Close($false)
+            }
+        }
+    }
+    $log['ends'] = $shown
+}
+
 # --- remove-sheets-xls (#889 12.8u) -----------------------------------------
 # remove-sheets.xlsx as an xls, before and after the same Sheet is removed.
 function Build-RemoveSheetsXls {
@@ -5166,6 +5217,7 @@ $builders = [ordered]@{
     'move-pivots' = ${function:Build-MovePivots}
     'move-tables' = ${function:Build-MoveTables}
     'move-table-columns' = ${function:Build-MoveTableColumns}
+    'move-drawings' = ${function:Build-MoveDrawings}
     'remove-sheets-xls' = ${function:Build-RemoveSheetsXls}
     'normal-font' = ${function:Build-NormalFont}
     'custom-properties' = ${function:Build-CustomProperties}
