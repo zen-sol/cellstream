@@ -741,7 +741,7 @@ Generate il 2027-01-01 con `make-fixtures.ps1 -Only move-drawings` ([#889](https
 - **Serie e testo di una forma** rimasti senza Cell diventano `#REF!`.
 - **Fine della griglia** (`ends` in `generation-log-move-drawings.json`): Excel rifiuta di spingere fuori una forma; con `absolute` a volte rifiuta e a volte no, e l'`Editor` la lascia dov'è.
 - **Punti di un grafico** (`c:dPt`, `c:dLbl`, provati senza fixture): col grafico nello stesso foglio dei dati `c:idx` segue le righe; con il grafico in un altro foglio no.
-- **File scritti dall'`Editor`**, aperti da COM (2027-01-01, senza fixture): dei 1.207 fatti dai 278 fogli con disegni di 204 xlsx del corpus e delle fixture, con sette modifiche ognuno, se ne aprono 1.180, con le forme dove dice il file o dove Excel le mette anche nell'originale; gli altri 27 vengono da file che Excel non apre nemmeno in originale.
+- **File scritti dall'`Editor`**, aperti da COM (2027-01-01, senza fixture): dei 1.344 fatti dai 278 fogli con disegni degli xlsx del corpus e delle fixture, con sette modifiche ognuno, se ne aprono 1.317, con le forme dove dice il file o dove Excel le mette anche nell'originale; gli altri 27 vengono da file che Excel non apre nemmeno in originale.
 
 ### Sheet rinominati (`rename-sheets`, Excel 16.0.20625)
 

@@ -74,32 +74,12 @@ fn fixture() -> Vec<u8> {
     read("move-drawings.xlsx")
 }
 
-/// `file` without the shapes `names` of the Sheet numbered `sheet`, and without
-/// the references of the chart part `chart`, of one of them.
-fn without(file: Vec<u8>, sheet: usize, names: &[&str], chart: &str) -> Vec<u8> {
-    let part = drawing(&file, sheet);
-    let file = changed_part(file, &part, |xml| {
-        let start = "<xdr:twoCellAnchor";
-        let is_kept = |anchor: &&str| {
-            !names
-                .iter()
-                .any(|n| anchor.contains(&format!("name=\"{n}\"")))
-        };
-        let kept: Vec<_> = xml.split(start).filter(is_kept).collect();
-        kept.join(start)
-    });
-    changed_part(file, chart, |xml| xml.replace("c:f>", "c:v>"))
-}
-
 // Spec §9.6 (F9): a shape follows its Cells, only where it starts or not at
-// all, as its anchor says; the series and the text of a shape follow theirs.
-// Excel takes away those all in deleted rows, which are not in the file here.
+// all, as its anchor says; the series and the text of a shape follow theirs. A
+// shape all in deleted rows goes, with its chart.
 #[test]
 fn the_shapes_are_where_excel_puts_them() {
-    let file = without(fixture(), 3, &["line1", "inside"], "xl/charts/chart5.xml");
-    let gone = ["mid1", "edge1", "inside"];
-    let file = without(file, 4, &gone, "xl/charts/chart7.xml");
-    let saved = save(file, |editor| {
+    let saved = save(fixture(), |editor| {
         editor.select_sheet("rows")?;
         editor.insert_rows(4, 2)?;
         editor.delete_rows(7, 1)?;
@@ -128,29 +108,68 @@ fn the_shapes_are_where_excel_puts_them() {
     assert_eq!(references(&saved), references(&excel));
 }
 
-// Spec §9.6: a shape is never lost without notice, also a row at a time.
+/// The names of the parts of `file` that nothing leads to, or that are not
+/// there but something does.
+fn loose_parts(file: &[u8]) -> Vec<String> {
+    let parts = texts(file);
+    let has = |name: &str| parts.iter().any(|(part, _)| part == name);
+    let mut met = Vec::new();
+    for (name, xml) in &parts {
+        if let Some((folder, _)) = name.split_once("_rels/") {
+            for tag in between(xml, "<Relationship ", ">") {
+                let target = between(tag, "Target=\"", "\"").next().unwrap();
+                let parent = folder.trim_end_matches('/').rsplit_once('/');
+                let parent = parent.map_or("", |(parent, _)| parent);
+                met.push(match target.strip_prefix("../") {
+                    Some(target) => format!("{parent}/{target}"),
+                    None => format!("{folder}{target}"),
+                });
+            }
+        }
+        if name == "[Content_Types].xml" {
+            let declared = between(xml, "PartName=\"/", "\"");
+            let missing = declared.filter(|part| !has(part));
+            assert_eq!(missing.collect::<Vec<_>>(), [""; 0]);
+        }
+    }
+    let loose = parts.iter().filter(|(name, _)| {
+        let is_part = !name.contains("_rels/") && name != "[Content_Types].xml";
+        is_part && !met.contains(name)
+    });
+    let loose = loose.map(|(name, _)| name.clone());
+    loose
+        .chain(met.iter().filter(|name| !has(name)).cloned())
+        .collect()
+}
+
+// Spec §9.6: the chart of a shape that goes leaves nothing in the file, and its
+// series, whose Cells go too, do not count.
 #[test]
-fn a_shape_does_not_go_with_its_cells() {
-    let corners = |kind: &str| {
-        let corners = at("from", ["2", "0", "5", "7"]) + &at("to", ["3", "0", "8", "8"]);
-        with_anchors(&anchor(kind, "a", &corners))
+fn a_chart_over_deleted_rows_goes_with_its_parts() {
+    let file = fixture();
+    let charts = |file: &[u8]| {
+        let parts = texts(file).into_iter().map(|(name, _)| name);
+        parts.filter(|name| name.starts_with("xl/charts/")).count()
     };
-    let all = |editor: &mut Edited| editor.delete_rows(5, 4);
-    let each = |editor: &mut Edited| (0..4).try_for_each(|_| editor.delete_rows(5, 1));
-    let columns = |editor: &mut Edited| editor.delete_columns(2, 2);
-    for error in [
-        refused(corners("twoCellAnchor"), all),
-        refused(corners("twoCellAnchor editAs=\"twoCell\""), each),
-        refused(corners("twoCellAnchor"), columns),
-    ] {
-        assert_eq!(error.kind(), ErrorKind::EditRefused);
-        assert_eq!(error.location().sheet(), Some("rows"));
-    }
-    for kind in ["oneCell", "absolute"] {
-        let file = corners(&format!("twoCellAnchor editAs=\"{kind}\""));
-        let saved = save(file, all);
-        assert_eq!(shapes(&text(&saved, &drawing(&saved, 1))).len(), 1);
-    }
+    assert_eq!((charts(&file), loose_parts(&file)), (8, vec![]));
+    let saved = save(file.clone(), |editor| {
+        editor.select_sheet("gone")?;
+        editor.delete_rows(3, 5)
+    });
+    assert_eq!((charts(&saved), loose_parts(&saved)), (7, vec![]));
+
+    // A chart that a shape that stays shows too.
+    let part = drawing(&file, 4);
+    let xml = text(&file, &part);
+    let ids: Vec<_> = between(&xml, "r:id=\"", "\"").collect();
+    assert_eq!(ids.len(), 2);
+    let file = changed_part(file.clone(), &part, |xml| xml.replace(ids[1], ids[0]));
+    let saved = save(file, |editor| {
+        editor.select_sheet("gone")?;
+        editor.delete_rows(3, 3)
+    });
+    assert_eq!(shapes(&text(&saved, &part)).len(), 11);
+    assert_eq!(charts(&saved), 8);
 }
 
 /// The fixture with `anchors` as the only shapes of the Sheet `rows`.
@@ -220,9 +239,7 @@ fn the_other_anchors_follow_what_they_have() {
     // In its first row: it keeps its size, and starts where the row was.
     let found = followed(&file, |e| e.delete_rows(5, 1));
     assert_eq!(shapes(&found), ["a c2+10 r5+0 ", "b c2+0 r5+0 c3+0 r7+8"]);
-    let found = followed(&anchor("oneCellAnchor", "a", &one("5")), |e| {
-        e.delete_rows(5, 4)
-    });
+    let found = followed(&file, |e| e.delete_rows(5, 4));
     assert_eq!(shapes(&found), ["a c2+10 r5+0 "]);
 }
 

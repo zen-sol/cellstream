@@ -1260,7 +1260,8 @@ impl<R: Read + Seek> Editor<R> {
     /// one goes with its filter, but the rows that it hid stay hidden.
     ///
     /// A chart, a picture or a shape moves and sizes with its Cells, or only
-    /// moves, or stays, as its anchor says, and a chart follows its data.
+    /// moves, or stays, as its anchor says, and a chart follows its data. One
+    /// that sizes with its Cells goes, without an error, with the last of them.
     ///
     /// For now [`save`](Self::save) refuses it in a Workbook with something
     /// else that has the place of a Cell, such as comments, controls and the
@@ -1275,8 +1276,7 @@ impl<R: Read + Seek> Editor<R> {
     /// [`save`](Self::save) gives [`ErrorKind::EditRefused`] if a Cell with
     /// something, also only a Style, a merge or a shape would go past the end of
     /// the grid, and, with its place, if a Formula, a defined name or a chart
-    /// would cite only Cells that are deleted or go past it; if all the Cells
-    /// under a shape that sizes with them are deleted; if rows or columns are inserted or
+    /// would cite only Cells that are deleted or go past it; if rows or columns are inserted or
     /// deleted inside an array Formula of
     /// [`ArrayKind::Classic`](crate::ArrayKind::Classic) or a data table, which
     /// can only be deleted whole; if they are inserted or deleted inside a
@@ -1688,7 +1688,7 @@ impl<R: Read + Seek> Editor<R> {
         let styles = read_stylesheet(&mut self.zip, part, &theme, &mut self.budget)?;
         let digit = DigitWidth::of_font(&styles.run_fonts.normal);
         self.move_tables(removal)?;
-        let drawings = self.read_drawings(digit)?;
+        let drawings = self.read_drawings(removal, digit)?;
         self.check_moves(removal)?;
         self.move_pivots(removal)?;
         let metadata = self.metadata.as_deref();
@@ -1745,13 +1745,14 @@ impl<R: Read + Seek> Editor<R> {
     }
 
     /// Reads the shapes over the Sheets whose rows or columns moved, while the
-    /// parts of the Sheets are those of the file. The sizes of the columns are
-    /// in digits of `digit`.
+    /// parts of the Sheets are those of the file, and adds to `removal` what
+    /// goes with those that were over deleted Cells. The sizes of the columns
+    /// are in digits of `digit`.
     ///
     /// # Errors
     ///
     /// Those of [`Shapes::read`], with the Sheet and the part.
-    fn read_drawings(&mut self, digit: DigitWidth) -> Result<Vec<Drawing>> {
+    fn read_drawings(&mut self, removal: &mut Removal, digit: DigitWidth) -> Result<Vec<Drawing>> {
         let mut drawings = Vec::new();
         for &sheet in self.moved.keys() {
             if self.new_sheets.contains_key(&sheet) {
@@ -1779,6 +1780,14 @@ impl<R: Read + Seek> Editor<R> {
             let xml = XmlReader::new(BufReader::new(entry), &part);
             let shapes = Shapes::read(xml, each_move, budget);
             let shapes = shapes.map_err(|error| error.with_location(at.clone()))?;
+            let mut package = edit_removed::Package {
+                zip: &mut self.zip,
+                workbook: &self.workbook,
+                kept: &self.parts,
+            };
+            // Held until the Editor closes.
+            let gone = (&*part, shapes.gone_ids());
+            removal.take_shown(&mut package, gone, &mut self.changes_charge, budget)?;
             let mut charges = Default::default();
             let old = if shapes.are_sized() {
                 Some(sizes_of(&mut self.zip, &name, digit, &mut charges, budget)?)

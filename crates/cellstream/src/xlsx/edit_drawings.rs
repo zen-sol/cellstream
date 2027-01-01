@@ -2,11 +2,12 @@
 //! columns move (spec §9.6): where the anchors of a Drawing part ([ECMA-376-1]
 //! §20.5.2) go, by what they say (`generation-log-move-drawings.json`).
 
+use std::collections::HashSet;
 use std::io::{self, BufRead, Write};
 
 use super::edit_moves::{flag, size};
 use super::edit_names::refused;
-use super::package::{MAIN_NS, SPREADSHEET_DRAWING_NS};
+use super::package::{MAIN_NS, RELATIONSHIPS_NS, SPREADSHEET_DRAWING_NS};
 use super::rewrite::row_number;
 use super::sheet::{col_span, default_width};
 use crate::columns::DigitWidth;
@@ -21,6 +22,9 @@ use crate::{Error, Location, Result};
 const EMU_PER_PIXEL: i64 = 9525;
 /// The height of a row when the Sheet does not say it, in points.
 const DEFAULT_HEIGHT: f64 = 15.0;
+
+/// The estimated bytes of the id of a relationship in a set, without its text.
+const ID_ESTIMATE: usize = 2 * size_of::<String>();
 
 /// A side of a shape, across the rows or the columns: a line, and how far from
 /// where it starts.
@@ -104,27 +108,21 @@ impl Span {
         }
     }
 
-    /// Makes `change`.
+    /// Makes `change`, and says whether the shape is left.
     ///
     /// # Errors
     ///
-    /// The end of the grid, and a shape that would go with its Cells, without
-    /// the place.
-    fn follow(&mut self, change: Move, follows: Follows) -> Result<()> {
+    /// The end of the grid, without the place.
+    fn follow(&mut self, change: Move, follows: Follows) -> Result<bool> {
         let Some(new) = with_cells(change, self.now) else {
-            match follows {
-                // shortcut: Excel takes it away, until 12.9f5 of #889.
-                Follows::Cells => {
-                    return Err(refused(
-                        "a shape, a picture or a chart would go with the Cells that are deleted, \
-                         which are all those under it",
-                    ));
-                }
-                Follows::First => self.now = [Edge::start_of(change.at); 2],
-                Follows::Nothing => {}
+            if follows == Follows::Cells {
+                return Ok(false);
+            }
+            if follows == Follows::First {
+                self.now = [Edge::start_of(change.at); 2];
             }
             self.is_sized = true;
-            return Ok(());
+            return Ok(true);
         };
         let [from, to] = self.now;
         let moved = [(from, new[0]), (to, new[1])];
@@ -145,7 +143,7 @@ impl Span {
         if ends.any(|(now, old)| now != old && now.line >= change.size()) {
             return Err(off_the_sheet(change.line));
         }
-        Ok(())
+        Ok(true)
     }
 
     /// Finds where it is by the sizes of the lines before and after.
@@ -344,13 +342,16 @@ struct Anchor {
     follows: Follows,
     /// Across the rows and across the columns.
     spans: [Span; 2],
+    is_gone: bool,
 }
 
 /// The shapes of a Drawing part, in its order.
 #[derive(Debug, Default)]
 pub(super) struct Shapes {
     anchors: Vec<Anchor>,
-    charge: Charge,
+    /// The ids of the relationships of the shapes that go, and of all the rest.
+    ids: [HashSet<String>; 2],
+    charges: [Charge; 2],
 }
 
 /// The names of what is in a corner, by axis: the line and the offset.
@@ -368,6 +369,8 @@ struct Open {
     /// The field that it is in, by axis, and its text.
     field: Option<([usize; 2], String)>,
     has_end: bool,
+    /// Where it goes is known.
+    anchor: Option<Anchor>,
 }
 
 impl Open {
@@ -392,11 +395,12 @@ impl Open {
             corner: None,
             field: None,
             has_end,
+            anchor: None,
         }))
     }
 
-    /// Goes into `element`, at `depth`.
-    fn start(&mut self, element: &Element<'_>, depth: usize) {
+    /// Goes into `element`, at `depth`, and says whether it is of a corner.
+    fn start(&mut self, element: &Element<'_>, depth: usize) -> bool {
         if depth == self.depth + 1 {
             let corners = ["from", "to"];
             let is = |name: &&str| element.is(SPREADSHEET_DRAWING_NS, name);
@@ -409,6 +413,7 @@ impl Open {
                 }
             }
         }
+        self.corner.is_some()
     }
 
     /// Goes out of the element at `depth`.
@@ -427,9 +432,8 @@ impl Open {
     /// # Errors
     ///
     /// [`ErrorKind::EditRefused`](crate::ErrorKind), without the place, for a
-    /// corner that cannot be read and for a shape pushed off the Sheet or
-    /// without its Cells.
-    fn place(&self, changes: impl Iterator<Item = Move>) -> Result<Anchor> {
+    /// corner that cannot be read and for a shape pushed off the Sheet.
+    fn place(&mut self, changes: impl Iterator<Item = Move>) -> Result<&Anchor> {
         let edge = |corner: usize, axis: usize| {
             let [line, offset] = self.corners[corner][axis];
             let line = line.and_then(|line| u32::try_from(line).ok());
@@ -441,6 +445,7 @@ impl Open {
         let mut anchor = Anchor {
             follows: self.follows,
             spans: [span(0)?, span(1)?],
+            is_gone: false,
         };
         for change in changes {
             let [rows, columns] = &mut anchor.spans;
@@ -448,11 +453,14 @@ impl Open {
                 Line::Row => rows,
                 Line::Column => columns,
             };
-            span.follow(change, self.follows)?;
+            if !span.follow(change, self.follows)? {
+                anchor.is_gone = true;
+                break;
+            }
             // It has only a first corner.
             span.is_sized &= self.has_end;
         }
-        Ok(anchor)
+        Ok(self.anchor.insert(anchor))
     }
 }
 
@@ -470,7 +478,7 @@ impl Shapes {
     /// # Errors
     ///
     /// [`ErrorKind::EditRefused`](crate::ErrorKind), without the place, for a
-    /// shape whose Cells cannot be read, are all deleted or go off the Sheet;
+    /// shape whose Cells cannot be read and one pushed off the Sheet;
     /// [`ErrorKind::Corrupt`](crate::ErrorKind::Corrupt) for a part that cannot
     /// be read, [`ErrorKind::MemoryBudgetExceeded`](crate::ErrorKind) and
     /// [`ErrorKind::Io`](crate::ErrorKind::Io).
@@ -486,10 +494,25 @@ impl Shapes {
             match xml.next(budget)? {
                 XmlEvent::Start(element) => {
                     depth += 1;
+                    let mut is_gone = false;
                     if let Some(open) = &mut open {
-                        open.start(&element, depth);
+                        if open.start(&element, depth) {
+                            continue;
+                        }
+                        is_gone = match &open.anchor {
+                            Some(anchor) => anchor.is_gone,
+                            None => open.place(changes())?.is_gone,
+                        };
                     } else {
                         open = Open::new(&element, depth)?;
+                    }
+                    for (name, value) in element.raw_attributes()? {
+                        let prefix = name.split_once(':');
+                        if prefix.is_none() || !element.prefix_is(&name, RELATIONSHIPS_NS) {
+                            continue;
+                        }
+                        shapes.charges[1].add(budget, value.len() + ID_ESTIMATE)?;
+                        shapes.ids[usize::from(!is_gone)].insert(value);
                     }
                 }
                 XmlEvent::Text(piece) => {
@@ -501,9 +524,12 @@ impl Shapes {
                     if let Some(closed) = &mut open {
                         closed.end(depth);
                         if closed.depth == depth {
-                            let anchor = closed.place(changes())?;
-                            shapes.charge.push(&mut shapes.anchors, anchor, budget)?;
-                            open = None;
+                            if closed.anchor.is_none() {
+                                closed.place(changes())?;
+                            }
+                            if let Some(anchor) = open.take().and_then(|open| open.anchor) {
+                                shapes.charges[0].push(&mut shapes.anchors, anchor, budget)?;
+                            }
                         }
                     }
                     depth = depth.saturating_sub(1);
@@ -516,10 +542,16 @@ impl Shapes {
         Ok(shapes)
     }
 
+    /// The ids of the relationships that only the shapes that go have.
+    pub(super) fn gone_ids(&self) -> HashSet<String> {
+        let [gone, kept] = &self.ids;
+        gone.difference(kept).cloned().collect()
+    }
+
     /// Whether where one is depends on the sizes of the rows or the columns.
     pub(super) fn are_sized(&self) -> bool {
-        let mut spans = self.anchors.iter().flat_map(|anchor| &anchor.spans);
-        spans.any(|span| span.is_sized)
+        let mut left = self.anchors.iter().filter(|anchor| !anchor.is_gone);
+        left.any(|anchor| anchor.spans.iter().any(|span| span.is_sized))
     }
 
     /// Finds where they are by the sizes `old` and `new` of the rows and the
@@ -531,7 +563,7 @@ impl Shapes {
     /// that would end off the Sheet.
     pub(super) fn resize(&mut self, old: &[Sizes; 2], new: &[Sizes; 2]) -> Result<()> {
         let axes = [(Line::Row, MAX_ROW), (Line::Column, u32::from(MAX_COLUMN))];
-        for anchor in &mut self.anchors {
+        for anchor in self.anchors.iter_mut().filter(|anchor| !anchor.is_gone) {
             let sizes = old.iter().zip(new).zip(axes);
             for (span, (sizes, (line, last))) in anchor.spans.iter_mut().zip(sizes) {
                 span.resize(anchor.follows, sizes);
@@ -545,8 +577,8 @@ impl Shapes {
 
     /// Whether the part changes.
     pub(super) fn change(&self) -> bool {
-        let mut spans = self.anchors.iter().flat_map(|anchor| &anchor.spans);
-        spans.any(|span| span.now != span.old)
+        let mut anchors = self.anchors.iter();
+        anchors.any(|anchor| anchor.is_gone || anchor.spans.iter().any(|s| s.now != s.old))
     }
 
     /// Writes to `out` the part, read by `xml`, with the shapes where they are
@@ -594,7 +626,8 @@ impl Shapes {
                 XmlEvent::Text(_) | XmlEvent::End | XmlEvent::Other => {}
             }
             let in_field = open.as_ref().is_some_and(|(open, _)| open.field.is_some());
-            if !in_field || new.is_some() || is_end {
+            let is_gone = open.as_ref().is_some_and(|(_, anchor)| anchor.is_gone);
+            if !is_gone && (!in_field || new.is_some() || is_end) {
                 out.write_all(xml.raw()).map_err(failed)?;
                 out.write_all(new.unwrap_or_default().as_bytes())
                     .map_err(failed)?;
@@ -615,6 +648,8 @@ impl Shapes {
 
     /// Gives back what it holds.
     pub(super) fn release(mut self, budget: &mut MemoryBudget) {
-        self.charge.clear(budget);
+        for charge in &mut self.charges {
+            charge.clear(budget);
+        }
     }
 }

@@ -773,9 +773,10 @@ fn pass<B: BufRead>(
     let mut groups = HashMap::<u32, Group>::new();
     let mut defined_names = 0_usize;
     let mut changes = false;
-    // The relationships of the links and of the tables that went with their
-    // Cells, and the depth of the one being read.
+    // The relationships of the links, of the tables and of the shapes that went
+    // with their Cells, and the depth of the one being read.
     let links = of.gone.links.get(&part_key(of.name));
+    let shown = of.gone.shown.get(&part_key(of.name));
     let mut lost = None;
     // The conditional formats, the validations and the sparklines move with
     // their Cells.
@@ -826,12 +827,13 @@ fn pass<B: BufRead>(
                     within = (Within::PivotSource, depth);
                 }
                 at.start(&element)?;
-                if let Some(links) = links
+                if (links.is_some() || shown.is_some())
                     && element.is(PACKAGE_RELATIONSHIPS_NS, "Relationship")
                     && let Some(id) = element.attribute(None, "Id")?
-                    && links.contains(&*id)
                     && let Some(kind) = element.attribute(None, "Type")?
-                    && (kind.ends_with("/hyperlink") || kind.ends_with("/table"))
+                    && (shown.is_some_and(|ids| ids.contains(&*id))
+                        || links.is_some_and(|ids| ids.contains(&*id))
+                            && (kind.ends_with("/hyperlink") || kind.ends_with("/table")))
                 {
                     (lost, changes) = (Some(depth), true);
                     continue;

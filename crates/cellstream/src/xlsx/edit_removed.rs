@@ -83,6 +83,8 @@ pub(super) struct Removal {
     /// The ids of the links and of the tables that go with deleted Cells, by
     /// the key of the Relationships part.
     pub(super) links: HashMap<Vec<u8>, HashSet<String>>,
+    /// Those of what the shapes over deleted Cells show, in the same way.
+    pub(super) shown: HashMap<Vec<u8>, HashSet<String>>,
     /// The new `ref` of the pivot tables that moved, by the key of the part.
     pub(super) pivots: HashMap<Vec<u8>, String>,
     /// The keys of the parts of the tables, which followed the Cells already.
@@ -195,10 +197,12 @@ impl Removal {
             .filter(|part| !kept.contains(&part_key(part)))
             .collect();
         let starts: HashSet<_> = sheets.iter().map(|part| part_key(part)).collect();
-        let of_gone = reach(package, sheets, |_, _| false, charge, budget)?;
+        let of_gone = reach(package, sheets, |_, _, _| false, charge, budget)?;
+        let workbook = part_key(package.workbook);
         // What the Workbook part alone leads to there goes too.
-        let cut = |kind: &str, key: &Vec<u8>| {
-            starts.contains(key) || kind == PIVOT_CACHE_REL && of_gone.keys.contains(key)
+        let cut = |source: &[u8], kind: &str, key: &Vec<u8>| {
+            source == workbook
+                && (starts.contains(key) || kind == PIVOT_CACHE_REL && of_gone.keys.contains(key))
         };
         let of_kept = reach(package, vec![String::new()], cut, charge, budget)?;
         let left = |part: &String| !of_kept.keys.contains(&part_key(part));
@@ -217,6 +221,56 @@ impl Removal {
             }
         }
         Ok(of_gone.tables.into_iter().filter(left).collect())
+    }
+
+    /// Takes the relationships `ids` of the Drawing part `drawing`, which only
+    /// the shapes that go with deleted Cells have, and the parts that only they
+    /// lead to, such as a chart.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`read`](Self::read) for a part.
+    pub(super) fn take_shown<R: Read + Seek>(
+        &mut self,
+        package: &mut Package<'_, R>,
+        (drawing, ids): (&str, HashSet<String>),
+        charge: &mut Charge,
+        budget: &mut MemoryBudget,
+    ) -> Result<()> {
+        let part = relationships_part(drawing);
+        if ids.is_empty() || !package.zip.has(&part) {
+            return Ok(());
+        }
+        let found = Relationships::read(package.zip, &part, drawing, budget)?;
+        let (gone, kept): (Vec<_>, Vec<_>) = found
+            .ids()
+            .filter_map(|(id, target)| Some((id, target?)))
+            .partition(|(id, _)| ids.contains(*id));
+        let kept: HashSet<_> = kept.iter().map(|(_, part)| part_key(part)).collect();
+        let starts = gone.iter().map(|(_, part)| (*part).to_owned());
+        let starts: Vec<_> = starts
+            .filter(|part| !kept.contains(&part_key(part)))
+            .collect();
+        found.release(budget);
+        let bytes = ids.iter().map(|id| 2 * id.len() + ENTRY_ESTIMATE);
+        charge.add(budget, part.len() + bytes.sum::<usize>())?;
+        self.shown.insert(part_key(&part), ids);
+        if starts.is_empty() {
+            return Ok(());
+        }
+        let cuts: HashSet<_> = starts.iter().map(|part| part_key(part)).collect();
+        let of_gone = reach(package, starts, |_, _, _| false, charge, budget)?;
+        let source = part_key(drawing);
+        let cut = |from: &[u8], _: &str, key: &Vec<u8>| from == source && cuts.contains(key);
+        let of_kept = reach(package, vec![String::new()], cut, charge, budget)?;
+        for name in package.zip.names() {
+            let key = part_key(name);
+            if of_gone.keys.contains(&key) && !of_kept.keys.contains(&key) {
+                self.parts.insert(part_key(&relationships_part(name)));
+                self.parts.insert(key);
+            }
+        }
+        Ok(())
     }
 
     /// Finds the relationships of the Workbook part that lead to the parts
@@ -362,21 +416,20 @@ impl Removal {
 }
 
 /// The parts that the relationships from those of `starts` lead to, themselves
-/// too, but through those of the Workbook part that are `cut`, by their type
-/// and the key of their target.
+/// too, but through those that are `cut`, by the key of the part that has them,
+/// their type and the key of their target.
 fn reach<R: Read + Seek>(
     package: &mut Package<'_, R>,
     starts: Vec<String>,
-    cut: impl Fn(&str, &Vec<u8>) -> bool,
+    cut: impl Fn(&[u8], &str, &Vec<u8>) -> bool,
     charge: &mut Charge,
     budget: &mut MemoryBudget,
 ) -> Result<Reached> {
     let mut found = Reached::default();
     found.keys.extend(starts.iter().map(|part| part_key(part)));
-    let workbook = part_key(package.workbook);
     let mut left = starts;
     while let Some(part) = left.pop() {
-        let of_workbook = part_key(&part) == workbook;
+        let source = part_key(&part);
         each_relationship(package.zip, &part, budget, |kind, target, budget| {
             let lower = kind.to_ascii_lowercase();
             found.slicers |= SLICER_RELS.iter().any(|slicer| lower.ends_with(slicer));
@@ -384,7 +437,7 @@ fn reach<R: Read + Seek>(
                 return Ok(());
             };
             let key = part_key(target);
-            if of_workbook && cut(kind, &key) || found.keys.contains(&key) {
+            if cut(&source, kind, &key) || found.keys.contains(&key) {
                 return Ok(());
             }
             charge.add(budget, 3 * target.len() + ENTRY_ESTIMATE)?;
